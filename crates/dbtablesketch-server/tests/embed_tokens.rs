@@ -311,7 +311,8 @@ async fn sh_05_5_every_other_route_that_needs_a_user_answers_401_to_a_token() {
             .replace("{message_id}", "some-message")
             .replace("{group_id}", "some-group")
             .replace("{folder_id}", "some-folder")
-            .replace("{invitation_id}", "some-invitation");
+            .replace("{invitation_id}", "some-invitation")
+            .replace("{token_id}", "some-token");
         assert!(!path.contains('{'), "fill in every id of {path}");
         // Neither where the token belongs nor in the place of a session's.
         for (header_name, header_value) in [

@@ -10,6 +10,7 @@ use axum::http::{Method, StatusCode};
 use dbtablesketch_server::error::AppError;
 use dbtablesketch_server::features::api_tokens::api_token::{ApiToken, ApiTokenScope};
 use dbtablesketch_server::features::api_tokens::repository::{ApiTokenRepository, NewApiToken};
+use dbtablesketch_server::features::audit::event::AuditSource;
 use dbtablesketch_server::features::teams::role::{RoleCheck, TeamRole};
 use serde_json::json;
 use time::{Duration, OffsetDateTime};
@@ -27,6 +28,11 @@ const MISSING_TOKEN_ID: &str = "0193b8a0-0000-7000-8000-0000000009fe";
 
 fn token_store(team_server: &TeamServer) -> Arc<dyn ApiTokenRepository> {
     team_server.server.state().api_tokens
+}
+
+/// Who causes the events. `api_tokens.rs` tests what they tell.
+fn by_member() -> AuditSource<'static> {
+    AuditSource::by_user(MEMBER_USER_ID, fixed_now())
 }
 
 /// A token of the person for a team or for their own diagrams, as a request stores one.
@@ -58,7 +64,7 @@ async fn store(
 ) -> ApiToken {
     let token = ApiToken::generate().expect("the system gives random bytes");
     token_store(team_server)
-        .store_api_token(new_token(&token, token_id, user_id, team_id))
+        .store_api_token(new_token(&token, token_id, user_id, team_id), by_member())
         .await
         .expect("the token is stored");
     assert!(is_found(team_server, &token).await, "a new token is found");
@@ -267,7 +273,7 @@ async fn two_tokens_may_have_one_name_and_the_newest_is_listed_first() {
         ..new_token(&newest, OTHER_TOKEN_ID, MEMBER_USER_ID, None)
     };
     store
-        .store_api_token(newest_token)
+        .store_api_token(newest_token, by_member())
         .await
         .expect("a second token of one name is stored");
 
@@ -313,13 +319,15 @@ async fn only_ones_own_tokens_and_those_of_a_team_one_runs_can_be_revoked() {
     let member_check = RoleCheck::new(MEMBER_USER_ID, TeamRole::Admin);
 
     for token_id in [OWNER_TOKEN_ID, MISSING_TOKEN_ID] {
-        let refused = store.revoke_own_api_token(MEMBER_USER_ID, token_id).await;
+        let refused = store
+            .revoke_own_api_token(MEMBER_USER_ID, token_id, by_member())
+            .await;
         assert_eq!(error_code(refused), "not_found", "{token_id}");
     }
-    let by_member = store
-        .revoke_api_token_of_team(member_check, team_id, OWNER_TOKEN_ID)
+    let revoked_by_member = store
+        .revoke_api_token_of_team(member_check, team_id, OWNER_TOKEN_ID, by_member())
         .await;
-    assert_eq!(error_code(by_member), "forbidden");
+    assert_eq!(error_code(revoked_by_member), "forbidden");
     let listed_by_member = store.list_api_tokens_of_team(member_check, team_id).await;
     assert_eq!(error_code(listed_by_member), "forbidden");
     let listed_outside = store
@@ -327,7 +335,7 @@ async fn only_ones_own_tokens_and_those_of_a_team_one_runs_can_be_revoked() {
         .await;
     assert_eq!(error_code(listed_outside), "not_found");
     let personal = store
-        .revoke_api_token_of_team(owner_check, team_id, PERSONAL_TOKEN_ID)
+        .revoke_api_token_of_team(owner_check, team_id, PERSONAL_TOKEN_ID, by_member())
         .await;
     assert_eq!(
         error_code(personal),
@@ -337,20 +345,20 @@ async fn only_ones_own_tokens_and_those_of_a_team_one_runs_can_be_revoked() {
     assert_eq!(tokens.found().await, [true; 3], "no refusal revokes");
 
     let revoked = store
-        .revoke_api_token_of_team(owner_check, team_id, TEAM_TOKEN_ID)
+        .revoke_api_token_of_team(owner_check, team_id, TEAM_TOKEN_ID, by_member())
         .await
         .expect("the owner revokes a member's token");
     assert_eq!(revoked.id, TEAM_TOKEN_ID);
     assert_eq!(revoked.user_id, MEMBER_USER_ID);
     assert_eq!(tokens.found().await, [true, false, true]);
     let own = store
-        .revoke_own_api_token(MEMBER_USER_ID, PERSONAL_TOKEN_ID)
+        .revoke_own_api_token(MEMBER_USER_ID, PERSONAL_TOKEN_ID, by_member())
         .await
         .expect("the member revokes their own token");
     assert_eq!(own.id, PERSONAL_TOKEN_ID);
     assert_eq!(tokens.found().await, [false, false, true]);
     let again = store
-        .revoke_own_api_token(MEMBER_USER_ID, PERSONAL_TOKEN_ID)
+        .revoke_own_api_token(MEMBER_USER_ID, PERSONAL_TOKEN_ID, by_member())
         .await;
     assert_eq!(error_code(again), "not_found");
 }
@@ -467,14 +475,14 @@ async fn ap_01_6_no_token_is_stored_for_somebody_outside_the_team_suspended_or_g
     for team_id in [team_server.team_id.as_str(), MISSING_TEAM_ID] {
         let outside = new_token(&token, TEAM_TOKEN_ID, MEMBER_USER_ID, Some(team_id));
         assert_eq!(
-            error_code(store.store_api_token(outside).await),
+            error_code(store.store_api_token(outside, by_member()).await),
             "not_found"
         );
     }
     let missing_user_id = "0193b8a0-0000-7000-8000-0000000000fd";
     let gone = new_token(&token, PERSONAL_TOKEN_ID, missing_user_id, None);
     assert_eq!(
-        error_code(store.store_api_token(gone).await),
+        error_code(store.store_api_token(gone, by_member()).await),
         "unauthenticated"
     );
     let server = &team_server.server;
@@ -482,7 +490,7 @@ async fn ap_01_6_no_token_is_stored_for_somebody_outside_the_team_suspended_or_g
     assert_eq!(suspended.status, StatusCode::NO_CONTENT);
     let of_suspended = new_token(&token, PERSONAL_TOKEN_ID, MEMBER_USER_ID, None);
     assert_eq!(
-        error_code(store.store_api_token(of_suspended).await),
+        error_code(store.store_api_token(of_suspended, by_member()).await),
         "unauthenticated"
     );
     assert!(stored_token_ids(&team_server).await.is_empty());
@@ -520,7 +528,10 @@ async fn ap_01_6_a_token_stored_while_the_right_to_it_ends_does_not_outlive_it()
             ending.commit().await;
         };
         let (stored, ()) = tokio::join!(
-            store.store_api_token(new_token(&token, TEAM_TOKEN_ID, MEMBER_USER_ID, place)),
+            store.store_api_token(
+                new_token(&token, TEAM_TOKEN_ID, MEMBER_USER_ID, place),
+                by_member()
+            ),
             end_later
         );
         assert_eq!(error_code(stored), expected_code);
@@ -539,7 +550,7 @@ async fn ap_01_6_the_clean_up_deletes_what_expired_by_the_given_time_alone() {
         ..new_token(&long_living, OTHER_TOKEN_ID, MEMBER_USER_ID, None)
     };
     store
-        .store_api_token(long_living_token)
+        .store_api_token(long_living_token, by_member())
         .await
         .expect("the token is stored");
     let expiry: OffsetDateTime = fixed_now() + Duration::days(90);

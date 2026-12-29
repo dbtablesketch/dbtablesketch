@@ -1,5 +1,6 @@
 //! A request for every line of the team's table of routes, and the server they are sent to: a team with
-//! two owners, a member in a group, an empty group, a folder and a pending invitation.
+//! two owners, a member in a group, an empty group, a folder, a pending invitation
+//! and a colleague's API token.
 
 use axum::http::{Method, StatusCode};
 use dbtablesketch_server::features::teams::route_rules::{TEAM_PATH, TeamRightsRow, TeamRouteRule};
@@ -26,6 +27,12 @@ pub const FOLDER_ID: &str = "drafts";
 /// A pending invitation to the team, so a refused request to revoke it can be seen to do nothing.
 pub const INVITATION_ID: &str = "pending";
 
+/// The colleague's API token that opens the team.
+pub const TOKEN_ID: &str = "script";
+
+/// What is stored of that token.
+pub const TOKEN_HASH: &str = "hash-of-the-api-token";
+
 /// A value of the provider's claim whose people the team takes as admins.
 pub const CLAIM_VALUE: &str = "/staff/leads";
 
@@ -35,8 +42,8 @@ pub fn example_request(rule: &TeamRouteRule) -> (Option<String>, StatusCode) {
     match (rule.method.as_str(), rule.path) {
         (
             "GET",
-            "" | "/members" | "/claim-values" | "/groups" | "/folders" | "/invitations" | "/audit"
-            | "/audit/people" | "/audit/export",
+            "" | "/members" | "/claim-values" | "/groups" | "/folders" | "/invitations" | "/tokens"
+            | "/audit" | "/audit/people" | "/audit/export",
         ) => (None, StatusCode::OK),
         ("PATCH", "") => (
             Some(json!({ "name": "Renamed" }).to_string()),
@@ -82,7 +89,9 @@ pub fn example_request(rule: &TeamRouteRule) -> (Option<String>, StatusCode) {
             StatusCode::CREATED,
         ),
         ("POST", "/invitations/{invitation_id}/send-again") => (None, StatusCode::OK),
-        ("DELETE", "/invitations/{invitation_id}") => (None, StatusCode::NO_CONTENT),
+        ("DELETE", "/invitations/{invitation_id}" | "/tokens/{token_id}") => {
+            (None, StatusCode::NO_CONTENT)
+        }
         (method, path) => panic!("add a request for {method} {TEAM_PATH}{path} to this test"),
     }
 }
@@ -127,6 +136,19 @@ pub async fn start_with_colleagues(test_name: &str) -> TeamServer {
             ],
         )
         .await;
+    team_server
+        .change(
+            "INSERT INTO api_tokens (id, token_hash, last_characters, name, user_id, team_id, \
+             scope, created_at, expires_at) VALUES (?, ?, '1a2b', 'Schema script', ?, ?, 'read', \
+             '2026-12-13T09:30:00Z', '2027-03-13T09:30:00Z')",
+            &[
+                TOKEN_ID,
+                TOKEN_HASH,
+                COLLEAGUE_USER_ID,
+                &team_server.team_id,
+            ],
+        )
+        .await;
     // Without a claim named by the instance admin its routes are missing.
     let single_sign_on = json!({
         "issuer": "https://id.example.com",
@@ -166,6 +188,7 @@ pub async fn member_sends(team_server: &TeamServer, rule: &TeamRouteRule, team_i
         .replace("{group_id}", group_id)
         .replace("{folder_id}", FOLDER_ID)
         .replace("{invitation_id}", INVITATION_ID)
+        .replace("{token_id}", TOKEN_ID)
         .replace("{user_id}", concerned_user_id);
     assert!(!path.contains('{'), "fill in every id of {path}");
     let (body, _) = example_request(rule);

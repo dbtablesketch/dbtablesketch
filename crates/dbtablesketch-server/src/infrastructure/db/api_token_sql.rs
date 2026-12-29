@@ -1,11 +1,13 @@
 //! The statements of the repository of API tokens, the same on both databases but for the locks. None
 //! of them selects a hash.
 
-use super::read_time;
+use super::{read_time, stored_time};
 use crate::error::AppError;
 use crate::features::accounts::repository::User;
 use crate::features::api_tokens::api_token::ApiTokenScope;
 use crate::features::api_tokens::repository::{FoundApiToken, StoredApiToken, TeamApiToken};
+use crate::features::audit::event::{AuditDetails, AuditEvent};
+use crate::features::audit::kind::AuditKind;
 
 /// The columns of an [`ApiTokenRow`].
 macro_rules! api_token_columns {
@@ -62,6 +64,10 @@ pub(super) const SELECT_TOKENS_OF_TEAM: &str = concat!(
      WHERE api_tokens.team_id = $1 ORDER BY api_tokens.created_at DESC, api_tokens.id DESC"
 );
 
+/// The team the token `$1` of the person `$2` opens, NULL for their own diagrams.
+pub(super) const SELECT_TEAM_OF_OWN_TOKEN: &str =
+    "SELECT team_id FROM api_tokens WHERE id = $1 AND user_id = $2";
+
 /// Deletes the token `$1` of the person `$2` and answers its [`ApiTokenRow`].
 pub(super) const DELETE_OWN_TOKEN: &str = concat!(
     "DELETE FROM api_tokens WHERE id = $1 AND user_id = $2 RETURNING ",
@@ -87,6 +93,38 @@ pub(super) const DELETE_EXPIRED: &str = "DELETE FROM api_tokens WHERE expires_at
 /// wait for each other in a circle; the next clean-up takes them.
 pub(super) const DELETE_EXPIRED_UNLOCKED: &str = "DELETE FROM api_tokens WHERE id IN \
      (SELECT id FROM api_tokens WHERE expires_at <= $1 FOR UPDATE SKIP LOCKED)";
+
+/// What happened to a token.
+#[derive(Clone, Copy)]
+pub(super) enum ApiTokenChange {
+    Created,
+    Revoked,
+}
+
+/// The event of a token (AP-01.7), in the log of the team it opens or else in the instance's.
+pub(super) fn event_of_api_token(
+    token: &StoredApiToken,
+    change: ApiTokenChange,
+) -> Result<AuditEvent<'_>, AppError> {
+    let expires_at = stored_time(token.expires_at)?;
+    let details = AuditDetails::api_token(&token.user_id, &token.name, token.scope, expires_at);
+    Ok(match &token.team_id {
+        Some(team_id) => {
+            let kind = match change {
+                ApiTokenChange::Created => AuditKind::ApiTokenCreated,
+                ApiTokenChange::Revoked => AuditKind::ApiTokenRevoked,
+            };
+            AuditEvent::of_team(kind, team_id, &token.id, details)
+        }
+        None => {
+            let kind = match change {
+                ApiTokenChange::Created => AuditKind::AccountApiTokenCreated,
+                ApiTokenChange::Revoked => AuditKind::AccountApiTokenRevoked,
+            };
+            AuditEvent::of_instance(kind, &token.id, details)
+        }
+    })
+}
 
 /// A token without its hash.
 #[derive(sqlx::FromRow)]

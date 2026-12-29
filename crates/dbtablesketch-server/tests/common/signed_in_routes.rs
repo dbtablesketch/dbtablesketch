@@ -2,13 +2,16 @@
 
 /// The API routes that need a signed-in user (SV-04.14). A new route that takes `CurrentUser`
 /// joins this list.
-pub const SIGNED_IN_API_ROUTES: [(&str, &str); 74] = [
+pub const SIGNED_IN_API_ROUTES: [(&str, &str); 79] = [
     ("GET", "/api/auth/session"),
     ("POST", "/api/auth/sign-out-everywhere"),
     ("POST", "/api/account/email-confirmation"),
     ("PUT", "/api/account/email-confirmation"),
     ("GET", "/api/account/notifications"),
     ("PUT", "/api/account/notifications"),
+    ("GET", "/api/account/tokens"),
+    ("POST", "/api/account/tokens"),
+    ("DELETE", "/api/account/tokens/some-token"),
     ("POST", "/api/auth/oidc/connect"),
     ("POST", "/api/auth/oidc/disconnect"),
     ("POST", "/api/auth/oidc/sign-in-again"),
@@ -91,6 +94,8 @@ pub const SIGNED_IN_API_ROUTES: [(&str, &str); 74] = [
         "POST",
         "/api/teams/some-team/invitations/some-invitation/send-again",
     ),
+    ("GET", "/api/teams/some-team/tokens"),
+    ("DELETE", "/api/teams/some-team/tokens/some-token"),
     ("GET", "/api/teams/some-team/audit"),
     ("GET", "/api/teams/some-team/audit/people"),
     ("GET", "/api/teams/some-team/audit/export"),

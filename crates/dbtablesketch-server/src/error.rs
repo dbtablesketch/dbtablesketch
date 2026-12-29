@@ -8,7 +8,8 @@
 //! - `invalid_fields` (422): some fields break their rules; the answer adds `fields`, one entry
 //!   per failing field with its own code (`name_required`, `name_too_long`, `email_invalid`,
 //!   `email_required`, `password_length`, `password_required`, `unknown_setting`,
-//!   `setting_boolean_required`, `update_check_invalid`, `audit_days_invalid`, a message's
+//!   `setting_boolean_required`, `update_check_invalid`, `audit_days_invalid`, an API token's
+//!   `team_id_invalid`, `scope_invalid` and `expiry_invalid` (AP-01.1), a message's
 //!   `text_required`, `text_too_long`, `text_invalid` and `id_invalid` (DS-10.4), `count_invalid`
 //!   (DS-03.6), those of the audit log's filter in `features/audit/filter.rs`) and message.
 //! - `invalid_credentials` (401): sign-in with a wrong password or an unknown email, the same

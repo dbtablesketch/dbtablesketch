@@ -76,6 +76,14 @@ const kinds: Record<AuditKind, AuditKindEntry> = {
   group_member_removed: ofTeam((event) =>
     sentences.groupMemberRemoved(actorOf(event), subjectOf(event), groupNameOf(event)),
   ),
+  api_token_created: ofTeam((event) =>
+    sentences.teamTokenCreated(actorOf(event), tokenNameOf(event), tokenScopeOf(event)),
+  ),
+  api_token_revoked: ofTeam((event) =>
+    isAboutActor(event, event.concernedPerson?.id)
+      ? sentences.ownTeamTokenRevoked(actorOf(event), tokenNameOf(event))
+      : sentences.teamTokenRevoked(actorOf(event), granteeOf(event), tokenNameOf(event)),
+  ),
   diagram_access_given: ofTeam((event) => {
     const level = levelName(event.details.level?.new);
     return isAboutActor(event, event.concernedPerson?.id)
@@ -199,6 +207,12 @@ const kinds: Record<AuditKind, AuditKindEntry> = {
   account_invitation_revoked: ofInstance((event) =>
     sentences.serverInvitationRevoked(actorOf(event)),
   ),
+  account_api_token_created: ofInstance((event) =>
+    sentences.personalTokenCreated(actorOf(event), tokenNameOf(event), tokenScopeOf(event)),
+  ),
+  account_api_token_revoked: ofInstance((event) =>
+    sentences.personalTokenRevoked(actorOf(event), tokenNameOf(event)),
+  ),
   team_deleted: ofInstance((event) => sentences.teamDeleted(actorOf(event))),
   setting_changed: ofInstance((event) => {
     const { value } = event.details;
@@ -265,7 +279,7 @@ function subjectOf({ subject }: AuditEvent): string {
     : (subject.name ?? entryOf(deletedNames, subject.type) ?? subject.id);
 }
 
-/** Whose level on a diagram it is about: a group with the name it had then, or a person. */
+/** Whose level on a diagram or API token it is about: a group with the name it had then, or a person. */
 function granteeOf(event: AuditEvent): string {
   const { details, concernedPerson } = event;
   if (details.group !== undefined) {
@@ -284,6 +298,11 @@ function groupNameOf(event: AuditEvent): string {
       ? subjectOf(event)
       : auditMessages.deletedGroup;
 }
+
+const tokenNameOf = ({ details }: AuditEvent) =>
+  details.api_token?.name ?? auditMessages.unnamedToken;
+const tokenScopeOf = ({ details }: AuditEvent) =>
+  nameIn(auditMessages.tokenScopes, details.api_token?.scope);
 
 function describeGroupChange(event: AuditEvent): string {
   const { name, level } = event.details;

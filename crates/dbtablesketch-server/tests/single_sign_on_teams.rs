@@ -796,7 +796,7 @@ async fn ap_01_6_a_sign_in_that_ends_the_membership_ends_the_api_tokens_for_the_
         expires_at: now + time::Duration::days(90),
     };
     store
-        .store_api_token(new_token)
+        .store_api_token(new_token, AuditSource::by_user(MEMBER_USER_ID, now))
         .await
         .expect("the token is stored");
 

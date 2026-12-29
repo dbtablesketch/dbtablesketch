@@ -1367,8 +1367,12 @@ pub struct NoApiTokenRepository;
 
 #[async_trait]
 impl ApiTokenRepository for NoApiTokenRepository {
-    async fn store_api_token(&self, _new_token: NewApiToken) -> Result<(), AppError> {
-        Ok(())
+    async fn store_api_token(
+        &self,
+        new_token: NewApiToken,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<StoredApiToken, AppError> {
+        Ok(new_token.into_stored())
     }
 
     async fn find_api_token(&self, _token_hash: &str) -> Result<Option<FoundApiToken>, AppError> {
@@ -1394,6 +1398,7 @@ impl ApiTokenRepository for NoApiTokenRepository {
         &self,
         _user_id: &str,
         _token_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<StoredApiToken, AppError> {
         Err(api_token_not_found())
     }
@@ -1403,6 +1408,7 @@ impl ApiTokenRepository for NoApiTokenRepository {
         _role_check: RoleCheck<'_>,
         _team_id: &str,
         _token_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<StoredApiToken, AppError> {
         Err(team_not_found())
     }

@@ -6,6 +6,7 @@ use time::OffsetDateTime;
 use super::api_token::ApiTokenScope;
 use crate::error::AppError;
 use crate::features::accounts::repository::User;
+use crate::features::audit::event::AuditSource;
 use crate::features::teams::role::RoleCheck;
 
 /// The message a missing token answers with; another person's token answers the same.
@@ -39,6 +40,23 @@ pub struct NewApiToken {
     pub created_at: OffsetDateTime,
     /// When it stops working.
     pub expires_at: OffsetDateTime,
+}
+
+impl NewApiToken {
+    /// The token as it is stored, never used so far.
+    pub fn into_stored(self) -> StoredApiToken {
+        StoredApiToken {
+            id: self.id,
+            last_characters: self.last_characters,
+            name: self.name,
+            user_id: self.user_id,
+            team_id: self.team_id,
+            scope: self.scope,
+            created_at: self.created_at,
+            expires_at: self.expires_at,
+            last_used_at: None,
+        }
+    }
 }
 
 /// A stored token as its owner and its team's admins may see it: without its hash.
@@ -87,13 +105,18 @@ pub struct FoundApiToken {
 }
 
 /// Where API tokens are stored. They end with their person, with a suspension, and for a team's with
-/// the membership; nothing brings one back.
+/// the membership; nothing brings one back. Making and revoking one writes its event in the same
+/// transaction, for a team's token into the team's log and for any other into the instance's (AP-01.7).
 #[async_trait]
 pub trait ApiTokenRepository: Send + Sync {
-    /// Stores the token. The person is judged in the same transaction: outside the token's team it
+    /// Stores the token and answers it. The person is judged in the same transaction: outside the token's team it
     /// answers as a missing team, 404 `not_found`, and when they are suspended or gone 401
     /// `unauthenticated`.
-    async fn store_api_token(&self, new_token: NewApiToken) -> Result<(), AppError>;
+    async fn store_api_token(
+        &self,
+        new_token: NewApiToken,
+        audit_source: AuditSource<'_>,
+    ) -> Result<StoredApiToken, AppError>;
 
     /// The token with this hash, an expired one too; `None` for an unknown one and while its person is
     /// suspended.
@@ -119,6 +142,7 @@ pub trait ApiTokenRepository: Send + Sync {
         &self,
         user_id: &str,
         token_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<StoredApiToken, AppError>;
 
     /// Deletes a token that opens the team, whoever made it, and answers what it was; refused as
@@ -128,6 +152,7 @@ pub trait ApiTokenRepository: Send + Sync {
         role_check: RoleCheck<'_>,
         team_id: &str,
         token_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<StoredApiToken, AppError>;
 
     /// Stores when the token was used last. A token that is gone meanwhile stays gone.

@@ -1,18 +1,20 @@
 //! API tokens in PostgreSQL.
 
 use async_trait::async_trait;
-use sqlx::PgConnection;
+use sqlx::{PgConnection, Postgres, Transaction};
 use time::OffsetDateTime;
 
 use super::PostgresDatabase;
+use super::audit_events::insert_audit_event;
 use crate::error::AppError;
 use crate::features::api_tokens::repository::{
     ApiTokenRepository, FoundApiToken, NewApiToken, StoredApiToken, TeamApiToken,
     api_token_not_found,
 };
+use crate::features::audit::event::AuditSource;
 use crate::features::teams::role::{RoleCheck, team_not_found};
 use crate::infrastructure::db::api_token_sql::{
-    self, ApiTokenRow, FoundApiTokenRow, TeamApiTokenRow,
+    self, ApiTokenChange, ApiTokenRow, FoundApiTokenRow, TeamApiTokenRow, event_of_api_token,
 };
 use crate::infrastructure::db::stored_time;
 
@@ -29,10 +31,30 @@ pub(super) async fn delete_api_tokens(
     Ok(())
 }
 
+impl PostgresDatabase {
+    /// Starts a write on a token. Its event names the team, so the team is locked before anything of
+    /// it, as every other write on a team does, and the two never wait for each other in a circle.
+    async fn begin_api_token_write(
+        &self,
+        team_id: Option<&str>,
+    ) -> Result<Transaction<'static, Postgres>, AppError> {
+        match team_id {
+            Some(team_id) => self.begin_team_write(team_id).await,
+            None => self.pool.begin().await.map_err(AppError::internal),
+        }
+    }
+}
+
 #[async_trait]
 impl ApiTokenRepository for PostgresDatabase {
-    async fn store_api_token(&self, new_token: NewApiToken) -> Result<(), AppError> {
-        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
+    async fn store_api_token(
+        &self,
+        new_token: NewApiToken,
+        audit_source: AuditSource<'_>,
+    ) -> Result<StoredApiToken, AppError> {
+        let mut transaction = self
+            .begin_api_token_write(new_token.team_id.as_deref())
+            .await?;
         // The membership before the person, as deleting an account locks them.
         if let Some(team_id) = &new_token.team_id {
             sqlx::query_scalar::<_, String>(api_token_sql::SELECT_MEMBERSHIP_LOCKING)
@@ -62,7 +84,11 @@ impl ApiTokenRepository for PostgresDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
-        transaction.commit().await.map_err(AppError::internal)
+        let stored = new_token.into_stored();
+        let event = event_of_api_token(&stored, ApiTokenChange::Created)?;
+        insert_audit_event(&mut transaction, audit_source, event).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(stored)
     }
 
     async fn find_api_token(&self, token_hash: &str) -> Result<Option<FoundApiToken>, AppError> {
@@ -108,15 +134,29 @@ impl ApiTokenRepository for PostgresDatabase {
         &self,
         user_id: &str,
         token_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<StoredApiToken, AppError> {
-        sqlx::query_as::<_, ApiTokenRow>(api_token_sql::DELETE_OWN_TOKEN)
+        let team_id =
+            sqlx::query_scalar::<_, Option<String>>(api_token_sql::SELECT_TEAM_OF_OWN_TOKEN)
+                .bind(token_id)
+                .bind(user_id)
+                .fetch_optional(&self.pool)
+                .await
+                .map_err(AppError::internal)?
+                .ok_or_else(api_token_not_found)?;
+        let mut transaction = self.begin_api_token_write(team_id.as_deref()).await?;
+        let revoked = sqlx::query_as::<_, ApiTokenRow>(api_token_sql::DELETE_OWN_TOKEN)
             .bind(token_id)
             .bind(user_id)
-            .fetch_optional(&self.pool)
+            .fetch_optional(&mut *transaction)
             .await
             .map_err(AppError::internal)?
             .ok_or_else(api_token_not_found)?
-            .into_token()
+            .into_token()?;
+        let event = event_of_api_token(&revoked, ApiTokenChange::Revoked)?;
+        insert_audit_event(&mut transaction, audit_source, event).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(revoked)
     }
 
     async fn revoke_api_token_of_team(
@@ -124,6 +164,7 @@ impl ApiTokenRepository for PostgresDatabase {
         role_check: RoleCheck<'_>,
         team_id: &str,
         token_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<StoredApiToken, AppError> {
         let (mut transaction, _) = self.begin_checked_team_write(role_check, team_id).await?;
         let revoked = sqlx::query_as::<_, ApiTokenRow>(api_token_sql::DELETE_TOKEN_OF_TEAM)
@@ -134,6 +175,8 @@ impl ApiTokenRepository for PostgresDatabase {
             .map_err(AppError::internal)?
             .ok_or_else(api_token_not_found)?
             .into_token()?;
+        let event = event_of_api_token(&revoked, ApiTokenChange::Revoked)?;
+        insert_audit_event(&mut transaction, audit_source, event).await?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(revoked)
     }
