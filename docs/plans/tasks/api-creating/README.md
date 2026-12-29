@@ -70,8 +70,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-29.
-- [x] Part 1 The import, on the server (2026-12-29; its tests have not run yet, CI on its commit is open)
-- [ ] Part 2 SQL and DBML make a diagram
+- [x] Part 1 The import, on the server (2026-12-29; its tests passed on Linux, Windows and PostgreSQL)
+- [x] Part 2 SQL and DBML make a diagram (2026-12-29; its tests have not run yet, CI on its commit is open)
 - [ ] Part 3 Documents and patches make one too
 - [ ] Part 4 Bounds that keep the server up
 - [ ] Part 5 Asked twice, made once
@@ -86,20 +86,23 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D5 (2026-12-29, adviser): the row of a key is written before the import begins, as running, and gets its diagram in the transaction that stores it. A row left running by a server that stopped is free again at the next start. Reason: two requests at the same moment must make one diagram, also on two connections of PostgreSQL.
 - D6 (2026-12-29, part 1): without `dialect`, a DBML text gets the one its `database_type` names (IM-09.5), else MySQL. Reason: AP-06.3 asks for detection, while the app's own `#dbml=` link without `?driver=` reads every text as MySQL (`new-diagram-from-text.ts` always gives the parse a diagram dialect, which goes before the text's).
 - D7 (2026-12-29, part 1): the core skips a statement with more than 100 brackets inside each other, and natively one with an expression of more than 10,000 words and signs, with a warning like any it cannot read. Reason: sqlparser limits its calls to 50 but not a chain (`1 + 1 + ...`), whose tree is dropped by recursion, so no fixed stack is enough for 10 MB of it. In WebAssembly the chain is left to CR-04.7, whose tests need one that crashes.
+- D8 (2026-12-29, part 2): a body without an input, or with two, is one field error under the name `body` (`one_input_required`), and a field that is `null` counts as left out. Reason: no single field is at fault, as with `query` for a query string, and a script often sends `null` for what it does not have.
+- D9 (2026-12-29, part 2): making a diagram through `/v1` writes no audit event. Reason: `POST /api/diagrams` writes none either, and there is no kind for it.
 
 ## Handoff
 
-- Done: part 1. `make_diagram(input, name, dialect, clock)` in `crates/dbtablesketch-server/src/features/diagram_making/` gives a `MadeDiagram` (document, dialect, counts, warnings, skipped) or a `MakingError`: `Refused` (reason, message, line, column, `operation_index`) or `Failed` (an `AppError`). It is the only way in, and always runs on a thread of its own with 64 MiB of stack; a panic there is the error of the one request.
-- Not run yet, since no test runs on the laptop: all of `tests/diagram_making.rs` (AP-06.4), `tests/deep_inputs.rs` (AP-10.7), the tests in `import_thread.rs` and in the core's `statement_depth.rs`, and `sql_import_counts.rs`, whose counts moved to `tests/common/sql_fixture_counts.rs`, which the server's test reads too. Ran: clippy over the core and the server with all targets, `cargo fmt`, prettier, eslint, the typecheck (only the five known errors about WASM modules that are not built here), `cargo clean`.
-- CI: on `eb8ea546` (the start) nothing had failed, but many jobs were still queued. On part 1's commit it is open: read it first. `deep_inputs.rs` is the one to look at, also for its time in a debug build on Windows.
-- Sizes: the image was 21,948,844 bytes on `9fa3a3cc` (api-reading), budget 23,750,000. The size with the `import` feature is not known yet: read it in the `docker image` job of part 1's commit and write it here. The binary alone is not measured on a pull request.
-- For part 2: `message` of a refusal is the core's own and can quote the input, so do not send it as it is; `line` and `column` are safe. `warnings` and `skipped` are the import log's and quote names and statements on purpose (AP-06.5). `SkippedStatement` has `statement`, where the answer promises `message`.
-- For part 2: the name is not checked in `make_diagram`; check it before. A name the core refuses for a patch would be a 500.
-- For part 3: `DiagramInput::Patch` takes the operations as JSON already read, so `patch_input.rs` checks the version, size, depth and shape before it. `serde_json` refuses 100,000 levels itself (tested).
+- Done: part 2. `POST /v1/diagrams` with `ddl` or `dbml`, `name` and `dialect` (`features/api/creating.rs`, row `CreateDiagram`, scope `read_write`) answers 201 with AP-03.1's fields, `warnings`, `skipped` and `Location`. `DiagramMakingService::make_and_store` (`features/diagram_making/service.rs`) makes and stores; `/mcp` can call it too. Part 1's function `make_diagram` is unchanged but for a line in `NoTables`: that of the first statement that could not be read.
+- New codes: 422 `invalid_schema` with `line` and `column` when known (`AppError::InvalidSchema`, whose words are the server's own), 413 `schema_too_large`, and the field codes `one_input_required`, `ddl_invalid`, `dbml_invalid`, `name_invalid`, `dialect_invalid`. A name with a zero byte is refused, since PostgreSQL takes none.
+- Not run yet, since no test runs on the laptop: `tests/v1_creating.rs` (AP-06.1 to AP-06.3, AP-06.5, AP-01.4), `tests/v1_bodies.rs` (AP-09.3), and the tests that send every route of the table, which now go through `example_request` in `tests/common/v1_requests.rs`. Ran: clippy over the server with all targets, `cargo fmt --check`, `bun run check` (only the five known errors about WASM modules that are not built here), `cargo clean`.
+- CI: part 1's commit `a73e05f8` passed (59 of 60 check runs; `server e2e` had only its clean-up step left when part 2 was pushed). `deep_inputs.rs` takes 14.2 seconds on Windows in a debug build and no stack overflowed there. On part 2's commit CI is open: read it first.
+- Sizes: the image was 21,950,083 bytes on `a73e05f8`, budget 23,750,000. That is not yet the size with the import: no route called it, so the linker left it out. Part 2's commit is the first that has it: read it in the `docker image` job (Image size) and write it here. Above the budget, make it small first, then raise it with the numbers.
+- For a new route with a body: its example goes into `example_body` in `tests/common/v1_requests.rs`, else the tests over all routes fail. A schema of `openapi/v1.json` may name its own `additionalProperties`, which the tests then keep (used for `unknown_field`).
+- For part 3: `CreateDiagramFields` in `creating.rs` gets `document` and `patch`, with their names in `FIELD_NAMES`, `ONE_INPUT_REQUIRED`'s message and `NewDiagram` in `openapi/v1.json`; until then both are `unknown_field`. `AppError::InvalidSchema` has no `op_index` yet, `making_error` drops the operation's number, and `assert_v1_answer` allows only `line` and `column` beside the code. `RefusalReason::NoDialect` answers `dialect_invalid`.
+- For part 3: `make_diagram` takes operations as JSON already read, so `patch_input.rs` checks the version, size, depth and shape before it.
+- For part 4: `schema_too_large` is answered, but by the core, after the import's thread has started and not before. A body over the limit still answers `body_too_large`, where AP-10.5 wants `diagram_too_large`: change `creating.rs`, `TooLargeError` in `openapi/v1.json` and `tests/v1_bodies.rs`. Nothing looks at the size of the document that was made, which can be over `DBTABLESKETCH_MAX_DIAGRAM_BYTES` when that is set low. When the client hangs up, the import goes on but its diagram is not stored (AP-06.7, D4).
 - For part 4: a panic's message goes to the log through Rust's own hook and can quote the text it stopped at. Not tried: brackets up to sqlparser's 50 around something wrong, which it may read many times over (`maybe_parse` in `FROM ((((...`); measure the time.
 - For the adviser: the app's `#dbml=` link ignores `database_type` (D6), a small fix of its own.
-- Decisions: D1 to D7.
-- Files: `diagram_making/` (`mod.rs`, `made_diagram.rs`, `import_thread.rs`), `import/sql/statement_depth.rs`, `sql_parse.rs`, `token_reader.rs`, the server's `Cargo.toml`, the tests above, `server-tests-on-both-databases.ts`, `09-core-interface.md`, `10-architecture.md`.
-- Checked by the adviser on the commit, part 1's code read whole on 2026-12-29: nothing to fix; its tests have not run yet.
-- Left: parts 2 to 6.
+- Decisions: D1 to D9.
+- Files: `creating.rs`, `diagram_making/service.rs`, `made_diagram.rs`, `route_rules.rs`, `routes.rs`, `error.rs`, `openapi/v1.json`, the tests above, `server-tests-on-both-databases.ts`, `09-core-interface.md`, `CHANGELOG.md`.
+- Left: parts 3 to 6.
 - Open questions: none.

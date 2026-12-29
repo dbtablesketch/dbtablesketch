@@ -8,6 +8,7 @@ mod common;
 use axum::body::Body;
 use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, COOKIE, SET_COOKIE, WWW_AUTHENTICATE};
 use axum::http::{Method, Request, StatusCode};
+use dbtablesketch_server::features::api::route_rules::TokenRightsRow;
 use dbtablesketch_server::features::api_tokens::api_token::ApiTokenScope;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
 use serde_json::{Value, json};
@@ -19,19 +20,20 @@ use common::sharing_server::{LIBRARY_ID, SharingServer};
 use common::signed_in_routes::every_signed_in_request;
 use common::team_server::{MEMBER_USER_ID, TeamServer, grant_path};
 use common::v1_requests::{
-    assert_v1_answer, example_path, make_api_token, routes_with_token, v1_get, v1_library_path,
-    v1_request,
+    assert_v1_answer, example_path, example_request, make_api_token, routes_with_token, v1_get,
+    v1_library_path, v1_request,
 };
 
 const SECOND_TEAM_ID: &str = "second-team";
 
 /// Sends every line of the table with a token that must not find the library: each route below a
-/// diagram answers as for an unknown id, any other one does not name it, and nothing changes.
+/// diagram answers as for an unknown id, any other one does not name it, and nothing changes. The one that
+/// makes a diagram names no other and changes something, so it is not sent.
 async fn assert_library_is_missing(server: &SharingServer, token: &str, case: &str) {
     // The first request stores when the token was used, and those after it at the same time do not.
     v1_get(server, "/v1/diagrams", Some(token)).await;
     let contents_before = server.database.contents().await;
-    for rule in routes_with_token() {
+    for rule in routes_with_token().filter(|rule| rule.row != TokenRightsRow::CreateDiagram) {
         let path = example_path(rule);
         let case = format!("{} {path}: {case}", rule.method);
         let answer = server
@@ -91,7 +93,7 @@ async fn ap_01_4_a_read_token_opens_only_the_routes_that_need_read() {
     for rule in routes_with_token() {
         let path = example_path(rule);
         let case = format!("{} {path}", rule.method);
-        let request = v1_request(rule.method.clone(), &path, Some(&made.token));
+        let request = example_request(rule, Some(&made.token));
         let answer = server.send_request(request).await;
         assert_v1_answer(&answer, &case);
         if rule.row.needed_scope() == Some(ApiTokenScope::Read) {
@@ -286,7 +288,7 @@ async fn ap_01_5_a_session_opens_nothing_at_v1_and_is_not_renewed_there() {
         for token in [None, Some(made.token.as_str())] {
             let has_token = token.is_some();
             let case = format!("{} {path}, with a token: {has_token}", rule.method);
-            let mut request = v1_request(rule.method.clone(), &path, token);
+            let mut request = example_request(rule, token);
             let cookie = session_cookie.parse().expect("the cookie is a header");
             request.headers_mut().insert(COOKIE, cookie);
             // This also checks that the answer sets no cookie.

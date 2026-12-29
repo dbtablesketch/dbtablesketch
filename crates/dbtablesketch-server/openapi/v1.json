@@ -3,8 +3,8 @@
   "info": {
     "title": "DBTableSketch API",
     "version": "1",
-    "summary": "Read the diagrams of a DBTableSketch server from a program.",
-    "description": "A program reads with an API token what the token's person can open in one place: their own diagrams, or those of one team.\n\n**Tokens.** Send the token in the header `Authorization: Bearer <token>` with each request. Nothing else opens this API: no cookie and no parameter of the address. A token never opens more than its person can open at that moment.\n\n**Answers.** An answer is a JSON object with `data`, or with `error`, which has a `code` for the program and a `message` for a person. This description, the format of a patch and a schema as Markdown are the only answers without either. Besides the errors of each request, an address this API does not have answers 404 `not_found`, and another method on one it has answers 405 `method_not_allowed` with the header `Allow`.\n\n**Asking again.** Most answers have a header `ETag`. Send its value back in `If-None-Match`, and as long as the answer would be the same it is 304 without a body, which costs the server little.\n\n**Limits.** A server answers as many requests as it can, unless its admin has set how many a minute may have. Each token then has its own count, and requests without a working token count for the address they come from. The headers `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` say where the count stands. Above the limit the answer is 429 `rate_limited`: wait as many seconds as `Retry-After` says. A working token is never refused for what others send from its address. This description is never counted.\n\n**Web pages.** No answer lets a page of another site read it. Call the API from a server or a script, where nobody else can read the token.\n\n**Changes.** From version 1.0.0 of DBTableSketch on, nothing at `/v1` goes away or changes its meaning. Before that a beta can change it, and the changelog says so. New requests, fields, codes and values can come at any time, so a program should pass over what it does not know.",
+    "summary": "Read the diagrams of a DBTableSketch server from a program, and make new ones.",
+    "description": "A program reads with an API token what the token's person can open in one place: their own diagrams, or those of one team. With a token of the scope `read_write` it can also make new diagrams there.\n\n**Tokens.** Send the token in the header `Authorization: Bearer <token>` with each request. Nothing else opens this API: no cookie and no parameter of the address. A token never opens more than its person can open at that moment.\n\n**Answers.** An answer is a JSON object with `data`, or with `error`, which has a `code` for the program and a `message` for a person. This description, the format of a patch and a schema as Markdown are the only answers without either. Besides the errors of each request, an address this API does not have answers 404 `not_found`, and another method on one it has answers 405 `method_not_allowed` with the header `Allow`.\n\n**Asking again.** Most answers have a header `ETag`. Send its value back in `If-None-Match`, and as long as the answer would be the same it is 304 without a body, which costs the server little.\n\n**Limits.** A server answers as many requests as it can, unless its admin has set how many a minute may have. Each token then has its own count, and requests without a working token count for the address they come from. The headers `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` say where the count stands. Above the limit the answer is 429 `rate_limited`: wait as many seconds as `Retry-After` says. A working token is never refused for what others send from its address. This description is never counted.\n\n**Web pages.** No answer lets a page of another site read it. Call the API from a server or a script, where nobody else can read the token.\n\n**Changes.** From version 1.0.0 of DBTableSketch on, nothing at `/v1` goes away or changes its meaning. Before that a beta can change it, and the changelog says so. New requests, fields, codes and values can come at any time, so a program should pass over what it does not know.",
     "license": { "name": "GNU Affero General Public License v3.0", "identifier": "AGPL-3.0-only" }
   },
   "servers": [{ "url": "/", "description": "The server this description comes from." }],
@@ -103,6 +103,169 @@
                         "message": "Give a whole number from 1 to 100."
                       }
                     }
+                  }
+                }
+              }
+            }
+          },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "operationId": "createDiagram",
+        "summary": "Make a diagram from SQL or DBML",
+        "description": "Makes a new diagram as File > Import in the editor does and stores it in the token's place, private and with a new id. In a team, its groups get the access they have to each new diagram. The tables are laid out by the server. The diagram is there when the answer comes, and what the import did not keep is in `warnings` and `skipped`. An answer that is an error has stored nothing. Needs the scope `read_write`.",
+        "security": [{ "apiToken": ["read_write"] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/NewDiagram" },
+              "example": {
+                "name": "Bakery",
+                "dialect": "postgresql",
+                "ddl": "CREATE TABLE customers (id bigint PRIMARY KEY);\nCREATE TABLE orders (id bigint PRIMARY KEY, customer_id bigint REFERENCES customers (id));"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new diagram.",
+            "headers": {
+              "Location": {
+                "description": "The path of the new diagram in this API.",
+                "required": true,
+                "schema": { "type": "string", "format": "uri-reference" }
+              },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreatedDiagramAnswer" },
+                "example": {
+                  "data": {
+                    "id": "0193c5d2-7a40-7000-8000-00000000a001",
+                    "name": "Bakery",
+                    "description": "",
+                    "dialect": "postgresql",
+                    "revision": 1,
+                    "table_count": 2,
+                    "created_at": "2026-12-01T10:00:00Z",
+                    "updated_at": "2026-12-01T10:00:00Z",
+                    "visibility": "private",
+                    "access": "admin",
+                    "url": "/d/0193c5d2-7a40-7000-8000-00000000a001",
+                    "share_url": null,
+                    "embed_url": null,
+                    "warnings": [],
+                    "skipped": [{ "line": 14, "message": "CREATE VIEW open_orders" }]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not a JSON object.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InvalidJsonError" },
+                "example": {
+                  "error": {
+                    "code": "invalid_json",
+                    "message": "The request body must be a JSON object."
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "403": {
+            "description": "`insufficient_scope`: the token has the scope `read` alone. `api_closed` and `sign_in_again` are those of the other requests: the admin of the server has turned the API off, or the token rests until its person has signed in.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "With `insufficient_scope` alone: `Bearer` with the error and the scope that is needed.",
+                "schema": { "type": "string" }
+              },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreateRefusedError" },
+                "example": {
+                  "error": {
+                    "code": "insufficient_scope",
+                    "message": "The scope of this API token does not allow this."
+                  }
+                }
+              }
+            }
+          },
+          "409": { "$ref": "#/components/responses/SetupRequired" },
+          "413": {
+            "description": "`schema_too_large`: `ddl` or `dbml` is larger than an import takes, which is 10 MB. `body_too_large`: the whole body is larger than the admin of the server allows for a diagram.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TooLargeError" },
+                "example": {
+                  "error": {
+                    "code": "schema_too_large",
+                    "message": "This input is larger than an import takes."
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not said to be `application/json`.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnsupportedMediaTypeError" },
+                "example": {
+                  "error": {
+                    "code": "unsupported_media_type",
+                    "message": "Send the body as application/json."
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`invalid_fields`: a field is wrong, unknown or missing. `invalid_schema`: the input cannot be read, or holds no table.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InvalidNewDiagramError" },
+                "example": {
+                  "error": {
+                    "code": "invalid_schema",
+                    "message": "The input cannot be read.",
+                    "line": 3,
+                    "column": 12
                   }
                 }
               }
@@ -876,6 +1039,90 @@
         "required": ["data"],
         "properties": { "data": { "$ref": "#/components/schemas/Diagram" } }
       },
+      "NewDiagram": {
+        "type": "object",
+        "description": "What to make a diagram from: either `ddl` or `dbml`, not both. A field that is null counts as left out.",
+        "properties": {
+          "ddl": {
+            "type": ["string", "null"],
+            "description": "SQL with `CREATE TABLE` statements, a dump for example."
+          },
+          "dbml": { "type": ["string", "null"], "description": "A schema as DBML." },
+          "name": {
+            "type": ["string", "null"],
+            "description": "The name of the diagram, which is not blank. Without it the diagram is called \"Imported diagram\"."
+          },
+          "dialect": {
+            "type": ["string", "null"],
+            "description": "The database the schema is for. Without it the server finds it in the input, and takes `mysql` when the input does not show one.",
+            "enum": ["mysql", "mariadb", "postgresql", "sqlserver", "sqlite", null]
+          }
+        }
+      },
+      "CreatedDiagram": {
+        "type": "object",
+        "description": "The new diagram, with what the import did not keep.",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "dialect",
+          "revision",
+          "table_count",
+          "created_at",
+          "updated_at",
+          "visibility",
+          "access",
+          "url",
+          "share_url",
+          "embed_url",
+          "warnings",
+          "skipped"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Diagram/properties/id" },
+          "name": { "$ref": "#/components/schemas/Diagram/properties/name" },
+          "description": { "$ref": "#/components/schemas/Diagram/properties/description" },
+          "dialect": { "$ref": "#/components/schemas/Diagram/properties/dialect" },
+          "revision": { "$ref": "#/components/schemas/Diagram/properties/revision" },
+          "table_count": { "$ref": "#/components/schemas/Diagram/properties/table_count" },
+          "created_at": { "$ref": "#/components/schemas/Diagram/properties/created_at" },
+          "updated_at": { "$ref": "#/components/schemas/Diagram/properties/updated_at" },
+          "visibility": { "$ref": "#/components/schemas/Diagram/properties/visibility" },
+          "access": { "$ref": "#/components/schemas/Diagram/properties/access" },
+          "url": { "$ref": "#/components/schemas/Diagram/properties/url" },
+          "share_url": { "$ref": "#/components/schemas/Diagram/properties/share_url" },
+          "embed_url": { "$ref": "#/components/schemas/Diagram/properties/embed_url" },
+          "warnings": {
+            "type": "array",
+            "description": "What was read in another way than it was written, or in part, by line.",
+            "items": { "$ref": "#/components/schemas/ImportNote" }
+          },
+          "skipped": {
+            "type": "array",
+            "description": "The statements that are not in the diagram, by line.",
+            "items": { "$ref": "#/components/schemas/ImportNote" }
+          }
+        }
+      },
+      "ImportNote": {
+        "type": "object",
+        "description": "One line of the import log. Its text can quote the input.",
+        "required": ["line", "message"],
+        "properties": {
+          "line": {
+            "type": ["integer", "null"],
+            "minimum": 1,
+            "description": "The line of the input, null when it is about none."
+          },
+          "message": { "type": "string" }
+        }
+      },
+      "CreatedDiagramAnswer": {
+        "type": "object",
+        "required": ["data"],
+        "properties": { "data": { "$ref": "#/components/schemas/CreatedDiagram" } }
+      },
       "DiagramPage": {
         "type": "object",
         "required": ["data", "next_cursor"],
@@ -1430,6 +1677,129 @@
           }
         }
       },
+      "InvalidNewDiagramError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["invalid_fields", "invalid_schema"] },
+              "message": { "type": "string" },
+              "fields": {
+                "type": "object",
+                "description": "With `invalid_fields`: what is wrong, by the name of the field.",
+                "minProperties": 1,
+                "properties": {
+                  "body": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["one_input_required"] },
+                      "message": { "type": "string" }
+                    },
+                    "description": "The body as a whole: it has neither `ddl` nor `dbml`, or both."
+                  },
+                  "ddl": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["ddl_invalid"] },
+                      "message": { "type": "string" }
+                    }
+                  },
+                  "dbml": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["dbml_invalid"] },
+                      "message": { "type": "string" }
+                    }
+                  },
+                  "name": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["name_invalid"] },
+                      "message": { "type": "string" }
+                    }
+                  },
+                  "dialect": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["dialect_invalid"] },
+                      "message": { "type": "string" }
+                    }
+                  }
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": { "type": "string", "enum": ["unknown_field"] },
+                    "message": { "type": "string" }
+                  },
+                  "description": "A field this request does not have, by its own name."
+                }
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "With `invalid_schema`: the line of the input it is about, when that is known."
+              },
+              "column": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "With `invalid_schema`: the column in that line, when that is known."
+              }
+            }
+          }
+        }
+      },
+      "InvalidJsonError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["invalid_json"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "TooLargeError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["body_too_large", "schema_too_large"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "UnsupportedMediaTypeError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["unsupported_media_type"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
       "UnauthenticatedError": {
         "type": "object",
         "required": ["error"],
@@ -1453,6 +1823,23 @@
             "required": ["code", "message"],
             "properties": {
               "code": { "type": "string", "enum": ["api_closed", "sign_in_again"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "CreateRefusedError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["api_closed", "sign_in_again", "insufficient_scope"]
+              },
               "message": { "type": "string" }
             }
           }

@@ -162,7 +162,7 @@ fn ap_11_2_a_route_a_description_or_a_scope_too_many_is_seen() {
     let document = openapi_document();
     let mut more_routes = V1_ROUTE_RULES.to_vec();
     more_routes.push(V1Route {
-        method: Method::POST,
+        method: Method::PUT,
         path: DIAGRAMS_PATH,
         row: TokenRightsRow::ListDiagrams,
         audit_kinds: WRITES_NO_EVENT,
@@ -171,7 +171,7 @@ fn ap_11_2_a_route_a_description_or_a_scope_too_many_is_seen() {
 
     let list = "/v1/diagrams";
     let mut more_descriptions = document.clone();
-    more_descriptions["paths"][list]["post"] = document["paths"][list]["get"].clone();
+    more_descriptions["paths"][list]["put"] = document["paths"][list]["get"].clone();
     let mut other_scope = document;
     other_scope["paths"][list]["get"]["security"] = json!([{ "apiToken": ["read_write"] }]);
     for changed in [more_descriptions, other_scope] {
@@ -181,28 +181,31 @@ fn ap_11_2_a_route_a_description_or_a_scope_too_many_is_seen() {
 
 // AC: AP-11.1
 #[test]
-fn ap_11_1_every_example_is_an_answer_by_its_own_schema() {
+fn ap_11_1_every_example_is_a_body_by_its_own_schema() {
     let document = openapi_document();
-    let mut example_count = 0;
-    for path_item in document["paths"]
-        .as_object()
-        .expect("it has paths")
+    let path_items = document["paths"].as_object().expect("it has paths");
+    let operations = path_items
         .values()
-    {
-        let responses = path_item["get"]["responses"].as_object();
-        for (status, response) in responses.expect("a request has answers") {
-            let content = &resolved(&document, response)["content"]["application/json"];
-            let Some(example) = content.get("example") else {
-                continue;
-            };
-            let validator = content_validator(content);
-            assert!(validator.is_valid(example), "{status}: {example}");
-            // An answer with a field more is another one.
-            let mut with_unknown_field = example.clone();
-            with_unknown_field["surprise"] = json!(1);
-            assert!(!validator.is_valid(&with_unknown_field), "{status}");
-            example_count += 1;
-        }
+        .flat_map(|path_item| METHOD_NAMES.map(|method| &path_item[method]))
+        .filter(|operation| operation.is_object());
+    let contents = operations.flat_map(|operation| {
+        let responses = operation["responses"].as_object();
+        let responses = responses.expect("a request has answers").values();
+        let bodies = responses.chain(operation.get("requestBody"));
+        bodies.map(|body| &resolved(&document, body)["content"]["application/json"])
+    });
+    let mut example_count = 0;
+    for content in contents {
+        let Some(example) = content.get("example") else {
+            continue;
+        };
+        let validator = content_validator(content);
+        assert!(validator.is_valid(example), "{example}");
+        // A body with a field more is another one.
+        let mut with_unknown_field = example.clone();
+        with_unknown_field["surprise"] = json!(1);
+        assert!(!validator.is_valid(&with_unknown_field), "{example}");
+        example_count += 1;
     }
     assert!(example_count > 0, "the document has examples");
 }

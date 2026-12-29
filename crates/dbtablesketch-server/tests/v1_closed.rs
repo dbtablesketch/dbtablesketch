@@ -10,8 +10,8 @@ use serde_json::{Value, json};
 
 use common::sharing_server::SharingServer;
 use common::v1_requests::{
-    assert_v1_answer, example_path, make_api_token, routes_with_token, v1_get, v1_library_path,
-    v1_request,
+    assert_v1_answer, example_path, example_request, make_api_token, routes_with_token, v1_get,
+    v1_library_path, v1_request,
 };
 
 const OWN_TOKENS_PATH: &str = "/api/account/tokens";
@@ -52,7 +52,7 @@ async fn ap_10_8_a_closed_api_refuses_every_route_and_opened_again_the_token_wor
             (None, "no token"),
         ] {
             let case = format!("{} {path} with {case}", rule.method);
-            let request = v1_request(rule.method.clone(), &path, token);
+            let request = example_request(rule, token);
             let answer = server.send_request(request).await;
             assert_v1_answer(&answer, &case);
             assert_eq!(answer.status, StatusCode::FORBIDDEN, "{case}");
@@ -68,7 +68,7 @@ async fn ap_10_8_a_closed_api_refuses_every_route_and_opened_again_the_token_wor
     set_api_open(&server, true).await;
     for rule in routes_with_token() {
         let path = example_path(rule);
-        let request = v1_request(rule.method.clone(), &path, Some(&made.token));
+        let request = example_request(rule, Some(&made.token));
         let answer = server.send_request(request).await;
         assert_v1_answer(&answer, &path);
         assert!(answer.status.is_success(), "{} {path}", rule.method);

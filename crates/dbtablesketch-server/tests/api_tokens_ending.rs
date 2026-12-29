@@ -21,7 +21,8 @@ use common::single_sign_on_server::SingleSignOnServer;
 use common::team_server::{MEMBER_USER_ID, TEAM_NAME, TeamServer};
 use common::user_requests::{delete_own_account, send_suspension};
 use common::v1_requests::{
-    assert_v1_answer, example_path, make_api_token, routes_with_token, v1_get, v1_request,
+    assert_v1_answer, example_path, example_request, make_api_token, routes_with_token, v1_get,
+    v1_request,
 };
 use common::{fixed_now, test_password, valid_password};
 
@@ -166,7 +167,7 @@ impl ServerWithProvider {
         for rule in routes_with_token() {
             let path = example_path(rule);
             let case = format!("{} {path} after {passed}", rule.method);
-            let request = v1_request(rule.method.clone(), &path, Some(&self.member_api_token));
+            let request = example_request(rule, Some(&self.member_api_token));
             let answer = answer_of(self.server.state(), request).await;
             assert_v1_answer(&answer, &case);
             assert_eq!(answer.status, StatusCode::FORBIDDEN, "{case}");

@@ -24,7 +24,8 @@ use crate::error::{AppError, FieldError};
 pub const SCHEMA_PATCH_CONTRACT: &str =
     include_str!("../../../../../packages/core-protocol/schema-patch-contract.json");
 
-const DIALECT_INVALID: FieldError = FieldError {
+/// What a dialect that is none answers with.
+pub(super) const DIALECT_INVALID: FieldError = FieldError {
     field: Cow::Borrowed("dialect"),
     code: "dialect_invalid",
     message: "Give mysql, mariadb, postgresql, sqlserver or sqlite.",

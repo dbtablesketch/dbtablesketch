@@ -12,7 +12,8 @@
 //!   `setting_boolean_required`, `update_check_invalid`, `audit_days_invalid`,
 //!   `api_requests_per_minute_invalid`, an API token's
 //!   `team_id_invalid`, `scope_invalid` and `expiry_invalid` (AP-01.1), `unknown_field` in `/v1`
-//!   (AP-09.3), a message's
+//!   (AP-09.3), a new diagram's `one_input_required`, `ddl_invalid`, `dbml_invalid`, `name_invalid`
+//!   and `dialect_invalid` there (AP-06), a message's
 //!   `text_required`, `text_too_long`, `text_invalid` and `id_invalid` (DS-10.4), `count_invalid`
 //!   (DS-03.6), those of the audit log's filter in `features/audit/filter.rs`) and message.
 //! - `invalid_credentials` (401): sign-in with a wrong password or an unknown email, the same
@@ -69,6 +70,9 @@
 //! - `invalid_document` (422): the body is not a DBTableSketch diagram document (SV-06.7).
 //! - `format_too_new` (422): the document's `format_version` is newer than this server reads
 //!   (SV-06.7).
+//! - `invalid_schema` (422): SQL or DBML sent to `/v1` cannot be read or holds no table; the answer adds
+//!   `line` and `column` when they are known (AP-06.5).
+//! - `schema_too_large` (413): SQL or DBML sent to `/v1` is over the import's limit (AP-10.5).
 //! - `invalid_version` (422): a version's name or note breaks its rule; the answer adds `fields`,
 //!   as `invalid_fields` does (`name_required`, `name_too_long`, `note_too_long`) (VH-01.3).
 //! - `anchor_not_found` (422): a discussion is started about an object that the diagram does not have,
@@ -350,6 +354,21 @@ pub enum AppError {
     /// `format_too_new`.
     #[error("format too new")]
     FormatTooNew,
+    /// SQL or DBML sent to `/v1` makes no diagram: 422, code `invalid_schema`, with the line and the
+    /// column when they are known (AP-06.5). The core's own words are never sent, since they can quote
+    /// the input.
+    #[error("invalid schema")]
+    InvalidSchema {
+        /// What is wrong with it.
+        message: &'static str,
+        /// The line of the input, from 1.
+        line: Option<u64>,
+        /// The column, from 1.
+        column: Option<u64>,
+    },
+    /// SQL or DBML sent to `/v1` over the import's limit: 413, code `schema_too_large` (AP-10.5).
+    #[error("schema too large")]
+    SchemaTooLarge,
     /// A version's name or note breaks its rule: 422, code `invalid_version`, with one entry per
     /// field (VH-01.3).
     #[error("invalid version")]
@@ -613,6 +632,8 @@ impl AppError {
             Self::RevisionConflict { .. } => "revision_conflict",
             Self::InvalidDocument => "invalid_document",
             Self::FormatTooNew => "format_too_new",
+            Self::InvalidSchema { .. } => "invalid_schema",
+            Self::SchemaTooLarge => "schema_too_large",
             Self::InvalidVersion(_) => "invalid_version",
             Self::AnchorNotFound => "anchor_not_found",
             Self::MentionNotAllowed => "mention_not_allowed",
@@ -677,6 +698,7 @@ impl AppError {
             | Self::ConfirmationMismatch { .. }
             | Self::InvalidDocument
             | Self::FormatTooNew
+            | Self::InvalidSchema { .. }
             | Self::InvalidVersion(_)
             | Self::AnchorNotFound
             | Self::MentionNotAllowed
@@ -736,7 +758,9 @@ impl AppError {
             | Self::EmailOff
             | Self::ThumbnailOutdated { .. }
             | Self::ShareImageOutdated { .. } => StatusCode::CONFLICT,
-            Self::BodyTooLarge | Self::DiagramTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::BodyTooLarge | Self::DiagramTooLarge | Self::SchemaTooLarge => {
+                StatusCode::PAYLOAD_TOO_LARGE
+            }
             Self::UpgradeRequired => StatusCode::UPGRADE_REQUIRED,
             Self::UnsupportedMediaType { .. } => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::TooManyConnections
@@ -865,6 +889,8 @@ impl AppError {
             Self::RevisionConflict { .. } => "This diagram was changed since you opened it.",
             Self::InvalidDocument => "The body is not a DBTableSketch diagram document.",
             Self::FormatTooNew => "This diagram was saved by a newer version of DBTableSketch.",
+            Self::InvalidSchema { message, .. } => message,
+            Self::SchemaTooLarge => "This input is larger than an import takes.",
             Self::InvalidVersion(_) => "The version's name or note needs changes.",
             Self::AnchorNotFound => "The diagram has no such object any more.",
             Self::MentionNotAllowed => "Somebody in this message cannot be mentioned here.",
@@ -963,6 +989,14 @@ impl IntoResponse for AppError {
         | Self::ShareImageOutdated { stored_revision } = &self
         {
             error.insert("revision".to_owned(), json!(stored_revision));
+        }
+        if let Self::InvalidSchema { line, column, .. } = &self {
+            let places = [("line", line), ("column", column)];
+            for (name, place) in places {
+                if let Some(place) = place {
+                    error.insert(name.to_owned(), json!(place));
+                }
+            }
         }
         if let Self::LastOwnerOfTeams { team_names } = &self {
             error.insert("teams".to_owned(), json!(team_names));

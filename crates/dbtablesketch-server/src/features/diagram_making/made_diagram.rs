@@ -178,7 +178,7 @@ fn make_document(
         .diagram;
     let counts = counts_of(&diagram);
     if counts.tables == 0 {
-        return Err(without_tables());
+        return Err(without_tables(None));
     }
     Ok(MadeDiagram {
         document,
@@ -199,8 +199,14 @@ fn refused(reason: RefusalReason, message: &str) -> MakingError {
     })
 }
 
-fn without_tables() -> MakingError {
-    refused(RefusalReason::NoTables, "The input holds no table")
+fn without_tables(line: Option<u64>) -> MakingError {
+    MakingError::Refused(RefusedInput {
+        reason: RefusalReason::NoTables,
+        message: "The input holds no table".to_string(),
+        line,
+        column: None,
+        operation_index: None,
+    })
 }
 
 fn counts_of(diagram: &Diagram) -> DiagramCounts {
@@ -311,7 +317,9 @@ impl CoreSession {
         )?;
         let log: ImportLog = serde_json::from_value(reading).map_err(AppError::internal)?;
         if log.stats.tables == 0 {
-            return Err(without_tables());
+            // Where the first statement is that could not be read, when there is one.
+            let line = log.warnings.iter().find_map(|warning| warning.line);
+            return Err(without_tables(line));
         }
         self.request(
             "import.apply",

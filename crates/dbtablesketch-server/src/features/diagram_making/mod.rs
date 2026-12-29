@@ -3,6 +3,7 @@
 
 mod import_thread;
 mod made_diagram;
+pub mod service;
 
 pub use made_diagram::{
     DiagramCounts, DiagramInput, MadeDiagram, MakingError, RefusalReason, RefusedInput,
