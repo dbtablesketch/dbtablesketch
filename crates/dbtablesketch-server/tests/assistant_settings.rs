@@ -325,6 +325,7 @@ async fn ai_01_3_the_environment_wins_over_the_page_and_cannot_be_changed_there(
             "set_by_environment": [
                 "enabled", "kind", "address", "key", "max_answer_tokens", "messages_per_day"
             ],
+            "last_failure": null,
         })
     );
     assert!(server.asks_with_key(&given_key).await);

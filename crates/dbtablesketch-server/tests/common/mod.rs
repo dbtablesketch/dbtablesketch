@@ -68,6 +68,7 @@ use dbtablesketch_server::features::api_tokens::repository::{
     api_token_not_found,
 };
 use dbtablesketch_server::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
+use dbtablesketch_server::features::assistant::failure::LastFailure;
 use dbtablesketch_server::features::assistant::repository::{
     AssistantChangesReader, AssistantSettingsRepository,
 };
@@ -544,6 +545,14 @@ impl AssistantSettingsRepository for NoStoredAssistantSettings {
         _read_changes: &AssistantChangesReader<'_>,
         _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn read_last_failure(&self) -> Result<Option<LastFailure>, AppError> {
+        Ok(None)
+    }
+
+    async fn store_last_failure(&self, _last_failure: LastFailure) -> Result<(), AppError> {
         Ok(())
     }
 }
