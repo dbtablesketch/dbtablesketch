@@ -96,6 +96,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Done: nothing yet; the plan is written.
 - Left: parts 1 to 8.
 - For part 1: start from this README and the part's Code section.
+- For part 1: `api_idempotency_keys` (migration 0025) has no `proposal_id` yet, and its statements tell a running key by `diagram_id IS NULL` (`idempotency_key_sql.rs`): the Handoff of `docs/plans/tasks/api-creating/README.md` (in `archive/` after its fold) says what has to change.
+- For part 1: `assistant-server` (#1366) runs beside this task and has a migration of its own, 0026 once it brings develop in. Take 0026 here too; whichever task merges second moves its number up.
+- For every part: push nothing until `rust (ubuntu-latest)` and `server tests (PostgreSQL 15)` on the commit the part began with have ended, so that each part's tests run to their end once.
 - Decisions: D1 to D7.
 - Files: none yet.
 - Open questions: none.
