@@ -1,0 +1,100 @@
+# proposals-server Proposals on the server (#184)
+
+Task A5 of the building order (`docs/plans/03-feature-scope.md`, Building order of Phase 4 and Phase 4b), milestone 0.5.0, server mode only (decision D30). After it a program with a `read_write` token sends a change to a diagram, and a signed-in person applies, declines, reopens or deletes it through `/api`. The panel that shows it is the next task, `proposals-panel`, and no beta is released between the two.
+
+The work is eight parts. Run each one in its own new session so the context stays small.
+
+## How to start a part
+
+The advisor (the adviser session in the main folder) starts each part in a new session by itself, checks it from these files and moves on until the plan is done.
+
+To start a part by hand, start a new session with one line:
+
+```
+Continue proposals-server part N from docs/plans/tasks/proposals-server/README.md.
+```
+
+The session then:
+
+1. Reads this README (rules, formats, Status, Handoff).
+2. Reads `part-NN-*.md` and only the files that part lists under "Read first".
+3. Does the steps in order, writes results into the shared files, ticks the part in Status and rewrites Handoff.
+4. Stops. It does not start the next part. Its last message starts with `Part N done: <one fact>` or `Part N blocked: <reason>`.
+
+From split-plan-skill a part session needs only its runner checklist, `.claude/skills/split-plan-skill/references/running-a-part.md`.
+
+This plan runs in delivery mode: every session also follows `.claude/skills/split-plan-skill/references/delivery-mode.md`, the section for its role.
+
+## Base
+
+| What | Value | Checked |
+|---|---|---|
+| Worktree | `worktrees/proposals-server` | 2026-12-29 |
+| Branch | `feat/proposals-server` from `origin/develop` at `b5cc8a33`; each part pulls it first | 2026-12-29 |
+| Commits | `<type>:[#184] summary` | 2026-12-29 |
+| Pull request | PULL_REQUEST (draft; part 8 marks it ready) | 2026-12-29 |
+| CI | every part | 2026-12-29 |
+| Issues | #184 (PR-01), with #211 (AP-07), #187 (PR-04), #188 (PR-05), #189 (PR-06), #190 (PR-07), #159 (VH-07), and what waited in #205 (AP-01), #213 (AP-09), #214 (AP-10) and AP-11; part sub-issues #1373 to #1380 (label `part`) | 2026-12-29 |
+| Criteria | AP-07.1 to AP-07.6, PR-01.1 to PR-01.5, PR-04.1, PR-04.2, PR-04.5 to PR-04.7, PR-05.1, PR-05.3, PR-05.4, PR-06.1 to PR-06.3, PR-07.1, PR-07.5, VH-07.1 and VH-07.2; and what waited for the routes T5 and T6: AP-01.3, AP-01.4, AP-09.1, AP-10.1 and AP-11.3. PR-07.2 is tested here and ticked after `mcp-server`; the server's half of PR-05.2 is tested here and ticked after `proposals-panel` (tests name them; the adviser ticks them at the fold) | 2026-12-29 |
+
+## Rules for every part
+
+- Follow `docs/plans/tasks/README.md`, Every part session (local checks, tests, commits, CI, end report line).
+- Commit only to `feat/proposals-server`, push only to it, after every commit. Never merge into another branch, never rewrite history. After each push wait for CI on that commit and read its own check runs (`gh api "repos/shibbirweb/dbtablesketch/commits/<sha>/check-runs?per_page=100&filter=latest"`) before writing that CI is green. When a push gets only a few checks, look at `gh pr view <n> --json mergeable`: on a conflict merge develop in yourself (`git merge origin/develop -m "chore:[#184] merge develop into feat/proposals-server"`), keeping both sides. Known flakes, re-run once (`gh run rerun <run> --failed`, newest commit only): SE-04.1, CV-25.4, PF-01.5 on a slow runner, an apt 403 while installing Playwright.
+- Never close or edit the part issues; the adviser closes each once it has checked the part.
+- The laptop has 8 GB of memory: one `cargo` command at a time. Run no tests on it (owner, 2026-12-27): no `cargo test`, `vitest`, `bun test` or Playwright; write them, push, and CI runs them. `cargo check`, `clippy` (without `--all-targets`, CI lints the tests; once near the end of the part, never beside another check), `cargo fmt --check` and `bun run check` stay. Human-readable names, no em-dash characters, temp files in `~/prefetch/dbtablesketch/proposals-server/`.
+- A size budget may be raised only when the feature needs it, after making it small, with the numbers in Handoff (owner, 2026-12-24). Speed budgets stay.
+- A route of `/v1` has its line in `V1_ROUTE_RULES`, a route of `/api` below a diagram its line in `ROUTE_RULES`, both with their audit kinds (none here, D30), and `openapi/v1.json` describes the first kind. The Handoffs in `docs/plans/archive/` of `api-tokens`, `api-reading` and `api-creating` say what a new Rust test has to know.
+- The core judges a patch: `patch.review` runs it, gives the ids, the lists and the `digest`. Nothing of that is written a second time on the server.
+- No page, no text for users and no changelog line says that proposals can be seen in the app: that is `proposals-panel`'s. `docs/wiki/` stays as it is.
+- No title, message, reason or patch is in a log line, at `trace` either, and no answer of `/v1` holds a person's name.
+- A new Rust test file is named in `scripts/ci/server-tests-on-both-databases.ts`. A migration takes the next free number when it is merged, so look at develop again before the last part.
+- Another task runs beside this one in the editor: leave `features/shell/`, `features/canvas-ui/`, `features/change-review/` and `features/agent-tools/` of the app alone.
+
+## Shared result files
+
+None: the output is the code and its tests. Handoff carries what the next part needs.
+
+## Parts
+
+| Part | File | Model | Issue | Output |
+|---|---|---|---|---|
+| 1 | `part-01-stored-proposals.md` | opus | #1373 | The table in both databases, its port with the states and the expiry (PR-06.1 to PR-06.3's storage half), and a digest that both cores share |
+| 2 | `part-02-a-patch-tried.md` | opus | #1374 | One function that turns a sent patch into what is stored, or says why not (PR-01.2, PR-01.3) |
+| 3 | `part-03-sent-through-the-api.md` | opus | #1375 | `POST /v1/diagrams/{diagram_id}/proposals` and `GET /v1/proposals/{proposal_id}` (AP-07.1 to AP-07.5, PR-01.4, AP-10.1's row T6) |
+| 4 | `part-04-read-and-decided.md` | opus | #1376 | The routes of `/api` but Apply, for every level (PR-04.5, PR-04.6's and PR-04.7's half without Apply, PR-06, PR-07.1) |
+| 5 | `part-05-applied.md` | opus | #1377 | `POST .../apply`: one transaction for the version, the batch and the state (PR-04.1, PR-04.2, PR-04.7, VH-07.1, VH-07.2) |
+| 6 | `part-06-changed-meanwhile.md` | opus | #1378 | Newer documents, labels and digests on real cases (PR-05.1, PR-05.3, PR-05.4, PR-04.6, the server's half of PR-05.2) |
+| 7 | `part-07-told-and-hidden.md` | opus | #1379 | The live message, and that a proposal shows nowhere else (PR-01.1, PR-01.5, PR-07.2, PR-07.5) |
+| 8 | `part-08-whole-and-ready.md` | opus | #1380 | AP-07.6's example from end to end, the criteria that waited, the texts, and the pull request ready |
+
+## Status
+
+- [x] Plan drafted 2026-12-29.
+- [ ] Part 1 Where proposals are kept
+- [ ] Part 2 A patch tried on a copy
+- [ ] Part 3 Sent and read through /v1
+- [ ] Part 4 Read, declined, reopened, deleted
+- [ ] Part 5 Applied, with its version
+- [ ] Part 6 A diagram that changed meanwhile
+- [ ] Part 7 Told to the right people only
+- [ ] Part 8 The whole way, and ready
+
+## Decisions
+
+- D1 (2026-12-29, adviser): standing approvals apply (owner, 2026-12-03, 2026-12-05): parts commit and push to `feat/proposals-server`, CI on every part, a draft pull request and part issues; the adviser merges on green. Reason: delivery mode.
+- D2 (2026-12-29, adviser): the server has no route for a review: `GET /api/diagrams/{diagram_id}/proposals/{proposal_id}` answers the stored operations and `first_changes`, and the browser's own core makes the review from them, as it does for a link. The server makes one only when a proposal is sent and when it is applied. Reason: the review follows a live diagram, which the browser has and would have to ask for at each change.
+- D3 (2026-12-29, adviser): applying goes through the open live diagram, under the same lock and in the same order as every batch. Reason: the digest is compared with exactly the revision the batch lands on, and everybody who has the diagram open is told in order.
+- D4 (2026-12-29, adviser): the version, the batch and the proposal's new state are written by one call of the batch port, which takes them along with the batch. Reason: PR-04.1 wants one transaction, on two databases, and a second port with the same statements would drift.
+- D5 (2026-12-29, adviser): an apply that would change nothing answers 409 `no_changes`, the code sending has for it. Reason: PR-04.6 needs an answer of its own beside `proposal_does_not_fit`.
+- D6 (2026-12-29, adviser): a proposal's `table.add` may carry `records` (the open question of `patch-contract-and-prompts`): they are part of a new object, which the review lists whole and the digest covers. D30's rule is about rows that are there. Part 2 checks that they are in `added` and in the digest, and hands to `proposals-panel` that the review has to say how many there are.
+- D7 (2026-12-29, adviser): the live message `proposal` (`docs/plans/09-core-interface.md`) is built here, with the writes that cause it; PR-02.2 stays `proposals-panel`'s.
+
+## Handoff
+
+- Done: nothing yet; the plan is written.
+- Left: parts 1 to 8.
+- For part 1: start from this README and the part's Code section.
+- Decisions: D1 to D7.
+- Files: none yet.
+- Open questions: none.
