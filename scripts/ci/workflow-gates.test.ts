@@ -102,21 +102,21 @@ describe("ci.yml", () => {
     expect(ciWorkflow.jobs.rust?.["runs-on"]).toContain("'ubuntu-latest'");
   });
 
-  test("DR-02.1 the macOS job runs only on main, and is a no-op without Rust changes", () => {
-    const macosJob = ciWorkflow.jobs["rust-macos"] as {
+  test("DR-02.1 the Windows and macOS jobs run only on main, and are no-ops without Rust changes", () => {
+    const desktopJob = ciWorkflow.jobs["rust-desktop"] as {
       "runs-on"?: string;
       env?: Record<string, string>;
       steps?: { if?: string; run?: string }[];
     };
-    const runsOnMacos = "needs.changes.outputs.rust == 'true' && github.ref == 'refs/heads/main'";
-    expect(macosJob.env?.RUNS_ON_MACOS).toBe(`\${{ ${runsOnMacos} }}`);
-    expect(macosJob["runs-on"]).toBe(`\${{ ${runsOnMacos} && 'macos-latest' || 'ubuntu-latest' }}`);
-    const [noOp, ...real] = macosJob.steps ?? [];
-    expect(noOp?.if).toBe("env.RUNS_ON_MACOS != 'true'");
+    const runsOnDesktop = "needs.changes.outputs.rust == 'true' && github.ref == 'refs/heads/main'";
+    expect(desktopJob.env?.RUNS_ON_DESKTOP).toBe(`\${{ ${runsOnDesktop} }}`);
+    expect(desktopJob["runs-on"]).toBe(`\${{ ${runsOnDesktop} && matrix.os || 'ubuntu-latest' }}`);
+    const [noOp, ...real] = desktopJob.steps ?? [];
+    expect(noOp?.if).toBe("env.RUNS_ON_DESKTOP != 'true'");
     expect(noOp?.run).toStartWith("echo ");
     expect(real.length).toBeGreaterThan(0);
     for (const step of real) {
-      expect(step.if).toBe("env.RUNS_ON_MACOS == 'true'");
+      expect(step.if).toBe("env.RUNS_ON_DESKTOP == 'true'");
     }
   });
 
@@ -417,17 +417,20 @@ describe("ci.yml", () => {
     expect(areasFor(["crates/dbtablesketch-core-harness/src/main.rs"]).website).toBe(false);
   });
 
-  test("DR-02.4 Rust runs on Linux, macOS and Windows, and clippy warnings fail", () => {
-    expect(ciWorkflow.jobs.rust?.strategy?.matrix?.os).toEqual(["ubuntu-latest", "windows-latest"]);
-    expect(ciWorkflow.jobs["rust-macos"]?.name).toBe(macosCheckName);
-    expect(ciWorkflow.jobs["rust-macos"]?.["runs-on"]).toContain("'macos-latest'");
-    for (const jobName of ["rust", "rust-macos"]) {
-      const runs = (ciWorkflow.jobs[jobName]?.steps ?? []).map((step) => step.run ?? "");
-      expect(runs.some((run) => run.includes("cargo clippy") && run.includes("-D warnings"))).toBe(
-        true,
-      );
-      expect(runs.some((run) => run.startsWith("cargo test"))).toBe(true);
+  test("DR-02.4 Rust runs on Linux, and on macOS and Windows on main, and clippy warnings fail", () => {
+    expect(ciWorkflow.jobs.rust?.strategy?.matrix?.os).toEqual(["ubuntu-latest"]);
+    const desktopJob = ciWorkflow.jobs["rust-desktop"];
+    expect(desktopJob?.strategy?.matrix?.os).toEqual(["macos-latest", "windows-latest"]);
+    expect(desktopJob?.name).toBe("rust (${{ matrix.os }})");
+    expect(macosCheckName).toBe("rust (macos-latest)");
+    const runsOf = (jobName: string) =>
+      (ciWorkflow.jobs[jobName]?.steps ?? []).map((step) => step.run ?? "");
+    for (const jobName of ["rust", "rust-desktop"]) {
+      const clippyRuns = runsOf(jobName).filter((run) => run.includes("cargo clippy"));
+      expect(clippyRuns.some((run) => run.includes("-D warnings"))).toBe(true);
     }
+    expect(runsOf("rust").some((run) => run.includes("cargo nextest run"))).toBe(true);
+    expect(runsOf("rust-desktop")).toContain("cargo test --locked");
   });
 
   // Ubuntu 26.04 (ubuntu-latest) lacks fonts Playwright's --with-deps installs (#548).

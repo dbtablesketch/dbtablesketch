@@ -13,11 +13,11 @@
 //
 // `targets` prints the build matrix (`{ "include": [...] }`) and writes it as `matrix` to
 // GITHUB_OUTPUT when that is set. `plan` decides for release.yml's `changes` job whether the
-// five builds run and with what: a call from Publish beta (without the macOS targets) or Publish
+// five builds run and with what: a call from Publish beta (without server files) or Publish
 // stable (CALLED_CHANNEL set) builds its version, publishing unless it is a dry run, and a call with no version builds
 // nothing; a run by hand for an existing tag (DISPATCH_TAG) rebuilds that tag from its commit and
 // replaces its release's assets (DR-05.8); a run by hand without a tag and a pull request that
-// changes release.yml or its scripts (without the macOS targets) build the workspace version as a
+// changes release.yml or its scripts (without server files) build the workspace version as a
 // `dev` dry run; anything else
 // builds nothing, and its matrix runs every target's no-op job on ubuntu-latest so no pull request
 // waits for a macOS or Windows runner (D7). It also gives the version docker.yml builds the images
@@ -27,7 +27,7 @@
 // the `changes` job, D14). `pack` writes `dbtablesketch-<version>-<target>.tar.gz` (`.zip` for
 // Windows) with the binary, LICENSE and README.md at its top and prints its path. `sums` writes
 // SHA256SUMS for every other file in the folder, so the workflow writes the manifest first.
-// `manifest` writes release-manifest.json for the five archives in the folder, checked against
+// `manifest` writes release-manifest.json for the archives in the folder, checked against
 // `schemas/release-manifest.schema.json` before it is written; its channel is the version's own on a
 // dry run (`--channel dev`, D9). `verify` reads a folder of assets downloaded from a release and
 // exits 1 listing every archive the manifest names that is missing, resized or changed, and every
@@ -239,17 +239,17 @@ export function binaryReleasePlan(context: BinaryReleaseRunContext): BinaryRelea
 }
 
 /**
- * Whether a run builds the two macOS targets. A beta and a pull request do without them, since
- * GitHub is often short of Macs and nothing may wait for one (owner, 2026-12-24); a stable release
- * always has them, and so has a run by hand, which adds them to a beta once a Mac is free.
+ * Whether a run builds the server as files for Linux, macOS and Windows. A beta and a pull request do
+ * without them: until the stable release the server comes as the Docker image alone (owner,
+ * 2026-12-29). A stable release always has them, and so has a run by hand, for a beta's tag too.
  */
-export function hasMacosBuildsFor(run: { eventName: string; calledChannel: string }): boolean {
+export function hasServerFilesFor(run: { eventName: string; calledChannel: string }): boolean {
   return run.eventName !== "pull_request" && run.calledChannel !== "beta";
 }
 
-/** Whether a release may come without this target's archive: a beta without the macOS ones. */
-function canBeLeftOut(releaseTarget: ReleaseTarget, channel: ReleaseChannel): boolean {
-  return channel === "beta" && releaseTarget.os === "macos";
+/** Whether a release may come without a target's archive: a beta, which has the Docker image. */
+function canLackArchives(channel: ReleaseChannel): boolean {
+  return channel === "beta";
 }
 
 /** The runner a target's job takes when nothing builds: every no-op job runs here (D7). */
@@ -260,15 +260,15 @@ export type ReleaseBuildJob = ReleaseTarget & { builds: boolean };
 
 /**
  * The build matrix: the five targets on their own runners, or on `ubuntu-latest` when nothing
- * builds (D7), and the macOS ones there too on a run without macOS builds (`hasMacosBuildsFor`).
+ * builds (D7) or the run makes no server files (`hasServerFilesFor`).
  */
 export function buildMatrix(
   shouldBuild: boolean,
-  hasMacosBuilds: boolean,
+  hasServerFiles: boolean,
 ): { include: ReleaseBuildJob[] } {
   return {
     include: releaseTargets.map((releaseTarget) => {
-      const builds = shouldBuild && (hasMacosBuilds || releaseTarget.os !== "macos");
+      const builds = shouldBuild && hasServerFiles;
       return { ...releaseTarget, runner: builds ? releaseTarget.runner : noBuildRunner, builds };
     }),
   };
@@ -402,7 +402,7 @@ export function manifestProblems(manifest: unknown): string[] {
   }
   for (const releaseTarget of releaseTargets) {
     const records = checked.archives.filter((record) => record.target === releaseTarget.target);
-    if (records.length === 0 && canBeLeftOut(releaseTarget, checked.channel)) {
+    if (records.length === 0 && canLackArchives(checked.channel)) {
       continue;
     }
     if (records.length !== 1) {
@@ -534,7 +534,7 @@ export function archiveRecordsIn(folder: string, version: string): ArchiveRecord
     const fileName = archiveFileName(version, releaseTarget);
     const filePath = join(folder, fileName);
     if (!existsSync(filePath)) {
-      if (canBeLeftOut(releaseTarget, channel)) {
+      if (canLackArchives(channel)) {
         return [];
       }
       throw new Error(`${folder} has no ${fileName}`);
@@ -807,7 +807,7 @@ if (import.meta.main) {
       }
     } else if (command === "plan") {
       const dispatchTag = process.env.DISPATCH_TAG ?? "";
-      const hasMacosBuilds = hasMacosBuildsFor({
+      const hasServerFiles = hasServerFilesFor({
         eventName: process.env.EVENT_NAME ?? "",
         calledChannel: process.env.CALLED_CHANNEL ?? "",
       });
@@ -834,8 +834,8 @@ if (import.meta.main) {
         `release_tag=${plan.releaseTag}`,
         `image_version=${plan.imageVersion}`,
         `image_channel=${plan.imageChannel}`,
-        `has_macos_builds=${hasMacosBuilds}`,
-        `matrix=${JSON.stringify(buildMatrix(plan.shouldBuild, hasMacosBuilds))}`,
+        `has_server_files=${plan.shouldBuild && hasServerFiles}`,
+        `matrix=${JSON.stringify(buildMatrix(plan.shouldBuild, hasServerFiles))}`,
       ]);
     } else if (command === "check-tag" && rest.length === 1) {
       const repositoryVersion = workspaceVersion(cargoManifestAt(values.revision));

@@ -13,7 +13,7 @@ Format copied from our SendMock project.
 | --- | --- |
 | **Stage** | Phase 4, milestone 0.5.0; three betas are out, the latest of 2026-12-29 (planning complete 2026-11-29; Phase 0 done, reviewed against its plan 2026-12-10, #512) |
 | **Current phase** | Development resumed 2026-12-05 with the split-plan process (plan folders, a model per part, parts as GitHub sub-issues). Phase 0 merged (W1 to W10); Phase 1 canvas work under way: the real canvas matches the design preview slice by slice (latest: website tests, #501); work runs as small parts on one branch per task, each part a fresh session the adviser starts in an Orca tab (owner, 2026-12-03); the core handoff merged (#459: SQL on real databases, the import and export dialogs and image export on the real editor, crash recovery); saving merged (#480: Save as with This device, Browser or Download, linked folders and files, autosave, open choices, copy into a diagram); Help > About and newer files read-only merged (#489); offline after load and Pages deep links merged (#496: PG-10.1 and PG-10.2, so PG-10 has every criterion ticked); website tests merged (#501: WS-10.1 to WS-10.3, a Lighthouse budget on the landing page); `website live` green again (#505); Phase 0 reviewed against `12-phase-0.md` (#512: 83 promises, the doc's 22 out-of-date points fixed, 3 gaps filed as #513 to #515); D11 and D12 details decided 2026-12-10 (owner); the memory and performance panel merged (#523: PF-02.1 to PF-02.3); tables drawn as rectangles below 15% zoom on large diagrams merged (#529: PF-01.6, and a large diagram keeps its saved view); the acceptance check reads the Playwright, Rust and website test results merged (#536, review gap #514); the dialect criteria merged (#540: DB-04 to DB-08, a `?driver=` link, every built-in type found when typed); schema issues merged (#546: EX-12, the core's twelve issue codes tested, the Issues panel by table); hosted database dumps merged (#556: DB-03, Supabase, Neon, RDS and PlanetScale dumps import with their dialect); performance budgets merged (#557: PF-03, a 1 MB SQL import under 1 s and the bundle size checked in CI); locate and search merged (#570: CV-08, NV-07.1, reworded to the preview), the menu bar and left panel merged (#571: NV-05, NV-01.1, File > New diagram); notes export and tooltips merged (#572: SN-05, NV-06, a shared `InfoTooltip` on both pages), arrange and undo merged (#577: SE-10, SE-04, tests only); the light and dark theme merged (#581: TH-01, the warning and destructive colors the owner approved), keyboard layouts merged (#585: NV-09.2, shortcuts follow the printed character); the release workflows merged (#598: DR-04.1, DR-04.3, DR-04.4; Prepare release, Publish beta, Promote stable, Publish stable, dry runs checked); large diagram rendering merged (#591: PF-01.1, PF-01.2, PF-01.3, PF-01.5; the preview's Table names only card below 25%, the Issues panel windowed, line ends under 500 lines); keyboard and screen readers merged (#604: TH-04.1 to TH-04.5; Tab between tables with a pan, Enter opens the Tables list, F6 between regions, named tables, one live region for every change, axe on every screen and dialog in both themes); canvas pixel parity merged (#614: CV-19.3, CO-12.4, RL-08.2; the open table's Show comment fields and Show link details; CV-19.4 ticked in #625 with D7 taken, the index rows a recorded difference); a steady pan at 2,000 tables merged (#617, #623: PF-01.4 and PF-01.5 pass three runs in a row with no task over 50 ms, no budget raised); the design preview's extra warnings, fixes and link suggestion merged (#630 for #615: EX-12.4, EX-12.5, RL-01.3; three more core warnings, the Issues panel's one-click fixes, "Link to ...?" in the Tables list, a leaner issue badge); the landing page for the first beta merged (#636 for #280: WS-02.1 to WS-02.3; only what works today, no Self-host until the Docker image, the GitHub Pages guide removed from the docs and WS-05.2 unticked, owner 2026-12-12); a MariaDB diagram exports SQL again (#640 for #638, Q2 of the landing page plan); what is left for 0.1.0 is the owner's: the first beta (Next up 1), set aside by the owner on 2026-12-12 ("skip this for now, move on next"); the live site's Cloudflare Web Analytics stays on (owner, 2026-12-16), WS-02.2 reworded and ticked again (#739); milestone 0.2.0 (Phase 1b, server mode) started with spike #306: sqlparser-rs reads real MySQL and PostgreSQL dumps, D3's SQL DDL parsing row decided (sqlparser-rs with named workarounds); spike #307 done: D10's WASM build settings and D11's split and 2 MB gzip target confirmed; the Chromium jobs on Ubuntu 24.04 (#549); e2e runs only in CI, in five shards (#428); finished work is in [HISTORY.md](HISTORY.md) |
-| **Latest release** | `0.1.0-beta.3` (2026-12-29, #1313), a pre-release with all of milestone 0.4.0: Linux and Windows files, the Docker image as `beta`; macOS files follow when GitHub has a Mac |
+| **Latest release** | `0.1.0-beta.3` (2026-12-29, #1313), a pre-release with all of milestone 0.4.0: Linux and Windows files, the Docker image as `beta`; later betas come as the image alone (#1349) |
 | **Next release** | a beta at the end of milestone 0.5.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
@@ -275,12 +275,17 @@ in [HISTORY.md](HISTORY.md).
   issues #1296 to #1299; plan in `archive/release-upgrades/`). A release needs no
   work for it: Prepare release adds its diagram file, and the list comes from
   GitHub. DR-08.4 to DR-08.6 are `stable-release`'s.
+- **The files for Linux, macOS and Windows come last** (owner, 2026-12-29, #1349;
+  D33): until 1.0.0 the server comes with Docker alone. No pull request and no
+  push to `develop` tests on Windows, and no beta has server files.
+  `stable-release` brings them back. **Before the next beta**, once the owner's
+  work on the landing page is merged: `/download/`, Install with AI and the
+  landing page's Quick start leave the binaries out when the shown release has
+  none, and `docs/wiki/self-hosting/binaries.md` goes until then.
 - The third beta, `0.1.0-beta.3`, is published (#1313, 2026-12-29): notes, files,
   checksums, attestations, the image and the live app checked. The 40 features it
   completes are Accepted, CM-03 too: 45 `performance` runs on `develop` passed
   since the second beta and none failed (#1079, closed).
-  `gh workflow run release.yml -f tag=v0.1.0-beta.3` adds the macOS files once
-  GitHub has Macs; **before 1.0.0 macOS must pass.**
 - The criteria of 0.5.0 and 1.0.0 merged and folded (#1254 for #1247, part
   issues #1248 to #1253; plan in `archive/phase-4-criteria/`): 51 features, 285
   criteria, D29 to D34 and 22 tasks in two lanes. What the owner may want to
@@ -441,11 +446,6 @@ in [HISTORY.md](HISTORY.md).
 - A part no longer waits for CI at its end (owner, 2026-12-25): it pushes,
   the next part starts at once and first fixes what the checks found; a
   task's last part and every merge still wait for all of them.
-- macOS in CI (owner, 2026-12-22): a pull request merges without
-  `rust (macos-latest)` when GitHub had no Mac for it, and the job runs
-  on `develop` after the merge, where a missing Mac fails: re-run it
-  there. A macOS failure always blocks. The check is not in the ruleset;
-  the `passed` gate decides (`scripts/ci/gate.ts`).
 - Split-plan process (owner, 2026-12-05, #436): tasks follow the owner's
   split-plan-skill (`.claude/skills/split-plan-skill/`): a plan folder per
   task, a Model per part (Sonnet only for mechanical parts), every part a
@@ -558,7 +558,7 @@ in [HISTORY.md](HISTORY.md).
   Chromium is installed locally). Rust 1.100.1 pinned; run `cargo clean`
   after local Rust builds. SvelteKit 3: options in `apps/web/vite.config.ts`,
   `#lib/...` imports, `packages/ui` used as source.
-- CI jobs: `changes`, `rust` (Linux, Windows), `rust-macos`, `js`, `docs`, `pr`,
+- CI jobs: `changes`, `rust` (Linux), `rust-desktop` (Windows and macOS, on `main` only), `js`, `docs`, `pr`,
   `version`, `acceptance`, `roadmap`, `e2e (app 1/6)` to `e2e (app 6/6)`
   and `e2e (parity 1/3)` to `e2e (parity 3/3)` (nine
   shards at once, Playwright `fullyParallel`, since 2026-12-04), `performance`
@@ -654,5 +654,7 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   17 criteria ticked, 1139 / 1397; archived.
 - 2026-12-29: Merged the review of changes and Take to your AI (#1323, nine parts):
   11 criteria ticked, 1150 / 1397; archived.
+- 2026-12-29: The files for Linux, macOS and Windows moved to the end (#1349):
+  until 1.0.0 the server comes with Docker alone.
 - 2026-12-29: Merged reading a schema through `/v1` (#1332, six parts):
   14 criteria ticked, 1164 / 1397; archived.
