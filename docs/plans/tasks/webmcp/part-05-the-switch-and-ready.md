@@ -16,6 +16,11 @@ Whoever does not want this turns it off once, and the task is whole.
 - Preferences is the dialog behind the menu entry Preferences... (`grep -rn 'preferences' apps/web/src/lib/i18n/en.ts`), in the design preview too, which gets the switch first.
 - `GET /api/instance/public` has a Rust test that compares its list of keys, and `api_open` is read in `closed_api.rs`. The admin may turn it off while pages are open: they see it when they are loaded again, which is enough.
 - The shared view, the embed and a snapshot are pages of their own: none of them loads the tools, and a test says so.
+- `#1332` (`api-reading`) waits for its last checks and is merged by the adviser. Before your last push look whether it is on develop (`git fetch && git log origin/develop --oneline -5`), then merge develop in; the checks that `gh pr ready` waits for should be those of a commit with develop in it. If it is not merged when you are done, say so in Handoff and wait for your checks all the same.
+- `get-schema.ts` makes the mark with `crypto.randomUUID()`, which a browser has only in a secure context, and a server may run on plain `http`. The browser's API for tools should be missing there too, so that nothing calls it: look that up, and write it beside `newMark`; when it is not so, make the value with `crypto.getRandomValues`.
+- `/d/<id>` pages in both builds, the switch and `api_open` decide before `load-agent-tools.ts` loads anything of the tools: a test should see that no file of them is asked for when it is off.
+- For the fold, put into Handoff criterion by criterion which test proves it, MC-08.1 to MC-08.8, and what the owner has to do for the trial on the website.
+- Begin with the check runs of `cb2f5116`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

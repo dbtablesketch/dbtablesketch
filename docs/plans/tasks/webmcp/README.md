@@ -105,6 +105,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Nobody has looked at how a dialog that is open when an agent suggests changes (Export, Preferences) looks beside the review.
 - What Chrome has (D35, corrected): stable 159 has `document.modelContext` only. Chrome 162 (planned 2027-02-02) ships `window.toolManager` with another shape; whoever plans 0.5.0 should add it then.
 - Files: the ones above, `apps/web/src/lib/features/shell/diagram-editor.svelte` (what the editor gives the tools); steps for the browser tests are in `apps/web/tests/e2e/agent-tools-pages.ts` and `change-review-pages.ts`.
+- Checked by the adviser on the commits, part 4's code and texts, read whole on 2026-12-29: nothing to fix; its tests have not run yet.
 - Left: part 5.
 - Decisions: D1 to D11.
 - Open questions: none.
