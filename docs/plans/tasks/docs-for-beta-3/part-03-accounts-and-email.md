@@ -17,6 +17,8 @@ An admin lets people in, helps them and removes them, without the command line.
 - Settings has Account, Notifications, Teams, Users, Instance and Audit log, some for the admin alone or with email alone: look at `apps/web/src/lib/features/` and the routes below `/settings`.
 - `reset-password` on the command line still works and is the way without email.
 - There can be several admins now (Make admin), so "the admin's account cannot be deleted" has to be checked.
+- For part 3, from the adviser: `discussions.md` gets its link to `email.md` in this part, once that page exists. The mails about discussions are two kinds with a switch each under Settings > Notifications (`notification-messages.ts`).
+- Begin with the check runs of `187e1a78`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

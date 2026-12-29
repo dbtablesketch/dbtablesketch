@@ -114,6 +114,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   Not run yet: `keyboard-shortcuts-page.test.ts` as changed. Passed here:
   format, lint, the site's type check, `links.ts`, `no-em-dash.ts`. The type
   check of `apps/web` was not run (no WASM in this worktree).
+- Checked by the adviser on Status and the pushed commit; its pages are read while part 3 runs, and what is found goes into its tab
 - Left: parts 3 to 5.
 - For part 3: `discussions.md`, Emails, says when a mail comes and names
   **Settings > Notifications**, without a link: add one to `email.md`, which also
