@@ -170,6 +170,18 @@
     provideExpandedTables,
   } from "#lib/features/tables-panel/expanded-tables.svelte.ts";
   import TablesPanel from "#lib/features/tables-panel/tables-panel.svelte";
+  import { TakeToAiOpening } from "#lib/features/take-to-ai/take-to-ai-opening.svelte.ts";
+  import {
+    schemaWithIds,
+    selectionToTakeOf,
+    type AnswerPorts,
+    type TakeToAiSource,
+  } from "#lib/features/take-to-ai/take-to-ai-source.ts";
+  import {
+    ChangeReviewState,
+    showWhatIsNew,
+  } from "#lib/features/change-review/change-review-state.svelte.ts";
+  import { offerReviewHook } from "#lib/features/change-review/review-hook.ts";
   import type { CompareSide } from "#lib/features/version-history/compare/compare-side.ts";
   import { loadCompareMode } from "#lib/features/version-history/compare/load-compare-mode.ts";
   import {
@@ -381,7 +393,7 @@
                   send: (position) => liveSaving?.sendPosition(position),
                   selection,
                   viewport,
-                  isCanvasUncovered: () => comparedVersion === null && !host.isBehindDocs,
+                  isCanvasUncovered: () => !isEditorCovered && !host.isBehindDocs,
                   withCanvas: (show) => withCanvasShown(layout, show),
                   codeSync: codePaneState.sync,
                   readCodeEdits: () => session.liveCore().request("live.read_code_edits", {}),
@@ -1148,6 +1160,27 @@
     });
   });
 
+  /** Changes seen before they are applied (AI-08), handed over by `changeReview.show`. */
+  const changeReview = new ChangeReviewState({
+    session,
+    gridStep: () => layout.gridStep,
+    openDiagram: () =>
+      controller.status === "ready"
+        ? { openCount: session.openCount, isEditingHere: tabLock.isEditingHere }
+        : null,
+    isCanvasCovered: () => comparedVersion !== null || layout.isPresenting || host.isBehindDocs,
+    changeRefusal: () => versionsReadOnlyReason() ?? schemaPause(),
+    showApplied: (answer) => showWhatIsNew(answer, index, viewport),
+    tellClosed: (reason) => toast(reason),
+  });
+  changeReview.followEditor();
+  onDestroy(() => changeReview.stop());
+  if (offerReviewHook) {
+    onDestroy(offerReviewHook(changeReview.show));
+  }
+  /** Whether a screen of its own is over the editor, whose keys and dialogs then wait. */
+  const isEditorCovered = $derived(comparedVersion !== null || changeReview.screen !== null);
+
   /** What compare mode offers; the version it was opened with also before the list has come. */
   const versionsToCompare = $derived.by(() => {
     if (comparedVersion === null) {
@@ -1190,6 +1223,38 @@
     selection.selectedIds.filter((id) => index.get(id)?.kind === "table"),
   );
 
+  /** Edit > Take to your AI (AI-10): the text for a chat, written by the editor's own core session. */
+  const takeToAi = new TakeToAiOpening();
+  const takeToAiSource: TakeToAiSource = {
+    get dialect() {
+      return controller.dialect as Dialect;
+    },
+    readSchema: (scope) => schemaWithIds(session, scope),
+  };
+  /** The chat's answer goes to the review of changes, or to Import when it is SQL or DBML. */
+  const answerPorts: AnswerPorts = {
+    readDiagram: () => readOpenDiagram(),
+    review: async (request) => {
+      const outcome = await changeReview.show({ ...request, onShown: takeToAi.close });
+      if (outcome.outcome === "closed" && !host.isBehindDocs) {
+        // The review gives the focus back first, and then the dialog takes it.
+        await tick();
+        void takeToAi.open();
+      }
+      return outcome;
+    },
+    openImport: (text) => {
+      if (!mayImport()) {
+        return false;
+      }
+      takeToAi.close();
+      layout.openImport();
+      void importFlow.readPastedText(text);
+      return true;
+    },
+  };
+  const selectionToTake = $derived(selectionToTakeOf(selection.selectedIds, index));
+
   const commands = provideCommandRegistry(new CommandRegistry());
   const editorCommandList = createEditorCommands({
     diagramCommands,
@@ -1210,6 +1275,7 @@
     openPreferences: () => (isPreferencesOpen = true),
     openFromDevice,
     openFromBrowser: () => void openFromBrowser(),
+    takeToAi: () => void takeToAi.open(),
     tagVersion: () => openVersionDialog({ kind: "tag" }),
     autosave: {
       isOn: () => savingPreferences.isAutosaveOn,
@@ -1604,6 +1670,7 @@
     isMakeCopyOpen = false;
     pendingOpen = null;
     versionDialog = null;
+    takeToAi.close();
     layout.closeExport();
     layout.closeSaveAs();
     if (layout.isImportDialogOpen) {
@@ -2146,17 +2213,24 @@
       });
       return;
     }
+    if (mayImport()) {
+      layout.openImport();
+      void importFlow.readFileBytes(file.name, file.bytes);
+    }
+  }
+
+  /** Whether something can be imported now; a toast says why not. */
+  function mayImport(): boolean {
     if (!isEditable()) {
       toast.error(editorMessages.importDialog.readOnlyDiagram);
-      return;
+      return false;
     }
     const pauseReason = schemaPause();
     if (pauseReason !== null) {
       toast(pauseReason);
-      return;
+      return false;
     }
-    layout.openImport();
-    void importFlow.readFileBytes(file.name, file.bytes);
+    return true;
   }
 
   /**
@@ -2211,13 +2285,13 @@
     discussions !== null &&
       discussions.discussedObjects.length > 0 &&
       !layout.isPresenting &&
-      comparedVersion === null &&
+      !isEditorCovered &&
       !host.isBehindDocs,
   );
 
   /** The panel while an object is chosen for one of its discussions (DS-05.3), else null. */
   const choosingDiscussions = $derived(
-    layout.isPresenting || comparedVersion !== null || host.isBehindDocs
+    layout.isPresenting || isEditorCovered || host.isBehindDocs
       ? null
       : (discussions?.choosing ?? null),
   );
@@ -2268,8 +2342,9 @@
   // and Backspace on a focused button in a panel do not delete the selected table. While
   // presenting, only the presentation keys work (CV-20.1, CV-20.2), as in the design preview.
   function handleShortcut(event: KeyboardEvent) {
-    // Compare mode and the docs have their own keys, and nothing behind them changes (VH-05.4).
-    if (comparedVersion !== null || host.isBehindDocs || isUsedByCodeEditor(event)) {
+    // Compare mode, a review and the docs have their own keys, and nothing behind them changes
+    // (VH-05.4, PR-03.6).
+    if (isEditorCovered || host.isBehindDocs || isUsedByCodeEditor(event)) {
       return;
     }
     if (layout.isPresenting) {
@@ -2304,7 +2379,7 @@
   // without asking for permission. Our own copy pastes exactly; fields keep their own paste.
   function handlePaste(event: ClipboardEvent) {
     if (
-      comparedVersion !== null ||
+      isEditorCovered ||
       host.isBehindDocs ||
       isTyping(event.target) ||
       isInMenuOrDialog(event.target) ||
@@ -2333,7 +2408,7 @@
 <FileDropTarget
   onFile={importDroppedFile}
   dropMessage={editorMessages.importDialog.dropToImport}
-  isIgnored={comparedVersion !== null || host.isBehindDocs}
+  isIgnored={isEditorCovered || host.isBehindDocs}
 />
 
 <!-- Before the editor on the page, so what looks for the canvas finds this one first. -->
@@ -2348,6 +2423,18 @@
     readSide={comparedVersion.readSide}
     onCurrentCompared={(isCompared) => (isCurrentCompared = isCompared)}
     onExit={() => void exitCompare()}
+  />
+{/if}
+
+{#if changeReview.screen}
+  <changeReview.screen.ChangeReview
+    class="fixed inset-0 z-50"
+    title={changeReview.screen.title}
+    reviewed={changeReview.reviewed}
+    refusal={changeReview.refusal}
+    notice={changeReview.notice}
+    onApply={changeReview.apply}
+    onClose={changeReview.close}
   />
 {/if}
 
@@ -2371,8 +2458,8 @@
 {:else}
   <!-- Svelte Flow sets its nodes visible itself, so only `inert` keeps them out of reach. -->
   <div
-    class="flex h-dvh flex-col overflow-hidden {comparedVersion ? 'invisible' : ''}"
-    inert={comparedVersion !== null}
+    class="flex h-dvh flex-col overflow-hidden {isEditorCovered ? 'invisible' : ''}"
+    inert={isEditorCovered}
   >
     {#if !layout.isPresenting}
       <EditorTopBar
@@ -2704,6 +2791,17 @@
         }
       }}
     />
+    {#if takeToAi.Dialog}
+      <takeToAi.Dialog
+        source={takeToAiSource}
+        selection={selectionToTake}
+        tableTotal={session.counts.tables}
+        revision={session.revision}
+        answerPorts={isChangeAllowed() && !session.isReadOnly ? answerPorts : null}
+        isOpen={takeToAi.isOpen}
+        onClose={takeToAi.close}
+      />
+    {/if}
     <ImportDialog
       flow={importFlow}
       diagramDialect={controller.dialect as Dialect}
@@ -2791,10 +2889,7 @@
         onCancel={() => diagramCommands.cancelReplace()}
       />
       <FirstVisitDialog
-        isOpen={isFirstVisitOpen &&
-          comparedVersion === null &&
-          !isCompareRequested &&
-          !host.isBehindDocs}
+        isOpen={isFirstVisitOpen && !isEditorCovered && !isCompareRequested && !host.isBehindDocs}
         canWriteFiles={storage.files.canChooseFolders}
         onAnswer={(answer) => {
           savingPreferences.answerFirstVisit(answer);
@@ -2880,9 +2975,7 @@
 {#if isOpenedLinkLogNeeded}
   {#await loadOpenedLinkLog() then { default: OpenedLinkLog }}
     <OpenedLinkLog
-      reading={isFirstVisitOpen || comparedVersion !== null || isCompareRequested
-        ? null
-        : openedLinkReading}
+      reading={isFirstVisitOpen || isEditorCovered || isCompareRequested ? null : openedLinkReading}
       onClose={() => (openedLinkReading = null)}
     />
   {/await}

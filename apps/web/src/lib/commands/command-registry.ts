@@ -39,6 +39,7 @@ export type CommandId =
   | "edit.duplicate"
   | "edit.selectAll"
   | "edit.search"
+  | "edit.takeToAi"
   | "edit.delete"
   | "edit.rename"
   | "canvas.selectTool"

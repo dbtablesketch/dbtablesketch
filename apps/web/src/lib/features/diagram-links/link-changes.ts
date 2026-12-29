@@ -8,10 +8,10 @@ import { CoreRequestError } from "#lib/core";
 import { diagramLinkMessages } from "#lib/i18n/diagram-link-messages.ts";
 
 /** The import limit (IM-06.2), which the core cannot check, since it gets the changes read. */
-const largestTextBytes = 10 * 1024 * 1024;
+export const largestTextBytes = 10 * 1024 * 1024;
 
 /** Far deeper than any change goes; the core drops a message nested over its own limit. */
-const deepestNesting = 64;
+export const deepestNesting = 64;
 
 /** The version of the patch format this app reads, as the published contract names it (AL-03.4). */
 const patchVersion = 1;
@@ -41,10 +41,15 @@ type ChangesWords = Pick<
   "notJson" | "wrongShape" | "otherVersion" | "tooDeep"
 >;
 
-/** The text's operations, or what is wrong with it in words: those for a link unless given. */
+/**
+ * The text's operations, or what is wrong with it in words: those for a link unless given. When it
+ * continues other changes, `changesBefore` is how many there are, so a change is named by its place
+ * among all.
+ */
 export function readLinkChanges(
   text: string,
   words: ChangesWords = diagramLinkMessages.changes,
+  changesBefore = 0,
 ): LinkChanges {
   const changes = { ...diagramLinkMessages.changes, ...words };
   if (new TextEncoder().encode(text).byteLength > largestTextBytes) {
@@ -69,7 +74,7 @@ export function readLinkChanges(
   }
   const unnamedIndex = operations.findIndex((operation) => !hasName(operation));
   if (unnamedIndex !== -1) {
-    return { ok: false, message: changes.failed(unnamedIndex + 1, changes.noName) };
+    return { ok: false, message: changes.failed(changesBefore + unnamedIndex + 1, changes.noName) };
   }
   if (isNestedDeeperThan(operations, deepestNesting)) {
     return { ok: false, message: changes.tooDeep };

@@ -20,6 +20,8 @@ pub mod laravel;
 mod markdown_ai_exporter;
 #[cfg(feature = "file-exports")]
 mod migration_order;
+#[cfg(feature = "file-exports")]
+mod object_ids_text;
 #[cfg(not(feature = "file-exports"))]
 mod outside_export;
 #[cfg(all(test, not(feature = "file-exports")))]

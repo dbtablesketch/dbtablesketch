@@ -6,6 +6,7 @@ import type { Diagram, Dialect } from "@dbtablesketch/core-protocol";
 import {
   driverOfDialect,
   linkStart,
+  patchWithKeyOfSeveralColumns,
   writeLink,
   writePrompt,
   type PromptLinkKind,
@@ -106,6 +107,17 @@ describe.each(dialects)("links written by the prompts' rules for %s", (dialect) 
     expect(group?.name).toBe("Shop");
     expect([...schema.tables, ...schema.notes].map((member) => member.group_id)).toEqual(
       Array.from({ length: 3 }, () => group?.id),
+    );
+  });
+
+  test("AL-01.3 a primary key of several columns opens as one key, as the prompt writes it", async () => {
+    const text = JSON.stringify(patchWithKeyOfSeveralColumns(dialect));
+    const { schema } = await openedBy(writeLink("patch", dialect, appAddress, text));
+    const [table] = schema.tables;
+    expect(table?.columns.map(({ primary_key }) => primary_key)).toEqual([false, false]);
+    expect(table?.indexes.map(({ kind }) => kind)).toEqual(["primary"]);
+    expect(table?.indexes[0]?.parts.map((part) => "column_id" in part && part.column_id)).toEqual(
+      table?.columns.map(({ id }) => id),
     );
   });
 });

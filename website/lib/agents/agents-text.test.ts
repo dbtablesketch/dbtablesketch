@@ -7,6 +7,7 @@ import {
   driverOfDialect,
   encodingRules,
   exampleDbml,
+  exampleKeyOfSeveralColumns,
   exampleText,
   writeLink,
   writtenLinkKinds,
@@ -68,6 +69,10 @@ test("AL-02.1 AL-02.4 it has each kind of link, with the prompts' rules and exam
     expect(lines).toContain(writeLink(kind, "postgresql", appAddress, texts[kind]));
   }
   expect(agentsText).toContain(encodingRules().join("\n"));
+});
+
+test("AL-02.1 AL-02.4 it says how a primary key of several columns is written", () => {
+  expect(agentsText).toContain(`\`${JSON.stringify([exampleKeyOfSeveralColumns])}\``);
 });
 
 test("AL-02.1 the file its GitHub link opens is in the repository", () => {

@@ -1662,8 +1662,8 @@ answer and its person is the one who waits for it; the badge tells the others.
 Who applied or declined stands on the proposal itself, and edits are not in the
 audit log either (SV-12.1).
 
-Open: what the `digest` hash adds to `core.wasm` (budget: CR-04): (verify) when
-PR-05 is built. `crypto.subtle` cannot make it, as browsers have it only in
+The `digest` is SHA-256 by the `sha2` crate, in the core: with the lists of named
+schemas it adds about 5,000 bytes gzip (measured 2026-12-29). `crypto.subtle` cannot make it, as browsers have it only in
 secure contexts and an instance may run on plain `http`.
 
 Sources (read 2026-12-28)

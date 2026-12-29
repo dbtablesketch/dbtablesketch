@@ -9,6 +9,7 @@ import {
   prefetchExportModule,
   prefetchImportModule,
 } from "#lib/core";
+import { loadChangeReview } from "#lib/features/change-review/load-change-review.ts";
 import { loadDashboardStartPage } from "#lib/features/dashboard/load-dashboard-start-page.ts";
 import {
   loadDiagramLinkOpening,
@@ -83,6 +84,8 @@ export async function prefetchAppCode(): Promise<void> {
     loadSchemaFieldEditor(),
     // Compare mode (VH-05).
     loadCompareMode(),
+    // The review of changes before they are applied (AI-08).
+    loadChangeReview(),
     // The playground on a server keeps its versions in the browser too (PG-01).
     loadBrowserVersions(),
     ...(isServerMode

@@ -3,8 +3,16 @@
 // it. One person's change is timed from the operation in their core to the frame after the one that
 // has it on the other's canvas. Then somebody else changes a large diagram ten times a second while
 // the page is watched for long main-thread tasks. Either may be measured once more when it misses.
+import type { Operation as ReviewedOperation } from "@dbtablesketch/core-protocol";
 import type { Page } from "@playwright/test";
 
+import {
+  changeReview,
+  closeReview,
+  expectReview,
+  handOverChanges,
+  reviewCounts,
+} from "../e2e/change-review-pages";
 import { codeText, putCursorBehind, showView } from "../e2e/code-mode-pages";
 import { tableLine } from "../server/live-code-steps";
 import { expect, test } from "../server/server-fixture";
@@ -351,6 +359,69 @@ test("the longest tasks of typing code while another person changes 2,000 tables
   await page.waitForTimeout(1000);
   const withChanges = await recordWhile(page, typeWords);
   console.log(describeReport("Typing code with changes", withChanges));
+  await sending;
+  await adaPage.context().close();
+});
+
+// Fails nothing yet: PR-03.7 is `proposals-panel`'s, which starts with these numbers.
+test("the longest tasks of a review of 200 changed tables of 2,000 while it opens and while another person changes the diagram, for the log", async ({
+  page,
+  request,
+  browser,
+  server,
+}) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(installFrameRecorder);
+  const { id, tables, adaPage } = await openLargeDiagram(
+    { page, request, browser },
+    server.origin,
+    budget.manyTablesCount,
+  );
+  const appVersion = await openWithoutApp(adaPage);
+  await page.waitForTimeout(3000);
+  await measureRefresh(page);
+  const touchedCount = 200;
+  const reviewRequest = {
+    title: "Rename the last columns",
+    operations: tables
+      .filter((_, tableNumber) => tableNumber % (tables.length / touchedCount) === 0)
+      .map((table): ReviewedOperation => ({
+        op: "column.update",
+        id: table.columns.at(-1)!.id,
+        set: { name: "reviewed" },
+      })),
+    undoLabel: "Rename the last columns",
+  };
+  // The second opening has the review's code and a warmed up page.
+  for (const opening of ["first", "second"]) {
+    if (opening === "second") {
+      await closeReview(page).click();
+      await expect(changeReview(page)).toHaveCount(0);
+      await page.waitForTimeout(1000);
+    }
+    let openedAfter = 0;
+    const report = await recordWhile(page, async () => {
+      const startedAt = Date.now();
+      await handOverChanges(page, reviewRequest);
+      await expectReview(page, reviewRequest.title);
+      openedAfter = Date.now() - startedAt;
+      await page.waitForTimeout(1000);
+    });
+    console.log(
+      describeReport(`Opening a review, the ${opening} time (${openedAfter} ms)`, report),
+    );
+  }
+  await expect(reviewCounts(page)).toContainText(`${touchedCount} changed`);
+  const sending = sendChanges(
+    adaPage,
+    id,
+    appVersion,
+    makeChanges(tables, 8 * budget.changesPerSecond, 1),
+    1,
+  );
+  await page.waitForTimeout(1500);
+  const following = await recordWhile(page, () => page.waitForTimeout(5000));
+  console.log(describeReport("An open review with changes", following));
   await sending;
   await adaPage.context().close();
 });

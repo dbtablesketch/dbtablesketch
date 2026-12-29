@@ -46,8 +46,25 @@
       }
     },
     {
+      "op": "index.add",
+      "table_id": "users",
+      "index": {
+        "id": "users-email-first",
+        "name": "users_email_first",
+        "kind": "index",
+        "method": null,
+        "parts": [
+          {
+            "column_id": "users.email",
+            "order": "desc"
+          }
+        ],
+        "comment": ""
+      }
+    },
+    {
       "op": "index.move",
-      "id": "users-email",
+      "id": "users-email-first",
       "index": 0
     }
   ]

@@ -90,7 +90,7 @@
   } from "#lib/features/version-history/version-addresses.ts";
   import type { VersionDialog } from "#lib/features/version-history/version-dialog.ts";
   import { focusCanvasRegionFromInside } from "#lib/features/shell/focus-outside-region.ts";
-  import { focusNextRegion } from "#lib/features/shell/region-cycle.ts";
+  import { focusNextRegion, focusRegion } from "#lib/features/shell/region-cycle.ts";
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
   import { codeModeMessages } from "#lib/i18n/code-mode-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
@@ -159,6 +159,13 @@
   import { previewJumpCanvas } from "./preview-jump-canvas.ts";
   import { createPreviewExportSource } from "./preview-export-source.ts";
   import { createPreviewImportSource } from "./preview-import-source.ts";
+  import type { PreviewReview } from "./preview-changes.ts";
+  import {
+    createPreviewAnswerPorts,
+    createPreviewTakeToAiSource,
+    previewSelectionToTake,
+  } from "./preview-take-to-ai.ts";
+  import { TakeToAiOpening } from "#lib/features/take-to-ai/take-to-ai-opening.svelte.ts";
   import DiagramSettingsDialog from "./diagram-settings-dialog.svelte";
   import ResetPositionsDialog from "./reset-positions-dialog.svelte";
   import CommandPalette from "./command-palette.svelte";
@@ -313,7 +320,8 @@
    * `?show=discussions` opens the Discussions tab (DS-02), in a build for a server, and
    * `?show=discussion-badges` has more discussions and their badges on the canvas (DS-03), with
    * `&people` beside the three others, and `?show=live-discussions` has others who answer the open
-   * discussion and delete it once something is typed (RT-03.4). Read once, when the preview opens.
+   * discussion and delete it once something is typed (RT-03.4). `?show=changes` reviews changes
+   * before they are applied (AI-08). Read once, when the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
 
@@ -722,6 +730,26 @@
     ) ?? null,
   );
 
+  /** The review of changes before they are applied (AI-08), over the editor as compare mode is. */
+  let isReviewOpen = $state(shownOnOpen === "changes");
+  /** The changes of an answer (AI-10.4) while they are reviewed; null for the preview's own. */
+  let answerReview = $state.raw<PreviewReview | null>(null);
+  /** Whether a screen of its own is over the editor, whose keys and dialogs then wait. */
+  const isEditorCovered = $derived(comparedVersion !== null || isReviewOpen);
+
+  async function endReview(outcome: "applied" | "closed"): Promise<void> {
+    const endedReview = answerReview;
+    isReviewOpen = false;
+    answerReview = null;
+    await tick();
+    // The page opened with the review, or from a dialog that is closed by now.
+    const canvasRegion = document.querySelector<HTMLElement>("[data-editor-region=canvas]");
+    if (canvasRegion) {
+      focusRegion(canvasRegion);
+    }
+    endedReview?.onEnd(outcome);
+  }
+
   async function exitCompare(): Promise<void> {
     const versionId = comparedVersion?.id;
     comparedVersion = null;
@@ -761,6 +789,25 @@
   const labels = messages.menus;
 
   // The menu bar reads these; the preview's own shortcuts stay in handleShortcut below.
+  /** Edit > Take to your AI (AI-10): the text for a chat, written by a real core. */
+  const takeToAi = new TakeToAiOpening();
+  const takeToAiSource = createPreviewTakeToAiSource(diagram, startShortSession);
+  const selectionToTake = $derived(previewSelectionToTake(editor, diagram));
+  const answerPorts = createPreviewAnswerPorts({
+    diagram,
+    startSession: startShortSession,
+    gridStep: () => editor.gridStep,
+    dialog: takeToAi,
+    showReview: (review) => {
+      answerReview = review;
+      isReviewOpen = true;
+    },
+    openImport: (text) => {
+      editor.openImport();
+      void importFlow.readPastedText(text);
+    },
+  });
+
   const commands = provideCommandRegistry(new CommandRegistry());
   const previewCommands: EditorCommand[] = [
     { id: "file.new", label: labels.newDiagram, shortcut: "Mod+Alt+N" },
@@ -925,6 +972,12 @@
       label: labels.search,
       shortcut: "Mod+F",
       run: () => editor.focusTableSearch(),
+    },
+    {
+      id: "edit.takeToAi",
+      label: labels.takeToAi,
+      shortcut: "Alt+K",
+      run: () => void takeToAi.open(),
     },
     {
       id: "edit.delete",
@@ -1098,12 +1151,7 @@
 
   function handleShortcut(event: KeyboardEvent) {
     // Compare mode and the docs have their own keys, and nothing behind them changes (VH-05.4).
-    if (
-      comparedVersion !== null ||
-      isSignInStepShown ||
-      host.isBehindDocs ||
-      isUsedByCodeEditor(event)
-    ) {
+    if (isEditorCovered || isSignInStepShown || host.isBehindDocs || isUsedByCodeEditor(event)) {
       return;
     }
     if (editor.isPresenting) {
@@ -1242,6 +1290,12 @@
       editor.resetZoom();
       return;
     }
+    // By the key's place, since Option+K types a character on a Mac.
+    if (event.altKey && !hasModifier && !event.shiftKey && event.code === "KeyK") {
+      event.preventDefault();
+      void takeToAi.open();
+      return;
+    }
     if (event.altKey && event.code === "KeyM") {
       event.preventDefault();
       editor.toggleMinimap();
@@ -1378,7 +1432,7 @@
 <FileDropTarget
   onFile={importDroppedFile}
   dropMessage={editorMessages.importDialog.dropToImport}
-  isIgnored={comparedVersion !== null || host.isBehindDocs}
+  isIgnored={isEditorCovered || host.isBehindDocs}
 />
 
 {#if comparedVersion}
@@ -1396,6 +1450,17 @@
   {/await}
 {/if}
 
+{#if isReviewOpen}
+  {#await import("./preview-change-review.svelte") then { default: PreviewChangeReview }}
+    <PreviewChangeReview
+      {diagram}
+      gridStep={editor.gridStep}
+      {answerReview}
+      onEnd={(outcome) => void endReview(outcome)}
+    />
+  {/await}
+{/if}
+
 {#if isSignInStepShown}
   {#await import("./preview-sign-in-step.svelte") then { default: PreviewSignInStep }}
     <PreviewSignInStep
@@ -1406,10 +1471,10 @@
 {/if}
 
 <div
-  class="flex h-dvh flex-col overflow-hidden {comparedVersion || isSignInStepShown
+  class="flex h-dvh flex-col overflow-hidden {isEditorCovered || isSignInStepShown
     ? 'invisible'
     : ''}"
-  inert={comparedVersion !== null || isSignInStepShown}
+  inert={isEditorCovered || isSignInStepShown}
 >
   {#if !editor.isPresenting}
     <EditorTopBar
@@ -1670,6 +1735,17 @@
       }
     }}
   />
+  {#if takeToAi.Dialog}
+    <takeToAi.Dialog
+      source={takeToAiSource}
+      selection={selectionToTake}
+      tableTotal={diagram.tables.length}
+      revision={diagram.changeCount}
+      answerPorts={diagram.isReadOnly ? null : answerPorts}
+      isOpen={takeToAi.isOpen}
+      onClose={takeToAi.close}
+    />
+  {/if}
   <ImportDialog
     flow={importFlow}
     diagramDialect={diagram.dialect}
@@ -1707,7 +1783,7 @@
     onSaveAndOpen={() => void saveAndOpen()}
   />
   <FirstVisitDialog
-    isOpen={isFirstVisitOpen && comparedVersion === null && !host.isBehindDocs}
+    isOpen={isFirstVisitOpen && !isEditorCovered && !host.isBehindDocs}
     canWriteFiles={storage.files.canWriteFiles}
     onAnswer={answerFirstVisit}
   />

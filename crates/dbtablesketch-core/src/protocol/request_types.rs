@@ -24,6 +24,7 @@ use crate::operations::{OperationPayload, Position, SettingsChanges};
 use crate::rendering::{Detail, Rect, RenderData, Scope};
 use crate::search::{SearchMatch, SearchMatchRule};
 use crate::sql_format::SqlFormatOptions;
+use crate::validation::IssueList;
 
 /// Reads a field that may be `null` but must be present: `Option`'s own reader, which serde
 /// otherwise skips for a missing `Option` field.
@@ -307,7 +308,8 @@ pub struct ApplyResult {
 
 /// `patch.apply`: the operations of a link, with ids the link chose, as one undo step on a diagram
 /// without objects (PG-04.3). The core gives every object a new id and lays out the tables and
-/// notes without a position. It answers as `apply` does.
+/// notes without a position. With `digest` they are the operations of a review, for any diagram:
+/// they keep their ids and are one step that goes back only whole. It answers as `apply` does.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
 #[serde(deny_unknown_fields)]
@@ -316,6 +318,11 @@ pub struct PatchApplyPayload {
     pub ops: Vec<OperationPayload>,
     /// The undo step's name.
     pub label: String,
+    /// The `digest` of the review that was seen: when the operations would do anything else by now,
+    /// they fail with `conflict`.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub digest: Option<String>,
     /// The grid positions are rounded to; whole units when `null` or left out.
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(optional, type = "number | null"))]
@@ -904,6 +911,216 @@ pub struct DiffResult {
     pub changed: Vec<DiffChangedObject>,
     /// Objects only in `base`, in its order.
     pub removed: Vec<DiffObject>,
+}
+
+/// The kind of a named schema in a review; `diff` has no such objects.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum NamedSchemaKind {
+    /// A named schema.
+    Schema,
+}
+
+/// A named schema a patch adds or removes.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct NamedSchemaObject {
+    /// Always `schema`.
+    pub kind: NamedSchemaKind,
+    /// Its id.
+    pub id: Id,
+    /// Its name.
+    pub name: String,
+}
+
+/// A named schema a patch changes.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct NamedSchemaChangedObject {
+    /// Always `schema`.
+    pub kind: NamedSchemaKind,
+    /// Its id.
+    pub id: Id,
+    /// Its name with the patch.
+    pub name: String,
+    /// Its fields that differ, in alphabetical order.
+    pub changes: Vec<DiffFieldChange>,
+}
+
+/// The three lists of a review for named schemas.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct NamedSchemaChanges {
+    /// The schemas the patch adds.
+    pub added: Vec<NamedSchemaObject>,
+    /// The schemas it changes.
+    pub changed: Vec<NamedSchemaChangedObject>,
+    /// The schemas it removes.
+    pub removed: Vec<NamedSchemaObject>,
+}
+
+/// What an object that was edited since is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(untagged)]
+pub enum EditedObjectKind {
+    /// An object `diff` lists too.
+    Object(DiffObjectKind),
+    /// A named schema.
+    NamedSchema(NamedSchemaKind),
+}
+
+/// Everything a review lists, as `patch.review` answered it: `diff`'s lists, and those of named
+/// schemas.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct ListedChanges {
+    /// The objects the patch adds.
+    pub added: Vec<DiffObject>,
+    /// The objects it changes.
+    pub changed: Vec<DiffChangedObject>,
+    /// The objects it removes.
+    pub removed: Vec<DiffObject>,
+    /// The same for named schemas.
+    pub schemas: NamedSchemaChanges,
+}
+
+/// What a patch changes about the looks of an object that was there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum LayoutChangeKind {
+    /// Its place.
+    Position,
+    /// Its size.
+    Size,
+    /// Its color.
+    Color,
+    /// A note's text size.
+    FontSize,
+    /// Whether only the header shows.
+    Collapsed,
+    /// Whether a table stays where it is.
+    Locked,
+    /// The shape of a relationship's line, or the way its dashes flow.
+    Line,
+    /// The place of a group among the groups, or of an index among those of its table.
+    Order,
+}
+
+/// One change of an object's looks, which `diff` does not list.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct LayoutChange {
+    /// What the object is.
+    pub kind: DiffObjectKind,
+    /// Its id.
+    pub id: Id,
+    /// The table it is in; left out for what is in no table.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub table_id: Option<Id>,
+    /// Its name, null when it has none of its own.
+    #[serde(deserialize_with = "required_nullable")]
+    pub name: Option<String>,
+    /// What changes about it.
+    pub change: LayoutChangeKind,
+}
+
+/// One field somebody changed after a patch was written, with its two values.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct EditedField {
+    /// The field's name, as in `DiffFieldChange`.
+    pub field: String,
+    /// The value in `first_changes`.
+    #[cfg_attr(feature = "typescript", ts(type = "unknown"))]
+    pub before: Value,
+    /// The value in the open diagram.
+    #[cfg_attr(feature = "typescript", ts(type = "unknown"))]
+    pub now: Value,
+}
+
+/// An object the patch changes and somebody else has changed since.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct EditedObject {
+    /// What it is.
+    pub kind: EditedObjectKind,
+    /// Its id.
+    pub id: Id,
+    /// The table it is in; left out for what is in no table.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub table_id: Option<Id>,
+    /// Its name in the open diagram, null when it has none of its own.
+    #[serde(deserialize_with = "required_nullable")]
+    pub name: Option<String>,
+    /// The fields with another value now.
+    pub changes: Vec<EditedField>,
+}
+
+/// `patch.review`: what a patch would do to the open diagram, which stays as it is (D30). The
+/// operations run on a copy; an id the diagram has means that object.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct PatchReviewPayload {
+    /// The operations, in order; only those `$defs/proposal` of the patch contract allows.
+    pub ops: Vec<OperationPayload>,
+    /// Whether what the operations make gets new ids (default false: the ids stay as they are).
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub gives_ids: Option<bool>,
+    /// The lists of an earlier review of the patch, for `edited_since`.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub first_changes: Option<ListedChanges>,
+    /// The grid positions are rounded to; whole units when `null` or left out.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional, type = "number | null"))]
+    pub snap_step: Option<f64>,
+}
+
+/// `patch.review`'s answer: the diagram with the patch, and what differs as `diff` lists it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct PatchReviewResult {
+    /// The diagram with the operations applied, as a file.
+    #[cfg_attr(feature = "typescript", ts(type = "ArrayBuffer"))]
+    pub bytes: Bytes,
+    /// The objects the patch adds, a table before what is in it.
+    pub added: Vec<DiffObject>,
+    /// The objects of the diagram that the patch changes.
+    pub changed: Vec<DiffChangedObject>,
+    /// The objects of the diagram that the patch removes.
+    pub removed: Vec<DiffObject>,
+    /// The named schemas it adds, changes and removes.
+    pub schemas: NamedSchemaChanges,
+    /// What it changes about the looks of the diagram's objects, one entry for each object and
+    /// kind of change.
+    pub layout_changes: Vec<LayoutChange>,
+    /// The changes of `first_changes` whose `before` is another value now.
+    pub edited_since: Vec<EditedObject>,
+    /// One text for everything in `added`, `changed`, `removed` and `schemas`: the same digest,
+    /// the same changes.
+    pub digest: String,
+    /// The issues the patch adds, by code and objects.
+    pub new_issues: IssueList,
+    /// The issues it takes away.
+    pub solved_issues: IssueList,
+    /// The operations with their new ids, and last the `layout.move` that places what had no
+    /// position: they give the same diagram when they run again.
+    pub ops: Vec<OperationPayload>,
 }
 
 // Code mode.

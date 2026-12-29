@@ -454,6 +454,8 @@ export const messages = {
     selectAll: "Select all",
     group: "Group",
     search: "Search tables and columns",
+    /** AI-10.1; the dialog has the same name. */
+    takeToAi: "Take to your AI",
     delete: "Delete",
     snapToGrid: "Snap to grid",
     useDotGrid: "Use a dot grid",
@@ -486,6 +488,7 @@ export const messages = {
     couldNotRead: "Your diagrams could not be read. Try again later.",
   },
   themeChoices: { system: "System", light: "Light", dark: "Dark" },
+  takeToAiNotLoaded: "Take to your AI could not be loaded.",
   notBuiltYet: "Not built yet: this is a design preview of the editor.",
   viewSwitch: "Editor view",
   views: { canvas: "Canvas", code: "Code", split: "Split" },

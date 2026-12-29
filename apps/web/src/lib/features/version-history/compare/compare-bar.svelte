@@ -11,14 +11,11 @@
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
-  import {
-    changeColor,
-    changeSigns,
-    type ChangeMark,
-  } from "#lib/features/canvas-ui/change-marks.ts";
+  import type { ChangeMark } from "#lib/features/canvas-ui/change-marks.ts";
   import { compareListMessages } from "#lib/i18n/compare-list-messages.ts";
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
 
+  import ChangeCounts from "./change-counts.svelte";
   import {
     sideFromKey,
     sideKey,
@@ -73,7 +70,6 @@
   const labels = editorMessages.versionHistory.compare;
 
   const views = ["canvas", "list"] as const satisfies readonly CompareView[];
-  const marks = ["added", "changed", "removed"] as const;
   const changeCount = $derived(counts ? counts.added + counts.changed + counts.removed : 0);
 </script>
 
@@ -116,17 +112,7 @@
       {#if changeCount === 0}
         {labels.noDifference}
       {:else}
-        {#each marks as mark, markIndex (mark)}{markIndex > 0 ? ", " : ""}<span
-            class="inline-flex items-center gap-1.5 {markIndex > 0 ? 'ml-1.5' : ''}"
-            ><span
-              aria-hidden="true"
-              data-legend-sign={changeSigns[mark]}
-              class="inline-flex size-4 items-center justify-center rounded-[3px] border font-mono text-xs leading-none font-bold before:content-[attr(data-legend-sign)]"
-              style="color: {changeColor(mark)}; border-color: {changeColor(
-                mark,
-              )}; background: color-mix(in oklab, {changeColor(mark)} 12%, var(--card));"
-            ></span>{labels.counts[mark](counts[mark])}</span
-          >{/each}
+        <ChangeCounts {counts} />
       {/if}
     </p>
   {/if}
