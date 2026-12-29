@@ -8,6 +8,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Added
 
+- Edit > Take to your AI (Alt/Option+K) makes a text about your diagram that you copy into any AI chat: your question, how the chat is to answer, and the schema of the whole diagram or of the tables, groups and notes you selected. It says how many tables that is and about how many tokens. Nothing is sent from the app.
 - Tools has AI prompts: a prompt you copy into any AI chat, which then designs the database you describe and answers with a link that opens it as a diagram. There is one for tables as SQL and one for a whole diagram with notes and groups, each for MySQL, MariaDB, PostgreSQL, SQL Server and SQLite. Nothing is saved until you choose Save.
 - File > Import takes the changes of a `#patch=` link as text (`{ "ops": [...] }`), for a diagram too large for a link. Into a diagram that has tables they only add. A text pasted with the code fences of a chat around it, SQL too, is read without them.
 - The website has the format of links with changes (`#patch=`) as a JSON Schema at `/schema-patch-contract.json`: every operation and field a link may hold, with what each one does. A link may name the version of the format it was written for, and one written for a later version says so instead of opening. A link with a misspelled field names it now, where some of them were passed over before.

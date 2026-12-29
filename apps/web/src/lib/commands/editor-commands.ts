@@ -53,6 +53,8 @@ type Dependencies = CanvasViewDependencies & {
   openFromDevice: () => void;
   /** File > Open > Browser... (PG-09.10, D7 of the saving plan): the saved diagrams dialog. */
   openFromBrowser: () => void;
+  /** Edit > Take to your AI (AI-10.1): opens its dialog. */
+  takeToAi: () => void;
   /** File > Tag a version (VH-01.1): opens its dialog. */
   tagVersion: () => void;
   /** File > Autosave (PG-17.2): whether it is on, and switching it, remembered in this browser. */
@@ -111,6 +113,7 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
     openPreferences,
     openFromDevice,
     openFromBrowser,
+    takeToAi,
     tagVersion,
     autosave,
     saveToAccount,
@@ -389,6 +392,13 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
       shortcut: "Mod+F",
       worksWhileTyping: true,
       run: () => layout.focusTableSearch(),
+    },
+    {
+      // It only reads, so it is there with every level (AI-10.6).
+      id: "edit.takeToAi",
+      label: labels.takeToAi,
+      shortcut: "Alt+K",
+      run: takeToAi,
     },
     {
       id: "edit.delete",

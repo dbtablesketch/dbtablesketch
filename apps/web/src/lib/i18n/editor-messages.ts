@@ -142,6 +142,7 @@ export const editorMessages = {
           ["Mod+O", "Open a file"],
           ["Mod+I", "Import"],
           ["Mod+E", "Export"],
+          ["Alt+K", "Take to your AI"],
           ["Mod+S", "Save"],
           ["Mod+Shift+S", "Save as"],
           ["Mod+,", "Diagram settings"],

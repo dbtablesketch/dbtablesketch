@@ -98,6 +98,8 @@
       "|",
       "edit.search",
       "|",
+      "edit.takeToAi",
+      "|",
       "edit.delete",
     ],
     view: [

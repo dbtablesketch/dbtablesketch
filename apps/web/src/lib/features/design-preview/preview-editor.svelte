@@ -159,6 +159,8 @@
   import { previewJumpCanvas } from "./preview-jump-canvas.ts";
   import { createPreviewExportSource } from "./preview-export-source.ts";
   import { createPreviewImportSource } from "./preview-import-source.ts";
+  import { createPreviewTakeToAiSource, previewSelectionToTake } from "./preview-take-to-ai.ts";
+  import { TakeToAiOpening } from "#lib/features/take-to-ai/take-to-ai-opening.svelte.ts";
   import DiagramSettingsDialog from "./diagram-settings-dialog.svelte";
   import ResetPositionsDialog from "./reset-positions-dialog.svelte";
   import CommandPalette from "./command-palette.svelte";
@@ -777,6 +779,11 @@
   const labels = messages.menus;
 
   // The menu bar reads these; the preview's own shortcuts stay in handleShortcut below.
+  /** Edit > Take to your AI (AI-10): the text for a chat, written by a real core. */
+  const takeToAi = new TakeToAiOpening();
+  const takeToAiSource = createPreviewTakeToAiSource(diagram, startShortSession);
+  const selectionToTake = $derived(previewSelectionToTake(editor, diagram));
+
   const commands = provideCommandRegistry(new CommandRegistry());
   const previewCommands: EditorCommand[] = [
     { id: "file.new", label: labels.newDiagram, shortcut: "Mod+Alt+N" },
@@ -941,6 +948,12 @@
       label: labels.search,
       shortcut: "Mod+F",
       run: () => editor.focusTableSearch(),
+    },
+    {
+      id: "edit.takeToAi",
+      label: labels.takeToAi,
+      shortcut: "Alt+K",
+      run: () => void takeToAi.open(),
     },
     {
       id: "edit.delete",
@@ -1251,6 +1264,12 @@
     if (hasModifier && event.key === "0") {
       event.preventDefault();
       editor.resetZoom();
+      return;
+    }
+    // By the key's place, since Option+K types a character on a Mac.
+    if (event.altKey && !hasModifier && !event.shiftKey && event.code === "KeyK") {
+      event.preventDefault();
+      void takeToAi.open();
       return;
     }
     if (event.altKey && event.code === "KeyM") {
@@ -1687,6 +1706,16 @@
       }
     }}
   />
+  {#if takeToAi.Dialog}
+    <takeToAi.Dialog
+      source={takeToAiSource}
+      selection={selectionToTake}
+      tableTotal={diagram.tables.length}
+      revision={diagram.changeCount}
+      isOpen={takeToAi.isOpen}
+      onClose={takeToAi.close}
+    />
+  {/if}
   <ImportDialog
     flow={importFlow}
     diagramDialect={diagram.dialect}

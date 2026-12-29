@@ -170,6 +170,12 @@
     provideExpandedTables,
   } from "#lib/features/tables-panel/expanded-tables.svelte.ts";
   import TablesPanel from "#lib/features/tables-panel/tables-panel.svelte";
+  import { TakeToAiOpening } from "#lib/features/take-to-ai/take-to-ai-opening.svelte.ts";
+  import {
+    schemaWithIds,
+    selectionToTakeOf,
+    type TakeToAiSource,
+  } from "#lib/features/take-to-ai/take-to-ai-source.ts";
   import {
     ChangeReviewState,
     showWhatIsNew,
@@ -1216,6 +1222,16 @@
     selection.selectedIds.filter((id) => index.get(id)?.kind === "table"),
   );
 
+  /** Edit > Take to your AI (AI-10): the text for a chat, written by the editor's own core session. */
+  const takeToAi = new TakeToAiOpening();
+  const takeToAiSource: TakeToAiSource = {
+    get dialect() {
+      return controller.dialect as Dialect;
+    },
+    readSchema: (scope) => schemaWithIds(session, scope),
+  };
+  const selectionToTake = $derived(selectionToTakeOf(selection.selectedIds, index));
+
   const commands = provideCommandRegistry(new CommandRegistry());
   const editorCommandList = createEditorCommands({
     diagramCommands,
@@ -1236,6 +1252,7 @@
     openPreferences: () => (isPreferencesOpen = true),
     openFromDevice,
     openFromBrowser: () => void openFromBrowser(),
+    takeToAi: () => void takeToAi.open(),
     tagVersion: () => openVersionDialog({ kind: "tag" }),
     autosave: {
       isOn: () => savingPreferences.isAutosaveOn,
@@ -1630,6 +1647,7 @@
     isMakeCopyOpen = false;
     pendingOpen = null;
     versionDialog = null;
+    takeToAi.close();
     layout.closeExport();
     layout.closeSaveAs();
     if (layout.isImportDialogOpen) {
@@ -2743,6 +2761,16 @@
         }
       }}
     />
+    {#if takeToAi.Dialog}
+      <takeToAi.Dialog
+        source={takeToAiSource}
+        selection={selectionToTake}
+        tableTotal={session.counts.tables}
+        revision={session.revision}
+        isOpen={takeToAi.isOpen}
+        onClose={takeToAi.close}
+      />
+    {/if}
     <ImportDialog
       flow={importFlow}
       diagramDialect={controller.dialect as Dialect}
