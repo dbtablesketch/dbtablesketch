@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/change-review` | 2026-12-29 |
 | Branch | `feat/change-review` from `origin/develop` at `7e36baa1`; each part pulls it first | 2026-12-29 |
 | Commits | `<type>:[#200] summary` | 2026-12-29 |
-| Pull request | PULL_REQUEST (draft; part 9 marks it ready) | 2026-12-29 |
+| Pull request | #1323 (draft; part 9 marks it ready) | 2026-12-29 |
 | CI | every part | 2026-12-29 |
 | Issues | #200 (AI-10), with #198 (AI-08) and #186 (PR-03, only PR-03.5); part sub-issues #1314 to #1322 (label `part`) | 2026-12-29 |
 | Criteria | AI-08.1 to AI-08.3, AI-10.1 to AI-10.7 and PR-03.5. PR-03.1 to PR-03.4, PR-03.6 and PR-03.7 are `proposals-panel`'s: what of them the review already does is a gain, and they are not ticked here (tests name them; the adviser ticks them at the fold) | 2026-12-29 |
