@@ -222,6 +222,68 @@ pub(super) const MARK_THREAD_READ: &str = "INSERT INTO discussion_reads \
      ON CONFLICT (thread_id, user_id) DO UPDATE SET last_read_number = excluded.last_read_number \
      WHERE discussion_reads.last_read_number < excluded.last_read_number";
 
+/// Whom the message `$1` mentions since the write with the count `$2`.
+pub(super) const SELECT_NEW_MENTIONS: &str = "SELECT user_id FROM discussion_mentions \
+     WHERE message_id = $1 AND stored_at_count = $2 ORDER BY user_id";
+
+/// Everybody who takes part in the thread `$1`, each once (DS-09.4).
+pub(super) const SELECT_PARTICIPANTS: &str = "SELECT started_by FROM discussion_threads \
+     WHERE id = $1 AND started_by IS NOT NULL \
+     UNION SELECT author_user_id FROM discussion_messages \
+     WHERE thread_id = $1 AND author_user_id IS NOT NULL \
+     UNION SELECT discussion_mentions.user_id FROM discussion_mentions \
+     JOIN discussion_messages ON discussion_messages.id = discussion_mentions.message_id \
+     WHERE discussion_messages.thread_id = $1 \
+     UNION SELECT diagrams.owner_user_id FROM diagrams \
+     JOIN discussion_threads ON discussion_threads.diagram_id = diagrams.id \
+     WHERE discussion_threads.id = $1 AND diagrams.owner_user_id IS NOT NULL";
+
+/// How many unread mentions of the person `$2` the message `$1` has since the write with the count
+/// `$3`: one or none.
+pub(super) const COUNT_UNREAD_MENTION: &str = "SELECT COUNT(*) FROM discussion_mentions \
+     WHERE message_id = $1 AND user_id = $2 AND stored_at_count = $3 AND NOT is_read";
+
+/// Claims the thread of the message `$1` for a mail about it to the person `$2` (DS-09.6), when the
+/// message has a text, does not mention them and is unread. An earlier claim holds as long as a message
+/// up to the one it is for is unread, so reading ends it without a write of its own, and so does
+/// deleting what was unread.
+pub(super) const CLAIM_REPLY_MAIL: &str = "INSERT INTO discussion_reads \
+     (thread_id, user_id, last_read_number, reply_mailed_number) \
+     SELECT discussion_messages.thread_id, $2, 0, discussion_messages.number \
+     FROM discussion_messages \
+     JOIN discussion_threads ON discussion_threads.id = discussion_messages.thread_id \
+     WHERE discussion_messages.id = $1 AND discussion_messages.text IS NOT NULL \
+     AND discussion_messages.number > COALESCE(( \
+     SELECT known_reads.last_read_number FROM discussion_reads AS known_reads \
+     WHERE known_reads.thread_id = discussion_messages.thread_id \
+     AND known_reads.user_id = $2), 0) \
+     AND discussion_messages.stored_at_count > COALESCE(( \
+     SELECT diagram_discussion_reads.read_before FROM diagram_discussion_reads \
+     WHERE diagram_discussion_reads.diagram_id = discussion_threads.diagram_id \
+     AND diagram_discussion_reads.user_id = $2), 0) \
+     AND NOT EXISTS (SELECT 1 FROM discussion_mentions \
+     WHERE discussion_mentions.message_id = $1 AND discussion_mentions.user_id = $2) \
+     ON CONFLICT (thread_id, user_id) DO UPDATE \
+     SET reply_mailed_number = excluded.reply_mailed_number \
+     WHERE discussion_reads.reply_mailed_number IS NULL \
+     OR discussion_reads.reply_mailed_number = excluded.reply_mailed_number \
+     OR NOT EXISTS (SELECT 1 FROM discussion_messages AS mailed_messages \
+     JOIN discussion_threads AS mailed_threads ON mailed_threads.id = mailed_messages.thread_id \
+     WHERE mailed_messages.thread_id = discussion_reads.thread_id \
+     AND mailed_messages.number > discussion_reads.last_read_number \
+     AND mailed_messages.number <= discussion_reads.reply_mailed_number \
+     AND mailed_messages.text IS NOT NULL \
+     AND (mailed_messages.author_user_id IS NULL OR mailed_messages.author_user_id <> $2) \
+     AND mailed_messages.stored_at_count > COALESCE(( \
+     SELECT mailed_reads.read_before FROM diagram_discussion_reads AS mailed_reads \
+     WHERE mailed_reads.diagram_id = mailed_threads.diagram_id \
+     AND mailed_reads.user_id = $2), 0))";
+
+/// Ends the claim of the person `$2` on the thread `$1` for the message with the number `$3`.
+pub(super) const GIVE_BACK_REPLY_MAIL: &str = "UPDATE discussion_reads \
+     SET reply_mailed_number = NULL \
+     WHERE thread_id = $1 AND user_id = $2 AND reply_mailed_number = $3";
+
 /// Whether the thread of the row has a message that the person `$2`, whose `read_before` is `$3`, has
 /// not read: by somebody else, whose account may be deleted, and not deleted itself. The thread's
 /// newest message is looked at first, which settles most threads without reading any other. What mentions
@@ -434,6 +496,15 @@ pub(super) fn mention_error(error: sqlx::Error) -> AppError {
         AppError::MentionNotAllowed
     } else {
         AppError::internal(error)
+    }
+}
+
+/// Whether a claim was stored. It was not when the thread or the account was deleted a moment before.
+pub(super) fn is_reply_mail_claimed(stored: Result<u64, sqlx::Error>) -> Result<bool, AppError> {
+    match stored {
+        Ok(row_count) => Ok(row_count > 0),
+        Err(sqlx::Error::Database(error)) if error.is_foreign_key_violation() => Ok(false),
+        Err(error) => Err(AppError::internal(error)),
     }
 }
 

@@ -381,4 +381,38 @@ pub trait DiscussionRepository: Send + Sync {
         diagram_id: &str,
         seen_count: i64,
     ) -> Result<bool, AppError>;
+
+    /// The ids of the people whom the message mentions since the write with this count (DS-09.4).
+    async fn find_new_mentions(
+        &self,
+        message_id: &str,
+        stored_at_count: i64,
+    ) -> Result<Vec<String>, AppError>;
+
+    /// The ids of the people who take part in the thread, each once: who started it, wrote in it or is
+    /// mentioned in it, and the owner of a personal diagram (DS-09.4).
+    async fn find_participants(&self, thread_id: &str) -> Result<Vec<String>, AppError>;
+
+    /// Whether the message mentions the person since the write with this count and they have not read
+    /// it. A deleted message mentions nobody.
+    async fn has_unread_mention(
+        &self,
+        message_id: &str,
+        user_id: &str,
+        stored_at_count: i64,
+    ) -> Result<bool, AppError>;
+
+    /// Claims the message's thread for a mail about this message to the person, and answers whether it
+    /// is theirs to send (DS-09.6). It is not when the message is deleted, read or mentions the person,
+    /// and while they have not read the thread up to the message that claimed it before. Claiming again
+    /// for the same message works.
+    async fn claim_reply_mail(&self, message_id: &str, user_id: &str) -> Result<bool, AppError>;
+
+    /// Ends the claim of the message with this number, if the thread is claimed for it.
+    async fn give_back_reply_mail(
+        &self,
+        thread_id: &str,
+        user_id: &str,
+        message_number: i64,
+    ) -> Result<(), AppError>;
 }

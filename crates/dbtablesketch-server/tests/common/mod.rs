@@ -5,8 +5,11 @@
 pub mod account_requests;
 pub mod audit_log;
 pub mod audited_requests;
+pub mod captured_logs;
 pub mod clock_advancing_timer;
+pub mod clock_timer;
 pub mod diagram_requests;
+pub mod discussion_mails;
 pub mod discussion_steps;
 pub mod email_server;
 pub mod embed_requests;
@@ -1294,6 +1297,40 @@ impl DiscussionRepository for NoDiscussionRepository {
         _seen_count: i64,
     ) -> Result<bool, AppError> {
         Err(diagram_not_found())
+    }
+
+    async fn find_new_mentions(
+        &self,
+        _message_id: &str,
+        _stored_at_count: i64,
+    ) -> Result<Vec<String>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn find_participants(&self, _thread_id: &str) -> Result<Vec<String>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn has_unread_mention(
+        &self,
+        _message_id: &str,
+        _user_id: &str,
+        _stored_at_count: i64,
+    ) -> Result<bool, AppError> {
+        Ok(false)
+    }
+
+    async fn claim_reply_mail(&self, _message_id: &str, _user_id: &str) -> Result<bool, AppError> {
+        Ok(false)
+    }
+
+    async fn give_back_reply_mail(
+        &self,
+        _thread_id: &str,
+        _user_id: &str,
+        _message_number: i64,
+    ) -> Result<(), AppError> {
+        Ok(())
     }
 }
 

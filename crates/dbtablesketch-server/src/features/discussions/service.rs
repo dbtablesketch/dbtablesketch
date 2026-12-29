@@ -4,17 +4,20 @@
 //! what they wrote themselves, and whoever has edit deletes anybody's (DS-06).
 //! Whoever can open the diagram reads them (DS-02.6, DS-03.7) and has marks of their own for what they
 //! have read (DS-03.5, DS-03.6). A message mentions people who can open the diagram (DS-09.3). What is
-//! stored is told to everybody who has the diagram open (RT-03).
+//! stored is told to everybody who has the diagram open (RT-03), and people who are away get a mail
+//! about it (DS-09.4).
 
 use std::borrow::Cow;
 use std::sync::Arc;
 
 use axum::extract::FromRef;
 use dbtablesketch_core::file_format::read_document;
+use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 use super::anchor::Anchor;
 use super::dto::{MessageBody, ThreadBody, ThreadStateBody};
+use super::hearers::{Hearers, WrittenMessage};
 use super::mentions::mentioned_ids;
 use super::message_text::text_field_error;
 use super::page::{ThreadListQuery, ThreadQuery, end_page};
@@ -31,6 +34,7 @@ use crate::features::auth::clock::Clock;
 use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::diagrams::service::diagram_not_found;
 use crate::features::live::service::LiveService;
+use crate::features::notifications::service::NotificationService;
 use crate::state::AppState;
 
 /// The message a missing thread answers with; a thread of another diagram answers the same.
@@ -102,6 +106,7 @@ pub struct DiscussionService {
     diagrams: Arc<dyn DiagramRepository>,
     access: AccessService,
     live: LiveService,
+    hearers: Hearers,
     clock: Arc<dyn Clock>,
 }
 
@@ -153,6 +158,10 @@ impl FromRef<AppState> for DiscussionService {
             diagrams: state.diagrams.clone(),
             access: AccessService::from_ref(state),
             live: LiveService::from_ref(state),
+            hearers: Hearers {
+                discussions: state.discussions.clone(),
+                notifications: NotificationService::from_ref(state),
+            },
             clock: state.clock.clone(),
         }
     }
@@ -184,21 +193,34 @@ impl DiscussionService {
             first_message: self.new_message(input.first_message),
         };
         let (discussions, writer) = (self.discussions.clone(), Writer::new(user));
+        let (hearers, id_of_diagram) = (self.hearers.clone(), diagram_id.to_owned());
+        let message_id = new_thread.first_message.id.clone();
         let write = async move {
             let stored = discussions
                 .start_thread(writer.comment_check(), new_thread)
                 .await?;
             let thread = stored.answer;
             let Some(discussion_count) = stored.discussion_count else {
-                return Ok((thread, None));
+                return Ok(((thread, None), None));
             };
+            let mailing = hearers.tell(WrittenMessage {
+                author_user_id: writer.user_id.clone(),
+                diagram_id: id_of_diagram,
+                thread_id: thread.id.clone(),
+                message_id,
+                message_number: 1,
+                stored_at_count: discussion_count,
+                is_new: true,
+            });
             let change = DiscussionChange::ThreadStarted {
                 thread: ThreadBody::from_stored(thread.clone())?,
             };
             let news = writer.news(discussion_count, thread.id.clone(), change);
-            Ok((thread, Some(news)))
+            Ok(((thread, Some(mailing)), Some(news)))
         };
-        self.live.write_discussion(diagram_id, write).await
+        let (thread, mailing) = self.live.write_discussion(diagram_id, write).await?;
+        mails_enqueued(mailing).await;
+        Ok(thread)
     }
 
     /// Answers in a thread (DS-01.2), which needs comment.
@@ -222,6 +244,7 @@ impl DiscussionService {
         ])?;
         let new_message = self.new_message(input);
         let (discussions, writer) = (self.discussions.clone(), Writer::new(user));
+        let hearers = self.hearers.clone();
         let (id_of_diagram, thread_id) = (diagram_id.to_owned(), thread_id.to_owned());
         let write = async move {
             let stored = discussions
@@ -234,15 +257,26 @@ impl DiscussionService {
                 .await?;
             let message = stored.answer;
             let Some(discussion_count) = stored.discussion_count else {
-                return Ok((message, None));
+                return Ok(((message, None), None));
             };
+            let mailing = hearers.tell(WrittenMessage {
+                author_user_id: writer.user_id.clone(),
+                diagram_id: id_of_diagram,
+                thread_id: thread_id.clone(),
+                message_id: message.id.clone(),
+                message_number: message.number,
+                stored_at_count: discussion_count,
+                is_new: true,
+            });
             let change = DiscussionChange::MessageAdded {
                 message: MessageBody::from_stored(message.clone())?,
             };
             let news = writer.news(discussion_count, thread_id, change);
-            Ok((message, Some(news)))
+            Ok(((message, Some(mailing)), Some(news)))
         };
-        self.live.write_discussion(diagram_id, write).await
+        let (message, mailing) = self.live.write_discussion(diagram_id, write).await?;
+        mails_enqueued(mailing).await;
+        Ok(message)
     }
 
     /// Resolves a thread or opens it again (DS-04.1), which needs comment. A thread that has the status
@@ -351,6 +385,7 @@ impl DiscussionService {
         let (discussions, writer) = (self.discussions.clone(), Writer::new(user));
         let (id_of_diagram, thread_id) = (diagram_id.to_owned(), thread_id.to_owned());
         let message_id = message_id.to_owned();
+        let hearers = self.hearers.clone();
         let write = async move {
             let stored = discussions
                 .change_message(
@@ -363,15 +398,26 @@ impl DiscussionService {
                 .await?;
             let message = stored.answer;
             let Some(discussion_count) = stored.discussion_count else {
-                return Ok((message, None));
+                return Ok(((message, None), None));
             };
+            let mailing = hearers.tell(WrittenMessage {
+                author_user_id: writer.user_id.clone(),
+                diagram_id: id_of_diagram,
+                thread_id: thread_id.clone(),
+                message_id,
+                message_number: message.number,
+                stored_at_count: discussion_count,
+                is_new: false,
+            });
             let change = DiscussionChange::MessageChanged {
                 message: MessageBody::from_stored(message.clone())?,
             };
             let news = writer.news(discussion_count, thread_id, change);
-            Ok((message, Some(news)))
+            Ok(((message, Some(mailing)), Some(news)))
         };
-        self.live.write_discussion(diagram_id, write).await
+        let (message, mailing) = self.live.write_discussion(diagram_id, write).await?;
+        mails_enqueued(mailing).await;
+        Ok(message)
     }
 
     /// Deletes a message (DS-06.3, DS-06.5): one's own with comment, anybody's with edit.
@@ -663,6 +709,16 @@ impl DiscussionService {
             text: input.text,
             created_at: self.clock.now(),
         }
+    }
+}
+
+/// Waits until the mails about a message are in the queue, so that they are when the request is
+/// answered; everybody who has the diagram open was told before.
+async fn mails_enqueued(mailing: Option<JoinHandle<()>>) {
+    if let Some(mailing) = mailing
+        && let Err(error) = mailing.await
+    {
+        tracing::warn!(%error, "the mails about a message were not all put into the queue");
     }
 }
 

@@ -22,9 +22,9 @@ use crate::features::discussions::service::{
 use crate::infrastructure::db::discussion_sql::{
     self, AnchorNumbersRow, KnownMessageRow, KnownThreadRow, ListedThreadRow, MentionRow,
     MessageRow, ThreadRow, anchor_numbers, check_mentions, insert_error, is_by,
-    is_message_sent_again, is_thread_sent_again, list_threads_statement, listed_thread,
-    mention_error, new_mentions, people_by_name, places_with_mentions, stored_anchor,
-    stored_message, stored_thread, with_first_mentions, with_mentions,
+    is_message_sent_again, is_reply_mail_claimed, is_thread_sent_again, list_threads_statement,
+    listed_thread, mention_error, new_mentions, people_by_name, places_with_mentions,
+    stored_anchor, stored_message, stored_thread, with_first_mentions, with_mentions,
 };
 use crate::infrastructure::db::stored_time;
 
@@ -564,6 +564,68 @@ impl DiscussionRepository for PostgresDatabase {
             .map_err(AppError::internal)?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(marked.rows_affected() > 0 || marked_mentions.rows_affected() > 0)
+    }
+
+    async fn find_new_mentions(
+        &self,
+        message_id: &str,
+        stored_at_count: i64,
+    ) -> Result<Vec<String>, AppError> {
+        sqlx::query_scalar::<_, String>(discussion_sql::SELECT_NEW_MENTIONS)
+            .bind(message_id)
+            .bind(stored_at_count)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(AppError::internal)
+    }
+
+    async fn find_participants(&self, thread_id: &str) -> Result<Vec<String>, AppError> {
+        sqlx::query_scalar::<_, String>(discussion_sql::SELECT_PARTICIPANTS)
+            .bind(thread_id)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(AppError::internal)
+    }
+
+    async fn has_unread_mention(
+        &self,
+        message_id: &str,
+        user_id: &str,
+        stored_at_count: i64,
+    ) -> Result<bool, AppError> {
+        let mention_count = sqlx::query_scalar::<_, i64>(discussion_sql::COUNT_UNREAD_MENTION)
+            .bind(message_id)
+            .bind(user_id)
+            .bind(stored_at_count)
+            .fetch_one(&self.pool)
+            .await
+            .map_err(AppError::internal)?;
+        Ok(mention_count > 0)
+    }
+
+    async fn claim_reply_mail(&self, message_id: &str, user_id: &str) -> Result<bool, AppError> {
+        let stored = sqlx::query(discussion_sql::CLAIM_REPLY_MAIL)
+            .bind(message_id)
+            .bind(user_id)
+            .execute(&self.pool)
+            .await;
+        is_reply_mail_claimed(stored.map(|stored| stored.rows_affected()))
+    }
+
+    async fn give_back_reply_mail(
+        &self,
+        thread_id: &str,
+        user_id: &str,
+        message_number: i64,
+    ) -> Result<(), AppError> {
+        sqlx::query(discussion_sql::GIVE_BACK_REPLY_MAIL)
+            .bind(thread_id)
+            .bind(user_id)
+            .bind(message_number)
+            .execute(&self.pool)
+            .await
+            .map_err(AppError::internal)?;
+        Ok(())
     }
 }
 

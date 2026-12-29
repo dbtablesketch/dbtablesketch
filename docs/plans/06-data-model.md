@@ -447,7 +447,7 @@ Discussions (Phase 3, D27):
 | `discussion_threads` | `id` (a UUIDv7 made by the browser), `diagram_id`, `anchor_kind` (`table`, `group`, `note`, `diagram`), `anchor_id` (null for the diagram), `last_anchor_name` (the name its object had when it was last deleted), `started_by` (null when the account is deleted), `created_at`, `resolved_at` and `resolved_by` (null while open), `last_message_number` (the highest one ever given), `newest_stored_at_count` (its newest message's `stored_at_count`, the order of the list) | the diagram |
 | `discussion_messages` | `id` (a UUIDv7 made by the browser), `thread_id`, `number` (its place in the thread, never used again), `author_user_id` (null when the account is deleted), `text` as typed (null for a deleted first message), `created_at`, `edited_at`, `stored_at_count` (the diagram's `discussion_count` it was stored at) | the thread |
 | `discussion_mentions` | `message_id`, `user_id`, `stored_at_count` (the diagram's `discussion_count` of the write that mentioned the person), `is_read` | the message, the user |
-| `discussion_reads` | `thread_id`, `user_id`, `last_read_number`; with the mails also `reply_mailed_at` (null once read again) | the thread, the user |
+| `discussion_reads` | `thread_id`, `user_id`, `last_read_number` (0 when only a mail made the row), `reply_mailed_number` (the `number` of the message whose `discussion_reply` mail went out last, null for none) | the thread, the user |
 | `diagram_discussion_reads` | `diagram_id`, `user_id`, `read_before`: the `discussion_count` when the person first opened the diagram, or the one they had read at Mark all as read, never one above the diagram's and never lowered; every message stored up to it counts as read | the diagram, the user |
 
 - A mention stands in the text as `@{<user id>}` and is shown with the
@@ -465,7 +465,12 @@ Discussions (Phase 3, D27):
   transaction, so a message could be stored after a mark and still be older
 - A thread's numbers come from `last_message_number`, so the number of a
   deleted newest message is not given again
-- `reply_mailed_at` comes with the mails
+- `reply_mailed_number` keeps further `discussion_reply` mails about the thread
+  back as long as the person has not read a message up to that number. Whether
+  they have is read from the same marks as the badges, so nothing resets it:
+  each way of reading ends it, and so does deleting what was unread. A mail
+  that is not sent in the end sets it back to null. The mails that wait are in
+  memory only (D25)
 - Whether an object is deleted is not stored: it is read from the document.
   `last_anchor_name` is written in the transaction that stores the change which
   takes the object away, a batch or a whole document, from the document before

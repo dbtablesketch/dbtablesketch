@@ -24,6 +24,11 @@ use crate::state::AppState;
 /// The most mails the queue holds, with those that are being sent or wait for another try.
 pub const MAIL_QUEUE_CAPACITY: usize = 1000;
 
+/// The most mails the queue holds beside those, of the ones that wait before their first try
+/// ([`MailQueueService::enqueue_after`]). They have places of their own until they are sent, so a busy
+/// diagram never takes the place of a password reset.
+pub const DELAYED_MAIL_CAPACITY: usize = 1000;
+
 /// How long a mail waits after its first, second and third failure. After the fourth it is dropped.
 pub const RETRY_DELAYS: [Duration; 3] = [
     Duration::from_secs(60),
@@ -84,6 +89,7 @@ impl WaitingMail {
 /// The waiting mails. Dropping it drops them.
 pub struct MailQueue {
     free_places: Arc<Semaphore>,
+    free_delayed_places: Arc<Semaphore>,
     sending_slots: Arc<Semaphore>,
     deliveries: Mutex<JoinSet<()>>,
     timer: Arc<dyn Timer>,
@@ -100,15 +106,17 @@ impl MailQueue {
     pub fn with_timer(timer: Arc<dyn Timer>) -> Self {
         Self {
             free_places: Arc::new(Semaphore::new(MAIL_QUEUE_CAPACITY)),
+            free_delayed_places: Arc::new(Semaphore::new(DELAYED_MAIL_CAPACITY)),
             sending_slots: Arc::new(Semaphore::new(SENDING_AT_ONCE)),
             deliveries: Mutex::new(JoinSet::new()),
             timer,
         }
     }
 
-    /// How many mails the queue holds.
+    /// How many mails the queue holds, with those that wait before their first try.
     pub fn mail_count(&self) -> usize {
-        MAIL_QUEUE_CAPACITY - self.free_places.available_permits()
+        MAIL_QUEUE_CAPACITY - self.free_places.available_permits() + DELAYED_MAIL_CAPACITY
+            - self.free_delayed_places.available_permits()
     }
 
     /// Drops every mail without waiting for the mail server, takes no more, and answers how many
@@ -116,6 +124,7 @@ impl MailQueue {
     pub fn stop(&self) -> usize {
         let mail_count = self.mail_count();
         self.free_places.close();
+        self.free_delayed_places.close();
         self.deliveries().abort_all();
         mail_count
     }
@@ -149,12 +158,12 @@ impl MailQueueService {
     /// Takes the mail and returns at once; it is sent in the background. A full queue drops it with
     /// a warning. Call it inside the server's runtime.
     pub fn enqueue(&self, mail: Mail) {
-        self.take(WaitingMail::Made(mail), None);
+        self.take(WaitingMail::Made(mail), None, None);
     }
 
     /// The same for a mail that is made when its turn comes.
     pub fn enqueue_at_its_turn(&self, mail_maker: Box<dyn MailMaker>) {
-        self.take(WaitingMail::AtItsTurn(mail_maker), None);
+        self.take(WaitingMail::AtItsTurn(mail_maker), None, None);
     }
 
     /// The same, and tells the receiver what became of the mail. False when the queue dropped it,
@@ -167,6 +176,7 @@ impl MailQueueService {
         let is_taken = self.take(
             WaitingMail::AtItsTurn(mail_maker),
             Some(Arc::clone(&outcome_receiver)),
+            None,
         );
         if !is_taken {
             outcome_receiver.receive(MailOutcome::NotSent).await;
@@ -174,12 +184,34 @@ impl MailQueueService {
         is_taken
     }
 
+    /// Takes a mail whose turn comes only after this wait, and tells the receiver what became of it.
+    /// It has one of the [`DELAYED_MAIL_CAPACITY`] places; without a free one it is dropped with a
+    /// warning, and the receiver hears nothing, since nothing was begun.
+    pub fn enqueue_after(
+        &self,
+        first_wait: Duration,
+        mail_maker: Box<dyn MailMaker>,
+        outcome_receiver: Arc<dyn MailOutcomeReceiver>,
+    ) {
+        self.take(
+            WaitingMail::AtItsTurn(mail_maker),
+            Some(outcome_receiver),
+            Some(first_wait),
+        );
+    }
+
     fn take(
         &self,
         mail: WaitingMail,
         outcome_receiver: Option<Arc<dyn MailOutcomeReceiver>>,
+        first_wait: Option<Duration>,
     ) -> bool {
-        let Ok(place) = Arc::clone(&self.mail_queue.free_places).try_acquire_owned() else {
+        let free_places = if first_wait.is_some() {
+            &self.mail_queue.free_delayed_places
+        } else {
+            &self.mail_queue.free_places
+        };
+        let Ok(place) = Arc::clone(free_places).try_acquire_owned() else {
             tracing::warn!(
                 kind = mail.kind_name(),
                 "too many mails are waiting, so a new one was dropped"
@@ -189,6 +221,7 @@ impl MailQueueService {
         let delivery = Delivery {
             mail,
             outcome_receiver,
+            first_wait,
             email_settings: self.email_settings.clone(),
             mail_sender: Arc::clone(&self.mail_sender),
             sending_slots: Arc::clone(&self.mail_queue.sending_slots),
@@ -207,6 +240,8 @@ impl MailQueueService {
 struct Delivery {
     mail: WaitingMail,
     outcome_receiver: Option<Arc<dyn MailOutcomeReceiver>>,
+    /// How long it waits before its first try, `None` for not at all.
+    first_wait: Option<Duration>,
     email_settings: EmailSettingsService,
     mail_sender: Arc<dyn MailSender>,
     sending_slots: Arc<Semaphore>,
@@ -224,6 +259,9 @@ impl Delivery {
     }
 
     async fn deliver(&self) -> MailOutcome {
+        if let Some(first_wait) = self.first_wait {
+            self.timer.wait(first_wait).await;
+        }
         for retry_delay in RETRY_DELAYS {
             if let Some(outcome) = self.try_to_send().await {
                 return outcome;

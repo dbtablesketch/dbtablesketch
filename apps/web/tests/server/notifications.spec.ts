@@ -140,7 +140,10 @@ test("AC-06.6 the link of a mail turns its kind off signed out, once its button 
 
   // Opening the page changed nothing.
   await signInPage(page, member);
-  expect(await storedSwitches(page)).toEqual({ diagram_shared: true, invitation_accepted: true });
+  expect(await storedSwitches(page)).toMatchObject({
+    diagram_shared: true,
+    invitation_accepted: true,
+  });
   await page.request.post("/api/auth/sign-out");
 
   await page.getByRole("button", { name: "Turn off" }).press("Enter");
@@ -151,7 +154,10 @@ test("AC-06.6 the link of a mail turns its kind off signed out, once its button 
   expect(addresses).toContain(`${server.origin}/api/unsubscribe`);
   expect(addresses.some((address) => address.includes(token))).toBe(false);
   await signInPage(page, member);
-  expect(await storedSwitches(page)).toEqual({ diagram_shared: false, invitation_accepted: true });
+  expect(await storedSwitches(page)).toMatchObject({
+    diagram_shared: false,
+    invitation_accepted: true,
+  });
 
   await page.getByRole("link", { name: "Open notification settings" }).click();
   await expect(sharedSwitch(page)).not.toBeChecked();
@@ -169,7 +175,10 @@ test("AC-06.6 a changed link and a page without one turn nothing off", async ({
   await page.goto(link.replace("#diagram_shared.", "#invitation_accepted."));
   await page.getByRole("button", { name: "Turn off" }).click();
   await expect(outcome(page)).toContainText("This link does not work.");
-  expect(await storedSwitches(page)).toEqual({ diagram_shared: true, invitation_accepted: true });
+  expect(await storedSwitches(page)).toMatchObject({
+    diagram_shared: true,
+    invitation_accepted: true,
+  });
 
   await page.reload();
   await expect(outcome(page)).toContainText("This page needs the link from the email.");

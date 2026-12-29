@@ -78,7 +78,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 3 Writing undisturbed (2026-12-29; its tests have not run yet, CI on the commit is open)
 - [x] Part 4 Mentions on the server (2026-12-29; its tests have not run yet, CI on the commit is open)
 - [x] Part 5 Mentions in the field (2026-12-29; its tests have not run yet, CI on the commit is open)
-- [ ] Part 6 Mails
+- [x] Part 6 Mails (2026-12-29; its tests have not run yet, CI on the commit is open)
 - [ ] Part 7 Settings, and ready
 
 ## Decisions
@@ -114,23 +114,30 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D29 (2026-12-29, part 5): the numbers are read again after somebody else's changed text too (in place of D14's exception), and the list when that thread is unread or the text mentions anybody. Reason: a mention can come or go with a change, and only the server knows whether it was seen.
 - D30 (2026-12-29, part 5): the length that counts is that of the stored text, with ids. Reason: the server counts that one.
 - D31 (2026-12-29, part 5): `discussionsPanelGzipBytes` goes from 45,000 to 51,000: 45,756 measured, plus about 10%, rounded up to the next kB, the rule it was set by. Reason: the live panel of parts 2 and 3 and the mentions; they add no dependency.
+- D32 (2026-12-29, part 6): in place of `reply_mailed_at` a read mark has `reply_mailed_number`, the number of the message whose answer mail went out last. It holds others back while a message up to it is unread, asked of the same marks as the badges. Reason: nothing has to reset it, so no way of reading can be forgotten (the first look is a third one), and a deleted message ends it too.
+- D33 (2026-12-29, part 6): a mail that waits first keeps its own place, one of 1,000 beside the queue's, until it is sent or dropped, not only for the two minutes of D8. Reason: a burst whose two minutes end together would else fill the queue all the same.
+- D34 (2026-12-29, part 6): a mention mail is for the write that mentioned the person. Taken out within two minutes it is not sent, and taken out and put in again it is sent once, for the last write. A mention that a change adds after the message's answer mail went out mails too. Reason: a mention always mails (DS-09.6), and each is judged by what is there at its turn.
+- D35 (2026-12-29, part 6): an answer of one's own does not count as reading the thread, since the server marks nothing for it. Reason: the mails follow the marks of the badges, and the browser marks what is seen.
+- D36 (2026-12-29, part 6): the mails are put into the queue in a task of its own after the write, which the answer waits for but the live event does not. Reason: a browser that goes away loses nobody's mail, and nobody sees a message later for it.
 
 ## Handoff
 
-- Done: parts 1 to 5. Part 5:
-  - `mention-text.ts`: the field's text with the places of the people chosen (`FieldText`), to and from the stored text, moving with each edit; the cursor tells two equal names apart. `MessageDraft` keeps it: `text` is with names, `storedText` with ids. A name that was edited is plain text (D6).
-  - `mention-choice.svelte.ts` and `mention-menu.svelte`: the list at the field, over or under it, in the browser's top layer. `mentionable-people.svelte.ts` reads `GET .../discussions/people` at the first `@`, and again after the panel was opened anew or a mention was refused.
-  - `readMessage(text, mentions, readerId)` makes a node for each mention, also in what shows as typed; in code it is the name as text. One's own is marked (`data-mention="reader"`).
-  - `mention_not_allowed` keeps the text and says that somebody mentioned can no longer open the diagram.
-  - Unread by a change (D28, D29): `isToSeeAgain` and `markSeenAgain` in `thread-state.svelte.ts`, sent when the end of that message is in view.
-  - The pretend server knows people, mentions and their read marks. The preview's discussion about `orders` has a message with mentions; an `@` in a field shows the list.
-- Checked on the laptop: `bun run check`, and the build for a server: the Discussions panel has 45,756 bytes of now 51,000 (D31; 42,282 on part 4's commit, 40,385 before this plan).
-- Part 4's commit (`7012ec9c`): every check passed, its new Rust tests on SQLite and PostgreSQL among them, so nothing had to be mended. One server e2e test was flaky and passed on its second try: TM-08.9 in `single-sign-on-account.spec.ts:150`. The Docker image has 21,589,310 bytes of 23,750,000. The summary of 500 threads on PostgreSQL takes 19.6 ms, all unread (14.8 before the mentions).
-- Not run yet, CI on the part's commit is open: `mention-text.test.ts`, `mention-choice.svelte.test.ts`, new tests in `live-discussions.svelte.test.ts`, `message-drafts.svelte.test.ts`, `fake-discussions.test.ts`, `discussions-client.test.ts` and `message-text/`, and the server e2e files `discussions-mentions.spec.ts` (4 tests) and `discussions-mentions-preview.spec.ts` (light and dark, axe).
-- For part 6, first: read the check runs of part 5's commit and fix what failed. Then: whom a change newly mentions is `new_mentions` in `discussion_sql.rs`, inside the transaction; the service is not told yet.
-- Known limit: without a live connection, a mention that a change adds to a message on an older page that is not loaded is unread until the thread is opened anew.
-- Checked by the adviser on Status, D27 to D31, Handoff and CI on part 4's commit, where every check passed; the diff is read while part 6 runs, and what is found goes into its tab. Its new tests had not run yet
-- Left: parts 6 and 7.
-- Decisions: D1 to D31; D27 to D31 are new.
-- Files: `apps/web/src/lib/features/discussions/`, `apps/web/src/lib/server-api/discussions-client.ts`, `apps/web/src/lib/i18n/discussion-messages.ts`, `apps/web/src/lib/features/design-preview/preview-discussions.ts`, `apps/web/tests/server/`, `performance-budgets.json`, `CHANGELOG.md`.
+- Done: parts 1 to 6. Part 6:
+  - `features/discussions/hearers.rs`: who hears of a new or changed message, each once and by one kind; `Hearers::tell` is called by `start_thread`, `add_message` and `change_message` in `service.rs`. The wait is `DISCUSSION_MAIL_DELAY`, a constant of two minutes.
+  - `features/notifications/discussion_mention.rs` and `discussion_reply.rs`, both in `NOTIFICATION_KINDS`; `NotificationService::notify_after`, and `Notification::take_back` for a mail that was not sent in the end.
+  - `MailQueueService::enqueue_after`, with `DELAYED_MAIL_CAPACITY` places of its own (D33).
+  - Migration `0023_discussion_reply_mails.sql`: `discussion_reads.reply_mailed_number` (D32). The claim is one statement, `CLAIM_REPLY_MAIL` in `discussion_sql.rs`.
+  - Shared by tests now: `tests/common/clock_timer.rs` and `captured_logs.rs` (moved out of `email_queue.rs`), and `tests/common/discussion_mails.rs`.
+  - A line in the changelog for the mails; mentions and live discussions have theirs.
+- Checked on the laptop: `cargo clippy --all-targets`, `cargo fmt --check`, `bun run check`; SQLite prepares the new statements against the migrations.
+- Not run yet, CI on the part's commit is open: `discussion_mails.rs` (8 tests), `discussion_mails_waiting.rs` (12 tests), the test in `hearers.rs`, and `email_queue.rs` with the moved timer. PostgreSQL has not seen the new statements.
+- For part 7, first: read the check runs of part 6's commit and fix what failed. Then:
+  - The API answers four kinds, but the page and the unsubscribe page know two (`notificationKinds`), so the link in a discussion mail says until then that it does not work.
+  - `notifications.spec.ts` compares the switches with `toMatchObject` since there are more kinds.
+  - The wait is no setting: a Playwright test waits its two minutes once, or part 7 makes one for test servers alone.
+  - The invited guest of a personal diagram may mention its owner only after the owner has written in its discussions (DS-09.2).
+- Known limits: a restart while an answer's mail waits for another try leaves its thread claimed until the person reads it. Without a live connection, a mention that a change adds to a message on an older page that is not loaded is unread until the thread is opened anew.
+- Left: part 7.
+- Decisions: D1 to D36; D32 to D36 are new.
+- Files: `crates/dbtablesketch-server/` (`migrations/`, `src/features/discussions/`, `src/features/notifications/`, `src/features/email/`, `src/infrastructure/db/`, `tests/`), `scripts/ci/server-tests-on-both-databases.ts`, `apps/web/tests/server/`, `docs/plans/06-data-model.md`, `CHANGELOG.md`.
 - Open questions: none.
