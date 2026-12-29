@@ -301,6 +301,14 @@ in [HISTORY.md](HISTORY.md).
   before 1.0.0, since it wants OAuth; the lock of a diagram guards against slips
   only; from 1.0.0 on the newest work is at `/next/`. No beta between the merges
   of `proposals-server` and `proposals-panel`.
+- The Rust tests have a CI job of their own, `rust tests (SQLite)` (#1384), since the
+  lints, the release builds and 184 test programs filled one runner's disk. Each Rust
+  job prints the room left on its disk. When `rust tests (SQLite)` or `server tests
+  (PostgreSQL 15)` runs short again, it is split by package next. `server e2e` took 46
+  minutes on one runner: `server e2e build` builds the app and the binary once, and five
+  jobs run the tests with them (owner, 2026-12-30). Next, if the packed test programs
+  are small enough: the same for the Rust tests. Once merged: the
+  required checks (`sync-required-checks.ts`), and `develop` into every open branch.
 - A person's own AI key on a self-hosted server is planned (owner, 2026-12-30):
   AI-13, D37, task `own-ai-key` in milestone 1.0.0, after `assistant-panel` and
   `assistant-findings`, not started.
@@ -690,6 +698,8 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   open last, as the owner asked (#1355, #1356): PG-08.9 dropped, PG-08.10 in its place.
 - 2026-12-30: Small fixes (#1369): warnings name a relationship without a name by
   its tables, key marks in the docs view do not break, ids in links are encoded.
+- 2026-12-30: The Rust tests get a CI job with a disk of their own, and the server's
+  Playwright tests run on five runners from one build, as the owner asked (#1384).
 - 2026-12-30: A README with a banner, the features that work today, Self-Hosted, a
   quick start and links to the docs, as the owner asked (#1371).
 - 2026-12-30: The README and the contributing guide ask people for issues, features
