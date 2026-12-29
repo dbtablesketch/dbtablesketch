@@ -10,6 +10,8 @@
     "backup-and-upgrade",
     "accounts-and-settings",
     "users",
-    "email"
+    "email",
+    "single-sign-on",
+    "audit-log"
   ]
 }

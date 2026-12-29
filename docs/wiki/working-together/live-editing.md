@@ -114,7 +114,8 @@ that.
 
 This message means that the browser reached the server, but could not open a
 live connection. Often a proxy in between does not let it through. Tell whoever
-runs the server.
+runs the server: [HTTPS and a proxy](../self-hosting/https-and-proxy.md#live-connections)
+says what to set.
 
 You can still edit. The diagram is then
 [saved as a whole](../editor/saving.md#without-a-live-connection), and you see

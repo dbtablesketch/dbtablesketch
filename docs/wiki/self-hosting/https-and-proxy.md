@@ -22,7 +22,7 @@ environment:
 ### The public address
 
 `DBTABLESKETCH_PUBLIC_URL` is the address in the browser, with `https://`.
-It does three things:
+It does four things:
 
 - The sign-in cookie is sent over HTTPS only.
 - Changes are accepted only from pages at that address. If it does not match
@@ -30,10 +30,13 @@ It does three things:
   site."
 - The links in [emails](./email.md) start with it. Without it, the server sends
   none.
+- A provider for [single sign-on](./single-sign-on.md) sends people back to it.
+  Without it, nobody can sign in there.
 
 ### Trust the proxy
 
-The server counts wrong passwords by network address, to slow down guessing.
+The server counts wrong passwords by network address, to slow down guessing. It
+also writes the address into the [audit log](./audit-log.md).
 Behind a proxy, every request seems to come from the proxy. Without this
 setting, a few people who mistype their password can lock out everyone for up
 to 15 minutes.
@@ -58,8 +61,8 @@ that.
 
 ## Caddy
 
-Caddy gets the certificate by itself and sets the headers. This is the whole
-`Caddyfile`:
+Caddy gets the certificate by itself, sets the headers and lets live connections
+through. This is the whole `Caddyfile`:
 
 ```text
 diagrams.example.com {
@@ -70,6 +73,11 @@ diagrams.example.com {
 ## nginx
 
 ```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
 server {
     listen 443 ssl;
     server_name diagrams.example.com;
@@ -83,12 +91,39 @@ server {
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
     }
 }
 ```
 
 `client_max_body_size` matters: nginx refuses anything over 1 MB otherwise, so
-a large diagram would not be saved.
+a large diagram would not be saved. The `map` and the last three lines let
+[live connections](#live-connections) through. `map` stands beside `server`, not
+in it.
+
+## Live connections
+
+[Editing together](../working-together/live-editing.md) needs a WebSocket
+connection from each open diagram, to `/api/diagrams/<id>/live`. In another
+proxy, look for a setting named WebSocket or `Upgrade` and turn it on for this
+server. The proxy must also pass on the `Host` header, or
+`DBTABLESKETCH_PUBLIC_URL` must be set.
+
+The server sends something on every connection about every 20 seconds, so the
+usual limit of 60 seconds for a silent connection does not end it.
+
+To see that it works, open a diagram on the server:
+
+- If the proxy does not let the connection through, a message says "Live editing
+  is not available." People can still edit and save, but see the changes of
+  others only after a reload.
+- If it does, **File > Diagram settings** says "Changes are saved as you make
+  them." under **Autosave**.
+
+After a change of the proxy, reload the diagram: the editor tries again only
+when a diagram is opened.
 
 ## If the proxy runs in Docker too
 
@@ -102,3 +137,8 @@ Only [embeds](../sharing/embeds.md), whose address starts with `/embed/`, may
 be shown inside other sites. The server sends the headers for that. If your
 proxy adds `X-Frame-Options` or `Content-Security-Policy` headers of its own,
 leave them out for `/embed/`.
+
+An embed of a [private diagram](../sharing/embeds.md#a-private-diagram) signs
+people in through a small window, which then tells the embed about it. A
+`Cross-Origin-Opener-Policy` header from your proxy can cut the two apart, so
+leave it out for this server.

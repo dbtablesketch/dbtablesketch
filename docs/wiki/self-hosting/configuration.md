@@ -7,8 +7,9 @@ A server needs no configuration to start. These settings are read once, when
 it starts, so restart it after a change.
 
 Who can sign up, the playground and the update check are not here. An admin
-sets those [in the app](./accounts-and-settings.md#instance-settings). Email and
-single sign-on can be set in both places, and what is set here wins.
+sets those [in the app](./accounts-and-settings.md#instance-settings). [Email](./email.md)
+and [single sign-on](./single-sign-on.md) can be set in both places, and what is
+set here wins.
 
 ## Three ways to set a value
 
@@ -47,7 +48,7 @@ environment variable, then the file.
 | `DBTABLESKETCH_SMTP_PASSWORD` | Not set | The password at the mail server |
 | `DBTABLESKETCH_SMTP_SENDER_ADDRESS` | Not set | The address mails come from. Email needs it |
 | `DBTABLESKETCH_SMTP_SENDER_NAME` | Not set | The name mails come from |
-| `DBTABLESKETCH_SSO_ISSUER` | Not set | The issuer of the OpenID Connect provider people sign in at, such as `https://id.example.com/realms/shop`. It turns single sign-on on, which also needs `DBTABLESKETCH_PUBLIC_URL` |
+| `DBTABLESKETCH_SSO_ISSUER` | Not set | The issuer of the OpenID Connect provider people sign in at, such as `https://id.example.com/realms/shop`. It turns [single sign-on](./single-sign-on.md) on, which also needs `DBTABLESKETCH_PUBLIC_URL` |
 | `DBTABLESKETCH_SSO_CLIENT_ID` | Not set | The client id the provider gave this server |
 | `DBTABLESKETCH_SSO_CLIENT_SECRET` | Not set | The client secret of that client. With it, the issuer and the client id are read from here only |
 | `DBTABLESKETCH_SSO_BUTTON_NAME` | Not set | The provider's name on the sign-in page, after Continue with. Without it, `single sign-on` |

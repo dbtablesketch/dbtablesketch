@@ -75,7 +75,7 @@ there too, or are the defaults.
 | Link to confirm an address | The address of the account | No |
 | The password was changed or reset | The address of the account | No |
 | The email address was changed | The earlier address | No |
-| The account was connected to a sign-in provider, or disconnected | The address of the account | No |
+| The account was connected to a [sign-in provider](./single-sign-on.md#connect-the-account-you-have), or disconnected | The address of the account | No |
 | **Diagrams shared with you** | Whoever is given access to a diagram by name | Yes |
 | **Accepted invitations** | Whoever invited to the team or the diagram | Yes |
 | **Mentions** | Whoever is [mentioned](../working-together/discussions.md#mention-somebody) and has not read it | Yes |
@@ -120,7 +120,9 @@ again.
 
 The page says the same after every address, so nobody learns from it who has an
 account. If nothing arrives, check the address and the spam folder. A suspended
-account gets no link.
+account gets no link. For an account that signs in only at the
+[provider](./single-sign-on.md), the email has no link either: it says to use
+**Continue with** and the provider's name.
 
 Without email, whoever runs the server
 [resets the password](./accounts-and-settings.md#a-forgotten-password).
@@ -156,8 +158,9 @@ hand.
 
 ## The secret key
 
-The server encrypts the password of the mail server with a key, so that a copy
-of the database alone does not give it away. The first start makes the key and
+The server encrypts the password of the mail server and the client secret of
+[single sign-on](./single-sign-on.md) with a key, so that a copy of the database
+alone does not give them away. The first start makes the key and
 puts it into the file `secret.key` in the data folder. You can set
 `DBTABLESKETCH_SECRET_KEY` instead. This makes one:
 
@@ -167,5 +170,6 @@ openssl rand -hex 32
 
 [Keep the key](./backup-and-upgrade.md) as you keep your backups. If it is
 lost, the server starts with another one. Then no email goes out until you
-enter the password again, and the links in earlier emails that turn a kind off
-stop working.
+enter the password again, nobody can sign in at the provider until you enter its
+client secret again, and the links in earlier emails that turn a kind off stop
+working.

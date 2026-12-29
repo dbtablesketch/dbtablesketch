@@ -97,6 +97,16 @@ volumes:
 When both start together, the server waits up to 30 seconds for PostgreSQL to
 answer. `DBTABLESKETCH_DATABASE_CONNECT_SECONDS` changes that.
 
+## Several servers on one database
+
+One server is enough for most. If you need two, use PostgreSQL and the same
+version for both. When people edit the same diagram on both, neither server
+overwrites what the other one saved, but a change made on one shows on the other
+only after up to 30 seconds.
+
+Give both the same [secret key](./email.md#the-secret-key). Before an
+[upgrade](./backup-and-upgrade.md#upgrade), stop them both.
+
 ## Which one is in use
 
 The first line of the log names it, with the password hidden:

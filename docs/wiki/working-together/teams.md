@@ -40,6 +40,15 @@ server's admin turned off
 old one stops working. A link also stops working when the person who made it is
 no longer an owner or admin of the team.
 
+### Members from a sign-in provider
+
+On a server with [single sign-on](../self-hosting/single-sign-on.md), a team can
+take its people from [groups at the
+provider](../self-hosting/single-sign-on.md#fill-teams-from-groups). They join
+and leave by themselves when they sign in, and are marked **From the sign-in
+provider**. Nobody can remove them by hand or switch them between member and
+admin, but an owner can make them an owner.
+
 ## Roles
 
 | What | Member | Admin | Owner |
@@ -52,7 +61,7 @@ no longer an owner or admin of the team.
 | Rename the team, invite and remove people | No | Yes | Yes |
 | Change a role between member and admin | No | Yes | Yes |
 | Make and change groups | No | Yes | Yes |
-| Read the team's audit log | No | Yes | Yes |
+| Read the team's [audit log](../self-hosting/audit-log.md) | No | Yes | Yes |
 | Make somebody an owner, or change or remove an owner | No | No | Yes |
 | Delete the team | No | No | Yes |
 

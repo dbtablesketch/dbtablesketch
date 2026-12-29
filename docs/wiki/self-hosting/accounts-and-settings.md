@@ -13,7 +13,8 @@ but that opens nobody's diagrams to them:
 ## Let people in
 
 On a new server, only people with an invitation can make an account. There are
-three ways in:
+three ways in, and [single sign-on](./single-sign-on.md#who-gets-an-account) can
+be a fourth:
 
 | Way | Who opens it | What the person gets |
 | --- | --- | --- |
@@ -33,9 +34,10 @@ Two switches under **Settings > Instance** decide about them:
 
 ## Signing in
 
-You stay signed in for 30 days after your last visit. After 5 wrong passwords
-for one email, or 20 in all from one network address, the server refuses more
-tries for up to 15 minutes. The page says how long to wait.
+You stay signed in for 30 days after your last visit, or for 24 hours if you
+signed in at a [provider](./single-sign-on.md#how-long-a-sign-in-lasts). After 5
+wrong passwords for one email, or 20 in all from one network address, the server
+refuses more tries for up to 15 minutes. The page says how long to wait.
 
 ## Your account
 
@@ -45,9 +47,14 @@ tries for up to 15 minutes. The page says how long to wait.
   On a server that sends email, it also says whether your address is
   [confirmed](./email.md#confirm-your-address).
 - **Password**: a new one signs you out everywhere except in this browser.
+- **Sign in with** and the provider's name, on a server with single sign-on:
+  [connect your account](./single-sign-on.md#connect-the-account-you-have) to it.
 - **Session**: **Sign out** ends it in this browser, and **Sign out
   everywhere** on every device.
 - **Delete account**: see below.
+
+An account [without a password](./single-sign-on.md#an-account-without-a-password)
+signs in at the provider again where the page would ask for one.
 
 On a server that sends email, **Settings > Notifications** has a switch for
 each kind of [email about diagrams, discussions and
@@ -125,10 +132,11 @@ change; no restart is needed.
 | **Tables per playground diagram** | No limit | The most tables a playground diagram may have, from 1 to 10000 |
 | **Snapshot links expire** | Off | Deletes [snapshots](../sharing/snapshot-links.md#how-long-a-link-works) that nobody opens |
 | **Update check** | Off | Looks for [new versions](#updates) |
-| **Keep log for days** | 365 | How long the audit logs of the server and its teams keep an event, from 30 to 3650 days |
+| **Keep log for days** | 365 | How long the [audit logs](./audit-log.md) of the server and its teams keep an event, from 30 to 3650 days |
 
-Below them are three sections of their own: [**Email**](./email.md), **Single
-sign-on** and [**Updates**](#updates). The first two have their own save button.
+Below them are three sections of their own: [**Email**](./email.md),
+[**Single sign-on**](./single-sign-on.md) and [**Updates**](#updates). The
+first two have their own save button.
 
 ### The playground
 
@@ -159,5 +167,5 @@ and stable releases.
 
 The request holds the version you run, and nothing about your diagrams or
 accounts. Apart from it, the server connects only to what you set up: your
-[mail server](./email.md), a sign-in provider and your
+[mail server](./email.md), a [sign-in provider](./single-sign-on.md) and your
 [database](./database.md).

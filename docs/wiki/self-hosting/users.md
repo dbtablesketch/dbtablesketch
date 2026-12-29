@@ -42,14 +42,14 @@ of the server for those.
 anything:
 
 - They are signed out everywhere at once.
-- They cannot sign in. With the right password, the page tells them that the
-  account is suspended.
+- They cannot sign in, also not at a [provider](./single-sign-on.md). With the
+  right password, the page tells them that the account is suspended.
 - They cannot get a link for a new password, and get no emails about diagrams,
   discussions and invitations.
 
 Their diagrams, their teams and what is shared with them stay as they are, so
-others can go on working. **Unsuspend** lets them sign in again with the
-password they had.
+others can go on working. **Unsuspend** lets them sign in again as
+before.
 
 ## More than one admin
 
