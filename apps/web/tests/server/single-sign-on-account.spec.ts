@@ -1,6 +1,6 @@
 // The provider on /settings/account (TM-08.6, TM-08.8, TM-08.9) and in a team's list of members
 // (TM-10.4) of the server build, against the real binary and a provider inside the test.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { expectNoAxeViolationsInBothThemes } from "../e2e/shared-view-pages";
 import {
@@ -147,6 +147,14 @@ test("TM-08.8 with passwords off a member stays connected, and an admin can disc
   await expect(connection(page).getByRole("button", { name: "Disconnect Example" })).toBeVisible();
 });
 
+/** A button that was off while the server answered fades back in, with too little contrast until then. */
+async function waitUntilFadedIn(button: Locator): Promise<void> {
+  await expect(button).toBeEnabled();
+  await button.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
+  );
+}
+
 test("TM-08.9 an account without a password changes its email after signing in again, with nothing typed lost", async ({
   page,
   provider,
@@ -164,6 +172,7 @@ test("TM-08.9 an account without a password changes its email after signing in a
   await save.click();
   await expect(signInAgain(page)).toBeVisible();
   await expect(page.getByText("To show that it is you")).toBeFocused();
+  await waitUntilFadedIn(save);
   await expectNoAxeViolationsInBothThemes(page, "the profile that asks to sign in again");
 
   // Somebody else at the provider shows nothing about this account.
@@ -234,11 +243,7 @@ test("TM-08.9 an account without a password is deleted after signing in again", 
   await dialog.getByLabel("Type your email to confirm").fill(maryEmail);
   await deleteButton.click();
   await expect(signInAgain(page)).toBeVisible();
-  // The button was off while the server answered, and fades back in.
-  await expect(deleteButton).toBeEnabled();
-  await deleteButton.evaluate((button) =>
-    Promise.all(button.getAnimations().map((animation) => animation.finished)),
-  );
+  await waitUntilFadedIn(deleteButton);
   await expectNoAxeViolationsInBothThemes(page, "the dialog that asks to sign in again");
   await signInAgain(page).click();
 

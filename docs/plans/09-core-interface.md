@@ -1189,14 +1189,15 @@ connection with 1008.
 
 | From the server | Fields |
 | --- | --- |
-| `joined` | `revision`, `access`, `connection_id`, `user_id` (the person's own, by which the editor knows whether the same account signed in again), `people` (everybody who is here, in the order of joining, this connection last, each as in `presence`); the missing batches follow |
+| `joined` | `revision`, `access`, `connection_id`, `user_id` (the person's own, by which the editor knows whether the same account signed in again), `people` (everybody who is here, in the order of joining, this connection last, each as in `presence`), `discussion_count` (below); the missing batches follow |
 | `reload_needed` | the batches after the editor's revision are gone (after 24 hours, or earlier when those after them take 24 MiB), or the revision is unknown; `app_version`, the server's, only when the app in the browser has another one |
 | `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `user_name` (their name when it is told, also for the missing ones after `join`; null for a deleted account), `operations` or `schema_change`, `code_changes`, `is_code_written_again`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
 | `refused` | `batch_id`, `code`, `message`, `details` (with `user_id` when somebody else's change is the reason) |
 | `access` | `access`, the new level; the same one again when somebody made the diagram public or private or gave it a new link, which the editor then asks for, and after a `refused` with `forbidden` |
 | `presence` | `people`, every other connection that came or changed, whole: `connection_id`, `user_id`, `name`, `access`, `is_guest` and the five fields of the editor's `presence`; `left`, the `connection_id` of each that is gone |
 | `discussion` | something in a discussion changed (below) |
-| `discussion_read` | `thread_id`, `last_read_number`: only to the same person's other tabs |
+| `discussion_count` | `discussion_count` alone: another server on the same database stored something in the discussions (below) |
+| `discussion_read` | `thread_id`, `last_read_number`, both null after Mark all as read: only to the same person's connections (below) |
 | `proposal` | `proposal_id`, `change` (`sent`, `applied`, `declined`, `reopened`, `deleted`), `user_name`, `open_count` (Phase 4, PR-02.2). It is not kept: the editor reads the list again after `joined` |
 
 - **Undo** is a batch with one operation, `changes.revert { changes, mode }`.
@@ -1412,16 +1413,43 @@ without passing them to the worker.
 
 - `discussion` has `discussion_count`, `kind` (`thread_started`,
   `message_added`, `message_changed`, `message_deleted`, `status_changed`,
-  `anchor_changed`, `thread_deleted`), `thread_id`, `user_id` (who did it) and
-  the `thread` or `message` as the REST answer has it. It is sent after the
-  transaction, to everybody connected, the sender too
-- `joined` carries `discussion_count` as well. When a number is not the next
-  one, the editor reads the summary and the open thread again
+  `anchor_changed`, `thread_deleted`), `thread_id`, `user_id` and `user_name`
+  (who did it) and the `thread` or `message` as the REST answer has it. It is
+  sent after the transaction, to everybody connected, the sender too, and in the
+  order of the counts. A request that is refused, fails, is sent again or changes
+  nothing tells nothing
+- `message_deleted` has `message_id`, and `message` is the message as the thread
+  still has it, without its text, when it is a first one with answers, else null.
+  Deleting the last message with a text is `thread_deleted`. `message_added` also
+  opens a resolved thread again
+- `joined` carries `discussion_count` as well, read once the connection receives,
+  so an event with a count up to that one is no news. When a number is not the
+  next one, the editor reads the summary, the list and the open thread again
+- `discussion_count` with nothing but the number says that another server on the
+  same database stored something: each server compares the count every 30 seconds
+  while somebody is connected. The editor reads again
+- Without a connection the editor reads the summary every 25 seconds while the
+  page is visible, and the list and the open thread only when its count is another
+  one, so a new message shows within 30 seconds (RT-03.8). It ends with `joined`
+- `discussion_read` goes to every connection of the person whose mark moved, the
+  tab that sent the request too, since a request does not name its connection
 - `GET .../discussions` takes `status`, `cursor`, and `anchor_kind` (`table`,
   `group`, `note`) with `anchor_id` for the threads of one object, also one that
   the document lacks; one without the other is 422 `invalid_fields`. The list
   and a thread have `last_anchor_name` beside `anchor`, null until the object
   was deleted once; it counts only while the document lacks the object
+- A message has `mentions`, a list of `id` and `name` for the ids that stand in
+  its text as `@{<id>}`; the id of a deleted account is `@{deleted}` in the text.
+  A thread in the list has `first_message_mentions` for its
+  `first_message_beginning`, which never ends inside a mention, so it can be a
+  little shorter than 300 characters
+- `GET .../discussions/people` answers whom the person may mention, a list of
+  `id` and `name` by name (DS-09.2); it needs comment. A new or changed message
+  that newly mentions anybody else is 422 `mention_not_allowed`, the person
+  themself and a suspended account too, and never says whom or why
+- A changed text can mention somebody who has read the message: the thread is
+  unread for them again, so `message_changed` with their id in `mentions` may
+  change their numbers
 - Mark all as read is `PUT .../discussions/read` with the `discussion_count`
   of the list or the summary the person has seen: 204, and what was stored
   after that count stays unread. A count above the diagram's marks what is

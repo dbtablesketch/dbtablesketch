@@ -38,9 +38,9 @@ const COUNT_TIES_TO_TEAMS: &str = "SELECT \
      JOIN diagrams ON diagrams.id = diagram_user_grants.diagram_id \
      WHERE diagram_user_grants.user_id = $1 AND diagrams.team_id IS NOT NULL)";
 
-/// Locks the diagrams of the person `$1`, those they made in teams and those they discussed, whose
-/// threads and messages lose their name: a request that deletes a thread holds its diagram and then
-/// takes the same rows in another order.
+/// Locks the diagrams of the person `$1`, those they made in teams and those they discussed or are
+/// mentioned in, whose threads and messages lose their name: a request that deletes a thread holds its
+/// diagram and then takes the same rows in another order.
 const LOCK_OWN_DIAGRAMS: &str = "SELECT id FROM diagrams \
      WHERE owner_user_id = $1 OR creator_user_id = $1 \
      OR id IN (SELECT diagram_id FROM discussion_threads \
@@ -48,6 +48,10 @@ const LOCK_OWN_DIAGRAMS: &str = "SELECT id FROM diagrams \
      OR id IN (SELECT discussion_threads.diagram_id FROM discussion_messages \
      JOIN discussion_threads ON discussion_threads.id = discussion_messages.thread_id \
      WHERE discussion_messages.author_user_id = $1) \
+     OR id IN (SELECT discussion_threads.diagram_id FROM discussion_mentions \
+     JOIN discussion_messages ON discussion_messages.id = discussion_mentions.message_id \
+     JOIN discussion_threads ON discussion_threads.id = discussion_messages.thread_id \
+     WHERE discussion_mentions.user_id = $1) \
      ORDER BY id FOR UPDATE";
 
 /// Locks the diagrams of the team `$1`.
@@ -332,6 +336,11 @@ impl PostgresDatabase {
                 .await
                 .map_err(AppError::internal)?;
         }
+        sqlx::query(account_deletion_sql::FORGET_MENTIONS)
+            .bind(user_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
         sqlx::query(account_deletion_sql::DELETE_USER)
             .bind(user_id)
             .execute(&mut *transaction)

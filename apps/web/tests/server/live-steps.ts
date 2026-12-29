@@ -56,6 +56,10 @@ export type FollowedConnection = {
   comeOnline: () => Promise<void>;
   /** Changes the next message the page joins with, or answers it in the server's place. */
   changeNextJoin: (change: JoinChange) => void;
+  /** Whether what the server says of discussions is lost on its way to the page (RT-03.3). */
+  dropDiscussions: (isDropping: boolean) => void;
+  /** How many writes in discussions the page was not told of. */
+  droppedDiscussionCount: () => number;
   /** Whether the server has let the page join. */
   hasJoined: () => boolean;
   /** Whether the server has answered every change so far, kept from the page or not. */
@@ -71,6 +75,8 @@ export async function followLiveConnection(page: Page): Promise<FollowedConnecti
   const answeredBatches = new Set<unknown>();
   let hasJoined = false;
   let isOffline = false;
+  let isDroppingDiscussions = false;
+  let droppedDiscussionCount = 0;
   let joinChange: JoinChange | null = null;
   let endConnection = () => {};
   await page.routeWebSocket(liveAddress, (socket) => {
@@ -104,6 +110,11 @@ export async function followLiveConnection(page: Page): Promise<FollowedConnecti
     server.onMessage((text) => {
       const { type, batch_id: batchId } = JSON.parse(String(text)) as Record<string, unknown>;
       hasJoined ||= type === "joined";
+      if (isDroppingDiscussions && String(type).startsWith("discussion")) {
+        // Told of what somebody has read is not told of a write.
+        droppedDiscussionCount += type === "discussion" ? 1 : 0;
+        return;
+      }
       if (type === "batch" || type === "refused") {
         answeredBatches.add(batchId);
       }
@@ -127,6 +138,10 @@ export async function followLiveConnection(page: Page): Promise<FollowedConnecti
     changeNextJoin: (change) => {
       joinChange = change;
     },
+    dropDiscussions: (isDropping) => {
+      isDroppingDiscussions = isDropping;
+    },
+    droppedDiscussionCount: () => droppedDiscussionCount,
     hasJoined: () => hasJoined,
     hasEveryAnswer: () =>
       sentBatches.every(({ batch_id: batchId }) => answeredBatches.has(batchId)),

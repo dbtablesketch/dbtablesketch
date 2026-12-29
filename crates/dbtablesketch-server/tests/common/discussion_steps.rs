@@ -22,6 +22,11 @@ pub fn numbered_id(number: u64) -> String {
     format!("0193b8a0-0000-7000-8000-{number:012x}")
 }
 
+/// How the text of a message mentions the account with this id.
+pub fn mention_of(user_id: &str) -> String {
+    format!("@{{{user_id}}}")
+}
+
 pub fn thread_body(thread_id: &str, message_id: &str, anchor: &Value, text: &str) -> String {
     json!({
         "thread_id": thread_id,
@@ -245,6 +250,17 @@ pub async fn owner_user_id(server: &SharingServer) -> String {
         .await
 }
 
+/// The id of the library's owner, whoever else has an account.
+async fn library_owner_id(server: &SharingServer) -> String {
+    server
+        .database
+        .text(
+            "SELECT owner_user_id FROM diagrams WHERE id = ?",
+            &[LIBRARY_ID],
+        )
+        .await
+}
+
 /// Gives the member this level on a diagram, which they have none on.
 pub async fn grant_member(server: &SharingServer, diagram_id: &str, level: AccessLevel) {
     server
@@ -384,7 +400,7 @@ pub async fn is_stored_anywhere(database: &TestDatabase, text: &str) -> bool {
 }
 
 /// Discusses the library as two people do: the owner starts five threads, the member, who has to have
-/// comment, answers in the first one and resolves the second. Everything is stored through the API.
+/// comment, answers in the first one, mentions the owner there and resolves the second. Everything is stored through the API.
 pub async fn discuss_library(server: &SharingServer) {
     let anchors = [
         json!({ "kind": "diagram" }),
@@ -408,6 +424,16 @@ pub async fn discuss_library(server: &SharingServer) {
     let member_token = &server.member_token;
     let answer_id = numbered_id(0x300);
     has_answered(server, member_token, &thread_ids[0], &answer_id, "Not yet.").await;
+    let question = format!("Is it, {}?", mention_of(&library_owner_id(server).await));
+    let question_id = numbered_id(0x301);
+    has_answered(
+        server,
+        member_token,
+        &thread_ids[0],
+        &question_id,
+        &question,
+    )
+    .await;
     let resolved = server
         .send(
             Method::PUT,
@@ -417,5 +443,5 @@ pub async fn discuss_library(server: &SharingServer) {
         )
         .await;
     assert_eq!(resolved.status, StatusCode::OK);
-    assert_eq!(discussion_count(server).await, count_before + 7);
+    assert_eq!(discussion_count(server).await, count_before + 8);
 }

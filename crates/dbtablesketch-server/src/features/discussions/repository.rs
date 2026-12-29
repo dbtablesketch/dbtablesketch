@@ -24,6 +24,8 @@ pub struct NewMessage {
     pub id: String,
     /// The text as typed, already checked.
     pub text: String,
+    /// Whom the text mentions, by their ids, each once.
+    pub mentioned_user_ids: Vec<String>,
     /// When it was sent.
     pub created_at: OffsetDateTime,
 }
@@ -33,6 +35,8 @@ pub struct NewMessage {
 pub struct NewText {
     /// The text as typed, already checked.
     pub text: String,
+    /// Whom the text mentions, by their ids, each once.
+    pub mentioned_user_ids: Vec<String>,
     /// When it was changed.
     pub changed_at: OffsetDateTime,
 }
@@ -77,6 +81,8 @@ pub struct StoredMessage {
     pub created_at: OffsetDateTime,
     /// When its text was last changed, `None` for never.
     pub edited_at: Option<OffsetDateTime>,
+    /// Whom the text mentions, in the order of their ids. A deleted account is not among them.
+    pub mentions: Vec<Participant>,
 }
 
 /// A stored thread with messages of it. Not `Debug`, as the messages are not.
@@ -140,6 +146,26 @@ pub struct ReadingPosition {
     pub read_before: i64,
 }
 
+/// What a write answers, and where it stands among the writes of the diagram's discussions.
+#[derive(Clone)]
+pub struct StoredWrite<Answer> {
+    /// What the write answers.
+    pub answer: Answer,
+    /// The diagram's `discussion_count` with this write, `None` when it changed nothing.
+    pub discussion_count: Option<i64>,
+}
+
+/// What deleting a message left of it. Not `Debug`, as a message is not.
+#[derive(Clone)]
+pub enum DeletedMessage {
+    /// Nothing: the message is gone.
+    Gone,
+    /// Its place, without its text: it is the first one and has answers.
+    Emptied(StoredMessage),
+    /// Nothing, and the thread is gone with it: no other message had a text.
+    GoneWithThread,
+}
+
 /// Whose marks decide what is unread.
 #[derive(Clone, Copy, Debug)]
 pub struct Reader<'a> {
@@ -167,8 +193,10 @@ pub struct ListedThread {
     pub anchor: Anchor,
     /// As [`StoredThread::last_anchor_name`].
     pub last_anchor_name: Option<String>,
-    /// The beginning of its first message, `None` when that one is deleted.
+    /// The beginning of its first message, `None` when that one is deleted. No mention is cut in two.
     pub first_message_beginning: Option<String>,
+    /// Whom that beginning mentions, as [`StoredMessage::mentions`].
+    pub first_message_mentions: Vec<Participant>,
     /// How many messages came after the first.
     pub answer_count: i64,
     /// Who wrote its newest message, `None` when the account is deleted.
@@ -197,8 +225,12 @@ pub struct AnchorNumbers {
 /// Where the discussions are stored. Each write judges the person's level in its own transaction,
 /// refused as [`LevelCheck::judge`] does, and has the diagram's row locked from there on, so two writes
 /// on one diagram come one after the other. A write that changes a thread or a message raises the
-/// diagram's `discussion_count` by one, and one that finds nothing to change does not; what a person has read is theirs alone and raises nothing. Neither
-/// changes anything else of the diagram. The reads judge no level: whoever calls them has asked.
+/// diagram's `discussion_count` by one and answers the new count, and one that finds nothing to change
+/// does neither; what a person has read is theirs alone and raises nothing. Neither changes anything
+/// else of the diagram. The reads judge no level: whoever calls them has asked.
+///
+/// A write with a text judges in the same transaction whom it newly mentions, and answers
+/// `MentionNotAllowed` for anybody whom [`DiscussionRepository::list_mentionable_people`] does not have.
 #[async_trait]
 pub trait DiscussionRepository: Send + Sync {
     /// Stores the thread and its first message by the person of `level_check`, and answers it. When it
@@ -209,7 +241,7 @@ pub trait DiscussionRepository: Send + Sync {
         &self,
         level_check: LevelCheck<'_>,
         new_thread: NewThread,
-    ) -> Result<StoredThread, AppError>;
+    ) -> Result<StoredWrite<StoredThread>, AppError>;
 
     /// Stores a message by the person of `level_check` at the end of the thread and answers it; a
     /// resolved thread is open again with it (DS-04.2). When it is that person's own of this thread,
@@ -221,7 +253,7 @@ pub trait DiscussionRepository: Send + Sync {
         diagram_id: &str,
         thread_id: &str,
         new_message: NewMessage,
-    ) -> Result<StoredMessage, AppError>;
+    ) -> Result<StoredWrite<StoredMessage>, AppError>;
 
     /// Resolves the thread for the person of `level_check` at this time, or opens it again, and answers
     /// it without its messages. One that has the status already stays as it is, with the person and the
@@ -234,7 +266,7 @@ pub trait DiscussionRepository: Send + Sync {
         thread_id: &str,
         status: ThreadStatus,
         changed_at: OffsetDateTime,
-    ) -> Result<StoredThread, AppError>;
+    ) -> Result<StoredWrite<StoredThread>, AppError>;
 
     /// Attaches the thread to the anchor and answers it without its messages. Its status, its place in
     /// the list and what anybody has read stay (DS-05.4), and the last name of its old object goes.
@@ -245,7 +277,7 @@ pub trait DiscussionRepository: Send + Sync {
         diagram_id: &str,
         thread_id: &str,
         new_anchor: NewAnchor,
-    ) -> Result<StoredThread, AppError>;
+    ) -> Result<StoredWrite<StoredThread>, AppError>;
 
     /// Gives the message another text for the person of `level_check`, who has to be its author, and
     /// answers it. The earlier text is kept nowhere, and the text it has already changes nothing.
@@ -258,7 +290,7 @@ pub trait DiscussionRepository: Send + Sync {
         thread_id: &str,
         message_id: &str,
         new_text: NewText,
-    ) -> Result<StoredMessage, AppError>;
+    ) -> Result<StoredWrite<StoredMessage>, AppError>;
 
     /// Deletes the message for the person of `level_check`; somebody else's needs the level edit, which
     /// is judged in the same transaction. A first message with answers stays without its text, and the
@@ -270,7 +302,7 @@ pub trait DiscussionRepository: Send + Sync {
         diagram_id: &str,
         thread_id: &str,
         message_id: &str,
-    ) -> Result<(), AppError>;
+    ) -> Result<StoredWrite<DeletedMessage>, AppError>;
 
     /// Deletes the thread with its messages and everybody's marks for the person of `level_check`. It
     /// needs the level edit unless they started it and every message in it is theirs, both judged in the
@@ -281,10 +313,22 @@ pub trait DiscussionRepository: Send + Sync {
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         thread_id: &str,
-    ) -> Result<(), AppError>;
+    ) -> Result<StoredWrite<()>, AppError>;
+
+    /// Everybody whom this person may mention in the diagram, by name (DS-09.2): whoever can open it,
+    /// without the person themself and without suspended accounts. For a guest only those of them who
+    /// have written in its discussions.
+    async fn list_mentionable_people(
+        &self,
+        diagram_id: &str,
+        user_id: &str,
+    ) -> Result<Vec<Participant>, AppError>;
+
+    /// The diagram's `discussion_count`. `NotFound` when there is no such diagram.
+    async fn find_discussion_count(&self, diagram_id: &str) -> Result<i64, AppError>;
 
     /// How far the person of `level_check` has read in the diagram. The first time they ask, everything
-    /// there counts as read from then on, which is stored (DS-03.6).
+    /// there counts as read from then on, which is stored (DS-03.6), but for what mentions them.
     async fn find_reading_position(
         &self,
         level_check: LevelCheck<'_>,
@@ -317,23 +361,58 @@ pub trait DiscussionRepository: Send + Sync {
         reader: Reader<'_>,
     ) -> Result<Vec<AnchorNumbers>, AppError>;
 
-    /// Marks the thread as read up to this message for the person of `level_check`. A mark that is
-    /// further already stays. `NotFound` when the diagram has no such thread or the thread no such
-    /// message.
+    /// Marks the thread, and what mentions them in it, as read up to this message for the person of
+    /// `level_check`, and answers the message's number. `None` when both were read as far already.
+    /// `NotFound` when the diagram has no such thread or the thread no such message.
     async fn mark_thread_read(
         &self,
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         thread_id: &str,
         message_id: &str,
-    ) -> Result<(), AppError>;
+    ) -> Result<Option<i64>, AppError>;
 
-    /// Marks every message stored up to this count as read for the person of `level_check`, and none
-    /// after the diagram's own count. A mark that is further already stays.
+    /// Marks every message and every mention stored up to this count as read for the person of `level_check`, and none
+    /// after the diagram's own count. Answers whether that moved their mark: one that is as far already
+    /// stays.
     async fn mark_all_read(
         &self,
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         seen_count: i64,
+    ) -> Result<bool, AppError>;
+
+    /// The ids of the people whom the message mentions since the write with this count (DS-09.4).
+    async fn find_new_mentions(
+        &self,
+        message_id: &str,
+        stored_at_count: i64,
+    ) -> Result<Vec<String>, AppError>;
+
+    /// The ids of the people who take part in the thread, each once: who started it, wrote in it or is
+    /// mentioned in it, and the owner of a personal diagram (DS-09.4).
+    async fn find_participants(&self, thread_id: &str) -> Result<Vec<String>, AppError>;
+
+    /// Whether the message mentions the person since the write with this count and they have not read
+    /// it. A deleted message mentions nobody.
+    async fn has_unread_mention(
+        &self,
+        message_id: &str,
+        user_id: &str,
+        stored_at_count: i64,
+    ) -> Result<bool, AppError>;
+
+    /// Claims the message's thread for a mail about this message to the person, and answers whether it
+    /// is theirs to send (DS-09.6). It is not when the message is deleted, read or mentions the person,
+    /// and while they have not read the thread up to the message that claimed it before. Claiming again
+    /// for the same message works.
+    async fn claim_reply_mail(&self, message_id: &str, user_id: &str) -> Result<bool, AppError>;
+
+    /// Ends the claim of the message with this number, if the thread is claimed for it.
+    async fn give_back_reply_mail(
+        &self,
+        thread_id: &str,
+        user_id: &str,
+        message_number: i64,
     ) -> Result<(), AppError>;
 }

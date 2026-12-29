@@ -3,11 +3,12 @@
   field for an answer. Somebody who may only read has the messages alone (DS-06.6).
 -->
 <script lang="ts">
+  import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
   import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import LinkIcon from "@lucide/svelte/icons/link";
   import LocateIcon from "@lucide/svelte/icons/locate";
-  import { tick } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
@@ -32,6 +33,7 @@
   import ObjectLabel from "./object-label.svelte";
   import ProblemLine from "./problem-line.svelte";
   import { MessageAnnouncer } from "./message-announcer.ts";
+  import { isAtEnd, isWritingIn, noteMessagePlaces } from "./message-places.ts";
   import { whenSeen } from "./seen-messages.ts";
   import type { ThreadState } from "./thread-state.svelte.ts";
   import UnsentText from "./unsent-text.svelte";
@@ -43,8 +45,8 @@
     readOnlyReason: string;
     /** Whether what is seen is marked as read; not once the access or the session ended. */
     isMarkingRead: boolean;
-    /** What a thread says that is not there. */
-    goneReason: string;
+    /** What a thread that is not there says once the diagram is out of reach, else null. */
+    accessEndedReason: string | null;
     describeObject: DescribeObject;
     now: Date;
     onBack: () => void;
@@ -63,7 +65,7 @@
     reader,
     readOnlyReason,
     isMarkingRead,
-    goneReason,
+    accessEndedReason,
     describeObject,
     now,
     onBack,
@@ -82,6 +84,15 @@
       : describeObject(thread.thread.anchor, thread.thread.lastAnchorName),
   );
 
+  const goneReason = $derived(
+    accessEndedReason ??
+      (view.kind === "gone" && view.deletedBy !== undefined
+        ? discussionMessages.threadDeleted(view.deletedBy)
+        : discussionMessages.gone),
+  );
+  const isAnswerKept = $derived(view.kind === "gone" && view.isAnswerKept === true);
+  const hasAnswerField = $derived(mayWrite && (view.kind === "ready" || isAnswerKept));
+
   /** What was typed and has no field here any more. */
   const textsWithoutField = $derived.by(() => {
     const drafts = thread.changesOutOfView.map(({ draft }) => draft);
@@ -93,7 +104,7 @@
         }
       }
     }
-    if ((!mayWrite || view.kind === "gone") && thread.answer.isUnsent) {
+    if ((!mayWrite || view.kind === "gone") && !hasAnswerField && thread.answer.isUnsent) {
       drafts.push(thread.answer);
     }
     return drafts.map((draft) => draft.text);
@@ -102,11 +113,83 @@
   let scroller = $state<HTMLElement | null>(null);
   let hasShownNewest = false;
 
+  const newestNumber = $derived(thread.messages.at(-1)?.number ?? 0);
+  /** Whether the end was in view last, which new messages and a growing field do not change. */
+  let isFollowingEnd = true;
+  /** The number of the newest message when the end was in view last. */
+  let reachedNumber = $state(0);
+  const hasNewBelow = $derived(newestNumber > reachedNumber);
+
+  function noteWhetherAtEnd() {
+    if (scroller) {
+      isFollowingEnd = isAtEnd(scroller);
+      if (isFollowingEnd) {
+        reachedNumber = untrack(() => newestNumber);
+      }
+    }
+  }
+
   function scrollToNewest() {
     if (scroller) {
       scroller.scrollTop = scroller.scrollHeight;
+      noteWhetherAtEnd();
     }
   }
+
+  // At its end the list follows new messages. Elsewhere, and while a message in it is being changed,
+  // what is in view stays where it is, whatever happens above or below (RT-03.4).
+  $effect.pre(() => {
+    void view;
+    const list = untrack(() => scroller);
+    if (list === null) {
+      return;
+    }
+    const isFollowing = isAtEnd(list) && !isWritingIn(list);
+    const putBack = noteMessagePlaces(list);
+    void tick().then(() => {
+      if (isFollowing) {
+        scrollToNewest();
+      } else {
+        putBack();
+        noteWhetherAtEnd();
+      }
+    });
+  });
+
+  // The field below grows with its text, which must not hide the end.
+  $effect(() => {
+    if (scroller) {
+      const observer = new ResizeObserver(() => {
+        if (isFollowingEnd) {
+          scrollToNewest();
+        }
+      });
+      observer.observe(scroller);
+      return () => observer.disconnect();
+    }
+  });
+
+  function showNewMessages() {
+    scrollToNewest();
+    // The button is gone, and the focus with it.
+    scroller?.focus({ preventScroll: true });
+  }
+
+  let threadElement = $state<HTMLElement | null>(null);
+
+  // With the thread or the right to write, what has the focus may go from the page.
+  $effect.pre(() => {
+    if (view.kind === "ready" && mayWrite) {
+      return;
+    }
+    if (untrack(() => threadElement)?.contains(document.activeElement)) {
+      void tick().then(() => {
+        if (document.activeElement === document.body) {
+          onFocusShown();
+        }
+      });
+    }
+  });
 
   // It opens at the newest message.
   $effect(() => {
@@ -131,33 +214,26 @@
   const markReadWhenSeen = (message: DiscussionMessage) =>
     whenSeen(() => void thread.markRead(message));
 
-  const announcer = new MessageAnnouncer();
   /** What a screen reader hears of messages that came in while the thread is open (DS-02.7). */
   let announcement = $state.raw({ text: "" });
+  const announcer = new MessageAnnouncer((text) => (announcement = { text }));
+  onDestroy(() => announcer.stop());
 
   $effect(() => {
     if (view.kind === "ready") {
-      const news = announcer.newsIn(view.messages, reader.userId);
-      if (news !== null) {
-        announcement = { text: news };
-      }
+      announcer.take(view.messages, reader.userId);
     }
   });
 
-  /** The messages in view stay where they are while older ones come in above them. */
   async function showOlder() {
     if (thread.isReadingOlder) {
       return;
     }
-    const heightBelow = scroller ? scroller.scrollHeight - scroller.scrollTop : 0;
     await thread.showOlder();
     await tick();
-    if (scroller) {
-      scroller.scrollTop = scroller.scrollHeight - heightBelow;
-      if (view.kind === "ready" && view.olderCursor === null) {
-        // The button is gone, and the focus with it.
-        scroller.focus({ preventScroll: true });
-      }
+    if (view.kind === "ready" && view.olderCursor === null) {
+      // The button is gone, and the focus with it.
+      scroller?.focus({ preventScroll: true });
     }
   }
 
@@ -227,7 +303,11 @@
   }
 </script>
 
-<div class="relative flex h-full min-h-0 flex-col" data-discussion-thread={thread.id}>
+<div
+  bind:this={threadElement}
+  class="relative flex h-full min-h-0 flex-col"
+  data-discussion-thread={thread.id}
+>
   <!-- On the page from the start, since only a change of it is read out. -->
   <div class="sr-only" role="status" data-thread-announcement>
     <!-- Anew each time, or the same words a second time would not be read out. -->
@@ -367,6 +447,7 @@
       role="group"
       aria-label={discussionMessages.messages}
       tabindex="0"
+      onscroll={noteWhetherAtEnd}
       class="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     >
       {#if view.olderCursor !== null}
@@ -390,6 +471,10 @@
           <MessageView
             {message}
             {now}
+            readerId={reader.userId}
+            onSeen={isMarkingRead && thread.isToSeeAgain(message, reader.userId)
+              ? () => void thread.markSeenAgain(message)
+              : undefined}
             change={mayWrite ? thread.changeOf(message.id) : null}
             onStartChange={canChangeMessage(reader, message)
               ? () => thread.startChange(message)
@@ -402,7 +487,13 @@
         {#if thread.sendingMessage !== null}
           <li class="flex flex-col gap-1 px-3 py-2.5 opacity-70" data-sending-message>
             <p role="status" class="text-xs text-muted-foreground">{discussionMessages.sending}</p>
-            <MessageText nodes={readMessage(thread.sendingMessage.text)} />
+            <MessageText
+              nodes={readMessage(
+                thread.sendingMessage.text,
+                thread.sendingMessage.mentions,
+                reader.userId,
+              )}
+            />
           </li>
         {/if}
       </ul>
@@ -411,8 +502,26 @@
         <div aria-hidden="true" class="-mt-px h-px" {@attach markReadWhenSeen(newestMessage)}></div>
       {/if}
     </div>
+    {#if hasNewBelow}
+      <!-- Over the end of the messages, whose list keeps its height. -->
+      <div class="relative h-0 shrink-0">
+        <Button
+          variant="secondary"
+          size="xs"
+          class="absolute bottom-2 left-1/2 -translate-x-1/2 border shadow-md"
+          onclick={showNewMessages}
+        >
+          <ArrowDownIcon aria-hidden="true" />{discussionMessages.newMessages}
+        </Button>
+      </div>
+    {/if}
   {:else}
-    <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+    <!-- With text left in the field the sentence stands right above it. -->
+    <div
+      class="flex min-h-0 flex-1 flex-col items-center gap-2 p-6 text-center {isAnswerKept
+        ? 'justify-end'
+        : 'justify-center'}"
+    >
       {#if view.kind === "loading"}
         <p role="status" class="text-sm text-muted-foreground">
           {discussionMessages.loadingThread}
@@ -420,7 +529,10 @@
       {:else if view.kind === "failed"}
         <ProblemLine problem={view.problem} onTryAgain={() => void thread.load()} />
       {:else}
-        <p role="status" class="text-sm text-muted-foreground">{goneReason}</p>
+        <!-- An alert is heard while somebody is writing. -->
+        <p role={isAnswerKept ? "alert" : "status"} class="text-sm text-muted-foreground">
+          {goneReason}
+        </p>
       {/if}
     </div>
   {/if}
@@ -432,15 +544,17 @@
       {/each}
     </div>
   {/if}
-  {#if view.kind === "ready"}
+  {#if view.kind === "ready" || hasAnswerField}
     <div class="shrink-0 border-t p-2">
-      {#if mayWrite}
+      {#if hasAnswerField}
+        <!-- One field before and after the discussion is deleted, so what is being typed goes on. -->
         <MessageField
           draft={thread.answer}
           fieldId="discussion-answer"
           label={discussionMessages.fields.answer}
-          hint={view.thread.status === "resolved" ? discussionMessages.answerReopens : null}
-          isSentTextShownElsewhere
+          hint={thread.thread?.status === "resolved" ? discussionMessages.answerReopens : null}
+          isSentTextShownElsewhere={view.kind === "ready"}
+          isEnded={isAnswerKept}
           onSend={() => void thread.send()}
           onLeaveEmpty={onBack}
         />

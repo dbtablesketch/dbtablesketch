@@ -3,6 +3,7 @@
 
 use std::borrow::Cow;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::FromRef;
 use serde_json::Value;
@@ -14,6 +15,7 @@ use super::repository::NotificationRepository;
 use super::unsubscribe_token::Unsubscription;
 use crate::error::{AppError, FieldError};
 use crate::features::access::repository::AccessRepository;
+use crate::features::discussions::repository::DiscussionRepository;
 use crate::features::email::mail_queue::MailQueueService;
 use crate::features::email::service::EmailSettingsService;
 use crate::features::teams::repository::TeamRepository;
@@ -26,6 +28,7 @@ pub struct NotificationService {
     notifications: Arc<dyn NotificationRepository>,
     access: Arc<dyn AccessRepository>,
     teams: Arc<dyn TeamRepository>,
+    discussions: Arc<dyn DiscussionRepository>,
     email_settings: EmailSettingsService,
     mail_queue: MailQueueService,
     instance_key: InstanceKey,
@@ -38,6 +41,7 @@ impl FromRef<AppState> for NotificationService {
             notifications: state.notifications.clone(),
             access: state.access.clone(),
             teams: state.teams.clone(),
+            discussions: state.discussions.clone(),
             email_settings: EmailSettingsService::from_ref(state),
             mail_queue: MailQueueService::from_ref(state),
             instance_key: state.instance_key.clone(),
@@ -52,26 +56,48 @@ impl NotificationService {
     /// they did themself, and without email it does nothing; when that cannot be read the queue finds
     /// out.
     pub async fn notify(&self, notification: impl Notification + 'static) {
+        if !self.is_sending().await {
+            return;
+        }
+        if let Some(mail) = self.mail_of(Box::new(notification)) {
+            self.mail_queue.enqueue_at_its_turn(Box::new(mail));
+        }
+    }
+
+    /// The same for a mail that is made only after this wait, among those that have places of their own
+    /// in the queue. Ask [`NotificationService::is_sending`] first, once for everybody who hears of the
+    /// same thing.
+    pub fn notify_after(&self, first_wait: Duration, notification: Box<dyn Notification>) {
+        if let Some(mail) = self.mail_of(notification) {
+            self.mail_queue
+                .enqueue_after(first_wait, Box::new(Arc::clone(&mail)), mail);
+        }
+    }
+
+    /// Whether a notification can become a mail now. True when that cannot be read, since the queue
+    /// finds out.
+    pub async fn is_sending(&self) -> bool {
+        self.public_url.is_some()
+            && !matches!(self.email_settings.working_settings().await, Ok(None))
+    }
+
+    /// `None` for what the person did themself, and without a public URL.
+    fn mail_of(&self, notification: Box<dyn Notification>) -> Option<Arc<NotificationMail>> {
         if notification.recipient_user_id() == notification.actor_user_id() {
-            return;
+            return None;
         }
-        let Some(public_url) = &self.public_url else {
-            return;
-        };
-        if matches!(self.email_settings.working_settings().await, Ok(None)) {
-            return;
-        }
-        self.mail_queue
-            .enqueue_at_its_turn(Box::new(NotificationMail {
-                notification: Box::new(notification),
-                facts: NotificationFacts {
-                    notifications: self.notifications.clone(),
-                    access: self.access.clone(),
-                    teams: self.teams.clone(),
-                    app_url: public_url.trim_end_matches('/').to_owned(),
-                },
-                instance_key: self.instance_key.clone(),
-            }));
+        let app_url = self.public_url.as_ref()?.trim_end_matches('/').to_owned();
+        Some(Arc::new(NotificationMail {
+            notification,
+            facts: NotificationFacts {
+                notifications: self.notifications.clone(),
+                access: self.access.clone(),
+                teams: self.teams.clone(),
+                discussions: self.discussions.clone(),
+                app_url,
+            },
+            instance_key: self.instance_key.clone(),
+        }))
     }
 
     /// Every kind with whether the person gets it.

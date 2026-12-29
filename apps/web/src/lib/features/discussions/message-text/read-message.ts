@@ -6,8 +6,11 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmAutolinkLiteralFromMarkdown } from "mdast-util-gfm-autolink-literal";
 import { gfmAutolinkLiteral } from "micromark-extension-gfm-autolink-literal";
 
+import type { DiscussionParticipant } from "#lib/server-api/discussions-client.ts";
+
+import { splitAtMentions, withNames } from "../mention-text.ts";
 import { isSlowToRead, maximumDepth } from "./is-slow-to-read.ts";
-import type { InlineNode, MessageNode, TextNode } from "./message-nodes.ts";
+import type { InlineNode, MessageNode } from "./message-nodes.ts";
 import { safeAddress } from "./safe-address.ts";
 
 const syntaxExtensions = [gfmAutolinkLiteral()];
@@ -15,24 +18,44 @@ const syntaxExtensions = [gfmAutolinkLiteral()];
 // of nesting, and the links it makes have no position in the text.
 const treeExtensions = [{ ...gfmAutolinkLiteralFromMarkdown(), transforms: [] }];
 
-export function readMessage(text: string): MessageNode[] {
+/** `mentions` are the people who came with the text, and `readerId` is the account of who reads it. */
+export function readMessage(
+  text: string,
+  mentions: readonly DiscussionParticipant[] = [],
+  readerId: string | null = null,
+): MessageNode[] {
   // The parser leaves out a byte order mark, and its positions would then be one off.
   const source = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  const reader = new MessageReader(source, mentions, readerId);
   if (isSlowToRead(source)) {
-    return [{ type: "paragraph", children: [{ type: "text", text: source }] }];
+    return [{ type: "paragraph", children: reader.withMentions(source) }];
   }
   const tree = fromMarkdown(source, {
     extensions: syntaxExtensions,
     mdastExtensions: treeExtensions,
   });
-  return new MessageReader(source).readBlocks(tree.children, 1);
+  return reader.readBlocks(tree.children, 1);
 }
 
 class MessageReader {
   readonly #source: string;
 
-  constructor(source: string) {
+  readonly #mentions: readonly DiscussionParticipant[];
+  readonly #readerId: string | null;
+
+  constructor(source: string, mentions: readonly DiscussionParticipant[], readerId: string | null) {
     this.#source = source;
+    this.#mentions = mentions;
+    this.#readerId = readerId;
+  }
+
+  /** Characters to show, with each mention as a node of its own. */
+  withMentions(text: string): InlineNode[] {
+    return splitAtMentions(text, this.#mentions).map((piece) =>
+      typeof piece === "string"
+        ? { type: "text", text: piece }
+        : { type: "mention", name: piece.name, isReader: piece.id === this.#readerId },
+    );
   }
 
   readBlocks(blocks: RootContent[], depth: number): MessageNode[] {
@@ -45,7 +68,7 @@ class MessageReader {
         case "paragraph":
           return { type: "paragraph", children: this.#readInlines(block.children, depth, false) };
         case "code":
-          return { type: "codeBlock", text: block.value };
+          return { type: "codeBlock", text: withNames(block.value, this.#mentions) };
         case "blockquote":
           return { type: "quote", children: this.readBlocks(block.children, depth + 1) };
         case "list":
@@ -56,7 +79,7 @@ class MessageReader {
           };
       }
     }
-    return { type: "paragraph", children: [this.#asTyped(block)] };
+    return { type: "paragraph", children: this.#asTyped(block) };
   }
 
   #readInlines(inlines: PhrasingContent[], depth: number, isInLink: boolean): InlineNode[] {
@@ -65,14 +88,14 @@ class MessageReader {
 
   #readInline(inline: PhrasingContent, depth: number, isInLink: boolean): InlineNode[] {
     if (inline.type === "text") {
-      return textWithBreaks(inline.value);
+      return this.#textWithBreaks(inline.value);
     }
     if (depth <= maximumDepth) {
       switch (inline.type) {
         case "break":
           return [{ type: "break" }];
         case "inlineCode":
-          return [{ type: "code", text: inline.value }];
+          return [{ type: "code", text: withNames(inline.value, this.#mentions) }];
         case "strong":
           return [
             { type: "bold", children: this.#readInlines(inline.children, depth + 1, isInLink) },
@@ -91,27 +114,27 @@ class MessageReader {
         }
       }
     }
-    return [this.#asTyped(inline)];
+    return this.#asTyped(inline);
   }
 
   /** The characters the node was read from. */
-  #asTyped(node: Nodes): TextNode {
+  #asTyped(node: Nodes): InlineNode[] {
     if (node.type === "html") {
       // The same characters, but without the `>` of a quote around it on each line.
-      return { type: "text", text: node.value };
+      return this.withMentions(node.value);
     }
     const start = node.position?.start.offset ?? 0;
     const end = node.position?.end.offset ?? start;
-    return { type: "text", text: this.#source.slice(start, end) };
+    return this.withMentions(this.#source.slice(start, end));
   }
-}
 
-/** Markdown reads a line break in a paragraph as a space; to the person who typed it, it is one. */
-function textWithBreaks(text: string): InlineNode[] {
-  return text
-    .split("\n")
-    .flatMap((line, index): InlineNode[] => [
-      ...(index === 0 ? [] : [{ type: "break" } as const]),
-      ...(line === "" ? [] : [{ type: "text", text: line } as const]),
-    ]);
+  /** Markdown reads a line break in a paragraph as a space; to the person who typed it, it is one. */
+  #textWithBreaks(text: string): InlineNode[] {
+    return text
+      .split("\n")
+      .flatMap((line, index): InlineNode[] => [
+        ...(index === 0 ? [] : [{ type: "break" } as const]),
+        ...this.withMentions(line),
+      ]);
+  }
 }

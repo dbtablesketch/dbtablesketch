@@ -17,7 +17,8 @@ use tokio::sync::Mutex;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use super::code_readings::CodeReadingPlaces;
-use super::messages::ToldBatch;
+use super::discussion_listeners::DiscussionListeners;
+use super::messages::{ToldBatch, ToldText};
 use super::present_people::PresentPeople;
 use super::recent_batches::RecentBatches;
 use super::repository::{
@@ -30,6 +31,7 @@ use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::auth::clock::Clock;
 use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::diagrams::service::{SavedDiagram, diagram_not_found};
+use crate::features::discussions::repository::DiscussionRepository;
 use crate::features::sharing::repository::DiagramAccess;
 
 /// How often a batch runs when batches of another server come before it each time.
@@ -50,6 +52,7 @@ const MEASURE_STEP: usize = 4 * 1024 * 1024;
 pub(super) struct LiveStorage {
     pub(super) batches: Arc<dyn BatchRepository>,
     pub(super) diagrams: Arc<dyn DiagramRepository>,
+    pub(super) discussions: Arc<dyn DiscussionRepository>,
     pub(super) clock: Arc<dyn Clock>,
     /// `DBTABLESKETCH_MAX_DIAGRAM_BYTES`, for a batch and for the document after it.
     pub(super) max_diagram_bytes: usize,
@@ -61,6 +64,8 @@ pub(super) struct LiveStorage {
 pub enum LiveEvent {
     /// The next batch in the order, whoever made it.
     Batch(ToldBatch),
+    /// The message about something in the discussions, which are beside the order of the batches.
+    Discussion(ToldText),
     /// The diagram changed in a way that no batch tells. Nothing follows this: the editor loads the
     /// diagram and joins again.
     ReloadNeeded,
@@ -99,6 +104,9 @@ pub struct LiveSeat {
     pub revision: i64,
     /// The batches between the editor's revision and that one, in order.
     pub missing_batches: Vec<Arc<StoredBatch>>,
+    /// The diagram's `discussion_count`, read after the place was taken: an event with a count up to
+    /// this one is no news.
+    pub discussion_count: i64,
     /// What happens after them, in order.
     pub events: UnboundedReceiver<LiveEvent>,
 }
@@ -179,6 +187,8 @@ pub struct LiveDiagram {
     state: Mutex<DiagramState>,
     /// Beside the state, whose lock a batch holds while the database writes.
     pub(super) present_people: Arc<PresentPeople>,
+    /// Beside it for the same reason.
+    pub(super) discussion_listeners: DiscussionListeners,
 }
 
 impl LiveDiagram {
@@ -187,6 +197,7 @@ impl LiveDiagram {
             diagram_id: diagram_id.to_owned(),
             state: Mutex::default(),
             present_people: Arc::default(),
+            discussion_listeners: DiscussionListeners::default(),
         }
     }
 
@@ -208,6 +219,7 @@ impl LiveDiagram {
     pub(super) async fn join(
         &self,
         storage: &LiveStorage,
+        user_id: &str,
         access: AccessLevel,
         revision: i64,
     ) -> Result<JoinAnswer, AppError> {
@@ -223,11 +235,21 @@ impl LiveDiagram {
             return Ok(JoinAnswer::ReloadNeeded);
         };
         let (sender, events) = unbounded_channel();
+        self.discussion_listeners.add(user_id, sender.clone());
         state.receivers.push(sender);
+        // No batch waits for the rest.
+        drop(state);
+        let discussion_count = storage
+            .discussions
+            .find_discussion_count(&self.diagram_id)
+            .await?;
+        self.discussion_listeners
+            .note_read_count(discussion_count, storage.clock.now());
         Ok(JoinAnswer::Joined(LiveSeat {
             access,
             revision: told_revision,
             missing_batches,
+            discussion_count,
             events,
         }))
     }
@@ -485,6 +507,13 @@ impl LiveDiagram {
         Ok(())
     }
 
+    /// Looks for what another server stored in the discussions, when that is due.
+    pub(super) async fn look_for_discussions(&self, storage: &LiveStorage) -> Result<(), AppError> {
+        self.discussion_listeners
+            .look(&self.diagram_id, storage)
+            .await
+    }
+
     /// Writes the document as it is now over the stored one, when that lacks a change. Batches go on
     /// while the database writes. After a failure it is due again in [`WRITE_DELAY`].
     ///
@@ -653,7 +682,10 @@ impl LiveDiagram {
                             }
                         }
                     }
-                    BatchesAfter::Gone => state.tell_reload(revision),
+                    BatchesAfter::Gone => {
+                        state.tell_reload(revision);
+                        self.discussion_listeners.clear();
+                    }
                 }
             }
             Some(_) => {}

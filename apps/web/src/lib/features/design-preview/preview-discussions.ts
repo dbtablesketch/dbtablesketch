@@ -61,6 +61,10 @@ export type PreviewDiscussions = {
   reader: DiscussionReader;
   /** The numbers of the badges on the canvas and of the tab (DS-03.1). */
   summary: DiscussionSummary;
+  /** Cleo answers the open discussion. */
+  answerAsOther: (threadId: string, text: string) => Promise<void>;
+  /** Ana deletes it. */
+  deleteAsOther: (threadId: string) => Promise<void>;
 };
 
 /** How many discussions the badge with the highest number has: more than it writes out. */
@@ -94,6 +98,7 @@ async function createPreviewDiscussions(
   // Only the samples may be about a table that is not there.
   let areSamplesWritten = false;
   const server = new FakeDiscussions({
+    people: [ada, ana, bea, cleo, finn],
     now: () => new Date(Date.now() - writtenBefore),
     hasObject: (anchor) =>
       !areSamplesWritten ||
@@ -143,7 +148,7 @@ async function createPreviewDiscussions(
     "Do we need this table at all?",
     12 * day,
   );
-  await answer(viewer, ofDeletedAccount.threadId, "No, it can go.", 11 * day);
+  await answer(viewer, ofDeletedAccount.threadId, `No, it can go, @{${finn.id}}.`, 11 * day);
   server.deleteAccount(finn.id);
   server.keepLastName("removed-table", "coupons");
 
@@ -203,7 +208,12 @@ async function createPreviewDiscussions(
     "I will count them **today**.",
   );
   // Half a minute more, since the page's clock is a little behind.
-  await answer(cleo, formatted.threadId, "Finance answers by Friday.", 5.5 * minute);
+  await answer(
+    cleo,
+    formatted.threadId,
+    `@{${viewer.id}}, finance answers by Friday. @{${ana.id}} asked them.`,
+    5.5 * minute,
+  );
 
   if (hasBadges) {
     const sales: DiscussionAnchor = { kind: "group", id: "sales" };
@@ -219,15 +229,33 @@ async function createPreviewDiscussions(
     canRead: () => true,
   });
   await summary.read();
+  const discussions = new DiscussionsState({
+    requests: tellingOfChanges(slowed(requests), () => void summary.read()),
+    makeId: newObjectId,
+    unexpectedAnswer: discussionMessages.requests.unexpectedAnswer,
+    tellOfAttaching,
+  });
   return {
-    discussions: new DiscussionsState({
-      requests: tellingOfChanges(slowed(requests), () => void summary.read()),
-      makeId: newObjectId,
-      unexpectedAnswer: discussionMessages.requests.unexpectedAnswer,
-      tellOfAttaching,
-    }),
+    discussions,
     reader: { userId: viewer.id, level },
     summary,
+    answerAsOther: async (threadId, text) => {
+      await requestsOf(cleo).addMessage(threadId, { messageId: newObjectId(), text });
+      discussions.readAgain(true);
+    },
+    deleteAsOther: async (threadId) => {
+      await requestsOf(ana).deleteThread(threadId);
+      const { discussionCount } = await requestsOf(ana).readSummary();
+      const event = {
+        type: "discussion",
+        kind: "thread_deleted",
+        discussion_count: discussionCount,
+        thread_id: threadId,
+        user_id: ana.id,
+        user_name: ana.name,
+      } as const;
+      discussions.takeEvent(event, false);
+    },
   };
 }
 

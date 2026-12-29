@@ -130,6 +130,6 @@ describe("when the server does not do it", () => {
     attachMode.start(thread);
     await attachMode.choose(salesGroup, "Sales");
     await settle();
-    expect(thread.view).toEqual({ kind: "gone" });
+    expect(thread.view).toEqual({ kind: "gone", deletedBy: null, isAnswerKept: false });
   });
 });

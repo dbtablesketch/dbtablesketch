@@ -19,7 +19,7 @@ pub enum RightsRow {
     /// A1: open the diagram, its thumbnail, versions and discussions, star it, get a token for its private
     /// embed, and leave it as a guest.
     Open,
-    /// A2: take part in its discussions, and change and delete what one wrote there.
+    /// A2: take part in its discussions, see who can be mentioned there, and change and delete what one wrote there.
     Discuss,
     /// A3: change it, put it in a folder, tag versions and delete one's own, and delete anybody's
     /// message or discussion.
@@ -173,6 +173,12 @@ pub const ROUTE_RULES: &[RouteRule] = &[
         Method::PUT,
         "/discussions/{thread_id}/read",
         RightsRow::Open,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::GET,
+        "/discussions/people",
+        RightsRow::Discuss,
         WRITES_NO_EVENT,
     ),
     rule(

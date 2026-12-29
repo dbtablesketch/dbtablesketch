@@ -228,6 +228,11 @@ impl SqliteDatabase {
                 .await
                 .map_err(AppError::internal)?;
         }
+        sqlx::query(account_deletion_sql::FORGET_MENTIONS)
+            .bind(user_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
         let deleted = sqlx::query(account_deletion_sql::DELETE_USER)
             .bind(user_id)
             .execute(&mut *transaction)

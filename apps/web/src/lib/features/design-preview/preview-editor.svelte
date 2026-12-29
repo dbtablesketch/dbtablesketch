@@ -312,7 +312,8 @@
    * three others at work, also in the code, and `?show=many-people` eight, whose pointers `&still` stops (RT-02).
    * `?show=discussions` opens the Discussions tab (DS-02), in a build for a server, and
    * `?show=discussion-badges` has more discussions and their badges on the canvas (DS-03), with
-   * `&people` beside the three others. Read once, when the preview opens.
+   * `&people` beside the three others, and `?show=live-discussions` has others who answer the open
+   * discussion and delete it once something is typed (RT-03.4). Read once, when the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
 
@@ -396,7 +397,8 @@
   /** How an object is chosen for a discussion (DS-05.3), once somebody began to. */
   let attachMode = $state.raw<AttachMode | null>(null);
   // Without the tab, in the static build, the panel shows Issues.
-  if (shownOnOpen === "discussions") {
+  const areOthersWriting = shownOnOpen === "live-discussions";
+  if (shownOnOpen === "discussions" || areOthersWriting) {
     editor.showRightPanelTab("discussions");
   }
   /** Why the diagram cannot be changed, in the app's words. */
@@ -1605,6 +1607,7 @@
               level={shownLevel}
               {now}
               hasBadges={areBadgesShown}
+              {areOthersWriting}
               onStartChoosing={(startedMode) => (attachMode = startedMode)}
             />
           {/if}

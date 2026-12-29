@@ -198,7 +198,7 @@
         {reader}
         {readOnlyReason}
         isMarkingRead={end === null}
-        goneReason={end === "access_ended" ? readOnlyReason : discussionMessages.gone}
+        accessEndedReason={end === "access_ended" ? readOnlyReason : null}
         {describeObject}
         {now}
         onBack={goBack}

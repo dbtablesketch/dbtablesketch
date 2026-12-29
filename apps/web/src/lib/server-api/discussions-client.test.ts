@@ -22,7 +22,8 @@ const messageBody = {
   id: "message",
   number: 1,
   author: { id: "ada", name: "Ada" },
-  text: "Why?",
+  text: "Why, @{omar}?",
+  mentions: [{ id: "omar", name: "Omar" }],
   created_at: time,
   edited_at: null,
 };
@@ -30,7 +31,8 @@ const message = {
   id: "message",
   number: 1,
   author: { id: "ada", name: "Ada" },
-  text: "Why?",
+  text: "Why, @{omar}?",
+  mentions: [{ id: "omar", name: "Omar" }],
   createdAt: time,
   editedAt: null,
 };
@@ -58,6 +60,7 @@ const listedThreadBody = {
   id: "thread",
   anchor: { kind: "diagram" },
   first_message_beginning: null,
+  first_message_mentions: [],
   answer_count: 2,
   newest_message: { author: null, created_at: time },
   is_unread: true,
@@ -121,6 +124,7 @@ describe("each request and its answer", () => {
           id: "thread",
           anchor: { kind: "diagram" },
           firstMessageBeginning: null,
+          firstMessageMentions: [],
           answerCount: 2,
           newestMessage: { author: null, createdAt: time },
           isUnread: true,
@@ -229,5 +233,15 @@ describe("an answer with another shape is refused", () => {
     expect(error).toBeInstanceOf(AuthRequestError);
     expect((error as AuthRequestError).code).toBe(unexpectedAnswerCode);
     expect((error as AuthRequestError).message).toBe("Odd answer.");
+  });
+});
+
+test("DS-09.2 the people to mention are a bare list of ids and names", async () => {
+  const people = [{ id: "omar", name: "Omar" }];
+  const { client, requests } = clientAnswering(people);
+  expect(await client.readPeople()).toEqual(people);
+  expect(requests).toEqual([{ method: "GET", path: `${discussionsPath}/people`, body: undefined }]);
+  await expect(clientAnswering({ people }).client.readPeople()).rejects.toMatchObject({
+    code: unexpectedAnswerCode,
   });
 });

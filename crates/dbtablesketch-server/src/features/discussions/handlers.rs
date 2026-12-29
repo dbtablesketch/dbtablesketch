@@ -8,8 +8,9 @@ use axum::http::StatusCode;
 
 use super::dto::{
     AddMessageRequest, AttachThreadRequest, ChangeMessageRequest, DiscussionSummaryBody,
-    MarkAllReadRequest, MarkReadRequest, MessageBody, StartThreadRequest, ThreadBody,
-    ThreadListBody, ThreadPageBody, ThreadStateBody, ThreadStatusRequest,
+    MarkAllReadRequest, MarkReadRequest, MessageBody, ParticipantBody, StartThreadRequest,
+    ThreadBody, ThreadListBody, ThreadPageBody, ThreadStateBody, ThreadStatusRequest,
+    participant_bodies,
 };
 use super::page::{ThreadListQuery, ThreadQuery};
 use super::repository::ThreadStatus;
@@ -20,7 +21,7 @@ use crate::features::auth::current_user::CurrentUser;
 
 /// `POST /api/diagrams/{diagram_id}/discussions` (DS-01.1): 201 with the thread and its first message,
 /// also when it is sent again; 400 `invalid_json`, 404 `not_found`, 403 `forbidden`, 422
-/// `invalid_fields` or `anchor_not_found`, 409 `id_taken`, 413 `body_too_large`.
+/// `invalid_fields`, `anchor_not_found` or `mention_not_allowed`, 409 `id_taken`, 413 `body_too_large`.
 pub async fn start_thread(
     State(discussion_service): State<DiscussionService>,
     current_user: CurrentUser,
@@ -123,6 +124,19 @@ pub async fn read_summary(
     Ok(Json(DiscussionSummaryBody::from(summary)))
 }
 
+/// `GET /api/diagrams/{diagram_id}/discussions/people` (DS-09.2): 200 with the id and the name of
+/// everybody the person may mention, by name; 404 `not_found`, 403 `forbidden` without comment.
+pub async fn list_mentionable_people(
+    State(discussion_service): State<DiscussionService>,
+    current_user: CurrentUser,
+    Path(diagram_id): Path<String>,
+) -> Result<Json<Vec<ParticipantBody>>, AppError> {
+    let people = discussion_service
+        .list_mentionable_people(&current_user.user, &diagram_id)
+        .await?;
+    Ok(Json(participant_bodies(people)))
+}
+
 /// `PUT /api/diagrams/{diagram_id}/discussions/{thread_id}/read` (DS-03.5): 204, also when the person
 /// has read further already; 400 `invalid_json`, 404 `not_found` for the diagram, the thread and the
 /// message, 422 `invalid_fields`.
@@ -200,7 +214,7 @@ pub async fn attach_thread(
 /// `PUT /api/diagrams/{diagram_id}/discussions/{thread_id}/messages/{message_id}` (DS-01.6): 200 with
 /// the message, also when it has the text already; 400 `invalid_json`, 404 `not_found` for the diagram,
 /// the thread and the message, a deleted one too, 403 `forbidden` for everybody but its author, 422
-/// `invalid_fields`, 413 `body_too_large`.
+/// `invalid_fields` or `mention_not_allowed`, 413 `body_too_large`.
 pub async fn change_message(
     State(discussion_service): State<DiscussionService>,
     current_user: CurrentUser,

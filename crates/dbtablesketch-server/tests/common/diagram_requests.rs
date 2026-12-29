@@ -88,6 +88,7 @@ pub fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
             | "/place"
             | "/discussions"
             | "/discussions/summary"
+            | "/discussions/people"
             | "/discussions/{thread_id}",
         ) => ExampleRequest::without_body(StatusCode::OK),
         // Past the level, and no WebSocket: `live_connection.rs` opens real ones (RT-04.1).

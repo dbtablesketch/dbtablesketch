@@ -225,6 +225,7 @@ async fn ds_01_1_a_thread_starts_on_a_table_a_group_a_note_and_the_whole_diagram
                 "text": "Why is this here?",
                 "created_at": now,
                 "edited_at": null,
+                "mentions": [],
             }],
         });
         assert!(answer.json() == expected_thread, "{case}: the thread");
@@ -357,6 +358,7 @@ async fn ds_01_2_an_answer_is_stored_once_however_often_it_is_sent() {
         "text": "Second",
         "created_at": fixed_now().format(&Rfc3339).expect("a time is written"),
         "edited_at": null,
+        "mentions": [],
     });
     assert!(answered.json() == expected_message, "the message");
     assert_eq!(library.discussion_count().await, 2);

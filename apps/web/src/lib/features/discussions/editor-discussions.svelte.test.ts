@@ -13,6 +13,7 @@ import {
 } from "./discussions-under-test.ts";
 import { EditorDiscussions } from "./editor-discussions.svelte.ts";
 import type { OpenedDiscussions } from "./open-discussions.ts";
+import { joinedAt } from "./telling-server-under-test.ts";
 
 function startEditor() {
   const { omarsRequests, panel, requests } = startPanel();
@@ -156,6 +157,25 @@ test("DS-03.4 the numbers of another account are forgotten and none are read for
   await discussions.summary.read();
   await settle();
   expect(requests.readSummary).not.toHaveBeenCalled();
+});
+
+test("RT-03.1 with a live connection an own write asks for no numbers by itself", async () => {
+  const { discussions, open, requests } = startEditor();
+  await discussions.load();
+  const [[onChange]] = open.mock.calls as [[() => void]];
+  onChange();
+  await settle();
+  expect(requests.readSummary).toHaveBeenCalledTimes(1);
+  discussions.live.take(joinedAt(0));
+  await settle();
+  onChange();
+  await settle();
+  // The numbers were as new as the connection.
+  expect(requests.readSummary).toHaveBeenCalledTimes(1);
+  discussions.live.take(null);
+  onChange();
+  await settle();
+  expect(requests.readSummary).toHaveBeenCalledTimes(2);
 });
 
 const usersEntry = { id: "users", kind: "table", name: "users", schema_name: null } as IndexEntry;

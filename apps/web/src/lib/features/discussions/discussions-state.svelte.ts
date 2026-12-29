@@ -1,6 +1,8 @@
 // The state of the Discussions panel (DS-02.3, DS-02.6): the list of open or resolved threads, one
 // thread or the field for a new one. It asks the server through the requests it is given, and knows
 // no component and nothing of the diagram but the ids of its objects.
+import type { LiveDiscussionMessage } from "@dbtablesketch/core-protocol";
+
 import type {
   DiscussedObjectId,
   DiscussionAnchor,
@@ -13,8 +15,10 @@ import type {
 import { AttachMode, type TellOfAttaching } from "./attach-mode.svelte.ts";
 import { discussionProblemOf, type DiscussionProblem } from "./discussion-problem.ts";
 import { MessageDrafts, type NewThreadDraft } from "./message-drafts.svelte.ts";
+import { MentionablePeople } from "./mentionable-people.svelte.ts";
 import { readFirstThreads, readNextThreads, type ReadThreads } from "./thread-list-pages.ts";
 import { ThreadState, type ThreadTools } from "./thread-state.svelte.ts";
+import { threadsAfterEvent } from "./threads-after-event.ts";
 import { runLaterByTimer, type RunLater } from "./undo-offer.svelte.ts";
 
 export type ThreadListView =
@@ -74,15 +78,23 @@ export class DiscussionsState {
   readonly #unexpectedAnswer: string;
   readonly #whenDiagramStored: (() => Promise<void>) | undefined;
   readonly #threadTools: ThreadTools;
+  readonly #mentionable: MentionablePeople;
   /** Counts the lists asked for, since only the answer to the last one counts. */
   #readCount = 0;
+  /** The count that the list has to have, told since it is being read. */
+  #wantedCount = 0;
 
   constructor(ports: DiscussionsPorts) {
     const { requests, unexpectedAnswer } = ports;
     this.#requests = requests;
     this.#unexpectedAnswer = unexpectedAnswer;
     this.#whenDiagramStored = ports.whenDiagramStored;
-    this.drafts = new MessageDrafts({ makeId: () => ports.makeId(), unexpectedAnswer });
+    this.#mentionable = new MentionablePeople(() => requests.readPeople());
+    this.drafts = new MessageDrafts({
+      makeId: () => ports.makeId(),
+      mentionable: this.#mentionable,
+      unexpectedAnswer,
+    });
     this.attachMode = new AttachMode(ports.tellOfAttaching ?? (() => {}));
     this.#threadTools = {
       requests,
@@ -94,6 +106,7 @@ export class DiscussionsState {
         onChanged: (thread) => this.#takeChange(thread),
         onDeleted: () => this.showList(),
         onRead: (thread) => this.#takeRead(thread.id),
+        onSeenAgain: (thread, number) => this.takeReadMark(thread.id, number),
       },
     };
   }
@@ -112,7 +125,44 @@ export class DiscussionsState {
    * visible (D4 of the discussions-panel plan).
    */
   async load(): Promise<void> {
+    this.#mentionable.forget();
     await Promise.all([this.#readList(), this.openThread?.load()]);
+  }
+
+  /**
+   * Reads again what the live connection may have missed: the list, whose read marks have no count, and
+   * with `hasMissedEvents` the open thread with its older messages (RT-03.3).
+   */
+  readAgain(hasMissedEvents: boolean): void {
+    this.#readListUpTo(Number.POSITIVE_INFINITY);
+    const { openThread } = this;
+    if (hasMissedEvents && openThread !== null) {
+      void openThread.load(true).then(() => this.#endAttachingWhenGone());
+    }
+  }
+
+  /** Takes in what somebody stored, `isOwn` for this person here or in another tab (RT-03.1). */
+  takeEvent(event: LiveDiscussionMessage, isOwn: boolean): void {
+    this.#takeEventIntoList(event, isOwn);
+    if (this.openThread?.id === event.thread_id) {
+      this.openThread.takeEvent(event);
+      this.#endAttachingWhenGone();
+    }
+  }
+
+  /** The person has read a thread up to this number, or everything with null (RT-03.5). */
+  takeReadMark(threadId: string | null, lastReadNumber: number | null): void {
+    const { openThread } = this;
+    if (threadId !== null && threadId === openThread?.id && lastReadNumber !== null) {
+      if (openThread.takeReadMark(lastReadNumber)) {
+        this.#takeRead(threadId);
+        return;
+      }
+    }
+    const isListed = this.listedThreads.some((thread) => thread.id === threadId && thread.isUnread);
+    if (threadId === null || isListed || this.isReading) {
+      this.#readListUpTo(Number.POSITIVE_INFINITY);
+    }
   }
 
   /** Changes the tab of the list. */
@@ -256,6 +306,7 @@ export class DiscussionsState {
   async #readList(): Promise<void> {
     this.#readCount += 1;
     const readNumber = this.#readCount;
+    this.#wantedCount = 0;
     const leastCount = this.list.kind === "ready" ? this.list.threads.length : 0;
     if (this.list.kind === "failed") {
       this.list = { kind: "loading" };
@@ -276,6 +327,9 @@ export class DiscussionsState {
       if (readNumber === this.#readCount) {
         this.list = { kind: "ready", ...read };
         this.readProblem = null;
+        if (read.seenCount < this.#wantedCount) {
+          void this.#readList();
+        }
       }
     } catch (error) {
       if (readNumber === this.#readCount) {
@@ -285,6 +339,40 @@ export class DiscussionsState {
       if (readNumber === this.#readCount) {
         this.isReading = false;
       }
+    }
+  }
+
+  /** Reads the list, once more after a reading that has not come so far. */
+  #readListUpTo(count: number): void {
+    if (this.isReading) {
+      this.#wantedCount = Math.max(this.#wantedCount, count);
+    } else {
+      void this.#readList();
+    }
+  }
+
+  #takeEventIntoList(event: LiveDiscussionMessage, isOwn: boolean): void {
+    const { list, status } = this;
+    const count = event.discussion_count;
+    if (list.kind === "ready" && !this.isReading && !this.isReadingMore) {
+      if (count <= list.seenCount) {
+        return;
+      }
+      const object = this.listedObject;
+      const shown = { threads: list.threads, status, object, hasMore: list.nextCursor !== null };
+      const threads = count === list.seenCount + 1 ? threadsAfterEvent(shown, event, isOwn) : null;
+      if (threads !== null) {
+        this.list = { ...list, threads, seenCount: count };
+        return;
+      }
+    }
+    this.#readListUpTo(count);
+  }
+
+  /** Nothing can be chosen any more for a discussion that somebody deleted. */
+  #endAttachingWhenGone(): void {
+    if (this.attachMode.thread?.view.kind === "gone") {
+      this.attachMode.endGone();
     }
   }
 

@@ -50,6 +50,15 @@ export const discussionMessages = {
     discussDiagram: "Discuss the whole diagram",
   },
   deletedAccount: "Deleted account",
+  mentions: {
+    /** The name of the list of people after an `@`. */
+    people: "People to mention",
+    /** What a screen reader hears when the list shows or gets shorter. */
+    offered: (peopleCount: number) =>
+      peopleCount === 1 ? "1 person to mention" : `${peopleCount} people to mention`,
+    notAllowed:
+      "Somebody you mention can no longer open this diagram. Take the name out and send it again.",
+  },
   messageDeleted: "Message deleted",
   edited: "edited",
   answers: (answerCount: number) => (answerCount === 1 ? "1 reply" : `${answerCount} replies`),
@@ -84,6 +93,9 @@ export const discussionMessages = {
   /** What a screen reader hears when messages come in or an own one was stored. */
   messageSent: "Message sent",
   messageFrom: (author: string, beginning: string) => `${author}: ${beginning}`,
+  severalMessages: (messageCount: number) => `${messageCount} new messages`,
+  /** Leads to messages that came in below what is in view. */
+  newMessages: "New messages",
   messageActions: (author: string) => `Actions for the message of ${author}`,
   resolvedBy: (name: string) => `Resolved by ${name}`,
   /** The names of the message fields. */
@@ -131,4 +143,7 @@ export const discussionMessages = {
   /** In a message that is being changed: deleting one is something else. */
   emptyMessage: "A message cannot be empty.",
   gone: "This discussion does not exist anymore.",
+  /** In place of it, when it was open here; null for a name that is not known. */
+  threadDeleted: (person: string | null) =>
+    person === null ? "This discussion was deleted." : `${person} deleted this discussion.`,
 };

@@ -397,6 +397,7 @@
                   appVersion,
                   onAdopted: readCodeAgain,
                   onPeople: (message) => presence?.take(message),
+                  onDiscussions: (message) => discussions?.live.take(message),
                   onBatch: (message, isOwn) => presence?.takeBatch(message, isOwn),
                   editor,
                   access: {

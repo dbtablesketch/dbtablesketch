@@ -1,7 +1,11 @@
 // The live session against a connection, a core and a clock that the test plays: joining, sending
 // and receiving in order, each way a connection ends, and coming back (RT-04.5, RT-04.6, RT-07.7).
-import type { LivePeopleMessage, LivePosition } from "@dbtablesketch/core-protocol";
-import { describe, expect, test } from "vitest";
+import type {
+  LiveDiscussionReadMessage,
+  LivePeopleMessage,
+  LivePosition,
+} from "@dbtablesketch/core-protocol";
+import { describe, expect, test, vi } from "vitest";
 
 import { StorageError } from "#lib/storage/storage-adapter.ts";
 
@@ -763,5 +767,39 @@ describe("RT-02 who is here", () => {
       joinMessage(4),
       { type: "presence", ...position },
     ]);
+  });
+});
+
+describe("RT-03 what happens in the discussions", () => {
+  const read: LiveDiscussionReadMessage = {
+    type: "discussion_read",
+    thread_id: null,
+    last_read_number: null,
+  };
+
+  test("is told at once, never to the core, and ends with the connection", async () => {
+    const told: (string | null)[] = [];
+    const live = await startLiveSession({
+      onDiscussions: (message) => void told.push(message?.type ?? null),
+    });
+    const requestCount = live.core.requests.length;
+    live.connection.tell({ type: "discussion_count", discussion_count: 3 });
+    live.connection.tell(read);
+    expect(told).toEqual(["joined", "discussion_count", "discussion_read"]);
+    await loseConnection(live);
+    expect(told.at(-1)).toBeNull();
+    expect(live.core.requests.slice(requestCount).map(({ type }) => type)).toEqual(["live.stop"]);
+    await comeBack(live);
+    expect(told.at(-1)).toBe("joined");
+  });
+
+  test("a message before joining is not told", async () => {
+    const onDiscussions = vi.fn();
+    const live = liveSessionWith({ onDiscussions });
+    await live.session.start();
+    await settle();
+    live.connection.accept();
+    live.connection.tell(read);
+    expect(onDiscussions).not.toHaveBeenCalled();
   });
 });

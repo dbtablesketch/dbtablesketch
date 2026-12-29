@@ -33,7 +33,7 @@ export function startPanel(
   level: AccessLevel = "comment",
   ports: Pick<DiscussionsPorts, "whenDiagramStored" | "tellOfAttaching"> = {},
 ) {
-  const server = new FakeDiscussions();
+  const server = new FakeDiscussions({ people: [ada, omar] });
   const requests = server.requestsOf(ada, level);
   for (const name of Object.keys(requests) as (keyof DiscussionRequests)[]) {
     vi.spyOn(requests, name);
@@ -103,7 +103,8 @@ export function heldBack(): { released: Promise<void>; release: () => void } {
   return { released, release };
 }
 
-class HandClock {
+/** Time that passes only when a test says so. */
+export class HandClock {
   #milliseconds = 0;
   #waiting: { at: number; run: () => void }[] = [];
 

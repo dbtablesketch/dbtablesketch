@@ -3,12 +3,9 @@
   the person may only read by now. It is never lost in silence, so it shows with Copy text.
 -->
 <script lang="ts">
-  import CopyIcon from "@lucide/svelte/icons/copy";
-
-  import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
-
-  import { copyText } from "#lib/features/sharing/copy-text.ts";
   import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
+
+  import CopyTextButton from "./copy-text-button.svelte";
 
   let { text }: { text: string } = $props();
 </script>
@@ -24,11 +21,5 @@
   >
     {text}
   </p>
-  <Button
-    variant="outline"
-    size="xs"
-    onclick={() => void copyText(text, discussionMessages.textCopy)}
-  >
-    <CopyIcon aria-hidden="true" />{discussionMessages.copyText}
-  </Button>
+  <CopyTextButton {text} />
 </div>

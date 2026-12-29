@@ -164,10 +164,11 @@ test("DS-06.4 a discussion that somebody answered meanwhile is not deleted, and 
   await openOnlineShop(page);
   await openDiscussionsTab(page);
   await openDiscussion(page, "Is this one mine?");
-  await answerThroughApi(request, threadId, "Ours.");
   await panelButton(page, "Discussion actions").click();
   await page.getByRole("menuitem", { name: "Delete discussion" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete this discussion?" });
+  // The answer comes in while the page asks, and the menu would not offer it any more.
+  await answerThroughApi(request, threadId, "Ours.");
   await dialog.getByRole("button", { name: "Delete" }).click();
   await expect(dialog.getByRole("alert")).not.toBeEmpty();
   await dialog.getByRole("button", { name: "Cancel" }).click();

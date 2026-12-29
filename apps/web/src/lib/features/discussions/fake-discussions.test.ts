@@ -61,3 +61,26 @@ test("DS-01.7 what a deleted account wrote stays without its name", async () => 
   expect(thread.startedBy).toBeNull();
   expect(messages[0]).toMatchObject({ author: null, text: "Why?" });
 });
+
+test("DS-09.1 the pretend server names the people as they are called now, and one that is gone as deleted", async () => {
+  const [omar, mia] = ["omar", "mia"].map((id) => ({ id, name: id }));
+  const server = new FakeDiscussions({ people: [omar!, mia!] });
+  const requests = server.requestsOf(omar!);
+  expect(await requests.readPeople()).toEqual([mia]);
+  const ids = { threadId: "thread", messageId: "message" };
+  const start = (text: string) =>
+    requests.startThread({ ...ids, anchor: { kind: "diagram" }, text });
+  await expect(start("Ask @{omar}")).rejects.toMatchObject({ code: "mention_not_allowed" });
+  await start("Ask @{mia}");
+  server.renamePerson("mia", "Mia");
+  const messagesNow = async () => (await requests.readThread("thread", null)).messages;
+  expect(await messagesNow()).toMatchObject([{ mentions: [{ id: "mia", name: "Mia" }] }]);
+  // Who can open it no more stays in a message, and is in no new one.
+  server.removePerson("mia");
+  await requests.changeMessage("thread", "message", "Please ask @{mia}");
+  await expect(
+    requests.addMessage("thread", { messageId: "second", text: "@{mia}" }),
+  ).rejects.toMatchObject({ code: "mention_not_allowed" });
+  server.deleteAccount("mia");
+  expect(await messagesNow()).toMatchObject([{ text: "Please ask @{deleted}", mentions: [] }]);
+});

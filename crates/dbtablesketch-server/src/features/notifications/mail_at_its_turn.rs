@@ -11,7 +11,8 @@ use super::unsubscribe_token::Unsubscription;
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
 use crate::features::access::repository::AccessRepository;
-use crate::features::email::mail_queue::MailMaker;
+use crate::features::discussions::repository::DiscussionRepository;
+use crate::features::email::mail_queue::{MailMaker, MailOutcome, MailOutcomeReceiver};
 use crate::features::email::mail_sender::Mail;
 use crate::features::email::mail_text::UnsubscribeLinks;
 use crate::features::teams::repository::{Team, TeamRepository};
@@ -30,6 +31,7 @@ pub struct NotificationFacts {
     pub(super) notifications: Arc<dyn NotificationRepository>,
     pub(super) access: Arc<dyn AccessRepository>,
     pub(super) teams: Arc<dyn TeamRepository>,
+    pub(super) discussions: Arc<dyn DiscussionRepository>,
     /// The server's public URL without a trailing `/`.
     pub(super) app_url: String,
 }
@@ -59,6 +61,11 @@ impl NotificationFacts {
         format!("{}/d/{diagram_id}", self.app_url)
     }
 
+    /// Where the diagram opens with this discussion (DS-02.5).
+    pub fn discussion_link(&self, diagram_id: &str, thread_id: &str) -> String {
+        format!("{}?discussion={thread_id}", self.diagram_link(diagram_id))
+    }
+
     /// Where the team's page opens.
     pub fn team_link(&self, team_id: &str) -> String {
         format!("{}/settings/teams/{team_id}", self.app_url)
@@ -85,7 +92,7 @@ pub(super) struct NotificationMail {
 }
 
 #[async_trait]
-impl MailMaker for NotificationMail {
+impl MailMaker for Arc<NotificationMail> {
     fn kind_name(&self) -> &'static str {
         self.notification.kind().name
     }
@@ -123,5 +130,18 @@ impl MailMaker for NotificationMail {
             )
             .await?;
         Ok(mail_text.map(|mail_text| Mail::new(recipient.email, mail_text.as_ref())))
+    }
+}
+
+#[async_trait]
+impl MailOutcomeReceiver for NotificationMail {
+    async fn receive(&self, outcome: MailOutcome) {
+        if outcome == MailOutcome::Sent {
+            return;
+        }
+        if let Err(error) = self.notification.take_back(&self.facts).await {
+            let kind = self.notification.kind().name;
+            tracing::warn!(kind, %error, "what a mail that was not sent had stored is still there");
+        }
     }
 }

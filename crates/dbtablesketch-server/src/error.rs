@@ -59,6 +59,8 @@
 //!   as `invalid_fields` does (`name_required`, `name_too_long`, `note_too_long`) (VH-01.3).
 //! - `anchor_not_found` (422): a discussion is started about an object that the diagram does not have,
 //!   or that is of another kind (DS-01.1), or attached to one (DS-05.3).
+//! - `mention_not_allowed` (422): a message newly mentions somebody whom its writer cannot mention there,
+//!   with the same answer whether that account exists or not (DS-09.3).
 //! - `invalid_status` (422): a discussion's status is neither `open` nor `resolved` (DS-04.1).
 //! - `id_taken` (409): the id a browser made for a discussion or a message is another one's (DS-01.2).
 //! - `invalid_visibility` (422): a diagram's visibility is neither `private` nor `public`
@@ -304,6 +306,10 @@ pub enum AppError {
     /// or attached to one: 422, code `anchor_not_found` (DS-01.1, DS-05.3).
     #[error("anchor not found")]
     AnchorNotFound,
+    /// A message mentions somebody whom its writer cannot mention there: 422, code
+    /// `mention_not_allowed` (DS-09.3). It never says whom or why.
+    #[error("mention not allowed")]
+    MentionNotAllowed,
     /// A discussion's status is neither `open` nor `resolved`: 422, code `invalid_status` (DS-04.1).
     #[error("invalid status")]
     InvalidStatus,
@@ -552,6 +558,7 @@ impl AppError {
             Self::FormatTooNew => "format_too_new",
             Self::InvalidVersion(_) => "invalid_version",
             Self::AnchorNotFound => "anchor_not_found",
+            Self::MentionNotAllowed => "mention_not_allowed",
             Self::InvalidStatus => "invalid_status",
             Self::IdTaken => "id_taken",
             Self::InvalidVisibility => "invalid_visibility",
@@ -615,6 +622,7 @@ impl AppError {
             | Self::FormatTooNew
             | Self::InvalidVersion(_)
             | Self::AnchorNotFound
+            | Self::MentionNotAllowed
             | Self::InvalidStatus
             | Self::InvalidVisibility
             | Self::InvalidRole { .. }
@@ -767,6 +775,7 @@ impl AppError {
             Self::FormatTooNew => "This diagram was saved by a newer version of DBTableSketch.",
             Self::InvalidVersion(_) => "The version's name or note needs changes.",
             Self::AnchorNotFound => "The diagram has no such object any more.",
+            Self::MentionNotAllowed => "Somebody in this message cannot be mentioned here.",
             Self::InvalidStatus => "A discussion is either open or resolved.",
             Self::IdTaken => "This id is already in use.",
             Self::InvalidVisibility => "A diagram is either private or public.",
