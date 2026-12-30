@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/mcp-setup-and-reference` | 2026-12-30 |
 | Branch | `feat/mcp-setup-and-reference` from `origin/develop` at `c1893408`; each part pulls it first | 2026-12-30 |
 | Commits | `<type>:[#221] summary` | 2026-12-30 |
-| Pull request | PULL_REQUEST (draft; part 5 marks it ready) | 2026-12-30 |
+| Pull request | #1420 (draft; part 5 marks it ready) | 2026-12-30 |
 | CI | every part | 2026-12-30 |
 | Issues | #221 (MC-05), with #286 (WS-08) and #203 (AL-02); part sub-issues #1415 to #1419 (label `part`) | 2026-12-30 |
 | Criteria | MC-05.3 to MC-05.5, WS-08.1 to WS-08.7, AL-02.2 and AL-02.3 (tests name them; the adviser ticks them at the fold) | 2026-12-30 |
