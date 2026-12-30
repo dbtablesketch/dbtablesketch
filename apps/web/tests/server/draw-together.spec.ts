@@ -6,6 +6,18 @@ import { blogFile, blogFileText, dropFile } from "../e2e/diagram-files";
 import { boxOf } from "../e2e/canvas-behavior-pages";
 import { admin, member } from "./account-steps";
 import { openOnlineShop, storeOnlineShop } from "./diagram-steps";
+import {
+  barButton,
+  chooseTool,
+  draw,
+  isDrawing,
+  isDrawingsNews,
+  openForTwoWhoPresent,
+  othersDrawings,
+  ownDrawings,
+  share,
+  shareToggle,
+} from "./draw-together-steps";
 import { present, presentationBar } from "./follow-steps";
 import { refuseLiveConnections } from "./live-steps";
 import {
@@ -16,7 +28,6 @@ import {
   otherPointers,
   recordLiveFrames,
   screenPointOf,
-  type SeveralPeople,
   wideScreen,
   zoomOf,
 } from "./presence-steps";
@@ -24,38 +35,6 @@ import { expect, test } from "./server-fixture";
 import { openVisitorPage, shareOnlineShop } from "./sharing-steps";
 
 test.use({ viewport: wideScreen });
-
-type Place = { x: number; y: number };
-
-const shareToggle = (page: Page) =>
-  presentationBar(page).getByRole("button", { name: "Share my drawings" });
-const ownDrawings = (page: Page) => page.locator("[data-presentation-drawings] [data-drawing]");
-const othersDrawings = (page: Page) => page.locator("[data-others-drawings] [data-drawing]");
-const isDrawing = ({ text }: LiveFrame) => text.startsWith('{"type":"drawing"');
-const barButton = (page: Page, name: string) =>
-  presentationBar(page).getByRole("button", { name, exact: true });
-
-async function chooseTool(page: Page, name: string): Promise<void> {
-  await presentationBar(page).getByRole("radio", { name, exact: true }).click();
-}
-
-/**
- * Draws through these points of the diagram, and lets go at the last one unless told otherwise. Tells
- * when the pen went down.
- */
-async function draw(page: Page, places: Place[], isLetGo = true): Promise<number> {
-  const points = await Promise.all(places.map((place) => screenPointOf(page, place)));
-  await page.mouse.move(points[0]!.x, points[0]!.y);
-  const startedAt = Date.now();
-  await page.mouse.down();
-  for (const point of points.slice(1)) {
-    await page.mouse.move(point.x, point.y, { steps: 5 });
-  }
-  if (isLetGo) {
-    await page.mouse.up();
-  }
-  return startedAt;
-}
 
 /** The corners of a drawing in the diagram, whatever the page's zoom. */
 async function cornersInDiagram(page: Page, drawing: Locator): Promise<number[]> {
@@ -88,23 +67,6 @@ async function expectSamePlace(page: Page, otherPage: Page, tool: string): Promi
       return Math.max(...(tool === "text" ? offsets.slice(0, 2) : offsets));
     })
     .toBeLessThan(6);
-}
-
-/** The admin and the member present, the admin in a smaller window and so at another zoom. */
-async function openForTwoWhoPresent(people: SeveralPeople) {
-  const { adminPage } = await openForMemberAndAdmin(people);
-  await adminPage.setViewportSize({ width: 1100, height: 800 });
-  await present(adminPage);
-  await present(people.page);
-  await expect
-    .poll(async () => Math.abs((await zoomOf(adminPage)) - (await zoomOf(people.page))))
-    .toBeGreaterThan(0.05);
-  return { adminPage, page: people.page };
-}
-
-async function share(page: Page): Promise<void> {
-  await shareToggle(page).click();
-  await expect(shareToggle(page)).toHaveAttribute("aria-pressed", "true");
 }
 
 test("RT-09.1 the toggle is off whenever presenting starts, works by keyboard, and nothing is sent before it is on", async ({
@@ -223,7 +185,7 @@ test("RT-09.2 everybody who presents sees a stroke while it is drawn, at its pla
 
   // The guest has the diagram open and does not present.
   await expect(guestPage.locator("[data-others-drawings]")).toHaveCount(0);
-  expect(guestFrames.filter(isDrawing)).toEqual([]);
+  expect(guestFrames.filter(isDrawingsNews)).toEqual([]);
   await present(guestPage);
   await expect(othersDrawings(guestPage)).toHaveCount(5);
 });

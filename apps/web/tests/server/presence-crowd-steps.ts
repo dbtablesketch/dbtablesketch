@@ -2,7 +2,12 @@
 // page: the connections are made here, so they take none of the measured page's time.
 import type { APIRequestContext, PlaywrightWorkerArgs } from "@playwright/test";
 
-import type { LiveEditorMessage, LivePosition, Operation } from "@dbtablesketch/core-protocol";
+import type {
+  LiveDrawingMessage,
+  LiveEditorMessage,
+  LivePosition,
+  Operation,
+} from "@dbtablesketch/core-protocol";
 
 import { expect } from "./server-fixture";
 import { joinTeam } from "./team-steps";
@@ -53,6 +58,8 @@ export type CrowdConnection = {
   person: CrowdPerson;
   /** Says where the person is; what is left out is nowhere. */
   tell: (position: Partial<LivePosition>) => void;
+  /** Shares what the person draws (RT-09), once they have told that they present. */
+  draw: (steps: LiveDrawingMessage["steps"]) => void;
   sendOperation: (batchId: string, operation: object) => void;
   /** The revisions of the batches that came, in the order they came in. */
   batchRevisions: number[];
@@ -89,7 +96,7 @@ export async function connectPerson(
     socket.addEventListener("open", () => send({ type: "join", revision, app_version: version }));
     socket.addEventListener("message", ({ data }) => {
       const text = String(data);
-      if (text.startsWith('{"type":"presence"')) {
+      if (text.startsWith('{"type":"presence"') || text.startsWith('{"type":"drawings"')) {
         return;
       }
       const message = JSON.parse(text) as { type: string; revision: number };
@@ -98,7 +105,7 @@ export async function connectPerson(
       } else if (message.type === "batch") {
         revision = message.revision;
         batchRevisions.push(revision);
-      } else if (message.type === "refused" || message.type === "reload_needed") {
+      } else if (["refused", "reload_needed", "drawing_refused"].includes(message.type)) {
         problems.push(text);
       }
     });
@@ -112,6 +119,7 @@ export async function connectPerson(
   return {
     person,
     tell: (position) => send({ type: "presence", ...nowhere, ...position }),
+    draw: (steps) => send({ type: "drawing", steps }),
     sendOperation: (batchId, operation) =>
       send({
         type: "batch",

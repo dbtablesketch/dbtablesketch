@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 3 Presenting, and who follows whom (2026-12-31, committed locally; its tests have not run)
 - [x] Part 4 Drawings on the server (2026-12-31, committed locally; its tests have not run)
 - [x] Part 5 Drawing together (2026-12-31, committed locally; its tests have not run)
-- [ ] Part 6 Late, lost, fast, and ready
+- [x] Part 6 Late, lost, fast, and ready (2026-12-31, committed locally; its tests have not run, and the pull request is not open)
 
 ## Decisions
 
@@ -98,33 +98,73 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 to 5, committed locally, not pushed. New in part 5: the editor has the toggle, sends what is
-  drawn while it is on, and shows what the others share, gliding, in the editor and the preview (D8). No Rust.
-- Not run, no CI. New in part 5: `drawing-steps.test.ts`, `drawing-sender.test.ts`, `drawing-glide.test.ts`,
-  `shared-drawings.svelte.test.ts` (the toggle too), two tests in `live-session.svelte.test.ts`, one in
-  `web-socket-connection.test.ts`, one in `people-here.svelte.test.ts`, and
-  `tests/server/draw-together.spec.ts` (6 tests: RT-09.1, .2, .4, .5). Changed in part 5: `follow-static.spec.ts`
-  (no toggle in static mode). New in part 4: `tests/live_drawings.rs` (7 tests), nine tests in `shared_drawings.rs`, one in
-  `messages.rs` (RT-09.7). Changed in part 4: the shared examples (`live-messages.json`, `live.test.ts`, the test in
-  `messages.rs`), `common/live_client.rs` (passes over `drawings` as over `presence`), and the code under the tests
-  of `outgoing_queue.rs`, `present_people.rs` and `live_presence.rs`. New in part 3: `who-follows-whom.test.ts`, eight tests in `followed-person.svelte.test.ts`,
-  two in `people-here.svelte.test.ts`, `tests/server/follow-presenting.spec.ts`, `follow-circles.spec.ts`,
-  `tests/e2e/follow-static.spec.ts`, `tests/performance/follow-speed.spec.ts` (RT-08.7 has no number yet), two
-  tests in `follow-and-draw-preview.spec.ts`. Changed in part 3 for `place`: `live.test.ts`,
-  `live-messages.json`, `presence-sender.test.ts`, `live-session.svelte.test.ts`, `presence-crowd-steps.ts`, the
-  tests in `messages.rs`, `live_presence.rs`, `live_connection.rs`, `live_limits.rs`; `follow-person.spec.ts` has
-  its steps in `follow-steps.ts` now. From part 2: `viewport-state.svelte.test.ts` (following somebody's view),
-  `follow-person.spec.ts`, `presence-people.spec.ts`. From part 1: `drawing-sharing-messages.test.ts`, and
-  `presence-preview`, `presentation-*` and `design-parity-*`, which cover what it changed. Nobody has looked at
-  parts 2, 3 and 5 in a browser, nor at the glide in the preview, and how busy the page is with it was not
-  measured (`~/prefetch/dbtablesketch/drawing-speed/measure.mjs` does).
-- Local checks on part 5: prettier and eslint pass on every changed file, the typecheck of every package too;
-  `svelte-check` of the app has only the 5 errors "Cannot find module './wasm-modules/...'" of the unbuilt core.
+- Done: parts 1 to 6, committed locally, not pushed. No test of the whole plan has run and no speed is measured,
+  so no criterion is proven yet.
+- New in part 6: a laser's trail no longer grows in a hidden tab; tests for who comes later, a lost network, too
+  many drawings, the whole way by keyboard with axe, and five people drawing; two texts of it that a static build
+  without the preview must not have (`design-preview-flag.ts`); both rows of `feature-comparison.ts`, which show
+  with the release after `0.1.0-beta.3`; "Who is here" in `11-ui-architecture.md`. `CHANGELOG.md` had both lines.
+- Corrected in part 6: the test of RT-09.2 that a guest who does not present is told nothing looked for the
+  message `drawing`, which a page only sends, so it could not fail. It looks for `drawings` now.
+- Local checks on part 6: prettier and eslint pass on every changed file, the typecheck of every package too, but
+  for the 5 errors "Cannot find module './wasm-modules/...'" of the unbuilt core in `svelte-check`. No Rust changed.
+- Left: for the adviser, once there are runners: push, open the pull request with
+  `~/prefetch/dbtablesketch/follow-and-draw-together/body.md`, read every check, `gh pr ready`. To look at first:
+  `firstLoadGzipBytes` (the build was not made), RT-08.7 and RT-09.8, and `design-preview-flag.test.ts`.
+- Preview and editor use the same bar, frame, avatars and `others-drawings.svelte` (read in the code). They were
+  not looked at side by side.
+
+Tests that have not run, by file. In `apps/web/tests/`:
+
+| File | Criteria |
+|---|---|
+| `server/draw-together-late.spec.ts` (new in part 6) | RT-09.3, RT-09.7 |
+| `server/draw-together-lost-network.spec.ts` (new in part 6) | RT-09.3 |
+| `server/draw-together-whole.spec.ts` (new in part 6) | RT-08.1, RT-08.4, RT-09.1, RT-09.2, RT-09.6 |
+| `performance/draw-together-speed.spec.ts` (new in part 6) | RT-09.8 |
+| `server/draw-together.spec.ts` (steps now in `draw-together-steps.ts`) | RT-09.1, RT-09.2, RT-09.4, RT-09.5 |
+| `server/follow-person.spec.ts` | RT-08.1 to RT-08.3, RT-08.7 |
+| `server/follow-presenting.spec.ts` | RT-08.4, RT-08.5 |
+| `server/follow-circles.spec.ts` | RT-08.5, RT-08.6 |
+| `server/presence-people.spec.ts` (changed) | RT-08.4 |
+| `performance/follow-speed.spec.ts` | RT-08.7 |
+| `e2e/follow-static.spec.ts` | RT-08.6, RT-09.1 |
+| `e2e/follow-and-draw-preview.spec.ts` | the look of RT-08.1 to RT-08.5, RT-09.1, RT-09.2, RT-09.4, RT-09.5, RT-09.7 |
+
+In `apps/web/src/lib/`:
+
+| File | Criteria |
+|---|---|
+| `features/canvas-ui/presentation/shared-drawings.svelte.test.ts` (one new in part 6) | RT-09.1, RT-09.2, RT-09.4, RT-09.5 |
+| `features/canvas-ui/presentation/drawing-sender.test.ts` | RT-09.1, RT-09.2, RT-09.4, RT-09.7 |
+| `features/canvas-ui/presentation/drawing-steps.test.ts`, `drawing-glide.test.ts` | RT-09.2 |
+| `features/canvas-ui/presentation/drawing-sharing-messages.test.ts` | RT-09.5 |
+| `features/presence/followed-person.svelte.test.ts` | RT-08.1 to RT-08.5 |
+| `features/presence/people-here.svelte.test.ts` | RT-08.4, RT-08.5, RT-09.5 |
+| `features/presence/who-follows-whom.test.ts` | RT-08.5 |
+| `features/presence/presence-sender.test.ts` (changed) | RT-02 |
+| `features/live/live-session.svelte.test.ts` (changed) | the live messages |
+| `features/live/web-socket-connection.test.ts` | RT-09.7 |
+| `state/viewport-state.svelte.test.ts` | RT-08.2, RT-08.3, RT-08.7 |
+
+Elsewhere:
+
+| File | Criteria |
+|---|---|
+| `crates/dbtablesketch-server/tests/live_drawings.rs` | RT-09.2, RT-09.3, RT-09.6, RT-09.7 |
+| `crates/dbtablesketch-server/src/features/live/shared_drawings.rs`, `messages.rs`, `connection.rs` | RT-09.2, RT-09.3, RT-09.7 |
+| `outgoing_queue.rs`, `present_people.rs` there, `tests/live_presence.rs`, `live_connection.rs`, `live_limits.rs` (changed) | RT-02 and the live connection |
+| `packages/core-protocol/src/live.test.ts` with `live-messages.json` | the live messages |
+| `scripts/design-preview-flag.test.ts` (two new in part 6) | RT-08.6, RT-09.1 |
+
+Also to run, since their code changed: `presence-*`, `presentation-*` and `design-parity-*`, and the other users
+of `presence-crowd-steps.ts` (`presence-crowd.spec.ts`, `presence-speed.spec.ts`).
+
+- Nobody has looked at parts 2, 3 and 5 in a browser, nor at the glide in the preview, and how busy the page is
+  with it was not measured (`~/prefetch/dbtablesketch/drawing-speed/measure.mjs` does).
 - Memory for drawings (computed, not measured): 512 KiB counted for a connection, so 2.5 MiB for 5 people at
   the bound, at most about 5 MiB since a growing list keeps room; what each of the 5 has been told adds about
   60 KiB for each drawing of 500 strokes, 1.2 MiB in all.
-- Checked by the adviser on the commit `aa2a31ee` read against RT-09.1, RT-09.2, RT-09.4 and RT-09.5; one gap, a laser's trail in a hidden tab, is in part 6's facts. No test of it has run.
-- Left: part 6.
 - How it works: `FollowedPerson.presentAlong` begins and ends presenting through `PresentingAlong`, which the
   editor gives (`presentAlong` in `diagram-editor.svelte`: leaves the field being typed in, clears the
   selection, does not fit the view). It waits while the docs, two versions or a review are in front.
@@ -142,8 +182,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
   name the refused one as `before`, and then lies on top for the others: seen, and left so.
 - The others' drawings are in `other-people-layer.svelte`, which only a server loads, under one's own (z-1999).
   Somebody with two tabs does not see in one what they draw in the other.
-- For part 6: a lost network has unit tests only (a new connection is told all again), and too many drawings
-  have no test against the real server from the app. The rows of `feature-comparison.ts` are still to be added for both features.
 - For the adviser: RT-02.5 says "once", which RT-08.1 replaces; reword it at the fold. `profile-photo` part 3
   changes the same live messages: here three fields were added after `view` everywhere.
 - Choices for the owner's look: Stop presenting in the bar ends following too, as Escape does (changed in the

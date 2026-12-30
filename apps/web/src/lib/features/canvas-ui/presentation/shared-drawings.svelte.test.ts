@@ -173,6 +173,20 @@ describe("what the others share", () => {
     expect(shared.drawings[0]!.laserTrail).toEqual([]);
     expect(frames.isWaiting).toBe(false);
   });
+
+  test("RT-09.2 a laser's trail does not grow in a hidden tab, which gets no frames", () => {
+    const { shared, timer } = drawingsWith();
+    for (let x = 0; x < 100; x += 1) {
+      shared.take(
+        news(
+          { tab1: [{ kind: "laser", laser: { x, y: 0, color: "red", size: "thick" } }] },
+          { is_first: x === 0 },
+        ),
+      );
+      timer.advance(100);
+    }
+    expect(shared.drawings[0]!.laserTrail.map(({ x }) => x)).toEqual([94, 95, 96, 97, 98, 99]);
+  });
 });
 
 describe("the toggle", () => {

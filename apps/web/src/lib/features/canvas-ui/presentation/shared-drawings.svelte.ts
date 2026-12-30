@@ -139,8 +139,10 @@ export class SharedDrawings {
       return { ...shared, laserTrail: [] };
     }
     const { x, y, color, size } = laser;
-    // No two places have the same time.
-    const laserTrail = shared.laserTrail.filter(({ time }) => time < this.now);
+    // No two places have the same time. A hidden tab gets no frames, so what has faded goes here too.
+    const laserTrail = shared.laserTrail.filter(
+      ({ time }) => time < this.now && this.now - time < laserTrailLifetime,
+    );
     laserTrail.push({ x, y, time: this.now });
     return { ...shared, laserTrail, laserColor: color, laserSize: size };
   };
