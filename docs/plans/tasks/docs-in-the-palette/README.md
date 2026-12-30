@@ -78,6 +78,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D5 (2026-12-30, adviser): this branch has `feat/stable-and-beta-site` (#1437) merged into it, which is green and waits for 0.5.0. Reason: the address of the docs comes from its `siteAddress` (`apps/web/src/lib/app-info.ts`). It merges after that one; nothing of #1437 is changed here.
 - D6 (2026-12-31, part 1): the types are in `user-docs.ts`, apart from the reader in `user-docs-file.ts`. Reason: the reader imports the file with `?url`, which only Vite's types know, and the script in `scripts/` takes the types too.
 - D7 (2026-12-31, part 1): the build puts the file out by itself (`userDocsFile` in `apps/web/vite.config.ts`), beside the `?url` import. Reason: nothing imports the reader before part 3, and NV-12.1 asks for the file in every build. A tiny build showed that both give one file, not two.
+- D8 (2026-12-31, part 2, asked by the adviser): a change of `docs/wiki/` alone does not start the `js` area; `appDocsPatterns` is gone from `scripts/ci/changes.ts`. Reason: the `acceptance` job has no condition, takes the WebAssembly modules from the `wasm` job, which has none either, and runs all of `./scripts` and every Vitest suite, so the tests of the docs' file and of the search meet each new page there.
 
 ## Handoff
 

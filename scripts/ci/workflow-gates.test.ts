@@ -364,12 +364,7 @@ describe("ci.yml", () => {
     expect(areasFor(["docs/wiki/self-hosting/email.md"]).docker).toBe(false);
   });
 
-  test("NV-12.1 a page of the user docs runs the app's jobs, and what makes their file the image job too", () => {
-    for (const file of ["docs/wiki/editor/tables.md", "docs/wiki/editor/meta.json"]) {
-      expect(areasFor([file]).js, file).toBe(true);
-      expect(areasFor([file]).docker, file).toBe(false);
-    }
-    expect(areasFor(["docs/plans/07-site.md"]).js).toBe(false);
+  test("NV-12.1 what makes the file of the user docs runs the app's jobs and the image job", () => {
     expect(areasFor(["scripts/user-docs-file.ts"]).js).toBe(true);
     expect(areasFor(["scripts/user-docs-file.ts"]).docker).toBe(true);
   });
