@@ -1,7 +1,7 @@
 // The program whose tab was open last in Connect an agent (MC-05.3), remembered in this browser.
 import { browserStorage } from "#lib/features/diagrams/saving-preferences.svelte.ts";
 
-import { agentPrograms, type AgentProgram } from "./agent-setup-texts.ts";
+import { agentPrograms, type AgentProgram } from "@dbtablesketch/core-protocol/agent-setup-texts";
 
 type RememberingStorage = Pick<Storage, "getItem" | "setItem">;
 

@@ -1,6 +1,6 @@
 // The settings that connect an agent's program to a server's `/mcp` (MC-05.3): one text for each program,
 // from the server's address. No text holds a token, only the name of the variable the token is in, since
-// some of these files are committed. Nothing of the app is imported here: the website shows the same texts.
+// some of these files are committed. The app (/settings/tokens) and the website (/mcp/) show the same texts.
 //
 // Read on 2026-12-30, each for how the program reads its file:
 // - Claude Code: https://code.claude.com/docs/en/mcp (Project scope, Environment variable expansion)
@@ -29,6 +29,12 @@ export type AgentSetupText = {
 
 /** The environment variable every setup text takes the token from. */
 export const tokenVariable = "DBTABLESKETCH_TOKEN";
+
+/** What a person has to know about a program's file besides where it is, for the programs that need it. */
+export const agentProgramHints: Partial<Record<AgentProgram, string>> = {
+  codex: "Codex reads the file of a project only when you have marked the project as trusted.",
+  "grok-build": "Grok Build was called Cursor before, and its folder still is.",
+};
 
 /** What the server is called in each program's settings. */
 export const agentServerName = "dbtablesketch";

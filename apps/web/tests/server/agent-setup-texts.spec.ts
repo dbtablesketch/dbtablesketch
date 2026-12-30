@@ -11,7 +11,7 @@ import {
   agentSetupText,
   tokenVariable,
   type AgentProgram,
-} from "../../src/lib/features/api-tokens/agent-setup-texts";
+} from "@dbtablesketch/core-protocol/agent-setup-texts";
 import {
   connectionOfProgram,
   type AgentConnection,

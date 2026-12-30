@@ -6,7 +6,7 @@ import {
   mcpAddressOf,
   tokenVariable,
   type AgentProgram,
-} from "./agent-setup-texts.ts";
+} from "@dbtablesketch/core-protocol/agent-setup-texts";
 import { connectionOfProgram, parseSetupText } from "./read-agent-setup-text.ts";
 
 const serverAddress = "https://diagrams.example.com";

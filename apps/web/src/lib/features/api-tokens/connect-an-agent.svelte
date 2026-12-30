@@ -15,7 +15,7 @@
     agentSetupText,
     tokenVariable,
     type AgentProgram,
-  } from "./agent-setup-texts.ts";
+  } from "@dbtablesketch/core-protocol/agent-setup-texts";
 
   type Props = {
     /** The address of the server, without `/mcp`. */

@@ -3,7 +3,11 @@
 // program does is in its documentation, whose addresses are in agent-setup-texts.ts (read on 2026-12-30).
 import { execFileSync } from "node:child_process";
 
-import { agentServerName, type AgentProgram, type AgentSetupText } from "./agent-setup-texts.ts";
+import {
+  agentServerName,
+  type AgentProgram,
+  type AgentSetupText,
+} from "@dbtablesketch/core-protocol/agent-setup-texts";
 
 /** Where a program connects to, and the headers it sends. */
 export type AgentConnection = { url: string; headers: Record<string, string> };
