@@ -17,6 +17,10 @@ A person uploads a photo once and is known by it everywhere on the server.
 - A photo with a place in its metadata: the test writes an Exif block into a small JPEG by itself.
 - The photo's own address is on the server's origin; look whether the app's content security policy, where there is one, lets it and the look before Save (`blob:`) through.
 - `website/lib/landing/feature-comparison.ts` has groups `inBoth`, `onServer` and `differs`: a small detail needs no row, so look whether accounts have one that can say it.
+- Work locally: nothing is pushed, no pull request is opened (README, Local only for now). This last part ends when everything is written and the local checks pass: write the pull request description into `~/prefetch/dbtablesketch/profile-photo/body.md` and leave `gh pr ready` and the reading of CI to the adviser.
+- AC-07.7 has its server half alone: the Users page needs the action Remove photo in the menu of a person who has one, with a question before it, in the design preview too.
+- The panel of proposals is not on this branch: leave it out, the adviser brings both together after the merge of `feat/proposals-panel` and Handoff names the files already.
+- No test of parts 1 to 3 has run.
 
 ## Code
 
