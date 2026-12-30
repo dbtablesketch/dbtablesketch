@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue mcp-server part N from docs/plans/tasks/mcp-server/README.md.
+Continue mcp-server part N from docs/plans/archive/mcp-server/README.md.
 ```
 
 The session then:
