@@ -7,13 +7,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { basePath } from "../../playwright.config";
 import { betaOnlyDocsPage } from "../../scripts/fixtures/versioned-site";
 import { createDiagramInApp, expectPathname } from "./app-deep-links";
-import { answeredInBothApps, betaBasePath, siteVersions } from "./versioned-site-pages";
-
-test.use({
-  storageState: async ({ baseURL }, use) => {
-    await use(answeredInBothApps(baseURL ?? ""));
-  },
-});
+import { betaBasePath, siteVersions } from "./versioned-site-pages";
 
 const versionSwitch = (page: Page) => page.getByRole("navigation", { name: "Version of the docs" });
 

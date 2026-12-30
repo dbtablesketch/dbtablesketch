@@ -26,6 +26,9 @@ export const metadata: Metadata = {
   title: { default: siteTitle, template: "%s | DBTableSketch" },
   description: siteDescription,
   twitter: { card: "summary_large_image" },
+  // Who searches finds the stable site's pages (WS-04.4). GitHub Pages sends no header of ours, and
+  // crawlers read a robots.txt only at the root of a domain.
+  ...(siteChannel() === "beta" ? { robots: { index: false } } : {}),
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

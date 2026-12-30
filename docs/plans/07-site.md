@@ -248,6 +248,10 @@ As in SendMock:
 - The site's root `404.html` is the only one Pages serves, so it redirects
   any path under a version's `/app/` to that app with the rest of the path
   in `?route=` (deep links into the app, `11-ui-architecture.md`)
+- Search engines find the stable site alone: every page under `/next/` and its app
+  has a `noindex` element (`website/app/layout.tsx`, `apps/web/src/lib/page-robots.ts`),
+  `/next/` has no sitemap and no `robots.txt`, and `/sitemap.xml` and `/llms.txt`
+  name the root's pages. Nothing at the root leads to `/next/` but the docs' switch
 - The switch at the top of the docs' sidebar (Stable, Beta) keeps the page and the
   heading in its address, or goes to the first docs page when the other version
   lacks the page. Without a stable tag there is none
@@ -259,6 +263,11 @@ As in SendMock:
   under the Pages base path before upload. A second site from a fixture
   repository with a stable tag (`website/scripts/build-versioned-fixture-site.ts`)
   shows both versions before a real stable release exists
+- The website's tests that compare the site with `develop` (docs, patch contract,
+  app) run on the part built from it, the whole site before the first stable tag
+  and `/next/` after it (`website/tests/e2e/checkout-site.ts`), so a change on
+  `develop` never fails for what the older tag has. `both-versions.spec.ts` tests
+  both versions, on the deployed site too, once it has two
 
 ## Deploys
 
@@ -267,6 +276,9 @@ As in SendMock:
   has uploaded a release's assets (so `/download/` shows them, WS-07.6),
   or by hand
 - Pull requests build and test the site without deploying
+- A stable release needs no step by hand: `release.yml` starts `website.yml` on
+  `develop`, which finds the new tag, and the job `website live` then tests both
+  versions
 - One-time setup: Settings > Pages > Source: GitHub Actions; allow
   `develop`, `main` and `v*` tags in the `github-pages` environment
 

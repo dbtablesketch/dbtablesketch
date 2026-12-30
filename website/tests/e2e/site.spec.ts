@@ -2,13 +2,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import { newestReleaseCount, olderPageSize } from "../../lib/changelog/changelog-pages";
 import { loadChangelog, type ShownChangelogRelease } from "../../lib/changelog/load-changelog";
 import { docsPageOrder, sidebarLinkOrder } from "../../lib/docs/docs-page-order";
-import { basePath } from "../../playwright.config";
 import { createDiagramInApp, expectAppAtDeepLinkDiagram, expectPathname } from "./app-deep-links";
+import { test } from "./checkout-site";
 import { crawlSite, expectEveryDocsPageVisited, siteStartPaths } from "./site-crawl";
 
 const repositoryFolder = join(import.meta.dirname, "..", "..", "..");
@@ -29,51 +29,55 @@ function secondLevelHeadings(docsUrlPath: string): string[] {
 
 test.describe("Pages site", () => {
   test("WS-01.1 the landing page, the docs and the app load under the base path", async ({
+    checkoutPath,
     page,
   }) => {
-    await page.goto(`${basePath}/`);
+    await page.goto(`${checkoutPath}/`);
     await expect(
       page.getByRole("heading", { level: 1, name: "Design your database on a canvas or in code" }),
     ).toBeVisible();
 
-    await page.goto(`${basePath}/docs/`);
+    await page.goto(`${checkoutPath}/docs/`);
     await expect(page.getByRole("heading", { level: 1, name: "Introduction" })).toBeVisible();
 
-    await page.goto(`${basePath}/docs/getting-started/`);
+    await page.goto(`${checkoutPath}/docs/getting-started/`);
     await expect(page.getByRole("heading", { level: 1, name: "Getting started" })).toBeVisible();
 
-    await page.goto(`${basePath}/`);
+    await page.goto(`${checkoutPath}/`);
     // The hero's button opens the app in the same tab; the header's link opens a new one.
     await page.locator("section").first().getByRole("link", { name: "Open the app" }).click();
-    await expectPathname(page, `${basePath}/app/`);
+    await expectPathname(page, `${checkoutPath}/app/`);
     await expect(page.getByRole("heading", { level: 1, name: "Your diagrams" })).toBeVisible();
   });
 
-  test("WS-01.3 reloading a deep app link opens the app at that route", async ({ page }) => {
-    const diagramId = await createDiagramInApp(page);
-    const response = await page.goto(`${basePath}/app/d/${diagramId}`);
+  test("WS-01.3 reloading a deep app link opens the app at that route", async ({
+    checkoutPath,
+    page,
+  }) => {
+    const diagramId = await createDiagramInApp(page, checkoutPath);
+    const response = await page.goto(`${checkoutPath}/app/d/${diagramId}`);
     // GitHub Pages answers with the website's 404.html, which sends the path to the app.
     expect(response?.status()).toBe(404);
     await expectAppAtDeepLinkDiagram(page);
-    expect(new URL(page.url()).pathname).toBe(`${basePath}/app/d/${diagramId}`);
+    expect(new URL(page.url()).pathname).toBe(`${checkoutPath}/app/d/${diagramId}`);
 
     await page.reload();
     await expectAppAtDeepLinkDiagram(page);
-    expect(new URL(page.url()).pathname).toBe(`${basePath}/app/d/${diagramId}`);
+    expect(new URL(page.url()).pathname).toBe(`${checkoutPath}/app/d/${diagramId}`);
   });
 
-  test("WS-01.3 a deep app link keeps its query and its # part", async ({ page }) => {
-    const diagramId = await createDiagramInApp(page);
-    await page.goto(`${basePath}/app/d/${diagramId}?view=code#table-users`);
+  test("WS-01.3 a deep app link keeps its query and its # part", async ({ checkoutPath, page }) => {
+    const diagramId = await createDiagramInApp(page, checkoutPath);
+    await page.goto(`${checkoutPath}/app/d/${diagramId}?view=code#table-users`);
     await expectAppAtDeepLinkDiagram(page);
     const url = new URL(page.url());
-    expect(url.pathname).toBe(`${basePath}/app/d/${diagramId}`);
+    expect(url.pathname).toBe(`${checkoutPath}/app/d/${diagramId}`);
     expect(url.search).toBe("?view=code");
     expect(url.hash).toBe("#table-users");
   });
 
-  test("WS-03.3 the docs search finds a docs page by its text", async ({ page }) => {
-    await page.goto(`${basePath}/docs/`);
+  test("WS-03.3 the docs search finds a docs page by its text", async ({ checkoutPath, page }) => {
+    await page.goto(`${checkoutPath}/docs/`);
     await page
       .getByRole("button", { name: /search/i })
       .first()
@@ -84,25 +88,26 @@ test.describe("Pages site", () => {
       .or(page.getByPlaceholder(/search/i).last());
     await searchBox.fill("sun and moon");
     await page.getByRole("dialog").getByText("Getting started").first().click();
-    await expectPathname(page, `${basePath}/docs/getting-started/`);
+    await expectPathname(page, `${checkoutPath}/docs/getting-started/`);
   });
 
   test("WS-03.2 the sidebar, table of contents and previous / next links follow meta.json", async ({
+    checkoutPath,
     page,
   }) => {
     const pageOrder = docsPageOrder(wikiFolder);
-    const sidebarOrder = sidebarLinkOrder(wikiFolder).map((path) => `${basePath}${path}`);
+    const sidebarOrder = sidebarLinkOrder(wikiFolder).map((path) => `${checkoutPath}${path}`);
     expect(pageOrder.length).toBeGreaterThan(1);
 
     for (const docsPath of pageOrder) {
-      await page.goto(`${basePath}${docsPath}`);
+      await page.goto(`${checkoutPath}${docsPath}`);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
       // The sidebar lists the meta.json entries in order, after the app link from the header.
       const sidebarLinks = await page
-        .locator(`#nd-sidebar a[data-active][href^="${basePath}/"]`)
+        .locator(`#nd-sidebar a[data-active][href^="${checkoutPath}/"]`)
         .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
-      expect(sidebarLinks.filter((href) => href !== `${basePath}/app/`)).toEqual(sidebarOrder);
+      expect(sidebarLinks.filter((href) => href !== `${checkoutPath}/app/`)).toEqual(sidebarOrder);
 
       // The table of contents lists the page's second-level headings.
       const tableOfContents = page.locator("#nd-toc");
@@ -113,7 +118,7 @@ test.describe("Pages site", () => {
       }
 
       // The previous / next links at the end of the page are its neighbours in the sidebar.
-      const position = sidebarOrder.indexOf(`${basePath}${docsPath}`);
+      const position = sidebarOrder.indexOf(`${checkoutPath}${docsPath}`);
       const neighbours = [sidebarOrder[position - 1], sidebarOrder[position + 1]].filter(
         (path) => path !== undefined,
       );
@@ -125,9 +130,10 @@ test.describe("Pages site", () => {
   });
 
   test("WS-06.1 /changelog/ shows each GitHub release with its date, newest first", async ({
+    checkoutPath,
     page,
   }) => {
-    await page.goto(`${basePath}/changelog/`);
+    await page.goto(`${checkoutPath}/changelog/`);
     const releaseSections = page.getByTestId("changelog-release");
     await expect(releaseSections.first()).toBeVisible();
     const releases = builtReleases();
@@ -173,9 +179,10 @@ test.describe("Pages site", () => {
   });
 
   test("WS-06.1 the changelog is searched, narrowed to one kind and opened entry by entry", async ({
+    checkoutPath,
     page,
   }) => {
-    await page.goto(`${basePath}/changelog/`);
+    await page.goto(`${checkoutPath}/changelog/`);
     const entries = page.getByTestId("changelog-release").getByRole("listitem");
     const longEntry = entries.filter({ has: page.getByRole("button") }).first();
     const closedHeight = (await longEntry.boundingBox())!.height;
@@ -207,10 +214,13 @@ test.describe("Pages site", () => {
     await expect(entries.first()).toBeVisible();
   });
 
-  test("WS-06.1 the changelog shows every entry whole without JavaScript", async ({ browser }) => {
+  test("WS-06.1 the changelog shows every entry whole without JavaScript", async ({
+    checkoutPath,
+    browser,
+  }) => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
-    await page.goto(`${basePath}/changelog/`);
+    await page.goto(`${checkoutPath}/changelog/`);
     const allEntries = page.getByTestId("changelog-release").locator("li");
     await expect(allEntries.first()).toBeVisible();
     // Nothing waits behind a button that would not work.
@@ -222,20 +232,21 @@ test.describe("Pages site", () => {
   });
 
   test("WS-05.1 llms.txt links every docs page with its description, llms-full.txt holds their text", async ({
+    checkoutPath,
     request,
   }) => {
-    const llmsResponse = await request.get(`${basePath}/llms.txt`);
+    const llmsResponse = await request.get(`${checkoutPath}/llms.txt`);
     expect(llmsResponse.status()).toBe(200);
     const llmsText = await llmsResponse.text();
     expect(llmsText).toMatch(/^# DBTableSketch\n\n> /);
 
-    const fullResponse = await request.get(`${basePath}/llms-full.txt`);
+    const fullResponse = await request.get(`${checkoutPath}/llms-full.txt`);
     expect(fullResponse.status()).toBe(200);
     const fullText = await fullResponse.text();
 
     const linkedUrls = [...llmsText.matchAll(/\]\((\/[^)]+)\)/g)].map((match) => match[1] ?? "");
     for (const docsPath of docsPageOrder(wikiFolder)) {
-      const docsUrl = `${basePath}${docsPath}`;
+      const docsUrl = `${checkoutPath}${docsPath}`;
       // Listed as "- [Title](url): description", with a description.
       expect(llmsText).toMatch(new RegExp(`- \\[[^\\]]+\\]\\(${docsUrl}\\): \\S`));
       expect(fullText).toContain(`Source: ${docsUrl}\n`);
@@ -246,9 +257,12 @@ test.describe("Pages site", () => {
     }
   });
 
-  test("the theme switch sets the theme it shows and keeps it after a reload", async ({ page }) => {
+  test("the theme switch sets the theme it shows and keeps it after a reload", async ({
+    checkoutPath,
+    page,
+  }) => {
     await page.emulateMedia({ colorScheme: "light" });
-    await page.goto(`${basePath}/`);
+    await page.goto(`${checkoutPath}/`);
     const html = page.locator("html");
     const themeSwitch = () =>
       page.getByRole("group", { name: "Theme" }).filter({ visible: true }).first();
@@ -276,52 +290,58 @@ test.describe("Pages site", () => {
     await expect(html).not.toHaveClass(/dark/);
 
     // The docs pages use the same switch.
-    await page.goto(`${basePath}/docs/`);
+    await page.goto(`${checkoutPath}/docs/`);
     await themeSwitch().getByRole("button", { name: "Dark" }).click();
     await expect(html).toHaveClass(/dark/);
   });
 
-  test("other missing paths show the website's not found page", async ({ page }) => {
-    const response = await page.goto(`${basePath}/no-such-page/`);
+  test("other missing paths show the website's not found page", async ({ checkoutPath, page }) => {
+    const response = await page.goto(`${checkoutPath}/no-such-page/`);
     expect(response?.status()).toBe(404);
     await expect(page.getByTestId("not-found-title")).toHaveText("Page not found");
-    expect(new URL(page.url()).pathname).toBe(`${basePath}/no-such-page/`);
+    expect(new URL(page.url()).pathname).toBe(`${checkoutPath}/no-such-page/`);
   });
 
   test("WS-10.1 every page loads under the base path and every internal link resolves", async ({
+    checkoutPath,
     page,
     request,
   }) => {
-    const visited = await crawlSite(page, request, { startPaths: siteStartPaths(), hasApp: true });
+    const visited = await crawlSite(page, request, {
+      startPaths: siteStartPaths(checkoutPath),
+      hasApp: true,
+      siteBasePath: checkoutPath,
+    });
     expect([...visited]).toEqual(
       expect.arrayContaining([
-        `${basePath}/`,
-        `${basePath}/docs/`,
-        `${basePath}/docs/getting-started/`,
-        `${basePath}/changelog/`,
-        `${basePath}/app/`,
-        `${basePath}/llms.txt`,
-        `${basePath}/llms-full.txt`,
-        `${basePath}/agents.md`,
-        `${basePath}/schema-patch-contract.json`,
+        `${checkoutPath}/`,
+        `${checkoutPath}/docs/`,
+        `${checkoutPath}/docs/getting-started/`,
+        `${checkoutPath}/changelog/`,
+        `${checkoutPath}/app/`,
+        `${checkoutPath}/llms.txt`,
+        `${checkoutPath}/llms-full.txt`,
+        `${checkoutPath}/agents.md`,
+        `${checkoutPath}/schema-patch-contract.json`,
       ]),
     );
-    expectEveryDocsPageVisited(visited);
+    expectEveryDocsPageVisited(visited, checkoutPath);
     // WS-07.8: once a release is shown, the landing page's Self-host link brings /download/ in.
-    await page.goto(`${basePath}/`);
+    await page.goto(`${checkoutPath}/`);
     const selfHostLinks = page.locator("section#hero").getByRole("link", { name: "Self-host" });
     if ((await selfHostLinks.count()) > 0) {
-      expect(visited.has(`${basePath}/download/`), "/download/ was not visited").toBe(true);
+      expect(visited.has(`${checkoutPath}/download/`), "/download/ was not visited").toBe(true);
     }
   });
 
   for (const pagePath of ["/", "/docs/", "/changelog/"]) {
     test(`WS-10.2 axe finds no accessibility violations on ${pagePath} in light and dark`, async ({
+      checkoutPath,
       page,
     }) => {
       for (const colorScheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme });
-        await page.goto(`${basePath}${pagePath}`);
+        await page.goto(`${checkoutPath}${pagePath}`);
         await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
         // WCAG 2.1 A and AA rules, as in SendMock: Fumadocs' table of contents sits outside a
         // landmark, which only axe's best-practice "region" rule reports.

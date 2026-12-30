@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 The app of a tag (2026-12-30)
 - [x] Part 3 Two sites in one folder (2026-12-30)
 - [x] Part 4 From one to the other, and from the app (2026-12-30)
-- [ ] Part 5 Deep links, robots, the live check, and ready
+- [x] Part 5 Deep links, robots, the live check, and ready (2026-12-30)
 
 ## Decisions
 
@@ -86,60 +86,59 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D7 (2026-12-30, part 3): what only the fixture's `develop` has in the app is a template on the start page, not a type of a column. Reason: the types come from the core, so another one needs a second build of the WebAssembly modules for each run, and the template goes the same way from the commit to the built app. WS-04.2 says "table type": the adviser rewords it at the fold or asks for the type.
 - D8 (2026-12-30, part 3): while no beta is newer than the stable release, `/next/download/` shows the stable one, with the page's own words that no beta is newer. Reason: the last beta before a stable release is older than it, and nobody should install it.
 - D9 (2026-12-30, part 4): the switch leads to `/docs/` of the other version when that one lacks the page, while the banner leads to the stable site's landing page. Reason: a reader who uses the switch wants docs. A build that is neither stable nor beta (`dev`, built by oneself) has the docs its version's beta would have.
+- D10 (2026-12-30, part 5): the website's tests that compare the site with this checkout (docs, contract, app, `/agents.md`) run on the part built from it: the whole site today, `/next/` once there is a stable release. The root is then tested by what holds for any tag. Reason: `develop` goes on after a release, and its tests would otherwise fail for what the older tag has, which nobody can fix but with a release.
+- D11 (2026-12-30, part 5): `/next/` has no `robots.txt` either, since it only names the sitemap, and its app has `noindex` too. Reason: a crawler reads that file at the root of a domain alone, and the app is one of the pages of `/next/`.
+- D12 (2026-12-30, part 5): no line in `CHANGELOG.md`. Reason: nobody notices anything before the first stable tag. Help of the published app leads to the same address as before.
 
 ## Handoff
 
-- Done: parts 1 to 4. Part 4:
-  - `siteAddressFor` (`apps/web/src/lib/site-address.ts`) is the one function of
-    version, channel, mode, base path and origin. `app-info.ts` has `siteAddress` (with
-    a slash at the end) and `docsUrl` from it, for Help, About, the command and the
-    preview. A static app under `<site>/app` has the site it is on; a server, and a
-    static app anywhere else, the published one: its root for a stable release and every
-    version up to 1.0.0, `/next/` for the betas after it.
-  - `DocsVersionSwitch` (`website/components/docs-version-switch.tsx`) is at the top of
-    the docs' sidebar and of the phone's menu, only where `siteChannel()` is set. It
-    keeps the page and the `#` part of the address (`website/lib/docs-version.ts`).
-  - Each search already read the index under its build's own base path: only tests came.
-  - Tests: `versioned-docs.spec.ts` (project `versioned-site`), `docs-one-version.spec.ts`
-    (no switch without a stable tag; on the fixture build `without-release`, since the
-    site itself has two versions from the first stable tag on), `site-address.test.ts`,
-    `docs-version.test.ts`. What both versioned specs share is in
-    `versioned-site-pages.ts`. `help-about.spec.ts` now expects the docs of the app's own
-    origin.
-- Looked at in the dev server: the switch in light and dark at 1280 px and in the menu
-  at 390 px, and that its click keeps `#zoom`.
-- Local checks: format, lint and the type checks pass, but for the five errors about
-  `core/wasm-modules/`, which is not built in this worktree.
-- CI of `4560f5c9` (part 3): `website build` passed with every test of
-  `versioned-site.spec.ts`, and nothing had failed, but the e2e shards, the server e2e and
-  some Rust jobs had not ended when this part was pushed, which cancels them.
-- Time of `website build`: 9 min 1 s in part 3's run (7 to 8 minutes before), 4 min 55 s of
-  it the step that builds and tests the site (3 min 40 s before). Within the 4 minutes more
-  that are allowed; part 5 reads it once more with this part's tests.
-- Not run yet: every test of this part. CI on the commit is still open.
-- #1422 was not merged when this part was pushed: part 5 merges `origin/develop` once it is.
-- Not ours (adviser, 2026-12-30): when `server e2e (5/5)` fails on AI-03.4 "a text of
-  128,000 tokens is drawn while it comes" (`assistant-long-answers.spec.ts`), the test's
-  own waiting starves the page and #1422 mends it. Do not change that test and do not wait
-  for it. Every other failure is this task's to look at.
-- For part 5:
-  - No part has added a line to `CHANGELOG.md`: decide on one for the whole task (the
-    stable release at the root, the beta at `/next/`, the switch, Help).
-  - `serve-pages-site.ts` already answers a missing page under `/next/` with the root's
-    `404.html`. The example link in `/agents.md` names a file at `develop` in both versions.
-  - A test of a site with one version belongs to a fixture build, not to `site.spec.ts`,
-    which also runs on the live site after 1.0.0.
-- For `docs-in-the-palette` and `files-with-the-diagram`: take `siteAddress`. For EX-14.3 it
-  gives a server the site whose `app/` is meant.
-- Still true from parts 1 to 3: no real tag has been built, so what one costs without
-  the cache is not measured; a tag's app is built with the runner's Bun, not the one the
-  tag names; a new stored name goes through `storageName` and into the list of
-  `storage-names.test.ts`; "Edit on GitHub" in the stable docs leads to the page at
-  `develop`, where a page that was removed since is missing.
-- For the adviser: D7 is accepted, so WS-04.2 is reworded at the fold.
-- Checked by the adviser on the commit, Status, Handoff and code of part 4 (`54f31567`), 2026-12-30: nothing to change; its CI was still open.
-- Left: part 5.
-- Decisions: D9.
-- Files: the ones above, `website/app/docs/layout.tsx`, `website/lib/stable-page.ts`,
-  `website/playwright.config.ts`, `docs/plans/07-site.md`.
+- Done: every part. Part 5:
+  - Each page of `/next/` has `noindex`: the website's from `website/app/layout.tsx`, the app's
+    from `apps/web/src/lib/page-robots.ts`, which `vite.config.ts` calls for the base path
+    `/next/app` alone. `website/scripts/remove-beta-sitemap.ts` takes the sitemap and
+    `robots.txt` out of the beta's build.
+  - `website/tests/e2e/both-versions.spec.ts` runs on the fixture site (project
+    `versioned-site`) and on the site itself, the deployed one too. There it is skipped until
+    the docs at the root have the switch, so the job `website live` needs no change.
+  - `checkout-site.ts` has the fixture `checkoutPath` (D10), which `site.spec.ts`,
+    `pages-app-deploy.spec.ts`, `agents-file.spec.ts` and `schema-patch-contract.spec.ts` take.
+    `crawlSite` walks one version, and a link to the other has to answer.
+  - The first-visit question is answered for both apps in `playwright.config.ts`
+    (`first-visit-in-both-apps.ts`).
+- Criterion by criterion:
+  - WS-04.1: `versioned-site.spec.ts` (banner, `/next/download/`, reference pages, links to
+    files), `site-versions.test.ts` and `build-pages-site.test.ts` (no tag, betas only, one
+    stable, a stable with a newer beta).
+  - WS-04.2: `versioned-site.spec.ts` (a template and a docs page that only `develop` has,
+    About, the diagrams of each app), `build-tagged-app.test.ts`, `storage-names.test.ts`.
+  - WS-04.3: `versioned-docs.spec.ts`, `docs-one-version.spec.ts`, `docs-version.test.ts`, and
+    `site-address.test.ts` for a server.
+  - WS-04.4: `both-versions.spec.ts` (sitemap, `/llms.txt`, `noindex`, the crawl of both, a
+    reload in both apps), `versioned-site.spec.ts` (a diagram's link in both apps, the
+    beta's page in no list of the root), `page-robots.test.ts`, `remove-beta-sitemap.test.ts`,
+    `website-workflow.test.ts` (the live job).
+- Local checks: format and lint pass, and the type checks but for the five errors about
+  `core/wasm-modules/`, which is not built in this worktree. The beta's website was built once
+  here: `noindex` on each page looked at, no sitemap, the switch in the docs' HTML.
+- CI: `website build` of part 4's commit `54f31567` passed with that part's tests. Nothing had
+  failed there when this part was pushed, but the e2e shards, the server e2e and some Rust jobs
+  had not ended. The tests of this part have not run yet; the end report says how they ended.
+- Not proven before the first stable tag: the build of a real tag in CI (its time without the
+  cache too) and the job `website live` on two versions. Look at the first run after it.
+- For the adviser:
+  - D7 is accepted, so WS-04.2 is reworded at the fold.
+  - Not this task's: `website/lib/structured-data.ts` still names the AGPL-3.0 as the app's
+    license, where D38 made it Apache-2.0.
+  - `/agents.md` at the root is written by today's website, so a database that only `develop`
+    knows would be named there before the stable app has it. The same holds for the landing
+    page's lists (D2).
+- Still true: a new stored name goes through `storageName` and into the list of
+  `storage-names.test.ts`; `docs-in-the-palette` and `files-with-the-diagram` take
+  `siteAddress`; "Edit on GitHub" in the stable docs leads to the page at `develop`.
+- When `server e2e (5/5)` fails on AI-03.4 "a text of 128,000 tokens is drawn while it comes",
+  #1422 mends it.
+- Files: the ones above, `website/playwright.config.ts`, `website/tests/e2e/site-crawl.ts`,
+  `scripts/ci/website-workflow.test.ts`, `docs/plans/07-site.md`, `docs/plans/08-releases.md`.
+- Left: nothing. The merge waits for 0.5.0.
+- Decisions: D10, D11, D12.
 - Open questions: none.

@@ -4,7 +4,7 @@
 // site instead (the deploy job sets it after each deploy). Playwright runs on Node (.nvmrc).
 import { defineConfig, devices } from "@playwright/test";
 
-import { answeredStorageState } from "../apps/web/tests/e2e/first-visit-answered";
+import { answeredInBothApps } from "./tests/e2e/first-visit-in-both-apps";
 
 // Parallel worktrees each pass their own E2E_PORT, so no run tests another worktree's build.
 const port = Number(process.env.E2E_PORT ?? 4174);
@@ -29,6 +29,8 @@ const oneReferenceSpecs = /reference-one-file\.spec\.ts$/;
 // The whole site with a stable release at the root and the beta at /next/ (WS-04), apps included
 // (scripts/build-versioned-fixture-site.ts).
 const versionedSiteSpecs = /versioned-(docs|site)\.spec\.ts$/;
+// Runs on that build, and on the site itself from the first stable release on (WS-04.4).
+const bothVersionsSpecs = /both-versions\.spec\.ts$/;
 const fixtureSpecs = [releaseSpecs, referenceSpecs, oneReferenceSpecs, versionedSiteSpecs];
 const fixtureSites = [
   {
@@ -56,7 +58,7 @@ const fixtureSites = [
     name: "versioned-site",
     folder: "out-versioned-site",
     port: port + 5,
-    specs: versionedSiteSpecs,
+    specs: [versionedSiteSpecs, bothVersionsSpecs],
     // Built by its own server's command, whose time limit it then has to itself.
     buildCommand: "bun scripts/build-versioned-fixture-site.ts",
   },
@@ -77,7 +79,7 @@ export default defineConfig({
     baseURL: siteUrl.origin,
     trace: "retain-on-failure",
     // The app's first-visit question (PG-11.4) is answered, so it never covers the app's pages.
-    storageState: answeredStorageState(siteUrl.origin),
+    storageState: answeredInBothApps(siteUrl.origin),
   },
   projects: [
     {
@@ -97,7 +99,11 @@ export default defineConfig({
           name: fixtureSite.name,
           testMatch: fixtureSite.specs,
           grepInvert: "skippedTag" in fixtureSite ? fixtureSite.skippedTag : undefined,
-          use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${fixtureSite.port}` },
+          use: {
+            ...devices["Desktop Chrome"],
+            baseURL: `http://127.0.0.1:${fixtureSite.port}`,
+            storageState: answeredInBothApps(`http://127.0.0.1:${fixtureSite.port}`),
+          },
         }))),
   ],
   webServer: liveSiteUrl

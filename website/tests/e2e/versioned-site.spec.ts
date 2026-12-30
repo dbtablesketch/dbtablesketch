@@ -11,18 +11,17 @@ import {
   betaVersion,
   stableVersion,
 } from "../../scripts/fixtures/versioned-site";
-import { createDiagramInApp, deepLinkDiagramName, expectPathname } from "./app-deep-links";
-import { answeredInBothApps, betaBasePath, siteVersions } from "./versioned-site-pages";
+import {
+  createDiagramInApp,
+  deepLinkDiagramName,
+  expectAppAtDeepLinkDiagram,
+  expectPathname,
+} from "./app-deep-links";
+import { betaBasePath, siteVersions } from "./versioned-site-pages";
 
 const banner = (page: Page) => page.getByRole("region", { name: "About this version" });
 const stableLink = (page: Page) =>
   banner(page).getByRole("link", { name: "Go to the stable version" });
-
-test.use({
-  storageState: async ({ baseURL }, use) => {
-    await use(answeredInBothApps(baseURL ?? ""));
-  },
-});
 
 test("WS-04.1 no page of the stable site has the Beta banner", async ({ page }) => {
   for (const path of [
@@ -87,7 +86,7 @@ test("WS-04.1 the reference pages are at the root alone, and nothing in the beta
     expect((await request.get(`${basePath}${path}`)).status()).toBe(200);
     expect((await request.get(`${betaBasePath}${path}`)).status()).toBe(404);
   }
-  for (const path of ["/", "/docs/", "/download/", "/sitemap.xml", "/llms.txt", "/agents.md"]) {
+  for (const path of ["/", "/docs/", "/download/", "/llms.txt", "/agents.md"]) {
     const response = await request.get(`${betaBasePath}${path}`);
     expect(response.status(), path).toBe(200);
     expect(await response.text(), path).not.toMatch(/\/next\/(api|mcp)\/["\\)<>]/);
@@ -163,6 +162,38 @@ test("WS-04.2 a diagram made in the beta's app stays out of the stable one", asy
 
   await page.goto(`${basePath}/app/`);
   await expect(page.getByText("No diagrams in this browser yet")).toBeVisible();
+});
+
+for (const { siteBasePath, channel } of siteVersions) {
+  test(`WS-04.4 WS-01.3 a deep link to a diagram of the ${channel} app opens it, also after a reload`, async ({
+    page,
+  }) => {
+    const diagramId = await createDiagramInApp(page, siteBasePath);
+    const deepLink = `${siteBasePath}/app/d/${diagramId}?view=code#table-users`;
+    const expectDiagramAtDeepLink = async () => {
+      await expectAppAtDeepLinkDiagram(page);
+      const { pathname, search, hash } = new URL(page.url());
+      expect(`${pathname}${search}${hash}`).toBe(deepLink);
+    };
+    const response = await page.goto(deepLink);
+    // The root's 404.html answers for both apps and sends the path on.
+    expect(response?.status()).toBe(404);
+    await expectDiagramAtDeepLink();
+    await page.reload();
+    await expectDiagramAtDeepLink();
+  });
+}
+
+test("WS-04.4 a docs page that only the beta has is in no list of the root", async ({
+  request,
+}) => {
+  for (const fileName of ["sitemap.xml", "llms.txt", "llms-full.txt"]) {
+    const listedText = await (await request.get(`${basePath}/${fileName}`)).text();
+    expect(listedText, fileName).toContain("/docs/getting-started/");
+    expect(listedText, fileName).not.toContain(betaOnlyDocsPage.name);
+  }
+  const betaText = await (await request.get(`${betaBasePath}/llms.txt`)).text();
+  expect(betaText).toContain(`(${betaBasePath}/docs/editor/${betaOnlyDocsPage.name}/)`);
 });
 
 for (const path of ["/", "/docs/"]) {
