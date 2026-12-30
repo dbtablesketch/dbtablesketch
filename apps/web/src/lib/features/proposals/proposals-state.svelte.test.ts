@@ -1,0 +1,398 @@
+// The state behind the Proposals panel, on a pretend server that a second person uses too (PR-02.1,
+// PR-04.7).
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
+import type { ProposalRequests } from "#lib/server-api/proposals-client.ts";
+import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
+
+import type { Proposal } from "./proposal.ts";
+import { ProposalsState } from "./proposals-state.svelte.ts";
+import {
+  holdBack,
+  noConnection,
+  PretendServer,
+  raihan,
+  shibbir,
+  startTime,
+  timeAfter,
+} from "./proposals-under-test.ts";
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: startTime });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** Shibbir's panel; every request of theirs is a spy that goes on to the server. */
+function startPanel() {
+  const server = new PretendServer();
+  const requests = server.requestsOf(shibbir);
+  for (const name of Object.keys(requests) as (keyof ProposalRequests)[]) {
+    vi.spyOn(requests, name);
+  }
+  const reach = { canRead: true };
+  const panel = new ProposalsState({
+    requests,
+    userId: shibbir.id,
+    canRead: () => reach.canRead,
+    unexpectedAnswer: "Odd answer.",
+  });
+  return { server, requests, raihansRequests: server.requestsOf(raihan), reach, panel };
+}
+
+/** What is on its way comes in. */
+const settle = () => vi.advanceTimersByTimeAsync(0);
+
+const listedIds = ({ list }: ProposalsState): string[] =>
+  list.kind === "ready" ? list.proposals.map(({ id }) => id) : [];
+
+function openedProposal({ opened }: ProposalsState): Proposal {
+  if (opened?.kind !== "ready") {
+    throw new Error(`the proposal is not there: ${opened?.kind ?? "none is open"}`);
+  }
+  return opened.proposal;
+}
+
+/** A panel with one open proposal, opened. */
+async function startWithOpened() {
+  const started = startPanel();
+  const proposalId = started.server.send();
+  await started.panel.load();
+  started.panel.open(proposalId);
+  await settle();
+  return { ...started, proposalId };
+}
+
+describe("the two lists", () => {
+  test("PR-02.1 each list has its proposals, the newest first", async () => {
+    const { server, panel } = startPanel();
+    const older = server.send();
+    const declined = server.send({ state: "declined", closedAt: timeAfter(0), closedBy: raihan });
+    const newer = server.send();
+    expect(panel.list.kind).toBe("loading");
+    await panel.load();
+    expect(listedIds(panel)).toEqual([newer, older]);
+    expect(panel.openCount.value).toBe(2);
+    panel.showListOf("closed");
+    expect(panel.list.kind).toBe("loading");
+    await settle();
+    expect(listedIds(panel)).toEqual([declined]);
+    expect(panel.openCount.value).toBe(2);
+  });
+
+  test("PR-02.1 50 come at a time, and reading again keeps the list as long as it was", async () => {
+    const { server, requests, panel } = startPanel();
+    const sentIds = Array.from({ length: 120 }, () => server.send()).toReversed();
+    await panel.load();
+    expect(listedIds(panel)).toEqual(sentIds.slice(0, 50));
+    expect(panel.list).toMatchObject({ hasMore: true });
+    await panel.showMore();
+    expect(listedIds(panel)).toEqual(sentIds.slice(0, 100));
+    const newest = server.send();
+    await panel.load();
+    expect(listedIds(panel)).toEqual([newest, ...sentIds.slice(0, 99)]);
+    await panel.showMore();
+    expect(listedIds(panel)).toEqual([newest, ...sentIds]);
+    expect(panel.list).toMatchObject({ hasMore: false });
+    vi.mocked(requests.listProposals).mockClear();
+    await panel.showMore();
+    expect(requests.listProposals).not.toHaveBeenCalled();
+  });
+
+  test("PR-02.1 a next page that does not come is asked for again", async () => {
+    const { server, requests, panel } = startPanel();
+    Array.from({ length: 60 }, () => server.send());
+    await panel.load();
+    vi.mocked(requests.listProposals).mockRejectedValueOnce(noConnection());
+    await panel.showMore();
+    expect(panel.moreProblem).toBe("No connection.");
+    expect(panel.isReadingMore).toBe(false);
+    expect(listedIds(panel)).toHaveLength(50);
+    await panel.showMore();
+    expect(panel.moreProblem).toBeNull();
+    expect(listedIds(panel)).toHaveLength(60);
+  });
+
+  test("PR-02.1 none at all is told apart from none that is open", async () => {
+    const { server, requests, panel } = startPanel();
+    await panel.load();
+    expect(panel.list).toMatchObject({ kind: "ready", proposals: [] });
+    expect(panel.hasNone).toBe(true);
+    server.send({ state: "declined" });
+    await panel.load();
+    expect(panel.hasNone).toBe(false);
+    server.proposals = [];
+    panel.showListOf("closed");
+    await settle();
+    expect(panel.hasNone).toBe(true);
+    // Nobody can tell without the closed list.
+    panel.showListOf("open");
+    const { listProposals } = server.requestsOf(shibbir);
+    vi.mocked(requests.listProposals).mockImplementation((listName, after) =>
+      listName === "closed" ? Promise.reject(noConnection()) : listProposals(listName, after),
+    );
+    await panel.load();
+    expect(panel.list.kind).toBe("ready");
+    expect(panel.hasNone).toBe(false);
+  });
+
+  test("PR-02.1 a list that fails says why, and one that was there stays", async () => {
+    const { server, requests, panel } = startPanel();
+    const proposalId = server.send();
+    vi.mocked(requests.listProposals).mockRejectedValueOnce(noConnection());
+    await panel.load();
+    expect(panel.list).toEqual({ kind: "failed", problem: "No connection." });
+    panel.readAgain();
+    expect(panel.list.kind).toBe("loading");
+    await settle();
+    expect(listedIds(panel)).toEqual([proposalId]);
+    vi.mocked(requests.listProposals).mockRejectedValueOnce(noConnection());
+    await panel.load();
+    expect(listedIds(panel)).toEqual([proposalId]);
+  });
+
+  test("PR-02.1 the answer to a list that was left does not show", async () => {
+    const { server, requests, panel } = startPanel();
+    server.send();
+    const closedId = server.send({ state: "declined" });
+    const { letGo } = holdBack(requests, "listProposals");
+    void panel.load();
+    panel.showListOf("closed");
+    await settle();
+    letGo();
+    await settle();
+    expect(listedIds(panel)).toEqual([closedId]);
+  });
+
+  test("PR-02.1 asked for again and again, the list still shows, and is read once more", async () => {
+    const { server, requests, panel } = startPanel();
+    const first = server.send();
+    const { letGo } = holdBack(requests, "listProposals");
+    void panel.load();
+    await settle();
+    const second = server.send();
+    void panel.load();
+    void panel.load();
+    letGo();
+    await settle();
+    expect(listedIds(panel)).toEqual([second, first]);
+  });
+});
+
+describe("the number of open proposals", () => {
+  test("PR-02.1 one that expires is not counted from that second on", async () => {
+    const { server, panel } = startPanel();
+    server.send({ expiresAt: timeAfter(5_000) });
+    server.send();
+    await panel.load();
+    const stopFollowing = $effect.root(() => panel.openCount.followTime());
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(panel.openCount.value).toBe(2);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(panel.openCount.value).toBe(1);
+    // The server does not count it any more either.
+    panel.showListOf("closed");
+    await settle();
+    expect(panel.openCount.value).toBe(1);
+    stopFollowing();
+  });
+
+  test("PR-02.1 a decision changes it before the list was read again", async () => {
+    const { requests, panel } = await startWithOpened();
+    const { letGo } = holdBack(requests, "listProposals");
+    expect(await panel.decline(null)).toBeNull();
+    expect(panel.openCount.value).toBe(0);
+    letGo();
+    await settle();
+    expect(panel.openCount.value).toBe(0);
+    expect(await panel.reopen()).toBeNull();
+    await settle();
+    expect(panel.openCount.value).toBe(1);
+  });
+});
+
+describe("one proposal", () => {
+  test("PR-02.1 one from the list shows at once, and as the server has it a moment later", async () => {
+    const { server, panel } = startPanel();
+    const proposalId = server.send();
+    await panel.load();
+    await server.requestsOf(raihan).declineProposal(proposalId, "Not now.");
+    panel.open(proposalId);
+    expect(openedProposal(panel).state).toBe("open");
+    await settle();
+    expect(openedProposal(panel)).toMatchObject({ state: "declined", declineReason: "Not now." });
+    panel.goToList();
+    expect(panel.opened).toBeNull();
+  });
+
+  test("PR-02.1 one from a link is read, and a failure can be tried again", async () => {
+    const { server, requests, panel } = startPanel();
+    const proposalId = server.send();
+    vi.mocked(requests.readProposal).mockRejectedValueOnce(noConnection());
+    panel.open(proposalId);
+    expect(panel.opened).toEqual({ kind: "loading", id: proposalId });
+    await settle();
+    expect(panel.opened).toEqual({ kind: "failed", id: proposalId, problem: "No connection." });
+    panel.readAgain();
+    await settle();
+    expect(openedProposal(panel).id).toBe(proposalId);
+  });
+
+  test("PR-02.1 one that is not there is gone", async () => {
+    const { panel } = startPanel();
+    panel.open("unknown");
+    await settle();
+    expect(panel.opened).toEqual({ kind: "gone", id: "unknown" });
+  });
+
+  test("PR-02.1 the answer about one that was left does not show", async () => {
+    const { server, requests, panel } = startPanel();
+    const [first, second] = [server.send(), server.send()];
+    const { letGo } = holdBack(requests, "readProposal");
+    panel.open(first);
+    panel.open(second);
+    await settle();
+    letGo();
+    await settle();
+    expect(openedProposal(panel).id).toBe(second);
+  });
+});
+
+describe("decisions", () => {
+  test("PR-04.7 a decision is sent once, and the head and the list follow it", async () => {
+    const { requests, panel, proposalId } = await startWithOpened();
+    expect(await panel.decline("Not now.")).toBeNull();
+    expect(requests.declineProposal).toHaveBeenCalledExactlyOnceWith(proposalId, "Not now.");
+    expect(openedProposal(panel)).toMatchObject({ state: "declined", closedBy: shibbir });
+    await settle();
+    expect(listedIds(panel)).toEqual([]);
+    expect(await panel.reopen()).toBeNull();
+    expect(openedProposal(panel)).toMatchObject({ state: "open", closedBy: null });
+    await settle();
+    expect(listedIds(panel)).toEqual([proposalId]);
+    expect(await panel.delete()).toBeNull();
+    expect(panel.opened).toBeNull();
+    expect(listedIds(panel)).toEqual([]);
+  });
+
+  test("PR-04.7 somebody who was faster is named, with what they did", async () => {
+    const { panel, proposalId, raihansRequests } = await startWithOpened();
+    await raihansRequests.declineProposal(proposalId, "We need them.");
+    expect(await panel.decline("Not now.")).toBe("Raihan has already declined this proposal.");
+    expect(openedProposal(panel)).toMatchObject({ state: "declined", closedBy: raihan });
+    expect(panel.openCount.value).toBe(0);
+    await settle();
+    // The refusal does not have the reason, so it was read.
+    expect(openedProposal(panel).declineReason).toBe("We need them.");
+    expect(listedIds(panel)).toEqual([]);
+  });
+
+  test("PR-04.7 one that somebody applied, and one that expired, say so", async () => {
+    const applied = await startWithOpened();
+    await applied.raihansRequests.applyProposal(applied.proposalId, { batchId: "", digest: "" });
+    expect(await applied.panel.decline(null)).toBe("Raihan has already applied this proposal.");
+    const expired = await startWithOpened();
+    expired.server.find(expired.proposalId).expiresAt = timeAfter(0);
+    expect(await expired.panel.decline(null)).toBe("This proposal has expired.");
+    expect(openedProposal(expired.panel).state).toBe("expired");
+  });
+
+  test("PR-04.7 one that somebody deleted is gone, and deleting it is done", async () => {
+    for (const decision of ["decline", "reopen"] as const) {
+      const { panel, proposalId, raihansRequests } = await startWithOpened();
+      await raihansRequests.deleteProposal(proposalId);
+      expect(await panel[decision](null)).toBe("This proposal does not exist anymore.");
+      expect(panel.opened).toEqual({ kind: "gone", id: proposalId });
+      expect(listedIds(panel)).toEqual([]);
+    }
+    const { panel, proposalId, raihansRequests } = await startWithOpened();
+    await raihansRequests.deleteProposal(proposalId);
+    expect(await panel.delete()).toBeNull();
+    expect(panel.opened).toBeNull();
+  });
+
+  test("PR-04.7 a decision whose answer was lost is read, not sent again", async () => {
+    const { server, requests, panel, proposalId } = await startWithOpened();
+    const stored = server.requestsOf(shibbir);
+    vi.mocked(requests.declineProposal).mockImplementationOnce(async (...sent) => {
+      await stored.declineProposal(...sent);
+      throw noConnection();
+    });
+    expect(await panel.decline("Not now.")).toBeNull();
+    expect(requests.declineProposal).toHaveBeenCalledOnce();
+    expect(openedProposal(panel)).toMatchObject({ state: "declined", declineReason: "Not now." });
+    vi.mocked(requests.reopenProposal).mockImplementationOnce(async (id) => {
+      await stored.reopenProposal(id);
+      throw noConnection();
+    });
+    expect(await panel.reopen()).toBeNull();
+    expect(openedProposal(panel).state).toBe("open");
+    vi.mocked(requests.deleteProposal).mockImplementationOnce(async (id) => {
+      await stored.deleteProposal(id);
+      throw noConnection();
+    });
+    expect(await panel.delete()).toBeNull();
+    expect(requests.deleteProposal).toHaveBeenCalledExactlyOnceWith(proposalId);
+    expect(panel.opened).toBeNull();
+  });
+
+  test("PR-04.7 a decision that never came to the server says so, and nothing is sent again", async () => {
+    const { server, requests, panel, proposalId } = await startWithOpened();
+    vi.mocked(requests.declineProposal).mockRejectedValueOnce(noConnection());
+    expect(await panel.decline(null)).toBe("No connection.");
+    vi.mocked(requests.declineProposal).mockRejectedValueOnce(noConnection());
+    vi.mocked(requests.readProposal).mockRejectedValueOnce(noConnection());
+    expect(await panel.decline(null)).toBe("No connection.");
+    expect(requests.declineProposal).toHaveBeenCalledTimes(2);
+    expect(server.find(proposalId).state).toBe("open");
+    expect(openedProposal(panel).state).toBe("open");
+  });
+
+  test("PR-04.7 after a lost answer it shows when somebody else was faster", async () => {
+    const { requests, panel, proposalId, raihansRequests } = await startWithOpened();
+    await raihansRequests.declineProposal(proposalId, null);
+    vi.mocked(requests.declineProposal).mockRejectedValueOnce(noConnection());
+    expect(await panel.decline(null)).toBe("Raihan has already declined this proposal.");
+    expect(openedProposal(panel).closedBy).toEqual(raihan);
+  });
+
+  test("PR-04.7 one decision at a time", async () => {
+    const { requests, panel } = await startWithOpened();
+    const { letGo } = holdBack(requests, "declineProposal");
+    const first = panel.decline(null);
+    expect(await panel.delete()).toMatch(/still on its way/);
+    expect(requests.deleteProposal).not.toHaveBeenCalled();
+    letGo();
+    expect(await first).toBeNull();
+  });
+
+  test("PR-04.7 a refusal is told in the server's words and changes nothing", async () => {
+    const { requests, panel } = await startWithOpened();
+    const forbidden = { code: "forbidden", message: "You cannot do this.", status: 403 };
+    vi.mocked(requests.declineProposal).mockRejectedValueOnce(new AuthRequestError(forbidden));
+    vi.mocked(requests.readProposal).mockClear();
+    expect(await panel.decline(null)).toBe("You cannot do this.");
+    expect(requests.readProposal).not.toHaveBeenCalled();
+    expect(openedProposal(panel).state).toBe("open");
+  });
+});
+
+test("PR-02.1 out of reach nothing is asked, and what was on its way does not show", async () => {
+  const { server, requests, reach, panel, proposalId } = await startWithOpened();
+  const { letGo } = holdBack(requests, "listProposals");
+  void panel.load();
+  await settle();
+  server.send();
+  reach.canRead = false;
+  letGo();
+  await settle();
+  expect(listedIds(panel)).toEqual([proposalId]);
+  vi.mocked(requests.readProposal).mockClear();
+  await panel.load();
+  await panel.showMore();
+  expect(await panel.decline(null)).toMatch(/no longer be reached/);
+  expect(requests.readProposal).not.toHaveBeenCalled();
+  expect(requests.declineProposal).not.toHaveBeenCalled();
+});

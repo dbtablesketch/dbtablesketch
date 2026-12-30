@@ -1,0 +1,438 @@
+// The state of the Proposals panel (PR-02.1): the open or the closed proposals and the opened one, read
+// from the server through the requests it is given. What a person decides is sent once: when its answer
+// is lost, the proposal is read again and shows what is true, also when somebody else was faster
+// (PR-04.7).
+import { problemMessageOf } from "#lib/features/teams/request-problem.ts";
+import { proposalMessages } from "#lib/i18n/proposal-messages.ts";
+import {
+  ProposalClosedError,
+  type ProposalClosing,
+  type ProposalListPage,
+  type ProposalRequests,
+} from "#lib/server-api/proposals-client.ts";
+import { AuthRequestError, unexpectedAnswerCode } from "#lib/server-api/server-api-request.ts";
+
+import { OpenProposalCount } from "./open-proposal-count.svelte.ts";
+import type {
+  DecisionProblem,
+  OpenedProposal,
+  Proposal,
+  ProposalListName,
+  ProposalListView,
+  ProposalsPanelState,
+} from "./proposal.ts";
+import { currentTime, proposalStateAt } from "./proposal-expiry.ts";
+
+export type ProposalsPorts = {
+  requests: ProposalRequests;
+  /** Who decides here. */
+  userId: string;
+  /**
+   * Whether the diagram is within the person's reach. Afterwards nothing is asked any more, and what
+   * was being read is dropped.
+   */
+  canRead: () => boolean;
+  /** What is said about an answer that is none of the API's. */
+  unexpectedAnswer: string;
+  /** The number on the tab, when it is there before the panel. */
+  openCount?: OpenProposalCount;
+};
+
+type ReadProposals = { proposals: Proposal[]; nextAfter: string | null };
+
+export class ProposalsState implements ProposalsPanelState {
+  listName = $state<ProposalListName>("open");
+  hasNone = $state(false);
+  isReadingMore = $state(false);
+  moreProblem = $state<string | null>(null);
+  opened = $state.raw<OpenedProposal | null>(null);
+  readonly openCount: OpenProposalCount;
+
+  #read = $state.raw<ReadProposals | null>(null);
+  #listProblem = $state<string | null>(null);
+
+  readonly list: ProposalListView = $derived.by(() => {
+    if (this.#read !== null) {
+      const { proposals, nextAfter } = this.#read;
+      return { kind: "ready", proposals, hasMore: nextAfter !== null };
+    }
+    return this.#listProblem === null
+      ? { kind: "loading" }
+      : { kind: "failed", problem: this.#listProblem };
+  });
+
+  readonly #ports: ProposalsPorts;
+  /** Count what was asked for, since only the answer to the last one counts. */
+  #listNumber = 0;
+  #openedNumber = 0;
+  /** The reading of the list from its start, null while there is none. */
+  #listReading: Promise<void> | null = null;
+  /** Whether the list is to be read once more after what is on its way. */
+  #isListWanted = false;
+  #isDeciding = false;
+
+  constructor(ports: ProposalsPorts) {
+    this.#ports = ports;
+    this.openCount = ports.openCount ?? new OpenProposalCount();
+  }
+
+  /**
+   * Reads what shows again, as far as it was loaded. Asked for while the list is on its way, it is read
+   * once more after that, so that many changes in a row never keep an answer from being shown.
+   */
+  async load(): Promise<void> {
+    await Promise.all([this.#readListAgain(), this.#readOpened()]);
+  }
+
+  showListOf(listName: ProposalListName): void {
+    if (listName !== this.listName) {
+      this.listName = listName;
+      this.#read = null;
+      this.#listProblem = null;
+      void this.#readList();
+    }
+  }
+
+  async showMore(): Promise<void> {
+    if (this.isReadingMore || !this.#ports.canRead()) {
+      return;
+    }
+    this.isReadingMore = true;
+    this.moreProblem = null;
+    // The list may be on its way from its start, and be asked for anew meanwhile.
+    while (this.#listReading !== null) {
+      await this.#listReading;
+    }
+    const listNumber = this.#listNumber;
+    const read = this.#read;
+    try {
+      if (read === null || read.nextAfter === null || !this.#ports.canRead()) {
+        return;
+      }
+      const page = await this.#ports.requests.listProposals(this.listName, read.nextAfter);
+      if (this.#isListCurrent(listNumber)) {
+        // What was decided meanwhile is in `#read`, not in `read`.
+        this.#show([...(this.#read?.proposals ?? []), ...page.proposals], page);
+      }
+    } catch (error) {
+      if (this.#isListCurrent(listNumber)) {
+        this.moreProblem = this.#problemOf(error);
+      }
+    } finally {
+      this.isReadingMore = false;
+      if (this.#isListWanted) {
+        void this.#readList();
+      }
+    }
+  }
+
+  readAgain(): void {
+    if (this.opened === null) {
+      this.#listProblem = null;
+      void this.#readList();
+    } else {
+      this.open(this.opened.id);
+    }
+  }
+
+  open(proposalId: string): void {
+    const listed = this.#read?.proposals.find(({ id }) => id === proposalId);
+    this.opened =
+      listed === undefined
+        ? { kind: "loading", id: proposalId }
+        : { kind: "ready", id: proposalId, proposal: listed };
+    void this.#readOpened();
+  }
+
+  goToList(): void {
+    this.#openedNumber += 1;
+    this.opened = null;
+  }
+
+  decline(reason: string | null): Promise<DecisionProblem> {
+    return this.#decide(async ({ id }) => {
+      this.#take(await this.#ports.requests.declineProposal(id, reason));
+    }, isDeclinedBy(this.#ports.userId));
+  }
+
+  reopen(): Promise<DecisionProblem> {
+    return this.#decide(async ({ id }) => {
+      this.#take(await this.#ports.requests.reopenProposal(id));
+    }, isOpen);
+  }
+
+  delete(): Promise<DecisionProblem> {
+    return this.#decide(
+      async ({ id }) => {
+        try {
+          await this.#ports.requests.deleteProposal(id);
+        } catch (error) {
+          // Somebody else has deleted it, which is what was wanted.
+          if (!isGone(error)) {
+            throw error;
+          }
+        }
+        this.#leave(id);
+      },
+      () => false,
+      (id) => this.#leave(id),
+    );
+  }
+
+  /**
+   * Sends one decision about the opened proposal, and answers why it was not made. `isAsWanted` says of a
+   * proposal that was read after a lost answer whether the decision was made after all; `onGone` is for
+   * one that is not there then.
+   */
+  async #decide(
+    send: (proposal: Proposal) => Promise<void>,
+    isAsWanted: (proposal: Proposal) => boolean,
+    onGone: ((proposalId: string) => void) | null = null,
+  ): Promise<DecisionProblem> {
+    const { opened } = this;
+    if (opened?.kind !== "ready") {
+      return opened?.kind === "gone" ? proposalMessages.gone : proposalMessages.notLoadedYet;
+    }
+    if (!this.#ports.canRead()) {
+      return proposalMessages.outOfReach;
+    }
+    if (this.#isDeciding) {
+      return proposalMessages.stillDeciding;
+    }
+    this.#isDeciding = true;
+    try {
+      await send(opened.proposal);
+      return null;
+    } catch (error) {
+      return await this.#afterFailure(opened.proposal, error, isAsWanted, onGone);
+    } finally {
+      this.#isDeciding = false;
+      // A list that was asked for before the decision does not have it.
+      void this.#readList();
+    }
+  }
+
+  async #afterFailure(
+    proposal: Proposal,
+    error: unknown,
+    isAsWanted: (proposal: Proposal) => boolean,
+    onGone: ((proposalId: string) => void) | null,
+  ): Promise<DecisionProblem> {
+    if (!this.#ports.canRead()) {
+      return proposalMessages.outOfReach;
+    }
+    if (isGone(error)) {
+      this.#takeGone(proposal.id);
+      return proposalMessages.gone;
+    }
+    if (error instanceof ProposalClosedError) {
+      this.#take({ ...proposal, ...error.closing, declineReason: null });
+      // The refusal does not say why somebody declined it.
+      void this.#readOpened();
+      return wordsOfClosing(error.closing);
+    }
+    if (!isAnswerLost(error)) {
+      return this.#problemOf(error);
+    }
+    try {
+      const { proposal: found } = await this.#ports.requests.readProposal(proposal.id);
+      if (!this.#ports.canRead()) {
+        return proposalMessages.outOfReach;
+      }
+      this.#take(found);
+      if (isAsWanted(found)) {
+        return null;
+      }
+      const state = proposalStateAt(found, currentTime());
+      // Only what is new to the person says more than the failure itself.
+      return state === "open" || state === proposal.state
+        ? this.#problemOf(error)
+        : wordsOfClosing({ ...found, state });
+    } catch (readError) {
+      if (isGone(readError) && this.#ports.canRead()) {
+        if (onGone !== null) {
+          onGone(proposal.id);
+          return null;
+        }
+        this.#takeGone(proposal.id);
+        return proposalMessages.gone;
+      }
+      return this.#problemOf(error);
+    }
+  }
+
+  /** Reads the opened proposal, which keeps showing meanwhile. */
+  async #readOpened(): Promise<void> {
+    const { opened } = this;
+    if (opened === null || !this.#ports.canRead()) {
+      return;
+    }
+    const { id } = opened;
+    this.#openedNumber += 1;
+    const openedNumber = this.#openedNumber;
+    const isCurrent = () => openedNumber === this.#openedNumber && this.#ports.canRead();
+    try {
+      const { proposal } = await this.#ports.requests.readProposal(id);
+      if (isCurrent()) {
+        this.#take(proposal);
+      }
+    } catch (error) {
+      if (!isCurrent()) {
+        return;
+      }
+      if (isGone(error)) {
+        this.#takeGone(id);
+      } else if (this.opened?.kind !== "ready") {
+        this.opened = { kind: "failed", id, problem: this.#problemOf(error) };
+      }
+    }
+  }
+
+  async #readListAgain(): Promise<void> {
+    if (this.#listReading === null && !this.isReadingMore) {
+      await this.#readList();
+    } else {
+      this.#isListWanted = true;
+      await this.#listReading;
+    }
+  }
+
+  /** Reads the list from its start; an answer that is on its way does not count any more. */
+  #readList(): Promise<void> {
+    this.#isListWanted = false;
+    if (!this.#ports.canRead()) {
+      return Promise.resolve();
+    }
+    this.#listNumber += 1;
+    const listNumber = this.#listNumber;
+    const reading = this.#readListFromStart(listNumber).finally(async () => {
+      if (listNumber !== this.#listNumber) {
+        return;
+      }
+      this.#listReading = null;
+      if (this.#isListWanted) {
+        await this.#readList();
+      }
+    });
+    this.#listReading = reading;
+    return reading;
+  }
+
+  async #readListFromStart(listNumber: number): Promise<void> {
+    const { requests } = this.#ports;
+    const { listName } = this;
+    const leastCount = this.#read?.proposals.length ?? 0;
+    this.moreProblem = null;
+    try {
+      // Page after page until there are as many as before or no more, then all of them show at once.
+      let page = await requests.listProposals(listName, null);
+      const proposals = [...page.proposals];
+      while (
+        this.#isListCurrent(listNumber) &&
+        page.nextAfter !== null &&
+        proposals.length < leastCount
+      ) {
+        page = await requests.listProposals(listName, page.nextAfter);
+        proposals.push(...page.proposals);
+      }
+      const hasNone =
+        this.#isListCurrent(listNumber) &&
+        proposals.length === 0 &&
+        page.openCount === 0 &&
+        (listName === "closed" || (await this.#hasNoClosed()));
+      if (this.#isListCurrent(listNumber)) {
+        this.hasNone = hasNone;
+        this.#show(proposals, page);
+      }
+    } catch (error) {
+      // What was read before stays: a decision about it is judged by the server.
+      if (this.#isListCurrent(listNumber)) {
+        this.#listProblem = this.#problemOf(error);
+      }
+    }
+  }
+
+  /** Whether the closed list is empty too; no when nobody can tell. */
+  async #hasNoClosed(): Promise<boolean> {
+    try {
+      const { proposals } = await this.#ports.requests.listProposals("closed", null);
+      return proposals.length === 0;
+    } catch {
+      return false;
+    }
+  }
+
+  #isListCurrent(listNumber: number): boolean {
+    return listNumber === this.#listNumber && this.#ports.canRead();
+  }
+
+  #show(proposals: Proposal[], { nextAfter, openCount }: ProposalListPage): void {
+    this.#read = { proposals, nextAfter };
+    this.#listProblem = null;
+    if (this.listName === "open") {
+      this.openCount.takeOpen(openCount, proposals);
+    } else {
+      this.openCount.takeCount(openCount);
+    }
+  }
+
+  /** A proposal as it is now: its row, its head and the number follow. */
+  #take(proposal: Proposal): void {
+    this.openCount.takeChange(proposal);
+    this.#changeRows((rows) => rows.map((row) => (row.id === proposal.id ? proposal : row)));
+    if (this.opened?.id === proposal.id) {
+      // What was asked for before is older than this.
+      this.#openedNumber += 1;
+      this.opened = { kind: "ready", id: proposal.id, proposal };
+    }
+  }
+
+  #takeGone(proposalId: string): void {
+    this.#changeRows((rows) => rows.filter(({ id }) => id !== proposalId));
+    if (this.opened?.id === proposalId) {
+      this.#openedNumber += 1;
+      this.opened = { kind: "gone", id: proposalId };
+    }
+  }
+
+  /** After a deletion: to the list, unless another proposal was opened meanwhile. */
+  #leave(proposalId: string): void {
+    this.#takeGone(proposalId);
+    if (this.opened?.id === proposalId) {
+      this.goToList();
+    }
+  }
+
+  #changeRows(change: (rows: Proposal[]) => Proposal[]): void {
+    if (this.#read !== null) {
+      this.#read = { ...this.#read, proposals: change(this.#read.proposals) };
+    }
+  }
+
+  #problemOf(error: unknown): string {
+    return problemMessageOf(error, this.#ports.unexpectedAnswer);
+  }
+}
+
+const isOpen = (proposal: Proposal): boolean => proposalStateAt(proposal, currentTime()) === "open";
+
+const isDeclinedBy =
+  (userId: string) =>
+  ({ state, closedBy }: Proposal): boolean =>
+    state === "declined" && closedBy?.id === userId;
+
+const isGone = (error: unknown): boolean =>
+  error instanceof AuthRequestError && error.status === 404;
+
+/** Whether the server may have stored a decision although it seems to have failed. */
+const isAnswerLost = (error: unknown): boolean =>
+  error instanceof AuthRequestError &&
+  (error.status === 0 || error.status >= 500 || error.code === unexpectedAnswerCode);
+
+const wordsOfClosing = ({
+  state,
+  closedBy,
+}: Pick<ProposalClosing, "state" | "closedBy">): string =>
+  state === "expired"
+    ? proposalMessages.expiredMeanwhile
+    : proposalMessages.closedMeanwhile[state](closedBy?.name ?? proposalMessages.deletedAccount);

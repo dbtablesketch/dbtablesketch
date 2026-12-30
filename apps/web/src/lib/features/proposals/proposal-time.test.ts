@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
-import { describeTimeLeft, millisecondsUntilNextLook, proposalStateAt } from "./proposal-time.ts";
+import { millisecondsUntilNextLook, proposalStateAt } from "./proposal-expiry.ts";
+import { describeTimeLeft } from "./proposal-time.ts";
 
 const now = new Date("2026-12-30T12:00:00Z");
 const minute = 60 * 1000;

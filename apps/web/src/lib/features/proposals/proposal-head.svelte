@@ -12,7 +12,7 @@
   import { canDecide, canDeleteProposal, type ProposalReader } from "./proposal-rights.ts";
   import ProposalSender from "./proposal-sender.svelte";
   import ProposalStateLine from "./proposal-state-line.svelte";
-  import { proposalStateAt } from "./proposal-time.ts";
+  import { proposalStateAt } from "./proposal-expiry.ts";
 
   type Props = {
     proposal: Proposal;

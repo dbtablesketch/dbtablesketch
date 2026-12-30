@@ -10,7 +10,7 @@
 
   import type { ProposalListName, ProposalsPanelState } from "./proposal.ts";
   import ProposalListRow from "./proposal-list-row.svelte";
-  import { proposalStateAt } from "./proposal-time.ts";
+  import { proposalStateAt } from "./proposal-expiry.ts";
 
   type Props = {
     proposals: ProposalsPanelState;

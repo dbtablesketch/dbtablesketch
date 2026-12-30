@@ -4,7 +4,7 @@ import { attackTexts } from "#lib/features/discussions/message-text/attack-texts
 import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
 import type { Proposal, ProposalParticipant } from "./proposal.ts";
-import { proposalStateAt } from "./proposal-time.ts";
+import { proposalStateAt } from "./proposal-expiry.ts";
 
 const minute = 60 * 1000;
 const hour = 60 * minute;

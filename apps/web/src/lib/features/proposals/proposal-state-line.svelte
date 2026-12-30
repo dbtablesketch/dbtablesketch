@@ -8,7 +8,8 @@
   import { proposalMessages } from "#lib/i18n/proposal-messages.ts";
 
   import type { Proposal } from "./proposal.ts";
-  import { describeTimeLeft, proposalStateAt } from "./proposal-time.ts";
+  import { proposalStateAt } from "./proposal-expiry.ts";
+  import { describeTimeLeft } from "./proposal-time.ts";
 
   let { proposal, now }: { proposal: Proposal; now: Date } = $props();
 

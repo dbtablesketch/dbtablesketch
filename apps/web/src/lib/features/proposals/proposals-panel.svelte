@@ -15,7 +15,7 @@
   import ProposalHead from "./proposal-head.svelte";
   import ProposalList from "./proposal-list.svelte";
   import type { ProposalReader } from "./proposal-rights.ts";
-  import { millisecondsUntilNextLook } from "./proposal-time.ts";
+  import { millisecondsUntilNextLook } from "./proposal-expiry.ts";
 
   type Props = { proposals: ProposalsPanelState; reader: ProposalReader };
 

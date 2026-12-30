@@ -16,6 +16,15 @@ export const proposalMessages = {
   tryAgain: "Try again",
   back: "Back",
   gone: "This proposal does not exist anymore.",
+  /** Why nothing was decided. The name is that of who was faster. */
+  closedMeanwhile: {
+    applied: (name: string) => `${name} has already applied this proposal.`,
+    declined: (name: string) => `${name} has already declined this proposal.`,
+  },
+  expiredMeanwhile: "This proposal has expired.",
+  notLoadedYet: "The proposal is still loading. Try again in a moment.",
+  outOfReach: "The proposals of this diagram can no longer be reached.",
+  stillDeciding: "Your last decision is still on its way. Try again in a moment.",
   states: {
     open: "Open",
     applied: "Applied",
