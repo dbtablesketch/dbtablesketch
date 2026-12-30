@@ -20,6 +20,10 @@ The server keeps what somebody shares in memory while they share it, and tells t
 - A level that is taken away reaches `set_access` in `connection.rs`, and none ends the connection there.
 - Numbers on the wire are JSON, so never NaN; a width below 0 and an unknown color or tool are refused. A text is passed on as text.
 - Several servers on one database do not share presence today (`docs/plans/09-core-interface.md`): drawings are the same, and the doc says so.
+- Work locally: nothing is pushed (README, Local only for now). One `cargo` command at a time, `cargo clean` at the end: another session works beside this one on a laptop of 8 GB.
+- `feat/profile-photo` is merged in since part 3 (`3fe65ecd`), so the live messages have `avatar_id` too; `cargo fmt --check` and the web typecheck passed after it, `cargo check` has not run on it: run `cargo check --tests -p dbtablesketch-server` once, near the end of the part.
+- The Move tool (CV-20.12) moves a finished stroke: D4 has a step for it, move one by x and y.
+- No test of parts 1 to 3 has run.
 
 ## Code
 

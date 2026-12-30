@@ -109,6 +109,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Local checks: prettier, eslint, `cargo fmt --check`, `cargo check --tests` (so the changed Rust tests of parts 2 and 3
   compile) and `cargo clippy` of the server crate pass; `svelte-check` has only the 5 errors "Cannot find module
   './wasm-modules/...'" of the unbuilt core.
+- Checked by the adviser on the commit `207da517` read against RT-08.4 to RT-08.7, nothing found; no test of it has run.
 - Left: parts 4 to 6.
 - How it works: `FollowedPerson.presentAlong` begins and ends presenting through `PresentingAlong`, which the
   editor gives (`presentAlong` in `diagram-editor.svelte`: leaves the field being typed in, clears the
