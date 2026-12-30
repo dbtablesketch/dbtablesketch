@@ -7,7 +7,7 @@
 
   import MessageText from "#lib/features/discussions/message-text/message-text.svelte";
 
-  import { AnswerSectionReader, textToDrawNext } from "./answer-sections.ts";
+  import { AnswerSectionReader, mostNewCharacters, textToDrawNext } from "./answer-sections.ts";
   import { likelyHeight, skippedOutOfView } from "./skipped-out-of-view.ts";
 
   type Props = {
@@ -28,6 +28,11 @@
 
   const reader = new AnswerSectionReader();
   let drawnText = $state(untrack(() => text));
+  /**
+   * The answer as it was looked at last, which is drawn to its end before it is looked at again. It grows
+   * in small pieces, and at each look the browser makes one text of them, a copy of all of it.
+   */
+  let seenText = untrack(() => text);
   const sections = $derived(reader.read(drawnText));
   let firstDrawnSection = $state(untrack(() => Math.max(0, sections.length - sectionsPerFrame)));
   /** More than there are once all are drawn, so that a new one is there with the piece that began it. */
@@ -48,7 +53,8 @@
     }
     const pauseLeft = piecesDrawnAt + drawingPauseMilliseconds - performance.now();
     // What came at once, as after a slow connection, goes on in every frame until all of it is drawn.
-    if (text !== drawnText && textToDrawNext(drawnText, text) === text && pauseLeft > 0) {
+    const isNearlyDrawn = text.length <= drawnText.length + mostNewCharacters;
+    if (text !== drawnText && isNearlyDrawn && pauseLeft > 0) {
       pause = setTimeout(() => {
         pause = null;
         drawInNextFrame();
@@ -67,7 +73,10 @@
         if (text !== drawnText) {
           piecesDrawnAt = performance.now();
         }
-        drawnText = textToDrawNext(drawnText, text);
+        if (seenText === drawnText) {
+          seenText = text;
+        }
+        drawnText = textToDrawNext(drawnText, seenText);
         drawnSectionsEnd = Math.min(drawnSectionsEnd, sections.length) + sectionsPerFrame;
       }
     });
