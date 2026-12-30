@@ -1,16 +1,11 @@
 import { MousePointer2Icon, ServerIcon } from "lucide-react";
 
+import { buttonClassName } from "@/components/control-styles";
 import { repositoryUrl } from "@/lib/community-links";
-import {
-  designDatabases,
-  exportFormats,
-  namesInSentence,
-  sqlImportDatabases,
-} from "@/lib/landing/product-facts";
 import type { ShownRelease } from "@/lib/download/shown-release";
 import { appUrl, downloadPageUrl } from "@/lib/layout.shared";
 
-import { ErDiagramIllustration } from "./er-diagram-illustration";
+import { HeroDiagram } from "./hero-diagram";
 
 /**
  * The landing page's first screen: what DBTableSketch does today, beside a schema on its grid.
@@ -19,54 +14,52 @@ import { ErDiagramIllustration } from "./er-diagram-illustration";
  */
 export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | null }) {
   return (
-    <section id="hero" className="relative overflow-hidden border-b">
+    <section id="hero" className="relative overflow-hidden">
       <div
         aria-hidden="true"
         className="blueprint-grid absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_at_top,black_40%,transparent_80%)]"
       />
-      <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-4 pt-16 pb-16 sm:pt-20 xl:grid-cols-[1fr_auto] xl:pt-24">
+      <div className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-10 sm:gap-12 px-4 pt-10 pb-12 sm:pb-16 sm:pt-20 lg:grid-cols-[minmax(0,1fr)_auto] xl:pt-24">
         <div className="flex flex-col items-start gap-6">
           <a
             href={repositoryUrl}
-            className="inline-flex items-center gap-2 rounded-md border bg-fd-card px-3 py-1 font-mono text-xs text-fd-muted-foreground transition-colors hover:text-fd-foreground"
+            className="inline-flex items-center gap-2 rounded-full border bg-fd-card px-3 py-1 font-mono text-xs text-fd-muted-foreground transition-colors hover:text-fd-foreground"
           >
             <span aria-hidden="true" className="size-1.5 rounded-full bg-key" />
-            -- in early development, follow along on GitHub
+            <span>
+              -- in early development
+              <span className="max-sm:hidden">, follow along on GitHub</span>
+            </span>
           </a>
-          <h1 className="text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl">
+          <h1 className="text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl lg:text-5xl xl:text-6xl">
             Design your database on a{" "}
-            <span className="font-mono font-semibold text-blueprint">canvas</span>
+            <span className="font-mono font-semibold text-blueprint">canvas</span> or in{" "}
+            <span className="font-mono font-semibold text-blueprint">code</span>
           </h1>
           <p className="max-w-xl text-lg text-fd-muted-foreground">
-            An open source database diagram tool. Draw tables and relationships for{" "}
-            {namesInSentence(designDatabases)}, import DBML, a Rails schema.rb or a SQL dump from{" "}
-            {namesInSentence(sqlImportDatabases)}, and export {namesInSentence(exportFormats)}. Your
-            diagrams are saved in this browser or in files on your device, and it all runs in your
-            browser.
+            An open source ER diagram tool for your database. Draw tables on the canvas or write
+            them as DBML, start from a schema you already have, and export SQL, migrations or an
+            image.
           </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href={appUrl}
-              className="inline-flex items-center gap-2 rounded-md bg-blueprint px-5 py-2.5 text-sm font-medium text-fd-background shadow-sm transition-opacity hover:opacity-90"
-            >
+          <div className="flex w-full items-center gap-3 max-sm:flex-wrap max-sm:*:flex-1 max-sm:*:whitespace-nowrap">
+            <a href={appUrl} className={buttonClassName("primary", "large")}>
               <MousePointer2Icon aria-hidden="true" className="size-4" />
               Open the app
             </a>
             {shownRelease !== null && (
-              <a
-                href={downloadPageUrl}
-                className="inline-flex items-center gap-2 rounded-md border bg-fd-card px-5 py-2.5 text-sm font-medium text-fd-foreground shadow-sm transition-colors hover:bg-fd-accent"
-              >
+              <a href={downloadPageUrl} className={buttonClassName("secondary", "large")}>
                 <ServerIcon aria-hidden="true" className="size-4" />
                 Self-host
               </a>
             )}
           </div>
-          <p className="font-mono text-xs text-fd-muted-foreground">
-            runs in your browser · Apache-2.0
+          <p className="flex flex-wrap gap-x-2 gap-y-1 font-mono text-xs text-fd-muted-foreground *:whitespace-nowrap">
+            <span>runs in your browser ·</span>
+            <span>no account needed ·</span>
+            <span>Apache-2.0</span>
           </p>
         </div>
-        <ErDiagramIllustration />
+        <HeroDiagram />
       </div>
     </section>
   );

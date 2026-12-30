@@ -6,6 +6,8 @@ import type { ReleasesFixture } from "../../scripts/fetch-shown-release";
 import {
   type GitHubRelease,
   type GitHubReleaseAsset,
+  olderReleasesFrom,
+  pickNewerBeta,
   pickShownRelease,
   shownReleaseFrom,
 } from "./shown-release";
@@ -108,6 +110,74 @@ describe("pickShownRelease", () => {
   test("WS-07.2 no releases, or none with a release tag, show nothing", () => {
     expect(pickShownRelease([])).toBeNull();
     expect(pickShownRelease([releaseTagged("nightly"), releaseTagged("v1.0")])).toBeNull();
+  });
+});
+
+describe("pickNewerBeta", () => {
+  test("WS-07.3 only a beta after the shown stable is offered beside it, the newest one", () => {
+    const stable = releaseTagged("v0.2.0");
+    const olderBeta = releaseTagged("v0.2.0-beta.4");
+
+    expect(
+      pickNewerBeta(
+        [releaseTagged("v0.3.0-beta.1"), releaseTagged("v0.3.0-beta.2"), stable, olderBeta],
+        stable,
+      )?.tag_name,
+    ).toBe("v0.3.0-beta.2");
+    expect(pickNewerBeta([stable, olderBeta], stable)).toBeNull();
+    expect(
+      pickNewerBeta([releaseTagged("v0.3.0-beta.1", { hasManifest: false }), stable], stable),
+    ).toBeNull();
+  });
+
+  test("WS-07.3 a shown beta has no other beta beside it", () => {
+    const beta = releaseTagged("v0.1.0-beta.2");
+    expect(pickNewerBeta([beta, releaseTagged("v0.1.0-beta.1")], beta)).toBeNull();
+  });
+});
+
+describe("olderReleasesFrom", () => {
+  const imageName = "ghcr.io/shibbirweb/dbtablesketch";
+
+  test("WS-07.2 lists every other release with an image, newest first, under its own version", () => {
+    const stable = releaseTagged("v0.2.0");
+    const newerBeta = releaseTagged("v0.3.0-beta.2");
+    const older = olderReleasesFrom(
+      [
+        releaseTagged("v0.1.0-beta.9"),
+        releaseTagged("v0.1.0-beta.10"),
+        stable,
+        releaseTagged("v0.1.0"),
+        newerBeta,
+        releaseTagged("v0.3.0-beta.1"),
+      ],
+      [stable, newerBeta],
+      imageName,
+    );
+
+    expect(older.map((release) => release.version)).toEqual([
+      "0.3.0-beta.1",
+      "0.1.0",
+      "0.1.0-beta.10",
+      "0.1.0-beta.9",
+    ]);
+    expect(older.map((release) => release.channel)).toEqual(["beta", "stable", "beta", "beta"]);
+    expect(older[1]).toEqual({
+      version: "0.1.0",
+      channel: "stable",
+      releaseDate: "2026-12-20",
+      notesUrl: "https://example.test/releases/tag/v0.1.0",
+      dockerImage: "ghcr.io/shibbirweb/dbtablesketch:0.1.0",
+    });
+  });
+
+  test("WS-07.2 leaves out drafts and releases without an image, and is empty for one release", () => {
+    const shown = releaseTagged("v0.1.0-beta.3");
+    const others = [
+      releaseTagged("v0.1.0-beta.2", { hasManifest: false }),
+      releaseTagged("v0.1.0-beta.1", { isDraft: true }),
+    ];
+    expect(olderReleasesFrom([shown, ...others], [shown], imageName)).toEqual([]);
   });
 });
 

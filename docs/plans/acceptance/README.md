@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 278 / 336 features, 1186 / 1423 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 278 / 336 features, 1204 / 1423 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release with threads pinned on the canvas and a person's own AI key (Phase 4b); later phases get theirs before they start.
 
@@ -387,17 +387,17 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [AL-01](06-ai-api.md#al-01-prompts-for-any-ai-chat) | Prompts for any AI chat | Phase 4 | 6 | Accepted 2026-12-29 |
 | [AL-02](06-ai-api.md#al-02-files-for-agents) | Files for agents | Phase 4 | 4 | In progress |
 | [AL-03](06-ai-api.md#al-03-the-published-patch-format) | The published patch format | Phase 4 | 5 | In progress |
-| [AI-01](06-ai-api.md#ai-01-the-assistants-panel) | The assistant's panel | Phase 4 | 8 | Not started |
+| [AI-01](06-ai-api.md#ai-01-the-assistants-panel) | The assistant's panel | Phase 4 | 8 | In progress |
 | [AI-02](06-ai-api.md#ai-02-quick-actions) | Quick actions | Phase 4 | 3 | Not started |
-| [AI-03](06-ai-api.md#ai-03-generating-a-schema) | Generating a schema | Phase 4 | 6 | Not started |
+| [AI-03](06-ai-api.md#ai-03-generating-a-schema) | Generating a schema | Phase 4 | 6 | In progress |
 | [AI-04](06-ai-api.md#ai-04-reviewing-a-schema) | Reviewing a schema | Phase 4 | 6 | Not started |
-| [AI-05](06-ai-api.md#ai-05-changing-what-is-there) | Changing what is there | Phase 4 | 4 | Not started |
-| [AI-06](06-ai-api.md#ai-06-questions-and-what-the-model-sees) | Questions and what the model sees | Phase 4 | 7 | Not started |
+| [AI-05](06-ai-api.md#ai-05-changing-what-is-there) | Changing what is there | Phase 4 | 4 | In progress |
+| [AI-06](06-ai-api.md#ai-06-questions-and-what-the-model-sees) | Questions and what the model sees | Phase 4 | 7 | In progress |
 | [AI-07](06-ai-api.md#ai-07-seeing-applying-and-undoing-changes) | Seeing, applying and undoing changes | Phase 4 | 6 | Not started |
 | [AI-08](06-ai-api.md#ai-08-where-new-tables-go) | Where new tables go | Phase 4 | 3 | In progress |
-| [AI-09](06-ai-api.md#ai-09-the-chats-history) | The chat's history | Phase 4 | 5 | Not started |
+| [AI-09](06-ai-api.md#ai-09-the-chats-history) | The chat's history | Phase 4 | 5 | In progress |
 | [AI-10](06-ai-api.md#ai-10-take-to-your-ai) | Take to your AI | Phase 4 | 8 | In progress |
-| [AI-11](06-ai-api.md#ai-11-limits-and-failures) | Limits and failures | Phase 4 | 9 | Not started |
+| [AI-11](06-ai-api.md#ai-11-limits-and-failures) | Limits and failures | Phase 4 | 9 | In progress |
 | [AI-13](06-ai-api.md#ai-13-a-key-of-ones-own) | A key of one's own | Phase 4b | 8 | Not started |
 | [CR-01](07-platform.md#cr-01-core-protocol-package) | Core protocol package | Phase 0 | 2 | Accepted 2026-12-24 |
 | [CR-02](07-platform.md#cr-02-temporary-typescript-core) | Temporary TypeScript core | Phase 1 | 4 | Accepted 2026-12-24 |

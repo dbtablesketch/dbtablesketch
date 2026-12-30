@@ -6,6 +6,8 @@ import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { basePath } from "@/lib/base-path";
+import { siteDescription, siteTitle } from "@/lib/page-metadata";
+import { siteOrigin } from "@/lib/site-address";
 import { cn } from "@/lib/utils";
 
 // Fonts are downloaded at build time and served from this site: no requests to Google.
@@ -18,12 +20,10 @@ const headingFont = Space_Grotesk({
 const codeFont = JetBrains_Mono({ subsets: ["latin"], variable: "--font-code", display: "swap" });
 
 export const metadata: Metadata = {
-  title: {
-    default: "DBTableSketch: design your database on a canvas",
-    template: "%s | DBTableSketch",
-  },
-  description:
-    "An open source database diagram tool: draw tables and relationships on a canvas, import a SQL dump, DBML or a Rails schema.rb and export SQL, DBML, JSON or an image, all in your browser.",
+  metadataBase: new URL(siteOrigin),
+  title: { default: siteTitle, template: "%s | DBTableSketch" },
+  description: siteDescription,
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

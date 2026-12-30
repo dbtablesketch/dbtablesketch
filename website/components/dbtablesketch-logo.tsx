@@ -25,7 +25,7 @@ export function DbTableSketchLogo({ className }: { className?: string }) {
           strokeWidth="2"
         />
         <path d="M6.5 12.5h19M13 12.5v12" stroke="currentColor" strokeWidth="2" />
-        <circle cx="9.75" cy="16.5" r="1.6" fill="var(--key)" />
+        <circle cx="9.75" cy="16.5" r="1.6" fill="var(--logo-key)" />
       </svg>
     </span>
   );

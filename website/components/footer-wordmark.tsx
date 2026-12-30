@@ -430,7 +430,7 @@ export function FooterWordmark() {
     <WordmarkSpotlight>
       <div
         aria-hidden="true"
-        className="blueprint-grid pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,black_40%,transparent)]"
+        className="blueprint-grid pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent,black_35%,black_50%,transparent)]"
       />
       {/* After the drawing, the grid and the strokes near the pointer light up. */}
       <div

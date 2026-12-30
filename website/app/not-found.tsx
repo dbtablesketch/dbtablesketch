@@ -2,6 +2,7 @@ import { HomeLayout } from "fumadocs-ui/layouts/home";
 import Link from "next/link";
 
 import { SiteFooter } from "@/components/site-footer";
+import { loadStarCount } from "@/lib/community/star-count";
 import { baseOptions } from "@/lib/layout.shared";
 
 /**
@@ -10,7 +11,7 @@ import { baseOptions } from "@/lib/layout.shared";
  */
 export default function NotFound() {
   return (
-    <HomeLayout {...baseOptions()}>
+    <HomeLayout {...baseOptions(loadStarCount())}>
       <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 px-4 py-24 text-center">
         <h1 className="text-3xl font-bold tracking-tight" data-testid="not-found-title">
           Page not found

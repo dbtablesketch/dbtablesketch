@@ -16,6 +16,8 @@ import { dirname, join } from "node:path";
 import { manifestFileName, sumsFileName } from "../../scripts/release/release-assets";
 import {
   type GitHubRelease,
+  olderReleasesFrom,
+  pickNewerBeta,
   pickShownRelease,
   type ShownRelease,
   shownReleaseFrom,
@@ -92,14 +94,11 @@ export function gitHubReleaseSource({
   };
 }
 
-/** The checked shown release, null when no release has a manifest, or the problems that fail the build. */
-export async function readShownRelease(
+/** One release with its manifest and checksums checked, or its problems under its tag. */
+async function readCheckedRelease(
   source: ReleaseSource,
-): Promise<{ shownRelease: ShownRelease | null } | { problems: string[] }> {
-  const release = pickShownRelease(await source.listReleases());
-  if (release === null) {
-    return { shownRelease: null };
-  }
+  release: GitHubRelease,
+): Promise<{ shownRelease: ShownRelease } | { problems: string[] }> {
   const assetText = async (fileName: string): Promise<string> => {
     const asset = release.assets.find((candidate) => candidate.name === fileName);
     return asset === undefined ? "" : await source.readAssetText(asset.browser_download_url);
@@ -115,6 +114,42 @@ export async function readShownRelease(
     };
   }
   return result;
+}
+
+/**
+ * The checked shown release, with the newer beta beside a stable one and the older releases, null
+ * when no release has a manifest, or the problems that fail the build.
+ */
+export async function readShownRelease(
+  source: ReleaseSource,
+): Promise<{ shownRelease: ShownRelease | null } | { problems: string[] }> {
+  const releases = await source.listReleases();
+  const release = pickShownRelease(releases);
+  if (release === null) {
+    return { shownRelease: null };
+  }
+  const shownResult = await readCheckedRelease(source, release);
+  if ("problems" in shownResult) {
+    return shownResult;
+  }
+  const { shownRelease } = shownResult;
+  const newerBeta = pickNewerBeta(releases, release);
+  if (newerBeta !== null) {
+    const betaResult = await readCheckedRelease(source, newerBeta);
+    if ("problems" in betaResult) {
+      return betaResult;
+    }
+    shownRelease.newerBeta = betaResult.shownRelease;
+  }
+  const olderReleases = olderReleasesFrom(
+    releases,
+    newerBeta === null ? [release] : [release, newerBeta],
+    shownRelease.dockerImage.slice(0, shownRelease.dockerImage.lastIndexOf(":")),
+  );
+  if (olderReleases.length > 0) {
+    shownRelease.olderReleases = olderReleases;
+  }
+  return { shownRelease };
 }
 
 /** Writes the generated file every page reads. */

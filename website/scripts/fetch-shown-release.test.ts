@@ -54,6 +54,9 @@ describe("fetch-shown-release", () => {
     expect(written?.version).toBe("0.1.0");
     expect(written?.channel).toBe("stable");
     expect(written?.dockerTag).toBe("latest");
+    // The Download page offers this beta beside the stable; beta.2 has no manifest.
+    expect(written?.newerBeta?.version).toBe("0.2.0-beta.1");
+    expect(written?.newerBeta?.dockerTag).toBe("beta");
   });
 
   test("WS-07.1 a manifest naming an asset the release does not have fails the build with the problem", async () => {

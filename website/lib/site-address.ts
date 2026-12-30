@@ -1,4 +1,16 @@
 import { basePath } from "./base-path";
 
-/** Where the site is, for the texts that are read away from it: the custom domain of its Pages. */
-export const siteAddress = `https://shibbir.me${basePath}`;
+/**
+ * The domain the site is found at, the one place to change when it gets its own: search engines,
+ * link previews, the sitemap and the files for AI agents all build their addresses from it. The
+ * path below it comes from the Website workflow (`basePath`), and is empty on a domain of its own.
+ */
+export const siteOrigin = "https://shibbir.me";
+
+/** Where the site is, without a slash at its end, for what is read away from it. */
+export const siteAddress = `${siteOrigin}${basePath}`;
+
+/** The one address of a page, from its path on the site: `/download/`. */
+export function pageAddress(path: string): string {
+  return `${siteAddress}${path.endsWith("/") ? path : `${path}/`}`;
+}

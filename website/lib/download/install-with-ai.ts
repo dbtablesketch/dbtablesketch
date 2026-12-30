@@ -23,9 +23,10 @@ function commandLines(commands: string[], indent: string): string[] {
   return commands.map((command) => `${indent}${commandPrefix}${command}`);
 }
 
-/** WS-05.2: the prompt for the shown release, as plain text. */
+/** WS-05.2: the prompt for the shown release, as plain text. A release can have Docker alone. */
 export function installWithAiPrompt(release: ShownRelease): string {
   const groups = osGroups(release.archives);
+  const hasBinaries = groups.length > 0;
   const binarySections = groups.flatMap((group) => [
     "",
     `${group.label}:`,
@@ -45,7 +46,9 @@ export function installWithAiPrompt(release: ShownRelease): string {
     "Follow these steps, and change nothing else on this computer:",
     "",
     "1. Check this computer without changing it: its operating system, its CPU architecture, and whether Docker is installed and running.",
-    "2. Offer me the two ways to install, Docker or a single binary, and recommend Docker when it runs here. Wait for my choice.",
+    hasBinaries
+      ? "2. Offer me the two ways to install, Docker or a single binary, and recommend Docker when it runs here. Wait for my choice."
+      : "2. DBTableSketch needs Docker. If Docker is missing or not running, stop and tell me how to install or start it.",
     "3. Use only the commands below (the lines that start with $, run without the $). Show me each command before you run it and wait for my approval.",
     `4. Start the server, then check that ${healthCheckAddress} answers with status 200.`,
     `5. Tell me to open ${serverAddress}, where setup starts.`,
@@ -55,10 +58,14 @@ export function installWithAiPrompt(release: ShownRelease): string {
     "Docker (the diagrams stay in the dbtablesketch-data volume):",
     ...commandLines([dockerRunCommand(release)], "  "),
     "",
-    "Binary: download the archive for this computer's operating system and CPU and SHA256SUMS into a new folder, check the download, then unpack and start it there. The server runs in the foreground until it is stopped, and keeps its data in a data folder where it starts.",
-    "",
-    `SHA256SUMS: ${release.sha256SumsUrl}`,
-    ...binarySections,
-    "",
+    ...(hasBinaries
+      ? [
+          "Binary: download the archive for this computer's operating system and CPU and SHA256SUMS into a new folder, check the download, then unpack and start it there. The server runs in the foreground until it is stopped, and keeps its data in a data folder where it starts.",
+          "",
+          `SHA256SUMS: ${release.sha256SumsUrl}`,
+          ...binarySections,
+          "",
+        ]
+      : []),
   ].join("\n");
 }

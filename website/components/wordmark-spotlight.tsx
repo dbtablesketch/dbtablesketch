@@ -72,7 +72,7 @@ export function WordmarkSpotlight({ children }: { children: ReactNode }) {
       ref={containerRef}
       onPointerMove={moveLight}
       onPointerLeave={forgetPointer}
-      className="wordmark relative overflow-hidden border-t [--pointer-x:50%] [--pointer-y:50%]"
+      className="wordmark relative overflow-hidden [--pointer-x:50%] [--pointer-y:50%]"
     >
       {children}
     </div>

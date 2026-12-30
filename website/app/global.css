@@ -1,6 +1,6 @@
 /* DBTableSketch website styles (docs/plans/07-site.md). The look comes from the app's own
    subject: database tables on a canvas grid. A blueprint palette (blue lines on paper, or a
-   neutral near-black at night), amber for primary keys, a monospace face for table and type
+   neutral near-black at night), teal for primary keys, a monospace face for table and type
    labels, and Fumadocs' layout colours mapped onto the same palette. */
 @import "tailwindcss";
 @import "fumadocs-ui/css/neutral.css";
@@ -17,6 +17,8 @@
   --color-blueprint: var(--blueprint);
   --color-blueprint-soft: var(--blueprint-soft);
   --color-key: var(--key);
+  --color-self-hosted: var(--self-hosted);
+  --color-self-hosted-soft: var(--self-hosted-soft);
   --color-row-alternate: var(--row-alternate);
 }
 
@@ -40,11 +42,32 @@
   --color-fd-ring: #3b82f6;
 
   --blueprint: #1d4ed8;
+  /* The color of a section's buttons, chips and icons; table-tint.tsx sets others. */
+  --tint: var(--blueprint);
   --blueprint-soft: #dbe7fb;
-  --key: #a3530a;
+  --key: #0f766e;
+  /* The dot in the logo keeps the app's amber, as in the app's own logo. */
+  --logo-key: #a3530a;
+  /* Self-Hosted, beside blueprint blue for Browser: emerald, 4.5:1 as text on every surface. */
+  --self-hosted: #047857;
+  --self-hosted-soft: #d5f3e6;
   --row-alternate: #f3f7fd;
   --grid-line: rgb(29 78 216 / 0.06);
   --grid-line-strong: rgb(29 78 216 / 0.12);
+
+  /* The app's table colors (packages/ui/src/theme.css), for the template pictures. */
+  --table-blue: #2563eb;
+  --table-sky: #0284c7;
+  --table-cyan: #0891b2;
+  --table-teal: #0d9488;
+  --table-green: #16a34a;
+  --table-lime: #65a30d;
+  --table-amber: #d97706;
+  --table-orange: #ea580c;
+  --table-rose: #e11d48;
+  --table-pink: #db2777;
+  --table-violet: #7c3aed;
+  --table-slate: #475569;
 }
 
 /* Dark mode: the app's neutral near-black, with grey cards and visible borders
@@ -69,10 +92,26 @@
 
   --blueprint: #6ea8ff;
   --blueprint-soft: #22314b;
-  --key: #fbbf24;
+  --key: #2dd4bf;
+  --logo-key: #fbbf24;
+  --self-hosted: #34d399;
+  --self-hosted-soft: #17402f;
   --row-alternate: #28292d;
   --grid-line: rgb(205 207 215 / 0.045);
   --grid-line-strong: rgb(205 207 215 / 0.09);
+
+  --table-blue: #60a5fa;
+  --table-sky: #38bdf8;
+  --table-cyan: #22d3ee;
+  --table-teal: #2dd4bf;
+  --table-green: #4ade80;
+  --table-lime: #a3e635;
+  --table-amber: #fbbf24;
+  --table-orange: #fb923c;
+  --table-rose: #fb7185;
+  --table-pink: #f472b6;
+  --table-violet: #a78bfa;
+  --table-slate: #94a3b8;
 }
 
 @layer base {
@@ -178,19 +217,7 @@
   }
 }
 
-/* Features, Large diagrams (components/landing/features-section.tsx): rows of tiny tables
-   drawn by one element's background, so the page carries no markup per table. Each table is
-   12 by 8 pixels; `space` spreads them evenly over the element. */
-.many-tables-pattern {
-  background-image: linear-gradient(
-    color-mix(in oklab, var(--blueprint) 40%, transparent),
-    color-mix(in oklab, var(--blueprint) 40%, transparent)
-  );
-  background-size: 12px 8px;
-  background-repeat: space;
-}
-
-/* Quick start (components/landing/quick-start-section.tsx): the caret after the last command
+/* The design demo (components/landing/design-demo.tsx): the caret where the code is typed
    blinks by opacity only; with reduced motion on it stays lit. */
 @keyframes terminal-caret-blink {
   50% {
@@ -210,23 +237,73 @@
   }
 }
 
-/* Numbers (components/landing/numbers-section.tsx): each figure rises a little as it scrolls into
-   view, by transform only, so it is always readable and never shifts the layout. Only where the
-   browser drives animations by scrolling; elsewhere, and with reduced motion on, it stands still. */
-@keyframes number-figure-rise {
+/* What is drawn on the design demo's canvas fades in. */
+@keyframes demo-appear {
   from {
-    transform: translateY(0.75rem);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .demo-appear {
+    animation: demo-appear 0.25s ease-out;
+  }
+}
+
+/* The showcase (components/landing/feature-showcase.tsx): the line over the shown slide's tab fills
+   until the next one. With reduced motion on, it does not move. */
+@keyframes showcase-progress {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.showcase-progress {
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .showcase-progress {
+    animation: showcase-progress linear both;
+  }
+}
+
+/* The landing page's panels rise a little into place as they scroll into view, by CSS alone. Only
+   the place changes, never the opacity, so everything can be read at any moment, and browsers
+   without scroll-driven animations show the panels in place. */
+@keyframes rise-into-view {
+  from {
+    transform: translateY(2.5rem) scale(0.985);
   }
 }
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .number-figure {
-      animation: number-figure-rise linear both;
+    .rise-into-view {
+      animation: rise-into-view ease-out both;
       animation-timeline: view();
-      animation-range: entry 0% entry 80%;
+      animation-range: entry 0% entry 60%;
     }
   }
+}
+
+/* The changelog (components/changelog): entries behind Show more, and long ones shown in two lines.
+   Plain classes, so the page can undo both for browsers without JavaScript. */
+.changelog-waiting {
+  display: none;
+}
+
+.changelog-clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* The comparison of both editions (components/landing/feature-comparison.tsx): rows behind Show more.
+   A plain class, so the page can undo it for browsers without JavaScript. */
+.comparison-waiting {
+  display: none;
 }
 
 /* The footer wordmark (components/footer-wordmark.tsx): the name drawn with relationship lines.

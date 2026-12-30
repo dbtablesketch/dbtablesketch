@@ -96,54 +96,58 @@ export const importSources: readonly { id: string; name: string }[] = [
   { id: "github", name: "fetched from a public GitHub repository" },
 ];
 
-/** What the editor writes; the ids are the export registry's, with SQL counted once. */
-export const exportFormats: readonly ProductFormat[] = [
+/** A format export writes; its id is the export registry's. */
+export type ExportFormat = { id: string; name: string };
+
+/** Export formats of one kind. */
+export type ExportFormatGroup = {
+  id: string;
+  name: string;
+  formats: readonly ExportFormat[];
+};
+
+/** What the editor writes, by kind, with SQL counted once whatever its dialects. */
+export const exportFormatGroups: readonly ExportFormatGroup[] = [
   {
-    id: "sql",
-    name: "SQL",
-    detail: `CREATE TABLE statements for ${namesInSentence(sqlExportDatabases)}.`,
-  },
-  { id: "json", name: "JSON", detail: "Everything in the diagram, to open again later." },
-  { id: "dbml", name: "DBML", detail: "The schema as DBML text." },
-  {
-    id: "markdownForAi",
-    name: "Markdown for AI",
-    detail: "The schema as Markdown, to paste into an AI assistant.",
-  },
-  {
-    id: "dataDictionaryPdf",
-    name: "Data dictionary (PDF)",
-    detail: "Every table and column with its type and comment, as a PDF.",
-  },
-  {
-    id: "laravelMigrations",
-    name: "Laravel migrations",
-    detail: "A zip with one migration per table, for Laravel 13.",
+    id: "schema",
+    name: "Schema",
+    formats: [
+      { id: "sql", name: "SQL" },
+      { id: "json", name: "JSON" },
+      { id: "dbml", name: "DBML" },
+    ],
   },
   {
-    id: "laravelBlueprint",
-    name: "Laravel Blueprint",
-    detail: "A draft.yaml with one model per table, for Laravel Blueprint.",
+    id: "documentation",
+    name: "Documentation",
+    formats: [
+      { id: "markdownForAi", name: "Markdown for AI" },
+      { id: "dataDictionaryPdf", name: "Data dictionary (PDF)" },
+    ],
   },
   {
-    id: "adonisMigrations",
-    name: "AdonisJS migrations",
-    detail: "A zip with one Lucid migration per table, for AdonisJS 7 or 6.",
+    id: "migrations",
+    name: "Migrations",
+    formats: [
+      { id: "laravelMigrations", name: "Laravel migrations" },
+      { id: "laravelBlueprint", name: "Laravel Blueprint" },
+      { id: "adonisMigrations", name: "AdonisJS migrations" },
+    ],
   },
-  { id: "webp", name: "WebP", detail: "A small, sharp image for docs and chats." },
   {
-    id: "png",
-    name: "PNG",
-    detail: "A lossless image, with a transparent background if you like.",
+    id: "images",
+    name: "Images",
+    formats: [
+      { id: "webp", name: "WebP" },
+      { id: "png", name: "PNG" },
+      { id: "jpg", name: "JPG" },
+      { id: "svg", name: "SVG" },
+      { id: "pdf", name: "PDF" },
+    ],
   },
-  { id: "jpg", name: "JPG", detail: "An image that opens anywhere." },
-  { id: "svg", name: "SVG", detail: "A vector image that stays sharp at any size." },
-  { id: "pdf", name: "PDF", detail: "The diagram on one page, as the canvas shows it." },
 ];
 
-/** The numbers the landing page shows, each the length of the list it links to. */
-export const productCounts = {
-  databases: supportedDatabases.length,
-  importFormats: importFormats.length,
-  exportFormats: exportFormats.length,
-};
+/** Every format the editor writes, in the order of its groups. */
+export const exportFormats: readonly ExportFormat[] = exportFormatGroups.flatMap(
+  (group) => group.formats,
+);
