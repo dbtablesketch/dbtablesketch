@@ -16,6 +16,12 @@ A person takes the findings they agree with, each once, on the diagram as it is 
 - Made objects have ids from the server; the same id twice in one list is refused by the core.
 - Checking all open cards after each change costs one `patch.review` for each: at most once a second and only while the panel is open, in the worker, with 30 cards on 2,000 tables measured in CI.
 - One undo step for one card and for several together, with the label "Apply the assistant's changes".
+- Part 3's Handoff, For part 4, says where the operations are. A finding's ids are given once by the server, so a card that was applied and undone can be applied again, and "already there" (D5) is a review that lists nothing.
+- What is applied is what the card lists at that moment: when the diagram changed after the rows were read, read them again and show them before anything is applied, as the review does with its digest.
+- Several cards together: their operations in the order of the cards, tried as one list. When that fails, find the two that do not go together by trying pairs only among the chosen ones, and with a bound, so that 30 chosen cards on 2,000 tables do not hold the worker.
+- The rows of an open card have to follow the diagram now too, at the same pace as the check (at most once a second, only while the panel is open).
+- Work locally: nothing is pushed (README, Local only for now). This part should need no Rust. Another session works beside this one on the presentation and presence files: leave those alone, and keep changes in `diagram-editor.svelte` small.
+- No test of parts 1 to 3 has run.
 
 ## Code
 
