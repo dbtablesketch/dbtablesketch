@@ -52,6 +52,9 @@ ring = "=0.17.14"
 # Some providers write `email_verified` or `updated_at` as a text: without the two features nobody
 # could sign in there.
 openidconnect = { version = "=4.1.0", default-features = false, features = ["accept-rfc3339-timestamps", "accept-string-booleans"] }
+# The Model Context Protocol at `/mcp` (D31): the server's part over HTTP alone, without the macros,
+# since the tools are written in a file (MC-07.1).
+rmcp = { version = "=3.17.1", default-features = false, features = ["server", "transport-streamable-http-server"] }
 rpassword = "=7.5.5"
 # The update check's TLS provider is ring (Apache-2.0 AND ISC); aws-lc-rs carries an OpenSSL license
 # the allow list does not take. CA roots come from the system (`rustls-native-certs`).

@@ -10,7 +10,9 @@ use std::sync::Arc;
 
 use dbtablesketch_server::error::AppError;
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
-use dbtablesketch_server::features::api::idempotency::{KeyState, KeyedRequest, MadeByKey};
+use dbtablesketch_server::features::api::idempotency::{
+    KeyState, KeyedRequest, MadeByKey, WhileFirstRuns,
+};
 use dbtablesketch_server::features::proposals::proposal::{
     ChangeCounts, Closing, Decision, MOST_OPEN_PROPOSALS, ProposalEntry, ProposalState, SentThrough,
 };
@@ -593,6 +595,7 @@ async fn ap_07_3_a_key_gets_its_proposal_and_goes_with_it() {
         token_id: token.id,
         key: "nightly-1".to_owned(),
         body_hash: "hash".to_owned(),
+        while_first_runs: WhileFirstRuns::Refuse,
     };
     let keys = library.server.state().idempotency_keys;
     let take = || async {

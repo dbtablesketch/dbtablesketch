@@ -1247,6 +1247,40 @@ tests compare it with the router's table and with the answers:
   default, a narrower limit, or a request that needs more
   (`scripts/ci/openapi-breaks.ts`, AP-11.4). Adding passes
 
+Agents connect to `/mcp` (D31, MC-01 to MC-07, server mode only). It speaks the
+Model Context Protocol's revisions 2026-07-28, 2025-11-25 and 2025-06-18 over
+`POST /mcp`, without sessions, and answers each request with one JSON object.
+The file `crates/dbtablesketch-server/mcp/tools.json` has the name, the texts, the
+input and the error codes of each tool:
+
+| Tool | Who | The service it calls |
+| --- | --- | --- |
+| `visualize_schema` | a token with `read`, or anybody while `mcp_anonymous` is on | none: a link that holds the schema, nothing is stored |
+| `list_diagrams`, `get_schema`, `get_diagram_link` | a token with `read` | that of `GET /v1/diagrams` and of a diagram's schema |
+| `get_dialect_rules` | a token with `read` | that of `GET /v1/data-types` and `GET /v1/schema-patch-contract` |
+| `create_diagram` | a token with `read_write` | that of `POST /v1/diagrams` |
+| `propose_diagram_changes` | a token with `read_write` | that of `POST /v1/diagrams/{diagram_id}/proposals` |
+| `get_proposal_status` | a token with `read` | that of `GET /v1/proposals/{proposal_id}` |
+
+- In front of the protocol stand the checks of `/v1` with its JSON bodies: 403
+  `cross_origin`, 409 `setup_required`, 403 `api_closed`, 401 and 429
+  `rate_limited`, whose count is the one of `/v1`
+- A request names its revision in `MCP-Protocol-Version`; only `initialize` and a
+  notification may go without it. Another revision is 400 with `-32022`, headers
+  that do not fit the body are 400 with `-32020`
+- A tool answers one text of at most 48,000 characters. What a person typed
+  stands between marks with a random value. A refusal is a tool's answer with
+  `isError`, its code of `/v1` and what to do next
+- The same call of a tool that writes, within 24 hours and with the same token, is
+  one call: the second answers what the first made
+- A new tool needs its entry in the file and its line in `registered_tools`; the
+  tests go over every tool of the file. CI fails when no test ever got a listed
+  code (`scripts/ci/mcp-codes-met.ts`)
+- CI connects the official TypeScript clients of the newest revision and of
+  2025-11-25 to the built server, and runs the official conformance suite in each
+  revision (MC-01.3). What the suite asks for and this server does not have stands
+  with its reason in `scripts/ci/mcp-conformance-left-out.json`
+
 Snapshot links on a server (PG-05, PG-07, D22) have these requests, neither with
 a session:
 

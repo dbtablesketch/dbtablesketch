@@ -1,6 +1,6 @@
-//! What ends an API token, what lets it rest and what is noted of its use (AP-01.6, AP-01.8), over the
-//! real router and a real database (SQLite, or PostgreSQL when `DBTABLESKETCH_TEST_DATABASE_URL` is
-//! set) with a fake clock. No assertion message prints a token.
+//! What ends an API token, what lets it rest and what is noted of its use (AP-01.6, AP-01.8), at `/v1`
+//! and at `/mcp` (MC-05.1), over the real router and a real database (SQLite, or PostgreSQL when
+//! `DBTABLESKETCH_TEST_DATABASE_URL` is set) with a fake clock. No assertion message prints a token.
 
 mod common;
 
@@ -17,6 +17,7 @@ use time::{Duration, OffsetDateTime};
 
 use common::clock_advancing_timer::ClockAdvancingTimer;
 use common::fake_openid_provider::FakeOpenIdProvider;
+use common::mcp_requests::{assert_mcp_answer, assert_without_session, tool_list_request};
 use common::sharing_server::{Answer, MEMBER_EMAIL, SharingServer, answer_of};
 use common::single_sign_on_server::SingleSignOnServer;
 use common::team_server::{MEMBER_USER_ID, TEAM_NAME, TeamServer};
@@ -40,14 +41,23 @@ async fn assert_unknown(server: &SharingServer, token: &str, case: &str) {
     assert_eq!(unknown.error_code(), "invalid_token", "{case}");
     let ended = v1_get(server, LIST_PATH, Some(token)).await;
     assert!(ended == unknown, "{case}: answered as an unknown one");
+    let ended = server.send_request(tool_list_request(Some(token))).await;
+    assert_without_session(&ended, case);
+    assert_eq!(ended.status, unknown.status, "{case}: /mcp");
+    assert!(ended.body == unknown.body, "{case}: /mcp answers the same");
+    let challenge = ended.header(WWW_AUTHENTICATE);
+    assert_eq!(challenge, unknown.header(WWW_AUTHENTICATE), "{case}: /mcp");
 }
 
 async fn assert_works(server: &SharingServer, token: &str, case: &str) {
     let answer = v1_get(server, LIST_PATH, Some(token)).await;
     assert_eq!(answer.status, StatusCode::OK, "{case}");
+    let answer = server.send_request(tool_list_request(Some(token))).await;
+    assert_mcp_answer(&answer, case);
+    assert_eq!(answer.status, StatusCode::OK, "{case}: /mcp");
 }
 
-// AC: AP-01.6
+// AC: AP-01.6, MC-05.1
 #[tokio::test]
 async fn ap_01_6_a_suspended_persons_token_is_unknown_from_the_next_request_on() {
     let server = SharingServer::start("ending-suspended").await;
@@ -60,7 +70,7 @@ async fn ap_01_6_a_suspended_persons_token_is_unknown_from_the_next_request_on()
     }
 }
 
-// AC: AP-01.6
+// AC: AP-01.6, MC-05.1
 #[tokio::test]
 async fn ap_01_6_a_deleted_persons_token_is_unknown_from_the_next_request_on() {
     let server = SharingServer::start("ending-deleted").await;
@@ -71,7 +81,7 @@ async fn ap_01_6_a_deleted_persons_token_is_unknown_from_the_next_request_on() {
     assert_unknown(&server, &made.token, "deleted").await;
 }
 
-// AC: AP-01.6
+// AC: AP-01.6, MC-05.1
 #[tokio::test]
 async fn ap_01_6_a_teams_token_ends_with_the_membership_and_the_team_and_a_personal_one_stays() {
     let team_server = TeamServer::start("ending-team").await;
@@ -108,7 +118,7 @@ async fn ap_01_6_a_teams_token_ends_with_the_membership_and_the_team_and_a_perso
     }
 }
 
-// AC: AP-01.6
+// AC: AP-01.6, MC-05.1
 #[tokio::test]
 async fn ap_01_6_a_changed_password_ends_no_token() {
     let server = SharingServer::start("ending-password").await;
@@ -127,6 +137,16 @@ async fn ap_01_6_a_changed_password_ends_no_token() {
         .await;
     assert!(changed.status.is_success(), "{}", changed.status);
     assert_works(&server, &made.token, "the password changed").await;
+}
+
+fn assert_says_to_sign_in(answer: &Answer, case: &str) {
+    assert_eq!(answer.status, StatusCode::FORBIDDEN, "{case}");
+    let expected = json!({ "error": {
+        "code": "sign_in_again",
+        "message": "Sign in to this server in a browser, then this API token works again.",
+    } });
+    assert_eq!(answer.json(), expected, "{case}");
+    assert_eq!(answer.header(WWW_AUTHENTICATE), None, "{case}");
 }
 
 /// A server with the provider, to which the member is connected, and a token of the member, whose last
@@ -171,14 +191,13 @@ impl ServerWithProvider {
             let request = example_request(rule, Some(&self.member_api_token));
             let answer = answer_of(self.server.state(), request).await;
             assert_v1_answer(&answer, &case);
-            assert_eq!(answer.status, StatusCode::FORBIDDEN, "{case}");
-            let expected = json!({ "error": {
-                "code": "sign_in_again",
-                "message": "Sign in to this server in a browser, then this API token works again.",
-            } });
-            assert_eq!(answer.json(), expected, "{case}");
-            assert_eq!(answer.header(WWW_AUTHENTICATE), None, "{case}");
+            assert_says_to_sign_in(&answer, &case);
         }
+        let request = tool_list_request(Some(&self.member_api_token));
+        let answer = answer_of(self.server.state(), request).await;
+        let case = format!("/mcp after {passed}");
+        assert_without_session(&answer, &case);
+        assert_says_to_sign_in(&answer, &case);
     }
 
     async fn assert_works_after(&self, passed: Duration) {
@@ -201,7 +220,7 @@ impl ServerWithProvider {
     }
 }
 
-// AC: AP-01.6
+// AC: AP-01.6, MC-05.1
 #[tokio::test]
 async fn ap_01_6_a_token_of_an_account_without_a_password_rests_30_days_after_the_last_sign_in() {
     let people = ServerWithProvider::start("rests").await;
@@ -236,7 +255,7 @@ async fn ap_01_6_a_token_of_an_account_without_a_password_rests_30_days_after_th
     assert_eq!(expired.error_code(), "invalid_token");
 }
 
-// AC: AP-01.6
+// AC: AP-01.6, MC-05.1
 #[tokio::test]
 async fn ap_01_6_a_token_whose_person_never_signed_in_rests_without_a_password() {
     let people = ServerWithProvider::start("never").await;
@@ -252,7 +271,7 @@ async fn ap_01_6_a_token_whose_person_never_signed_in_rests_without_a_password()
     people.assert_rests_after(Duration::ZERO).await;
 }
 
-// AC: AP-01.6, TM-08.8
+// AC: AP-01.6, MC-05.1, TM-08.8
 #[tokio::test]
 async fn ap_01_6_a_token_rests_while_password_sign_in_is_off_but_not_an_admins() {
     let people = ServerWithProvider::start("password-off").await;

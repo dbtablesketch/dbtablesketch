@@ -213,6 +213,7 @@ impl V1Router {
                 let token_check = TokenCheck {
                     api_tokens,
                     needed_scope,
+                    can_allow_anonymous: false,
                     request_limit,
                 };
                 // The last layer is the first to see a request, so a closed API reads no token

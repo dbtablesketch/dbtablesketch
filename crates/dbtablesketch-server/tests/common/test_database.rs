@@ -79,6 +79,9 @@ pub const TESTS_WITHOUT_A_DATABASE: &[&str] = &[
     // The client address read from a request's headers alone.
     "sign_in_limit::an_ipv6_address_counts_by_its_first_64_bits_and_a_mapped_one_as_ipv4",
     "sign_in_limit::with_trust_proxy_the_last_of_several_forwarded_lines_counts",
+    // The described tools of `/mcp` alone.
+    "mcp_tool_list::mc_07_1_each_tool_says_what_it_takes_and_what_can_go_wrong",
+    "proposals_of_accounts::pr_07_2_the_tools_of_mcp_only_send_and_read_proposals",
     // The migration files and migrators, read without a database.
     "migrations::sv_07_3_every_migration_runs_in_a_transaction",
     "migrations::sv_07_4_a_migration_only_one_folder_has_is_named",

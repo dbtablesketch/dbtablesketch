@@ -80,6 +80,7 @@
 //! - `no_changes` (422): a proposal's patch changes nothing in the diagram (PR-01.2).
 //! - `schema_too_large` (413): SQL, DBML or a patch sent to `/v1` is over the import's limit, or the
 //!   patch copies so much that the diagram would be far too large (AP-10.5).
+//! - `link_too_long` (413): the link a tool of `/mcp` would make of a schema is too long to be used (MC-02.3).
 //! - `busy` (503): so many imports run that this one found no place in time (AP-10.6), or the assistant
 //!   answers as many people as it can (AI-11.7); the answer has `Retry-After` in seconds.
 //! - `still_creating` (409): the first request with this `Idempotency-Key` still runs; the answer has
@@ -417,6 +418,10 @@ pub enum AppError {
     /// SQL, DBML or a patch sent to `/v1` over the import's limit: 413, code `schema_too_large` (AP-10.5).
     #[error("schema too large")]
     SchemaTooLarge,
+    /// The link with a schema in it would be too long to be used: 413, code `link_too_long`, which only the
+    /// tool `visualize_schema` of `/mcp` answers (MC-02.3).
+    #[error("link too long")]
+    LinkTooLong,
     /// No place for an import got free in time: 503, code `busy` (AP-10.6).
     #[error("imports busy")]
     ImportsBusy {
@@ -777,6 +782,7 @@ impl AppError {
             Self::InvalidSchema { .. } => "invalid_schema",
             Self::NoChanges | Self::NothingToApply => "no_changes",
             Self::SchemaTooLarge => "schema_too_large",
+            Self::LinkTooLong => "link_too_long",
             Self::ImportsBusy { .. } => "busy",
             Self::StillCreating { .. } => "still_creating",
             Self::IdempotencyKeyReused => "idempotency_key_reused",
@@ -926,9 +932,10 @@ impl AppError {
             | Self::AssistantAnswering
             | Self::ThumbnailOutdated { .. }
             | Self::ShareImageOutdated { .. } => StatusCode::CONFLICT,
-            Self::BodyTooLarge | Self::DiagramTooLarge | Self::SchemaTooLarge => {
-                StatusCode::PAYLOAD_TOO_LARGE
-            }
+            Self::BodyTooLarge
+            | Self::DiagramTooLarge
+            | Self::SchemaTooLarge
+            | Self::LinkTooLong => StatusCode::PAYLOAD_TOO_LARGE,
             Self::UpgradeRequired => StatusCode::UPGRADE_REQUIRED,
             Self::UnsupportedMediaType { .. } => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::TooManyConnections
@@ -1071,6 +1078,7 @@ impl AppError {
             }
             Self::NoChanges => "This patch changes nothing in the diagram.",
             Self::SchemaTooLarge => "This input is larger than an import takes.",
+            Self::LinkTooLong => "This schema is too long for a link.",
             Self::ImportsBusy { .. } => "Too many imports are running. Try again later.",
             Self::StillCreating { .. } => {
                 "The first request with this Idempotency-Key is still running. Try again later."

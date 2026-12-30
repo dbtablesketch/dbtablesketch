@@ -337,6 +337,7 @@ const settingNames: Record<string, string> = {
   snapshot_expiry: settingLabels.snapshotExpiryLabel,
   api_open: settingLabels.apiOpenLabel,
   api_requests_per_minute: settingLabels.apiRequestsPerMinuteLabel,
+  mcp_anonymous: settingLabels.mcpAnonymousLabel,
   update_check: settingLabels.updateCheckModeLabel,
   audit_days: settingLabels.auditDaysLabel,
   "email.enabled": emailMessages.enabledLabel,

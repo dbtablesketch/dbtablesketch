@@ -246,6 +246,15 @@ src/
 │   │   ├── handlers.rs
 │   │   └── dto.rs          the `data` envelope and the promised answers
 │   ├── mcp/                `/mcp`: the tools over the same services, with `rmcp`, Phase 4 (D31)
+│   │   ├── routes.rs       the one path, and how `rmcp` is set up: no session, no stream
+│   │   ├── revisions.rs    the revisions that are spoken, and the refusal of every other one
+│   │   ├── server_handler.rs  what the server says of itself, and what answers a request
+│   │   ├── tool_list.rs    trait McpTool, the tools of tools.json by scope, and the call of one
+│   │   ├── arguments.rs    reading a tool's arguments; tool_answer.rs, what it answers or refuses
+│   │   ├── marked_text.rs  marks around what a person typed
+│   │   ├── equal_calls.rs  the same call twice is one, over the keys of `Idempotency-Key`
+│   │   ├── schema_link.rs  the link `visualize_schema` gives
+│   │   └── tools/          one file for each tool, and what several share
 │   └── assistant/          one question with its requests, checks and limits, Phase 4 (D32)
 │       ├── settings.rs     the provider of the page or the environment, and `AskedProvider`, the one a question goes to
 │       ├── provider.rs     trait AssistantProvider (the port), its events and failures

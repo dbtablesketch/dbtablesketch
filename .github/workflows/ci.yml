@@ -206,12 +206,16 @@ jobs:
         name: Tests with a JUnit report (cargo-nextest), and the doctests
         run: |
           export DBTABLESKETCH_V1_CODE_RECORD="$RUNNER_TEMP/v1-codes.txt"
+          export DBTABLESKETCH_MCP_CODE_RECORD="$RUNNER_TEMP/mcp-codes.txt"
           cargo nextest run --locked --profile ci --no-tests=pass
           cargo test --doc --locked
       # Each answer is compared with the description where a test gets it; here the other way round.
       - if: needs.changes.outputs.rust == 'true'
         name: Every error code the API lists was met by a test (AP-11.3)
         run: bun scripts/ci/openapi-codes-met.ts "$RUNNER_TEMP/v1-codes.txt"
+      - if: needs.changes.outputs.rust == 'true'
+        name: Every error code the agent's tools list was met by a test (MC-07.4)
+        run: bun scripts/ci/mcp-codes-met.ts "$RUNNER_TEMP/mcp-codes.txt"
       # The JUnit report for the acceptance job; its file name marks it as the rust suite.
       - if: always() && needs.changes.outputs.rust == 'true'
         name: JUnit report for the acceptance check

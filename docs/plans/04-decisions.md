@@ -1688,16 +1688,20 @@ prompts are in both. Rights: the rows T1 to T6 of D24.
 - The two revisions before it are spoken too, without sessions, since clients
   move slowly. The older transport with a stream of its own (HTTP+SSE) is
   deprecated and left out
-- **`rmcp`**, the official Rust SDK (3.17.0, Apache-2.0, which fits AGPL-3.0),
+- **`rmcp`**, the official Rust SDK (3.17.1, Apache-2.0, as this project is, D38),
   as a service in the Axum router. It serves both eras and checks the headers.
   Writing it by hand was turned down: the protocol had a large change this year
-  and will have more. What it adds to the image (budget: SV-02.9): (verify)
-  when MC-01 is built, with only the server features on. By itself it answers
+  and will have more. What it adds to the image (budget: SV-02.9): 836,150
+  bytes of gzip with only the server features on, from 25,022,458 to 25,858,608
+  of 26,740,000 (measured in CI, 2026-12-30). By itself it answers
   only the hosts `localhost`, `127.0.0.1` and `::1`, and checks `Origin` only
   with a list; both are set to what SV-04.13 does
 - **`Origin` is checked here and not on `/v1`.** The specification demands it,
   and the tool without sign-in has no token that would vouch for a request
-- CI runs real clients. A test of our own would share our own misreading
+- CI runs real clients. A test of our own would share our own misreading. Both
+  official clients and the conformance suite run in the server's Playwright
+  tests, so they are no required check of their own; the suite has no option for a
+  token and goes through a small proxy that adds one
 
 **Sign-in**: the tokens of D29, as `Authorization: Bearer`.
 - Claude Code, Codex, Cursor and VS Code all send a header of one's own, and
@@ -1724,8 +1728,8 @@ prompts are in both. Rights: the rows T1 to T6 of D24.
 - **Never cut.** Half a schema looks whole to a model. A long one is answered
   with its table names and how to ask for some of them. 48,000 characters,
   since Claude Code puts a text above 50,000 into a file. The types and the
-  patch contract are asked for one at a time; that the contract fits: (verify)
-  when AL-03 is built
+  patch contract are asked for one at a time; the contract is about 47,000
+  characters and fits, which a test holds
 - `propose_diagram_changes` takes a patch, not a whole schema (D30)
 - `document` is only in the API: nobody writes one in a chat
 - **Sent twice**: a tool call has no header a model could set, and an answer
@@ -1752,6 +1756,8 @@ use the other door. `api_open` closes both, for the same reason.
 - The prompts are a page of the app's tools, not of the website. Reason: the
   link has to open the app one is using, and only the app knows its address
 - 64,000 characters for a link that a program writes, as D22's snapshot links.
+  47,000 for one that `visualize_schema` answers: with what is said around it, it has
+  to fit in the 48,000 of an answer, and part of a link opens nothing (2026-12-30).
   8,000 for one a chat writes: a model makes mistakes in long encoded text, and
   chat apps cut long links at lengths they do not publish (verify)
 - Two prompts: SQL is what a model writes best, and a patch has what SQL cannot

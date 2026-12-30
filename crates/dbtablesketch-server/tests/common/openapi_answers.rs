@@ -193,16 +193,22 @@ pub fn assert_described(method: &Method, path: &str, answer: &Answer) {
 /// Appends a line for each code of an error, and of its fields, that this program has not written yet:
 /// `GET /v1/diagrams 422 invalid_fields` and `GET /v1/diagrams 422 limit: limit_invalid`.
 fn record_codes(request_and_status: &str, answer: &Answer) {
-    static RECORDED_LINES: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Mutex::default);
-    let Some(record_path) = std::env::var_os(CODE_RECORD_VARIABLE) else {
-        return;
-    };
     let error = &answer.json()["error"];
     let mut lines = vec![format!("{request_and_status} {}\n", answer.error_code())];
     for (name, field) in error["fields"].as_object().into_iter().flatten() {
         let code = field["code"].as_str().expect("a field has a code");
         lines.push(format!("{request_and_status} {name}: {code}\n"));
     }
+    append_new_lines(CODE_RECORD_VARIABLE, lines);
+}
+
+/// Appends each of these lines that this program has not written yet to the file that the variable
+/// names, and does nothing without one. The lines of two variables are never the same.
+pub fn append_new_lines(path_variable: &str, mut lines: Vec<String>) {
+    static RECORDED_LINES: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Mutex::default);
+    let Some(record_path) = std::env::var_os(path_variable) else {
+        return;
+    };
     let mut recorded_lines = RECORDED_LINES
         .lock()
         .unwrap_or_else(PoisonError::into_inner);

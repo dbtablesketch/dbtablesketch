@@ -153,6 +153,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - File > Export writes a Laravel Blueprint draft for SQL Server diagrams too. The comments at the top also name what Laravel does otherwise on SQL Server, such as unique keys that take only one empty value, and foreign keys that lose their actions where SQL Server refuses them.
 - The documentation on the website covers everything the app and the server do today: drawing, code mode and DBML, saving and versions, import and export, a diagram's docs, sharing, running and configuring a server, and the format of `.dbts.json` files.
 - The self-hosted server connects to a PostgreSQL over TLS, so a hosted database that accepts only encrypted connections can hold its data. `sslmode` in the database's address says whether to encrypt and whether to check the certificate, and `sslrootcert` names the certificate of an authority of your own.
+- On a server, AI agents can connect through MCP: the address is your server's with `/mcp`, and an API token goes along as `Authorization: Bearer`. An agent lists and reads the diagrams of the token's place, makes new ones from SQL or DBML, and gives links to them. It can never change, share or delete a diagram that is there. What people typed into a diagram is marked for the agent as data and no instructions, and the same call sent twice counts once. An admin can let programs without a token make links that open a schema as a diagram, which is off at first, and the setting that turns the API off turns this off too.
 
 ### Changed
 

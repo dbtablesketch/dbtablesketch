@@ -1,4 +1,4 @@
-//! Makes a diagram and stores it in one place, for a program that sends what the app would import (AP-06).
+//! Makes a diagram, and stores it in one place, for a program that sends what the app would import (AP-06).
 
 use std::sync::Arc;
 
@@ -16,10 +16,6 @@ use crate::features::auth::clock::Clock;
 use crate::features::diagrams::repository::DiagramListEntry;
 use crate::features::diagrams::service::DiagramService;
 use crate::state::AppState;
-
-/// What a request with a key that made a diagram is answered when the token cannot read that any more.
-const FIRST_DIAGRAM_GONE_MESSAGE: &str = "The diagram that this Idempotency-Key made is not in the \
-     token's place any more, or you cannot open it. Use a new key for a new diagram.";
 
 /// What to make, and how it is called.
 #[derive(Debug)]
@@ -41,6 +37,8 @@ pub struct StoredMadeDiagram {
     pub warnings: Vec<ImportWarning>,
     /// The statements the import did not read, by line. Empty for such a diagram too.
     pub skipped: Vec<SkippedStatement>,
+    /// Whether an earlier request with the same key made it.
+    pub was_there_already: bool,
 }
 
 /// Makes diagrams and stores them.
@@ -101,6 +99,33 @@ impl DiagramMakingService {
         .map_err(AppError::internal)?
     }
 
+    /// Makes the diagram and stores nothing, in the same queue (AP-10.6). Who hangs up while it waits leaves
+    /// the queue; an import that has begun keeps its place to the end.
+    pub async fn make_without_storing(
+        &self,
+        order: DiagramOrder,
+    ) -> Result<MadeDiagram, MakingError> {
+        order.input.check_size()?;
+        let place = self.import_places.take().await?;
+        let service = self.clone();
+        tokio::spawn(async move {
+            let _place = place;
+            service.make(order).await
+        })
+        .await
+        .map_err(AppError::internal)?
+    }
+
+    async fn make(&self, order: DiagramOrder) -> Result<MadeDiagram, MakingError> {
+        let DiagramOrder {
+            input,
+            name,
+            dialect,
+        } = order;
+        let clock = self.clock.clone();
+        make_diagram(input, name, dialect, clock, self.max_diagram_bytes).await
+    }
+
     /// As [`DiagramMakingService::make_and_store`], for the first request with this key alone. The key is
     /// taken before the import waits for its place, and is free again whenever no diagram was stored.
     async fn make_and_store_once(
@@ -125,10 +150,10 @@ impl DiagramMakingService {
         };
         match self.idempotency.make_once(&keyed_request, make).await? {
             MadeOnce::Now(made) => Ok(made),
-            MadeOnce::Before(MadeByKey::Diagram(diagram_id)) => self
-                .find_first_diagram(&creator, team_id.as_deref(), &diagram_id)
-                .await
-                .map_err(Into::into),
+            MadeOnce::Before(MadeByKey::Diagram(diagram_id)) => {
+                self.find_first_diagram(&creator, team_id.as_deref(), &diagram_id)
+                    .await
+            }
             // The key was used at another address (AP-07.3).
             MadeOnce::Before(MadeByKey::Proposal(_)) => Err(AppError::IdempotencyKeyReused.into()),
         }
@@ -140,21 +165,20 @@ impl DiagramMakingService {
         creator: &User,
         team_id: Option<&str>,
         diagram_id: &str,
-    ) -> Result<StoredMadeDiagram, AppError> {
+    ) -> Result<StoredMadeDiagram, MakingError> {
         let found = self
             .diagrams
             .find_in_place(creator, team_id, diagram_id)
             .await;
         let entry = found.map_err(|error| match error {
-            AppError::NotFound { .. } => AppError::NotFound {
-                message: FIRST_DIAGRAM_GONE_MESSAGE.to_owned(),
-            },
-            error => error,
+            AppError::NotFound { .. } => MakingError::FirstDiagramGone,
+            error => error.into(),
         })?;
         Ok(StoredMadeDiagram {
             entry,
             warnings: Vec::new(),
             skipped: Vec::new(),
+            was_there_already: true,
         })
     }
 
@@ -168,24 +192,12 @@ impl DiagramMakingService {
     ) -> Result<StoredMadeDiagram, MakingError> {
         // Kept until the diagram is stored, since storing a large one reads all of it once more.
         let _place = self.import_places.take().await?;
-        let DiagramOrder {
-            input,
-            name,
-            dialect,
-        } = order;
         let MadeDiagram {
             document,
             warnings,
             skipped,
             ..
-        } = make_diagram(
-            input,
-            name,
-            dialect,
-            self.clock.clone(),
-            self.max_diagram_bytes,
-        )
-        .await?;
+        } = self.make(order).await?;
         // The editor could not save such a diagram.
         if document.len() > self.max_diagram_bytes {
             return Err(AppError::DiagramTooLarge.into());
@@ -207,6 +219,7 @@ impl DiagramMakingService {
             entry,
             warnings,
             skipped,
+            was_there_already: false,
         })
     }
 }

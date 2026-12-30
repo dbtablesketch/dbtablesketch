@@ -333,6 +333,21 @@ describe("ci.yml", () => {
     expect(checkAt).toBeGreaterThan(testsAt);
   });
 
+  test("MC-07.4 the codes the agent's tools list are held to the answers of the tests", () => {
+    for (const file of [
+      "crates/dbtablesketch-server/mcp/tools.json",
+      "scripts/ci/mcp-codes-met.ts",
+    ]) {
+      expect(areasFor([file]).rust, file).toBe(true);
+    }
+    const runs = (ciWorkflow.jobs["rust-tests"]?.steps ?? []).map((step) => step.run ?? "");
+    const recordFile = "$RUNNER_TEMP/mcp-codes.txt";
+    const testsAt = runs.findIndex((run) => run.includes("cargo nextest run"));
+    const checkAt = runs.indexOf(`bun scripts/ci/mcp-codes-met.ts "${recordFile}"`);
+    expect(runs[testsAt]).toContain(`export DBTABLESKETCH_MCP_CODE_RECORD="${recordFile}"`);
+    expect(checkAt).toBeGreaterThan(testsAt);
+  });
+
   test("DR-08.2 the pages with the backup's commands and their check run the image job", () => {
     for (const file of [
       "docs/wiki/self-hosting/backup-and-upgrade.md",

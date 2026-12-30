@@ -1,7 +1,7 @@
 <script lang="ts">
   // The instance section (/settings/instance, SV-05.1): the admin's settings for everyone on this
   // server, Public sign-up (SV-05.5), accounts by invitation (TM-01.5), the playground (PG-01.5) with its table cap (PG-02.1) and the
-  // expiry of its snapshot links (PG-05.1), the API for programs (AP-10.8) with its limit (AP-10.3), the update check mode (SV-08.1) and the days the audit
+  // expiry of its snapshot links (PG-05.1), the API for programs (AP-10.8) with its limit (AP-10.3) and its links without a token (MC-02.5), the update check mode (SV-08.1) and the days the audit
   // log keeps (SV-12.6), then Email
   // (SV-11, email-section.svelte), Single sign-on (TM-08, single-sign-on-section.svelte), the Assistant (AI-01, assistant-section.svelte) and the Updates
   // section (SV-08.2, SV-08.6, SV-08.7): the running version, Check for updates and the last result.
@@ -87,6 +87,7 @@
   let isApiOpen = $state(true);
   /** The API's limit as it is typed; empty is no limit. */
   let apiLimitText = $state("");
+  let isMcpAnonymous = $state(false);
   let updateCheck = $state<UpdateCheckMode>("off");
   /** The days as they are typed. */
   let auditDaysText = $state("");
@@ -145,6 +146,9 @@
     if (apiRequestsPerMinute !== savedSettings.apiRequestsPerMinute) {
       changedSettings.apiRequestsPerMinute = apiRequestsPerMinute;
     }
+    if (isMcpAnonymous !== savedSettings.isMcpAnonymous) {
+      changedSettings.isMcpAnonymous = isMcpAnonymous;
+    }
     if (updateCheck !== savedSettings.updateCheck) {
       changedSettings.updateCheck = updateCheck;
     }
@@ -190,6 +194,7 @@
     isSnapshotExpiryOn = settings.isSnapshotExpiryOn;
     isApiOpen = settings.isApiOpen;
     apiLimitText = settings.apiRequestsPerMinute?.toString() ?? "";
+    isMcpAnonymous = settings.isMcpAnonymous;
     updateCheck = settings.updateCheck;
     auditDaysText = settings.auditDays.toString();
   }
@@ -391,6 +396,16 @@
             hint={labels.apiRequestsPerMinuteHint}
             error={fieldErrors[instanceSettingWireKeys.apiRequestsPerMinute]?.message}
             bind:text={apiLimitText}
+            onChange={changed}
+            isDisabled={isSaving}
+          />
+          <SettingSwitch
+            id="mcp-anonymous"
+            settingKey={instanceSettingWireKeys.isMcpAnonymous}
+            label={labels.mcpAnonymousLabel}
+            hint={labels.mcpAnonymousHint}
+            error={fieldErrors[instanceSettingWireKeys.isMcpAnonymous]?.message}
+            bind:isOn={isMcpAnonymous}
             onChange={changed}
             isDisabled={isSaving}
           />

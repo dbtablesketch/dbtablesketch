@@ -1,0 +1,254 @@
+[
+  {
+    "scenario": "tools-call-simple-text",
+    "revisions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "reason": "It calls a tool made for the suite. This server has only the tools of tools.json."
+  },
+  {
+    "scenario": "tools-call-image",
+    "revisions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "reason": "It calls a tool made for the suite. This server has only the tools of tools.json."
+  },
+  {
+    "scenario": "tools-call-audio",
+    "revisions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "reason": "It calls a tool made for the suite. This server has only the tools of tools.json."
+  },
+  {
+    "scenario": "tools-call-embedded-resource",
+    "revisions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "reason": "It calls a tool made for the suite. This server has only the tools of tools.json."
+  },
+  {
+    "scenario": "tools-call-mixed-content",
+    "revisions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "reason": "It calls a tool made for the suite. This server has only the tools of tools.json."
+  },
+  {
+    "scenario": "tools-call-error",
+    "revisions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "reason": "It calls a tool made for the suite. This server has only the tools of tools.json."
+  },
+  {
+    "scenario": "tools-call-with-progress",
+    "revisions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "reason": "It calls a tool made for the suite. This server has only the tools of tools.json."
+  },
+  {
+    "scenario": "tools-call-with-logging",
+    "revisions": ["2025-11-25", "2025-06-18"],
+    "reason": "It calls a tool made for the suite. This server has only the tools of tools.json."
+  },
+  {
+    "scenario": "tools-call-sampling",
+    "revisions": ["2025-11-25", "2025-06-18"],
+    "reason": "It calls a tool made for the suite. This server has only the tools of tools.json."
+  },
+  {
+    "scenario": "tools-call-elicitation",
+    "revisions": ["2025-11-25", "2025-06-18"],
+    "reason": "It calls a tool made for the suite. This server has only the tools of tools.json."
+  },
+  {
+    "scenario": "json-schema-2020-12",
+    "revisions": ["2026-07-28", "2025-11-25"],
+    "reason": "It looks for a tool made for the suite in the list. This server has only the tools of tools.json."
+  },
+  {
+    "scenario": "elicitation-sep1034-defaults",
+    "revisions": ["2025-11-25"],
+    "reason": "It calls a tool made for the suite. This server has only the tools of tools.json."
+  },
+  {
+    "scenario": "elicitation-sep1330-enums",
+    "revisions": ["2025-11-25"],
+    "reason": "It calls a tool made for the suite. This server has only the tools of tools.json."
+  },
+  {
+    "scenario": "server-sse-polling",
+    "revisions": ["2025-11-25"],
+    "reason": "It wants a session. This server answers without sessions and never with a stream (MC-01.1)."
+  },
+  {
+    "scenario": "server-sse-multiple-streams",
+    "revisions": ["2025-11-25"],
+    "reason": "It wants a session. This server answers without sessions and never with a stream (MC-01.1)."
+  },
+  {
+    "scenario": "completion-complete",
+    "revisions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "reason": "This server completes no arguments: it has no prompts and no resources (MC-01.1)."
+  },
+  {
+    "scenario": "logging-set-level",
+    "revisions": ["2025-11-25", "2025-06-18"],
+    "reason": "This server sends no log to a client."
+  },
+  {
+    "scenario": "resources-list",
+    "revisions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "reason": "This server has tools only, no resources (MC-01.1)."
+  },
+  {
+    "scenario": "resources-read-text",
+    "revisions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "reason": "This server has tools only, no resources (MC-01.1)."
+  },
+  {
+    "scenario": "resources-read-binary",
+    "revisions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "reason": "This server has tools only, no resources (MC-01.1)."
+  },
+  {
+    "scenario": "resources-templates-read",
+    "revisions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "reason": "This server has tools only, no resources (MC-01.1)."
+  },
+  {
+    "scenario": "resources-subscribe",
+    "revisions": ["2025-11-25", "2025-06-18"],
+    "reason": "This server has tools only, no resources (MC-01.1)."
+  },
+  {
+    "scenario": "resources-unsubscribe",
+    "revisions": ["2025-11-25", "2025-06-18"],
+    "reason": "This server has tools only, no resources (MC-01.1)."
+  },
+  {
+    "scenario": "sep-2164-resource-not-found",
+    "revisions": ["2026-07-28"],
+    "reason": "This server has tools only, no resources (MC-01.1), so reading one is an unknown method."
+  },
+  {
+    "scenario": "prompts-list",
+    "revisions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "reason": "This server has tools only, no prompts (MC-01.1)."
+  },
+  {
+    "scenario": "prompts-get-simple",
+    "revisions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "reason": "This server has tools only, no prompts (MC-01.1)."
+  },
+  {
+    "scenario": "prompts-get-with-args",
+    "revisions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "reason": "This server has tools only, no prompts (MC-01.1)."
+  },
+  {
+    "scenario": "prompts-get-embedded-resource",
+    "revisions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "reason": "This server has tools only, no prompts (MC-01.1)."
+  },
+  {
+    "scenario": "prompts-get-with-image",
+    "revisions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "reason": "This server has tools only, no prompts (MC-01.1)."
+  },
+  {
+    "scenario": "http-custom-header-server-validation",
+    "revisions": ["2026-07-28"],
+    "reason": "No tool of this server asks for an argument in a header (x-mcp-header)."
+  },
+  {
+    "scenario": "input-required-result-basic-elicitation",
+    "revisions": ["2026-07-28"],
+    "reason": "No tool of this server asks the client for input, and it has none of the suite's own tools for it."
+  },
+  {
+    "scenario": "input-required-result-basic-sampling",
+    "revisions": ["2026-07-28"],
+    "reason": "No tool of this server asks the client for input, and it has none of the suite's own tools for it."
+  },
+  {
+    "scenario": "input-required-result-basic-list-roots",
+    "revisions": ["2026-07-28"],
+    "reason": "No tool of this server asks the client for input, and it has none of the suite's own tools for it."
+  },
+  {
+    "scenario": "input-required-result-request-state",
+    "revisions": ["2026-07-28"],
+    "reason": "No tool of this server asks the client for input, and it has none of the suite's own tools for it."
+  },
+  {
+    "scenario": "input-required-result-multiple-input-requests",
+    "revisions": ["2026-07-28"],
+    "reason": "No tool of this server asks the client for input, and it has none of the suite's own tools for it."
+  },
+  {
+    "scenario": "input-required-result-multi-round",
+    "revisions": ["2026-07-28"],
+    "reason": "No tool of this server asks the client for input, and it has none of the suite's own tools for it."
+  },
+  {
+    "scenario": "input-required-result-missing-input-response",
+    "revisions": ["2026-07-28"],
+    "reason": "No tool of this server asks the client for input, and it has none of the suite's own tools for it."
+  },
+  {
+    "scenario": "input-required-result-result-type",
+    "revisions": ["2026-07-28"],
+    "reason": "No tool of this server asks the client for input, and it has none of the suite's own tools for it."
+  },
+  {
+    "scenario": "input-required-result-tampered-state",
+    "revisions": ["2026-07-28"],
+    "reason": "No tool of this server asks the client for input, and it has none of the suite's own tools for it."
+  },
+  {
+    "scenario": "input-required-result-capability-check",
+    "revisions": ["2026-07-28"],
+    "reason": "No tool of this server asks the client for input, and it has none of the suite's own tools for it."
+  },
+  {
+    "scenario": "input-required-result-ignore-extra-params",
+    "revisions": ["2026-07-28"],
+    "reason": "No tool of this server asks the client for input, and it has none of the suite's own tools for it."
+  },
+  {
+    "scenario": "input-required-result-non-tool-request",
+    "revisions": ["2026-07-28"],
+    "reason": "This server has tools only, no prompts (MC-01.1)."
+  },
+  {
+    "scenario": "server-stateless",
+    "check": "sep-2575-server-rejects-undeclared-capability",
+    "revisions": ["2026-07-28"],
+    "reason": "It calls a tool made for the suite. This server has only the tools of tools.json."
+  },
+  {
+    "scenario": "server-stateless",
+    "check": "sep-2575-missing-capability-http-400",
+    "revisions": ["2026-07-28"],
+    "reason": "It calls a tool made for the suite. This server has only the tools of tools.json."
+  },
+  {
+    "scenario": "server-stateless",
+    "check": "sep-2575-http-server-no-independent-requests-on-stream",
+    "revisions": ["2026-07-28"],
+    "reason": "It calls a tool made for the suite. This server has only the tools of tools.json."
+  },
+  {
+    "scenario": "server-stateless",
+    "check": "sep-2575-server-no-log-without-loglevel",
+    "revisions": ["2026-07-28"],
+    "reason": "It calls a tool made for the suite. This server has only the tools of tools.json."
+  },
+  {
+    "scenario": "caching",
+    "check": "sep-2549-prompts-list-caching-hints",
+    "revisions": ["2026-07-28"],
+    "reason": "This server has tools only, no prompts (MC-01.1)."
+  },
+  {
+    "scenario": "caching",
+    "check": "sep-2549-resources-list-caching-hints",
+    "revisions": ["2026-07-28"],
+    "reason": "This server has tools only, no resources (MC-01.1)."
+  },
+  {
+    "scenario": "caching",
+    "check": "sep-2549-resources-templates-list-caching-hints",
+    "revisions": ["2026-07-28"],
+    "reason": "This server has tools only, no resources (MC-01.1)."
+  }
+]
