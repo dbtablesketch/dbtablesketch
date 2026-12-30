@@ -123,7 +123,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Memory for drawings (computed, not measured): 512 KiB counted for a connection, so 2.5 MiB for 5 people at
   the bound, at most about 5 MiB since a growing list keeps room; what each of the 5 has been told adds about
   60 KiB for each drawing of 500 strokes, 1.2 MiB in all.
-- Checked by the adviser on the commit `b6377cbb` read against the server's half of RT-09.2, RT-09.3, RT-09.6 and RT-09.7, nothing found; no test of it has run.
+- Checked by the adviser on the commit `aa2a31ee` read against RT-09.1, RT-09.2, RT-09.4 and RT-09.5; one gap, a laser's trail in a hidden tab, is in part 6's facts. No test of it has run.
 - Left: part 6.
 - How it works: `FollowedPerson.presentAlong` begins and ends presenting through `PresentingAlong`, which the
   editor gives (`presentAlong` in `diagram-editor.svelte`: leaves the field being typed in, clears the
