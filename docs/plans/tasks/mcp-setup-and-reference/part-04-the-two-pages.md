@@ -17,6 +17,11 @@ Everything the shown release's API and tools can do is on two pages, and nothing
 - The description is OpenAPI 3.1 with references inside of the file and the patch contract in it; long parts are folded, and still in the page for search and for the comparison.
 - The site has light and dark themes and is read on phones: a wide example scrolls inside of its own box.
 - Text of a description is text; the marks of code in it (backticks) may be shown as code, and nothing else is read as Markdown or HTML.
+- Begin with the check runs of `65b71676`: the tests of part 3 run there for the first time. This handover commit is only local, so that the run goes on. Do not push before its website and scripts jobs have ended; build this part first, then look, fix what failed there in a commit of its own, and push once.
+- `SITE_RELEASES_FIXTURE` with `releaseWithReferenceFiles` gives both pages their data; the live release has neither file, so a build without a fixture must end without the two pages and without an error (WS-08.3's half that part 5 finishes).
+- The website's own agent text rules hold for `/mcp/`: Grok Build is the program's name, with the line that it was Cursor before (D6).
+- Look at both pages in light and dark and at 390 px wide in a browser of the dev server, which is no test and may run here; stop the server afterwards.
+- Begin with the check runs of `65b71676`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
