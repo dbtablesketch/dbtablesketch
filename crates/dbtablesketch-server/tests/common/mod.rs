@@ -8,6 +8,7 @@ pub mod assistant_server;
 pub mod assistant_steps;
 pub mod audit_log;
 pub mod audited_requests;
+pub mod avatar_steps;
 pub mod captured_logs;
 pub mod clock_advancing_timer;
 pub mod clock_timer;
@@ -103,6 +104,9 @@ use dbtablesketch_server::features::auth::repository::{
 };
 use dbtablesketch_server::features::auth::session_service::FAILED_SIGN_IN_EVENT_CAPACITY;
 use dbtablesketch_server::features::auth::sign_in_limit::SignInLimiter;
+use dbtablesketch_server::features::avatars::avatar_id::AvatarId;
+use dbtablesketch_server::features::avatars::change_limit::AvatarChangeLimit;
+use dbtablesketch_server::features::avatars::repository::AvatarRepository;
 use dbtablesketch_server::features::diagram_making::import_places::ImportPlaces;
 use dbtablesketch_server::features::diagrams::place::{MoveCheck, MoveOutlook};
 use dbtablesketch_server::features::diagrams::repository::{
@@ -1233,6 +1237,29 @@ impl EmailConfirmationRepository for NoEmailConfirmationRepository {
     }
 }
 
+/// A store of photos that keeps nothing, for the router tests over fakes.
+pub struct NoAvatarRepository;
+
+#[async_trait]
+impl AvatarRepository for NoAvatarRepository {
+    async fn save_avatar(
+        &self,
+        _user_id: &str,
+        _avatar_id: &AvatarId,
+        _image: Vec<u8>,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn delete_avatar(&self, _user_id: &str) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn find_avatar(&self, _avatar_id: &AvatarId) -> Result<Option<Vec<u8>>, AppError> {
+        Ok(None)
+    }
+}
+
 /// A store of choices about notifications that keeps nothing, for the router tests over fakes: nobody
 /// can be told anything.
 pub struct NoNotificationRepository;
@@ -1892,6 +1919,15 @@ impl InstanceUserRepository for NoInstanceUserRepository {
         Ok(())
     }
 
+    async fn remove_avatar(
+        &self,
+        _admin_user_id: &str,
+        _user_id: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
     async fn read_deletion_outlook(
         &self,
         _user_id: &str,
@@ -2092,6 +2128,8 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         setup: Arc::new(setup),
         users: Arc::new(FakeUserRepository::default()),
         instance_users: Arc::new(NoInstanceUserRepository),
+        avatars: Arc::new(NoAvatarRepository),
+        avatar_change_limit: Arc::new(AvatarChangeLimit::default()),
         password_hasher: Arc::new(CountingPasswordHasher::default()),
         clock: Arc::new(FixedClock::default()),
         timer: Arc::new(TokioTimer),

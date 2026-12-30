@@ -1179,6 +1179,20 @@ Sharing (SH-01, D21, server mode only) has these requests:
   `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`. `/s/`,
   `/embed/` and `/api/shared/` send `X-Robots-Tag: noindex`
 
+A photo for the avatar (AC-07, D40, server mode only) has these requests, each with a session:
+
+| Request | Who | Answer |
+| --- | --- | --- |
+| `PUT /api/account/avatar` with an `image/jpeg` body of at most 64 KiB, 256 by 256 pixels | anybody with an account, for themselves | 200 `{ avatar_id }`, new with each photo; checked in this order: 415 `unsupported_media_type`; 413 `body_too_large`; 422 `invalid_fields`; 429 `too_many_avatar_changes` with `Retry-After` |
+| `DELETE /api/account/avatar` | anybody with an account, for themselves | 204, also without a photo; 429 `too_many_avatar_changes` |
+| `GET /api/avatars/{avatar_id}` | anybody signed in | 200 the JPEG with `Cache-Control: private, max-age=31536000, immutable`; 404 `not_found` for an id that was replaced, removed or never there |
+| `DELETE /api/instance/users/{user_id}/avatar` | an instance admin | 204, also without a photo; 403 `forbidden`; 404 `not_found` for no such account |
+
+- Setting and removing one's own photo share a limit of 30 changes an hour for
+  each account, counted in memory
+- The admin's request writes `account_photo_removed` to the instance's audit log
+  when there was a photo; what people do to their own writes no event
+
 API tokens (AP-01, D29, server mode only) have these requests, each with a session and none with a
 token (AP-01.5):
 

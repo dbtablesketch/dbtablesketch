@@ -70,6 +70,7 @@ fn can_change_access(kind: AuditKind) -> bool {
         | AuditKind::AccountUnsuspended
         // An instance admin has no level on anybody's diagrams (TM-03.7).
         | AuditKind::AccountRoleChanged
+        | AuditKind::AccountPhotoRemoved
         | AuditKind::AccountInvitationCreated
         | AuditKind::AccountInvitationRevoked
         | AuditKind::SignedIn

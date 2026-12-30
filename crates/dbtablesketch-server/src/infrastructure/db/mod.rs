@@ -97,6 +97,7 @@ mod account_deletion_sql;
 mod api_token_sql;
 mod assistant_sql;
 mod audit_sql;
+mod avatar_sql;
 mod batch_sql;
 mod diagram_list_sql;
 mod diagram_move_sql;
@@ -145,6 +146,7 @@ use crate::features::assistant::repository::AssistantSettingsRepository;
 use crate::features::assistant::usage::AssistantUsageRepository;
 use crate::features::audit::repository::AuditRepository;
 use crate::features::auth::repository::{SessionRepository, SetupState};
+use crate::features::avatars::repository::AvatarRepository;
 use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::discussions::repository::DiscussionRepository;
 use crate::features::email_confirmation::repository::EmailConfirmationRepository;
@@ -181,6 +183,8 @@ pub struct AppDatabase {
     pub users: Arc<dyn UserRepository>,
     /// Where the instance admin lists and changes the accounts.
     pub instance_users: Arc<dyn InstanceUserRepository>,
+    /// Where people's photos are stored.
+    pub avatars: Arc<dyn AvatarRepository>,
     /// Where sign-in sessions are stored.
     pub sessions: Arc<dyn SessionRepository>,
     /// Where the sign-ins at the provider and the connected identities are stored.
@@ -259,6 +263,7 @@ impl From<SqliteDatabase> for AppDatabase {
             setup: ports.clone(),
             users: ports.clone(),
             instance_users: ports.clone(),
+            avatars: ports.clone(),
             sessions: ports.clone(),
             single_sign_on: ports.clone(),
             access: ports.clone(),
@@ -297,6 +302,7 @@ impl From<PostgresDatabase> for AppDatabase {
             setup: ports.clone(),
             users: ports.clone(),
             instance_users: ports.clone(),
+            avatars: ports.clone(),
             sessions: ports.clone(),
             single_sign_on: ports.clone(),
             access: ports.clone(),

@@ -4,6 +4,7 @@ mod account_deletion;
 mod api_tokens;
 mod assistant;
 mod audit_events;
+mod avatars;
 mod batches;
 mod diagram_moves;
 mod discussions;

@@ -98,6 +98,14 @@ pub trait InstanceUserRepository: Send + Sync {
         audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
 
+    /// Deletes the photo of an account (AC-07.7).
+    async fn remove_avatar(
+        &self,
+        admin_user_id: &str,
+        user_id: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError>;
+
     /// What deleting the account would do now, `None` when there is none.
     async fn read_deletion_outlook(
         &self,

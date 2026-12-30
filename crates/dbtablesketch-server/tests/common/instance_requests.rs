@@ -10,6 +10,7 @@ use serde_json::json;
 
 use super::assistant_server::{ASSISTANT_PATH, working_assistant_settings};
 use super::audit_log::clear_audit_events;
+use super::avatar_steps::{set_photo, small_photo};
 use super::email_server::{EmailServer, working_email_settings};
 use super::fake_smtp_server::{FakeSmtpServer, FakeSmtpServerPlan};
 use super::invitation_steps::NEW_EMAIL;
@@ -58,7 +59,8 @@ pub fn example_request(rule: &InstanceRouteRule) -> (Option<String>, StatusCode)
             ),
             StatusCode::OK,
         ),
-        ("PUT" | "DELETE", "/users/{user_id}/suspension") => (None, StatusCode::NO_CONTENT),
+        ("PUT" | "DELETE", "/users/{user_id}/suspension")
+        | ("DELETE", "/users/{user_id}/avatar") => (None, StatusCode::NO_CONTENT),
         ("DELETE", "/users/{user_id}") => (
             Some(json!({ "confirmation": MEMBER_EMAIL }).to_string()),
             StatusCode::NO_CONTENT,
@@ -87,7 +89,7 @@ pub fn example_request(rule: &InstanceRouteRule) -> (Option<String>, StatusCode)
 }
 
 /// A server on which the admin's request for this line is done, with an empty log. The member is
-/// suspended for the line that ends it, and an invitation is pending for the ones that revoke it or send it again. The
+/// suspended for the line that ends it and has a photo for the one that removes it, and an invitation is pending for the ones that revoke it or send it again. The
 /// mail server runs as long as it is held.
 pub async fn start_for(
     rule: &InstanceRouteRule,
@@ -102,6 +104,9 @@ pub async fn start_for(
                 &[MEMBER_USER_ID],
             )
             .await;
+    }
+    if rule.path == "/users/{user_id}/avatar" {
+        set_photo(&server.people, small_photo(1), &server.people.member_token).await;
     }
     if rule.path.starts_with("/invitations/{invitation_id}") {
         database
