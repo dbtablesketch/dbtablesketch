@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-30.
 - [x] Part 1 Quick actions (2026-12-31, local only: its tests have not run)
 - [x] Part 2 What can be counted (2026-12-31, local only: its tests have not run)
-- [ ] Part 3 Findings as cards
+- [ ] Part 3 Findings as cards (begun 2026-12-31: the server's half, a change for each finding, is there; the cards are next)
 - [ ] Part 4 Apply one, or several together
 - [ ] Part 5 What gets lost, and new issues
 - [ ] Part 6 Arrange tables, and ready
