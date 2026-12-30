@@ -48,6 +48,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - The palette is one component that the real editor and the design preview share (`apps/web/src/lib/features/canvas-ui/command-palette.svelte`): both show the same docs, and nothing else about the palette changes, its order and limits neither.
 - `docs/wiki/` stays as it is. When a page cannot be found by a fair question, the search is made better, not the page.
 - Nothing that was typed goes into an address, a request, a log line or a stored value.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
@@ -74,12 +75,13 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D2 (2026-12-30, adviser): the build makes the file from the Markdown itself, with `mdast-util-from-markdown`, which the app has already, and not from the website's search index. Reason: D33; that index has the docs library's own form and is another site for a server.
 - D3 (2026-12-30, adviser): the file is an asset of the build with a hash in its name, so a browser keeps it for good and a new version brings its own. Reason: NV-12.4's one request, and `offline-app` can keep it with the build's other files.
 - D4 (2026-12-30, adviser): a file that cannot be loaded leaves the Help group out, with no message, and the next opening of the palette tries again. Reason: every other group still works, as it does when the list of diagrams cannot be read.
+- D5 (2026-12-30, adviser): this branch has `feat/stable-and-beta-site` (#1437) merged into it, which is green and waits for 0.5.0. Reason: the address of the docs comes from its `siteAddress` (`apps/web/src/lib/app-info.ts`). It merges after that one; nothing of #1437 is changed here.
 
 ## Handoff
 
 - Done: nothing yet; the plan is written.
 - Left: parts 1 to 3.
 - For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D4.
+- Decisions: D1 to D5.
 - Files: none yet.
 - Open questions: none.

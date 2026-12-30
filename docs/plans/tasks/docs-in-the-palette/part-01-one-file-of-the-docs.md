@@ -20,6 +20,8 @@ Each build of the app carries the docs that belong to it.
 - `meta.json` names pages, folders, separators (`---Text---`) and links (`[Changelog](/changelog)`). A page that is in the folder and in no `meta.json` is a mistake the test should find too, and `index` counts as named by the top one.
 - A page can have a component tag on a line of its own (`<InstallWithAi />`, one on 2026-12-30): it is no text.
 - `apps/web/vite.config.ts` has plugins of its own to copy the pattern from. A JSON file imported with `?url` becomes an asset with a hash, in the dev server too; a generated file is ignored by git and has to exist before Vitest and `svelte-check` run. `scripts/build-tagged-app.ts` (`stable-and-beta-site`) builds an old tag in a worktree of its own, which brings its own docs.
+- `scripts/build-tagged-app.ts`, `scripts/build-pages-site.ts` and the fixture project `versioned-site` are in this branch already (D5): the beta's app at `/next/app/` has the docs of its own checkout.
+- The laptop has little memory: run one check at a time, and leave the type check of everything to CI when it is short.
 
 ## Code
 
