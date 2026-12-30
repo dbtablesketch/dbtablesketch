@@ -157,6 +157,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - On a server, Settings > API tokens has Connect an agent: the settings that connect an AI agent's program to your server, for four programs, each with your server's address and the file they go into. You copy them, and your token stays out of them: they name the environment variable that has it. The section is not there while the admin has the API turned off.
 - Each release has the description of the REST API (`openapi-v1.json`) and of the tools for AI agents (`mcp-tools.json`) among its files, as its server has them, with their hashes in `SHA256SUMS`.
 - From the first release with these files on, the website has a reference of the REST API at `/api/` and of the MCP server at `/mcp/`, made from them: every route and every tool with its parameters, answers and error codes, an example for each route, and the settings that connect an agent. The footer, the docs, `/llms.txt` and `/agents.md` link them.
+- The command palette (Ctrl/Cmd+K) finds pages of the documentation too: type a few words, such as "foreign key" or "how do I undo", and the group Help lists up to five places that have them, each with the text that was found. Enter opens the page at its heading in a new tab. What you type never leaves your browser, and the search goes on without a network once it was used.
 
 ### Changed
 

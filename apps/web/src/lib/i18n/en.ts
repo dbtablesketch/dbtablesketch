@@ -854,12 +854,25 @@ export const messages = {
   },
   commandPalette: {
     title: "Command palette",
-    description: "Search actions, tables, columns and diagrams. Enter runs or goes there.",
+    description:
+      "Search actions, tables, columns, diagrams and the user docs. Enter runs, goes there or opens the page in a new tab.",
     search: "Search actions, tables and columns",
     placeholder: "Type a command, a table or a column...",
     results: "Results",
     noResults: "Nothing matches.",
-    groups: { actions: "Actions", tables: "Tables", columns: "Columns", diagrams: "Diagrams" },
+    groups: {
+      actions: "Actions",
+      tables: "Tables",
+      columns: "Columns",
+      diagrams: "Diagrams",
+      help: "Help",
+    },
+    /** A place in the user docs: the page, or a heading on it. */
+    docsPlace: (title: string, heading: string | null) =>
+      heading === null ? title : `${title} › ${heading}`,
+    /** The same for a screen reader, with the text that was found. */
+    docsPlaceSpoken: (title: string, heading: string | null, excerpt: string) =>
+      [title, heading, excerpt].filter(Boolean).join(", "),
     actions: {
       present: "Present",
       focus: "Focus on the selection",

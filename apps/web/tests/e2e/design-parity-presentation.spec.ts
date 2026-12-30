@@ -96,6 +96,8 @@ for (const theme of themes) {
     for (const side of [preview, real]) {
       await side.page.keyboard.type("orders.");
       await expect(side.page.locator(commandPalette).getByRole("option").first()).toBeVisible();
+      // The user docs come last, once their file is there (NV-12.2).
+      await expect(side.page.locator('[data-palette-group="help"]').first()).toBeAttached();
       await side.page.waitForTimeout(300);
     }
     comparisons.push(

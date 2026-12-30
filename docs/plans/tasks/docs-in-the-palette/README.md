@@ -67,7 +67,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-30.
 - [x] Part 1 One file of the docs (2026-12-31; CI on its commit still open)
 - [x] Part 2 Found by its words (2026-12-31; CI on its commit still open)
-- [ ] Part 3 In the palette, and ready
+- [x] Part 3 In the palette, and ready (2026-12-31; the pull request is marked ready once every check has passed)
 
 ## Decisions
 
@@ -82,20 +82,22 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D9 (2026-12-31, part 2): the order of the results. Titles, headings, text; inside each the whole phrase before its words apart; in text then the page's description, then words in one line, one section, the whole page; at the end the docs' own order. A word found only inside another one comes after all of these, also when it is in a title or heading. Reason: "print" found "Laravel Blueprint" before the page that says how to print.
 - D10 (2026-12-31, part 2): one page has two places at most, and its text is a result only when no title or heading of it has the words. Reason: five places should show at least three pages when there are as many.
 - D11 (2026-12-31, part 2): every word has to be in the page, except small words of a question ("how do I", "a", "the"), which count only in the phrase. "dark mode", "light mode", "login" and "log in" are searched as "dark theme", "light theme" and "sign in", the docs' own names (`docsNames` in `find-docs.ts`). Reason: these are fair questions that the docs answer in other words, and `docs/wiki/` stays as it is.
+- D12 (2026-12-31, part 3): Up and Down scroll the list to the active result. Reason: the Help group is the last one and its results have two lines, so the keyboard went on out of sight. It holds for every group; the order and the limits are as before.
+- D13 (2026-12-31, part 3): after a page of the docs was opened the focus goes back to where it was, as after Escape; every other result leaves it where the result put it. Reason: the person comes back from the other tab to the same place.
+- D14 (2026-12-31, part 3): the landing page's comparison has "The documentation in the command palette" with `mergedAfter("0.1.0-beta.4", ...)`. Reason: this merges only after the release of milestone 0.5.0, which is the next beta. When that release gets another number, the row takes it.
 
 ## Handoff
 
-- Done: parts 1 and 2. Part 2 is `findDocs(userDocs, typed)` in `apps/web/src/lib/features/docs-search/find-docs.ts`, a pure function that gives up to five `{ address, title, heading, excerpt, matched }`, the best first, and an empty list below three characters or when nothing is found.
-- CI: open. When part 2 pushed, no job of part 1's commit (`8e800b63`) had failed, but `js`, `acceptance`, the e2e shards, `performance` and the website's tests had not run, and the push cancelled what was left. So no test of part 1 or 2 has run yet: `scripts/user-docs-file.test.ts`, `scripts/ci/workflow-gates.test.ts`, `user-docs-file.test.ts` and `find-docs.test.ts` in `apps/web/src/lib/features/docs-search/`, `website/tests/e2e/docs-addresses.spec.ts`. Part 3 begins with the check runs of part 2's head commit. `performance` can fail on AI-03.4, which #1438 mends.
-- Checked on the laptop: Prettier and ESLint on the changed files, and the types of the scripts. The app's types show 5 errors, all about the WebAssembly modules, which are not built in this worktree. A small script outside the repository ran the ten questions on the real docs and most of the edge cases, all with the answers the tests expect.
-- Speed, measured once on the laptop with Bun: 0.2 to 0.4 ms for each of the ten questions on the real file, far below 5 ms.
-- The ten questions (NV-12.2) and the page each finds first: "export sql" export, "how do I undo?" selecting-and-editing, "share a link" snapshot-links, "backup" backup-and-upgrade, "postgres" database, "dark mode" getting-started, "foreign key" relationships, "reset password" accounts-and-settings, "shortcuts" keyboard-shortcuts, "print" docs-view. Only "backup" and "shortcuts" are found by a title. A failure names all the addresses that were found.
-- "share a link" finds the snapshot links first and the public links fourth: the description of the first has both words with its title, and the page of public links says "share" only in its text. "large", from the part file's list, finds large-diagrams first and is not among the ten.
-- Checked by the adviser on 2026-12-31: the commits of part 2 read against NV-12.2; nothing was found. No test of parts 1 and 2 had run to its end by then.
-- Left: part 3.
-- For part 3: `address` is below `siteAddress` and already has `#` and the heading's id when there is one; it is different for each result, so it can be the entry's key. `heading` is null when the result is the page. `matched` says where the words were found: `"title"`, `"heading"` or `"text"`. `excerpt` is one line of plain text, at most 122 characters, with "…" where it was cut; it can look like HTML (the page of embeds has an `<iframe>` in its text) and must be shown as text. Give `findDocs` what was typed as it is: it trims and ignores case itself. The palette's own filter on `entry.label` must not run over the docs' entries.
-- For part 3: `loadUserDocs()` keeps nothing, so the one request and the new try after a failure (D4) are the palette's to hold. The server's build has the file, but no test has seen it there yet: the test on both builds is part 3's.
-- Size of the docs' file on 2026-12-31: 198,556 bytes, 61,854 with gzip; a test holds both plus 25%.
-- Decisions: D1 to D11.
-- Files: part 2 `apps/web/src/lib/features/docs-search/find-docs.ts` and its test, `scripts/ci/changes.ts`, `scripts/ci/workflow-gates.test.ts`.
+- Done: parts 1 to 3. The palette of both editors has a Help group below all others, from `findDocs`; Enter and a click open `siteAddress` + `address` in a new tab. `loadUserDocs()` in `load-user-docs.ts` keeps the file for the page (the function that fetches it is now `fetchUserDocs`), and the palette asks for it with the first letter, once in an opening.
+- Criteria and their tests:
+  - NV-12.1: `scripts/user-docs-file.test.ts`, `user-docs-file.test.ts`.
+  - NV-12.2: `find-docs.test.ts` (the ten questions); `apps/web/tests/e2e/command-palette-docs.spec.ts` (last group, the text found, upper and lower case, two letters, keyboard to the last result, axe in both themes, below the diagrams); `apps/web/tests/server/command-palette-docs.spec.ts`.
+  - NV-12.3: `website/tests/e2e/docs-addresses.spec.ts` (every address exists); both `command-palette-docs.spec.ts` (new tab at the heading; selection and undo stay, on the static build).
+  - NV-12.4: `load-user-docs.test.ts`; both `command-palette-docs.spec.ts` (one request, to the app's own address, without what was typed, then offline; a file that fails once). `firstLoadGzipBytes` is unchanged and checked by the bundle's own check.
+  - NV-12.5, which Base does not list: `command-palette-docs.spec.ts` in `tests/e2e` (HTML and a script in the docs show as text).
+- Changed tests: those that count the palette's results leave out the Help group (`paletteOptions`), the 5,000 tables of `canvas-large-diagram.spec.ts` allow 35 results in place of 30 (five of the docs), and the palette's pixel comparison waits for the docs.
+- Not run on the laptop: any test. The local checks passed, but for the 5 known type errors about the WebAssembly modules, which are not built in this worktree.
+- Left: the adviser merges once 0.5.0 is released and #1437 is merged (Rules, D5), and ticks the criteria.
+- Decisions: D1 to D14.
+- Files: part 3 `apps/web/src/lib/features/canvas-ui/command-palette.svelte`, `load-user-docs.ts` and its test, `en.ts` (`commandPalette`), `command-palette-docs-pages.ts` (the steps both specs share), both `command-palette-docs.spec.ts`, `website/lib/landing/feature-comparison.ts`, `CHANGELOG.md`.
 - Open questions: none.

@@ -111,7 +111,7 @@ test("PF-01.2 with Optimized view on the canvas draws full cards from 50%, key c
   await expect(header.getByTestId("table-name")).toHaveCount(1);
 });
 
-test("PF-01.3 with 5,000 tables the command palette keeps at most 30 results in the page", async ({
+test("PF-01.3 with 5,000 tables the command palette keeps at most 35 results in the page", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -121,11 +121,12 @@ test("PF-01.3 with 5,000 tables the command palette keeps at most 30 results in 
   await page.keyboard.press(`${modifier}+k`);
   await expect(palette).toBeVisible();
   await expect(search).toBeFocused();
+  // Ten actions, ten tables, ten columns and five pages of the user docs (NV-12.2).
   for (const query of ["", "table", "id", "name"]) {
     await search.fill(query);
     await expect(palette.getByRole("option").first()).toBeVisible();
     expect(await palette.getByRole("option").count(), `results for "${query}"`).toBeLessThanOrEqual(
-      30,
+      35,
     );
   }
   // Every table can still be found: the last one by its name.

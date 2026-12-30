@@ -1,14 +1,19 @@
 <script lang="ts">
   // The command palette, Ctrl/Cmd+K (NV-03, NV-08.2, feature 26): one search over actions, tables,
-  // columns and other diagrams, given by the editor that renders it. Up and Down move, Enter runs
-  // or goes there, Escape closes. A table opens in the Tables list and the canvas scrolls to it; a
-  // column also puts the cursor in its name.
-  import { untrack } from "svelte";
+  // columns and other diagrams, given by the editor that renders it, and over the user docs
+  // (NV-12). Up and Down move, Enter runs or goes there, Escape closes. A table opens in the Tables
+  // list and the canvas scrolls to it; a column also puts the cursor in its name; a page of the docs
+  // opens in a new tab.
+  import { tick, untrack } from "svelte";
 
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
 
+  import { siteAddress } from "#lib/app-info.ts";
   import { formatShortcut } from "#lib/commands/shortcut-format.ts";
   import type { DiagramSwitch, OtherDiagram } from "#lib/features/diagrams/diagram-switch.ts";
+  import { findDocs } from "#lib/features/docs-search/find-docs.ts";
+  import { loadUserDocs } from "#lib/features/docs-search/load-user-docs.ts";
+  import type { UserDocs } from "#lib/features/docs-search/user-docs.ts";
   import { drawingMessages } from "#lib/i18n/drawing-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
 
@@ -45,9 +50,13 @@
 
   type PaletteEntry = {
     key: string;
-    group: "actions" | "tables" | "columns" | "diagrams";
+    group: "actions" | "tables" | "columns" | "diagrams" | "help";
     label: string;
     detail?: string;
+    /** The piece of the docs that was found, in a line of its own. */
+    excerpt?: string;
+    /** What a screen reader says in place of the visible text. */
+    spokenName?: string;
     shortcut?: string;
     run: () => void;
   };
@@ -57,6 +66,8 @@
   let searchField = $state<HTMLInputElement | null>(null);
   let columnMatches = $state<PaletteColumn[]>([]);
   let diagrams = $state.raw<OtherDiagram[]>([]);
+  let userDocs = $state.raw<UserDocs | null>(null);
+  let hasAskedForDocs = false;
 
   // Columns come from the editor's finder, which may answer later: only the latest search's
   // answer is kept.
@@ -74,6 +85,18 @@
       }
     });
   });
+
+  // The search orders the docs itself and finds words in their text, so `matches` is not for them.
+  const docsEntries = $derived.by((): PaletteEntry[] =>
+    (userDocs ? findDocs(userDocs, query) : []).map(({ address, title, heading, excerpt }) => ({
+      key: `docs:${address}`,
+      group: "help",
+      label: labels.docsPlace(title, heading),
+      excerpt,
+      spokenName: labels.docsPlaceSpoken(title, heading, excerpt),
+      run: () => window.open(`${siteAddress}${address}`, "_blank", "noopener"),
+    })),
+  );
 
   const entries = $derived.by((): PaletteEntry[] => {
     const actionEntries: PaletteEntry[] = actions.map((action) => ({
@@ -110,6 +133,7 @@
       ...limit(tableEntries, search === "" ? 6 : 10),
       ...(search === "" ? [] : limit(columnEntries, 10)),
       ...(search === "" ? [] : limit(diagramEntries, 10)),
+      ...docsEntries,
     ];
   });
 
@@ -122,6 +146,7 @@
   $effect(() => {
     if (isOpen) {
       query = "";
+      hasAskedForDocs = false;
       untrack(() => void readDiagrams());
       requestAnimationFrame(() => searchField?.focus());
     }
@@ -130,6 +155,18 @@
   /** Once per opening, not per letter; the palette goes on without a list that cannot be read. */
   async function readDiagrams() {
     diagrams = await diagramSwitch.readOthers().catch(() => []);
+  }
+
+  /**
+   * The docs are asked for with the first letter, once in an opening; without them the palette has
+   * no Help group, and the next opening tries again (NV-12.4).
+   */
+  async function readUserDocs(typed: string) {
+    if (userDocs || hasAskedForDocs || typed.trim() === "") {
+      return;
+    }
+    hasAskedForDocs = true;
+    userDocs = await loadUserDocs().catch(() => null);
   }
 
   /** The entry chosen with Enter or a click; it runs once the dialog has closed (D5). */
@@ -145,24 +182,34 @@
 
   /**
    * When the palette closes after an entry was chosen, the entry runs now and the dialog does not
-   * give the focus back, so going to a column leaves the cursor in its name (owner, D5).
+   * give the focus back, so going to a column leaves the cursor in its name (owner, D5). The docs
+   * open in another tab, so here the focus goes back to where it was.
    */
   function handleCloseAutoFocus(event: Event) {
     const entry = pendingEntry;
     pendingEntry = null;
     if (entry) {
-      event.preventDefault();
+      if (entry.group !== "help") {
+        event.preventDefault();
+      }
       entry.run();
     }
+  }
+
+  /** Makes the entry the active one and scrolls the list to it. */
+  async function moveTo(index: number) {
+    activeIndex = Math.max(0, Math.min(entries.length - 1, index));
+    await tick();
+    document.getElementById(`command-palette-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
   }
 
   function handleKeyDown(event: KeyboardEvent) {
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      activeIndex = Math.min(entries.length - 1, activeIndex + 1);
+      void moveTo(activeIndex + 1);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      activeIndex = Math.max(0, activeIndex - 1);
+      void moveTo(activeIndex - 1);
     } else if (event.key === "Enter") {
       event.preventDefault();
       runEntry(entries[activeIndex]);
@@ -188,6 +235,7 @@
       aria-label={labels.search}
       placeholder={labels.placeholder}
       class="h-12 w-full border-b bg-transparent px-4 text-sm outline-none placeholder:text-muted-foreground"
+      oninput={(event) => void readUserDocs(event.currentTarget.value)}
       onkeydown={handleKeyDown}
     />
     <ul
@@ -211,17 +259,26 @@
           id="command-palette-{index}"
           role="option"
           aria-selected={index === activeIndex}
+          aria-label={entry.spokenName}
+          data-palette-group={entry.group}
           class="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm aria-selected:bg-accent"
           onpointermove={() => (activeIndex = index)}
           onclick={() => runEntry(entry)}
         >
-          <span
-            class={[
-              "min-w-0 flex-1 truncate",
-              (entry.group === "tables" || entry.group === "columns") && "font-mono",
-            ]}
-            dir={entry.group === "diagrams" ? "auto" : undefined}>{entry.label}</span
-          >
+          {#if entry.excerpt !== undefined}
+            <span class="min-w-0 flex-1">
+              <span class="block truncate">{entry.label}</span>
+              <span class="block truncate text-xs text-muted-foreground">{entry.excerpt}</span>
+            </span>
+          {:else}
+            <span
+              class={[
+                "min-w-0 flex-1 truncate",
+                (entry.group === "tables" || entry.group === "columns") && "font-mono",
+              ]}
+              dir={entry.group === "diagrams" ? "auto" : undefined}>{entry.label}</span
+            >
+          {/if}
           {#if entry.detail}
             <span class="shrink-0 font-mono text-xs text-muted-foreground">{entry.detail}</span>
           {/if}
