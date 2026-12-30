@@ -11,6 +11,7 @@ use axum::http::{Method, Request, StatusCode};
 use dbtablesketch_server::features::api::route_rules::TokenRightsRow;
 use dbtablesketch_server::features::api_tokens::api_token::ApiTokenScope;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
+use dbtablesketch_server::features::proposals::repository::PROPOSAL_NOT_FOUND_MESSAGE;
 use serde_json::{Value, json};
 use time::Duration;
 
@@ -19,16 +20,17 @@ use common::fixed_now;
 use common::sharing_server::{LIBRARY_ID, SharingServer};
 use common::signed_in_routes::every_signed_in_request;
 use common::team_server::{MEMBER_USER_ID, TeamServer, grant_path};
+use common::v1_proposals::{EXAMPLE_PROPOSAL_ID, add_example_proposal};
 use common::v1_requests::{
     assert_v1_answer, example_path, example_request, make_api_token, routes_with_token, v1_get,
-    v1_library_path, v1_request,
+    v1_library_path,
 };
 
 const SECOND_TEAM_ID: &str = "second-team";
 
-/// Sends every line of the table with a token that must not find the library: each route below a
-/// diagram answers as for an unknown id, any other one does not name it, and nothing changes. The one that
-/// makes a diagram names no other and changes something, so it is not sent.
+/// Sends every line of the table with a `read_write` token that must not find the library: each route below
+/// a diagram or a proposal answers as for an unknown id, any other one does not name it, and nothing
+/// changes. The one that makes a diagram names no other and changes something, so it is not sent.
 async fn assert_library_is_missing(server: &SharingServer, token: &str, case: &str) {
     // The first request stores when the token was used, and those after it at the same time do not.
     v1_get(server, "/v1/diagrams", Some(token)).await;
@@ -37,24 +39,32 @@ async fn assert_library_is_missing(server: &SharingServer, token: &str, case: &s
         let path = example_path(rule);
         let case = format!("{} {path}: {case}", rule.method);
         let answer = server
-            .send_request(v1_request(rule.method.clone(), &path, Some(token)))
+            .send_request(example_request(rule, Some(token)))
             .await;
         assert_v1_answer(&answer, &case);
-        if !rule.path.contains("{diagram_id}") {
+        let (known_id, missing_id, message) = if rule.path.contains("{diagram_id}") {
+            (LIBRARY_ID, MISSING_DIAGRAM_ID, DIAGRAM_NOT_FOUND_MESSAGE)
+        } else if rule.path.contains("{proposal_id}") {
+            (
+                EXAMPLE_PROPOSAL_ID,
+                MISSING_DIAGRAM_ID,
+                PROPOSAL_NOT_FOUND_MESSAGE,
+            )
+        } else {
             let text = String::from_utf8_lossy(&answer.body);
             assert!(!text.contains(LIBRARY_ID), "{case}");
             continue;
-        }
+        };
         assert_eq!(answer.status, StatusCode::NOT_FOUND, "{case}");
         assert_eq!(
             answer.json(),
-            json!({ "error": { "code": "not_found", "message": DIAGRAM_NOT_FOUND_MESSAGE } }),
+            json!({ "error": { "code": "not_found", "message": message } }),
             "{case}"
         );
-        let missing_path = path.replace(LIBRARY_ID, MISSING_DIAGRAM_ID);
-        let missing = server
-            .send_request(v1_request(rule.method.clone(), &missing_path, Some(token)))
-            .await;
+        let mut missing_request = example_request(rule, Some(token));
+        let missing_path = path.replace(known_id, missing_id);
+        *missing_request.uri_mut() = missing_path.parse().expect("the path is an address");
+        let missing = server.send_request(missing_request).await;
         assert!(answer == missing, "{case} answers as an unknown id");
     }
     assert!(
@@ -89,6 +99,7 @@ async fn library_level(server: &SharingServer, token: &str) -> Option<String> {
 #[tokio::test]
 async fn ap_01_4_a_read_token_opens_only_the_routes_that_need_read() {
     let server = SharingServer::start("v1-scopes").await;
+    add_example_proposal(&server).await;
     let made = make_api_token(&server, &server.owner_token, None, "read").await;
     for rule in routes_with_token() {
         let path = example_path(rule);
@@ -115,6 +126,7 @@ async fn ap_01_4_a_read_token_opens_only_the_routes_that_need_read() {
 async fn ap_01_4_a_diagram_without_a_level_or_of_another_place_is_a_missing_one() {
     let team_server = TeamServer::start("v1-rights-places").await;
     let server = &team_server.server;
+    add_example_proposal(server).await;
     let team_id = Some(team_server.team_id.as_str());
     team_server.set_role(MEMBER_USER_ID, "member").await;
     team_server
@@ -176,10 +188,11 @@ async fn ap_01_4_a_diagram_without_a_level_or_of_another_place_is_a_missing_one(
 async fn ap_01_4_a_level_counts_from_the_next_request_on() {
     let team_server = TeamServer::start("v1-rights-levels").await;
     let server = &team_server.server;
+    add_example_proposal(server).await;
     let team_id = Some(team_server.team_id.as_str());
     team_server.set_role(MEMBER_USER_ID, "member").await;
     team_server.move_library_into_team().await;
-    let made = make_api_token(server, &server.member_token, team_id, "read").await;
+    let made = make_api_token(server, &server.member_token, team_id, "read_write").await;
     let grantee = format!("users/{MEMBER_USER_ID}");
 
     assert_eq!(library_level(server, &made.token).await, None);
@@ -215,6 +228,7 @@ async fn ap_01_4_a_level_counts_from_the_next_request_on() {
 async fn ap_01_4_an_instance_admins_token_opens_nothing_more() {
     let team_server = TeamServer::start("v1-rights-instance-admin").await;
     let server = &team_server.server;
+    add_example_proposal(server).await;
     let team_id = Some(team_server.team_id.as_str());
     team_server.set_role(MEMBER_USER_ID, "member").await;
     team_server
@@ -276,6 +290,7 @@ async fn ap_01_5_a_token_opens_no_route_of_the_app() {
 #[tokio::test]
 async fn ap_01_5_a_session_opens_nothing_at_v1_and_is_not_renewed_there() {
     let server = SharingServer::start("v1-cookie").await;
+    add_example_proposal(&server).await;
     let made = make_api_token(&server, &server.owner_token, None, "read_write").await;
     let session_cookie = format!("dbtablesketch_session={}", server.owner_token);
     // Late enough that a request to the app renews the session.

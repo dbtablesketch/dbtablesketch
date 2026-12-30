@@ -1,7 +1,9 @@
 //! The digest of a review (D30): the same for the same listed changes, another one as soon as
-//! anything listed is another, and nothing of the layout in it. The value itself is held for the
-//! native and the WebAssembly core by the conformance check "PR-03.5 patch.review lists ...".
+//! anything listed is another, and nothing of the layout in it. The value itself is held by
+//! `packages/core-protocol/fixtures/patch-digest/`, which the server's tests and the conformance suite
+//! of the WebAssembly core read too.
 
+use dbtablesketch_core::protocol::Bytes;
 use dbtablesketch_core::{Core, CoreEnvironment};
 use serde_json::{Value, json};
 
@@ -106,6 +108,20 @@ fn it_is_sha_256_in_lowercase_hex() {
 }
 
 #[test]
+fn every_build_of_the_core_makes_the_digest_of_the_shared_patch() {
+    let text = include_str!("../../../packages/core-protocol/fixtures/patch-digest/blog.json");
+    let fixture: Value = serde_json::from_str(text).expect("the fixture is JSON");
+    let document = fixture["document"].to_string();
+    let mut session = shop();
+    let bytes = Bytes::marker_of(document.as_bytes());
+    session.call("open", json!({ "bytes": bytes }));
+    assert_eq!(
+        session.digest(fixture["ops"].clone()),
+        fixture["digest"].as_str().expect("a digest")
+    );
+}
+
+#[test]
 fn the_order_of_the_operations_makes_no_difference() {
     let operations = [
         rename("users", "people"),
@@ -144,6 +160,7 @@ fn every_listed_value_counts() {
     assert_eq!(digests.len(), patch_count, "two patches have one digest");
 }
 
+// AC: PR-05.4
 #[test]
 fn the_looks_do_not_count() {
     let mut session = shop();
@@ -161,6 +178,7 @@ fn the_looks_do_not_count() {
     assert_eq!(session.digest(json!(with_looks)), before);
 }
 
+// AC: PR-05.4
 #[test]
 fn somebody_elses_change_counts_only_where_it_is_listed() {
     let operations =
@@ -197,4 +215,30 @@ fn somebody_elses_change_counts_only_where_it_is_listed() {
         before,
         "the old value is another"
     );
+}
+
+// AC: PR-05.4
+#[test]
+fn what_is_new_in_a_table_that_goes_away_counts() {
+    let operations = json!([{ "op": "table.delete", "id": "users" }]);
+    let before = shop().digest(operations.clone());
+    for new_content in [
+        json!({ "op": "column.add", "table_id": "users",
+            "column": { "id": "users-age", "name": "age" } }),
+        json!({ "op": "index.add", "table_id": "users", "index": { "id": "by-email",
+            "name": "by_email", "kind": "index", "method": null,
+            "parts": [{ "column_id": "users-email", "order": "asc" }], "comment": "" } }),
+        // A line to the table goes with it.
+        json!({ "op": "relationship.add", "relationship": { "id": "paid-by", "kind": "many_to_one",
+            "from": { "table_id": "orders", "column_ids": ["orders-id"] },
+            "to": { "table_id": "users", "column_ids": ["users-id"] } } }),
+    ] {
+        let mut session = shop();
+        session.apply(json!([new_content]));
+        assert_ne!(
+            session.digest(operations.clone()),
+            before,
+            "{new_content} is lost unseen"
+        );
+    }
 }

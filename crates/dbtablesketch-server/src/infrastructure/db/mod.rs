@@ -112,6 +112,7 @@ mod invitation_sql;
 mod notification_sql;
 mod password_reset_sql;
 mod postgres;
+mod proposal_sql;
 mod provider_membership_sql;
 mod single_sign_on_sql;
 mod sqlite;
@@ -155,6 +156,7 @@ use crate::features::invitations::repository::InvitationRepository;
 use crate::features::live::repository::BatchRepository;
 use crate::features::notifications::repository::NotificationRepository;
 use crate::features::password_reset::repository::PasswordResetRepository;
+use crate::features::proposals::repository::ProposalRepository;
 use crate::features::sharing::repository::{
     DiagramAccess, SharedVersion, SharedVersionListEntry, SharingRepository, Visibility,
 };
@@ -211,6 +213,8 @@ pub struct AppDatabase {
     pub sharing: Arc<dyn SharingRepository>,
     /// Where the diagrams' discussions are stored.
     pub discussions: Arc<dyn DiscussionRepository>,
+    /// Where the proposals for the diagrams are stored.
+    pub proposals: Arc<dyn ProposalRepository>,
     /// Where the tokens of private embeds are stored.
     pub embed_tokens: Arc<dyn EmbedTokenRepository>,
     /// Where API tokens are stored.
@@ -271,6 +275,7 @@ impl From<SqliteDatabase> for AppDatabase {
             versions: ports.clone(),
             sharing: ports.clone(),
             discussions: ports.clone(),
+            proposals: ports.clone(),
             embed_tokens: ports.clone(),
             api_tokens: ports.clone(),
             idempotency_keys: ports.clone(),
@@ -308,6 +313,7 @@ impl From<PostgresDatabase> for AppDatabase {
             versions: ports.clone(),
             sharing: ports.clone(),
             discussions: ports.clone(),
+            proposals: ports.clone(),
             embed_tokens: ports.clone(),
             api_tokens: ports.clone(),
             idempotency_keys: ports.clone(),

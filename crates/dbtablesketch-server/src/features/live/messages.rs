@@ -19,6 +19,7 @@ use super::sent_batch::{RefusedBatch, SentChange, SentCode};
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
 use crate::features::discussions::told_event::ToldDiscussionEvent;
+use crate::features::proposals::told_event::ToldProposalEvent;
 
 /// A message from the editor.
 #[derive(Debug)]
@@ -336,6 +337,8 @@ pub enum ServerMessage<'message> {
         /// The number of the last message read in it; null exactly when `thread_id` is.
         last_read_number: Option<i64>,
     },
+    /// A proposal was sent, decided about, opened again or deleted.
+    Proposal(&'message ToldProposalEvent),
 }
 
 impl ServerMessage<'_> {
@@ -350,8 +353,8 @@ impl ServerMessage<'_> {
     }
 }
 
-/// A written message about a discussion, shared by all whom it is told to. Its `Debug` leaves the text
-/// out, which holds what somebody wrote.
+/// A written message about a discussion or a proposal, shared by all whom it is told to. Its `Debug`
+/// leaves the text out, which can hold what somebody wrote.
 #[derive(Clone)]
 pub struct ToldText(Utf8Bytes);
 
@@ -454,6 +457,7 @@ mod tests {
     use crate::features::discussions::dto::{MessageBody, ThreadBody, ThreadStateBody};
     use crate::features::discussions::repository::{Participant, StoredMessage, StoredThread};
     use crate::features::discussions::told_event::DiscussionChange;
+    use crate::features::proposals::told_event::ProposalChange;
 
     const BATCH_ID: &str = "0193b8a0-0000-7000-8000-0000000000b1";
 
@@ -568,6 +572,8 @@ mod tests {
         ];
         let discussion_events = discussion_events();
         let from_discussions = discussion_events.iter().map(ServerMessage::Discussion);
+        let proposal_events = proposal_events();
+        let from_proposals = proposal_events.iter().map(ServerMessage::Proposal);
         let from_server = from_server
             .into_iter()
             .chain(from_discussions)
@@ -584,6 +590,7 @@ mod tests {
                     last_read_number: None,
                 },
             ])
+            .chain(from_proposals)
             .collect::<Vec<_>>();
         let written = serde_json::to_value(from_server).expect("the messages are written");
         assert_eq!(written, examples["from_server"]);
@@ -704,6 +711,26 @@ mod tests {
                 change,
             })
             .collect()
+    }
+
+    /// One event of each kind, as the examples have them.
+    fn proposal_events() -> Vec<ToldProposalEvent> {
+        let [ada, grace] = ada_and_grace();
+        [
+            (&grace, ProposalChange::Sent, 2),
+            (&ada, ProposalChange::Declined, 1),
+            (&ada, ProposalChange::Reopened, 2),
+            (&ada, ProposalChange::Applied, 1),
+            (&grace, ProposalChange::Deleted, 1),
+        ]
+        .into_iter()
+        .map(|(person, change, open_count)| ToldProposalEvent {
+            proposal_id: "0193b8a0-0000-7000-8000-000000000091".to_owned(),
+            change,
+            user_name: person.name.clone(),
+            open_count,
+        })
+        .collect()
     }
 
     #[test]

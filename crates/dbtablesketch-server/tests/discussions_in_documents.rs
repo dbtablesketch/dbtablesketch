@@ -5,9 +5,7 @@
 
 mod common;
 
-use axum::body::Body;
-use axum::http::header::{CONTENT_TYPE, COOKIE, DATE};
-use axum::http::{Method, Request, StatusCode};
+use axum::http::StatusCode;
 use dbtablesketch_server::features::access::level::AccessLevel;
 use serde_json::{Value, json};
 
@@ -15,61 +13,11 @@ use common::discussion_steps::{
     change_library, discuss_library, numbered_id, owner_user_id, read_discussions,
     start_discussing, start_thread,
 };
-use common::sharing_server::{Answer, LIBRARY_DOCUMENT, SharingServer, diagram_path};
+use common::document_answers::{answers_from_the_document, upload_thumbnail, version_document};
+use common::sharing_server::LIBRARY_DOCUMENT;
 
 const GROUP_ID: &str = "lending";
 const NOTE_ID: &str = "reminder";
-
-/// Everything the owner reads that is made from the document, with its name for the messages.
-async fn answers_from_the_document(
-    server: &SharingServer,
-    version_id: &str,
-) -> Vec<(&'static str, Answer)> {
-    let mut answers = Vec::new();
-    for (name, path) in [
-        ("the diagram", diagram_path()),
-        ("the list", "/api/diagrams".to_owned()),
-        ("the thumbnail", format!("{}/thumbnail", diagram_path())),
-        ("the versions", format!("{}/versions", diagram_path())),
-        (
-            "a version",
-            format!("{}/versions/{version_id}", diagram_path()),
-        ),
-    ] {
-        let mut answer = server
-            .send(Method::GET, &path, None, Some(&server.owner_token))
-            .await;
-        assert_eq!(answer.status, StatusCode::OK, "{name}");
-        answer.headers.remove(DATE);
-        answers.push((name, answer));
-    }
-    answers
-}
-
-async fn upload_thumbnail(server: &SharingServer) {
-    let request = Request::put(format!("{}/thumbnail?revision=1", diagram_path()))
-        .header(CONTENT_TYPE, "image/webp")
-        .header(
-            COOKIE,
-            format!("dbtablesketch_session={}", server.owner_token),
-        )
-        .body(Body::from("a small image"))
-        .expect("the request is valid");
-    let uploaded = server.send_request(request).await;
-    assert_eq!(uploaded.status, StatusCode::NO_CONTENT);
-}
-
-/// The document of a version as the owner reads it.
-async fn version_document(server: &SharingServer, version_id: &str) -> Value {
-    let path = format!("{}/versions/{version_id}", diagram_path());
-    let answer = server
-        .send(Method::GET, &path, None, Some(&server.owner_token))
-        .await;
-    assert_eq!(answer.status, StatusCode::OK);
-    let document = answer.json()["document"].clone();
-    assert!(document.is_object(), "the answer has the document");
-    document
-}
 
 // AC: DS-01.5
 #[tokio::test]

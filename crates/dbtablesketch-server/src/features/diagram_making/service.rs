@@ -11,7 +11,7 @@ use super::import_places::ImportPlaces;
 use super::{DiagramInput, MadeDiagram, MakingError, make_diagram};
 use crate::error::AppError;
 use crate::features::accounts::repository::User;
-use crate::features::api::idempotency::{IdempotencyService, KeyedRequest};
+use crate::features::api::idempotency::{IdempotencyService, KeyedRequest, MadeByKey, MadeOnce};
 use crate::features::auth::clock::Clock;
 use crate::features::diagrams::repository::DiagramListEntry;
 use crate::features::diagrams::service::DiagramService;
@@ -110,31 +110,28 @@ impl DiagramMakingService {
         order: DiagramOrder,
         keyed_request: KeyedRequest,
     ) -> Result<StoredMadeDiagram, MakingError> {
-        if let Some(diagram_id) = self.idempotency.take(&keyed_request).await? {
-            return self
-                .find_first_diagram(&creator, team_id.as_deref(), &diagram_id)
-                .await
-                .map_err(Into::into);
-        }
         let service = self.clone();
         let taken_request = keyed_request.clone();
-        // In a task of its own, so that a panic frees the key too.
-        let outcome = tokio::spawn(async move {
+        let (maker, place_team_id) = (creator.clone(), team_id.clone());
+        let make = async move {
             service
                 .make_and_store_in_a_place(
-                    &creator,
-                    team_id.as_deref(),
+                    &maker,
+                    place_team_id.as_deref(),
                     order,
                     Some(&taken_request),
                 )
                 .await
-        })
-        .await
-        .unwrap_or_else(|error| Err(AppError::internal(error).into()));
-        if outcome.is_err() {
-            self.idempotency.free(&keyed_request).await;
+        };
+        match self.idempotency.make_once(&keyed_request, make).await? {
+            MadeOnce::Now(made) => Ok(made),
+            MadeOnce::Before(MadeByKey::Diagram(diagram_id)) => self
+                .find_first_diagram(&creator, team_id.as_deref(), &diagram_id)
+                .await
+                .map_err(Into::into),
+            // The key was used at another address (AP-07.3).
+            MadeOnce::Before(MadeByKey::Proposal(_)) => Err(AppError::IdempotencyKeyReused.into()),
         }
-        outcome
     }
 
     /// The diagram an earlier request with the same key made, as it is now.
@@ -181,7 +178,14 @@ impl DiagramMakingService {
             warnings,
             skipped,
             ..
-        } = make_diagram(input, name, dialect, self.clock.clone()).await?;
+        } = make_diagram(
+            input,
+            name,
+            dialect,
+            self.clock.clone(),
+            self.max_diagram_bytes,
+        )
+        .await?;
         // The editor could not save such a diagram.
         if document.len() > self.max_diagram_bytes {
             return Err(AppError::DiagramTooLarge.into());

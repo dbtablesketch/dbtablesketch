@@ -35,7 +35,7 @@ pub fn without_quoted_inputs(next: PanicHook) -> PanicHook {
 
 /// Runs `work` on a thread of its own and waits for it. The work goes on to its end when nobody waits
 /// any more. A panic in it is the error of this one request.
-pub(super) async fn run_on_import_thread<Answer: Send + 'static>(
+pub(crate) async fn run_on_import_thread<Answer: Send + 'static>(
     work: impl FnOnce() -> Answer + Send + 'static,
 ) -> Result<Answer, AppError> {
     let (sender, receiver) = oneshot::channel();

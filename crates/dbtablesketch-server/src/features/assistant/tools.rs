@@ -148,9 +148,15 @@ impl QuestionTools {
         mark: Arc<RequestMark>,
         clock: Arc<dyn Clock>,
         import_places: Arc<ImportPlaces>,
+        max_diagram_bytes: usize,
     ) -> Self {
         Self {
-            suggestion: SuggestionSoFar::new(&asked_diagram, clock, import_places),
+            suggestion: SuggestionSoFar::new(
+                &asked_diagram,
+                clock,
+                import_places,
+                max_diagram_bytes,
+            ),
             seen_diagram: Arc::clone(&asked_diagram),
             asked_diagram,
             mark,

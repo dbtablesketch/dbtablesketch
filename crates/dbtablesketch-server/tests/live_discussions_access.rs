@@ -12,7 +12,6 @@ use common::discussion_steps::{
 };
 use common::live_client::{LiveServer, batch_message, rename_diagram};
 use common::sharing_server::LIBRARY_ID;
-use common::team_server::{MEMBER_USER_ID, grant_path, level_body};
 
 /// The code of a connection to a diagram that its person has no level on.
 const DIAGRAM_MISSING: u16 = 4404;
@@ -46,21 +45,6 @@ async fn answer_status(
         .status
 }
 
-/// Changes the member's level through the API, which tells their connection.
-async fn change_level(live: &LiveServer, level: Option<&str>) {
-    let path = grant_path(&format!("users/{MEMBER_USER_ID}"));
-    let owner_token = &live.server.owner_token;
-    let changed = match level {
-        Some(level) => {
-            let body = level_body(level);
-            live.send(Method::PUT, &path, Some(&body), owner_token)
-                .await
-        }
-        None => live.send(Method::DELETE, &path, None, owner_token).await,
-    };
-    assert!(changed.status.is_success(), "{}", changed.status);
-}
-
 /// Whether the message is an event with this count.
 fn is_event(message: &Value, discussion_count: i64) -> bool {
     message["type"] == "discussion" && message["discussion_count"] == discussion_count
@@ -79,7 +63,7 @@ async fn rt_03_6_at_view_everything_still_comes_and_at_none_nothing_does() {
     assert_eq!(answered, StatusCode::CREATED);
     assert!(is_event(&member.receive().await, 2), "one's own too");
 
-    change_level(&live, Some("view")).await;
+    live.change_level(Some("view")).await;
     let access = member.receive().await;
     assert_eq!(access, json!({ "type": "access", "access": "view" }));
     let refused = answer_status(&live, member_token, &thread_id, 4).await;
@@ -88,7 +72,7 @@ async fn rt_03_6_at_view_everything_still_comes_and_at_none_nothing_does() {
     assert_eq!(answered, StatusCode::CREATED);
     assert!(is_event(&member.receive().await, 3));
 
-    change_level(&live, None).await;
+    live.change_level(None).await;
     for number in 0..LATER_ANSWERS {
         let answered = answer_status(&live, owner_token, &thread_id, 0x10 + number).await;
         assert_eq!(answered, StatusCode::CREATED);
@@ -109,7 +93,7 @@ async fn rt_03_6_a_change_that_is_being_taken_lets_no_event_through_after_the_le
             .send(batch_message(number, 1, rename_diagram("Busy")))
             .await;
     }
-    change_level(&live, None).await;
+    live.change_level(None).await;
     for number in 0..LATER_ANSWERS {
         let owner_token = &live.server.owner_token;
         let answered = answer_status(&live, owner_token, &thread_id, 0x10 + number).await;

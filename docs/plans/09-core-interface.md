@@ -232,6 +232,12 @@ link's writer chose them, which may look like names (`"id": "users"`):
   operations on a new diagram in a short session and gives its file to
   `import.parse`, so they only add to an open diagram; one without objects gets
   `patch.apply` itself, labeled "Import"
+- A host can set how many bytes the operations of one patch may add, here and in
+  `patch.review` (2026-12-30, `CoreEnvironment::most_bytes_added_by_a_patch`):
+  the operation that goes beyond it fails with `too_large`, before a small patch
+  that copies a large table again and again fills the memory. What an operation
+  takes away makes no room. The server sets it to its largest diagram and the
+  import limit together; the app sets none
 - The core never sees the link's text, so the app checks its `version` (1, or
   left out, AL-03.4), its size and that it
   is not nested deeper than JSON messages may be. The TypeScript core answers
@@ -1404,7 +1410,7 @@ connection with 1008.
 | `discussion` | something in a discussion changed (below) |
 | `discussion_count` | `discussion_count` alone: another server on the same database stored something in the discussions (below) |
 | `discussion_read` | `thread_id`, `last_read_number`, both null after Mark all as read: only to the same person's connections (below) |
-| `proposal` | `proposal_id`, `change` (`sent`, `applied`, `declined`, `reopened`, `deleted`), `user_name`, `open_count` (Phase 4, PR-02.2). It is not kept: the editor reads the list again after `joined` |
+| `proposal` | `proposal_id`, `change` (`sent`, `applied`, `declined`, `reopened`, `deleted`), `user_name` (of who did it), `open_count` (Phase 4, PR-02.2), counted once the write is stored, so the last one told is the newest. An expired proposal tells nothing, and a write that another server on the same database took is not told either. It is not kept: the editor reads the list again after `joined` |
 
 - **Undo** is a batch with one operation, `changes.revert { changes, mode }`.
   A change is `{ kind, id, field, before, after }`, an object that came or went

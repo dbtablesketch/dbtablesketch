@@ -21,6 +21,8 @@ use crate::features::access::repository::{AccessRepository, PersonOnDiagram};
 use crate::features::auth::current_user::CurrentUser;
 use crate::features::diagrams::service::{SavedDiagram, diagram_not_found};
 use crate::features::discussions::told_event::DiscussionNews;
+use crate::features::proposals::applying::{AppliedRevision, ApplyOrder};
+use crate::features::proposals::told_event::ProposalNews;
 use crate::state::AppState;
 
 /// Joins diagrams and takes batches for signed-in people, with the ports it needs.
@@ -40,6 +42,7 @@ impl FromRef<AppState> for LiveService {
                 batches: state.batches.clone(),
                 diagrams: state.diagrams.clone(),
                 discussions: state.discussions.clone(),
+                proposals: state.proposals.clone(),
                 clock: state.clock.clone(),
                 max_diagram_bytes: state.max_diagram_bytes,
                 code_readings: state.open_diagrams.code_readings.clone(),
@@ -154,6 +157,30 @@ impl LiveService {
         .map_err(AppError::internal)?
     }
 
+    /// Applies a proposal of the diagram as one change that everybody is told (PR-04.1). Needs edit, which is
+    /// judged again as it is stored. It changes nothing and answers 409 `proposal_closed` when somebody
+    /// decided first or it is expired, 409 `review_outdated`, `proposal_does_not_fit` or `no_changes` when
+    /// it does not do on the newest document what the person saw, 413 `diagram_too_large`, and 422
+    /// `invalid_fields` for the id of a batch that the diagram has.
+    ///
+    /// The review takes a processor for a while, so the caller holds one of the places for imports. The
+    /// work goes on when the caller stops waiting.
+    pub async fn apply_proposal(
+        &self,
+        user_id: &str,
+        diagram_id: &str,
+        order: ApplyOrder,
+    ) -> Result<AppliedRevision, AppError> {
+        let level = self.access.find_level(user_id, diagram_id).await?;
+        LevelCheck::new(user_id, AccessLevel::Edit).judge(level)?;
+        let diagram = self.open_diagrams.diagram(diagram_id);
+        let storage = self.storage.clone();
+        let user_id = user_id.to_owned();
+        tokio::spawn(async move { diagram.apply_proposal(&storage, &user_id, &order).await })
+            .await
+            .map_err(AppError::internal)?
+    }
+
     /// Tells an open diagram that a whole document was saved as `revision` without it. The document is
     /// stored whatever comes of this, so a failure is only logged: the next look finds it.
     pub async fn take_in_saved(&self, diagram_id: &str, revision: i64) {
@@ -206,6 +233,15 @@ impl LiveService {
         })
         .await
         .map_err(AppError::internal)?
+    }
+
+    /// Tells everybody who has the diagram open of a proposal's write, which has to be stored. That stays
+    /// whatever comes of this, so a failure is only logged. The caller sees to it that this runs also when
+    /// the client has hung up.
+    pub async fn tell_proposal(&self, diagram_id: &str, news: ProposalNews) {
+        if let Some(diagram) = self.open_diagrams.find(diagram_id) {
+            log_failure(diagram.tell_proposal(&self.storage, news).await);
+        }
     }
 
     /// Whether the diagram is still there, for whoever had a level on it until now.

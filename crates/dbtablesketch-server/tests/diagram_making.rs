@@ -13,6 +13,7 @@ use dbtablesketch_server::features::diagram_making::{
     DiagramCounts, DiagramInput, MadeDiagram, MakingError, RefusalReason, RefusedInput,
     make_diagram,
 };
+use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use serde_json::{Value, json};
 
 use common::FixedClock;
@@ -27,7 +28,8 @@ async fn try_to_make(
     dialect: Option<Dialect>,
 ) -> Result<MadeDiagram, MakingError> {
     let clock = Arc::new(FixedClock::default());
-    make_diagram(input, name.map(str::to_string), dialect, clock).await
+    let name = name.map(str::to_string);
+    make_diagram(input, name, dialect, clock, DEFAULT_MAX_DIAGRAM_BYTES).await
 }
 
 async fn made_from(input: DiagramInput, dialect: Option<Dialect>) -> MadeDiagram {
@@ -212,4 +214,44 @@ async fn an_input_that_makes_no_diagram_says_why_and_where() {
 
     let refused = refusal_of(DiagramInput::Sql(" ".repeat(10 * 1024 * 1024 + 1)), None).await;
     assert_eq!(refused.reason, RefusalReason::TooLarge);
+}
+
+/// The operations of a table with a megabyte of rows and of ten thousand copies of it, which would be ten
+/// gigabytes: a patch of two megabytes.
+fn many_copies_of_many_rows() -> Vec<Value> {
+    let rows: Vec<Value> = (0..1_000).map(|_| json!(["a".repeat(1_000)])).collect();
+    let table = json!({ "op": "table.add", "table": { "id": "logs", "name": "logs",
+        "columns": [{ "id": "line", "name": "line" }],
+        "records": { "columns": ["line"], "rows": rows } } });
+    let copies = (0..10_000).map(|number| {
+        json!({ "op": "table.duplicate", "id": "logs", "new_id": format!("copy-{number}"),
+            "id_map": { "line": format!("line-{number}") } })
+    });
+    [table].into_iter().chain(copies).collect()
+}
+
+// AC: AP-10.5
+#[tokio::test]
+async fn ap_10_5_a_patch_that_copies_a_large_table_again_and_again_ends_early() {
+    // The memory of this machine would not take all of it, so it is refused on the way.
+    let made = make_diagram(
+        DiagramInput::Patch(many_copies_of_many_rows()),
+        None,
+        Some(Dialect::Mysql),
+        Arc::new(FixedClock::default()),
+        1_000_000,
+    )
+    .await;
+    let Err(MakingError::Refused(refused)) = made else {
+        panic!("the patch is refused, not {made:?}");
+    };
+    assert_eq!(refused.reason, RefusalReason::TooLarge);
+    // A megabyte for the diagram and ten for the patch: the table and nine copies fit.
+    let operation_index = refused.operation_index.expect("the operation is known");
+    assert!((9..=12).contains(&operation_index), "{operation_index}");
+
+    // Two copies are nothing unusual.
+    let few: Vec<Value> = many_copies_of_many_rows().into_iter().take(3).collect();
+    let made = made_from(DiagramInput::Patch(few), Some(Dialect::Mysql)).await;
+    assert_eq!(made.counts.tables, 3);
 }

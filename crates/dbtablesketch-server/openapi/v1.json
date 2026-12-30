@@ -3,8 +3,8 @@
   "info": {
     "title": "DBTableSketch API",
     "version": "1",
-    "summary": "Read the diagrams of a DBTableSketch server from a program, and make new ones.",
-    "description": "A program reads with an API token what the token's person can open in one place: their own diagrams, or those of one team. With a token of the scope `read_write` it can also make new diagrams there.\n\n**Tokens.** Send the token in the header `Authorization: Bearer <token>` with each request. Nothing else opens this API: no cookie and no parameter of the address. A token never opens more than its person can open at that moment.\n\n**Answers.** An answer is a JSON object with `data`, or with `error`, which has a `code` for the program and a `message` for a person. This description, the format of a patch and a schema as Markdown are the only answers without either. Besides the errors of each request, an address this API does not have answers 404 `not_found`, and another method on one it has answers 405 `method_not_allowed` with the header `Allow`.\n\n**Asking again.** Most answers have a header `ETag`. Send its value back in `If-None-Match`, and as long as the answer would be the same it is 304 without a body, which costs the server little.\n\n**Limits.** A server answers as many requests as it can, unless its admin has set how many a minute may have. Each token then has its own count, and requests without a working token count for the address they come from. The headers `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` say where the count stands. Above the limit the answer is 429 `rate_limited`: wait as many seconds as `Retry-After` says. A working token is never refused for what others send from its address. This description is never counted.\n\n**Web pages.** No answer lets a page of another site read it. Call the API from a server or a script, where nobody else can read the token.\n\n**Changes.** From version 1.0.0 of DBTableSketch on, nothing at `/v1` goes away or changes its meaning. Before that a beta can change it, and the changelog says so. New requests, fields, codes and values can come at any time, so a program should pass over what it does not know.",
+    "summary": "Read the diagrams of a DBTableSketch server from a program, make new ones and propose changes.",
+    "description": "A program reads with an API token what the token's person can open in one place: their own diagrams, or those of one team. With a token of the scope `read_write` it can also make new diagrams there and propose changes to those that are there. A proposal changes nothing by itself: a person applies or declines it.\n\n**Tokens.** Send the token in the header `Authorization: Bearer <token>` with each request. Nothing else opens this API: no cookie and no parameter of the address. A token never opens more than its person can open at that moment.\n\n**Answers.** An answer is a JSON object with `data`, or with `error`, which has a `code` for the program and a `message` for a person. This description, the format of a patch and a schema as Markdown are the only answers without either. Besides the errors of each request, an address this API does not have answers 404 `not_found`, and another method on one it has answers 405 `method_not_allowed` with the header `Allow`.\n\n**Asking again.** Most answers have a header `ETag`. Send its value back in `If-None-Match`, and as long as the answer would be the same it is 304 without a body, which costs the server little.\n\n**Limits.** A server answers as many requests as it can, unless its admin has set how many a minute may have. Each token then has its own count, and requests without a working token count for the address they come from. The headers `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` say where the count stands. Above the limit the answer is 429 `rate_limited`: wait as many seconds as `Retry-After` says. A working token is never refused for what others send from its address. This description is never counted.\n\n**Web pages.** No answer lets a page of another site read it. Call the API from a server or a script, where nobody else can read the token.\n\n**Changes.** From version 1.0.0 of DBTableSketch on, nothing at `/v1` goes away or changes its meaning. Before that a beta can change it, and the changelog says so. New requests, fields, codes and values can come at any time, so a program should pass over what it does not know.",
     "license": { "name": "Apache License 2.0", "identifier": "Apache-2.0" }
   },
   "servers": [{ "url": "/", "description": "The server this description comes from." }],
@@ -359,7 +359,7 @@
             }
           },
           "413": {
-            "description": "`schema_too_large`: `ddl`, `dbml` or `patch` is larger than an import takes, which is 10 MB. `diagram_too_large`: the whole body, or the diagram made from it, is larger than the admin of the server allows for a diagram.",
+            "description": "`schema_too_large`: `ddl`, `dbml` or `patch` is larger than an import takes, which is 10 MB, or `patch` copies tables until the diagram is far too large. `diagram_too_large`: the whole body, or the diagram made from it, is larger than the admin of the server allows for a diagram.",
             "headers": {
               "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
               "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
@@ -397,7 +397,7 @@
             }
           },
           "422": {
-            "description": "`invalid_fields`: a field is wrong, unknown or missing, or the `Idempotency-Key` is not one. `idempotency_key_reused`: the first request with this `Idempotency-Key` had another body. `invalid_schema`: `ddl`, `dbml` or `patch` cannot be read, or holds no table, or a name or description has a zero byte. `invalid_document`: `document` is not one of a diagram. `format_too_new`: `document` was saved by a newer version of the app than the server's.",
+            "description": "`invalid_fields`: a field is wrong, unknown or missing, or the `Idempotency-Key` is not one. `idempotency_key_reused`: the first request with this `Idempotency-Key` had another body or was another request. `invalid_schema`: `ddl`, `dbml` or `patch` cannot be read, or holds no table, or a name or description has a zero byte. `invalid_document`: `document` is not one of a diagram. `format_too_new`: `document` was saved by a newer version of the app than the server's.",
             "headers": {
               "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
               "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
@@ -988,6 +988,391 @@
         },
         "parameters": [{ "$ref": "#/components/parameters/IfNoneMatch" }]
       }
+    },
+    "/v1/diagrams/{diagram_id}/proposals": {
+      "post": {
+        "operationId": "sendProposal",
+        "summary": "Propose a change to a diagram",
+        "description": "Stores a change for a person to decide about. The diagram stays as it is until somebody who may edit it applies the proposal. The server runs the patch on a copy of the diagram first, so one that does not fit is refused at once with the operation that fails. The example adds a column, renames another one and adds a table with a relationship to the diagram that the example of `/v1/diagrams/{diagram_id}/schema` shows. A diagram takes 100 open proposals. An answer that is an error has stored nothing. A program that lost the answer can send the same request again with the same `Idempotency-Key` and gets the first proposal instead of a second one. Needs the scope `read_write`, and that the token's person may comment on the diagram.",
+        "security": [{ "apiToken": ["read_write"] }],
+        "parameters": [
+          {
+            "name": "diagram_id",
+            "in": "path",
+            "required": true,
+            "description": "The `id` of the diagram.",
+            "schema": { "type": "string" },
+            "example": "0193c5d2-7a40-7000-8000-00000000a002"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A text the program makes up for each proposal it wants to send, a UUID for example. The same request sent again with it within 24 hours answers 201 with the first proposal as it is now. The same request means the same bytes for the same diagram, so a body with other white space is another one. The key counts for this token alone, and for all its requests that take one. It is free again when no proposal was stored, and once that proposal is deleted.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[!-~]+$",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "example": "0193c5d2-7a40-7000-8000-00000000b002"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/NewProposal" },
+              "example": {
+                "title": "Keep the rentals",
+                "message": "The rental form asks who has a bicycle and until when.",
+                "patch": {
+                  "version": 1,
+                  "ops": [
+                    {
+                      "op": "column.add",
+                      "table_id": "0193c5d2-7a40-7000-8000-00000000b002",
+                      "column": {
+                        "id": "serviced_on",
+                        "name": "serviced_on",
+                        "type": { "name": "date", "params": [], "array_dims": 0 },
+                        "nullable": true
+                      }
+                    },
+                    {
+                      "op": "column.update",
+                      "id": "0193c5d2-7a40-7000-8000-00000000c002",
+                      "set": { "name": "title" }
+                    },
+                    {
+                      "op": "table.add",
+                      "table": {
+                        "id": "rentals",
+                        "name": "rentals",
+                        "columns": [
+                          {
+                            "id": "rentals_id",
+                            "name": "id",
+                            "type": { "name": "int", "params": [], "array_dims": 0 },
+                            "unsigned": true,
+                            "nullable": false,
+                            "primary_key": true,
+                            "auto_increment": true
+                          },
+                          {
+                            "id": "rentals_bicycle_id",
+                            "name": "bicycle_id",
+                            "type": { "name": "int", "params": [], "array_dims": 0 },
+                            "unsigned": true,
+                            "nullable": false
+                          },
+                          {
+                            "id": "rentals_returned_on",
+                            "name": "returned_on",
+                            "type": { "name": "date", "params": [], "array_dims": 0 },
+                            "nullable": true
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "op": "relationship.add",
+                      "relationship": {
+                        "id": "rentals_to_bicycles",
+                        "kind": "many_to_one",
+                        "from": { "table_id": "rentals", "column_ids": ["rentals_bicycle_id"] },
+                        "to": {
+                          "table_id": "0193c5d2-7a40-7000-8000-00000000b002",
+                          "column_ids": ["0193c5d2-7a40-7000-8000-00000000c003"]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new proposal.",
+            "headers": {
+              "Location": {
+                "description": "The path of the new proposal in this API.",
+                "required": true,
+                "schema": { "type": "string", "format": "uri-reference" }
+              },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ProposalAnswer" },
+                "example": {
+                  "data": {
+                    "id": "0193c5d2-7a40-7000-8000-00000000c001",
+                    "diagram_id": "0193c5d2-7a40-7000-8000-00000000a002",
+                    "title": "Keep the rentals",
+                    "message": "The rental form asks who has a bicycle and until when.",
+                    "state": "open",
+                    "created_at": "2026-12-10T09:00:00Z",
+                    "expires_at": "2027-01-09T09:00:00Z",
+                    "closed_at": null,
+                    "decline_reason": null,
+                    "applied_revision": null,
+                    "applied_version_id": null,
+                    "counts": { "added": 6, "changed": 3, "removed": 0, "layout": 0 },
+                    "url": "/d/0193c5d2-7a40-7000-8000-00000000a002?proposal=0193c5d2-7a40-7000-8000-00000000c001"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not a JSON object.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InvalidJsonError" },
+                "example": {
+                  "error": {
+                    "code": "invalid_json",
+                    "message": "The request body must be a JSON object."
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "403": {
+            "description": "`insufficient_scope`: the token has the scope `read` alone. `forbidden`: the token's person can only view the diagram. `api_closed` and `sign_in_again` are those of the other requests: the admin of the server has turned the API off, or the token rests until its person has signed in.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "With `insufficient_scope` alone: `Bearer` with the error and the scope that is needed.",
+                "schema": { "type": "string" }
+              },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SendRefusedError" },
+                "example": {
+                  "error": {
+                    "code": "forbidden",
+                    "message": "Your access to this diagram does not allow this."
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such diagram, it is in another place than the token's, or the token's person cannot open it. The answer does not say which.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotFoundError" },
+                "example": {
+                  "error": { "code": "not_found", "message": "No diagram has this id." }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`still_creating`: the first request with this `Idempotency-Key` still runs, or waits for its turn. `too_many_proposals`: the diagram has 100 open proposals, so one of them has to be decided or to expire first. `setup_required`: the server is new and has no account yet.",
+            "headers": {
+              "Retry-After": {
+                "description": "With `still_creating` alone: in how many seconds it makes sense to send the request again.",
+                "schema": { "type": "integer", "minimum": 1 }
+              },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SendConflictError" },
+                "example": {
+                  "error": {
+                    "code": "too_many_proposals",
+                    "message": "This diagram has 100 open proposals, and no room for another until one of them is closed."
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`schema_too_large`: `patch` is larger than an import takes, which is 10 MB, or copies tables until the diagram is far too large. `diagram_too_large`: the whole body, or the diagram with the changes, is larger than the admin of the server allows for a diagram.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TooLargeError" },
+                "example": {
+                  "error": {
+                    "code": "diagram_too_large",
+                    "message": "This diagram is larger than this server takes."
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not said to be `application/json`.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnsupportedMediaTypeError" },
+                "example": {
+                  "error": {
+                    "code": "unsupported_media_type",
+                    "message": "Send the body as application/json."
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`invalid_fields`: a field is wrong, unknown or missing, or the `Idempotency-Key` is not one. `invalid_schema`: an operation of `patch` does not run on the diagram, and the message says why. `no_changes`: the diagram would be the same afterwards. `format_too_new`: the diagram was saved by a newer version of the app than the server's. `idempotency_key_reused`: the first request with this `Idempotency-Key` had another body or was another request.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InvalidNewProposalError" },
+                "example": {
+                  "error": {
+                    "code": "invalid_schema",
+                    "message": "Table 0193c5d2-7a40-7000-8000-00000000d009 does not exist",
+                    "op_index": 0
+                  }
+                }
+              }
+            }
+          },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/InternalError" },
+          "503": {
+            "description": "So many imports run on the server that this one waited 30 seconds and found no place. Nothing was stored.",
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds it makes sense to send the request again.",
+                "required": true,
+                "schema": { "type": "integer", "minimum": 1 }
+              },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BusyError" },
+                "example": {
+                  "error": {
+                    "code": "busy",
+                    "message": "Too many imports are running. Try again later."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/proposals/{proposal_id}": {
+      "get": {
+        "operationId": "readProposal",
+        "summary": "Read what became of a proposal",
+        "description": "Answers whether the proposal waits, was applied or declined, or has expired. Ask with `If-None-Match` to learn cheaply whether somebody has decided. Needs the scope `read`.",
+        "security": [{ "apiToken": ["read"] }],
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "description": "The `id` of the proposal.",
+            "schema": { "type": "string" },
+            "example": "0193c5d2-7a40-7000-8000-00000000c001"
+          },
+          { "$ref": "#/components/parameters/IfNoneMatch" }
+        ],
+        "responses": {
+          "200": {
+            "description": "The proposal.",
+            "headers": {
+              "ETag": { "$ref": "#/components/headers/EntityTag" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ProposalAnswer" },
+                "example": {
+                  "data": {
+                    "id": "0193c5d2-7a40-7000-8000-00000000c001",
+                    "diagram_id": "0193c5d2-7a40-7000-8000-00000000a002",
+                    "title": "Keep the rentals",
+                    "message": "The rental form asks who has a bicycle and until when.",
+                    "state": "declined",
+                    "created_at": "2026-12-10T09:00:00Z",
+                    "expires_at": "2027-01-09T09:00:00Z",
+                    "closed_at": "2026-12-11T14:20:00Z",
+                    "decline_reason": "Another database has them already.",
+                    "applied_revision": null,
+                    "applied_version_id": null,
+                    "counts": { "added": 6, "changed": 3, "removed": 0, "layout": 0 },
+                    "url": "/d/0193c5d2-7a40-7000-8000-00000000a002?proposal=0193c5d2-7a40-7000-8000-00000000c001"
+                  }
+                }
+              }
+            }
+          },
+          "304": { "$ref": "#/components/responses/NotModified" },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "403": { "$ref": "#/components/responses/Refused" },
+          "404": {
+            "description": "There is no such proposal, it was deleted, its diagram is in another place than the token's, or the token's person cannot open it. The answer does not say which.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotFoundError" },
+                "example": {
+                  "error": {
+                    "code": "not_found",
+                    "message": "There is no proposal with this id."
+                  }
+                }
+              }
+            }
+          },
+          "409": { "$ref": "#/components/responses/SetupRequired" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
     }
   },
   "components": {
@@ -1314,6 +1699,141 @@
         "type": "object",
         "required": ["data"],
         "properties": { "data": { "$ref": "#/components/schemas/CreatedDiagram" } }
+      },
+      "NewProposal": {
+        "type": "object",
+        "description": "A change to propose. A `message` that is null counts as left out.",
+        "required": ["title", "patch"],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "What changes, in 1 to 80 characters. White space around it is left out."
+          },
+          "message": {
+            "type": ["string", "null"],
+            "maxLength": 2000,
+            "description": "Why, in at most 2,000 characters. A blank one counts as none."
+          },
+          "patch": {
+            "type": "object",
+            "description": "Operations that change the diagram, in the format that `/v1/schema-patch-contract` answers, of which a proposal takes those of `$defs/proposal`. An id the diagram has, as `/v1/diagrams/{diagram_id}/schema` answers it, means that object.",
+            "required": ["ops"],
+            "properties": {
+              "version": {
+                "type": "integer",
+                "description": "The version of the patch format. Without it, it is 1.",
+                "enum": [1]
+              },
+              "ops": {
+                "type": "array",
+                "description": "The operations, in the order they run. The writer chooses the ids of what is new, and the server puts new ones in their place.",
+                "minItems": 1,
+                "items": { "type": "object" }
+              }
+            }
+          }
+        }
+      },
+      "Proposal": {
+        "type": "object",
+        "description": "What a proposal is and what became of it. It names no person.",
+        "required": [
+          "id",
+          "diagram_id",
+          "title",
+          "message",
+          "state",
+          "created_at",
+          "expires_at",
+          "closed_at",
+          "decline_reason",
+          "applied_revision",
+          "applied_version_id",
+          "counts",
+          "url"
+        ],
+        "properties": {
+          "id": { "type": "string", "description": "The id of the proposal." },
+          "diagram_id": {
+            "type": "string",
+            "description": "The `id` of the diagram it is for."
+          },
+          "title": { "type": "string", "description": "Its title." },
+          "message": {
+            "type": ["string", "null"],
+            "description": "Its message, null without one."
+          },
+          "state": {
+            "type": "string",
+            "enum": ["open", "applied", "declined", "expired"],
+            "description": "`open`: it waits for a person. `applied`: the changes are in the diagram. `declined`: a person decided against it. `expired`: nobody decided in time. A person can open it again, whatever became of it."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was sent."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "From when on it is expired if nobody has decided: 30 days after it was sent or opened again."
+          },
+          "closed_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When a person decided, null while nobody has."
+          },
+          "decline_reason": {
+            "type": ["string", "null"],
+            "description": "Why it was declined, null without a reason."
+          },
+          "applied_revision": {
+            "type": ["integer", "null"],
+            "minimum": 1,
+            "description": "The `revision` of the diagram with the changes, null unless it is applied."
+          },
+          "applied_version_id": {
+            "type": ["string", "null"],
+            "description": "The id of the version that has the diagram as it was just before, null unless it is applied and once that version is deleted."
+          },
+          "counts": {
+            "type": "object",
+            "description": "How many changes it had when it was sent.",
+            "required": ["added", "changed", "removed", "layout"],
+            "properties": {
+              "added": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Tables, columns and other objects it adds."
+              },
+              "changed": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Objects it changes, a table too when only something in it is added, changed or removed."
+              },
+              "removed": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Objects it removes."
+              },
+              "layout": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Changes of the drawing alone, a moved table for example."
+              }
+            }
+          },
+          "url": {
+            "type": "string",
+            "format": "uri-reference",
+            "description": "The address where a person who can open the diagram finds the proposal. It is a path when the admin has not set the server's own address."
+          }
+        }
+      },
+      "ProposalAnswer": {
+        "type": "object",
+        "required": ["data"],
+        "properties": { "data": { "$ref": "#/components/schemas/Proposal" } }
       },
       "DiagramPage": {
         "type": "object",
@@ -1993,6 +2513,98 @@
           }
         }
       },
+      "InvalidNewProposalError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "invalid_fields",
+                  "invalid_schema",
+                  "no_changes",
+                  "format_too_new",
+                  "idempotency_key_reused"
+                ]
+              },
+              "message": { "type": "string" },
+              "fields": {
+                "type": "object",
+                "description": "With `invalid_fields`: what is wrong, by the name of the field.",
+                "minProperties": 1,
+                "properties": {
+                  "Idempotency-Key": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["idempotency_key_invalid"] },
+                      "message": { "type": "string" }
+                    },
+                    "description": "The header of this name, which is read before the body."
+                  },
+                  "title": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "enum": ["title_required", "title_too_long", "title_invalid"]
+                      },
+                      "message": { "type": "string" }
+                    }
+                  },
+                  "message": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "enum": ["message_too_long", "message_invalid"]
+                      },
+                      "message": { "type": "string" }
+                    }
+                  },
+                  "patch": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["patch_invalid", "patch_too_deep"] },
+                      "message": { "type": "string" }
+                    }
+                  },
+                  "patch.version": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["patch_version_unknown"] },
+                      "message": { "type": "string" }
+                    },
+                    "description": "The `version` in `patch` is not one the server reads."
+                  }
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": { "type": "string", "enum": ["unknown_field"] },
+                    "message": { "type": "string" }
+                  },
+                  "description": "A field this request does not have, by its own name."
+                }
+              },
+              "op_index": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "With `invalid_schema`: which operation of `patch` failed, counted from 0. Nothing was stored."
+              }
+            }
+          }
+        }
+      },
       "InvalidJsonError": {
         "type": "object",
         "required": ["error"],
@@ -2094,6 +2706,23 @@
           }
         }
       },
+      "SendRefusedError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["api_closed", "sign_in_again", "insufficient_scope", "forbidden"]
+              },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
       "RateLimitedError": {
         "type": "object",
         "required": ["error"],
@@ -2131,6 +2760,23 @@
             "required": ["code", "message"],
             "properties": {
               "code": { "type": "string", "enum": ["still_creating", "setup_required"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "SendConflictError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["still_creating", "too_many_proposals", "setup_required"]
+              },
               "message": { "type": "string" }
             }
           }

@@ -500,7 +500,7 @@ impl Conversation {
     fn pass_on(&mut self, event: Option<LiveEvent>) -> Result<(), ConnectionEnd> {
         match event {
             Some(LiveEvent::Batch(told)) => self.queue(OutgoingMessage::Text(told.text()?)),
-            Some(LiveEvent::Discussion(text)) => {
+            Some(LiveEvent::BesideBatches(text)) => {
                 self.queue(OutgoingMessage::Text(text.into_text()))
             }
             Some(LiveEvent::ReloadNeeded) | None => {

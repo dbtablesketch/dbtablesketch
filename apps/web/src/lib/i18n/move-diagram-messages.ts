@@ -1,4 +1,4 @@
-// The words of moving a diagram to another place (DM-06.4, DM-06.5, DS-06.7), apart from `en.ts`
+// The words of moving a diagram to another place (DM-06.4, DM-06.5, DS-06.7, PR-01.5), apart from `en.ts`
 // since only a server has places.
 export const moveDiagramMessages = {
   /** In a card's menu and in Diagram settings. */
@@ -24,6 +24,11 @@ export const moveDiagramMessages = {
     threadCount === 1
       ? "Its discussion goes with it, and the people there can read it."
       : `Its ${threadCount} discussions go with it, and the people there can read them.`,
+  /** For a diagram that has any, open or closed (PR-01.5). */
+  proposalsGoAlong: (proposalCount: number) =>
+    proposalCount === 1
+      ? "Its proposal goes with it."
+      : `Its ${proposalCount} proposals go with it.`,
   move: "Move",
   cancel: "Cancel",
   moved: (diagramName: string, placeName: string) => `Moved "${diagramName}" to ${placeName}`,

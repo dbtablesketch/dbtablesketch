@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 use common::sharing_server::{Answer, SharingServer, answer_of};
+use common::v1_proposals::add_example_proposal;
 use common::v1_requests::{
     assert_v1_answer, example_path, example_request, make_api_token, routes_with_token, v1_get,
     v1_library_path, v1_request,
@@ -36,6 +37,7 @@ const UNKNOWN_PATHS: [&str; 5] = [
 #[tokio::test]
 async fn ap_09_1_every_answer_has_data_or_an_error() {
     let server = SharingServer::start("v1-envelope").await;
+    add_example_proposal(&server).await;
     let made = make_api_token(&server, &server.owner_token, None, "read_write").await;
     for rule in routes_with_token() {
         let path = example_path(rule);

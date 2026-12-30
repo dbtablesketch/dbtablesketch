@@ -503,6 +503,7 @@ async fn ds_05_1_a_change_that_is_not_stored_writes_no_name() {
             name: "written anew".to_owned(),
         }],
         created_at: fixed_now(),
+        applied_proposal: None,
     };
     let late = NewBatch {
         revision,

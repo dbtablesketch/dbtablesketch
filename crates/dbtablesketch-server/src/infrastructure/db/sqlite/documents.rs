@@ -169,3 +169,27 @@ pub(super) async fn read_removed_objects(
     }
     Err(missing_batches())
 }
+
+/// Tags the diagram as it was at `revision`, before the batch that this transaction stores (VH-07.1).
+/// `document` is that revision with every batch in it.
+pub(super) async fn tag_document_before_batch(
+    connection: &mut SqliteConnection,
+    author_user_id: &str,
+    new_version: &NewVersion,
+    revision: i64,
+    document: &str,
+) -> Result<(), AppError> {
+    sqlx::query(document_sql::TAG_DOCUMENT_BEFORE_BATCH)
+        .bind(&new_version.id)
+        .bind(author_user_id)
+        .bind(&new_version.name)
+        .bind(&new_version.note)
+        .bind(stored_time(new_version.created_at)?)
+        .bind(&new_version.diagram_id)
+        .bind(revision)
+        .bind(document)
+        .execute(connection)
+        .await
+        .map_err(AppError::internal)?;
+    Ok(())
+}

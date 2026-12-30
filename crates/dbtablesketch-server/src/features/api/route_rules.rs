@@ -28,6 +28,12 @@ pub const DIAGRAM_SCHEMA_PATH: &str = "/diagrams/{diagram_id}/schema";
 /// The path of one diagram's whole document, under `/v1`.
 pub const DIAGRAM_DOCUMENT_PATH: &str = "/diagrams/{diagram_id}/schema-full";
 
+/// The path of the proposals sent for one diagram, under `/v1`.
+pub const DIAGRAM_PROPOSALS_PATH: &str = "/diagrams/{diagram_id}/proposals";
+
+/// The path of one proposal, under `/v1`.
+pub const PROPOSAL_PATH: &str = "/proposals/{proposal_id}";
+
 /// The path of a dialect's column types, under `/v1`.
 pub const DATA_TYPES_PATH: &str = "/data-types";
 
@@ -51,6 +57,10 @@ pub enum TokenRightsRow {
     CreateDiagram,
     /// T4: read what a program needs to write input, the column types and the format of a patch.
     ReadReference,
+    /// T5: send a proposal for a diagram of the token's place, which its person has at least comment on.
+    SendProposal,
+    /// T6: read what became of a proposal for a diagram of the token's place.
+    ReadProposal,
 }
 
 impl TokenRightsRow {
@@ -58,10 +68,10 @@ impl TokenRightsRow {
     pub fn needed_scope(self) -> Option<ApiTokenScope> {
         match self {
             Self::Everybody => None,
-            Self::ListDiagrams | Self::ReadDiagram | Self::ReadReference => {
+            Self::ListDiagrams | Self::ReadDiagram | Self::ReadReference | Self::ReadProposal => {
                 Some(ApiTokenScope::Read)
             }
-            Self::CreateDiagram => Some(ApiTokenScope::ReadWrite),
+            Self::CreateDiagram | Self::SendProposal => Some(ApiTokenScope::ReadWrite),
         }
     }
 }
@@ -117,6 +127,18 @@ pub const V1_ROUTE_RULES: &[V1Route] = &[
         method: Method::GET,
         path: SCHEMA_PATCH_CONTRACT_PATH,
         row: TokenRightsRow::ReadReference,
+        audit_kinds: WRITES_NO_EVENT,
+    },
+    V1Route {
+        method: Method::POST,
+        path: DIAGRAM_PROPOSALS_PATH,
+        row: TokenRightsRow::SendProposal,
+        audit_kinds: WRITES_NO_EVENT,
+    },
+    V1Route {
+        method: Method::GET,
+        path: PROPOSAL_PATH,
+        row: TokenRightsRow::ReadProposal,
         audit_kinds: WRITES_NO_EVENT,
     },
 ];

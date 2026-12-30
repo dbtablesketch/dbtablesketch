@@ -4,8 +4,9 @@
 mod common;
 
 use common::assistant_steps::{
-    ATTACK_DIAGRAM, KNOWN_MARK, LIBRARY_DIAGRAM, answer_to_call, document_after,
+    ATTACK_DIAGRAM, KNOWN_MARK, LIBRARY_DIAGRAM, answer_to_call, asked, document_after,
     documents_applied_and_undone, left_out, marked_json, suggest, suggested_operations, tools_for,
+    tools_within,
 };
 use common::v1_diagrams::read_repository_json;
 use dbtablesketch_core::editing::{REFUSED_IN_PROPOSALS, REFUSED_OPERATIONS};
@@ -583,6 +584,55 @@ async fn ai_03_6_all_parts_together_have_at_most_10_mb() {
         marked_json(&second)["message"],
         "All changes together are larger than 10 MB."
     );
+}
+
+/// The operations of a table with a megabyte of rows and of ten thousand copies of it, each deleted again,
+/// so that no bound on the number of tables would see them: ten gigabytes to write.
+fn many_copies_of_many_rows() -> Vec<Value> {
+    let rows: Vec<Value> = (0..1_000).map(|_| json!(["a".repeat(1_000)])).collect();
+    let mut logs = table("new_logs", "logs", &[column("new_line", "line", false)]);
+    logs["records"] = json!({ "columns": ["new_line"], "rows": rows });
+    let copies = (0..10_000).flat_map(|number| {
+        let id = format!("new_copy_{number}");
+        [
+            json!({ "op": "table.duplicate", "id": "new_logs", "new_id": id,
+                "id_map": { "new_line": format!("new_line_{number}") } }),
+            json!({ "op": "table.delete", "id": id }),
+        ]
+    });
+    [json!({ "op": "table.add", "table": logs })]
+        .into_iter()
+        .chain(copies)
+        .collect()
+}
+
+// AC: AI-03.6
+#[tokio::test]
+async fn ai_03_6_a_part_that_copies_a_large_table_again_and_again_ends_early() {
+    const REASON: &str = "adds more to the diagram than it may";
+    // A megabyte for the diagram and ten for the patch, and a copy is two operations and a megabyte.
+    let tools = || tools_within(asked(&library()), 1_000_000);
+
+    let mut suggesting = tools();
+    let content = suggest(&mut suggesting, &json!(many_copies_of_many_rows())).await;
+    assert!(content.contains(SEND_AGAIN));
+    let refusal = marked_json(&content);
+    let message = refusal["message"].as_str().expect("a message");
+    assert!(message.contains(REASON), "{message}");
+    assert!(suggested_operations(&suggesting).await.is_none());
+
+    // What a browser says that an answer had suggested, when it asks the model to go on (`suggested_ops`).
+    let mut going_on = tools();
+    let went_on = going_on.go_on_after(many_copies_of_many_rows()).await;
+    let Err(refused_part) = went_on.expect("the server does not fail") else {
+        panic!("the operations are refused");
+    };
+    assert!(refused_part.reason.contains(REASON));
+    let operation_index = refused_part
+        .operation_index
+        .expect("the operation is known");
+    assert!((17..=25).contains(&operation_index), "{operation_index}");
+    assert!(suggested_operations(&going_on).await.is_none());
 }
 
 // AC: AI-03.6

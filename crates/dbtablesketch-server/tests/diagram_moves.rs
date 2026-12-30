@@ -22,17 +22,19 @@ use common::audit_log::{clear_audit_events, event_by, hide_audit_events, stored_
 use common::diagram_requests::MISSING_DIAGRAM_ID;
 use common::discussion_steps::{discussions_path, insert_thread, numbered_id};
 use common::invitation_steps::{InvitedTo, assert_error, invitation_count, member_accepts};
+use common::proposal_steps::{declined, library_proposals_path};
 use common::sharing_server::{
     Answer, LIBRARY_DOCUMENT, LIBRARY_ID, MEMBER_EMAIL, diagram_path, fake_png,
 };
 use common::team_server::{MEMBER_USER_ID, MISSING_TEAM_ID, TeamServer, grant_path, level_body};
+use common::v1_proposals::add_proposal_sent_by;
 use common::{TestDatabase, TestDatabaseKind, fixed_now};
 
 const COLLEAGUE_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000003";
 const GUEST_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000004";
 
 /// The tables whose rows stay with a diagram that moves.
-const STAYING_TABLES: [&str; 9] = [
+const STAYING_TABLES: [&str; 10] = [
     "api_idempotency_keys",
     "diagram_batches",
     "diagram_discussion_reads",
@@ -42,6 +44,7 @@ const STAYING_TABLES: [&str; 9] = [
     "diagram_thumbnails",
     "diagram_versions",
     "discussion_threads",
+    "proposals",
 ];
 
 /// The tables whose rows a diagram loses when it moves.
@@ -321,7 +324,8 @@ async fn dm_06_4_a_move_to_the_same_place_or_without_a_place_changes_nothing() {
             .await;
         assert_eq!(
             outlook.json(),
-            json!({ "losing_access_count": 0, "is_public": false, "thread_count": 0 }),
+            json!({ "losing_access_count": 0, "is_public": false, "thread_count": 0,
+                "proposal_count": 0 }),
             "{place}"
         );
         for body in ["{}", "[", r#"{ "team_id": 7 }"#] {
@@ -374,6 +378,12 @@ async fn fill_library(team_server: &TeamServer) {
          '2026-12-13T09:30:00Z', '2027-12-13T09:30:00Z' FROM users WHERE role = 'admin'",
         "INSERT INTO api_idempotency_keys (token_id, key, body_hash, diagram_id, created_at) \
          SELECT 'token', 'key', 'hash', id, '2026-12-13T09:30:00Z' FROM diagrams",
+        "INSERT INTO proposals (id, diagram_id, title, patch, first_changes, added_count, \
+         changed_count, removed_count, layout_count, sent_by, sent_through, created_at, \
+         expires_at, state) \
+         SELECT 'proposal', diagrams.id, 'Add tags', '[]', '{}', 1, 0, 0, 0, users.id, 'api', \
+         '2026-12-13T09:30:00Z', '2027-01-12T09:30:00Z', 'open' \
+         FROM diagrams CROSS JOIN users WHERE users.role = 'admin'",
     ] {
         database.execute(sql, &[]).await;
     }
@@ -539,7 +549,7 @@ async fn dm_06_5_before_a_move_the_mover_reads_how_many_people_lose_access() {
         assert_eq!(answer.status, StatusCode::OK);
         answer.json()
     };
-    let expected = |losing_access_count: i64, is_public: bool| json!({ "losing_access_count": losing_access_count, "is_public": is_public, "thread_count": 0 });
+    let expected = |losing_access_count: i64, is_public: bool| json!({ "losing_access_count": losing_access_count, "is_public": is_public, "thread_count": 0, "proposal_count": 0 });
 
     // The member as an admin of the team, the colleague by the group, and the guest.
     assert_eq!(outlook(None).await, expected(3, false));
@@ -830,6 +840,61 @@ async fn ds_06_7_before_a_move_the_mover_reads_how_many_discussions_go_along() {
     assert_eq!(thread_count(shop).await, json!(4));
 }
 
+// AC: PR-01.5
+#[tokio::test]
+async fn pr_01_5_a_moved_diagram_takes_its_proposals_and_the_mover_reads_how_many() {
+    let (team_server, lab_id) = start_between_teams("move-proposals").await;
+    let server = &team_server.server;
+    let lab = Some(lab_id.as_str());
+    let proposal_count = async || -> Value {
+        let answer = team_server
+            .owner_sends(Method::GET, &outlook_path(LIBRARY_ID, lab), None)
+            .await;
+        assert_eq!(answer.status, StatusCode::OK);
+        answer.json()["proposal_count"].clone()
+    };
+    assert_eq!(proposal_count().await, json!(0));
+    for number in 1..=3 {
+        add_proposal_sent_by(server, &numbered_id(number), MEMBER_USER_ID).await;
+    }
+    // A closed one goes along too, and one of another diagram does not.
+    declined(server, &server.owner_token, &numbered_id(1), "Not now.").await;
+    let other_id = numbered_id(0xe0);
+    team_server
+        .change(
+            "INSERT INTO diagrams (id, name, description, dialect, table_count, revision, \
+             created_at, updated_at, team_id) \
+             SELECT ?, name, description, dialect, table_count, revision, created_at, updated_at, \
+             team_id FROM diagrams WHERE id = ?",
+            &[&other_id, LIBRARY_ID],
+        )
+        .await;
+    add_proposal_sent_by(server, &numbered_id(4), MEMBER_USER_ID).await;
+    team_server
+        .change(
+            "UPDATE proposals SET diagram_id = ? WHERE id = ?",
+            &[&other_id, &numbered_id(4)],
+        )
+        .await;
+    assert_eq!(proposal_count().await, json!(3));
+
+    let lists = ["", "?state=closed"].map(library_proposals_path);
+    let mut pages_before = Vec::new();
+    for path in &lists {
+        let page = team_server.member_sends(Method::GET, path, None).await;
+        assert_eq!(page.status, StatusCode::OK);
+        pages_before.push(page.json());
+    }
+    let moved = owner_moves(&team_server, lab).await;
+    assert_eq!(moved.status, StatusCode::NO_CONTENT);
+    for (path, before) in lists.iter().zip(&pages_before) {
+        let page = team_server.owner_sends(Method::GET, path, None).await;
+        assert!(page.json() == *before, "the proposals are the same");
+        let lost = team_server.member_sends(Method::GET, path, None).await;
+        assert_eq!(lost.status, StatusCode::NOT_FOUND, "who lost access");
+    }
+}
+
 // AC: DS-06.7
 #[tokio::test]
 async fn ds_06_7_a_moved_diagram_takes_its_discussions_and_who_lost_it_finds_none() {
@@ -960,6 +1025,7 @@ fn first_batch() -> NewBatch {
         list_fields: list_fields_of(live_document.diagram()).expect("the list fields"),
         removed_objects: Vec::new(),
         created_at: fixed_now(),
+        applied_proposal: None,
     }
 }
 

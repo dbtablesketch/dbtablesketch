@@ -492,7 +492,7 @@ async fn rt_03_8_another_server_tells_the_new_count_after_30_seconds() {
     there.tend_open_diagrams().await;
     assert!(matches!(
         seat.events.try_recv(),
-        Ok(LiveEvent::Discussion(_))
+        Ok(LiveEvent::BesideBatches(_))
     ));
     there.tend_open_diagrams().await;
     assert!(seat.events.try_recv().is_err(), "told once");

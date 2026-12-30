@@ -18,6 +18,7 @@ use common::assistant_answers::{
 use common::captured_logs::CapturedLogs;
 use common::discussion_steps::{numbered_id, start_thread};
 use common::fake_assistant_provider::{FakeAnswer, FakeAssistantProvider};
+use common::proposal_steps::add_proposal_with_patch;
 use common::provider_answers::{
     AnswerWriter, block_delta, block_start, block_stop, completion_chunk, error_body,
 };
@@ -36,6 +37,9 @@ const OLD_TABLE_NAME: &str = "books_as_they_were_called_before";
 const VERSION_NAME: &str = "Before the move to the harbor";
 const VERSION_NOTE: &str = "Kept for the audit in spring";
 const DISCUSSION_TEXT: &str = "Does anybody still lend these out?";
+const PROPOSAL_TITLE: &str = "Lend out the harbor maps too";
+const PROPOSAL_MESSAGE: &str = "The harbor branch has asked for them twice.";
+const PROPOSED_TABLE_NAME: &str = "harbor_maps";
 const PRIVATE_TEAM_NAME: &str = "Harbor branch planning";
 
 /// The library with another name for its table of books, and with this sample row in it.
@@ -51,8 +55,8 @@ fn library_with(table_name: &str, sample_value: Option<&str>) -> String {
     document.to_string()
 }
 
-/// The library in a team, with a version, a discussion, sample rows and a link, and every text and id of
-/// these that no provider may get. The ids are the diagram's own, people's and those of what they wrote.
+/// The library in a team, with a version, a discussion, a proposal, sample rows and a link, and every text and
+/// id of these that no provider may get. The ids are the diagram's own, people's and those of what they wrote.
 async fn library_with_everything_around_it() -> (SharingServer, Vec<String>) {
     let team_server = start_with_colleagues("assistant-privacy").await;
     let thread_id = numbered_id(0x901);
@@ -74,6 +78,18 @@ async fn library_with_everything_around_it() -> (SharingServer, Vec<String>) {
     )
     .await;
     assert_eq!(started.status, StatusCode::CREATED);
+    let proposal_id = numbered_id(0x903);
+    let proposed =
+        json!([{ "op": "table.add", "table": { "id": "maps", "name": PROPOSED_TABLE_NAME } }]);
+    add_proposal_with_patch(server, &proposal_id, PROPOSAL_TITLE, &proposed.to_string()).await;
+    let changed = server
+        .database
+        .execute(
+            "UPDATE proposals SET message = ?, sent_by = ? WHERE id = ?",
+            &[PROPOSAL_MESSAGE, MEMBER_USER_ID, &proposal_id],
+        )
+        .await;
+    assert_eq!(changed, 1);
     let share_id = server.make_public().await;
     team_server
         .change(
@@ -89,6 +105,9 @@ async fn library_with_everything_around_it() -> (SharingServer, Vec<String>) {
         VERSION_NAME,
         VERSION_NOTE,
         DISCUSSION_TEXT,
+        PROPOSAL_TITLE,
+        PROPOSAL_MESSAGE,
+        PROPOSED_TABLE_NAME,
         PRIVATE_TEAM_NAME,
         OWNER_NAME,
         OWNER_EMAIL,
@@ -109,6 +128,7 @@ async fn library_with_everything_around_it() -> (SharingServer, Vec<String>) {
         version_id,
         thread_id,
         message_id,
+        proposal_id,
         share_id,
         team_server.team_id.clone(),
         team_server.owner_user_id.clone(),

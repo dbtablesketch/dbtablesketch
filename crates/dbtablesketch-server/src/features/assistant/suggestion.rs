@@ -79,6 +79,8 @@ pub struct SuggestionSoFar {
     document: Arc<str>,
     clock: Arc<dyn Clock>,
     import_places: Arc<ImportPlaces>,
+    /// The largest document the server stores (SV-05.8).
+    max_diagram_bytes: usize,
     /// The operations of the parts that were kept, with the ids the model gave.
     operations: Vec<Value>,
     operation_bytes: usize,
@@ -101,6 +103,7 @@ impl SuggestionSoFar {
         asked_diagram: &AskedDiagram,
         clock: Arc<dyn Clock>,
         import_places: Arc<ImportPlaces>,
+        max_diagram_bytes: usize,
     ) -> Self {
         let mut diagram = asked_diagram.diagram.clone();
         // A review answers the document without it, and it would be read for nothing.
@@ -111,6 +114,7 @@ impl SuggestionSoFar {
             document: document.into(),
             clock,
             import_places,
+            max_diagram_bytes,
             operations: Vec::new(),
             operation_bytes: 0,
             part_count: 0,
@@ -262,6 +266,7 @@ impl SuggestionSoFar {
             operations,
             gives_ids,
             self.clock.clone(),
+            self.max_diagram_bytes,
         );
         // In a task of its own: an answer can be given up at any moment, and its place is taken until
         // the review is over.

@@ -286,6 +286,7 @@ fn listed_changes(answer: &Value) -> Value {
         "removed": answer["removed"], "schemas": answer["schemas"] })
 }
 
+// AC: PR-05.3
 #[test]
 fn only_what_somebody_changed_after_the_first_review_is_edited_since() {
     let mut session = shop();
@@ -324,6 +325,77 @@ fn only_what_somebody_changed_after_the_first_review_is_edited_since() {
                 "changes": [{ "field": "name", "before": "sales", "now": "shop" }] },
         ])
     );
+}
+
+// AC: PR-05.3
+#[test]
+fn a_replaced_and_a_removed_value_have_what_they_were_are_and_would_be() {
+    let mut session = shop();
+    let default_of = |value: &str| json!({ "kind": "string", "value": value });
+    session.apply(json!([
+        { "op": "column.update", "id": "users-email", "set": { "default": default_of("none") } },
+    ]));
+    let operations = json!([
+        { "op": "table.update", "id": "orders", "set": { "comment": "Every order" } },
+        { "op": "column.update", "id": "users-email", "set": { "default": null } },
+    ]);
+    let first_changes = listed_changes(&session.review(operations.clone()));
+    let review_again = |session: &mut Session| {
+        let payload = json!({ "ops": operations, "first_changes": first_changes });
+        session.call("patch.review", payload)
+    };
+
+    // Everything else, in the same objects too, in others and in the layout, gives no label.
+    session.apply(json!([
+        { "op": "table.update", "id": "orders", "set": { "name": "purchases" } },
+        { "op": "column.update", "id": "users-email", "set": { "name": "address", "unique": true } },
+        { "op": "column.add", "table_id": "orders", "column": { "id": "orders-day", "name": "day" } },
+        { "op": "note.update", "id": "todo", "set": { "content": "Nothing" } },
+    ]));
+    session.apply(json!([
+        { "op": "layout.move", "moves": [{ "id": "orders", "x": 800, "y": 80 }] },
+        { "op": "layout.collapse", "ids": ["users"], "collapsed": true },
+        { "op": "objects.recolor", "ids": ["users", "orders"], "color": "#22c55e" },
+    ]));
+    assert_eq!(review_again(&mut session)["edited_since"], json!([]));
+
+    session.apply(json!([
+        { "op": "table.update", "id": "orders", "set": { "comment": "Since May" } },
+        { "op": "column.update", "id": "users-email", "set": { "default": default_of("unknown") } },
+    ]));
+    let review = review_again(&mut session);
+    assert_eq!(
+        review["edited_since"],
+        json!([
+            { "kind": "column", "id": "users-email", "table_id": "users", "name": "address",
+                "changes": [{ "field": "default", "before": default_of("none"),
+                    "now": default_of("unknown") }] },
+            { "kind": "table", "id": "orders", "name": "purchases",
+                "changes": [{ "field": "comment", "before": "", "now": "Since May" }] },
+        ])
+    );
+    // What is proposed is in the change itself.
+    let proposed = |id: &str| {
+        let change = list(&review, "changed")
+            .iter()
+            .find(|entry| entry["id"] == id);
+        change.expect("the change is listed")["changes"].clone()
+    };
+    assert_eq!(
+        proposed("orders"),
+        json!([{ "field": "comment", "before": "Since May", "after": "Every order" }])
+    );
+    assert_eq!(
+        proposed("users-email"),
+        json!([{ "field": "default", "before": default_of("unknown"), "after": null }])
+    );
+
+    // The label goes when the value is the one it was.
+    session.apply(json!([
+        { "op": "table.update", "id": "orders", "set": { "comment": "" } },
+        { "op": "column.update", "id": "users-email", "set": { "default": default_of("none") } },
+    ]));
+    assert_eq!(review_again(&mut session)["edited_since"], json!([]));
 }
 
 #[test]

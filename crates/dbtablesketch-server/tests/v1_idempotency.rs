@@ -1,4 +1,4 @@
-//! `POST /v1/diagrams` sent twice with an `Idempotency-Key` (AP-06.6, AP-06.7), over the real router and a
+//! `POST /v1/diagrams` and a proposal sent twice with an `Idempotency-Key` (AP-06.6, AP-06.7, AP-07.3), over the real router and a
 //! real database (SQLite, or PostgreSQL when `DBTABLESKETCH_TEST_DATABASE_URL` is set).
 
 mod common;
@@ -23,9 +23,10 @@ use serde_json::{Value, json};
 use tokio::task::{JoinHandle, JoinSet};
 
 use common::clock_advancing_timer::ClockAdvancingTimer;
-use common::sharing_server::{Answer, SharingServer, answer_of};
+use common::sharing_server::{Answer, LIBRARY_ID, SharingServer, answer_of};
 use common::team_server::TeamServer;
 use common::v1_new_diagrams::{CREATE_PATH, diagram_count, id_of};
+use common::v1_proposals::{decline, proposal_body, proposal_count, proposal_of, proposals_path};
 use common::v1_requests::{assert_v1_answer, make_api_token, v1_request_with_body};
 use common::{RunningServer, fixed_now, server_command};
 
@@ -48,11 +49,16 @@ fn small_body() -> String {
 
 /// Sends the body with this key to a server with this state.
 async fn send_with_key(state: AppState, token: &str, key: &str, body: String) -> Answer {
-    let mut request = v1_request_with_body(Method::POST, CREATE_PATH, Some(token), body);
+    send_to_path(state, CREATE_PATH, token, key, body).await
+}
+
+/// The same to another path.
+async fn send_to_path(state: AppState, path: &str, token: &str, key: &str, body: String) -> Answer {
+    let mut request = v1_request_with_body(Method::POST, path, Some(token), body);
     let key = HeaderValue::from_str(key).expect("the key fits a header");
     request.headers_mut().insert(IDEMPOTENCY_KEY_HEADER, key);
     let answer = answer_of(state, request).await;
-    assert_v1_answer(&answer, CREATE_PATH);
+    assert_v1_answer(&answer, path);
     answer
 }
 
@@ -436,6 +442,114 @@ async fn ap_06_6_keys_go_with_their_token_and_with_the_daily_clean_up() {
     };
     let state = keys.take_idempotency_key(&taken, fixed_now()).await;
     assert_eq!(state.expect("the key is free"), KeyState::Taken);
+}
+
+/// Sends a proposal for the library with [`KEY`].
+async fn send_proposal_with_key(state: AppState, token: &str, body: String) -> Answer {
+    send_to_path(state, &proposals_path(LIBRARY_ID), token, KEY, body).await
+}
+
+// AC: AP-07.3
+#[tokio::test]
+async fn ap_07_3_the_same_request_sent_again_gives_the_first_proposal_as_it_is_now() {
+    let server = SharingServer::start("v1-key-proposal").await;
+    let token = read_write_token(&server).await;
+    let body = proposal_body().to_string();
+    let send = async |body: String| send_proposal_with_key(server.state(), &token, body).await;
+    let first = proposal_of(&send(body.clone()).await);
+    assert_eq!(proposal_of(&send(body.clone()).await), first);
+
+    decline(&server, &first, Some("Not this year.")).await;
+    let again = proposal_of(&send(body.clone()).await);
+    assert_eq!(again["id"], first["id"]);
+    assert_eq!(again["state"], "declined");
+    assert_eq!(again["decline_reason"], "Not this year.");
+
+    let reused = send(format!("{body} ")).await;
+    let status = StatusCode::UNPROCESSABLE_ENTITY;
+    assert_refused(&reused, status, "idempotency_key_reused");
+    assert_eq!(proposal_count(&server).await, 1);
+
+    let path = proposals_path(LIBRARY_ID);
+    let wrong_key = send_to_path(server.state(), &path, &token, "two words", body.clone()).await;
+    assert_refused(&wrong_key, status, "invalid_fields");
+    let field = &wrong_key.json()["error"]["fields"][IDEMPOTENCY_KEY_HEADER];
+    assert_eq!(field["code"], "idempotency_key_invalid");
+
+    // The key goes with its proposal.
+    server.database.execute("DELETE FROM proposals", &[]).await;
+    let second = proposal_of(&send(body).await);
+    assert_ne!(second["id"], first["id"]);
+    assert_eq!(proposal_count(&server).await, 1);
+}
+
+// AC: AP-07.3
+#[tokio::test]
+async fn ap_07_3_a_key_of_another_request_is_refused_whatever_its_body() {
+    let server = SharingServer::start("v1-key-routes").await;
+    let token = read_write_token(&server).await;
+    let status = StatusCode::UNPROCESSABLE_ENTITY;
+    let code = "idempotency_key_reused";
+    let proposal_text = proposal_body().to_string();
+
+    let second_diagram =
+        diagram_of(&send_with_key(server.state(), &token, KEY, small_body()).await);
+    let of_a_diagram = send_proposal_with_key(server.state(), &token, proposal_text.clone()).await;
+    assert_refused(&of_a_diagram, status, code);
+    assert_eq!(proposal_count(&server).await, 0);
+
+    // The same bytes, for the library, another diagram and as a new diagram.
+    let count_before = diagram_count(&server).await;
+    let library_path = proposals_path(LIBRARY_ID);
+    let other_path = proposals_path(id_of(&second_diagram));
+    let send = async |path: &str| {
+        let body = proposal_text.clone();
+        send_to_path(server.state(), path, &token, "second", body).await
+    };
+    proposal_of(&send(&library_path).await);
+    assert_refused(&send(&other_path).await, status, code);
+    let small = send_with_key(server.state(), &token, "second", small_body()).await;
+    assert_refused(&small, status, code);
+    assert_eq!(proposal_count(&server).await, 1);
+    assert_eq!(diagram_count(&server).await, count_before);
+}
+
+// AC: AP-07.3
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn ap_07_3_a_key_is_taken_while_its_proposal_waits_and_free_after_a_refusal() {
+    let server = SharingServer::start("v1-key-proposal-running").await;
+    let token = read_write_token(&server).await;
+    let failing = json!({ "title": "Nothing", "patch": {
+        "ops": [{ "op": "table.delete", "id": "nobody" }] } });
+    let refused = send_proposal_with_key(server.state(), &token, failing.to_string()).await;
+    let status = StatusCode::UNPROCESSABLE_ENTITY;
+    assert_refused(&refused, status, "invalid_schema");
+    assert_eq!(key_count(&server).await, 0, "after a refusal");
+
+    let places = Arc::new(ImportPlaces::new(1, LONG_PATIENCE));
+    let taken_place = places.take().await.expect("a place");
+    let state = state_with_places(&server, &places);
+    let body = proposal_body().to_string();
+    let first = tokio::spawn({
+        let (state, token, body) = (state.clone(), token.clone(), body.clone());
+        async move { send_proposal_with_key(state, &token, body).await }
+    });
+    wait_until("the patch waits", async || places.waiting_count() == 1).await;
+    // What a closed connection does to a request.
+    first.abort();
+    assert!(first.await.is_err(), "the first request has no answer");
+    let second = send_proposal_with_key(state.clone(), &token, body.clone()).await;
+    assert_refused(&second, StatusCode::CONFLICT, "still_creating");
+    assert_eq!(second.header(RETRY_AFTER), Some("5"));
+    assert_eq!(proposal_count(&server).await, 0);
+
+    drop(taken_place);
+    wait_until("the proposal is stored", async || {
+        proposal_count(&server).await > 0
+    })
+    .await;
+    proposal_of(&send_proposal_with_key(state, &token, body).await);
+    assert_eq!(proposal_count(&server).await, 1);
 }
 
 // AC: AP-06.6

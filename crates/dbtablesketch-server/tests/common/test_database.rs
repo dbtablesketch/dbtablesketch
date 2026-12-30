@@ -87,6 +87,9 @@ pub const TESTS_WITHOUT_A_DATABASE: &[&str] = &[
     // The router over fake ports, and a router with one route that reads a body.
     "v1_errors::ap_09_2_before_setup_every_path_waits_for_it",
     "v1_errors::ap_09_3_a_wrong_body_is_refused_without_being_quoted",
+    // The router's tables of routes alone.
+    "proposal_rights::pr_07_1_reading_needs_view_ones_own_deletion_comment_and_a_decision_edit",
+    "proposals_of_accounts::pr_07_2_the_table_of_v1_only_sends_and_reads_proposals",
     // The golden answers and the API's description, read as files.
     "v1_schema::ap_04_2_no_golden_answer_has_a_field_of_the_drawing",
     "v1_schema_markdown::ap_04_3_the_description_has_both_forms",

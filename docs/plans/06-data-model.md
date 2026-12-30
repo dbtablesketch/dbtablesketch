@@ -498,8 +498,7 @@ The REST API (Phase 4, D29):
 - A key's row is written before the import begins, and gets its diagram in the
   transaction that stores it, so two requests at the same moment make one. A
   request that stores nothing deletes its row, and so does the next start of
-  the server for one that was left running. `proposal_id` comes with the
-  proposals
+  the server for one that was left running
 - The instance settings gain `api_open` (on), `api_requests_per_minute`
   (null: no limit) and `mcp_anonymous` (off), each for `/v1` and `/mcp` as D31
   says. So far there are `api_tokens`, `api_open` and
@@ -512,11 +511,14 @@ Proposals (Phase 4, D30):
 
 | Table | Holds | Goes with |
 | --- | --- | --- |
-| `proposals` | `id`, `diagram_id`, `title`, `message` (null for none), `patch` (the operations with the ids the server gave), `first_changes` (JSON: the listed changes with their old values when it was sent, for "Edited since"), `sent_by` (null when the account is deleted), `sent_through` (`api`, `mcp`), `created_at`, `expires_at`, `state` (`open`, `applied`, `declined`), `closed_at` and `closed_by` (null while open), `decline_reason`, `applied_revision`, `applied_version_id` (null when that version is deleted) | the diagram |
+| `proposals` | `id`, `diagram_id`, `title`, `message` (null for none), `patch` (the operations with the ids the server gave), `first_changes` (JSON: the listed changes with their old values when it was sent, for "Edited since"), `added_count`, `changed_count`, `removed_count` and `layout_count` (of that moment, AP-07.4), `sent_by` (null when the account is deleted), `sent_through` (`api`, `mcp`), `created_at`, `expires_at`, `state` (`open`, `applied`, `declined`), `closed_at` and `closed_by` (null while open), `decline_reason`, `applied_revision`, `applied_version_id` (null when that version is deleted) | the diagram |
 
-- `expired` is not stored: it is an open proposal whose `expires_at` is past
-- Applying locks the diagram's row, then the proposal's, so two decisions at
+- `expired` is not stored: it is an open proposal whose `expires_at` is past.
+  `expires_at` has whole seconds, so a statement can compare it as text
+- Every write on a proposal locks the diagram's row first, so two decisions at
   the same moment come one after the other
+- No list reads `patch` or `first_changes`, which can be megabytes; a list is in
+  the order of the ids, the newest first
 
 The assistant (Phase 4, D32):
 

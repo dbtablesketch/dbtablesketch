@@ -4,16 +4,17 @@
 
 use std::sync::Arc;
 
+use dbtablesketch_core::CoreEnvironment;
 use dbtablesketch_core::dbml;
 use dbtablesketch_core::file_format::{FileProblemCode, read_document, write_document};
 use dbtablesketch_core::import::sql::detect_sql_dialect;
 use dbtablesketch_core::import::{ImportWarning, LARGEST_IMPORT_BYTES, SkippedStatement};
 use dbtablesketch_core::model::{Diagram, Dialect};
-use dbtablesketch_core::protocol::{Bytes, CoreFailure, ErrorCode, PROTOCOL_VERSION};
-use dbtablesketch_core::{Core, CoreEnvironment};
+use dbtablesketch_core::protocol::{Bytes, CoreFailure, ErrorCode};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::core_session::{CoreSession, SNAP_STEP, ServerEnvironment};
 use super::import_thread::run_on_import_thread;
 use crate::error::AppError;
 use crate::features::auth::clock::Clock;
@@ -23,9 +24,6 @@ const DEFAULT_DIAGRAM_NAME: &str = "Imported diagram";
 
 /// The dialect of a text that shows none, as in the app.
 const DEFAULT_DIALECT: Dialect = Dialect::Mysql;
-
-/// The grid step the app imports with (CV-14).
-pub(super) const SNAP_STEP: u32 = 12;
 
 /// The label of the one step a patch makes. A document keeps no history, so nobody sees it.
 const PATCH_LABEL: &str = "Make the diagram";
@@ -165,15 +163,21 @@ impl From<CoreFailure> for MakingError {
 
 /// Makes the document of a new diagram from the input. The name wins over one in the input, and without
 /// a dialect the text's own is detected; a document has its own, and the one given is not looked at.
-/// Nothing is stored, and no input ends the process.
+/// Nothing is stored, and no input ends the process. The document can be longer than
+/// `max_diagram_bytes`, but a patch that would make one far longer is refused before it is made.
 pub async fn make_diagram(
     input: DiagramInput,
     name: Option<String>,
     dialect: Option<Dialect>,
     clock: Arc<dyn Clock>,
+    max_diagram_bytes: usize,
 ) -> Result<MadeDiagram, MakingError> {
     input.check_size()?;
-    run_on_import_thread(move || make_document(&input, name.as_deref(), dialect, clock)).await?
+    run_on_import_thread(move || {
+        let session = CoreSession::new(clock, max_diagram_bytes);
+        make_document(&input, name.as_deref(), dialect, session)
+    })
+    .await?
 }
 
 /// As [`make_diagram`], on the thread it is called on.
@@ -181,9 +185,8 @@ fn make_document(
     input: &DiagramInput,
     name: Option<&str>,
     dialect: Option<Dialect>,
-    clock: Arc<dyn Clock>,
+    mut session: CoreSession,
 ) -> Result<MadeDiagram, MakingError> {
-    let mut session = CoreSession::new(clock);
     let log = match input {
         DiagramInput::Document(document) => {
             let diagram = copy_of_document(document, name, &mut session.environment)?;
@@ -322,67 +325,7 @@ struct ImportStats {
     tables: usize,
 }
 
-/// The server's time and random bytes for a core.
-struct ServerEnvironment {
-    clock: Arc<dyn Clock>,
-}
-
-impl CoreEnvironment for ServerEnvironment {
-    fn now_milliseconds(&mut self) -> u64 {
-        let milliseconds = self.clock.now().unix_timestamp_nanos() / 1_000_000;
-        u64::try_from(milliseconds).unwrap_or(0)
-    }
-
-    /// Without random bytes there are no ids, so the import stops, which fails its request alone.
-    fn fill_random_bytes(&mut self, bytes: &mut [u8]) {
-        getrandom::fill(bytes).expect("the system gives random bytes");
-    }
-}
-
-/// A core for one diagram, driven by the messages the app sends.
-pub(super) struct CoreSession {
-    core: Core,
-    environment: ServerEnvironment,
-}
-
 impl CoreSession {
-    pub(super) fn new(clock: Arc<dyn Clock>) -> Self {
-        Self {
-            core: Core::new(dbtablesketch_core::VERSION),
-            environment: ServerEnvironment { clock },
-        }
-    }
-
-    /// Sends one request and works until it is answered.
-    pub(super) fn request(
-        &mut self,
-        request_type: &str,
-        payload: Value,
-    ) -> Result<Value, CoreFailure> {
-        let message =
-            json!({ "v": PROTOCOL_VERSION, "id": 1, "type": request_type, "payload": payload });
-        let mut messages = self.core.handle_message(&message, &mut self.environment);
-        loop {
-            // Events have no id, and one request is under way at a time.
-            let answer = messages
-                .into_iter()
-                .find(|message| message.get("id").is_some_and(Value::is_number));
-            if let Some(answer) = answer {
-                return result_of(answer);
-            }
-            messages = if self.core.has_pending_work() {
-                self.core.run_pending_work(&mut self.environment)
-            } else if self.core.is_waiting_for_code() {
-                self.core.stop_waiting_for_code(&mut self.environment)
-            } else {
-                return Err(CoreFailure::new(
-                    ErrorCode::Internal,
-                    format!("the core never answered {request_type}"),
-                ));
-            };
-        }
-    }
-
     fn start_diagram(&mut self, name: Option<&str>, dialect: Dialect) -> Result<(), CoreFailure> {
         let name = name.unwrap_or(DEFAULT_DIAGRAM_NAME);
         self.request("new", json!({ "name": name, "dialect": dialect }))?;
@@ -457,16 +400,4 @@ impl CoreSession {
             .map_err(AppError::internal)
             .map_err(MakingError::from)
     }
-}
-
-/// The result in a request's answer, or its failure.
-fn result_of(mut answer: Value) -> Result<Value, CoreFailure> {
-    if answer["ok"] == Value::Bool(true) {
-        return Ok(answer["result"].take());
-    }
-    Err(
-        serde_json::from_value(answer["error"].take()).unwrap_or_else(|_| {
-            CoreFailure::new(ErrorCode::Internal, "the core failed without saying why")
-        }),
-    )
 }

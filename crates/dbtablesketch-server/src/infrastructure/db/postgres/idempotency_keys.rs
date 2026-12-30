@@ -6,22 +6,30 @@ use time::OffsetDateTime;
 
 use super::PostgresDatabase;
 use crate::error::AppError;
-use crate::features::api::idempotency::{IdempotencyKeyRepository, KeyState, KeyedRequest};
+use crate::features::api::idempotency::{
+    IdempotencyKeyRepository, KeyState, KeyedRequest, MadeByKey,
+};
 use crate::infrastructure::db::idempotency_key_sql::{self, KeyRow};
 use crate::infrastructure::db::stored_time;
 
-/// Gives the request's key the diagram, as the last write of the transaction that stores it. A key that
-/// is not the request's any more refuses the diagram, so that no key ever makes two.
-pub(super) async fn give_key_its_diagram(
+/// Gives the request's key what it made, as the last write of the transaction that stores that. A key
+/// that is not the request's any more refuses it, so that no key ever makes two.
+pub(super) async fn give_key_what_it_made(
     connection: &mut PgConnection,
     request: &KeyedRequest,
-    diagram_id: &str,
+    made: &MadeByKey,
 ) -> Result<(), AppError> {
-    let given = sqlx::query(idempotency_key_sql::GIVE_KEY_ITS_DIAGRAM)
+    let (statement, made_id) = match made {
+        MadeByKey::Diagram(diagram_id) => (idempotency_key_sql::GIVE_KEY_ITS_DIAGRAM, diagram_id),
+        MadeByKey::Proposal(proposal_id) => {
+            (idempotency_key_sql::GIVE_KEY_ITS_PROPOSAL, proposal_id)
+        }
+    };
+    let given = sqlx::query(statement)
         .bind(&request.token_id)
         .bind(&request.key)
         .bind(&request.body_hash)
-        .bind(diagram_id)
+        .bind(made_id)
         .execute(connection)
         .await
         .map_err(AppError::internal)?;

@@ -17,12 +17,12 @@ use serde_json::Value;
 use super::dto::{DataBody, PublicAddresses, V1DiagramBody};
 use super::idempotency::{GivenIdempotencyKey, KeyedRequest};
 use super::json_body::{HashedJsonBody, RequestFields};
+use super::patch_field::{InputProblem, read_patch_field};
 use super::reference::DIALECT_INVALID;
 use super::route_rules::DIAGRAMS_PATH;
 use super::routes::V1_PATH;
 use super::token_bearer::TokenBearer;
 use crate::error::{AppError, FieldError};
-use crate::features::diagram_making::patch_input::{PatchProblem, read_patch};
 use crate::features::diagram_making::service::{DiagramMakingService, DiagramOrder};
 use crate::features::diagram_making::{DiagramInput, MakingError, RefusalReason, RefusedInput};
 
@@ -43,25 +43,6 @@ const DBML_INVALID: FieldError = FieldError {
     field: Cow::Borrowed("dbml"),
     code: "dbml_invalid",
     message: "Give the DBML as a text.",
-};
-
-const PATCH_INVALID: FieldError = FieldError {
-    field: Cow::Borrowed("patch"),
-    code: "patch_invalid",
-    message: "Give { \"ops\": [...] } with at least one operation, and no field but version beside it.",
-};
-
-const PATCH_TOO_DEEP: FieldError = FieldError {
-    field: Cow::Borrowed("patch"),
-    code: "patch_too_deep",
-    message: "The operations are nested too deep.",
-};
-
-/// What a patch of another version of the format answers with (AL-03.4).
-const PATCH_VERSION_UNKNOWN: FieldError = FieldError {
-    field: Cow::Borrowed("patch.version"),
-    code: "patch_version_unknown",
-    message: "This server reads version 1 of the patch format.",
 };
 
 const NAME_INVALID: FieldError = FieldError {
@@ -141,29 +122,6 @@ impl CreateDiagramFields {
     }
 }
 
-/// Why there is no input to make a diagram from.
-enum InputProblem {
-    Field(FieldError),
-    TooLarge,
-}
-
-impl From<FieldError> for InputProblem {
-    fn from(error: FieldError) -> Self {
-        Self::Field(error)
-    }
-}
-
-impl From<PatchProblem> for InputProblem {
-    fn from(problem: PatchProblem) -> Self {
-        Self::Field(match problem {
-            PatchProblem::TooLarge => return Self::TooLarge,
-            PatchProblem::OtherVersion => PATCH_VERSION_UNKNOWN,
-            PatchProblem::WrongShape => PATCH_INVALID,
-            PatchProblem::TooDeep => PATCH_TOO_DEEP,
-        })
-    }
-}
-
 /// The one input. Whether a document is one the core says, with codes of its own (SV-06.7).
 fn read_input(
     ddl: Value,
@@ -181,7 +139,7 @@ fn read_input(
         (Value::Null, _, Value::Null, Value::Null) => Err(DBML_INVALID.into()),
         (Value::Null, Value::Null, document, Value::Null) => Ok(DiagramInput::Document(document)),
         (Value::Null, Value::Null, Value::Null, patch) => {
-            Ok(DiagramInput::Patch(read_patch(patch)?))
+            Ok(DiagramInput::Patch(read_patch_field(patch)?))
         }
         _ => Err(ONE_INPUT_REQUIRED.into()),
     }
@@ -326,7 +284,7 @@ fn making_error(error: MakingError) -> AppError {
         RefusalReason::NoTables => "The input holds no table that can be read.",
     };
     AppError::InvalidSchema {
-        message,
+        message: message.into(),
         line,
         column,
         operation_index,
