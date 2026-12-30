@@ -16,6 +16,12 @@ A copied text works, and a changed one that would not fails CI.
 - `mcp-server` runs the real clients as Playwright specs on Node in the `server e2e` jobs (`apps/web/tests/server/mcp-clients.spec.ts`, D34 of its plan), with the official client packages as pinned development dependencies of `apps/web`: the connection of this part is a spec beside it, with the same helpers (`api-token-steps.ts`), and needs no new job.
 - Placeholders differ (`${NAME}`, `${env:NAME}`, the name of a variable in a field, `${input:...}`): the test replaces what that program's documentation says, and nothing else.
 - Bun parses TOML itself, but Playwright runs on Node and Vitest may too: look at which runtime a test has before relying on `Bun.TOML`. Add a package for it only when there is no other way, pinned and under a license that fits.
+- Begin with the check runs of `0413701b`. This handover commit is only local, so that its run goes on: your first push takes it along and cancels the run. Before that push read once more what has failed there, and push as rarely as you can.
+- The adviser read the pages again: the third program is Grok Build since 2026-11-30 and still reads `.cursor/mcp.json` with `${env:NAME}`; VS Code's Copilot harness reads `${NAME}` in header values and has no `${input:...}`. D5 and D6 stand, so the `${input:...}` in this part's Known facts is void.
+- The real clients are Playwright specs on Node in the `server e2e` jobs (`mcp-clients.spec.ts`): put the connection of this part beside them, without a new job.
+- For Codex the test has to make the header `Authorization: Bearer <value>` from `bearer_token_env_var` itself, as its documentation says; that is the one place where the test knows more than the text.
+- `assistant-panel` (#1400) has not merged yet, and the fold of `mcp-server` (#1421) moves its plan to `docs/plans/archive/mcp-server/`; until then it is in `docs/plans/tasks/mcp-server/`. Do not merge `develop` in only for that.
+- Begin with the check runs of `0413701b`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
