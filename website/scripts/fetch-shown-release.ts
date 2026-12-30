@@ -2,7 +2,9 @@
 // docs/plans/tasks/download-page/README.md). Writes lib/download/shown-release.generated.json,
 // the one file every page reads: `null` while no release has a manifest, else the checked
 // release. A release whose manifest disagrees with its assets or SHA256SUMS fails the build with
-// every problem listed.
+// every problem listed. The same release's descriptions of the API and of the agent's tools go to
+// lib/reference/reference-files.generated.json (WS-08.1, D4 of
+// docs/plans/archive/mcp-setup-and-reference/README.md), checked too; a release without them is fine.
 //
 //     bun scripts/fetch-shown-release.ts
 //
@@ -13,7 +15,17 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { manifestFileName, sumsFileName } from "../../scripts/release/release-assets";
+import {
+  mcpToolsFileName,
+  openApiFileName,
+  type ReferenceFileName,
+  referenceFileProblem,
+} from "../../scripts/release/reference-files";
+import {
+  manifestFileName,
+  parseSha256Sums,
+  sumsFileName,
+} from "../../scripts/release/release-assets";
 import {
   type GitHubRelease,
   olderReleasesFrom,
@@ -22,6 +34,11 @@ import {
   type ShownRelease,
   shownReleaseFrom,
 } from "../lib/download/shown-release";
+import {
+  noReferenceTexts,
+  type ReferenceTexts,
+  referenceTextsFilePath,
+} from "../lib/reference/load-reference-files";
 
 export const shownReleaseFilePath = join(
   import.meta.dir,
@@ -94,19 +111,61 @@ export function gitHubReleaseSource({
   };
 }
 
+/** The text of a release's asset, or null when the release has no asset of this name. */
+async function readTextOfAsset(
+  source: ReleaseSource,
+  release: GitHubRelease,
+  fileName: string,
+): Promise<string | null> {
+  const asset = release.assets.find((candidate) => candidate.name === fileName);
+  return asset === undefined ? null : await source.readAssetText(asset.browser_download_url);
+}
+
+/**
+ * WS-08.1: the descriptions of the API and the tools that a checked release carries, null for one it
+ * does not have, or why the build fails: another hash than SHA256SUMS lists, or something else than
+ * the file's name says.
+ */
+async function readReferenceTexts(
+  source: ReleaseSource,
+  release: GitHubRelease,
+  version: string,
+): Promise<{ referenceTexts: ReferenceTexts } | { problems: string[] }> {
+  const sumsText = (await readTextOfAsset(source, release, sumsFileName)) ?? "";
+  const listedHashes = parseSha256Sums(sumsText).hashes;
+  const problems: string[] = [];
+  const checkedText = async (fileName: ReferenceFileName): Promise<string | null> => {
+    const text = await readTextOfAsset(source, release, fileName);
+    if (text === null) {
+      return null;
+    }
+    const sha256 = new Bun.CryptoHasher("sha256").update(text).digest("hex");
+    const problem =
+      sha256 === listedHashes.get(fileName)
+        ? referenceFileProblem(fileName, text)
+        : `${fileName} has another SHA-256 than ${sumsFileName} lists`;
+    if (problem !== null) {
+      problems.push(`${release.tag_name}: ${problem}`);
+    }
+    return text;
+  };
+  const referenceTexts: ReferenceTexts = {
+    version,
+    openApiText: await checkedText(openApiFileName),
+    mcpToolsText: await checkedText(mcpToolsFileName),
+  };
+  return problems.length > 0 ? { problems } : { referenceTexts };
+}
+
 /** One release with its manifest and checksums checked, or its problems under its tag. */
 async function readCheckedRelease(
   source: ReleaseSource,
   release: GitHubRelease,
 ): Promise<{ shownRelease: ShownRelease } | { problems: string[] }> {
-  const assetText = async (fileName: string): Promise<string> => {
-    const asset = release.assets.find((candidate) => candidate.name === fileName);
-    return asset === undefined ? "" : await source.readAssetText(asset.browser_download_url);
-  };
   const result = shownReleaseFrom({
     release,
-    manifestText: await assetText(manifestFileName),
-    sha256SumsText: await assetText(sumsFileName),
+    manifestText: (await readTextOfAsset(source, release, manifestFileName)) ?? "",
+    sha256SumsText: (await readTextOfAsset(source, release, sumsFileName)) ?? "",
   });
   if ("problems" in result) {
     return {
@@ -118,21 +177,28 @@ async function readCheckedRelease(
 
 /**
  * The checked shown release, with the newer beta beside a stable one and the older releases, null
- * when no release has a manifest, or the problems that fail the build.
+ * when no release has a manifest, or the problems that fail the build. With it come the shown
+ * release's own descriptions of the API and the tools, never those of the newer beta.
  */
 export async function readShownRelease(
   source: ReleaseSource,
-): Promise<{ shownRelease: ShownRelease | null } | { problems: string[] }> {
+): Promise<
+  { shownRelease: ShownRelease | null; referenceTexts: ReferenceTexts } | { problems: string[] }
+> {
   const releases = await source.listReleases();
   const release = pickShownRelease(releases);
   if (release === null) {
-    return { shownRelease: null };
+    return { shownRelease: null, referenceTexts: noReferenceTexts };
   }
   const shownResult = await readCheckedRelease(source, release);
   if ("problems" in shownResult) {
     return shownResult;
   }
   const { shownRelease } = shownResult;
+  const referenceResult = await readReferenceTexts(source, release, shownRelease.version);
+  if ("problems" in referenceResult) {
+    return referenceResult;
+  }
   const newerBeta = pickNewerBeta(releases, release);
   if (newerBeta !== null) {
     const betaResult = await readCheckedRelease(source, newerBeta);
@@ -149,31 +215,35 @@ export async function readShownRelease(
   if (olderReleases.length > 0) {
     shownRelease.olderReleases = olderReleases;
   }
-  return { shownRelease };
+  return { shownRelease, referenceTexts: referenceResult.referenceTexts };
 }
 
-/** Writes the generated file every page reads. */
-export function writeShownRelease(filePath: string, shownRelease: ShownRelease | null): void {
+/** Writes a generated file that pages read. */
+function writeGeneratedFile(filePath: string, content: ShownRelease | ReferenceTexts | null): void {
   mkdirSync(dirname(filePath), { recursive: true });
-  writeFileSync(filePath, `${JSON.stringify(shownRelease, null, 2)}\n`);
+  writeFileSync(filePath, `${JSON.stringify(content, null, 2)}\n`);
 }
 
 /** Runs the step; returns the exit code. */
 export async function runFetchShownRelease({
   filePath,
+  referenceFilePath,
   fixturePath,
   token,
   apiUrl,
   isCi,
 }: {
   filePath: string;
+  referenceFilePath: string;
   fixturePath: string;
   token: string;
   apiUrl: string;
   isCi: boolean;
 }): Promise<number> {
-  // Written first, so the type check and every import find the file even when the step fails.
-  writeShownRelease(filePath, null);
+  // Written first, so the type check and every import find the files even when the step fails, and
+  // no page is made from those of an earlier build.
+  writeGeneratedFile(filePath, null);
+  writeGeneratedFile(referenceFilePath, noReferenceTexts);
   let result: Awaited<ReturnType<typeof readShownRelease>>;
   try {
     const source =
@@ -197,7 +267,8 @@ export async function runFetchShownRelease({
     }
     return 1;
   }
-  writeShownRelease(filePath, result.shownRelease);
+  writeGeneratedFile(filePath, result.shownRelease);
+  writeGeneratedFile(referenceFilePath, result.referenceTexts);
   console.log(
     result.shownRelease === null
       ? "No release with a manifest; the site shows no release."
@@ -209,6 +280,7 @@ export async function runFetchShownRelease({
 if (import.meta.main) {
   process.exitCode = await runFetchShownRelease({
     filePath: shownReleaseFilePath,
+    referenceFilePath: join(import.meta.dir, "..", referenceTextsFilePath),
     fixturePath: process.env.SITE_RELEASES_FIXTURE ?? "",
     token: process.env.GITHUB_TOKEN ?? "",
     apiUrl: process.env.GITHUB_API_URL ?? "https://api.github.com",

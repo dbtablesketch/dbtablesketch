@@ -25,6 +25,9 @@ export type AccountUser = AuthUser & {
   teams_from_provider: string[];
 };
 
+/** Whether programs may use this server, and the public address the admin gave it, if any. */
+export type ApiAccess = { isOpen: boolean; publicUrl: string | null };
+
 /** Where somebody who just signed out here can sign out of the provider too (TM-08.9). */
 export type ProviderSignOut = { providerName: string; address: string };
 
@@ -60,10 +63,13 @@ export class AccountClient {
     return answer.user;
   }
 
-  /** Whether this server's API for programs is on (AP-10.8), which `GET /api/account` says too. */
-  async readIsApiOpen(): Promise<boolean> {
-    const answer = await this.#requester.send<{ api_open: boolean }>("GET", "/api/account");
-    return answer.api_open;
+  /** What `GET /api/account` says about this server's API for programs (AP-10.8, MC-05.3). */
+  async readApiAccess(): Promise<ApiAccess> {
+    const answer = await this.#requester.send<{ api_open: boolean; public_url?: string | null }>(
+      "GET",
+      "/api/account",
+    );
+    return { isOpen: answer.api_open, publicUrl: answer.public_url ?? null };
   }
 
   /** `PATCH /api/account` with only the given fields; answers the user as stored now. */

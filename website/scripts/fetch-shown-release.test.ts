@@ -18,6 +18,7 @@ async function runOnFixture(
     const filePath = join(folder, "shown-release.generated.json");
     const exitCode = await runFetchShownRelease({
       filePath,
+      referenceFilePath: join(folder, "reference-files.generated.json"),
       fixturePath: join(fixtureFolder, fixtureName),
       token: "",
       apiUrl: "https://api.github.invalid",

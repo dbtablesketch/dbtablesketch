@@ -3,14 +3,15 @@
 # with that app embedded for five targets, each on a runner of its own OS and architecture, packed
 # as dbtablesketch-<version>-<target>.tar.gz (.zip for Windows) and smoke-tested there
 # (scripts/release/release-assets.ts, scripts/release/smoke-test-binary.ts). Once every target has
-# built and passed its smoke test, `publish` writes release-manifest.json and SHA256SUMS for the five
-# archives and, for a release that is not a dry run, attests the archives' build provenance and
+# built and passed its smoke test, `publish` adds the descriptions of the API and of the agent's
+# tools (openapi-v1.json and mcp-tools.json, WS-08.1), writes release-manifest.json and SHA256SUMS
+# and, for a release that is not a dry run, attests the archives' build provenance and
 # uploads all of them to the existing release, replacing assets of the same names; `verify`
 # then downloads them back and checks them (DR-05.4 to DR-05.6, DR-05.8). Also once every target
 # has passed, `docker` calls docker.yml for the release's images and their tags (SV-02.2), so the
 # image push waits for every build and smoke test too (DR-05.8). Once `verify` has passed for a
 # release that is not a dry run, `site` starts website.yml on develop, so the website's Download
-# page shows the release (WS-07.6).
+# page shows the release (WS-07.6) and its reference pages describe it (WS-08.6).
 #
 # Publish beta and Publish stable call this workflow for the release they published, and every job
 # builds from the tag's commit (DR-05.7). A run by hand for an existing tag rebuilds that tag from
@@ -290,7 +291,8 @@ jobs:
       dry_run: ${{ needs.changes.outputs.is_dry_run == 'true' }}
 
   # DR-05.4, DR-05.5, DR-05.6, DR-05.8: runs only after every build and smoke test passed. Writes the
-  # manifest first, so SHA256SUMS lists it too. Only a release that is not a dry run attests the
+  # manifest first, with the tag's own descriptions of the API and the tools beside it (WS-08.1), so
+  # SHA256SUMS lists them too. Only a release that is not a dry run attests the
   # archives and uploads to the release, which must already exist: `gh release upload --clobber`
   # replaces assets of the same names and never creates a release.
   publish:

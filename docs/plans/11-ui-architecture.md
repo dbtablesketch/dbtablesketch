@@ -1039,6 +1039,10 @@ it differs from the system.
   tokens and a kept chat of 200 long messages make no main-thread task over
   50 ms. A test that waits for something in a long chat asks with a script:
   `toHaveAttribute` and `getByRole` go through the whole chat at each check
+- A message made to be slow (DS-10.5, `discussion-texts-speed.spec.ts` in the
+  same job) opens without a main-thread task over 50 ms. Speed is measured in
+  this job alone: in `server e2e` two browsers share the runner, and the trace
+  that is kept of a failure takes time of the page
 - Canvas adapter rules, proven by SPIKE-01 (`spike/svelte-flow-scale`):
   - every node gets `width`, `height` and `handles` from our own
     geometry (header 34 px, row 26 px). Without them Svelte Flow mounts

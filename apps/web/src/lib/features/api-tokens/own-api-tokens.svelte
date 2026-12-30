@@ -1,6 +1,6 @@
 <script lang="ts">
   // One's own API tokens (AP-01.8): the list, New token and Revoke, and a sentence while the admin has the
-  // API turned off (AP-10.8). The app at /settings/tokens and the design preview both show it.
+  // API turned off (AP-10.8), and how to connect an agent while it is on (MC-05.3). The app at /settings/tokens and the design preview both show it.
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import { tick } from "svelte";
@@ -15,6 +15,7 @@
 
   import ApiTokenList, { revokeButtonId } from "./api-token-list.svelte";
   import type { ApiTokensState } from "./api-tokens-state.svelte.ts";
+  import ConnectAnAgent from "./connect-an-agent.svelte";
   import NewApiTokenDialog from "./new-api-token-dialog.svelte";
   import type { NewApiTokenState } from "./new-api-token-state.svelte.ts";
   import RevokeApiTokenDialog from "./revoke-api-token-dialog.svelte";
@@ -26,9 +27,11 @@
     providerState: AccountProviderState;
     /** Leads through signing in at the provider again, back to this page (TM-08.9). */
     onSignInAgain: () => void;
+    /** Where this page was opened, for an agent to connect to while the server has no public address. */
+    openedAddress: string;
   };
 
-  let { tokensState, newTokenState, providerState, onSignInAgain }: Props = $props();
+  let { tokensState, newTokenState, providerState, onSignInAgain, openedAddress }: Props = $props();
 
   const view = $derived(tokensState.view);
   let newTokenButton = $state<HTMLElement | null>(null);
@@ -76,7 +79,7 @@
         <Button variant="outline" onclick={() => void tokensState.load()}>{labels.tryAgain}</Button>
       </div>
     {:else}
-      {#if !view.isApiOpen}
+      {#if !view.apiAccess.isOpen}
         <div class="rounded-md border bg-muted/50 p-3 text-sm" data-testid="api-closed">
           <p class="font-medium">{labels.apiClosed}</p>
           <p class="mt-1">{labels.apiClosedHint}</p>
@@ -106,6 +109,10 @@
     {/if}
   </div>
 </section>
+
+{#if view.kind === "ready" && view.apiAccess.isOpen}
+  <ConnectAnAgent serverAddress={view.apiAccess.publicUrl ?? openedAddress} />
+{/if}
 
 <NewApiTokenDialog
   {newTokenState}

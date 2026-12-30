@@ -7,7 +7,7 @@ A person sets a provider up, asks for a schema, looks at it, applies it and take
 ## Read first
 
 1. This plan's README and part 9's Handoff.
-2. The Handoffs of parts 1 to 9 (`git log -p docs/plans/tasks/assistant-panel/README.md`).
+2. The Handoffs of parts 1 to 9 (`git log -p docs/plans/archive/assistant-panel/README.md`).
 3. The files the Code section names.
 
 ## Known facts

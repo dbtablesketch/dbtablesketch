@@ -16,12 +16,15 @@ import {
 import { GET } from "@/app/agents.md/route";
 import { repositoryUrl } from "@/lib/community-links";
 
+import { referencePagesOf } from "../reference/reference-pages";
 import { buildAgentsText } from "./agents-text";
 import { exampleSchemaFile } from "./example-schema-file";
 
 const siteAddress = "https://example.com/dbtablesketch";
 const appAddress = `${siteAddress}/app/`;
-const agentsText = buildAgentsText(siteAddress);
+const agentsText = buildAgentsText(siteAddress, []);
+const textWithPages = (openApiText: string | null, mcpToolsText: string | null) =>
+  buildAgentsText(siteAddress, referencePagesOf({ version: "0.5.0", openApiText, mcpToolsText }));
 const lines = agentsText.split("\n");
 
 const repositoryFolder = join(import.meta.dir, "..", "..", "..");
@@ -106,6 +109,40 @@ test("AL-02.2 without their reference pages it has no word on the API or MCP, an
     /\b(chatgpt|openai|gpt|claude|anthropic|gemini|copilot|cursor|mistral|llama|deepseek|grok|perplexity)\b/i,
   );
   expect(agentsText).not.toMatch(/undefined|\[object|\u2014/);
+});
+
+test("AL-02.2 it has a part on the API and one on MCP, each only with its reference page", () => {
+  const both = textWithPages("{}", "{}");
+  for (const { heading, server, page } of [
+    {
+      heading: "## The REST API of a server",
+      server: "https://your-server.example/v1",
+      page: "/api/",
+    },
+    { heading: "## The MCP server", server: "https://your-server.example/mcp", page: "/mcp/" },
+  ]) {
+    const part = both.split(`${heading}\n`)[1]?.split("\n## ")[0] ?? "";
+    expect(part).toContain("Somebody's own server");
+    expect(part).toContain(`\`${server}\`, never this site`);
+    expect(part).toContain("`Authorization: Bearer <token>`");
+    expect(part).toContain(`<${siteAddress}${page}>`);
+  }
+  expect(both).not.toContain("dbts_pat_");
+  expect(both).not.toMatch(/\b(curl|wget|npx|npm|bunx?|docker|sudo|bash|git clone)\b/i);
+
+  expect(textWithPages("{}", null)).toContain("## The REST API of a server");
+  expect(textWithPages("{}", null)).not.toMatch(/\bmcp\b/i);
+  expect(textWithPages(null, "{}")).toContain("## The MCP server");
+  expect(textWithPages(null, "{}")).not.toMatch(/\bapi\b/i);
+  expect(textWithPages(null, null)).toBe(agentsText);
+});
+
+test("AL-02.1 AL-02.2 with both parts it still has at most 10,000 characters", () => {
+  const publishedText = buildAgentsText(
+    "https://shibbir.me/dbtablesketch",
+    referencePagesOf({ version: "0.5.0", openApiText: "{}", mcpToolsText: "{}" }),
+  );
+  expect(publishedText.length).toBeLessThanOrEqual(10_000);
 });
 
 /** The decoded text of a link; the line that only shows where the text goes is no link. */

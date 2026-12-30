@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 278 / 336 features, 1274 / 1423 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 278 / 336 features, 1306 / 1423 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release with threads pinned on the canvas and a person's own AI key (Phase 4b); later phases get theirs before they start.
 
@@ -393,7 +393,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [AI-04](06-ai-api.md#ai-04-reviewing-a-schema) | Reviewing a schema | Phase 4 | 6 | Not started |
 | [AI-05](06-ai-api.md#ai-05-changing-what-is-there) | Changing what is there | Phase 4 | 4 | In progress |
 | [AI-06](06-ai-api.md#ai-06-questions-and-what-the-model-sees) | Questions and what the model sees | Phase 4 | 7 | In progress |
-| [AI-07](06-ai-api.md#ai-07-seeing-applying-and-undoing-changes) | Seeing, applying and undoing changes | Phase 4 | 6 | Not started |
+| [AI-07](06-ai-api.md#ai-07-seeing-applying-and-undoing-changes) | Seeing, applying and undoing changes | Phase 4 | 6 | In progress |
 | [AI-08](06-ai-api.md#ai-08-where-new-tables-go) | Where new tables go | Phase 4 | 3 | In progress |
 | [AI-09](06-ai-api.md#ai-09-the-chats-history) | The chat's history | Phase 4 | 5 | In progress |
 | [AI-10](06-ai-api.md#ai-10-take-to-your-ai) | Take to your AI | Phase 4 | 8 | In progress |
@@ -439,5 +439,5 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [WS-05](08-distribution-website.md#ws-05-llmstxt-and-install-with-ai) | llms.txt and Install with AI | Phase 1 | 2 | Accepted 2026-12-24 |
 | [WS-06](08-distribution-website.md#ws-06-changelog-page) | Changelog page | Phase 1 | 1 | Accepted 2026-12-24 |
 | [WS-07](08-distribution-website.md#ws-07-download-page) | Download page | Phase 1b | 9 | Accepted 2026-12-24 |
-| [WS-08](08-distribution-website.md#ws-08-rest-api-and-mcp-reference) | REST API and MCP reference | Phase 4 | 7 | Not started |
+| [WS-08](08-distribution-website.md#ws-08-rest-api-and-mcp-reference) | REST API and MCP reference | Phase 4 | 7 | In progress |
 | [WS-10](08-distribution-website.md#ws-10-website-tests) | Website tests | Phase 1 | 3 | Accepted 2026-12-24 |

@@ -31,7 +31,14 @@ import {
   type FakeAssistantProvider,
   type ModelTurn,
 } from "./fake-assistant-provider";
-import { addTables, longChat, longText, openPanelAgain } from "./long-answer-steps";
+import {
+  addTables,
+  endOfLongText,
+  longChat,
+  longText,
+  openPanelAgain,
+  waitForEndOfLongText,
+} from "./long-answer-steps";
 import { expect, test } from "./server-fixture";
 
 // Without a trace: its snapshots of a page with a long chat take hundreds of milliseconds of the page.
@@ -160,7 +167,8 @@ test("AI-03.4 a text of 128,000 tokens is drawn while it comes, and follows its 
 
   // Not by the text, since reading all of it would be a long task of the test's own.
   await expect(announcement(page)).toHaveText("The answer is finished.", { timeout: 90_000 });
-  await expect(assistantPanel(page).getByText("This is the end of it.")).toBeInViewport();
+  await waitForEndOfLongText(page);
+  await expect(assistantPanel(page).getByText(endOfLongText)).toBeInViewport();
 });
 
 test("AI-09.1 a kept chat of 200 messages with long texts is drawn whole, and who reads keeps their place", async ({

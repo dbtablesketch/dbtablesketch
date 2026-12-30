@@ -256,6 +256,7 @@ describe("ci.yml", () => {
     for (const file of [
       ".github/workflows/release.yml",
       "scripts/release/release-assets.ts",
+      "scripts/release/reference-files.ts",
       "scripts/release/smoke-test-binary.ts",
       "scripts/release/schemas/release-manifest.schema.json",
     ]) {
@@ -429,6 +430,7 @@ describe("ci.yml", () => {
       "apps/web/src/lib/features/shell/diagram-editor.svelte",
       "apps/web/src/lib/features/shell/virtual-window.ts",
       "apps/web/src/lib/features/issues/issues-panel.svelte",
+      "apps/web/src/lib/features/discussions/message-text/message-text.svelte",
     ]) {
       expect(areasFor([file]).canvas, file).toBe(true);
     }
@@ -455,6 +457,19 @@ describe("ci.yml", () => {
     }
     expect(areasFor(["docs/plans/07-site.md"]).website).toBe(false);
     expect(areasFor(["crates/dbtablesketch-core-harness/src/main.rs"]).website).toBe(false);
+  });
+
+  test("WS-08.1 what the site reads of a release and the server's descriptions run its workflow", () => {
+    for (const file of [
+      "scripts/release/release-assets.ts",
+      "scripts/release/reference-files.ts",
+      "scripts/ci/openapi-description.ts",
+      "crates/dbtablesketch-server/openapi/v1.json",
+      "crates/dbtablesketch-server/mcp/tools.json",
+    ]) {
+      expect(areasFor([file]).website, file).toBe(true);
+    }
+    expect(areasFor(["crates/dbtablesketch-server/src/main.rs"]).website).toBe(false);
   });
 
   test("DR-02.4 Rust runs on Linux, and on macOS and Windows on main, and clippy warnings fail", () => {

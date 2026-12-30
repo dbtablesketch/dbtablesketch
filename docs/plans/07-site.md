@@ -125,6 +125,13 @@ run what it describes, and until then nothing links to it or names it. They
 describe one's own server: this site has neither API nor MCP. No page sends a
 request.
 
+`website/lib/reference/reference-pages.ts` alone says which of the two the site
+has, each by its own file. The footer, the docs' sidebar, `/sitemap.xml`,
+`/llms.txt` and `/agents.md` ask it, so a page and the links to it come and go
+together. The links are plain ones: a Next link would load the whole page of
+the API, about 700 kB, from every page that links it. Every heading is a link
+to itself.
+
 ## Docs content
 
 - Source of truth: user docs live as plain Markdown in `docs/wiki/` (reads
@@ -195,7 +202,8 @@ so an agent given only the site address can find its way.
 to write each kind of link, with an example. `website/lib/agents/agents-text.ts`
 makes it from `packages/core-protocol/src/link-prompts/`, which the app's
 prompts for a chat (AL-01) and its own reader of links use too. `/llms.txt`
-links it and the patch contract.
+links it and the patch contract. While the site has a reference page,
+`/agents.md` has a part on the API or MCP that leads to it.
 
 The prompt comes with the Docker image in Phase 1b (WS-05.2). Its first
 version published a copy of static mode on GitHub Pages; the owner removed

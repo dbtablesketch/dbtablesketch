@@ -4,6 +4,7 @@
 
 mod common;
 
+use axum::body::Body;
 use axum::http::header::WWW_AUTHENTICATE;
 use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -11,7 +12,7 @@ use serde_json::{Value, json};
 use common::mcp_requests::{
     assert_mcp_answer, assert_without_session, initialize_message, mcp_request, tool_list_request,
 };
-use common::sharing_server::SharingServer;
+use common::sharing_server::{SharingServer, answer_of, own_page_request};
 use common::v1_proposals::add_example_proposal;
 use common::v1_requests::{
     assert_v1_answer, example_path, example_request, make_api_token, routes_with_token, v1_get,
@@ -199,4 +200,21 @@ async fn ap_10_8_everybody_signed_in_learns_whether_the_api_is_open() {
     }
     let signed_out = server.send(Method::GET, "/api/account", None, None).await;
     assert_eq!(signed_out.status, StatusCode::UNAUTHORIZED);
+}
+
+// AC: MC-05.3
+#[tokio::test]
+async fn mc_05_3_everybody_signed_in_learns_the_public_address_an_agent_connects_to() {
+    let server = SharingServer::start("account-public-address").await;
+    for public_url in [None, Some("https://example.com/diagrams")] {
+        let request = own_page_request("/api/account", &server.member_token)
+            .body(Body::empty())
+            .expect("a request");
+        let state = server
+            .state()
+            .with_public_url(public_url.map(str::to_owned));
+        let account = answer_of(state, request).await;
+        assert_eq!(account.status, StatusCode::OK);
+        assert_eq!(account.json()["public_url"], json!(public_url));
+    }
 }
