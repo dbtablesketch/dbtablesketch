@@ -17,6 +17,14 @@ A program reads a schema, proposes three changes, and a person applies them.
 - The tests that walk `V1_ROUTE_RULES` take the new routes along by themselves (`tests/v1_door.rs`, `v1_rights.rs`, `v1_errors.rs`); look that they really send T5 with a body and T6 with a proposal that is there.
 - `scopeHints` in `apps/web/src/lib/i18n/api-token-messages.ts` says what Read and write does: it proposes changes now, but no page shows them yet. Leave the sentence true today and hand its next form to `proposals-panel`.
 - `docs/plans/03-feature-scope.md` says what is ticked after which task.
+- `25820cda` passed `rust tests (SQLite)` and `server tests (PostgreSQL 15)`. Part 7's tests, and the assistant's tests with this branch's bound, run for the first time on this part's starting commit.
+- Two servers on one database (D23): leave it, `proposals-panel` decides.
+- One `review_patch` in place of the two (`diagram_making/patch_review.rs` and `tried_patch.rs`): do it when it stays small, else leave it with a line in Handoff. No behavior changes in this part.
+- The changelog line for the move dialog is not needed: nobody has a proposal before `proposals-panel`, which writes the entry for all of it. The routes of `/v1` are different: say what a program can do now only if the line does not promise that somebody can see it, else leave it to `proposals-panel` too, and say in Handoff which it was.
+- Develop has #1383 (the website) and soon #1401 (docs: `assistant-server` moves to `docs/plans/archive/`). Merge develop in once, before the push whose checks are to be the last.
+- Handoff has to say for the adviser's fold, criterion by criterion of Base, which are fully tested and which wait for a named task (PR-05.2 for `proposals-panel`, PR-07.2 for `mcp-server`, AI-06.2 now complete or not), and for `mcp-server`, which starts right after the merge, how it sends a proposal with `sent_through` `mcp`, takes an import place and uses a key.
+- This is the last part: wait for every check on the head commit, then `gh pr ready`.
+- Begin with the check runs of `293b3403`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
