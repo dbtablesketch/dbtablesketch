@@ -10,6 +10,7 @@ use dbtablesketch_server::config::{
     CONFIG_SETTING, LogFormat, LogLevel, SETTING_DEFINITIONS, SETTINGS_ERROR_EXIT_CODE,
     SecretSetting, Settings, SettingsError, command, load_settings,
 };
+use dbtablesketch_server::features::assistant::settings::{GivenAssistantSettings, ProviderKind};
 use dbtablesketch_server::features::email::settings::{GivenEmailSettings, SmtpSecurity};
 use dbtablesketch_server::features::single_sign_on::settings::GivenSingleSignOnSettings;
 use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
@@ -119,6 +120,7 @@ fn sv_01_5_with_nothing_set_every_setting_takes_its_default() {
             secret_key: None,
             email: GivenEmailSettings::default(),
             single_sign_on: GivenSingleSignOnSettings::default(),
+            assistant: GivenAssistantSettings::default(),
             log_format: LogFormat::Text,
             log_level: LogLevel::Info,
         }
@@ -407,6 +409,15 @@ fn sv_01_7_config_example_toml_with_every_key_set_loads_the_defaults() {
                 session_hours: Some(12),
                 password_sign_in: Some(true),
             },
+            assistant: GivenAssistantSettings {
+                kind: Some(ProviderKind::OpenaiCompatible),
+                address: Some("https://api.example.com/v1".to_string()),
+                model: Some("example-model".to_string()),
+                provider_key: Some(SecretSetting::new("a-provider-key")),
+                max_answer_tokens: Some(32_000),
+                reasoning_effort: Some("low".to_string()),
+                messages_per_day: Some(200),
+            },
             ..defaults
         }
     );
@@ -651,6 +662,16 @@ fn sv_11_3_a_bad_key_or_password_stops_the_binary_without_being_shown() {
             broken_password,
             "one line of text",
         ),
+        (
+            "DBTABLESKETCH_ASSISTANT_KEY",
+            broken_password,
+            "a key without spaces or line breaks",
+        ),
+        (
+            "DBTABLESKETCH_ASSISTANT_ADDRESS",
+            "https://ada:a-password@api.example.com",
+            "an http:// or https:// address without a sign-in or a query",
+        ),
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_dbtablesketch"))
             .env(variable, value)
@@ -739,6 +760,72 @@ fn tm_08_1_an_invalid_single_sign_on_setting_names_its_variable() {
             "a whole number of hours (1 to 720)",
         ),
         ("DBTABLESKETCH_SSO_PASSWORD_SIGN_IN", "off", "true or false"),
+    ];
+    for (variable, value, reason) in cases {
+        let message = invalid_setting_message(load_settings(
+            arguments(&[]),
+            &environment(&[(variable, value)]),
+        ));
+        assert_eq!(message, format!("{variable}: {value} is not {reason}"));
+    }
+}
+
+// AC: AI-01.3
+#[test]
+fn ai_01_3_the_assistant_settings_come_from_the_environment() {
+    let settings = load_settings(
+        arguments(&[]),
+        &environment(&[
+            ("DBTABLESKETCH_ASSISTANT_KIND", "anthropic"),
+            (
+                "DBTABLESKETCH_ASSISTANT_ADDRESS",
+                "https://api.example.com/",
+            ),
+            ("DBTABLESKETCH_ASSISTANT_MODEL", "example-model"),
+            ("DBTABLESKETCH_ASSISTANT_KEY", "a-provider-key"),
+            ("DBTABLESKETCH_ASSISTANT_MAX_ANSWER_TOKENS", "128000"),
+            ("DBTABLESKETCH_ASSISTANT_REASONING_EFFORT", ""),
+            ("DBTABLESKETCH_ASSISTANT_MESSAGES_PER_DAY", "1"),
+        ]),
+    )
+    .expect("the settings load");
+    assert_eq!(
+        settings.assistant,
+        GivenAssistantSettings {
+            kind: Some(ProviderKind::Anthropic),
+            address: Some("https://api.example.com".to_string()),
+            model: Some("example-model".to_string()),
+            provider_key: Some(SecretSetting::new("a-provider-key")),
+            max_answer_tokens: Some(128_000),
+            reasoning_effort: None,
+            messages_per_day: Some(1),
+        }
+    );
+    assert!(
+        !format!("{settings:?}").contains("a-provider-key"),
+        "the settings print the key"
+    );
+}
+
+// AC: AI-01.3
+#[test]
+fn ai_01_3_an_invalid_assistant_setting_names_its_variable() {
+    let cases = [
+        (
+            "DBTABLESKETCH_ASSISTANT_KIND",
+            "other",
+            "a kind of provider (openai_compatible or anthropic)",
+        ),
+        (
+            "DBTABLESKETCH_ASSISTANT_MAX_ANSWER_TOKENS",
+            "999",
+            "a whole number of tokens (1000 to 128000)",
+        ),
+        (
+            "DBTABLESKETCH_ASSISTANT_MESSAGES_PER_DAY",
+            "10001",
+            "a whole number of messages (1 to 10000)",
+        ),
     ];
     for (variable, value, reason) in cases {
         let message = invalid_setting_message(load_settings(

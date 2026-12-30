@@ -88,6 +88,24 @@ pub const INSTANCE_ROUTE_RULES: &[InstanceRouteRule] = &[
     ),
     rule(
         Method::GET,
+        "/assistant",
+        InstanceRightsRow::Administer,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::PUT,
+        "/assistant",
+        InstanceRightsRow::Administer,
+        &[AuditKind::SettingChanged],
+    ),
+    rule(
+        Method::POST,
+        "/assistant/test",
+        InstanceRightsRow::Administer,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::GET,
         "/update-check",
         InstanceRightsRow::Administer,
         WRITES_NO_EVENT,
@@ -202,7 +220,7 @@ mod tests {
     use crate::features::access::ruled_router::source_files_with;
 
     /// The requests of row C2 that are no `GET` and still change nothing that is stored.
-    const CHANGING_NOTHING: [&str; 2] = ["/email/test", "/update-check"];
+    const CHANGING_NOTHING: [&str; 3] = ["/email/test", "/assistant/test", "/update-check"];
 
     async fn answer_nothing() {}
 

@@ -5,6 +5,7 @@ pub mod import_places;
 mod import_thread;
 mod made_diagram;
 pub mod patch_input;
+pub mod patch_review;
 pub mod service;
 
 pub use import_thread::without_quoted_inputs;

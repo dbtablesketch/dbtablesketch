@@ -8,6 +8,7 @@ use dbtablesketch_server::features::email::settings::SmtpSecurity;
 use dbtablesketch_server::features::instance::route_rules::{INSTANCE_PATH, InstanceRouteRule};
 use serde_json::json;
 
+use super::assistant_server::{ASSISTANT_PATH, working_assistant_settings};
 use super::audit_log::clear_audit_events;
 use super::email_server::{EmailServer, working_email_settings};
 use super::fake_smtp_server::{FakeSmtpServer, FakeSmtpServerPlan};
@@ -20,6 +21,9 @@ use super::team_server::MEMBER_USER_ID;
 /// The path of the test mail below the instance's.
 const TEST_MAIL_PATH: &str = "/email/test";
 
+/// The path of the assistant's test request below the instance's.
+const ASSISTANT_TEST_PATH: &str = "/assistant/test";
+
 /// A valid body for a line of the table and what it answers whoever may send it. A new line needs one
 /// here.
 pub fn example_request(rule: &InstanceRouteRule) -> (Option<String>, StatusCode) {
@@ -30,6 +34,7 @@ pub fn example_request(rule: &InstanceRouteRule) -> (Option<String>, StatusCode)
             | "/settings"
             | "/email"
             | "/single-sign-on"
+            | "/assistant"
             | "/update-check"
             | "/audit"
             | "/audit/people"
@@ -38,7 +43,9 @@ pub fn example_request(rule: &InstanceRouteRule) -> (Option<String>, StatusCode)
             | "/users/{user_id}/deletion"
             | "/invitations",
         )
-        | ("POST", TEST_MAIL_PATH | "/update-check") => (None, StatusCode::OK),
+        | ("POST", TEST_MAIL_PATH | ASSISTANT_TEST_PATH | "/update-check") => {
+            (None, StatusCode::OK)
+        }
         // One of the three has the value it has on a new instance.
         ("PUT", "/settings") => (
             Some(
@@ -71,6 +78,10 @@ pub fn example_request(rule: &InstanceRouteRule) -> (Option<String>, StatusCode)
             Some(working_single_sign_on_settings("https://id.example.com").to_string()),
             StatusCode::OK,
         ),
+        ("PUT", "/assistant") => (
+            Some(working_assistant_settings().to_string()),
+            StatusCode::OK,
+        ),
         (method, path) => panic!("add a request for {method} {INSTANCE_PATH}{path} to this test"),
     }
 }
@@ -100,6 +111,15 @@ pub async fn start_for(
                 &[INVITATION_ID, NEW_EMAIL],
             )
             .await;
+    }
+    if rule.path == ASSISTANT_TEST_PATH {
+        let settings = working_assistant_settings().to_string();
+        let admin_token = Some(server.people.owner_token.as_str());
+        let answer = server
+            .send(Method::PUT, ASSISTANT_PATH, Some(&settings), admin_token)
+            .await;
+        assert_eq!(answer.status, StatusCode::OK, "the settings are saved");
+        clear_audit_events(&server.people.database).await;
     }
     if rule.path != TEST_MAIL_PATH {
         return (server, None);

@@ -19,6 +19,7 @@ mode on GitHub Pages (WASM, browser-only storage) and server mode
 | [10-architecture.md](10-architecture.md) | Architecture (Axum research), design patterns, folder structure | draft |
 | [11-ui-architecture.md](11-ui-architecture.md) | Svelte app: routes, editor layout, canvas, state, commands, shortcuts, theming, accessibility | reviewed |
 | [12-phase-0.md](12-phase-0.md) | Phase 0 plan: repository, workspaces, CI, version script, acceptance check, skeletons, Pages deploy, rulesets | reviewed |
+| [13-assistant-answers.md](13-assistant-answers.md) | What the browser sends the assistant and the events it answers with | draft |
 | [PROGRESS.md](PROGRESS.md) | Where the project stands, next up, resume point, parallel work | live |
 | [HISTORY.md](HISTORY.md) | Finished work and older log lines moved out of PROGRESS.md | live |
 | [acceptance/README.md](acceptance/README.md) | Feature IDs, acceptance criteria rules, Definition of Done | live |

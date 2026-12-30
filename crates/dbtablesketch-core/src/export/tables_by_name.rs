@@ -55,6 +55,50 @@ fn full_table_names(document: &Diagram) -> Vec<String> {
         .collect()
 }
 
+/// The names of the tables in the document's order, each as the option `tables` takes it for that table
+/// alone: its heading in the text, or `public.users` for a table of the default schema whose name
+/// another schema has too.
+pub fn distinct_table_names(document: &Diagram) -> Vec<String> {
+    let tables = &document.schema.tables;
+    let mut name_counts: HashMap<&str, usize> = HashMap::new();
+    for table in tables {
+        *name_counts.entry(&table.name).or_default() += 1;
+    }
+    tables
+        .iter()
+        .zip(full_table_names(document))
+        .map(|(table, full_name)| {
+            let is_alone = name_counts.get(table.name.as_str()) == Some(&1);
+            if table.schema_id.is_none() && is_alone {
+                table.name.clone()
+            } else {
+                full_name
+            }
+        })
+        .collect()
+}
+
+/// The ids of the tables that each name fits, by the names the option `tables` takes: a table's own and
+/// `schema.name`.
+pub fn table_ids_by_name(document: &Diagram) -> HashMap<String, Vec<&str>> {
+    let mut ids_by_name: HashMap<String, Vec<&str>> = HashMap::new();
+    for (table, full_name) in document
+        .schema
+        .tables
+        .iter()
+        .zip(full_table_names(document))
+    {
+        if full_name != table.name {
+            ids_by_name.entry(full_name).or_default().push(&table.id);
+        }
+        ids_by_name
+            .entry(table.name.clone())
+            .or_default()
+            .push(&table.id);
+    }
+    ids_by_name
+}
+
 /// The ids of the tables the option names, `None` without it. A name is a table's own or
 /// `schema.name`; one that no table has, or that fits tables of two schemas, is refused.
 pub(super) fn ids_of_named_tables(

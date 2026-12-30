@@ -74,8 +74,8 @@
 //! - `invalid_schema` (422): SQL, DBML or a patch sent to `/v1` cannot be read or holds no table; the
 //!   answer adds `line` and `column` when they are known, or `op_index` for a patch (AP-06.5).
 //! - `schema_too_large` (413): SQL, DBML or a patch sent to `/v1` is over the import's limit (AP-10.5).
-//! - `busy` (503): so many imports run that this one found no place in time; the answer has
-//!   `Retry-After` in seconds (AP-10.6).
+//! - `busy` (503): so many imports run that this one found no place in time (AP-10.6), or the assistant
+//!   answers as many people as it can (AI-11.7); the answer has `Retry-After` in seconds.
 //! - `still_creating` (409): the first request with this `Idempotency-Key` still runs; the answer has
 //!   `Retry-After` in seconds (AP-06.6).
 //! - `idempotency_key_reused` (422): the first request with this `Idempotency-Key` had another body
@@ -134,11 +134,15 @@
 //! - `too_many_snapshots` (429): too many snapshots from this client address within an hour; the
 //!   answer has `Retry-After` in seconds (PG-07.3).
 //! - `snapshot_expired` (410): the snapshot was there and is past its date (PG-05.3).
-//! - `set_by_environment` (409): the email settings change a field that the environment sets; the
-//!   answer adds `fields`, one entry per such field under the same code (SV-11.3).
+//! - `set_by_environment` (409): the settings of email, single sign-on or the assistant change a field
+//!   that the environment sets; the answer adds `fields`, one entry per such field under the same code
+//!   (SV-11.3, AI-01.3).
 //! - `password_required` (422): the email settings have a username and no password for this mail
 //!   server, or name another server than the stored password's (SV-11.2). The answer adds `fields`
 //!   with `password` under the same code.
+//! - `key_required` (422): the assistant's settings name another provider than the stored key's, or
+//!   that key cannot be read any more (AI-01.2, AI-01.3). The answer adds `fields` with `key` under the
+//!   same code.
 //! - `insecure_sign_in` (422): the email settings have a username and no security; the answer adds
 //!   `fields` with `security` under the same code (SV-11.5).
 //! - `public_url_required` (422): email is turned on without `DBTABLESKETCH_PUBLIC_URL` (SV-11.1).
@@ -151,6 +155,16 @@
 //! - `email_off` (409): a test mail while email is turned off (SV-11.4).
 //! - `email_failed` (502): the test mail was not sent; the answer adds `step` (`connect`, `tls`,
 //!   `sign_in` or `send`) and `reply`, the mail server's reply or null (SV-11.4).
+//! - `assistant_failed` (502): the admin's test request failed; the answer adds `step` (`connect`, `tls`,
+//!   `sign_in`, `model`, `tools` or `context`), `status` and `provider_code`, the provider's HTTP status
+//!   and error code or null (AI-11.1).
+//! - `assistant_key_refused`, `assistant_out_of_credit`, `assistant_busy`, `assistant_model_missing`,
+//!   `assistant_request_refused`, `assistant_declined`, `assistant_timeout` and `assistant_unreachable`
+//!   (502): the assistant's provider gave no answer; the list with what each means is in
+//!   `features/assistant/failure.rs` (AI-11.3).
+//! - `provider_changed` (409): a question to the assistant names another host than the one it would go to
+//!   now, so the person is asked again (AI-01.6).
+//! - `assistant_answering` (409): the assistant still answers another question of this person (AI-11.7).
 //! - `internal` (500): an unexpected failure, whose cause only the log holds.
 //!
 //! Later features add theirs here.
@@ -166,6 +180,7 @@ use serde_json::{Map, Value, json};
 use crate::features::api::idempotency::STILL_CREATING_RETRY_SECONDS;
 use crate::features::api::request_limit::RequestCount;
 use crate::features::api_tokens::api_token::ApiTokenScope;
+use crate::features::assistant::failure::AssistantFailure;
 
 /// The message an unexpected failure answers with; its cause goes to the log only.
 pub const INTERNAL_ERROR_MESSAGE: &str = "Something went wrong on the server.";
@@ -182,6 +197,9 @@ const SET_BY_ENVIRONMENT_MESSAGE: &str =
 
 const EMAIL_PASSWORD_REQUIRED_CODE: &str = "password_required";
 const EMAIL_PASSWORD_REQUIRED_MESSAGE: &str = "Enter the password for this mail server.";
+
+const ASSISTANT_KEY_REQUIRED_CODE: &str = "key_required";
+const ASSISTANT_KEY_REQUIRED_MESSAGE: &str = "Enter the key for this provider.";
 
 const CLIENT_SECRET_REQUIRED_CODE: &str = "client_secret_required";
 const CLIENT_SECRET_REQUIRED_MESSAGE: &str = "Enter the client secret for this provider.";
@@ -543,6 +561,10 @@ pub enum AppError {
     /// field `password` (SV-11.2).
     #[error("email password required")]
     EmailPasswordRequired,
+    /// The assistant's settings need the provider's key: 422, code `key_required`, with the field `key`
+    /// (AI-01.2).
+    #[error("assistant key required")]
+    AssistantKeyRequired,
     /// The email settings would send a username without protection: 422, code `insecure_sign_in`,
     /// with the field `security` (SV-11.5).
     #[error("insecure sign-in")]
@@ -610,6 +632,43 @@ pub enum AppError {
         message: &'static str,
         /// The mail server's reply, which never holds the password.
         reply: Option<String>,
+    },
+    /// The assistant's provider gave no answer: 502 with the failure's code and sentence, and nothing
+    /// that the provider said (AI-11.3).
+    #[error("the assistant failed: {}", .0.code())]
+    Assistant(AssistantFailure),
+    /// The question names another host than the provider's: 409, code `provider_changed` (AI-01.6).
+    #[error("the assistant's provider changed")]
+    ProviderChanged,
+    /// The person's last question is still being answered: 409, code `assistant_answering` (AI-11.7).
+    #[error("the assistant is answering this person")]
+    AssistantAnswering,
+    /// The person has sent as many messages today as the admin allows: 429, code
+    /// `assistant_limit_reached`, with `Retry-After` (AI-11.6).
+    #[error("no messages to the assistant left today")]
+    AssistantLimitReached {
+        /// Whole seconds until the next day begins in UTC, at least 1.
+        retry_after_seconds: u64,
+    },
+    /// As many questions are being answered as the server takes: 503, code `busy`, with `Retry-After`
+    /// (AI-11.7).
+    #[error("too many answers of the assistant are open")]
+    AnswersBusy {
+        /// Whole seconds until it is worth asking again.
+        retry_after_seconds: u64,
+    },
+    /// The admin's test request failed: 502, code `assistant_failed`, with the step and the provider's
+    /// status and error code, and nothing else that the provider said (AI-11.1).
+    #[error("the assistant's test request failed at {step}")]
+    AssistantTestFailed {
+        /// The step that failed.
+        step: &'static str,
+        /// What went wrong, for the admin.
+        message: &'static str,
+        /// The provider's HTTP status, when it gave one.
+        status: Option<u16>,
+        /// The provider's error code, when it gave one.
+        provider_code: Option<String>,
     },
     /// An unexpected failure: 500, code `internal`. The cause is logged and never sent.
     #[error("internal error: {0}")]
@@ -702,6 +761,7 @@ impl AppError {
             Self::SnapshotExpired => "snapshot_expired",
             Self::SetByEnvironment { .. } => SET_BY_ENVIRONMENT_CODE,
             Self::EmailPasswordRequired => EMAIL_PASSWORD_REQUIRED_CODE,
+            Self::AssistantKeyRequired => ASSISTANT_KEY_REQUIRED_CODE,
             Self::InsecureSignIn => INSECURE_SIGN_IN_CODE,
             Self::ClientSecretRequired => CLIENT_SECRET_REQUIRED_CODE,
             Self::IssuerUnreachable => ISSUER_UNREACHABLE_CODE,
@@ -716,6 +776,12 @@ impl AppError {
             Self::UnsubscribeLinkNotFound => "unsubscribe_link_not_found",
             Self::EmailOff => "email_off",
             Self::EmailFailed { .. } => "email_failed",
+            Self::Assistant(failure) => failure.code(),
+            Self::ProviderChanged => "provider_changed",
+            Self::AssistantAnswering => "assistant_answering",
+            Self::AssistantLimitReached { .. } => "assistant_limit_reached",
+            Self::AnswersBusy { .. } => "busy",
+            Self::AssistantTestFailed { .. } => "assistant_failed",
             Self::Internal(_) => "internal",
         }
     }
@@ -747,6 +813,7 @@ impl AppError {
             | Self::FolderNotFound
             | Self::GuestLevel
             | Self::EmailPasswordRequired
+            | Self::AssistantKeyRequired
             | Self::InsecureSignIn
             | Self::ClientSecretRequired
             | Self::IssuerUnreachable
@@ -794,6 +861,8 @@ impl AppError {
             | Self::EmailNotConfigured
             | Self::EmailAlreadyConfirmed
             | Self::EmailOff
+            | Self::ProviderChanged
+            | Self::AssistantAnswering
             | Self::ThumbnailOutdated { .. }
             | Self::ShareImageOutdated { .. } => StatusCode::CONFLICT,
             Self::BodyTooLarge | Self::DiagramTooLarge | Self::SchemaTooLarge => {
@@ -806,10 +875,13 @@ impl AppError {
             | Self::TooManySignIns { .. }
             | Self::TooManySnapshots { .. }
             | Self::TooManyPasswordResets { .. }
-            | Self::TooManyEmailConfirmations { .. } => StatusCode::TOO_MANY_REQUESTS,
-            Self::ImportsBusy { .. } => StatusCode::SERVICE_UNAVAILABLE,
+            | Self::TooManyEmailConfirmations { .. }
+            | Self::AssistantLimitReached { .. } => StatusCode::TOO_MANY_REQUESTS,
+            Self::ImportsBusy { .. } | Self::AnswersBusy { .. } => StatusCode::SERVICE_UNAVAILABLE,
             Self::SnapshotExpired => StatusCode::GONE,
-            Self::EmailFailed { .. } => StatusCode::BAD_GATEWAY,
+            Self::EmailFailed { .. } | Self::Assistant(_) | Self::AssistantTestFailed { .. } => {
+                StatusCode::BAD_GATEWAY
+            }
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -856,6 +928,11 @@ impl AppError {
                 EMAIL_PASSWORD_REQUIRED_CODE,
                 EMAIL_PASSWORD_REQUIRED_MESSAGE,
             )]),
+            Self::AssistantKeyRequired => Cow::Owned(vec![same_error(
+                "key",
+                ASSISTANT_KEY_REQUIRED_CODE,
+                ASSISTANT_KEY_REQUIRED_MESSAGE,
+            )]),
             Self::ClientSecretRequired => Cow::Owned(vec![same_error(
                 "client_secret",
                 CLIENT_SECRET_REQUIRED_CODE,
@@ -881,7 +958,7 @@ impl AppError {
     }
 
     /// The message the API answers with: never the cause of an unexpected failure.
-    fn public_message(&self) -> &str {
+    pub(crate) fn public_message(&self) -> &str {
         match self {
             Self::NotFound { message } => message,
             Self::InvalidJson => "The request body must be a JSON object.",
@@ -982,6 +1059,7 @@ impl AppError {
             Self::SnapshotExpired => "This snapshot link has expired.",
             Self::SetByEnvironment { .. } => SET_BY_ENVIRONMENT_MESSAGE,
             Self::EmailPasswordRequired => EMAIL_PASSWORD_REQUIRED_MESSAGE,
+            Self::AssistantKeyRequired => ASSISTANT_KEY_REQUIRED_MESSAGE,
             Self::InsecureSignIn => INSECURE_SIGN_IN_MESSAGE,
             Self::ClientSecretRequired => CLIENT_SECRET_REQUIRED_MESSAGE,
             Self::IssuerUnreachable => ISSUER_UNREACHABLE_MESSAGE,
@@ -1004,6 +1082,20 @@ impl AppError {
             }
             Self::EmailOff => "Turn email on first.",
             Self::EmailFailed { message, .. } => message,
+            Self::Assistant(failure) => failure.message(),
+            Self::ProviderChanged => {
+                "The admin of this instance changed where the assistant's messages go. Read the notice \
+                 again before you ask."
+            }
+            Self::AssistantAnswering => "The assistant is still answering your last message.",
+            Self::AssistantLimitReached { .. } => {
+                "You have no messages to the assistant left today. You can ask again after midnight \
+                 UTC."
+            }
+            Self::AnswersBusy { .. } => {
+                "The assistant is answering as many people as this server takes. Try again later."
+            }
+            Self::AssistantTestFailed { message, .. } => message,
             Self::Internal(_) => INTERNAL_ERROR_MESSAGE,
         }
     }
@@ -1061,6 +1153,17 @@ impl IntoResponse for AppError {
             error.insert("step".to_owned(), json!(step));
             error.insert("reply".to_owned(), json!(reply));
         }
+        if let Self::AssistantTestFailed {
+            step,
+            status,
+            provider_code,
+            ..
+        } = &self
+        {
+            error.insert("step".to_owned(), json!(step));
+            error.insert("status".to_owned(), json!(status));
+            error.insert("provider_code".to_owned(), json!(provider_code));
+        }
         let mut response = (self.status(), Json(json!({ "error": error }))).into_response();
         if let Some(challenge) = self.token_challenge() {
             response.headers_mut().insert(WWW_AUTHENTICATE, challenge);
@@ -1078,6 +1181,12 @@ impl IntoResponse for AppError {
             ..
         }
         | Self::ImportsBusy {
+            retry_after_seconds,
+        }
+        | Self::AssistantLimitReached {
+            retry_after_seconds,
+        }
+        | Self::AnswersBusy {
             retry_after_seconds,
         }
         | Self::StillCreating {

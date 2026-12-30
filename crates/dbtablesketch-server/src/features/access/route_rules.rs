@@ -21,8 +21,8 @@ pub enum RightsRow {
     Open,
     /// A2: take part in its discussions, see who can be mentioned there, and change and delete what one wrote there.
     Discuss,
-    /// A3: change it, put it in a folder, tag versions and delete one's own, and delete anybody's
-    /// message or discussion.
+    /// A3: change it, ask the assistant about it, put it in a folder, tag versions and delete one's own,
+    /// and delete anybody's message or discussion.
     Change,
     /// A4: decide who has access and who can open it, delete another person's version, and delete the diagram.
     Administer,
@@ -294,6 +294,12 @@ pub const ROUTE_RULES: &[RouteRule] = &[
         "/invitations/{invitation_id}",
         RightsRow::Administer,
         &[AuditKind::DiagramInvitationRevoked],
+    ),
+    rule(
+        Method::POST,
+        "/assistant/answers",
+        RightsRow::Change,
+        WRITES_NO_EVENT,
     ),
 ];
 

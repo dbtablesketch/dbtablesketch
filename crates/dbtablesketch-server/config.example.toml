@@ -125,6 +125,35 @@
 # Environment variable: DBTABLESKETCH_SSO_PASSWORD_SIGN_IN. Default: true.
 # sso_password_sign_in = true
 
+# How the assistant's provider is spoken to: openai_compatible (Chat Completions) or anthropic.
+# The settings below win over the instance settings page, which then only shows them.
+# Environment variable: DBTABLESKETCH_ASSISTANT_KIND. Default: openai_compatible.
+# assistant_kind = "openai_compatible"
+
+# The address of the assistant's provider, up to the part before /chat/completions or /v1/messages; setting it turns the assistant on.
+# Environment variable: DBTABLESKETCH_ASSISTANT_ADDRESS. Default: not set, so the assistant is set up on the instance settings page.
+# assistant_address = "https://api.example.com/v1"
+
+# The model the assistant's provider is asked for.
+# Environment variable: DBTABLESKETCH_ASSISTANT_MODEL. Default: not set.
+# assistant_model = "example-model"
+
+# The key of the assistant's provider; with it, kind and address are read from here only.
+# Environment variable: DBTABLESKETCH_ASSISTANT_KEY. Default: not set, as for a local model that needs none.
+# assistant_key = "a-provider-key"
+
+# The longest answer of the assistant in tokens (1000 to 128000).
+# Environment variable: DBTABLESKETCH_ASSISTANT_MAX_ANSWER_TOKENS. Default: 16000.
+# assistant_max_answer_tokens = 32000
+
+# The reasoning effort an openai_compatible provider is asked for, such as none or low; not every provider knows it.
+# Environment variable: DBTABLESKETCH_ASSISTANT_REASONING_EFFORT. Default: not set, so none is sent.
+# assistant_reasoning_effort = "low"
+
+# How many messages each person can send to the assistant in a day (1 to 10000).
+# Environment variable: DBTABLESKETCH_ASSISTANT_MESSAGES_PER_DAY. Default: not set, so nobody is limited.
+# assistant_messages_per_day = 200
+
 # How log lines are written: text or json (one JSON object per line).
 # Environment variable: DBTABLESKETCH_LOG_FORMAT. Default: text.
 # log_format = "text"

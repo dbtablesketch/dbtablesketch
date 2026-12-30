@@ -163,7 +163,7 @@ dbtablesketch/
 ├── docs/
 │   ├── plans/                   planning docs, PROGRESS.md, acceptance/
 │   └── wiki/                    user docs (source of the website docs)
-├── scripts/                     roadmap/, version.ts, acceptance.ts, ci/
+├── scripts/                     roadmap/, version.ts, acceptance.ts, ci/, assistant/ (a trial with a real provider, never run by CI)
 ├── .github/                     workflows, templates, dependabot, CONTRIBUTING, CODE_OF_CONDUCT,
 │                                SECURITY, SUPPORT, CODEOWNERS
 ├── Cargo.toml                   Rust workspace
@@ -246,7 +246,18 @@ src/
 │   │   ├── handlers.rs
 │   │   └── dto.rs          the `data` envelope and the promised answers
 │   ├── mcp/                `/mcp`: the tools over the same services, with `rmcp`, Phase 4 (D31)
-│   └── assistant/          settings, one question with its requests, checks and limits; port AssistantProvider, Phase 4 (D32)
+│   └── assistant/          one question with its requests, checks and limits, Phase 4 (D32)
+│       ├── settings.rs     the provider of the page or the environment, and `AskedProvider`, the one a question goes to
+│       ├── provider.rs     trait AssistantProvider (the port), its events and failures
+│       ├── test_request.rs Send a test request, with its six steps
+│       ├── instructions.md what every model is told; instructions.rs adds the contract of a patch
+│       ├── schema_for_a_model.rs  the diagram between marks, as the core writes it
+│       ├── question.rs     the chat and the diagram as one request
+│       ├── tools.rs        the model's four tools; findings.rs and suggestion.rs hold what it calls them with
+│       ├── answering.rs    the loop of one question, and answer_events.rs, what the browser hears of it
+│       ├── open_answers.rs one answer at a time for a person, 20 on the server
+│       ├── usage.rs        messages and tokens of a day; daily_clean_up.rs
+│       └── routes.rs, handlers.rs, service.rs, repository.rs, dto.rs
 └── infrastructure/         adapters that implement the ports
     ├── db/                 sqlx pool, migrations, SQLite and PostgreSQL repositories
     ├── mailer/             SMTP
@@ -259,6 +270,29 @@ migrations/
 └── postgres/
 tests/                      API tests: real router, test state
 ```
+
+#### A diagram for a model
+
+The assistant (D32) and the MCP tools (D31) give a model the same text of a
+diagram, and the core writes all of it:
+
+- `write_export(&MarkdownAiExporter, &diagram, Some(&scope), &options, 0)`,
+  with the options `with_ids: true`, `revision`, `mark` and `tables`. `mark` is
+  16 to 64 letters and digits, new and random for each request
+  (`RequestMark::random`): the text then stands between two marks, after the
+  sentence that says it is data. `tables` is the list of names for reading only
+  some tables, or null
+- The answer has at most `LONGEST_AGENT_TEXT` (48,000) characters. A schema
+  that would be longer comes as the names of its tables, which
+  `is_table_names_answer` tells. A name that fits no table, or tables of two
+  schemas, is `invalid_request`, with a message a model can use
+- `text_between_marks` puts the same marks around any other text that people
+  typed, such as the reason why a patch does not fit, which can hold names
+- `AskedDiagram` and `RequestMark` (`features/assistant/schema_for_a_model.rs`)
+  wrap this for one question. When `mcp` needs them they move to a place both
+  features use; neither feature imports the other
+- Reading and writing a large diagram takes many milliseconds, so both run in
+  `spawn_blocking`
 
 ### Svelte app: `apps/web/src/`
 

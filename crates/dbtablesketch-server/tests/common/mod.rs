@@ -3,6 +3,9 @@
 #![allow(dead_code)]
 
 pub mod account_requests;
+pub mod assistant_answers;
+pub mod assistant_server;
+pub mod assistant_steps;
 pub mod audit_log;
 pub mod audited_requests;
 pub mod captured_logs;
@@ -13,6 +16,7 @@ pub mod discussion_mails;
 pub mod discussion_steps;
 pub mod email_server;
 pub mod embed_requests;
+pub mod fake_assistant_provider;
 pub mod fake_openid_provider;
 pub mod fake_smtp_server;
 pub mod instance_requests;
@@ -22,6 +26,8 @@ pub mod live_client;
 pub mod mailing_server;
 pub mod notification_steps;
 pub mod openapi_answers;
+pub mod provider_answers;
+pub mod provider_questions;
 pub mod provider_sign_in;
 pub mod recorded_access_changes;
 mod running_server;
@@ -35,6 +41,7 @@ pub mod user_requests;
 pub mod v1_diagrams;
 pub mod v1_new_diagrams;
 pub mod v1_requests;
+pub mod word_reading_provider;
 
 #[allow(unused_imports)]
 pub use running_server::*;
@@ -67,6 +74,16 @@ use dbtablesketch_server::features::api_tokens::repository::{
     api_token_not_found,
 };
 use dbtablesketch_server::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
+use dbtablesketch_server::features::assistant::failure::LastFailure;
+use dbtablesketch_server::features::assistant::open_answers::OpenAnswers;
+use dbtablesketch_server::features::assistant::provider::TokenUsage;
+use dbtablesketch_server::features::assistant::repository::{
+    AssistantChangesReader, AssistantSettingsRepository,
+};
+use dbtablesketch_server::features::assistant::settings::{
+    GivenAssistantSettings, StoredAssistantSettings,
+};
+use dbtablesketch_server::features::assistant::usage::{AssistantUsageRepository, UsageNumbers};
 use dbtablesketch_server::features::audit::event::{AccountWay, AuditSource, SignInFailure};
 use dbtablesketch_server::features::audit::export::ExportFormat;
 use dbtablesketch_server::features::audit::filter::AuditFilter;
@@ -164,9 +181,12 @@ use dbtablesketch_server::features::versions::repository::{
 use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
 use dbtablesketch_server::infrastructure::openid_provider::HttpOpenIdProvider;
 use dbtablesketch_server::infrastructure::smtp_sender::SmtpSender;
+use dbtablesketch_server::infrastructure::system_clock::TokioTimer;
 use dbtablesketch_server::state::AppState;
 use rust_embed::RustEmbed;
-use time::OffsetDateTime;
+use time::{Date, OffsetDateTime};
+
+use self::word_reading_provider::WordReadingProvider;
 
 /// A small stand-in for the `apps/web` build: `index.html`, a script and a module under
 /// `_app/immutable/` and `favicon.svg`, each over 1 KiB so compression applies.
@@ -518,6 +538,69 @@ impl InstanceSettingsRepository for NoStoredInstanceSettings {
         _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Ok(())
+    }
+}
+
+/// A store without the assistant's settings, for the router tests over fakes: it is off.
+pub struct NoStoredAssistantSettings;
+
+#[async_trait]
+impl AssistantSettingsRepository for NoStoredAssistantSettings {
+    async fn read_settings(&self) -> Result<StoredAssistantSettings, AppError> {
+        Ok(StoredAssistantSettings::default())
+    }
+
+    async fn save_settings(
+        &self,
+        _settings: &StoredAssistantSettings,
+        _read_changes: &AssistantChangesReader<'_>,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn read_last_failure(&self) -> Result<Option<LastFailure>, AppError> {
+        Ok(None)
+    }
+
+    async fn store_last_failure(&self, _last_failure: LastFailure) -> Result<(), AppError> {
+        Ok(())
+    }
+}
+
+/// Counts nothing of what the assistant is asked, for the router tests over fakes.
+pub struct NoAssistantUsage;
+
+#[async_trait]
+impl AssistantUsageRepository for NoAssistantUsage {
+    async fn count_message(
+        &self,
+        _user_id: &str,
+        _day: Date,
+        _most: Option<u32>,
+    ) -> Result<Option<u32>, AppError> {
+        Ok(Some(1))
+    }
+
+    async fn count_of_day(&self, _user_id: &str, _day: Date) -> Result<u32, AppError> {
+        Ok(0)
+    }
+
+    async fn add_tokens(
+        &self,
+        _user_id: &str,
+        _day: Date,
+        _tokens: TokenUsage,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn numbers_since(&self, _first_day: Date) -> Result<UsageNumbers, AppError> {
+        Ok(UsageNumbers::default())
+    }
+
+    async fn delete_before(&self, _first_day: Date) -> Result<u64, AppError> {
+        Ok(0)
     }
 }
 
@@ -1921,6 +2004,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         instance_users: Arc::new(NoInstanceUserRepository),
         password_hasher: Arc::new(CountingPasswordHasher::default()),
         clock: Arc::new(FixedClock::default()),
+        timer: Arc::new(TokioTimer),
         sessions: Arc::new(SignedInSessionRepository),
         single_sign_on: Arc::new(NoSingleSignOnRepository),
         access: Arc::new(NoAccessRepository),
@@ -1950,12 +2034,17 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         import_places: Arc::new(ImportPlaces::default()),
         snapshots: Arc::new(NoSnapshotRepository),
         instance_settings: Arc::new(NoStoredInstanceSettings),
+        assistant_settings: Arc::new(NoStoredAssistantSettings),
+        assistant_usage: Arc::new(NoAssistantUsage),
         audit: Arc::new(NoAuditRepository),
         instance_key: InstanceKey::of_this_process(),
         given_email_settings: Arc::new(GivenEmailSettings::default()),
         mail_sender: Arc::new(SmtpSender::default()),
         mail_queue: Arc::new(MailQueue::default()),
         given_single_sign_on_settings: Arc::new(GivenSingleSignOnSettings::default()),
+        given_assistant_settings: Arc::new(GivenAssistantSettings::default()),
+        assistant_provider: Arc::new(WordReadingProvider),
+        open_answers: Arc::new(OpenAnswers::default()),
         openid_provider: Arc::new(HttpOpenIdProvider::default()),
         public_url: None,
         source_url: None,

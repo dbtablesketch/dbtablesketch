@@ -9,6 +9,7 @@ import {
   designPreviewMarkers,
   designPreviewTraces,
   flagBuilds,
+  previewOnlyText,
 } from "./design-preview-flag";
 
 const repositoryFolder = join(import.meta.dir, "..");
@@ -81,6 +82,22 @@ describe("design preview flag", () => {
     }
   });
 
+  test("AI-01.1 the text of the assistant's settings is in their source, so the check can find it", () => {
+    const source = readFileSync(
+      join(repositoryFolder, "apps", "web", previewOnlyText.source),
+      "utf8",
+    );
+    expect(source).toContain(previewOnlyText.text);
+    const build = writeBuild(
+      "with-assistant-settings",
+      { "_app/immutable/chunks/d.js": `const description="${previewOnlyText.text} and more";` },
+      [],
+    );
+    expect(designPreviewTraces(build.buildFolder, build.clientManifestPath)).toEqual([
+      `_app/immutable/chunks/d.js: has "${previewOnlyText.text}"`,
+    ]);
+  });
+
   for (const build of flagBuilds) {
     test(
       `an app build with ${build.name} ${build.hasPreview ? "has" : "offers no sample and has no code of"} the design preview`,
@@ -90,6 +107,7 @@ describe("design preview flag", () => {
           expect(traces.length).toBeGreaterThan(0);
           // The check knows the list of samples as this build writes it.
           expect(traces.some((trace) => trace.endsWith("has the list of samples"))).toBe(true);
+          expect(traces.some((trace) => trace.includes(previewOnlyText.text))).toBe(true);
         } else {
           expect(traces).toEqual([]);
         }

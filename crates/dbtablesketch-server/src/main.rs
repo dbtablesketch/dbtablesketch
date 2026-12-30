@@ -23,6 +23,8 @@ use dbtablesketch_server::config::{
 use dbtablesketch_server::features::accounts::reset_password::PasswordResetService;
 use dbtablesketch_server::features::api::idempotency::IdempotencyService;
 use dbtablesketch_server::features::api_tokens::daily_clean_up::start_daily_token_clean_ups;
+use dbtablesketch_server::features::assistant::daily_clean_up::start_daily_usage_clean_ups;
+use dbtablesketch_server::features::assistant::service::AssistantSettingsService;
 use dbtablesketch_server::features::audit::daily_clean_up::start_daily_clean_ups;
 use dbtablesketch_server::features::auth::setup_service::SetupToken;
 use dbtablesketch_server::features::diagram_making::without_quoted_inputs;
@@ -132,6 +134,7 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
         .with_instance_key(instance_key)
         .with_given_email_settings(settings.email.clone())
         .with_given_single_sign_on_settings(settings.single_sign_on.clone())
+        .with_given_assistant_settings(settings.assistant.clone())
         .with_public_url(settings.public_url.clone())
         .with_source_url(settings.source_url.clone())
         .with_setup_token(setup_token)
@@ -177,6 +180,12 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
             "a sign-in provider is set and cannot work with its settings, so nobody can sign in there"
         );
     }
+    if let Ok(Some(problem)) = AssistantSettingsService::from_ref(&state).problem().await {
+        tracing::warn!(
+            problem = problem.code(),
+            "the assistant is turned on and cannot work with its settings, so it counts as off"
+        );
+    }
     if state.assets.file(INDEX_FILE).is_none() {
         tracing::warn!("this server was built without the app: page paths answer 503");
     }
@@ -199,14 +208,18 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
     let live_service = LiveService::from_ref(&state);
     let daily_clean_ups = start_daily_clean_ups(&state);
     let daily_token_clean_ups = start_daily_token_clean_ups(&state);
+    let daily_usage_clean_ups = start_daily_usage_clean_ups(&state);
     let password_reset_requests = Arc::clone(&state.password_reset_requests);
     let failed_sign_in_events = Arc::clone(&state.failed_sign_in_events);
     let api_token_uses = Arc::clone(&state.api_token_uses);
     let mail_queue = Arc::clone(&state.mail_queue);
     let stopping_service = live_service.clone();
+    let open_answers = Arc::clone(&state.open_answers);
     let shutdown = async move {
         shutdown_signal().await;
         stopping_service.stop_connections();
+        // Requests in flight, which could go on for minutes (AI-11.7).
+        open_answers.stop();
     };
     let serving = async {
         let served = serve(listener, build_router(state), shutdown).await;
@@ -223,6 +236,7 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
     daily_checks.abort();
     daily_clean_ups.abort();
     daily_token_clean_ups.abort();
+    daily_usage_clean_ups.abort();
     // Before the mail queue, which they put mails into, and before the database closes.
     password_reset_requests.stop().await;
     // Mails wait only in memory, so those left are lost: nothing waits for a mail server here.
