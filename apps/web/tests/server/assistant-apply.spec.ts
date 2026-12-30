@@ -3,7 +3,7 @@
 // `request` is the admin, who has the diagram open too where a test is about two people.
 import type { Locator, Page } from "@playwright/test";
 
-import { card, clickHeader } from "../e2e/canvas-behavior-pages";
+import { card, header } from "../e2e/canvas-behavior-pages";
 import {
   applyChanges,
   changeReview,
@@ -67,6 +67,18 @@ const clickTwice = (button: Locator): Promise<void> =>
     (element as HTMLElement).click();
   });
 
+/** The review moves the canvas to its changes, and only tables near the view are drawn. */
+const showWholeDiagram = (page: Page): Promise<void> =>
+  page.getByRole("button", { name: "Fit to view" }).click();
+
+/** Selects the table, with the whole diagram in view, and deletes it. */
+async function deleteTable(page: Page, tableId: string): Promise<void> {
+  // Near the corner, since a header is only some pixels high at this zoom.
+  await header(page, tableId).click({ position: { x: 20, y: 6 }, timeout: 10_000 });
+  await page.keyboard.press("Delete");
+  await expect(card(page, tableId)).toHaveCount(0);
+}
+
 /** Opens the shop, asks, and applies what is suggested. */
 async function applyWishlists(page: Page): Promise<void> {
   await openOnlineShop(page);
@@ -79,6 +91,8 @@ async function applyWishlists(page: Page): Promise<void> {
   await expect(changeReview(page)).toHaveCount(0);
   await expect(lastAnswer(page)).toContainText("Applied:");
   await expect.poll(() => storedTableNames(page)).toContain("wishlists");
+  await showWholeDiagram(page);
+  await expect(card(page, "users")).toHaveCount(1);
 }
 
 test("AI-07.4 the other person sees what was applied, and Undo all, Undo and Redo say the same", async ({
@@ -113,13 +127,13 @@ test("AI-07.4 it waits while there are later changes of one's own, and not for t
 }) => {
   const adminPage = await openShopForAdmin(browser, server.origin);
   await applyWishlists(page);
-  await clickHeader(adminPage, "categories");
-  await adminPage.keyboard.press("Delete");
+  await expect(card(page, "categories")).toHaveCount(1);
+  await showWholeDiagram(adminPage);
+  await deleteTable(adminPage, "categories");
   await expect(card(page, "categories")).toHaveCount(0);
   await expect(undoAll(page)).toBeEnabled();
 
-  await clickHeader(page, "orders");
-  await page.keyboard.press("Delete");
+  await deleteTable(page, "orders");
   await expect(undoAll(page)).toBeDisabled();
   await expect(lastAnswer(page)).toContainText("You made other changes since. Undo those first.");
   await page.keyboard.press("ControlOrMeta+z");
@@ -186,9 +200,7 @@ test("AI-07.6 Ask again replaces the answer by one about the diagram as it is no
   await expect(lastAnswer(page)).toContainText("Undo the changes before you ask again.");
   await undoAll(page).click();
   await expect(askAgain(page)).toBeEnabled();
-  await clickHeader(page, "categories");
-  await page.keyboard.press("Delete");
-  await expect(card(page, "categories")).toHaveCount(0);
+  await deleteTable(page, "categories");
 
   turns = [{ text: "Another answer." }];
   const requestCount = provider.requests.length;

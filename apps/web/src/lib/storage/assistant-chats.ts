@@ -2,7 +2,7 @@
 // diagram. They have a database of their own, which nothing opens but the assistant's panel and what
 // deletes its chats, so the static app has nothing of them. The messages are one record; what an answer
 // has beside its text is a record for each answer, since it can have megabytes and seldom changes.
-import { newObjectId } from "#lib/core/object-ids.ts";
+import { newObjectId } from "#lib/core";
 import type {
   AnswerContents,
   ContinuedAnswer,
