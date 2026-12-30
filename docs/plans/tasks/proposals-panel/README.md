@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/proposals-panel` | 2026-12-30 |
 | Branch | `feat/proposals-panel` from `origin/develop` at `c7984835`; each part pulls it first | 2026-12-30 |
 | Commits | `<type>:[#185] summary` | 2026-12-30 |
-| Pull request | PULL_REQUEST (draft; part 8 marks it ready) | 2026-12-30 |
+| Pull request | #1431 (draft; part 8 marks it ready) | 2026-12-30 |
 | CI | every part | 2026-12-30 |
 | Issues | #185 (PR-02), with #186 (PR-03), #187 (PR-04), #188 (PR-05), #190 (PR-07) and #159 (VH-07); part sub-issues #1423 to #1430 (label `part`) | 2026-12-30 |
 | Criteria | PR-02.1 to PR-02.5, PR-03.1 to PR-03.4, PR-03.6, PR-03.7, PR-04.3, PR-04.4, PR-04.8, PR-05.2, PR-07.3, PR-07.4, VH-07.3 and MC-04.3 (its half in a browser) (tests name them; the adviser ticks them at the fold) | 2026-12-30 |
