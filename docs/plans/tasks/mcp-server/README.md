@@ -83,7 +83,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 7 Making a diagram, once (2026-12-30; its tests run in CI after the push, see Handoff)
 - [x] Part 8 Proposing a change, and what became of it (2026-12-30; its tests run in CI after the push, see Handoff)
 - [x] Part 9 Rights, bounds and attacks over every tool (2026-12-30; its tests run in CI after the push, see Handoff)
-- [ ] Part 10 Real clients, and ready
+- [x] Part 10 Real clients, and ready (2026-12-30; the pull request is marked ready once every check on its head commit has passed)
 
 ## Decisions
 

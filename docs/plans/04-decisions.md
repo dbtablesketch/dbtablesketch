@@ -1698,7 +1698,10 @@ prompts are in both. Rights: the rows T1 to T6 of D24.
   with a list; both are set to what SV-04.13 does
 - **`Origin` is checked here and not on `/v1`.** The specification demands it,
   and the tool without sign-in has no token that would vouch for a request
-- CI runs real clients. A test of our own would share our own misreading
+- CI runs real clients. A test of our own would share our own misreading. Both
+  official clients and the conformance suite run in the server's Playwright
+  tests, so they are no required check of their own; the suite has no option for a
+  token and goes through a small proxy that adds one
 
 **Sign-in**: the tokens of D29, as `Authorization: Bearer`.
 - Claude Code, Codex, Cursor and VS Code all send a header of one's own, and
@@ -1725,8 +1728,8 @@ prompts are in both. Rights: the rows T1 to T6 of D24.
 - **Never cut.** Half a schema looks whole to a model. A long one is answered
   with its table names and how to ask for some of them. 48,000 characters,
   since Claude Code puts a text above 50,000 into a file. The types and the
-  patch contract are asked for one at a time; that the contract fits: (verify)
-  when AL-03 is built
+  patch contract are asked for one at a time; the contract is about 47,000
+  characters and fits, which a test holds
 - `propose_diagram_changes` takes a patch, not a whole schema (D30)
 - `document` is only in the API: nobody writes one in a chat
 - **Sent twice**: a tool call has no header a model could set, and an answer

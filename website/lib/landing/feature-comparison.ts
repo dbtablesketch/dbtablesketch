@@ -274,6 +274,7 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
         ...onServer(
           "API to list and read diagrams, with tokens",
           "API to make a diagram from SQL, DBML or JSON",
+          "AI agents connect to list, read and make diagrams (MCP)",
         ),
       ]),
     ],
