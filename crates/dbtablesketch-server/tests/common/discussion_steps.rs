@@ -132,6 +132,7 @@ pub async fn change_library(server: &SharingServer, owner_user_id: &str, operati
         list_fields: list_fields_of(live_document.diagram()).expect("the list fields"),
         removed_objects: names_of_removed(objects_before, &objects_of(live_document.diagram())),
         created_at: fixed_now(),
+        applied_proposal: None,
     };
     let appended = state
         .batches

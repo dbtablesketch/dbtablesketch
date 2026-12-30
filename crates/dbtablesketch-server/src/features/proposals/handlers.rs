@@ -7,8 +7,10 @@ use axum::extract::rejection::{JsonRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 
+use super::applying::ApplyRequest;
 use super::dto::{
-    DeclineRequest, ProposalBody, ProposalListBody, ProposalListQuery, ProposalWithPatchBody,
+    AppliedBody, DeclineRequest, ProposalBody, ProposalListBody, ProposalListQuery,
+    ProposalWithPatchBody,
 };
 use super::service::ProposalService;
 use crate::error::AppError;
@@ -44,6 +46,25 @@ pub async fn read_proposal(
     Ok(Json(ProposalWithPatchBody::from_seen(seen)?))
 }
 
+/// `POST /api/diagrams/{diagram_id}/proposals/{proposal_id}/apply` with the id the tab chose for the batch and
+/// the digest of the review (PR-04.1): 200 with the diagram's `revision` and the `version_id` of the version
+/// from before it. Nothing is stored with any other answer: 400 `invalid_json`, 403 `forbidden` without
+/// edit, 409 `proposal_closed` with the state, who and when (PR-04.7), 409 `review_outdated`,
+/// `proposal_does_not_fit` with `op_index` or `no_changes`, 413 `body_too_large` and `diagram_too_large`,
+/// 422 `invalid_fields`, 503 `busy`.
+pub async fn apply_proposal(
+    State(proposal_service): State<ProposalService>,
+    current_user: CurrentUser,
+    Path((diagram_id, proposal_id)): Path<(String, String)>,
+    request: Result<Json<ApplyRequest>, JsonRejection>,
+) -> Result<Json<AppliedBody>, AppError> {
+    let Json(request) = request.map_err(decision_rejection_error)?;
+    let applied = proposal_service
+        .apply(&current_user.user, &diagram_id, &proposal_id, &request)
+        .await?;
+    Ok(Json(applied.into()))
+}
+
 /// `POST /api/diagrams/{diagram_id}/proposals/{proposal_id}/decline` (PR-04.5): 200 with the closed
 /// proposal; 400 `invalid_json`, 403 `forbidden` without edit, 409 `proposal_closed` with the state, who
 /// and when for one that is not open any more (PR-04.7), 413 `body_too_large`, 422 `invalid_fields`.
@@ -53,7 +74,7 @@ pub async fn decline_proposal(
     Path((diagram_id, proposal_id)): Path<(String, String)>,
     request: Result<Json<DeclineRequest>, JsonRejection>,
 ) -> Result<Json<ProposalBody>, AppError> {
-    let Json(request) = request.map_err(decline_rejection_error)?;
+    let Json(request) = request.map_err(decision_rejection_error)?;
     let declined = proposal_service
         .decline(
             &current_user.user,
@@ -94,7 +115,7 @@ pub async fn delete_proposal(
 
 /// A body over the route's limit answers 413 `body_too_large`; any other that is no JSON object answers
 /// 400 `invalid_json`.
-fn decline_rejection_error(rejection: JsonRejection) -> AppError {
+fn decision_rejection_error(rejection: JsonRejection) -> AppError {
     if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE {
         AppError::BodyTooLarge
     } else {

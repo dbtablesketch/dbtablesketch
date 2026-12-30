@@ -3,9 +3,12 @@
 use std::collections::BTreeMap;
 
 use axum::http::{Method, StatusCode};
+use dbtablesketch_core::protocol::Bytes;
+use dbtablesketch_core::{Core, CoreEnvironment};
 use serde_json::{Value, json};
 
 use super::sharing_server::{Answer, LIBRARY_ID, SharingServer};
+use super::v1_proposals::add_open_proposal;
 
 /// Below the library's proposals: a proposal's id, a decision about it, or a query with its `?`.
 pub fn library_proposals_path(rest: &str) -> String {
@@ -30,6 +33,99 @@ pub fn ids_of(page: &Value) -> Vec<&str> {
         .iter()
         .map(|proposal| proposal["id"].as_str().expect("a proposal has an id"))
         .collect()
+}
+
+/// The time and the random bytes of a review, which depends on neither once the operations have ids.
+struct ReviewEnvironment;
+
+impl CoreEnvironment for ReviewEnvironment {
+    fn now_milliseconds(&mut self) -> u64 {
+        1_797_067_805_007
+    }
+
+    fn fill_random_bytes(&mut self, bytes: &mut [u8]) {
+        bytes.fill(7);
+    }
+}
+
+/// The review of a stored patch on this document, as a browser's own core makes it.
+pub fn review_on(document: &str, patch: &str) -> Value {
+    let mut core = Core::new("0.0.0");
+    let mut call = |request_type: &str, payload: Value| {
+        let request = json!({ "v": 1, "id": 1, "type": request_type, "payload": payload });
+        let answer = core
+            .handle_message(&request, &mut ReviewEnvironment)
+            .into_iter()
+            .find(|message| message["id"] == 1)
+            .expect("an answer");
+        assert_eq!(answer["ok"], json!(true), "{request_type}: {answer}");
+        answer["result"].clone()
+    };
+    let bytes = Bytes::marker_of(document.as_bytes());
+    call("open", json!({ "bytes": bytes }));
+    let operations: Value = serde_json::from_str(patch).expect("the patch is JSON");
+    let payload = json!({ "ops": operations, "snap_step": 12 });
+    call("patch.review", payload)
+}
+
+/// The digest of [`review_on`], which an apply sends.
+pub fn digest_on(document: &str, patch: &str) -> String {
+    let review = review_on(document, patch);
+    review["digest"].as_str().expect("a digest").to_owned()
+}
+
+pub fn apply_body(batch_id: &str, digest: &str) -> Value {
+    json!({ "batch_id": batch_id, "digest": digest })
+}
+
+/// Applies the library's proposal with this body.
+pub async fn send_apply(
+    server: &SharingServer,
+    session_token: &str,
+    proposal_id: &str,
+    body: &Value,
+) -> Answer {
+    let path = library_proposals_path(&format!("/{proposal_id}/apply"));
+    server
+        .send(
+            Method::POST,
+            &path,
+            Some(&body.to_string()),
+            Some(session_token),
+        )
+        .await
+}
+
+/// Stores an open proposal of nobody for the library, with this title and patch.
+pub async fn add_proposal_with_patch(
+    server: &SharingServer,
+    proposal_id: &str,
+    title: &str,
+    patch: &str,
+) {
+    add_open_proposal(server, proposal_id).await;
+    let sql = "UPDATE proposals SET title = ?, patch = ? WHERE id = ?";
+    let changed = server
+        .database
+        .execute(sql, &[title, patch, proposal_id])
+        .await;
+    assert_eq!(changed, 1);
+}
+
+/// The library's revision and its document with every batch, as every reader gets it.
+pub async fn stored_library(server: &SharingServer) -> (i64, String) {
+    let stored = server.state().diagrams.find(LIBRARY_ID).await;
+    let stored = stored
+        .expect("the diagram is read")
+        .expect("the diagram is there");
+    (stored.revision, stored.document)
+}
+
+/// Every row of every table but the sessions, which a request can renew.
+pub async fn everything_but_sessions(server: &SharingServer) -> BTreeMap<String, Vec<String>> {
+    let mut contents = server.database.contents().await;
+    contents.remove("sessions").expect("the table is there");
+    contents
 }
 
 /// Declines the library's proposal with this body.

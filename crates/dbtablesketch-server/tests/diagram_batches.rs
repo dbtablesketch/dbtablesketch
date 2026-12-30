@@ -102,6 +102,7 @@ impl OpenLibrary {
             list_fields: list_fields_of(self.live_document.diagram()).expect("the list fields"),
             removed_objects: Vec::new(),
             created_at,
+            applied_proposal: None,
         }
     }
 

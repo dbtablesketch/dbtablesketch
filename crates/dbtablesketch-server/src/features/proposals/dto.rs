@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use serde_json::value::RawValue;
 
+use super::applying::AppliedRevision;
 use super::proposal::{ChangeCounts, Decision, ProposalState, SentThrough};
 use super::repository::ProposalList;
 use super::service::{ProposalListPage, SeenProposal, SeenProposalWithPatch};
@@ -65,6 +66,24 @@ pub struct DeclineRequest {
     /// code.
     #[serde(default)]
     pub reason: Value,
+}
+
+/// The answer of `POST .../apply` (PR-04.1).
+#[derive(Serialize)]
+pub struct AppliedBody {
+    /// The diagram's revision with the changes.
+    pub revision: i64,
+    /// The version tagged just before them.
+    pub version_id: String,
+}
+
+impl From<AppliedRevision> for AppliedBody {
+    fn from(applied: AppliedRevision) -> Self {
+        Self {
+            revision: applied.revision,
+            version_id: applied.version_id,
+        }
+    }
 }
 
 /// A proposal without its patch.

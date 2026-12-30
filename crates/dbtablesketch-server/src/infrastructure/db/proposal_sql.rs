@@ -27,6 +27,12 @@ pub(super) const SELECT_SENDER: &str =
 pub(super) const DECLINE_PROPOSAL: &str = "UPDATE proposals \
      SET state = 'declined', closed_at = $2, closed_by = $3, decline_reason = $4 WHERE id = $1";
 
+/// Closes the proposal `$1` as applied at the time `$2` by the person `$3`, with the revision `$4` that has
+/// its changes and the version `$5` from before them.
+pub(super) const APPLY_PROPOSAL: &str = "UPDATE proposals \
+     SET state = 'applied', closed_at = $2, closed_by = $3, applied_revision = $4, \
+     applied_version_id = $5 WHERE id = $1";
+
 /// Opens the proposal `$1` again until the time `$2`.
 pub(super) const REOPEN_PROPOSAL: &str = "UPDATE proposals \
      SET state = 'open', expires_at = $2, closed_at = NULL, closed_by = NULL, \

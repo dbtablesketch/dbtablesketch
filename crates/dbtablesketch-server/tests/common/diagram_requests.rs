@@ -13,11 +13,12 @@ use serde_json::json;
 use super::discussion_steps::{
     insert_thread, message_body, numbered_id, owner_user_id, thread_body,
 };
+use super::proposal_steps::{apply_body, digest_on};
 use super::sharing_server::{
     Answer, LIBRARY_DOCUMENT, LIBRARY_ID, SharingServer, fake_png, own_page_request,
 };
 use super::team_server::MEMBER_USER_ID;
-use super::v1_proposals::add_proposal_sent_by;
+use super::v1_proposals::{STORED_PATCH, add_proposal_sent_by};
 
 /// A diagram id nobody has.
 pub const MISSING_DIAGRAM_ID: &str = "0193b8a0-0000-7000-8000-0000000000ff";
@@ -164,6 +165,16 @@ pub fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
         ("DELETE", "/proposals/{proposal_id}") => {
             ExampleRequest::without_body(StatusCode::NO_CONTENT)
         }
+        // Of the library as it is before any request.
+        ("POST", "/proposals/{proposal_id}/apply") => ExampleRequest::with_body(
+            "application/json",
+            apply_body(
+                &numbered_id(0xe1),
+                &digest_on(LIBRARY_DOCUMENT, STORED_PATCH),
+            )
+            .to_string(),
+            StatusCode::OK,
+        ),
         ("POST", "/proposals/{proposal_id}/decline") => ExampleRequest::with_body(
             "application/json",
             json!({ "reason": "Not this year." }).to_string(),

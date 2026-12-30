@@ -63,23 +63,9 @@ fn review_patch(
     clock: Arc<dyn Clock>,
     max_diagram_bytes: usize,
 ) -> Result<TriedPatch, AppError> {
-    let mut session = CoreSession::new(clock, max_diagram_bytes);
-    session
-        .request(
-            "open",
-            json!({ "bytes": Bytes::marker_of(document.as_bytes()) }),
-        )
-        .map_err(|_| AppError::internal("the document of a stored diagram is not readable"))?;
-    let mut review = session
-        .request(
-            "patch.review",
-            json!({ "ops": operations, "gives_ids": true, "snap_step": SNAP_STEP }),
-        )
-        .map_err(refusal)?;
-    let counts = counts_of(&review);
-    if [counts.added, counts.changed, counts.removed, counts.layout] == [0; 4] {
-        return Err(AppError::NoChanges);
-    }
+    let operations = Value::Array(operations);
+    let (mut review, counts) =
+        review_operations(document, operations, true, clock, max_diagram_bytes)?;
     let Some(Bytes(tried_document)) = Bytes::from_json(&review["bytes"]) else {
         return Err(AppError::internal("the core wrote no document"));
     };
@@ -98,6 +84,36 @@ fn review_patch(
         counts,
         document: String::from_utf8(tried_document).map_err(AppError::internal)?,
     })
+}
+
+/// The core's review of the operations on the document, and how many changes it lists, on the thread it is
+/// called on. With `gives_ids` what they make gets new ids, as when a patch is sent; without, they keep
+/// theirs. The refusals are those of [`try_patch`] but `diagram_too_large`.
+pub(super) fn review_operations(
+    document: &str,
+    operations: Value,
+    gives_ids: bool,
+    clock: Arc<dyn Clock>,
+    max_diagram_bytes: usize,
+) -> Result<(Value, ChangeCounts), AppError> {
+    let mut session = CoreSession::new(clock, max_diagram_bytes);
+    session
+        .request(
+            "open",
+            json!({ "bytes": Bytes::marker_of(document.as_bytes()) }),
+        )
+        .map_err(|_| AppError::internal("the document of a stored diagram is not readable"))?;
+    let review = session
+        .request(
+            "patch.review",
+            json!({ "ops": operations, "gives_ids": gives_ids, "snap_step": SNAP_STEP }),
+        )
+        .map_err(refusal)?;
+    let counts = counts_of(&review);
+    if [counts.added, counts.changed, counts.removed, counts.layout] == [0; 4] {
+        return Err(AppError::NoChanges);
+    }
+    Ok((review, counts))
 }
 
 /// How many bytes a document has as the server writes it, whatever lines and spaces it has now.
@@ -148,7 +164,7 @@ fn refusal(failure: CoreFailure) -> AppError {
 
 /// The message with what it quotes cut: an id or a name can be as long as the patch, and the words after
 /// it still say what is wrong.
-fn shortened(message: &str) -> String {
+pub(crate) fn shortened(message: &str) -> String {
     let words: Vec<String> = message
         .split(' ')
         .map(|word| cut(word, LONGEST_WORD))

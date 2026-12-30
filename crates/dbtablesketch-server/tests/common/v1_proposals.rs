@@ -14,6 +14,10 @@ use super::v1_requests::{assert_v1_answer, v1_request_with_body};
 /// The proposal of [`add_example_proposal`], which the example of a route with a proposal's id names.
 pub const EXAMPLE_PROPOSAL_ID: &str = "0193b8a0-0000-7000-8000-00000000e001";
 
+/// The stored patch of the proposals that a test puts straight in the table: a new column of the library.
+pub const STORED_PATCH: &str =
+    r#"[{"op":"column.add","table_id":"books","column":{"id":"books.isbn","name":"isbn"}}]"#;
+
 /// Where proposals for a diagram are sent.
 pub fn proposals_path(diagram_id: &str) -> String {
     format!("/v1/diagrams/{diagram_id}/proposals")
@@ -41,9 +45,9 @@ pub async fn add_open_proposal(server: &SharingServer, proposal_id: &str) {
         .execute(
             "INSERT INTO proposals (id, diagram_id, title, patch, first_changes, added_count, \
              changed_count, removed_count, layout_count, sent_through, created_at, expires_at, state) \
-             VALUES (?, ?, 'Example', '[]', '{}', 1, 0, 0, 0, 'api', '2026-12-13T09:30:00Z', \
+             VALUES (?, ?, 'Example', ?, '{}', 1, 0, 0, 0, 'api', '2026-12-13T09:30:00Z', \
              '2027-01-12T09:30:00Z', 'open')",
-            &[proposal_id, LIBRARY_ID],
+            &[proposal_id, LIBRARY_ID, STORED_PATCH],
         )
         .await;
 }

@@ -22,17 +22,25 @@ use super::messages::{ToldBatch, ToldText};
 use super::present_people::PresentPeople;
 use super::recent_batches::RecentBatches;
 use super::repository::{
-    AppendOutcome, BatchRepository, BatchesAfter, MOST_BATCH_BYTES, NewBatch, StoredBatch,
+    AppendOutcome, AppliedProposal, BatchRepository, BatchesAfter, MOST_BATCH_BYTES, NewBatch,
+    StoredBatch,
 };
-use super::sent_batch::{RefusedBatch, SentBatch, run_sent_batch};
+use super::sent_batch::{RefusalCode, RefusedBatch, SentBatch, SentChange, run_sent_batch};
 use super::stored_document::{run_stored_batch, run_stored_batches};
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
-use crate::features::auth::clock::Clock;
+use crate::features::auth::clock::{Clock, uuid_v7_at};
 use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::diagrams::service::{SavedDiagram, diagram_not_found};
 use crate::features::discussions::repository::DiscussionRepository;
+use crate::features::proposals::applying::{
+    AppliedRevision, ApplyOrder, batch_id_taken, review_before_applying, version_name_before,
+};
+use crate::features::proposals::repository::{ProposalRepository, proposal_not_found};
+use crate::features::proposals::service::require_open;
+use crate::features::proposals::tried_patch::shortened;
 use crate::features::sharing::repository::DiagramAccess;
+use crate::features::versions::repository::NewVersion;
 
 /// How often a batch runs when batches of another server come before it each time.
 pub const APPEND_TRIES: usize = 5;
@@ -53,6 +61,7 @@ pub(super) struct LiveStorage {
     pub(super) batches: Arc<dyn BatchRepository>,
     pub(super) diagrams: Arc<dyn DiagramRepository>,
     pub(super) discussions: Arc<dyn DiscussionRepository>,
+    pub(super) proposals: Arc<dyn ProposalRepository>,
     pub(super) clock: Arc<dyn Clock>,
     /// `DBTABLESKETCH_MAX_DIAGRAM_BYTES`, for a batch and for the document after it.
     pub(super) max_diagram_bytes: usize,
@@ -109,6 +118,17 @@ pub struct LiveSeat {
     pub discussion_count: i64,
     /// What happens after them, in order.
     pub events: UnboundedReceiver<LiveEvent>,
+}
+
+/// A batch to run behind the newest one and to store.
+struct BatchToStore<'a> {
+    sent: &'a Arc<SentBatch>,
+    /// The batches after its base revision.
+    earlier: Vec<Arc<StoredBatch>>,
+    /// When it is made.
+    now: OffsetDateTime,
+    /// What is stored together with it.
+    applied_proposal: Option<AppliedProposal>,
 }
 
 /// What running a batch behind the newest one and storing it came to.
@@ -312,10 +332,13 @@ impl LiveDiagram {
         let Some(earlier) = earlier else {
             return Ok(Some(BatchAnswer::ReloadNeeded));
         };
-        match self
-            .store_batch(state, storage, user_id, sent, earlier)
-            .await
-        {
+        let to_store = BatchToStore {
+            sent,
+            earlier,
+            now: storage.clock.now(),
+            applied_proposal: None,
+        };
+        match self.store_batch(state, storage, user_id, to_store).await {
             Ok(StoreAnswer::Stored { batch, .. }) => Ok(Some(BatchAnswer::Confirmed(batch))),
             Ok(StoreAnswer::AlreadyStored(known_batch)) => {
                 self.tell_up_to(state, storage, known_batch.revision)
@@ -333,17 +356,20 @@ impl LiveDiagram {
         }
     }
 
-    /// Runs the batch on the open document, stores it and tells everybody. `earlier` are the batches
-    /// after its base revision.
+    /// Runs the batch on the open document, stores it and tells everybody.
     async fn store_batch(
         &self,
         state: &mut DiagramState,
         storage: &LiveStorage,
         user_id: &str,
-        sent: &Arc<SentBatch>,
-        earlier: Vec<Arc<StoredBatch>>,
+        to_store: BatchToStore<'_>,
     ) -> Result<StoreAnswer, AppError> {
-        let now = storage.clock.now();
+        let BatchToStore {
+            sent,
+            earlier,
+            now,
+            applied_proposal,
+        } = to_store;
         // From here until the batch is stored nobody knows what the database has.
         let looked_at = state.looked_at.take();
         let mut open = state.open.take().ok_or_else(document_not_open)?;
@@ -369,7 +395,7 @@ impl LiveDiagram {
             })
         };
         let (mut open, ran) = run.await?;
-        let new_batch = match ran {
+        let mut new_batch = match ran {
             Ok(new_batch) => new_batch,
             Err(refused) => {
                 state.open = Some(open);
@@ -377,6 +403,7 @@ impl LiveDiagram {
                 return Ok(StoreAnswer::Refused(refused));
             }
         };
+        new_batch.applied_proposal = applied_proposal;
         let mut batch = as_stored(&new_batch, user_id);
         let level_check = LevelCheck::new(user_id, AccessLevel::Edit);
         let appended = storage.batches.append_batch(level_check, new_batch).await?;
@@ -435,8 +462,14 @@ impl LiveDiagram {
             max_diagram_bytes: usize::MAX,
             ..storage.clone()
         };
+        let to_store = BatchToStore {
+            sent: &sent,
+            earlier: Vec::new(),
+            now,
+            applied_proposal: None,
+        };
         let answer = self
-            .store_batch(&mut state, storage, user_id, &sent, Vec::new())
+            .store_batch(&mut state, storage, user_id, to_store)
             .await?;
         match answer {
             StoreAnswer::Stored {
@@ -456,6 +489,107 @@ impl LiveDiagram {
             StoreAnswer::AlreadyStored(_) => {
                 Err(AppError::internal("a new batch has the id of another one"))
             }
+        }
+    }
+
+    /// Applies the proposal as one batch that everybody is told, together with its version and its new state
+    /// (PR-04.1), when it does on the newest document exactly what the person saw. Else it changes nothing:
+    /// see [`super::service::LiveService::apply_proposal`] for the refusals. Must run to its end, as
+    /// [`LiveDiagram::accept`].
+    pub(super) async fn apply_proposal(
+        &self,
+        storage: &LiveStorage,
+        user_id: &str,
+        order: &ApplyOrder,
+    ) -> Result<AppliedRevision, AppError> {
+        let mut state = self.state.lock().await;
+        for _ in 0..APPEND_TRIES {
+            let applied = self
+                .try_proposal(&mut state, storage, user_id, order)
+                .await?;
+            if let Some(applied) = applied {
+                return Ok(applied);
+            }
+        }
+        // The diagram changes faster than it can be reviewed. The person looks at it again, as after any
+        // other change.
+        Err(AppError::ReviewOutdated)
+    }
+
+    /// Reviews the proposal on the newest document and stores it; `None` when another server stored a
+    /// change first, so that both have to be done again.
+    async fn try_proposal(
+        &self,
+        state: &mut DiagramState,
+        storage: &LiveStorage,
+        user_id: &str,
+        order: &ApplyOrder,
+    ) -> Result<Option<AppliedRevision>, AppError> {
+        // The person may have seen the proposal on a change that another server took.
+        self.look_for_changes(state, storage).await?;
+        // One moment for the state it is judged by, the closing and the version.
+        let now = storage.clock.now();
+        // Read after the document: when that has the proposal already, this says so too.
+        let proposal = storage
+            .proposals
+            .find_proposal(&self.diagram_id, &order.proposal_id)
+            .await?
+            .ok_or_else(proposal_not_found)?;
+        let version_name = version_name_before(&proposal.entry.title);
+        require_open(proposal.entry, now)?;
+        let known_batch = storage
+            .batches
+            .find_batch(&self.diagram_id, &order.batch_id)
+            .await?;
+        if known_batch.is_some() {
+            return Err(batch_id_taken());
+        }
+        let base_revision = state.told_revision.ok_or_else(document_not_open)?;
+        let reviewed = review_before_applying(
+            document_of(state).await?,
+            proposal.patch,
+            order.seen_digest.clone(),
+            storage.clock.clone(),
+            storage.max_diagram_bytes,
+        )
+        .await?;
+        let version = NewVersion {
+            id: uuid_v7_at(now),
+            diagram_id: self.diagram_id.clone(),
+            revision: Some(base_revision),
+            name: version_name,
+            note: String::new(),
+            created_at: now,
+        };
+        let version_id = version.id.clone();
+        let sent = Arc::new(SentBatch {
+            batch_id: order.batch_id.clone(),
+            connection_id: None,
+            base_revision,
+            change: SentChange::Operations {
+                operations: reviewed.operations,
+                // Every object has its id in the operations.
+                created_ids: Vec::new(),
+            },
+        });
+        let to_store = BatchToStore {
+            sent: &sent,
+            earlier: Vec::new(),
+            now,
+            applied_proposal: Some(AppliedProposal {
+                proposal_id: order.proposal_id.clone(),
+                version,
+                document_before: reviewed.document,
+            }),
+        };
+        match self.store_batch(state, storage, user_id, to_store).await? {
+            StoreAnswer::Stored { batch, .. } => Ok(Some(AppliedRevision {
+                revision: batch.revision,
+                version_id,
+            })),
+            StoreAnswer::RevisionConflict => Ok(None),
+            StoreAnswer::AlreadyStored(_) => Err(batch_id_taken()),
+            StoreAnswer::Refused(refused) => Err(applying_refused(refused)),
         }
     }
 
@@ -749,6 +883,34 @@ fn as_stored(new_batch: &NewBatch, user_id: &str) -> StoredBatch {
         user_name: None,
         content: new_batch.content.clone(),
         written: new_batch.written.clone(),
+    }
+}
+
+/// The open document as it would be stored now.
+async fn document_of(state: &mut DiagramState) -> Result<String, AppError> {
+    let open = state.open.take().ok_or_else(document_not_open)?;
+    let (open, document) = run_blocking(move || {
+        let document = open.live_document.to_json();
+        Ok((open, document))
+    })
+    .await?;
+    state.open = Some(open);
+    Ok(document)
+}
+
+/// Why a batch was refused whose operations have just run in a review: the diagram would be too large, or
+/// its code cannot follow.
+fn applying_refused(refused: RefusedBatch) -> AppError {
+    if refused.code == RefusalCode::Server("diagram_too_large") {
+        return AppError::DiagramTooLarge;
+    }
+    let operation_index = refused
+        .details
+        .as_ref()
+        .and_then(|details| details.get("op_index")?.as_u64());
+    AppError::ProposalDoesNotFit {
+        message: shortened(&refused.message).into(),
+        operation_index,
     }
 }
 

@@ -967,6 +967,7 @@ fn first_batch() -> NewBatch {
         list_fields: list_fields_of(live_document.diagram()).expect("the list fields"),
         removed_objects: Vec::new(),
         created_at: fixed_now(),
+        applied_proposal: None,
     }
 }
 

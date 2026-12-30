@@ -23,7 +23,7 @@ pub enum RightsRow {
     /// there, and delete one's own proposals.
     Discuss,
     /// A3: change it, put it in a folder, tag versions and delete one's own, delete anybody's
-    /// message, discussion or proposal, and decline and reopen a proposal.
+    /// message, discussion or proposal, and apply, decline and reopen a proposal.
     Change,
     /// A4: decide who has access and who can open it, delete another person's version, and delete the diagram.
     Administer,
@@ -252,6 +252,12 @@ pub const ROUTE_RULES: &[RouteRule] = &[
     rule(
         Method::DELETE,
         "/proposals/{proposal_id}",
+        RightsRow::Change,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::POST,
+        "/proposals/{proposal_id}/apply",
         RightsRow::Change,
         WRITES_NO_EVENT,
     ),

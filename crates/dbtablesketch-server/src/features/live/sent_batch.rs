@@ -336,6 +336,7 @@ pub(super) fn run_sent_batch(
         list_fields: list_fields_of(live_document.diagram())?,
         removed_objects,
         created_at: now,
+        applied_proposal: None,
     }))
 }
 

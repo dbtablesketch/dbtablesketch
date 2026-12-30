@@ -1,4 +1,4 @@
-//! Sends proposals and reads them, for a program that has a token (PR-01, AP-07), and reads, declines,
+//! Sends proposals and reads them, for a program that has a token (PR-01, AP-07), and reads, applies, declines,
 //! reopens and deletes them for a signed-in person (PR-04, PR-06, PR-07.1).
 
 use std::sync::Arc;
@@ -7,6 +7,7 @@ use axum::extract::FromRef;
 use serde_json::Value;
 use time::OffsetDateTime;
 
+use super::applying::{AppliedRevision, ApplyRequest};
 use super::dto::ProposalListQuery;
 use super::proposal::{ProposalEntry, ProposalState, SentThrough};
 use super::proposal_texts::read_reason;
@@ -27,6 +28,7 @@ use crate::features::diagrams::repository::DiagramListEntry;
 use crate::features::diagrams::service::DiagramService;
 use crate::features::discussions::dto::ParticipantBody;
 use crate::features::discussions::service::is_uuid_v7;
+use crate::features::live::service::LiveService;
 use crate::state::AppState;
 
 /// How many proposals a page of a list has (PR-02.1).
@@ -79,6 +81,8 @@ pub struct ProposalService {
     diagrams: DiagramService,
     access: AccessService,
     idempotency: IdempotencyService,
+    /// Applies them, in the order of every other change of the diagram.
+    live: LiveService,
     clock: Arc<dyn Clock>,
     import_places: Arc<ImportPlaces>,
     /// The largest document the server stores (SV-05.8).
@@ -92,6 +96,7 @@ impl FromRef<AppState> for ProposalService {
             diagrams: DiagramService::from_ref(state),
             access: AccessService::from_ref(state),
             idempotency: IdempotencyService::from_ref(state),
+            live: LiveService::from_ref(state),
             clock: state.clock.clone(),
             import_places: state.import_places.clone(),
             max_diagram_bytes: state.max_diagram_bytes,
@@ -309,6 +314,35 @@ impl ProposalService {
         })
     }
 
+    /// Applies the open proposal to the diagram as it is now (PR-04.1), which needs edit: the version from
+    /// before it, the changes and the proposal's new state are stored together or not at all. The refusals
+    /// are those of [`LiveService::apply_proposal`] and 503 `busy`. It goes on to its end when the browser
+    /// has hung up.
+    pub async fn apply(
+        &self,
+        decider: &User,
+        diagram_id: &str,
+        proposal_id: &str,
+        request: &ApplyRequest,
+    ) -> Result<AppliedRevision, AppError> {
+        self.require_level_and_id(decider, diagram_id, proposal_id, AccessLevel::Edit)
+            .await?;
+        let order = request.read(proposal_id)?;
+        let service = self.clone();
+        let (user_id, diagram_id) = (decider.id.clone(), diagram_id.to_owned());
+        // A request ends with its connection, a task does not.
+        tokio::spawn(async move {
+            // Taken before the diagram's lock, so that nobody's change waits for a place.
+            let _place = service.import_places.take().await?;
+            service
+                .live
+                .apply_proposal(&user_id, &diagram_id, order)
+                .await
+        })
+        .await
+        .map_err(AppError::internal)?
+    }
+
     /// Declines the open proposal (PR-04.5), which needs edit. One that is closed or expired answers 409
     /// `proposal_closed` and stays as it is (PR-04.7).
     pub async fn decline(
@@ -413,6 +447,16 @@ impl ProposalService {
 fn seen_at(entry: ProposalEntry, now: OffsetDateTime) -> SeenProposal {
     let state = entry.state_at(now);
     SeenProposal { entry, state }
+}
+
+/// 409 `proposal_closed` unless the proposal is open at this moment.
+pub(crate) fn require_open(entry: ProposalEntry, now: OffsetDateTime) -> Result<(), AppError> {
+    let seen = seen_at(entry, now);
+    if seen.state == ProposalState::Open {
+        Ok(())
+    } else {
+        Err(proposal_closed(seen))
+    }
 }
 
 /// The 409 for a decision about a proposal that is not open any more: the state, and who decided when

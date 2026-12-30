@@ -5,6 +5,8 @@ use time::OffsetDateTime;
 
 use super::SqliteDatabase;
 use super::discussions::keep_last_names;
+use super::documents::tag_document_before_batch;
+use super::proposals::{close_as_applied, require_open_proposal};
 use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
 use crate::features::live::repository::{
@@ -29,6 +31,16 @@ impl BatchRepository for SqliteDatabase {
         let list_fields = &new_batch.list_fields;
         // From here until the end writes on this diagram wait, so what is read below stays true.
         let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        // Before the batch's id, so that whoever sends an apply again hears that it is applied.
+        if let Some(applied) = &new_batch.applied_proposal {
+            require_open_proposal(
+                &mut transaction,
+                diagram_id,
+                &applied.proposal_id,
+                new_batch.created_at,
+            )
+            .await?;
+        }
         let known_batch = sqlx::query_as::<_, BatchRow>(batch_sql::SELECT_KNOWN_BATCH)
             .bind(diagram_id)
             .bind(&new_batch.batch_id)
@@ -71,6 +83,19 @@ impl BatchRepository for SqliteDatabase {
             .await
             .map_err(AppError::internal)?;
         keep_last_names(&mut transaction, diagram_id, &new_batch.removed_objects).await?;
+        if let Some(applied) = &new_batch.applied_proposal {
+            let user_id = level_check.user_id;
+            // The proposal names the version, so that is there first.
+            tag_document_before_batch(
+                &mut transaction,
+                user_id,
+                &applied.version,
+                new_batch.revision - 1,
+                &applied.document_before,
+            )
+            .await?;
+            close_as_applied(&mut transaction, user_id, &new_batch, applied).await?;
+        }
         let user_name = sqlx::query_scalar::<_, String>(batch_sql::SELECT_SENDER_NAME)
             .bind(level_check.user_id)
             .fetch_optional(&mut *transaction)

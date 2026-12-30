@@ -1,6 +1,7 @@
 //! Proposals (PR-01 to PR-07, decision D30): a patch that a program sent, kept beside the diagram until
 //! a person applies or declines it.
 
+pub mod applying;
 pub mod dto;
 pub mod handlers;
 pub mod proposal;

@@ -1,6 +1,6 @@
 //! Who may do what with a proposal (PR-07.1): every route of them in the app with every level, over the
 //! real router and a real database (SQLite, or PostgreSQL when `DBTABLESKETCH_TEST_DATABASE_URL` is set).
-//! Applying joins the table of routes, and with it these tests, once it is there.
+//! What applying does is in `proposal_applying.rs`.
 
 mod common;
 
@@ -48,6 +48,7 @@ fn pr_07_1_reading_needs_view_ones_own_deletion_comment_and_a_decision_edit() {
         ("GET", "/proposals/{proposal_id}", AccessLevel::View),
         ("DELETE", "/proposals/{proposal_id}", AccessLevel::Comment),
         ("DELETE", "/proposals/{proposal_id}", AccessLevel::Edit),
+        ("POST", "/proposals/{proposal_id}/apply", AccessLevel::Edit),
         (
             "POST",
             "/proposals/{proposal_id}/decline",
@@ -95,7 +96,7 @@ async fn pr_07_1_without_a_session_or_a_level_no_proposal_route_tells_anything()
 
 // AC: PR-07.1
 #[tokio::test]
-async fn pr_07_1_each_level_does_what_its_row_says_and_changes_nothing_of_the_diagram() {
+async fn pr_07_1_each_level_does_what_its_row_says_and_only_applying_changes_the_diagram() {
     for level in [
         AccessLevel::View,
         AccessLevel::Comment,
@@ -104,15 +105,14 @@ async fn pr_07_1_each_level_does_what_its_row_says_and_changes_nothing_of_the_di
     ] {
         let who = level.as_str();
         // One server for all: the table deletes one's own proposal and then somebody else's, so what
-        // decides about a proposal goes first.
+        // decides about a proposal goes first, and what applies it after that, since it is open again then.
         let route_server = RouteServer::start_private(&format!("proposals-{who}")).await;
         route_server.grant(level).await;
         let database = &route_server.server.database;
-        let (deleting_rules, other_rules): (Vec<_>, Vec<_>) = proposal_rules()
-            .into_iter()
-            .partition(|rule| rule.method == Method::DELETE);
-        let everything_else = everything_but_proposals(&route_server.server).await;
-        for rule in other_rules.into_iter().chain(deleting_rules) {
+        let mut rules = proposal_rules();
+        rules.sort_by_key(|rule| (rule.method == Method::DELETE, rule.path.ends_with("/apply")));
+        for rule in rules {
+            let everything_else = everything_but_proposals(&route_server.server).await;
             let case = case_name(rule, who);
             let contents_before = database.contents().await;
             let answer = route_server.member_sends(rule, LIBRARY_ID).await;
@@ -129,11 +129,11 @@ async fn pr_07_1_each_level_does_what_its_row_says_and_changes_nothing_of_the_di
                 );
                 assert!(database.contents().await == contents_before, "{case}");
             }
+            let is_applied = answer.status.is_success() && rule.path.ends_with("/apply");
+            let is_diagram_same =
+                everything_but_proposals(&route_server.server).await == everything_else;
+            assert_eq!(is_diagram_same, !is_applied, "{case}: the diagram stays");
         }
-        assert!(
-            everything_but_proposals(&route_server.server).await == everything_else,
-            "{who}: the diagram stays"
-        );
     }
 }
 

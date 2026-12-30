@@ -9,6 +9,7 @@ use super::{PostgresDatabase, check_level_for_write};
 use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
 use crate::features::api::idempotency::{KeyedRequest, MadeByKey};
+use crate::features::live::repository::{AppliedProposal, NewBatch};
 use crate::features::proposals::proposal::{
     MOST_OPEN_PROPOSALS, Proposal, ProposalEntry, ProposalState, expiry_after, whole_second,
 };
@@ -16,6 +17,7 @@ use crate::features::proposals::repository::{
     AddOutcome, DeclineOutcome, NewProposal, ProposalList, ProposalPage, ProposalRepository,
     ReopenOutcome, level_to_delete_proposal, proposal_not_found,
 };
+use crate::features::proposals::service::require_open;
 use crate::infrastructure::db::proposal_sql::{self, EntryRow, ProposalRow, list_statement};
 use crate::infrastructure::db::stored_time;
 
@@ -236,4 +238,35 @@ async fn read_entry(
         .map_err(AppError::internal)?
         .ok_or_else(proposal_not_found)?
         .into_entry()
+}
+
+/// 409 `proposal_closed` when the diagram's proposal is not open at this moment. The transaction has the
+/// diagram's row locked, so it stays as it is until the end.
+pub(super) async fn require_open_proposal(
+    connection: &mut PgConnection,
+    diagram_id: &str,
+    proposal_id: &str,
+    now: OffsetDateTime,
+) -> Result<(), AppError> {
+    require_open(read_entry(connection, diagram_id, proposal_id).await?, now)
+}
+
+/// Closes the proposal as applied by this person with the batch, whose version is tagged already
+/// (PR-04.1).
+pub(super) async fn close_as_applied(
+    connection: &mut PgConnection,
+    user_id: &str,
+    new_batch: &NewBatch,
+    applied: &AppliedProposal,
+) -> Result<(), AppError> {
+    sqlx::query(proposal_sql::APPLY_PROPOSAL)
+        .bind(&applied.proposal_id)
+        .bind(stored_time(new_batch.created_at)?)
+        .bind(user_id)
+        .bind(new_batch.revision)
+        .bind(&applied.version.id)
+        .execute(connection)
+        .await
+        .map_err(AppError::internal)?;
+    Ok(())
 }

@@ -1,5 +1,5 @@
 //! Proposals in the app (PR-02.1's list, PR-04.5 to PR-04.7, PR-06): read, declined, reopened and deleted
-//! by a signed-in person, over the real router and a real database (SQLite, or PostgreSQL when
+//! by a signed-in person (`proposal_applying.rs` applies them), over the real router and a real database (SQLite, or PostgreSQL when
 //! `DBTABLESKETCH_TEST_DATABASE_URL` is set). Nothing of the diagram changes in any of them.
 
 mod common;
@@ -21,10 +21,10 @@ use common::diagram_requests::MISSING_DIAGRAM_ID;
 use common::discussion_steps::{grant_member, numbered_id, owner_user_id};
 use common::fixed_now;
 use common::proposal_steps::{
-    declined, everything_but_proposals, ids_of, library_proposals_path, read_proposals,
-    send_decline, send_delete, send_reopen,
+    apply_body, declined, digest_on, everything_but_proposals, ids_of, library_proposals_path,
+    read_proposals, send_apply, send_decline, send_delete, send_reopen,
 };
-use common::sharing_server::{Answer, LIBRARY_ID, OWNER_NAME, SharingServer};
+use common::sharing_server::{Answer, LIBRARY_DOCUMENT, LIBRARY_ID, OWNER_NAME, SharingServer};
 use common::team_server::MEMBER_USER_ID;
 use common::v1_proposals::{
     add_open_proposal, add_proposal_sent_by, proposal_body, proposal_of, send_proposal,
@@ -457,6 +457,11 @@ async fn an_id_that_no_proposal_has_is_missing() {
             &send_reopen(&server, owner_token, unknown_id).await,
             unknown_id,
         );
+        let body = apply_body(&numbered_id(0xe1), &"0".repeat(64));
+        assert_missing(
+            &send_apply(&server, owner_token, unknown_id, &body).await,
+            unknown_id,
+        );
         assert_missing(
             &send_delete(&server, owner_token, unknown_id).await,
             unknown_id,
@@ -478,7 +483,8 @@ async fn no_log_line_has_a_title_a_message_or_a_reason() {
     let sent = proposal_of(&send_proposal(&server, &made.token, &proposal_body()).await);
     let proposal_id = sent["id"].as_str().expect("an id");
     let owner_token = &server.owner_token;
-    read_proposals(&server, owner_token, &format!("/{proposal_id}")).await;
+    let read = read_proposals(&server, owner_token, &format!("/{proposal_id}")).await;
+    let digest = digest_on(LIBRARY_DOCUMENT, &read["ops"].to_string());
     declined(&server, owner_token, proposal_id, REASON).await;
     let closed = send_decline(
         &server,
@@ -490,6 +496,14 @@ async fn no_log_line_has_a_title_a_message_or_a_reason() {
     assert_eq!(closed.status, StatusCode::CONFLICT);
     read_proposals(&server, owner_token, "?state=closed").await;
     send_reopen(&server, owner_token, proposal_id).await;
+    for (digest, status) in [
+        ("0".repeat(64), StatusCode::CONFLICT),
+        (digest, StatusCode::OK),
+    ] {
+        let body = apply_body(&numbered_id(0xe1), &digest);
+        let applied = send_apply(&server, owner_token, proposal_id, &body).await;
+        assert_eq!(applied.status, status);
+    }
     send_delete(&server, owner_token, proposal_id).await;
 
     assert!(!captured_logs.lines_with("").is_empty(), "it logs at all");

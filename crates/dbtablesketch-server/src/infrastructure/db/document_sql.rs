@@ -55,6 +55,15 @@ pub(super) const TAG_READ_DOCUMENT: &str = "INSERT INTO diagram_versions \
      (id, diagram_id, author_user_id, name, note, revision, document, created_at) \
      VALUES ($1, $6, $2, $3, $4, $7, $8, $5)";
 
+/// Tags the revision `$7` of the diagram `$6` as in [`TAG_DOCUMENT`], from which the diagram is just being
+/// moved on. Its document is the stored one while that is of this revision, so the version is byte for
+/// byte what the diagram was read as, and else `$8`, which has the batches after it.
+pub(super) const TAG_DOCUMENT_BEFORE_BATCH: &str = "INSERT INTO diagram_versions \
+     (id, diagram_id, author_user_id, name, note, revision, document, created_at) \
+     SELECT $1, diagram_documents.diagram_id, $2, $3, $4, $7, \
+     CASE WHEN diagram_documents.revision = $7 THEN diagram_documents.document ELSE $8 END, $5 \
+     FROM diagram_documents WHERE diagram_documents.diagram_id = $6";
+
 /// The `revision` and `batch` of the batches of the diagram `$1` after the revision `$2`, up to `$3`.
 pub(super) const SELECT_BATCHES_OF_DOCUMENT: &str = "SELECT revision, batch FROM diagram_batches \
      WHERE diagram_id = $1 AND revision > $2 AND revision <= $3 ORDER BY revision";
@@ -265,7 +274,7 @@ mod tests {
                 own_statements += 1;
             }
         }
-        assert_eq!(own_statements, 3, "the statements of this file are found");
+        assert_eq!(own_statements, 4, "the statements of this file are found");
     }
 
     #[test]

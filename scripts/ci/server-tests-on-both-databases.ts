@@ -107,6 +107,8 @@ export const databaseTestFiles = [
   "password_reset",
   "password_sign_in_off",
   "playground",
+  "proposal_applying",
+  "proposal_moment",
   "proposal_rights",
   "proposal_store",
   "proposals_api",
