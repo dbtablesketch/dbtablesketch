@@ -77,6 +77,10 @@ export type LivePosition = {
   code_revision: number | null;
   /** The rectangle of the canvas on the screen. */
   view: { x: number; y: number; width: number; height: number } | null;
+  /** Whether the person presents. */
+  is_presenting: boolean;
+  /** The `user_id` of whom they follow (RT-08), passed on as it is told. */
+  following: Id | null;
 };
 
 /** Where the person is: at most 16 KiB, or the server closes the connection. */

@@ -76,5 +76,7 @@ export function previewEverybodyHere(
     code_selection: null,
     code_revision: null,
     view: null,
+    is_presenting: false,
+    following: null,
   }));
 }

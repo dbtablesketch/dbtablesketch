@@ -1,7 +1,7 @@
 <script lang="ts">
   // The avatars of who else has the diagram open, in the top bar (RT-02.1): up to 5, then "+n" with
-  // the rest in a menu, and on a narrow screen one button with everybody in its menu. A click or
-  // Enter shows what that person looks at (RT-02.5); who has no canvas in front of them has the
+  // the rest in a menu, and on a narrow screen one button with everybody in its menu. With
+  // `onShowPerson` a click or Enter shows once what that person looks at; who has no canvas in front of them has the
   // reason in the tooltip and the menu instead. With `onFollow` a click follows the person and a second
   // one stops (RT-08.1), and beside the avatars stands how many follow this person (RT-08.5).
   import EyeIcon from "@lucide/svelte/icons/eye";
@@ -18,7 +18,7 @@
 
   type Props = {
     people: readonly PresentPerson[];
-    onShowPerson: (person: PresentPerson) => void;
+    onShowPerson?: (person: PresentPerson) => void;
     /** Why there is nothing to show of the person; null when there is. */
     whyNotShown?: (person: PresentPerson) => string | null;
     /** Follows the person, in place of showing once what they look at. */
@@ -67,7 +67,7 @@
 
   function choose(person: PresentPerson) {
     if (onFollow === undefined) {
-      onShowPerson(person);
+      onShowPerson?.(person);
     } else if (isFollowed(person)) {
       onStopFollowing?.();
     } else {

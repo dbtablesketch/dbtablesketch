@@ -17,6 +17,8 @@ export function tabOf(
     code_selection: null,
     code_revision: null,
     view: null,
+    is_presenting: false,
+    following: null,
     ...details,
   };
 }

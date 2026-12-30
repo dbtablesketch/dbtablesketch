@@ -60,6 +60,8 @@
     layerOverObjects?: Snippet<[CanvasLayerView]> | undefined;
     /** A line at the top of the canvas, before its objects in the order of Tab (DS-05.3). */
     lineOverCanvas?: Snippet | undefined;
+    /** Around the canvas, over everything on it (RT-08.3). */
+    frameAroundCanvas?: Snippet | undefined;
   };
 
   let {
@@ -72,6 +74,7 @@
     presence = null,
     layerOverObjects,
     lineOverCanvas,
+    frameAroundCanvas,
   }: Props = $props();
 
   const commands = useCommandRegistry();
@@ -296,6 +299,7 @@
       </div>
     </div>
   {/if}
+  {@render frameAroundCanvas?.()}
 </section>
 
 {#if !canvas.isViewOnly}

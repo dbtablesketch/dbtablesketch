@@ -19,6 +19,8 @@ function senderWith({ isSomebodyHere = true } = {}) {
       code_selection: null,
       code_revision: null,
       view: null,
+      is_presenting: false,
+      following: null,
     }),
     send: (position) => sent.push(position),
     timers: timer,

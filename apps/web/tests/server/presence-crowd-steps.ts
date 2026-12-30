@@ -44,6 +44,8 @@ const nowhere: LivePosition = {
   code_selection: null,
   code_revision: null,
   view: null,
+  is_presenting: false,
+  following: null,
 };
 
 export type CrowdConnection = {

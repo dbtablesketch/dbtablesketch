@@ -726,6 +726,8 @@ describe("RT-02 who is here", () => {
     code_selection: null,
     code_revision: null,
     view: null,
+    is_presenting: false,
+    following: null,
   };
   /** What a session told of who is here: the types of the messages, and null for a lost connection. */
   function followedPeople() {

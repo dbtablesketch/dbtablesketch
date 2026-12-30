@@ -16,6 +16,8 @@ import type { SelectionState } from "#lib/state/selection-state.svelte.ts";
 import type { ViewportState } from "#lib/state/viewport-state.svelte.ts";
 
 import { CodePresence } from "./code-presence.ts";
+import { followActions } from "./follow-actions.ts";
+import { FollowedPerson } from "./followed-person.svelte.ts";
 import { PeopleHere } from "./people-here.svelte.ts";
 import { presenceMessages } from "./presence-messages.ts";
 import { PresenceSender, type ScreenPoint } from "./presence-sender.ts";
@@ -31,6 +33,10 @@ export type DiagramPresenceOptions = {
   viewport: ViewportState;
   /** Whether nothing lies over the whole canvas, such as the docs. */
   isCanvasUncovered: () => boolean;
+  /** Whether this person presents (CV-20). */
+  isPresenting: () => boolean;
+  /** Shows a short message. */
+  tell: (message: string) => void;
   /** Runs `show` with a canvas on the page. */
   withCanvas: (show: () => void) => Promise<void>;
   /** The text in the code editor. */
@@ -47,11 +53,13 @@ export class DiagramPresence {
   readonly others = new PeopleHere();
   /** The cursors in the code. */
   readonly code: CodePresence;
+  /** Whose view the canvas stays with (RT-08). */
+  readonly following: FollowedPerson;
   readonly #options: DiagramPresenceOptions;
   readonly #sender: PresenceSender;
   /** Set while a canvas is on the page. */
   #pointOnCanvas = $state.raw<PointOnCanvas | null>(null);
-  readonly #stopFollowing: () => void;
+  readonly #stopReactions: () => void;
 
   constructor(options: DiagramPresenceOptions) {
     this.#options = options;
@@ -66,7 +74,13 @@ export class DiagramPresence {
       noteChange: () => this.#sender.noteChange(),
       loadCursors: () => import("./code-cursors.ts"),
     });
-    this.#stopFollowing = $effect.root(() => {
+    this.following = new FollowedPerson({
+      others: this.others,
+      viewport: options.viewport,
+      isCanvasOnPage: () => this.#pointOnCanvas !== null,
+      tell: options.tell,
+    });
+    this.#stopReactions = $effect.root(() => {
       $effect(() => {
         void options.areOtherCursorsShown();
         untrack(() => this.code.showOthersAnew());
@@ -75,7 +89,7 @@ export class DiagramPresence {
         const { selection, viewport } = options;
         void [selection.selectedIds, selection.selectedColumnId, selection.selectedRelationshipId];
         void [viewport.x, viewport.y, viewport.zoom, viewport.width, viewport.height];
-        void this.#isCanvasSeen;
+        void [this.#isCanvasSeen, options.isPresenting(), this.following.followed];
         this.#sender.noteChange();
       });
     });
@@ -95,6 +109,7 @@ export class DiagramPresence {
         this.#sender.noteChange();
       }
     }
+    this.following.takePeople(message !== null);
     const isSomebodyHere = this.others.people.length > 0;
     this.#sender.setSomebodyHere(isSomebodyHere);
     this.code.takeOthers(this.others.codeSelections, isSomebodyHere);
@@ -120,21 +135,29 @@ export class DiagramPresence {
     this.#sender.movePointer(pointer);
   }
 
-  /** Why there is nothing to go to; null when there is (RT-02.5). */
+  /** Why the canvas stays where it is for now; null when it does not (RT-08.4). */
   readonly whyNotShown = ({ userId }: PresentPerson): string | null =>
     this.others.peopleAtCanvas.includes(userId) ? null : presenceMessages.notAtCanvas;
 
-  /** Moves the canvas to what the person sees now, once (RT-02.5). */
-  readonly showPerson = ({ userId }: PresentPerson): void => {
-    const view = this.others.viewOf(userId);
-    if (view !== null) {
-      const area = { x: view.x, y: view.y, w: view.width, h: view.height };
-      void this.#options.withCanvas(() => this.#options.viewport.showArea(area));
-    }
+  /** Moves the canvas to what the person sees, and keeps it there (RT-08.1). */
+  readonly follow = (person: PresentPerson): void => {
+    void this.#options.withCanvas(() => this.following.follow(person));
   };
 
+  readonly stopFollowing = (): void => this.following.stop();
+
+  /** The entries of the command palette. */
+  readonly followActions = () =>
+    followActions({
+      people: this.others.people,
+      followedUserId: this.following.followed?.userId ?? null,
+      onFollow: this.follow,
+      onStop: this.stopFollowing,
+    });
+
   close(): void {
-    this.#stopFollowing();
+    this.#stopReactions();
+    this.following.close();
     this.code.close();
     document.removeEventListener("visibilitychange", this.#leaveWhenHidden);
     this.#sender.stop();
@@ -162,6 +185,8 @@ export class DiagramPresence {
             height: Math.round(view.h),
           }
         : null,
+      is_presenting: this.#options.isPresenting(),
+      following: this.following.followed?.userId ?? null,
     };
   }
 

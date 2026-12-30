@@ -112,6 +112,9 @@ impl From<CodeMessage> for BatchMessage {
 /// The most ids a `presence` may have.
 pub const MOST_SELECTED_IDS: usize = 1_000;
 
+/// The longest `following` of a `presence`, in bytes: an id of a person is a UUID.
+pub const LONGEST_PERSON_ID: usize = 36;
+
 /// A place on the canvas.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -159,6 +162,10 @@ pub struct PersonPosition {
     pub code_revision: Option<i64>,
     /// What the person sees of the canvas.
     pub view: Option<CanvasView>,
+    /// Whether the person presents.
+    pub is_presenting: bool,
+    /// The person they follow (RT-08), passed on as the editor tells it.
+    pub following: Option<Id>,
 }
 
 /// The fields of a `presence` from the editor. One that can be null has to be there too.
@@ -176,6 +183,9 @@ struct PresenceMessage {
     code_revision: Option<i64>,
     #[serde(deserialize_with = "Option::deserialize")]
     view: Option<CanvasView>,
+    is_presenting: bool,
+    #[serde(deserialize_with = "Option::deserialize")]
+    following: Option<Id>,
 }
 
 impl TryFrom<PresenceMessage> for PersonPosition {
@@ -193,7 +203,11 @@ impl TryFrom<PresenceMessage> for PersonPosition {
         let has_good_view = message
             .view
             .is_none_or(|view| view.width >= 0.0 && view.height >= 0.0);
-        if !(has_good_ids && has_good_code && has_good_view) {
+        let has_good_following = message
+            .following
+            .as_ref()
+            .is_none_or(|id| !id.is_empty() && id.len() <= LONGEST_PERSON_ID);
+        if !(has_good_ids && has_good_code && has_good_view && has_good_following) {
             return Err(UnreadableMessage);
         }
         Ok(Self {
@@ -202,6 +216,8 @@ impl TryFrom<PresenceMessage> for PersonPosition {
             code_selection: message.code_selection,
             code_revision: message.code_revision,
             view: message.view,
+            is_presenting: message.is_presenting,
+            following: message.following,
         })
     }
 }
@@ -542,6 +558,8 @@ mod tests {
                     width: 1280.5,
                     height: 720.5,
                 }),
+                is_presenting: true,
+                following: Some("0193b8a0-0000-7000-8000-0000000000d1".to_owned()),
             },
         };
         let left = ["0193b8a0-0000-7000-8000-0000000000c3".to_owned()];
@@ -787,7 +805,8 @@ mod tests {
         let join = json!({ "type": "join", "revision": 1, "app_version": "0.3.0" });
         let presence = json!({ "type": "presence", "cursor": { "x": 1, "y": 2 },
             "selection": ["a"], "code_selection": { "from": 2, "to": 2 }, "code_revision": 4,
-            "view": { "x": -1.5, "y": 0, "width": 0, "height": 9 } });
+            "view": { "x": -1.5, "y": 0, "width": 0, "height": 9 },
+            "is_presenting": false, "following": "a".repeat(LONGEST_PERSON_ID) });
         for readable in [&join, &presence, &batch()] {
             let read = EditorMessage::read(&readable.to_string());
             assert!(read.is_ok(), "{readable}");
@@ -841,6 +860,15 @@ mod tests {
             presence
                 .to_string()
                 .replace(r#""code_revision":4"#, r#""code_revision":null"#),
+            with_field(presence.clone(), "is_presenting", Value::Null),
+            with_field(presence.clone(), "is_presenting", json!(1)),
+            with_field(presence.clone(), "following", Value::Null),
+            with_field(presence.clone(), "following", json!("")),
+            with_field(
+                presence.clone(),
+                "following",
+                json!("a".repeat(LONGEST_PERSON_ID + 1)),
+            ),
             with_field(
                 presence,
                 "view",

@@ -33,7 +33,9 @@
       "selection": ["0193b8a0-0000-7000-8000-0000000000a1"],
       "code_selection": { "from": 3, "to": 9 },
       "code_revision": 4,
-      "view": { "x": 0, "y": 0, "width": 1280, "height": 720 }
+      "view": { "x": 0, "y": 0, "width": 1280, "height": 720 },
+      "is_presenting": true,
+      "following": "0193b8a0-0000-7000-8000-0000000000d2"
     },
     {
       "type": "presence",
@@ -41,7 +43,9 @@
       "selection": [],
       "code_selection": null,
       "code_revision": null,
-      "view": null
+      "view": null,
+      "is_presenting": false,
+      "following": null
     }
   ],
   "from_server": [
@@ -62,7 +66,9 @@
           "selection": [],
           "code_selection": null,
           "code_revision": null,
-          "view": null
+          "view": null,
+          "is_presenting": false,
+          "following": null
         }
       ],
       "discussion_count": 12
@@ -142,7 +148,9 @@
           "selection": ["0193b8a0-0000-7000-8000-0000000000a1"],
           "code_selection": { "from": 3, "to": 9 },
           "code_revision": 4,
-          "view": { "x": 0.5, "y": 0.5, "width": 1280.5, "height": 720.5 }
+          "view": { "x": 0.5, "y": 0.5, "width": 1280.5, "height": 720.5 },
+          "is_presenting": true,
+          "following": "0193b8a0-0000-7000-8000-0000000000d1"
         }
       ],
       "left": ["0193b8a0-0000-7000-8000-0000000000c3"]

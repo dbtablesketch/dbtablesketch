@@ -115,6 +115,7 @@
     namesOfEditors,
     type PresentPerson,
   } from "#lib/features/presence/present-people-list.ts";
+  import { followActions } from "#lib/features/presence/follow-actions.ts";
   import { otherCursorsCommand } from "#lib/features/presence/other-cursors-command.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import { saveToAccountMessages } from "#lib/i18n/save-to-account-messages.ts";
@@ -1979,7 +1980,19 @@
     isOpen={editor.isAboutDialogOpen}
     onOpenChange={(isOpen) => (editor.isAboutDialogOpen = isOpen)}
   />
-  <CommandPalette commands={previewCommands} {diagramSwitch} />
+  <CommandPalette
+    commands={previewCommands}
+    {diagramSwitch}
+    followActions={isFollowingShown
+      ? followActions({
+          people: otherPeople,
+          followedUserId: followedPerson?.userId ?? null,
+          onFollow: (person) => (followedPerson = person),
+          onStop: stopFollowing,
+          whyNotFollowed: (person) => whyNotFollowedInPreview(person, otherPeople),
+        })
+      : []}
+  />
 
   <p class="sr-only" aria-live="polite">{diagram.announcement}</p>
 </div>

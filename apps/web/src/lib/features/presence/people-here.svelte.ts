@@ -11,6 +11,7 @@ import type {
 
 import { isSame } from "#lib/state/is-same.ts";
 
+import type { PlaceAwayFromCanvas } from "./presence-messages.ts";
 import {
   listOtherCodeSelections,
   listOtherPointers,
@@ -43,6 +44,10 @@ export class PeopleHere {
   codeSelections = $state.raw<readonly OtherCodeSelection[]>([]);
   /** The ids of those who have a canvas in front of them. */
   peopleAtCanvas = $state.raw<readonly Id[]>([]);
+  /** What the watched person sees (RT-08.2); null without a canvas, or while nobody is watched. */
+  watchedView = $state.raw<LivePosition["view"]>(null);
+  /** What the watched person has in front of them in place of the canvas. */
+  watchedPlaceAway = $state.raw<PlaceAwayFromCanvas | null>(null);
 
   readonly #timers: PresenceTimers;
   /** In the order of joining, the own connection too. Not reactive: `#show` says what is new. */
@@ -50,6 +55,7 @@ export class PeopleHere {
   readonly #tabs = new Map<Id, PersonTab>();
   #ownUserId: Id = "";
   #heardCount = 0;
+  #watchedUserId: Id | null = null;
 
   constructor(timers: PresenceTimers = browserTimers) {
     this.#timers = timers;
@@ -78,6 +84,12 @@ export class PeopleHere {
   clear(): void {
     this.#forgetTabs([...this.#tabs.keys()]);
     this.#show();
+  }
+
+  /** Keeps `watchedView` and `watchedPlaceAway` for this person from now on; null for nobody. */
+  watch(userId: Id | null): void {
+    this.#watchedUserId = userId;
+    this.#showWatched();
   }
 
   /** What the person sees of the canvas, in the tab that was heard of last; null without a canvas. */
@@ -156,5 +168,16 @@ export class PeopleHere {
     if (!isSame(peopleAtCanvas, this.peopleAtCanvas)) {
       this.peopleAtCanvas = peopleAtCanvas;
     }
+    this.#showWatched();
+  }
+
+  #showWatched(): void {
+    const userId = this.#watchedUserId;
+    const view = userId === null ? null : this.viewOf(userId);
+    if (!isSame(view, this.watchedView)) {
+      this.watchedView = view;
+    }
+    const isInCode = this.codeSelections.some(({ person }) => person.userId === userId);
+    this.watchedPlaceAway = userId === null || view !== null ? null : isInCode ? "code" : "docs";
   }
 }

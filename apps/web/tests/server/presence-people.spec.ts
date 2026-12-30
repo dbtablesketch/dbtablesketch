@@ -79,7 +79,7 @@ async function middleOf(page: Page): Promise<{ x: number; y: number }> {
 }
 
 for (const way of ["a click", "Enter"] as const) {
-  test(`RT-02.5 ${way} on an avatar moves the canvas to what that person sees, once`, async ({
+  test(`RT-02.5 ${way} on an avatar moves the canvas to what that person sees`, async ({
     page,
     request,
     browser,
@@ -98,25 +98,16 @@ for (const way of ["a click", "Enter"] as const) {
       return Math.abs(own.x - theirs.x) <= 3 && Math.abs(own.y - theirs.y) <= 3;
     };
     const avatar = avatarNamed(page, adminEditing);
-    // The last place of the admin may still be on its way to this page.
-    await expect(async () => {
-      if (way === "Enter") {
-        await avatar.focus();
-        await page.keyboard.press("Enter");
-      } else {
-        await avatar.click();
-      }
-      await expect.poll(isAtSamePlace, { timeout: 1_500 }).toBe(true);
-    }).toPass();
-    expect(await zoomOf(page)).toBeCloseTo(await zoomOf(adminPage), 1);
-
-    // Once: the admin goes on and the page stays.
+    if (way === "Enter") {
+      await avatar.focus();
+      await page.keyboard.press("Enter");
+    } else {
+      await avatar.click();
+    }
+    // It stays with them (RT-08), so a place that is still on its way comes too.
+    await expect.poll(isAtSamePlace).toBe(true);
     await waitUntilStill(card(page, "users"));
-    const stayedAt = await middleOf(page);
-    await adminPage.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
-    await adminPage.mouse.wheel(-200, -80);
-    await expect.poll(isAtSamePlace).toBe(false);
-    expect(await middleOf(page)).toEqual(stayedAt);
+    expect(await zoomOf(page)).toBeCloseTo(await zoomOf(adminPage), 1);
   });
 }
 
@@ -138,11 +129,12 @@ test("RT-02.5 an avatar shows the canvas first in Code view, and says when its p
   const avatar = avatarNamed(page, adminEditing);
   await expect(avatar).toHaveAttribute("aria-disabled", "false");
   await showView(adminPage, "Code");
-  await expect(avatar).toHaveAttribute("aria-disabled", "true");
   // The click left the mouse on it, and a tooltip opens when the mouse comes.
   await page.getByTestId("editor-title").hover();
   await avatar.hover();
   await expect(page.getByText("Not at the canvas now", { exact: true })).toBeVisible();
-  await showView(adminPage, "Canvas");
+  // They can be followed all the same (RT-08.4).
   await expect(avatar).toHaveAttribute("aria-disabled", "false");
+  await showView(adminPage, "Canvas");
+  await expect(page.getByText("Not at the canvas now", { exact: true })).toHaveCount(0);
 });

@@ -1,6 +1,6 @@
 // ViewportState's fit to view: the whole box with the design preview's margins (40 px across, 64
 // px down), between its 45% and 100%, centred 24 diagram units high as it centres (CV-17.1).
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { lowestFitZoom, ViewportState, type Viewport } from "./viewport-state.svelte.ts";
 
@@ -103,16 +103,133 @@ describe("a box in the middle of the view", () => {
     expect(durations).toEqual([0, 0]);
   });
 
-  test("RT-02.5 an area is shown whole, in the middle and as large as it fits", () => {
+  test("RT-08.2 a followed area is shown whole, in the middle and as large as it fits", () => {
     const viewport = new ViewportState(null);
     const moves: Viewport[] = [];
     vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
     viewport.attach({ setViewport: (move) => moves.push(move), isLargeDiagram: () => false });
     viewport.resize(1000, 800);
     // As wide as the canvas at 50%, and less high.
-    viewport.showArea({ x: 100, y: 200, w: 2000, h: 1000 });
+    viewport.followArea({ x: 100, y: 200, w: 2000, h: 1000 });
     expect(moves).toEqual([{ x: 500 - 1100 * 0.5, y: 400 - 700 * 0.5, zoom: 0.5 }]);
-    viewport.showArea({ x: 0, y: 0, w: 10, h: 10 });
+    viewport.followArea({ x: 0, y: 0, w: 10, h: 10 });
     expect(moves.at(-1)!.zoom).toBe(2);
+  });
+});
+
+describe("following somebody's view", () => {
+  const storedValues = new Map<string, string>();
+  const stored = () => JSON.parse(storedValues.get("dbtablesketch.viewport.shop") ?? "null");
+  beforeEach(() => {
+    vi.useFakeTimers();
+    storedValues.clear();
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => storedValues.get(key) ?? null,
+      setItem: (key: string, value: string) => storedValues.set(key, value),
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const ownView = { x: 10, y: 20, zoom: 0.5 };
+  const driver = (viewport: ViewportState) => ({
+    // The canvas reports each move that it is told to make.
+    setViewport: (move: Viewport) => viewport.update(move),
+    isLargeDiagram: () => false,
+  });
+
+  /** A canvas at the person's own view, which is not saved yet. */
+  function ownCanvas() {
+    const viewport = new ViewportState("shop");
+    viewport.attach(driver(viewport));
+    viewport.resize(1000, 800);
+    viewport.update(ownView);
+    return viewport;
+  }
+
+  test("RT-08.7 one's own last view stays the saved one, also after Stop and without a canvas", () => {
+    const viewport = ownCanvas();
+    viewport.startFollowing(() => undefined);
+    expect(stored()).toEqual(ownView);
+    viewport.followArea({ x: 100, y: 0, w: 500, h: 400 });
+    expect(viewport.zoom).toBe(2);
+    vi.advanceTimersByTime(1000);
+    expect(stored()).toEqual(ownView);
+    viewport.attach(null);
+    expect(stored()).toEqual(ownView);
+
+    // A canvas that comes back while following is where the followed one was.
+    expect(viewport.restore()).toEqual({ x: -200, y: 0, zoom: 2 });
+    viewport.attach(driver(viewport));
+    viewport.followArea({ x: 300, y: 0, w: 500, h: 400 });
+    viewport.stopFollowing();
+    viewport.update({ x: -590, y: 0, zoom: 2 });
+    vi.advanceTimersByTime(1000);
+    viewport.attach(null);
+    expect(stored()).toEqual(ownView);
+    expect(viewport.restore()).toEqual(ownView);
+  });
+
+  test("RT-08.7 a glide that following cuts short is saved where it was going", () => {
+    const viewport = ownCanvas();
+    viewport.attach({ setViewport: () => undefined, isLargeDiagram: () => false });
+    viewport.centerOn({ x: 0, y: 0, w: 100, h: 100 });
+    viewport.startFollowing(() => undefined);
+    expect(stored()).toEqual({ x: 475, y: 375, zoom: 0.5 });
+  });
+
+  test("RT-08.7 a move of one's own is saved again", () => {
+    const viewport = ownCanvas();
+    viewport.startFollowing(() => undefined);
+    viewport.followArea({ x: 100, y: 0, w: 500, h: 400 });
+    viewport.noteOwnMove();
+    viewport.update({ x: -150, y: 5, zoom: 2 });
+    vi.advanceTimersByTime(1000);
+    expect(stored()).toEqual({ x: -150, y: 5, zoom: 2 });
+  });
+
+  test("RT-08.3 each way to move the canvas oneself ends following, once", () => {
+    const box = { x: 0, y: 0, w: 100, h: 100 };
+    const ways: ((viewport: ViewportState) => void)[] = [
+      (viewport) => viewport.zoomIn(),
+      (viewport) => viewport.zoomOut(),
+      (viewport) => viewport.zoomTo(1),
+      (viewport) => viewport.fitTo(box),
+      (viewport) => viewport.centerOn(box),
+      (viewport) => viewport.jumpTo(5, 5),
+      (viewport) => viewport.noteOwnMove(),
+    ];
+    for (const move of ways) {
+      const viewport = ownCanvas();
+      const onEnded = vi.fn();
+      viewport.startFollowing(onEnded);
+      viewport.followArea({ x: 100, y: 0, w: 500, h: 400 });
+      expect(onEnded).not.toHaveBeenCalled();
+      move(viewport);
+      move(viewport);
+      expect(onEnded).toHaveBeenCalledOnce();
+      expect(viewport.isFollowing).toBe(false);
+    }
+  });
+
+  test("RT-08.3 Escape ends following and says whether there was any", () => {
+    const viewport = ownCanvas();
+    expect(viewport.endFollowing()).toBe(false);
+    const onEnded = vi.fn();
+    viewport.startFollowing(onEnded);
+    expect(viewport.endFollowing()).toBe(true);
+    expect(onEnded).toHaveBeenCalledOnce();
+  });
+
+  test("RT-08.2 an area without a size, or a canvas without one, moves nothing", () => {
+    const viewport = ownCanvas();
+    viewport.followArea({ x: 0, y: 0, w: 0, h: 0 });
+    expect(viewport.x).toBe(ownView.x);
+    viewport.resize(0, 0);
+    viewport.followArea({ x: 0, y: 0, w: 10, h: 10 });
+    expect(viewport.x).toBe(ownView.x);
   });
 });

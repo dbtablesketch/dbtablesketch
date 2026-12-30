@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
 import { expectNoAxeViolationsInBothThemes } from "./shared-view-pages";
+import { paletteOptions, searchInPalette } from "./switch-diagram-pages";
 
 const wide = { width: 1600, height: 1000 };
 const phone = { width: 390, height: 844 };
@@ -68,6 +69,20 @@ test.describe("on a wide screen", () => {
     await page.getByRole("menuitem", { name: "Cleo Example" }).click();
     await expect(frame(page)).toContainText("Following Cleo Example");
     await expect(frame(page)).toContainText("In the docs now");
+  });
+
+  test("RT-08.1 the command palette follows a person, and stops", async ({ page }) => {
+    await openFollowing(page);
+    await searchInPalette(page, "Follow");
+    const option = (label: string) => paletteOptions(page).filter({ hasText: label });
+    await expect(option("Follow Omar Sample")).toHaveCount(1);
+    // She follows this person.
+    await expect(option("Follow Lina Guest")).toHaveCount(0);
+    await option("Follow Omar Sample").click();
+    await expect(frame(page)).toContainText("Following Omar Sample");
+    await searchInPalette(page, "Stop following");
+    await option("Stop following Omar Sample").click();
+    await expect(frame(page)).toHaveCount(0);
   });
 
   test("RT-08.2 the canvas moves with the followed person", async ({ page }) => {

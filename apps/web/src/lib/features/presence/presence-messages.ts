@@ -20,10 +20,14 @@ export const presenceMessages = {
   isEditing: (name: string) => `${name}, editing`,
   isViewing: (name: string) => `${name}, viewing`,
   /** Following a person (RT-08). */
+  follow: (name: string) => `Follow ${name}`,
   following: (name: string) => `Following ${name}`,
   isFollowed: "Following",
   stop: "Stop",
   stopFollowing: (name: string) => `Stop following ${name}`,
+  /** Said when following ended without this person. */
+  followedLeft: (name: string) => `${name} left, so you no longer follow them.`,
+  followedLost: (name: string) => `The connection is lost, so you no longer follow ${name}.`,
   clickToFollow: "Click to follow",
   clickToStop: "Click to stop following",
   /** In the frame, while there is no canvas to follow. */

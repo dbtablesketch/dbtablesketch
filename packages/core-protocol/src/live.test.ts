@@ -45,6 +45,8 @@ const fromEditor: LiveEditorMessage[] = [
     code_selection: { from: 3, to: 9 },
     code_revision: 4,
     view: { x: 0, y: 0, width: 1280, height: 720 },
+    is_presenting: true,
+    following: userId(2),
   },
   {
     type: "presence",
@@ -53,6 +55,8 @@ const fromEditor: LiveEditorMessage[] = [
     code_selection: null,
     code_revision: null,
     view: null,
+    is_presenting: false,
+    following: null,
   },
 ];
 
@@ -75,6 +79,8 @@ const fromServer: LiveServerMessage[] = [
         code_selection: null,
         code_revision: null,
         view: null,
+        is_presenting: false,
+        following: null,
       },
     ],
     discussion_count: 12,
@@ -136,6 +142,8 @@ const fromServer: LiveServerMessage[] = [
         code_selection: { from: 3, to: 9 },
         code_revision: 4,
         view: { x: 0.5, y: 0.5, width: 1280.5, height: 720.5 },
+        is_presenting: true,
+        following: userId(1),
       },
     ],
     left: ["0193b8a0-0000-7000-8000-0000000000c3"],

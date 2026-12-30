@@ -396,6 +396,12 @@
                   selection,
                   viewport,
                   isCanvasUncovered: () => !isEditorCovered && !host.isBehindDocs,
+                  isPresenting: () => layout.isPresenting,
+                  tell: (message) => {
+                    if (!isEditorClosed) {
+                      toast(message);
+                    }
+                  },
                   withCanvas: (show) => withCanvasShown(layout, show),
                   codeSync: codePaneState.sync,
                   readCodeEdits: () => session.liveCore().request("live.read_code_edits", {}),
@@ -1448,6 +1454,7 @@
       run: () => layout.setLineLabels("name"),
     },
     ...commandAction("view.otherCursors"),
+    ...(presence?.followActions() ?? []),
     ...commandAction("view.zoomToSelection"),
     ...(isEditable()
       ? [
@@ -2395,6 +2402,7 @@
     const hasModifier = event.metaKey || event.ctrlKey;
     if (event.key === "Escape") {
       event.preventDefault();
+      presence?.stopFollowing();
       layout.stopPresenting();
       return;
     }
@@ -2567,9 +2575,15 @@
         {/snippet}
         {#snippet peopleHere()}
           {#if presence && presence.others.people.length > 0 && loadPresenceViews}
-            {@const { others, showPerson, whyNotShown } = presence}
+            {@const { others, following, follow, stopFollowing, whyNotShown } = presence}
             {#await loadPresenceViews() then { PeopleAvatars }}
-              <PeopleAvatars people={others.people} onShowPerson={showPerson} {whyNotShown} />
+              <PeopleAvatars
+                people={others.people}
+                {whyNotShown}
+                onFollow={follow}
+                onStopFollowing={stopFollowing}
+                followedUserId={following.followed?.userId}
+              />
             {/await}
           {/if}
         {/snippet}
@@ -2732,6 +2746,22 @@
                 {/if}
               {/await}
             {/snippet}
+            {#snippet followingFrame()}
+              {#if presence?.following.followed && loadPresenceViews}
+                {@const { following, stopFollowing } = presence}
+                {#await loadPresenceViews() then { FollowingFrame }}
+                  {#if following.followed}
+                    <FollowingFrame
+                      name={following.followed.name}
+                      colorNumber={following.followed.colorNumber}
+                      whereTheyAre={following.whereTheyAre}
+                      onStop={stopFollowing}
+                      isBelowToolbar={!layout.isPresenting}
+                    />
+                  {/if}
+                {/await}
+              {/if}
+            {/snippet}
             <DiagramCanvas
               {session}
               {index}
@@ -2741,6 +2771,7 @@
               {presence}
               layerOverObjects={hasDiscussionBadges ? discussionBadges : undefined}
               lineOverCanvas={choosingDiscussions ? choosingLine : undefined}
+              frameAroundCanvas={followingFrame}
             />
           {/snippet}
         </CodeSplit>

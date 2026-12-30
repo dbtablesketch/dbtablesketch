@@ -218,10 +218,14 @@ fn text_of(value: &Value) -> String {
     value.as_str().expect("a text").to_owned()
 }
 
+/// Whom everybody in these tests follows. The server passes it on without looking for the person.
+const FOLLOWED_ID: &str = "0193b8a0-0000-7000-8000-0000000000d9";
+
 fn position_message(x: f64) -> Value {
     json!({ "type": "presence", "cursor": { "x": x, "y": 0.5 }, "selection": ["authors"],
         "code_selection": { "from": 3, "to": 9 }, "code_revision": 1,
-        "view": { "x": 0.5, "y": 0.5, "width": 1280.5, "height": 720.5 } })
+        "view": { "x": 0.5, "y": 0.5, "width": 1280.5, "height": 720.5 },
+        "is_presenting": true, "following": FOLLOWED_ID })
 }
 
 fn is_at(people: &[Value], connection_id: &str, x: f64) -> bool {
@@ -496,7 +500,8 @@ async fn rt_02_6_no_table_and_no_log_line_has_a_position() {
     let telling_position = json!({ "type": "presence",
         "cursor": { "x": TELLING_X, "y": 1.5 }, "selection": [TELLING_ID],
         "code_selection": null, "code_revision": null,
-        "view": { "x": 0.5, "y": 0.5, "width": TELLING_WIDTH, "height": 1.5 } });
+        "view": { "x": 0.5, "y": 0.5, "width": TELLING_WIDTH, "height": 1.5 },
+        "is_presenting": false, "following": null });
     owner.client.send(telling_position.clone()).await;
     member
         .hear_until(|people| is_at(people, &owner.connection_id, TELLING_X))

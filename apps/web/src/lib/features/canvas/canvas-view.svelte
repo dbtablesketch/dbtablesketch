@@ -1020,6 +1020,10 @@
   const edgeScroller = new EdgeScroller({
     viewRectangle: () => container?.getBoundingClientRect() ?? null,
     scrollBy: (deltaX, deltaY) => {
+      // Editing goes on while following (RT-08.3), so a drag at the edge does not end it.
+      if (!viewport.isFollowing) {
+        viewport.noteOwnMove();
+      }
       const view = flow.getViewport();
       return flow.setViewport({ x: view.x - deltaX, y: view.y - deltaY, zoom: view.zoom });
     },
@@ -1346,6 +1350,7 @@
     const start = { x: event.clientX, y: event.clientY };
     const view = flow.getViewport();
     trackPointer(event, (moveEvent) => {
+      viewport.noteOwnMove();
       void flow.setViewport({
         x: view.x + moveEvent.clientX - start.x,
         y: view.y + moveEvent.clientY - start.y,
@@ -2556,6 +2561,7 @@
     }
     event.preventDefault();
     event.stopPropagation();
+    viewport.noteOwnMove();
     const view = flow.getViewport();
     const isPinchOrZoomKey = event.ctrlKey || event.metaKey;
     if (!isPinchOrZoomKey && !isMouseWheel(event)) {
@@ -2807,6 +2813,12 @@
     zoomOnScroll={false}
     zoomOnDoubleClick={false}
     panOnScroll={false}
+    onmove={(event) => {
+      // A drag or a pinch of the person's own; the editor's moves have no event of the browser.
+      if (event instanceof Event) {
+        viewport.noteOwnMove();
+      }
+    }}
     snapGrid={layout.isSnapToGridOn ? [snapStep, snapStep] : undefined}
     proOptions={{ hideAttribution: true }}
     ariaLabelConfig={{
