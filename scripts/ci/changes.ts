@@ -88,9 +88,10 @@ const websitePatterns = [
 // layout, the shared UI and theme), the editor that holds it (its shell, with the shared list
 // window) and the Issues panel beside it, the docs view (DC-01.6), the diagram's
 // PDF (EX-15.5), live editing in the app and on the server (RT-01.2, RT-01.9), who else is here
-// (RT-02.7), the thumbnail and the share image (PF-04.1), the dependencies, the build, the budgets
+// (RT-02.7), the thumbnail and the share image (PF-04.1), long answers of the assistant (AI-03.4), the dependencies, the build, the budgets
 // and the checks.
 const canvasPatterns = [
+  /^apps\/web\/src\/lib\/features\/assistant\//,
   /^apps\/web\/src\/lib\/features\/canvas\//,
   /^apps\/web\/src\/lib\/features\/canvas-ui\//,
   /^apps\/web\/src\/lib\/features\/shell\//,

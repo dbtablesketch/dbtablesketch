@@ -38,12 +38,12 @@ export async function recordLongTasks(page: Page): Promise<void> {
             `${round(script.duration)} ms ${script.invoker} ${script.sourceFunctionName} ` +
             `${script.sourceURL.split("/").at(-1)} (layout ${round(script.forcedStyleAndLayoutDuration)})`,
         );
-        // The steps of a test run in the page too, and the browser names no script for them.
+        // The browser names no script under 5 ms, and none of a test's own steps.
         const named = entry.scripts.reduce((sum, script) => sum + script.duration, 0);
         const unnamed = Math.max(0, entry.duration - layout - named);
         report.longFrames.push({
           duration: entry.duration,
-          description: `frame of ${round(entry.duration)} ms, from its style and layout on ${round(layout)}, in no script of the page ${round(unnamed)}: ${scripts.join("; ")}`,
+          description: `frame of ${round(entry.duration)} ms, from its style and layout on ${round(layout)}, in nothing named ${round(unnamed)}: ${scripts.join("; ")}`,
         });
       }
     }).observe({ type: "long-animation-frame" });

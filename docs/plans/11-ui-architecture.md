@@ -1007,6 +1007,11 @@ it differs from the system.
   people who move all the time on 500 tables, and somebody else in the code of
   2,000 tables, make no main-thread task over 50 ms either. They are
   connections made outside the browser, against the optimized server binary
+- Long answers of the assistant (AI-03.4, AI-09.1, `assistant-speed.spec.ts` in
+  the same job): 200 tables in ten parts, two Continues, a text of 128,000
+  tokens and a kept chat of 200 long messages make no main-thread task over
+  50 ms. A test that waits for something in a long chat asks with a script:
+  `toHaveAttribute` and `getByRole` go through the whole chat at each check
 - Canvas adapter rules, proven by SPIKE-01 (`spike/svelte-flow-scale`):
   - every node gets `width`, `height` and `handles` from our own
     geometry (header 34 px, row 26 px). Without them Svelte Flow mounts

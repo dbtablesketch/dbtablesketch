@@ -102,6 +102,10 @@
     "longestTaskMilliseconds": 50,
     "attempts": 2
   },
+  "assistant": {
+    "longestTaskMilliseconds": 50,
+    "attempts": 2
+  },
   "bundle": {
     "firstLoadGzipBytes": 190000,
     "codeEditorGzipBytes": 150000,
