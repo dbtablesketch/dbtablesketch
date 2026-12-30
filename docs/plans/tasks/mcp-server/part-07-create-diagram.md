@@ -18,6 +18,10 @@ An agent stores a diagram, and an answer that got lost makes no second one.
 - Equal arguments: objects with their keys sorted, so another order of the same fields is the same call. A field that is `null` counts as left out (D8 of `api-creating`).
 - A second call while the first still runs waits for it here, in place of 409 `still_creating`: a model would not try again. After AP-10.6's 30 seconds it is `busy`.
 - The import's warnings quote the input: between marks, the first 20 and how many more.
+- For part 9, or here when it is one line: with `mcp_anonymous` on, `refuse_other_revisions` reads the body of a stranger up to `max_diagram_bytes` before the tool refuses it, though no link needs more than some hundred kilobytes. A smaller bound for requests without a token keeps strangers from filling the server's memory.
+- The tests of parts 5 and 6, the step `mcp-codes-met` and the job `acceptance` have their first whole run on `ecb7b3c5` (since 13:27). Do not push before the Rust jobs there have ended, or they never run to their end.
+- A diagram that `create_diagram` makes belongs to the token's place, a team's too: test it with a token of a team, and that a person who has left the team since makes none there.
+- Begin with the check runs of `ecb7b3c5`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

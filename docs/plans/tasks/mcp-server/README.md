@@ -138,6 +138,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - The next free migration number is 0028. The plan of `proposals-server` is in `docs/plans/archive/proposals-server/`.
 - A test in a file of `databaseTestFiles` that opens no database stands in `TESTS_WITHOUT_A_DATABASE` (`crates/dbtablesketch-server/tests/common/test_database.rs`), else the `acceptance` job fails.
 - `assistant-panel` (#1400) runs beside this task, in the editor and in the core's undo history.
+- Checked by the adviser on the commit, by reading the link, the access without a token, the queue of the imports and the words of the setting; D20 to D24 are accepted; its tests have not run yet.
 - Left: parts 7 to 10.
 - Local checks: `cargo check` (the server and the five changed or new test files), `clippy`, `cargo fmt --check`, prettier and eslint on the changed files pass. The type check of `apps/web` ends with the five known errors, since there are no built WebAssembly modules in this worktree.
 - Decisions: D1 to D24; D20 to D24 are part 6's.
