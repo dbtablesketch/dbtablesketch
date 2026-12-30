@@ -27,7 +27,7 @@ export function appStructuredData(shownRelease: Pick<ShownRelease, "version"> | 
           shownRelease === null ? "Any, in the browser" : "Any, in the browser; Docker",
         isAccessibleForFree: true,
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-        license: "https://www.gnu.org/licenses/agpl-3.0.html",
+        license: "https://www.apache.org/licenses/LICENSE-2.0",
         sameAs: [repositoryUrl],
         ...(shownRelease === null
           ? {}
