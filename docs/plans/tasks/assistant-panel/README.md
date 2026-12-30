@@ -85,7 +85,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 7 The chat is kept, and forgotten (2026-12-30; CI on the commit still open)
 - [x] Part 8 Long answers and the day's limit (2026-12-30; CI on the commit still open)
 - [x] Part 9 Table names, and texts that attack (2026-12-30; CI on the commit still open)
-- [ ] Part 10 Keyboard, the whole way, and ready (built 2026-12-30; waits for its checks)
+- [x] Part 10 Keyboard, the whole way, and ready (2026-12-30; every check passed on `5b5291b4`)
 
 ## Decisions
 
@@ -143,20 +143,14 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 to 9, and part 10 is built; it is ticked once every check on its commit has passed. It has the panel by keyboard with axe on each state (`assistant-keyboard.spec.ts`), the whole way from the admin's settings to the undone step with a second person (`assistant-whole.spec.ts`), no assistant in shared views, docs, versions and embeds (`assistant-nowhere-in-public.spec.ts`), the changelog, the landing page's row and the architecture doc.
-- Left: the checks of part 10's commit, then `gh pr ready 1400`. The adviser merges, ticks the criteria below and folds.
+- Done: parts 1 to 10. Every check passed on `5b5291b4`, with develop at `c1893408` in it; after it came only this file. Part 10 has the panel by keyboard with axe on each state (`assistant-keyboard.spec.ts`), the whole way from the admin's settings to the undone step with a second person (`assistant-whole.spec.ts`), no assistant in shared views, docs, versions and embeds (`assistant-nowhere-in-public.spec.ts`), the changelog, the landing page's row and the architecture doc.
+- Left: nothing of the plan. The adviser merges, ticks the criteria below and folds.
 - Files: new in `apps/web/tests/server/`: `assistant-keyboard.spec.ts`, `assistant-whole.spec.ts`, `assistant-nowhere-in-public.spec.ts`; changed in `apps/web/src/lib/features/`: `assistant/` (the panel, `suggestion-line.svelte`, the chat's state, `editor-assistant.svelte.ts`, `suggestion-review.ts`), `change-review/reviewed-changes.ts`, `shell/diagram-editor.svelte`, `docs/docs-frame.svelte`.
 - Fixed in part 10: the focus after Apply and after a refused Undo all (D43); Stop of an Ask again that brought nothing was read out as failed; that the chat will not be kept is read out; the chat of a diagram that is gone (D46).
-- CI on part 9's commit `8013ae8c`: everything passed but three tests in `server e2e` 1/5 and 5/5. 200 tables in ten parts had no task over 50 ms.
-- CI on part 10's first commit `c7fbdfb0`: the new specs passed, and the two Continues of AI-03.5 had no long task (D44). The same shards failed with three tests:
-  - AI-01.8's attack test expected a table in view, and its notes make the review too high for that. The test goes to the first change now.
-  - AI-03.4's text of 128,000 tokens had two tasks of 114 and 134 ms, at the retry one of 67 ms, where it was 18 and 5 before: D47.
-  - AI-09.1's kept chat was not drawn after 60 s: at each check Playwright made a snapshot of the whole chat (D45).
-- CI on part 10's second commit `8604d016`: the kept chat is drawn whole and keeps its reading place, so D45 was the reason, and the attack test passed. The runner was slower (11 minutes for the shard in place of 8), and the text had up to 30 tasks over 50 ms, the longest 175 ms; the kept chat had up to 31, the longest 537 ms, of which 516 in one animation frame. The two Continues had one of 51 ms, at the retry none. RT-07.8 (`live-pictures.spec.ts`), which was flaky on `707499fa` too, ran out of its 30 s twice and is not of this task.
-- CI on part 10's third commit `39130858`: every check passed but `performance`, all five shards of `server e2e` among them. 200 tables and two Continues had no long task. The text had 95, 64, 53 and 55 ms, and the kept chat 55 ms, at the first attempt. The trace says of what: the test's own looks at the page (48 to 79 ms each), garbage collection (up to 122 ms, most of it from the attempt before), and about 20 ms of style in nearly every frame.
-- CI on part 10's fourth commit `0d7d32dd`, with D49, a measurement that waits without looking and a page loaded anew for each attempt: only `performance` failed, with one test. The text of 128,000 tokens had no long task. The kept chat had 52 and 55 ms at the first attempt, and 90 and 161 ms at the second, nearly all of it garbage collection. The trace named D50, and the height of the message that is written, which was set 32,000 times in one answer and is set for skipped messages only now.
-- CI on part 10's fifth commit `94e6f64a`: style takes 4 ms of a frame (D50). On a slower runner `performance` failed with two tests: the text with 57 and 97 ms, then 53, 76, 56 and 55; the kept chat with 52 ms, then 177. The first attempt of the kept chat was at 52 to 55 ms in every run, and garbage collection of 100 ms and more came only at the second. So D51, and the heap is cleared before each attempt.
-- RT-01.2 (`live-speed.spec.ts`) missed its 200 ms on `39130858` with one of 24 times (214 ms) and passed on `0d7d32dd`.
+- Watch this: the speed of a text of 128,000 tokens passes with little room. On `5b5291b4` it had tasks of 52 and 71 ms at the first attempt and 50 at the second, which is the limit; two Continues had 52 and then none; the kept chat and the 200 tables had none. What is left is the script that draws (16 to 23 ms of a frame) and garbage collection (about 20 ms at a time), so a slow runner can fail the `performance` job of a pull request that has nothing to do with it. The log of each run says what the longest tasks did.
+- What would give room, and was not done: a kept chat of which only the newest messages are drawn, with a button for the earlier ones (against D40, and it does not help the text), or a slower text in the measurement (128,000 tokens in 16 seconds is far faster than providers write). The limit is the owner's.
+- What the runs of part 10 found: the tests' own looks at a long chat (D45), the rule with `html:has` (D50), the message's height that was set with every piece, and the garbage of the attempt before.
+- Flaky, and not of this task: RT-07.8 (`live-pictures.spec.ts`) failed on `8604d016` and RT-01.2 (`live-speed.spec.ts`) on `39130858`; both passed in the runs after.
 - The criteria and what proves them, all in `apps/web/tests/server/` unless it says otherwise:
   - AI-01.1's page: `assistant-settings.spec.ts`, `assistant-whole.spec.ts`; AI-01.4: `assistant-off.spec.ts`, `assistant-nowhere-in-public.spec.ts`, `tests/e2e/assistant-static.spec.ts`; AI-01.5: `assistant-rights.spec.ts`; AI-01.6: `assistant-panel.spec.ts`; AI-01.7: `assistant-panel.spec.ts`, `assistant-keyboard.spec.ts`, `design-parity-assistant.spec.ts`; AI-01.8: `assistant-attacks.spec.ts`, `assistant-preview.spec.ts`
   - AI-03.1: `assistant-dialects.spec.ts`; AI-03.3, AI-03.6: `assistant-suggestion.spec.ts`; AI-03.4, AI-03.5: `assistant-long-answers.spec.ts`, their speed `tests/performance/assistant-speed.spec.ts`; AI-06.6: `assistant-table-names.spec.ts`
