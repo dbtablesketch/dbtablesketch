@@ -366,6 +366,9 @@ in [HISTORY.md](HISTORY.md).
   lane B's first after `proposals-panel`.
 - Presentation mode (#1443, the owner's findings of 2026-12-31): the pointer looks
   like the chosen tool, and the laser starts thick (CV-20.10, CV-20.11).
+  The owner also asked to move what is drawn: the Move tool (CV-20.12) is on
+  `feat/move-presentation-drawings`, on top of #1444, no test run yet: GitHub gives the
+  account no runners since 00:50 on 2026-12-31. The preview has it too.
 - Threads pinned on the canvas are planned (owner, 2026-12-29: keep the
   discussions and add threads on the canvas beside them): DS-11 to DS-13 with 17
   criteria and D36, task `canvas-threads` in 7 parts, not started. A canvas thread is
@@ -787,3 +790,4 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2026-12-30: Small fixes on `fix/index-expressions` (#1386): expressions of an
   index in the Tables list, the license in the website's structured data, and
   less work in each frame of a long answer (AI-03.4).
+- 2026-12-31: A Move tool for drawings while presenting (#1443, CV-20.12), not merged.

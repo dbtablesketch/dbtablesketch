@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Presentation mode's floating tool bar (feature 5): pan, pen, highlighter, laser, arrow, box
+  // Presentation mode's floating tool bar (feature 5): pan, move, pen, highlighter, laser, arrow, box
   // and eraser; the pen colors and stroke sizes; Undo and Clear all for the drawings; and Stop
   // presenting (Escape does the same). Drawings are never saved. Every button shows its name in a
   // tooltip on hover and keyboard focus, rendered in the bar so it stays in the canvas landmark.
@@ -9,6 +9,7 @@
   import HighlighterIcon from "@lucide/svelte/icons/highlighter";
   import MaximizeIcon from "@lucide/svelte/icons/maximize";
   import MinimizeIcon from "@lucide/svelte/icons/minimize";
+  import MoveIcon from "@lucide/svelte/icons/move";
   import PenLineIcon from "@lucide/svelte/icons/pen-line";
   import PointerIcon from "@lucide/svelte/icons/pointer";
   import SquareIcon from "@lucide/svelte/icons/square";
@@ -43,6 +44,7 @@
 
   const tools: { tool: PresentationTool; icon: typeof HandIcon }[] = [
     { tool: "pan", icon: HandIcon },
+    { tool: "move", icon: MoveIcon },
     { tool: "pen", icon: PenLineIcon },
     { tool: "highlighter", icon: HighlighterIcon },
     { tool: "laser", icon: PointerIcon },
