@@ -18,7 +18,12 @@ export type DiscussedObjectId = { kind: "table" | "group" | "note"; id: string }
 export type DiscussionStatus = "open" | "resolved";
 
 /** Somebody who wrote, started or resolved; null in their place when the account was deleted. */
-export type DiscussionParticipant = { id: string; name: string };
+export type DiscussionParticipant = {
+  id: string;
+  name: string;
+  /** Where the person's photo is (AC-07); null or left out without one. */
+  photoAddress?: string | null;
+};
 
 export type DiscussionMessage = {
   id: string;

@@ -16,6 +16,8 @@ export type PresentPerson = {
   access: LiveAccess;
   isGuest: boolean;
   colorNumber: number;
+  /** Where the person's photo is (AC-07); null or left out without one. */
+  photoAddress?: string | null;
 };
 
 /** The pointer of one tab, in diagram units. */

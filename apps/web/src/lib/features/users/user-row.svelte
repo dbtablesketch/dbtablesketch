@@ -12,6 +12,7 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
 
+  import PersonAvatar from "#lib/components/person-avatar.svelte";
   import { describeReleaseDate } from "#lib/features/settings/update-check-text.ts";
   import { usersMessages as labels } from "#lib/i18n/users-messages.ts";
   import type { ListedUser } from "#lib/server-api/users-client.ts";
@@ -26,6 +27,7 @@
 </script>
 
 <div class="flex items-start gap-3 px-3 py-2.5 text-sm">
+  <PersonAvatar name={nameOf(user)} photoAddress={user.photoAddress ?? null} size="medium" />
   <div class="grid min-w-0 flex-1 gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_11.5rem]">
     <div class="min-w-0">
       <p class="flex flex-wrap items-center gap-x-2 gap-y-1">

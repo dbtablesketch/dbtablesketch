@@ -31,6 +31,8 @@ export type TeamMember = {
   role: TeamRole;
   /** Set for somebody the sign-in provider put into the team, whose role it decides (TM-10.4). */
   isFromProvider?: true;
+  /** Where the person's photo is (AC-07); null or left out without one. */
+  photoAddress?: string | null;
 };
 
 /** A user group of a team (TM-05), with the ids of the people in it. */

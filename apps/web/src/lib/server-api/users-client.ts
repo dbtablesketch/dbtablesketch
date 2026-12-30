@@ -30,6 +30,8 @@ export type ListedUser = {
   createdAt: string;
   /** RFC 3339 text, null when it was never stored. */
   lastSignInAt: string | null;
+  /** Where the person's photo is (AC-07); null or left out without one. */
+  photoAddress?: string | null;
 };
 
 export type UserPage = {

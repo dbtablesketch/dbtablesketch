@@ -66,7 +66,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-31.
-- [ ] Part 1 In the design preview
+- [x] Part 1 In the design preview (2026-12-31, committed locally; its tests have not run)
 - [ ] Part 2 Kept on the server
 - [ ] Part 3 Wherever the name is
 - [ ] Part 4 In the app, and ready
@@ -76,12 +76,18 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D1 (2026-12-31, adviser): standing approvals apply (owner, 2026-12-03, 2026-12-05): parts commit and push to `feat/profile-photo`, CI on every part, a draft pull request and part issues; the adviser merges on green. Reason: delivery mode.
 - D2 (2026-12-31, adviser): one component draws a person's avatar everywhere, with the photo over the initials. Reason: AC-07.6 names seven places, and a photo that fails has to leave the initials in each.
 - D3 (2026-12-31, adviser): every answer and message that tells a person's name to somebody signed in gets `avatar_id` beside it, null without a photo. Reason: D40; a list of its own would be another request for each page.
+- D4 (2026-12-31, part 1): the places of AC-07.6 that had a name and no initials (messages, a team's members, Manage access, the Users page) get an avatar before the name, initials for who has no photo. The name moves right by the avatar's width and no row gets higher on a wide screen. Groups, invitations and the list of discussions get none. Reason: AC-07.6 names these places, and only the account menu and the people in a diagram had initials.
+- D5 (2026-12-31, part 1): the preview's people keep their names (Ada, Bea and others), since many tests read them; the new account page preview has Shibbir.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 4.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D3.
-- Files: none yet.
+- Done: part 1, committed locally on `feat/profile-photo`, not pushed. To look at: `/design-preview/profile-photo/` with `none`, `photo`, `refused` and `not-loaded`; `/d/online-shop?show=people` and `?show=sharing-team`; `/design-preview/teams/owner`; `/design-preview/users/few`; `/d/online-shop?show=discussions` in a server build.
+- Checks: `prettier --check` and `eslint` pass. The web typecheck has 5 errors, all "Cannot find module ./wasm-modules/...", because the WASM modules are not built in this worktree; no other error.
+- Tests that have not run, in CI or here: `small-photo.test.ts` (new, Vitest), `profile-photo-preview.spec.ts` (new, e2e), the new AC-07.6 test in `tests/server/discussions-preview.spec.ts`, and every existing suite on this change, parity too. Look first at the turned picture (`imageOrientation` together with `resizeWidth`) and the presence, users, team and Manage access tests.
+- Left: parts 2 to 4.
+- For part 2: the browser sends a JPEG of 256 by 256, at most 64 KiB (`photoSide`, `largestPhotoBytes` in `small-photo.ts`).
+- For part 3: the app's types `ListedUser`, `TeamMember`, `PersonAccess`, `DiscussionParticipant` and `PresentPerson` have an optional `photoAddress`, which nothing but the preview fills yet: make it from `avatar_id` in the clients and in `listPresentPeople`.
+- For part 4: `ProfilePhotoSection` (`name`, `photoAddress`, `onSave(photo)`, `onRemove()`, which reject with an error whose message is shown) goes above Profile in `account-page.svelte`; the preview puts it above the page itself, so take it out there. `AccountMenu` takes `photoAddress`. Proposals are not on this branch yet. The changelog line is still to be written.
+- Decisions: D1 to D5.
+- Files: `apps/web/src/lib/components/person-avatar.svelte`, `features/accounts/small-photo.ts`, `profile-photo-section.svelte`, `load-profile-photo-preview.ts`, `features/design-preview/preview-photos.ts`, `preview-profile-photo.svelte`, `i18n/profile-photo-messages.ts`, `tests/e2e/profile-photo-fixtures/`.
 - Open questions: none.

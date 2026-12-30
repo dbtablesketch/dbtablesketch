@@ -35,6 +35,8 @@ export type PersonAccess = {
   /** The level the person really has. */
   level: AccessLevel;
   source: LevelSource;
+  /** Where the person's photo is (AC-07); null or left out without one. */
+  photoAddress?: string | null;
 };
 
 export type GroupAccess = {

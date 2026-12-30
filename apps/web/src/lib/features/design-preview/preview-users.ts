@@ -12,6 +12,8 @@ import type { PendingInvitation } from "#lib/server-api/teams-client.ts";
 import type { DeletionOutlook, ListedUser, OwnerlessTeam } from "#lib/server-api/users-client.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
+import { previewPhotoOf } from "./preview-photos.ts";
+
 export type PreviewUsersView =
   | "few"
   | "many"
@@ -40,6 +42,7 @@ const daysAgo = (count: number) => new Date(Date.now() - count * day).toISOStrin
 
 const ada: ListedUser = {
   id: "ada",
+  photoAddress: previewPhotoOf("ada"),
   name: "Ada Admin",
   email: "ada@example.com",
   role: "admin",
@@ -49,6 +52,7 @@ const ada: ListedUser = {
 };
 const bea: ListedUser = {
   id: "bea",
+  photoAddress: previewPhotoOf("bea"),
   name: "Bea Member",
   email: "bea@example.com",
   role: "member",

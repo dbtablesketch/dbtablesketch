@@ -12,7 +12,7 @@
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
-  import { initials } from "#lib/features/presence/initials.ts";
+  import PersonAvatar from "#lib/components/person-avatar.svelte";
   import { messages } from "#lib/i18n/en.ts";
   import { AccountClient, type ProviderSignOut } from "#lib/server-api/account-client.ts";
   import { AuthClient, type AuthUser } from "#lib/server-api/auth-client.ts";
@@ -20,8 +20,14 @@
 
   import { signOutHere } from "./sign-out-here.ts";
 
-  /** The person when the page knows who it is; else the menu asks the server. */
-  let { user: knownUser = null }: { user?: AuthUser | null } = $props();
+  type Props = {
+    /** The person when the page knows who it is; else the menu asks the server. */
+    user?: AuthUser | null;
+    /** The person's photo (AC-07), null without one. */
+    photoAddress?: string | null;
+  };
+
+  let { user: knownUser = null, photoAddress = null }: Props = $props();
 
   const labels = messages.settingsPages;
   const authClient = new AuthClient(messages.accountPages);
@@ -63,7 +69,7 @@
     data-account-menu
   >
     {#if user}
-      <span aria-hidden="true">{initials(user.name)}</span>
+      <PersonAvatar name={user.name} {photoAddress} size="medium" />
     {:else}
       <UserRoundIcon aria-hidden="true" class="size-4" />
     {/if}

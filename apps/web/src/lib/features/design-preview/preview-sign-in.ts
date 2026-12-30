@@ -8,12 +8,14 @@ export const previewProviderAddress = {
 };
 
 /** A `fetch` that answers what the account page asks for, as the server would in this state. */
-export function previewAccountFetch(viewName: string): typeof fetch {
+export function previewAccountFetch(
+  viewName: string,
+  person = { name: "Bea Member", email: "bea@example.com" },
+): typeof fetch {
   const hasPassword = viewName !== "account-no-password" && viewName !== "account-signed-in-again";
   let user = {
     id: "preview-user",
-    name: "Bea Member",
-    email: "bea@example.com",
+    ...person,
     role: "member",
     email_confirmed: true,
     has_password: hasPassword,
