@@ -14,7 +14,7 @@ export const smallestSection = 2_000;
 const largestSection = 6_000;
 
 /** The most characters of a running answer that are new in one frame. */
-export const mostNewCharacters = 800;
+export const mostNewCharacters = 500;
 
 /** As much of the text as the next frame shows, when the last one had `drawnText` of it. */
 export function textToDrawNext(drawnText: string, text: string): string {
@@ -27,6 +27,12 @@ export function textToDrawNext(drawnText: string, text: string): string {
   return text.slice(0, isInCharacter ? end - 1 : end);
 }
 
+/**
+ * The same characters without the text they were cut from. The browser keeps a piece of a long text as a
+ * place in it, so each section, and all that was read from it, would keep a copy of the whole answer.
+ */
+const ownCopy = (piece: string): string => ` ${piece}`.slice(1);
+
 /** The first line of a block of code: at least three marks, and no backtick after backticks. */
 const codeBeginning = /^( {0,3})(`{3,}(?=[^`]*$)|~{3,})/;
 const itemBeginning = /^(?:[-+*]|\d{1,9}[.)])[ \t]/;
@@ -36,24 +42,57 @@ type OpenCode = { start: number; isMovedIn: boolean; ending: RegExp };
 export class AnswerSection {
   readonly text: string;
   readonly #isCode: boolean;
+  #earlierNodes: MessageNode[] | null;
   #nodes: MessageNode[] | null = null;
 
-  constructor(text: string, isCode: boolean) {
+  /** `earlier` is the same section when it was shorter: what it had already is not drawn again. */
+  constructor(text: string, isCode: boolean, earlier: AnswerSection | null = null) {
     this.text = text;
     this.#isCode = isCode;
+    // Only its nodes, since a section that held the one before it would keep all of them.
+    this.#earlierNodes = earlier === null ? null : earlier.#nodes;
   }
 
   /** Read once, when the section is first drawn. */
   get nodes(): MessageNode[] {
-    this.#nodes ??= this.#isCode ? [codeNode(this.text)] : readMessageWithoutLinks(this.text);
+    if (this.#nodes === null) {
+      const nodes = this.#isCode ? [codeNode(this.text)] : readMessageWithoutLinks(this.text);
+      this.#nodes = withEarlierNodes(nodes, this.#earlierNodes ?? []);
+      this.#earlierNodes = null;
+    }
     return this.#nodes;
   }
+}
+
+/** The nodes, each as the very object from before where it says the same, which the page then leaves alone. */
+function withEarlierNodes(nodes: MessageNode[], earlierNodes: MessageNode[]): MessageNode[] {
+  return nodes.map((node, index) => {
+    const earlierNode = earlierNodes[index];
+    return earlierNode !== undefined && isSameValue(node, earlierNode) ? earlierNode : node;
+  });
+}
+
+/** Whether two plain values, as the parser makes them, say the same. */
+function isSameValue(value: unknown, other: unknown): boolean {
+  if (value === other) {
+    return true;
+  }
+  if (typeof value !== "object" || typeof other !== "object" || value === null || other === null) {
+    return false;
+  }
+  const entries = Object.entries(value);
+  return (
+    entries.length === Object.keys(other).length &&
+    entries.every(([key, part]) => isSameValue(part, (other as Record<string, unknown>)[key]))
+  );
 }
 
 /** Reads one answer again and again while it grows. Sections that are done are the same objects. */
 export class AnswerSectionReader {
   #text = "";
   #doneSections: AnswerSection[] = [];
+  /** The last section as it was read before, while it is not done. */
+  #openSection: AnswerSection | null = null;
   /** Where the section begins that is not done, and the first line that was not looked at. */
   #sectionStart = 0;
   #lineStart = 0;
@@ -64,6 +103,7 @@ export class AnswerSectionReader {
   read(text: string): readonly AnswerSection[] {
     if (!text.startsWith(this.#text)) {
       this.#doneSections = [];
+      this.#openSection = null;
       this.#sectionStart = 0;
       this.#lineStart = 0;
       this.#isAfterEmptyLine = false;
@@ -75,10 +115,12 @@ export class AnswerSectionReader {
       this.#readLine(text.slice(this.#lineStart, lineEnd), lineEnd + 1);
       lineEnd = text.indexOf("\n", this.#lineStart);
     }
-    const rest = text.slice(this.#sectionStart);
-    return rest === ""
-      ? [...this.#doneSections]
-      : [...this.#doneSections, new AnswerSection(rest, this.#isOnlyCode(text.length))];
+    const rest = ownCopy(text.slice(this.#sectionStart));
+    if (rest === "") {
+      return [...this.#doneSections];
+    }
+    this.#openSection = new AnswerSection(rest, this.#isOnlyCode(text.length), this.#openSection);
+    return [...this.#doneSections, this.#openSection];
   }
 
   #readLine(line: string, nextLineStart: number): void {
@@ -135,7 +177,9 @@ export class AnswerSectionReader {
   }
 
   #endSection(end: number, isCode: boolean): void {
-    this.#doneSections.push(new AnswerSection(this.#text.slice(this.#sectionStart, end), isCode));
+    const text = ownCopy(this.#text.slice(this.#sectionStart, end));
+    this.#doneSections.push(new AnswerSection(text, isCode, this.#openSection));
+    this.#openSection = null;
     this.#sectionStart = end;
   }
 }

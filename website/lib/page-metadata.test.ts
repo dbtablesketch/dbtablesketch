@@ -66,6 +66,7 @@ test("WS-08.3 the sitemap has the reference pages the site has", () => {
 test("the structured data names the shown release, and cannot end its script element", () => {
   const app = appStructuredData({ version: "0.1.0-beta.3" })["@graph"][1]!;
   expect(app).toMatchObject({ "@type": "SoftwareApplication", softwareVersion: "0.1.0-beta.3" });
+  expect(app).toMatchObject({ license: "https://www.apache.org/licenses/LICENSE-2.0" });
   expect(appStructuredData(null)["@graph"][1]!).not.toHaveProperty("softwareVersion");
   expect(structuredDataText({ name: "</script>" })).not.toContain("</script>");
 });
