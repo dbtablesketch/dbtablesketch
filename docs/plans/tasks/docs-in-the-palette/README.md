@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/docs-in-the-palette` | 2026-12-30 |
 | Branch | `feat/docs-in-the-palette` from `origin/develop` at `8fce031f`; each part pulls it first | 2026-12-30 |
 | Commits | `<type>:[#1263] summary` | 2026-12-30 |
-| Pull request | PULL_REQUEST (draft; part 3 marks it ready) | 2026-12-30 |
+| Pull request | #1442 (draft; part 3 marks it ready) | 2026-12-30 |
 | CI | every part | 2026-12-30 |
 | Issues | #1263 (NV-12); part sub-issues #1439 to #1441 (label `part`) | 2026-12-30 |
 | Criteria | NV-12.1 to NV-12.4 (tests name them; the adviser ticks them at the fold) | 2026-12-30 |
