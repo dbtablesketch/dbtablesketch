@@ -2363,3 +2363,24 @@ in `acceptance/05-sharing-teams.md`. On a server alone, over the connection of D
 
 Open, (verify) when built: how often a stroke has to be sent so that it looks
 drawn and not in steps, within 10 messages a second.
+
+## D40. A photo for the avatar
+
+Decided 2026-12-31: the owner asked for it on a self-hosted server, with 5 MB at
+most, made small, and without keeping the original. The details are the
+adviser's. Criteria: AC-07 in `acceptance/02-diagrams-and-storage.md`.
+
+- The browser makes the picture small, and only that is sent. Reason: the original
+  never leaves the person's computer, its metadata goes with it, and the server
+  needs no code that opens pictures from strangers, as with the share image (D21)
+- 256 by 256 pixels: the largest avatar is 80 on screen, times three for sharp
+  screens. JPEG, since every browser writes it; what is see-through becomes white
+- The 5 MB are the browser's rule for the file. The server's own is 64 KiB, about
+  four times what such a picture needs
+- The picture is in the database, so a backup has it and no folder is needed
+- Its address has a random id and no account's id. Whoever is told a name is told
+  the id beside it, so no rule of its own says who may see a photo, and a new photo
+  has a new address, which a browser may keep for good
+- An admin can remove a photo, since other people have to look at it
+- Not taken from a sign-in provider: the server would have to fetch an address that
+  somebody else gives it (after 1.0.0, if anybody asks)

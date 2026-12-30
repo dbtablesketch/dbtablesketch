@@ -636,6 +636,8 @@ Five templates on the start page, not a gallery (D28, owner, 2026-12-27).
 - AC-05 Password reset by email
 - AC-06 Email notifications: confirmed address, a choice for each kind,
   unsubscribe link
+- AC-07 A photo for the avatar: made small in the browser, the original is not
+  kept (owner 2026-12-31, D40)
 
 Self-host note: instance setup (first admin), SMTP config, user management
 and an optional public sign-up toggle.
