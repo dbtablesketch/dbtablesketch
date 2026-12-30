@@ -66,6 +66,10 @@ const wasmModulePatterns = [
 // Files no JavaScript or TypeScript tool reads: hand-written docs and the license.
 const notJsPatterns = [/\.md$/, /^(LICENSE|NOTICE)$/];
 
+// Hand-written docs that the app's build does read: the user docs, which it makes into one file
+// (NV-12.1).
+const appDocsPatterns = [/^docs\/wiki\//];
+
 // Everything the GitHub Pages site is built from (website.yml): the website, the app and the
 // packages it uses, the user docs, the changelog, the build scripts with the
 // versions they read from the tags, the scripts that read a release's files with the two descriptions
@@ -77,7 +81,7 @@ const websitePatterns = [
   /^packages\//,
   /^docs\/wiki\//,
   /^CHANGELOG\.md$/,
-  /^scripts\/(build-pages-site|build-tagged-app|site-versions|version)\.ts$/,
+  /^scripts\/(build-pages-site|build-tagged-app|site-versions|user-docs-file|version)\.ts$/,
   /^scripts\/release\/(release-assets|reference-files)\.ts$/,
   /^scripts\/ci\/openapi-description\.ts$/,
   /^crates\/dbtablesketch-server\/(openapi\/v1|mcp\/tools)\.json$/,
@@ -138,7 +142,7 @@ const dockerPatterns = [
   /^tsconfig\.base\.json$/,
   /^Dockerfile$/,
   /^\.dockerignore$/,
-  /^scripts\/build-wasm\.ts$/,
+  /^scripts\/(build-wasm|user-docs-file)\.ts$/,
   /^scripts\/ci\/(install-wasm-bindgen|wasm-bindgen-version|docker-image-checks|docker-image-size|backup-page)\.ts$/,
   /^scripts\/release\/(release-upgrades|missing-fields|release-files)\.ts$/,
   /^performance-budgets\.json$/,
@@ -187,7 +191,12 @@ export function areasFor(files: string[]): Areas {
     rust: files.some(
       (file) => isRust(file) || rustInputPatterns.some((pattern) => pattern.test(file)),
     ),
-    js: files.some((file) => (!isRust(file) && !isNotJs(file)) || isWasmModuleInput(file)),
+    js: files.some(
+      (file) =>
+        (!isRust(file) && !isNotJs(file)) ||
+        isWasmModuleInput(file) ||
+        appDocsPatterns.some((pattern) => pattern.test(file)),
+    ),
     website: files.some(
       (file) => websitePatterns.some((pattern) => pattern.test(file)) || isWasmModuleInput(file),
     ),
