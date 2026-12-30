@@ -19,6 +19,9 @@ Every place that shows a person can show their photo.
 - A changed name reaches a live diagram already (`set_person` in `features/live/present_people.rs`): the photo goes the same way.
 - A program's proposal has a token's name and no photo.
 - `/v1`, MCP, the shared view, embeds and mails read some of the same rows: the test of AC-07.8 reads each of their answers for the id.
+- Work locally: nothing is pushed (README, Local only for now). One `cargo` command at a time, `cargo clean` at the end: another session works beside this one on a laptop of 8 GB.
+- Proposals: the panel (`feat/proposals-panel`) is written and not merged, so on this branch only the server half is there. Put `avatar_id` beside the sender and the decider in the server answers here, and note in Handoff which app files of that branch have to read it (`git show feat/proposals-panel:<path>` shows them), for part 4 or the merge.
+- No test of parts 1 and 2 has run.
 
 ## Code
 
