@@ -8,6 +8,7 @@ use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
 
+use dbtablesketch_server::features::mcp::revisions::LARGEST_MESSAGE_WITHOUT_A_TOKEN;
 use dbtablesketch_server::features::mcp::tool_list::{ToolDefinition, tool_definitions};
 use serde_json::{Value, json};
 
@@ -271,6 +272,12 @@ async fn mc_06_3_no_deep_argument_ends_the_process() {
                     let case = format!("{tool_name}, deep {name}, with a token: {has_token}");
                     let message = call_message(tool_name, &json!({ *name: text }));
                     let answer = send_message(header_lines, &message, &case);
+                    if !has_token && message.len() > LARGEST_MESSAGE_WITHOUT_A_TOKEN {
+                        assert_eq!(answer.status, 413, "{case}: {}", answer.body);
+                        let code = &answer.json()["error"]["code"];
+                        assert_eq!(code, "diagram_too_large", "{case}");
+                        continue;
+                    }
                     assert_eq!(answer.status, 200, "{case}: {}", answer.body);
                     assert_eq!(answer.json()["result"]["isError"], true, "{case}");
                 }
