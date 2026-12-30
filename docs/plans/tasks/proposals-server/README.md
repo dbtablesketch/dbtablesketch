@@ -123,6 +123,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Not run yet, CI runs them for the first time: `tests/proposals_on_newer_diagrams.rs`, the new tests in the core's `patch_review_lists.rs` and `patch_review_digest.rs`, and `proposal_applying.rs` with the shared step.
 - CI: open on this part's commit. On `86bf40df`, which the part began with, the Rust jobs, `rust tests (SQLite)`, `server tests (PostgreSQL 15)`, `performance`, every e2e shard and all five `server e2e` shards passed, so part 5's tests hold on both databases and nothing had to be fixed.
 - For every part: push nothing until `rust tests (SQLite)` and `server tests (PostgreSQL 15)` on the commit the part began with have ended, so that each part's tests run to their end once.
+- Checked by the adviser on the commits, the cases against PR-05.1 to PR-05.4 and PR-04.6, and D21; CI on its head commit was still open
 - Left: parts 7 and 8.
 - Decisions: D1 to D21, D21 new: the adviser may want to look at it when PR-05.3 is ticked.
 - Files: `tests/proposals_on_newer_diagrams.rs` (new), `tests/common/proposal_steps.rs`, `tests/proposal_applying.rs` (it uses the shared `document_of_review`), `scripts/ci/server-tests-on-both-databases.ts`, and the core's `tests/patch_review_lists.rs` and `tests/patch_review_digest.rs`.

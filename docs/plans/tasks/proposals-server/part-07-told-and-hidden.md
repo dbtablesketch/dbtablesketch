@@ -19,6 +19,11 @@ Who has the diagram open hears of a proposal, and nobody without a level ever do
 - Expiry sends no message: no job notices it. The panel works it out from `expires_at`.
 - The move dialog: `crates/dbtablesketch-server/src/features/diagrams/place.rs` answers the number of discussions, `apps/web/src/lib/i18n/move-diagram-messages.ts` has the sentence. The proposals go beside it, none are not mentioned.
 - Deleting an account goes through `account_deletion_sql.rs`; a suspended person's proposals stay as they are, with the name.
+- Part 5's commit `86bf40df` passed every Rust, SQLite, PostgreSQL, `performance` and `server e2e` job. Part 6's tests run for the first time on this part's starting commit: a failure there is this part's first commit.
+- D21 stands (adviser, 2026-12-30), with its reason put right in README in this part: the digest catches an edit made while a review is open. An object that the proposal deletes and that somebody edited between the sending and the first look gets no label; the review lists it whole as it is now, and that is all a person is told. Keep this in Handoff for `proposals-panel`, and the adviser puts it into the words of PR-05.3 at the fold.
+- `develop` has two more commits since the merge (the README's banner), which touch nothing here. `assistant-server` (#1366) may merge while this part runs: its migration is 0026 too. When it is on develop at the time of a push, merge develop in and move this branch's migration to 0027 in both folders, with `LAST_MIGRATION_BEFORE_PROPOSALS` in `tests/migrations.rs`.
+- The move dialog is the only thing this part changes in the app. No text says that proposals can be seen anywhere yet, so its sentence says only that they move along.
+- Begin with the check runs of `25820cda`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
