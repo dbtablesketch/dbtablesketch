@@ -72,7 +72,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-30.
 - [x] Part 1 Connect an agent (2026-12-30; its CI is read by part 2)
 - [x] Part 2 Texts that really connect (2026-12-30; its CI is read by part 3)
-- [ ] Part 3 The files in a release
+- [x] Part 3 The files in a release (2026-12-30; its CI is read by part 4)
 - [ ] Part 4 The two pages
 - [ ] Part 5 Linked when they are there, and ready
 
@@ -85,16 +85,18 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D5 (2026-12-30, part 1): VS Code gets `.mcp.json` with `${DBTABLESKETCH_TOKEN}`, not a password prompt. Reason: its documentation calls `.vscode/mcp.json` with `inputs` deprecated, to be removed in February 2027, and says that its agent refuses a server that needs a prompt. MC-05.3 and D31 are reworded.
 - D6 (2026-12-30, part 1): the third tab is Grok Build, as its documentation calls the program now, with a line that it was Cursor; the file is still `.cursor/mcp.json`. MC-05.3, D31 and the feature inventory are reworded.
 - D7 (2026-12-30, part 1): `GET` and `PATCH /api/account` also answer `public_url` (null when not set), and without one the page takes the address it was opened at. Reason: no answer of the server told the page `DBTABLESKETCH_PUBLIC_URL`.
+- D8 (2026-12-30, part 3): the release's script copies the two files inside its command `manifest`, and `release-manifest.json` does not name them. Reason: a rebuild of an older tag runs that tag's own scripts, which know no other command, and the manifest lists the server's archives, which `/download/` shows.
+- D9 (2026-12-30, part 3): the fixture releases with one or both files are made in the tests from `beta-with-manifest.json` and the server's files in the repository. Reason: a copy of 124 kB would grow old, and its hashes would have to be made again by hand.
 
 ## Handoff
 
-- Done: parts 1 and 2. Part 2 has tests only: `read-agent-setup-text.ts` reads each text as its program does (parse, put the variable's value in, find the address and the headers). `agent-setup-texts.test.ts` compares the parsed fields with the documentation's. `tests/server/agent-setup-texts.spec.ts` copies each tab's text from the page, connects the official SDK with what is found in it and lists the tools; the same text with a wrong header or field name gets 401. The four documentations were read again on 2026-12-30 and the texts did not have to change.
-- Local checks of part 2: prettier and eslint pass; `bun run typecheck` reports only the five WASM modules that are not built in this worktree. No Rust changed.
-- Not run yet: every test of parts 1 and 2. Part 2's push ended the run of part 1's commit (`0413701b`), in which nothing had failed but the test jobs had not started. Part 1's are `agent-setup-texts.test.ts`, `agent-program-choice.test.ts`, `api-tokens-state.svelte.test.ts`, `tests/server/connect-an-agent.spec.ts`, `tests/e2e/connect-an-agent-preview.spec.ts` and `mc_05_3_...` in `v1_closed.rs`; part 2's are the MC-05.4 tests in `agent-setup-texts.test.ts` and `tests/server/agent-setup-texts.spec.ts`.
-- Checked by the adviser on the commit and its tests, read line by line; no test of parts 1 and 2 had run yet
-- Left: parts 3 to 5.
-- For part 3: read the check runs of part 2's commit first, and fix what failed in parts 1 and 2 in a commit of its own.
+- Done: parts 1 to 3. Part 3: `release-assets.ts manifest` puts `openapi-v1.json` and `mcp-tools.json` beside the manifest, byte for byte from the tag's checkout, so `sums` lists them, in a beta without server files too; `verify` fails when one is missing or differs from the checkout. `fetch-shown-release.ts` reads both from the shown release, compares each with `SHA256SUMS`, checks its form and writes `website/lib/reference/reference-files.generated.json` (ignored by git); a problem fails the build with a sentence that names the file. A release without them gives nulls and no error: the live 0.1.0-beta.3 does.
+- Local checks of part 3: prettier, eslint, the type checks of the scripts and the website pass. A dry run of `manifest`, `sums` and `verify` for 0.5.0-beta.1 showed both files with the server's bytes. No Rust changed.
+- Not run yet: the tests of part 3, `reference-files.test.ts`, the WS-08 tests in `release-workflows.test.ts` and `workflow-gates.test.ts`, and `fetch-reference-files.test.ts` of the website.
+- CI of parts 1 and 2 (`d804b79c`): still running when this was written.
+- Left: parts 4 and 5.
+- For part 4: read the check runs of part 3's commit first. `loadReferenceTexts()` in `website/lib/reference/load-reference-files.ts` gives `{ version, openApiText, mcpToolsText }`, each text null when the release has no such file; parse it there. Pages import nothing from `scripts/release/reference-files.ts`, which reads files with Bun, except types. `releaseWithReferenceFiles({ "openapi-v1.json": text })` in `website/scripts/fixtures/release-with-reference-files.ts` makes a fixture release with any text, also one with HTML in a description (WS-08.6); write it to a file and name that in `SITE_RELEASES_FIXTURE` to build a site with neither, one or both. The static export makes a page also without data: `remove-download-page.ts` shows how one is taken away again.
 - For part 4: `agent-setup-texts.ts` imports nothing, but it is in the app, and the website depends only on `@dbtablesketch/core-protocol`: move it there, or import it by path (D2 allows both). When it moves, `read-agent-setup-text.ts`, its test and the server spec import it from the new place; the reader is for tests only and starts `bun` to read TOML, so the website never imports it.
-- Decisions: D5 to D7 (part 1); none new in part 2.
-- Files: in `apps/web/src/lib/features/api-tokens/`: `connect-an-agent.svelte`, `agent-setup-texts.ts`, `agent-program-choice.ts`, `read-agent-setup-text.ts`; `apps/web/tests/server/agent-setup-texts.spec.ts`; `apps/web/src/lib/i18n/connect-an-agent-messages.ts`; `accounts/dto.rs` and `accounts/handlers.rs` of the server.
+- Decisions: D8 and D9 (part 3).
+- Files: `scripts/release/reference-files.ts`, `scripts/release/release-assets.ts`, `.github/workflows/release.yml`, `scripts/ci/changes.ts` (a change of the two server files now runs the website's workflow), `website/scripts/fetch-shown-release.ts`, `website/lib/reference/load-reference-files.ts`, `website/scripts/fixtures/release-with-reference-files.ts`; of parts 1 and 2, in `apps/web/src/lib/features/api-tokens/`: `connect-an-agent.svelte`, `agent-setup-texts.ts`, `agent-program-choice.ts`, `read-agent-setup-text.ts`.
 - Open questions: none. The owner can look at the section in the design preview (MC-05).

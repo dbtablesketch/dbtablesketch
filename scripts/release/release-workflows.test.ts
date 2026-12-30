@@ -696,4 +696,23 @@ describe("the release build", () => {
     const deploy = websiteWorkflow.jobs.changes?.steps?.find((step) => step.id === "deploy");
     expect(deploy?.run).toContain('[ "$GIT_REF" = "refs/heads/develop" ]');
   });
+
+  test("WS-08.6 the site is rebuilt after a release has the descriptions of its own commit", () => {
+    // `manifest` puts both files beside the manifest, a beta without server files included.
+    const write = stepNamed(releaseWorkflow, "publish", "Write release-manifest.json");
+    expect(write.run).toContain('release-assets.ts manifest "$ASSETS_FOLDER"');
+    expect(write.if).toContain("needs.changes.outputs.is_dry_run != 'true'");
+    for (const jobName of ["publish", "verify"]) {
+      const checkout = stepsOf(releaseWorkflow, jobName).find((step) =>
+        step.uses?.startsWith("actions/checkout@"),
+      );
+      expect(checkout?.with?.ref, jobName).toBe("${{ needs.changes.outputs.revision }}");
+    }
+    const upload = stepNamed(releaseWorkflow, "publish", "Upload the assets");
+    expect(upload.run).toContain('"$ASSETS_FOLDER"/*');
+    expect(upload.env?.ASSETS_FOLDER).toBe(write.env?.ASSETS_FOLDER as string);
+    // Then the check of the uploaded files, then the site.
+    expect(releaseWorkflow.jobs.verify?.needs).toContain("publish");
+    expect(releaseWorkflow.jobs.site?.needs).toContain("verify");
+  });
 });

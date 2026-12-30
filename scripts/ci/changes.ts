@@ -67,8 +67,9 @@ const wasmModulePatterns = [
 const notJsPatterns = [/\.md$/, /^(LICENSE|NOTICE)$/];
 
 // Everything the GitHub Pages site is built from (website.yml): the website, the app and the
-// packages it uses, the user docs, the changelog, the build script, the acceptance check its
-// build runs against the website's test results, and the shared setup.
+// packages it uses, the user docs, the changelog, the build script, the scripts that read a
+// release's files with the two descriptions of the server among them (WS-08.1), the acceptance check
+// its build runs against the website's test results, and the shared setup.
 const websitePatterns = [
   /^website\//,
   /^apps\//,
@@ -76,6 +77,9 @@ const websitePatterns = [
   /^docs\/wiki\//,
   /^CHANGELOG\.md$/,
   /^scripts\/build-pages-site\.ts$/,
+  /^scripts\/release\/(release-assets|reference-files)\.ts$/,
+  /^scripts\/ci\/openapi-description\.ts$/,
+  /^crates\/dbtablesketch-server\/(openapi\/v1|mcp\/tools)\.json$/,
   /^scripts\/acceptance\.ts$/,
   /^package\.json$/,
   /^bun\.lock$/,
@@ -153,11 +157,11 @@ const dockerReleasePatterns = [
 ];
 
 // What release.yml builds the server binaries with (DR-05.9): the workflow itself, the assets
-// script, the smoke test and the manifest's schema. A pull request that changes one builds and
+// scripts, the smoke test and the manifest's schema. A pull request that changes one builds and
 // smoke-tests the five targets as a dry run; nothing else does, since the five builds are slow.
 const binaryReleasePatterns = [
   /^\.github\/workflows\/release\.yml$/,
-  /^scripts\/release\/(release-assets|smoke-test-binary)\.ts$/,
+  /^scripts\/release\/(release-assets|reference-files|smoke-test-binary)\.ts$/,
   /^scripts\/release\/schemas\//,
 ];
 
