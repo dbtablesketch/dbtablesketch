@@ -16,7 +16,8 @@ Options
 
 Recommendation: AGPL-3.0, unless wide commercial adoption matters more.
 
-Status: decided 2026-11-29: AGPL-3.0.
+Status: decided 2026-11-29: AGPL-3.0. Replaced by D38 (Apache-2.0,
+2026-12-30).
 
 Consequences
 - Code from other AGPL-3.0 projects may be reused, keeping their copyright
@@ -2289,3 +2290,29 @@ session).
 
 For the owner to look at, nothing waits: whether own keys should be off on a new
 instance.
+
+## D38. Apache License 2.0
+
+Decided 2026-12-30 by the owner, in place of D1: everybody may use DBTableSketch
+in their own way; who changes the code says that it is changed; who uses it gives
+credit to the original repository.
+
+- The Apache License 2.0 says this in its section 4: changed files carry a notice
+  that they were changed (b), and what is made from it carries the text of our
+  `NOTICE` (d), which names the project and its address. MIT asks for no word about
+  changes, and the AGPL asks for the source of a changed copy that others use
+- What it does not do: it asks for the credit where somebody shares the software,
+  in a file, the documentation or on a screen, as they choose. It cannot demand a
+  visible line in the app, nor anything of somebody who only runs a copy. A license
+  that did would be one of our own, and might not be an open source one
+- The name and the logo are not part of it (section 6): a fork needs its own
+- A closed or paid product may be made from it. That is the price of "in their own
+  way", and it cannot be taken back for a version once published
+- The releases up to `0.1.0-beta.3` stay under the AGPL-3.0
+- It is possible since the owner wrote all of the code. No code of an AGPL project
+  was found in it on 2026-12-30 (searched for notices in the sources). The test
+  samples of other projects keep their own licenses, beside them, and are in no build
+- From now on no code and no dependency under the GPL or the AGPL:
+  `scripts/ci/licenses.ts` refuses them for packages and crates
+- `NOTICE` goes with the release files and into the image. The links to the source
+  stay (SV-09), as a service

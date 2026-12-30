@@ -133,7 +133,7 @@ export function imageConfigChecks(config: ImageConfig, expected: ExpectedBuild):
     ["org.opencontainers.image.source", repositoryUrl],
     ["org.opencontainers.image.version", expected.version],
     ["org.opencontainers.image.revision", expected.revision],
-    ["org.opencontainers.image.licenses", "AGPL-3.0-only"],
+    ["org.opencontainers.image.licenses", "Apache-2.0"],
   ] as const) {
     results.push(
       check(

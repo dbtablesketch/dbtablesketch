@@ -736,7 +736,7 @@ Server mode
 - SV-06 Server storage with autosave
 - SV-07 SQLite by default, PostgreSQL optional for the app database
 - SV-08 Update check (off, manual, daily)
-- SV-09 Source code link in the app footer (AGPL)
+- SV-09 Source code link in the app footer
 - SV-10 User management by the instance admin: list, invite, suspend and
   delete accounts, more than one admin
 - SV-11 Email over SMTP: settings, test email, sending

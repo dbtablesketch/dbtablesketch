@@ -70,9 +70,12 @@ LABEL org.opencontainers.image.title="DBTableSketch" \
       org.opencontainers.image.source="https://github.com/shibbirweb/dbtablesketch" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}" \
-      org.opencontainers.image.licenses="AGPL-3.0-only"
+      org.opencontainers.image.licenses="Apache-2.0"
 
 COPY --from=build /usr/local/bin/dbtablesketch /usr/local/bin/dbtablesketch
+
+# The license, and the notice that credits the project (D38).
+COPY LICENSE NOTICE /usr/share/doc/dbtablesketch/
 
 # SV-02.3: a fresh named volume starts with the folder's owner, the non-root user below.
 COPY --from=build --chown=65532:65532 /data /data

@@ -29,7 +29,7 @@ const goodConfig: ImageConfig = {
     "org.opencontainers.image.source": "https://github.com/shibbirweb/dbtablesketch",
     "org.opencontainers.image.version": "0.3.0",
     "org.opencontainers.image.revision": "065cfdde0123456789abcdef0123456789abcdef",
-    "org.opencontainers.image.licenses": "AGPL-3.0-only",
+    "org.opencontainers.image.licenses": "Apache-2.0",
   },
   Healthcheck: { Test: ["CMD", "/usr/local/bin/dbtablesketch", "healthcheck"] },
 };
@@ -132,10 +132,10 @@ describe("image configuration checks", () => {
         Labels: {
           ...goodConfig.Labels,
           "org.opencontainers.image.revision": "unknown",
-          "org.opencontainers.image.licenses": "AGPL-3.0",
+          "org.opencontainers.image.licenses": "MIT",
         },
       }),
-    ).toEqual(['SV-02.8 found "unknown"', 'SV-02.8 found "AGPL-3.0"']);
+    ).toEqual(['SV-02.8 found "unknown"', 'SV-02.8 found "MIT"']);
     expect(
       problemsOf({ ...goodConfig, Labels: null }).filter((problem) =>
         problem.startsWith("SV-02.8"),

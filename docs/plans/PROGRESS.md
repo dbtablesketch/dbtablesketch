@@ -229,7 +229,7 @@ D3's other rows and D6 (Phase 1b, before the server) and D8 (Phase 4) can wait.
 ## Decisions so far
 
 See [04-decisions.md](04-decisions.md). Decided: Rust backend (D2), all
-features free (D2a), AGPL-3.0 (D1), shared Rust core as WASM (D4), Svelte 5 +
+features free (D2a), Apache-2.0 (D38), shared Rust core as WASM (D4), Svelte 5 +
 Svelte Flow (D5), name DBTableSketch (D9), static and server modes (D10),
 storage model (D7), memory panel (D12, details 2026-12-10), rendering (D11, 2026-12-10), shadcn-svelte (D13), UI first
 (D14), cloud storage in static mode (D19), saving in static mode (D20), code mode in Phase 2 (D15), website following SendMock in Svelte
@@ -694,6 +694,8 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   item of its menu (AI-01.7).
 - 2026-12-30: Planned a person's own AI key (AI-13, D37), as the owner asked: 8
   criteria, 1173 / 1423.
+- 2026-12-30: The license changes from AGPL-3.0 to Apache-2.0, as the owner decided
+  (#1388, D38).
 - 2026-12-30: The app opens at its start page and no longer at the diagram that was
   open last, as the owner asked (#1355, #1356): PG-08.9 dropped, PG-08.10 in its place.
 - 2026-12-30: Small fixes (#1369): warnings name a relationship without a name by
