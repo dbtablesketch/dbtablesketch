@@ -2,7 +2,7 @@
 // (vite.config.ts) and for a state it does not have.
 import { error } from "@sveltejs/kit";
 
-import { loadPreviewAssistantSettings } from "#lib/features/assistant-settings/load-preview-assistant-settings.ts";
+import { loadPreviewAssistantSettings } from "#lib/features/assistant-settings/load-assistant-settings.ts";
 
 import type { PageLoad } from "./$types";
 

@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::features::accounts::repository::User;
+use crate::features::assistant::dto::ShownProviderBody;
 use crate::features::single_sign_on::sign_out::ProviderSignOut;
 
 /// `POST /api/setup`'s body. A missing field counts as empty, so it gets its field error. Not
@@ -90,7 +91,7 @@ impl From<User> for UserResponse {
 }
 
 /// The answer of every endpoint that names a user: setup's 201 (the admin just created),
-/// sign-up's 201 (the member just created), sign-in's 200 and the session endpoint's 200 (the signed-in user).
+/// sign-up's 201 (the member just created) and sign-in's 200 (the signed-in user).
 #[derive(Debug, Serialize)]
 pub struct UserBody {
     /// The user.
@@ -101,4 +102,15 @@ impl From<User> for UserBody {
     fn from(user: User) -> Self {
         Self { user: user.into() }
     }
+}
+
+/// `GET /api/auth/session`'s 200 answer.
+#[derive(Debug, Serialize)]
+pub struct SessionBody {
+    /// The signed-in user.
+    pub user: UserResponse,
+    /// Where this person's questions to the assistant go now (AI-01.4, AI-01.6). Left out while it is
+    /// off, so that nothing says that there is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub assistant: Option<ShownProviderBody>,
 }

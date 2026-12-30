@@ -8,6 +8,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Added
 
+- On a server, the instance settings have a section Assistant, where the admin connects an AI provider: an OpenAI-compatible one, a local model among them, or Anthropic, with its address, the model and a key that is stored encrypted and never shown again. Send a test request says whether the model will do, before anybody else sees it, and at which step it fails. The admin can limit the messages a person has in a day, and sees the last failed question and what everybody together used in 30 days. It is off at first.
 - The editor's top bar has a button AI, with everything the app has for AI in one menu: Take to your AI, which copies the diagram with your question for any AI chat, and AI prompts, which let a chat design a new diagram.
 - An AI agent in your browser can put a schema it wrote on the screen, in browsers that let a page offer tools (WebMCP). It opens as a new diagram from Your diagrams and the Tools pages, or fills the diagram that is open while that is empty, as one step that one undo takes back. A new diagram is saved only when you save it, and what could not be kept is told to the agent and to you.
 - An AI agent in your browser can suggest changes to the diagram you have open. You see what would be added, changed and removed, and nothing changes until you click Apply; one undo takes all of it back. Only somebody who may edit the diagram gets suggestions, and one that is waiting for you is never replaced by another.

@@ -11,13 +11,16 @@ use super::client_address::ClientAddress;
 use super::cookie::{SessionCookies, cleared_cookie_answer, session_token_from_headers};
 use super::current_user::CurrentUser;
 use super::dto::{
-    SetupRequest, SetupStatusBody, SignInRequest, SignUpRequest, SignedOutBody, UserBody,
+    SessionBody, SetupRequest, SetupStatusBody, SignInRequest, SignUpRequest, SignedOutBody,
+    UserBody,
 };
 use super::repository::SignedInWith;
 use super::session_service::{SessionService, SignInInput, StartedSession};
 use super::setup_service::{SetupInput, SetupService};
 use super::sign_up_service::{SignUpInput, SignUpService};
 use crate::error::AppError;
+use crate::features::assistant::answering::AnsweringService;
+use crate::features::assistant::dto::ShownProviderBody;
 use crate::features::single_sign_on::sign_out::ProviderSignOutService;
 
 /// `GET /api/setup` (SV-03.6): whether setup asks for the token, while no user exists; 409
@@ -112,9 +115,17 @@ pub async fn sign_in(
     ))
 }
 
-/// `GET /api/auth/session` (SV-04.2): 200 with the signed-in user, 401 `unauthenticated`.
-pub async fn current_session(current_user: CurrentUser) -> Json<UserBody> {
-    Json(current_user.user.into())
+/// `GET /api/auth/session` (SV-04.2): 200 with the signed-in user, and while the assistant is on with
+/// the host and the model it asks (AI-01.4); 401 `unauthenticated`.
+pub async fn current_session(
+    State(answering_service): State<AnsweringService>,
+    current_user: CurrentUser,
+) -> Result<Json<SessionBody>, AppError> {
+    let provider_now = answering_service.provider_now().await?;
+    Ok(Json(SessionBody {
+        user: current_user.user.into(),
+        assistant: provider_now.map(|now| ShownProviderBody::of(&now.provider)),
+    }))
 }
 
 /// `POST /api/auth/sign-out` (SV-04.9): ends this browser's session when there is one and clears

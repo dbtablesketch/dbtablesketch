@@ -700,14 +700,17 @@ const outcome = await changeReview.show({
 ### The assistant (server mode)
 
 The server's half and the section of the settings page are built (2026-12-30,
-AI-01, AI-11). No page of the app shows them yet; the task `assistant-panel`
-does:
+AI-01, AI-11). The panel comes with the task `assistant-panel`:
 
-- The section is `features/assistant-settings/assistant-section.svelte`, which
-  only the design preview draws, with sample answers. On
-  `/settings/instance` it gets `AssistantSettingsClient`
-  (`server-api/assistant-settings-client.ts`). Its text then no longer marks
-  the preview, so `previewOnlyText` leaves `scripts/design-preview-flag.ts`
+- The section is `features/assistant-settings/assistant-section.svelte`. On
+  `/settings/instance` `loadAssistantSection` (`load-assistant-settings.ts`)
+  loads it, undefined in the static build, and the design preview draws it with
+  sample answers. `scripts/design-preview-flag.ts` looks for its text
+  (`serverPageText`) in the static builds without the preview
+- Whether there is an assistant, its host and its model are in
+  `GET /api/auth/session`, as `assistant`, for everybody signed in and only
+  while it works. `ShownProviderClient` (`server-api/shown-provider-client.ts`)
+  reads them with the account's id, which the consent needs too (AI-01.6)
 - The panel is `features/assistant/assistant-panel.svelte`. It takes an
   `AssistantChat` (`assistant-chat.ts`), whoever keeps it. The design preview
   draws it on made-up chats (`fake-chats.ts`): `?show=assistant` and the names

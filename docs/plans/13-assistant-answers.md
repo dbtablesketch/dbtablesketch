@@ -7,6 +7,14 @@ answer while it is written. Server mode only (D32). The server's side is in
 `crates/dbtablesketch-server/src/features/assistant/` (`answering.rs`,
 `answer_events.rs`); the panel that asks is the task `assistant-panel`.
 
+## Whether there is one
+
+`GET /api/auth/session` has `"assistant": {"host", "model"}` beside `user`
+while the assistant is on and can work, and no such field otherwise. It is for
+the person who is signed in, whoever they are: anybody with an account can
+have a diagram of their own. `host` is what the question sends back as
+`provider_host`. No other setting is there, and nothing for who is signed out.
+
 ## The question
 
 `POST /api/diagrams/{diagram_id}/assistant/answers` with a session, as JSON:

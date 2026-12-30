@@ -153,6 +153,70 @@ async fn ai_01_1_the_admin_turns_the_assistant_on_and_off_again() {
     assert!(server.asks_with_key(&provider_key()).await);
 }
 
+/// The path that tells a page who is signed in, and where their questions go.
+const SESSION_PATH: &str = "/api/auth/session";
+
+// AC: AI-01.1, AI-01.4
+#[tokio::test]
+async fn ai_01_4_a_person_learns_the_host_and_the_model_and_only_while_the_assistant_is_on() {
+    let server = AssistantServer::start("shown-provider").await;
+    let owner_token = server.people.owner_token.as_str();
+    let member_token = server.people.member_token.as_str();
+    let what_is_told = async |session_token: &str| {
+        let answer = server
+            .send(Method::GET, SESSION_PATH, None, Some(session_token))
+            .await;
+        assert_eq!(answer.status, StatusCode::OK);
+        let body = answer.json();
+        assert!(body["user"]["id"].is_string());
+        body.get("assistant").cloned()
+    };
+    for session_token in [owner_token, member_token] {
+        assert_eq!(what_is_told(session_token).await, None, "a new instance");
+    }
+
+    server.save_accepted(working_assistant_settings()).await;
+    let address = "https://models.example.com:8443/of/a/team/v1";
+    let settings = json!({
+        "address": address,
+        "key": provider_key(),
+        "messages_per_day": 200,
+        "reasoning_effort": "low",
+    });
+    server.save_accepted(settings).await;
+    let shown = json!({ "host": "models.example.com:8443", "model": "example-model" });
+    for session_token in [owner_token, member_token] {
+        assert_eq!(what_is_told(session_token).await, Some(shown.clone()));
+    }
+
+    let signed_out = server.send(Method::GET, SESSION_PATH, None, None).await;
+    assert_eq!(signed_out.status, StatusCode::UNAUTHORIZED);
+    let public = server
+        .send(Method::GET, "/api/instance/public", None, None)
+        .await;
+    for answer in [signed_out, public] {
+        let text = String::from_utf8_lossy(&answer.body).into_owned();
+        assert!(!text.contains("example-model") && !text.contains("assistant"));
+    }
+
+    server.save_accepted(json!({ "enabled": false })).await;
+    assert_eq!(what_is_told(member_token).await, None, "turned off");
+}
+
+// AC: AI-01.3, AI-01.4
+#[tokio::test]
+async fn ai_01_4_an_assistant_that_cannot_work_is_told_to_nobody() {
+    let mut server = AssistantServer::start("shown-key-again").await;
+    server.save_accepted(working_assistant_settings()).await;
+    server.instance_key = InstanceKey::generate().expect("the system gives random bytes");
+    let owner_token = Some(server.people.owner_token.as_str());
+    let answer = server
+        .send(Method::GET, SESSION_PATH, None, owner_token)
+        .await;
+    assert_eq!(answer.status, StatusCode::OK);
+    assert!(answer.json().get("assistant").is_none());
+}
+
 // AC: AI-01.1
 #[tokio::test]
 async fn ai_01_1_a_wrong_value_answers_422_with_every_refused_field() {

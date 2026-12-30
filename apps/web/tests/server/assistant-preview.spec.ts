@@ -106,9 +106,11 @@ test("AI-01.6 no message can be sent before Continue, and the focus is in the fi
   await openAssistantPreview(page, "assistant-consent");
   await expect(assistantPanel(page)).toContainText("example-model");
   await expect(assistantPanel(page)).toContainText("the messages of this chat");
+  await expect(assistantPanel(page)).toContainText("the diagram's name, description and database");
   await expect(assistantPanel(page)).toContainText(
-    "the diagram's name, tables, comments and notes",
+    "its tables, relationships, enums, groups and notes, with their comments",
   );
+  await expect(assistantPanel(page)).toContainText("which tables you have selected");
   await expect(assistantField(page)).toHaveCount(0);
   await expect(assistantButton(page, "Send")).toHaveCount(0);
   await assistantButton(page, "Continue").press("Enter");

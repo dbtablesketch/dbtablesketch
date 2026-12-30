@@ -1,12 +1,12 @@
 // The words of the Assistant section in the instance settings (AI-01, AI-11), apart from `en.ts` since
-// only that section says them.
+// only that section and the audit log say them.
 import type { ProviderKind } from "#lib/server-api/assistant-settings-client.ts";
 
 export const assistantSettingsMessages = {
   heading: "Assistant",
-  /** Also what scripts/design-preview-flag.ts looks for in a build, so it stands nowhere else. */
+  /** Its beginning is what scripts/design-preview-flag.ts looks for in a build, so it stands nowhere else. */
   description:
-    "The AI provider that answers questions about a diagram and suggests changes. What a person asks and the schema of the diagram go to this provider, with your key and at your cost.",
+    "The AI provider that answers questions about a diagram and suggests changes, with your key and at your cost. Each message sends it the messages of the chat and the diagram: its name, description and database, its tables, relationships, enums, groups and notes with their comments, and which tables are selected. Continuing an answer that was cut off also sends the changes suggested so far.",
   loadFailed: "Could not load the assistant's settings.",
   enabledLabel: "Turn the assistant on",
   enabledHint: "Send a test request first: it works while the assistant is still off.",

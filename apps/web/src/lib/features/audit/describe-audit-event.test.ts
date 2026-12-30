@@ -163,6 +163,11 @@ test.each<[string, Partial<AuditEvent>, string]>([
     "Mara changed the setting Single sign-on, Sign in with a password",
   ],
   [
+    "setting_changed",
+    { subject: { type: "setting", id: "assistant.key", name: null, isDeleted: false } },
+    "Mara changed the setting Assistant, Key",
+  ],
+  [
     "signed_in",
     { person: ben, details: { way: "provider" } },
     "Ben signed in at the sign-in provider",

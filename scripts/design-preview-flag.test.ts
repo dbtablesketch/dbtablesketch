@@ -9,7 +9,7 @@ import {
   designPreviewMarkers,
   designPreviewTraces,
   flagBuilds,
-  previewOnlyText,
+  serverPageText,
 } from "./design-preview-flag";
 
 const repositoryFolder = join(import.meta.dir, "..");
@@ -82,20 +82,22 @@ describe("design preview flag", () => {
     }
   });
 
-  test("AI-01.1 the text of the assistant's settings is in their source, so the check can find it", () => {
+  test("AI-01.4 the text of the assistant's settings is in their source, so the check can find it", () => {
     const source = readFileSync(
-      join(repositoryFolder, "apps", "web", previewOnlyText.source),
+      join(repositoryFolder, "apps", "web", serverPageText.source),
       "utf8",
     );
-    expect(source).toContain(previewOnlyText.text);
+    expect(source).toContain(serverPageText.text);
     const build = writeBuild(
       "with-assistant-settings",
-      { "_app/immutable/chunks/d.js": `const description="${previewOnlyText.text} and more";` },
+      { "_app/immutable/chunks/d.js": `const description="${serverPageText.text} and more";` },
       [],
     );
     expect(designPreviewTraces(build.buildFolder, build.clientManifestPath)).toEqual([
-      `_app/immutable/chunks/d.js: has "${previewOnlyText.text}"`,
+      `_app/immutable/chunks/d.js: has "${serverPageText.text}"`,
     ]);
+    // A server has the page itself.
+    expect(designPreviewTraces(build.buildFolder, build.clientManifestPath, true)).toEqual([]);
   });
 
   for (const build of flagBuilds) {
@@ -107,7 +109,7 @@ describe("design preview flag", () => {
           expect(traces.length).toBeGreaterThan(0);
           // The check knows the list of samples as this build writes it.
           expect(traces.some((trace) => trace.endsWith("has the list of samples"))).toBe(true);
-          expect(traces.some((trace) => trace.includes(previewOnlyText.text))).toBe(true);
+          expect(traces.some((trace) => trace.includes(serverPageText.text))).toBe(true);
         } else {
           expect(traces).toEqual([]);
         }

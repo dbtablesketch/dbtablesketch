@@ -33,8 +33,11 @@ export const assistantMessages = {
     provider: (model: string) => `The admin of this instance chose it, with the model ${model}.`,
     sentHeading: "Each message sends:",
     sent: [
-      "the messages of this chat",
-      "the diagram's name, tables, comments and notes",
+      "the messages of this chat, yours and the assistant's",
+      "the diagram's name, description and database",
+      "its tables, relationships, enums, groups and notes, with their comments",
+      "which tables you have selected",
+      "the changes suggested so far, when you continue an answer",
     ] as readonly string[],
     agree: "Continue",
   },

@@ -1,5 +1,5 @@
-// The Assistant section in the design preview (AI-01.1, AI-11.1 to AI-11.3, AI-11.8), the only place
-// that shows it until there is an assistant to ask.
+// The Assistant section in the design preview (AI-01.1, AI-11.1 to AI-11.3, AI-11.8), each state of it.
+// On a server it is in tests/server/assistant-settings.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
