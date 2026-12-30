@@ -15,6 +15,7 @@ import type {
   LiveJoinedMessage,
   LiveNotApplied,
   LivePeopleMessage,
+  LiveProposalMessage,
   LivePosition,
   LiveRefusedMessage,
   LiveReplacedChange,
@@ -110,6 +111,12 @@ export type LiveSessionOptions = {
       | LiveDiscussionReadMessage
       | null,
   ) => void;
+  /**
+   * Called when the server says what happened to a proposal, with `joined`, since what was told before
+   * is not told again, and with null when the connection is gone (PR-02.2). It does not wait for the
+   * core either.
+   */
+  onProposals?: (message: LiveJoinedMessage | LiveProposalMessage | null) => void;
   /**
    * What became of the changes of an earlier page (`keep`): the server has not got them all and the
    * person has to say what is to happen, it answered each of them, or they are too old to be sent.
@@ -353,6 +360,7 @@ export class LiveSession {
       this.#hasJoined = false;
       this.#options.onPeople?.(null);
       this.#options.onDiscussions?.(null);
+      this.#options.onProposals?.(null);
     }
     this.#connection.close();
     this.#reconnecting.cancel();
@@ -412,6 +420,7 @@ export class LiveSession {
           this.#refusedTries = 0;
           this.#options.onPeople?.(message);
           this.#options.onDiscussions?.(message);
+          this.#options.onProposals?.(message);
         }
         if (message.type === "presence") {
           if (hasJoined) {
@@ -426,6 +435,12 @@ export class LiveSession {
         ) {
           if (hasJoined) {
             this.#options.onDiscussions?.(message);
+          }
+          return;
+        }
+        if (message.type === "proposal") {
+          if (hasJoined) {
+            this.#options.onProposals?.(message);
           }
           return;
         }

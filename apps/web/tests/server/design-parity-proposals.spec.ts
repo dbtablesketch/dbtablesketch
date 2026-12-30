@@ -24,7 +24,14 @@ async function takePictures(page: Page, name: string, isWholePage = false): Prom
   }
 }
 
-for (const viewName of ["proposals", "proposals-empty", "proposals-failed", "proposals-gone"]) {
+for (const viewName of [
+  "proposals",
+  "proposals-empty",
+  "proposals-failed",
+  "proposals-outdated",
+  "proposals-ended",
+  "proposals-gone",
+]) {
   test(`PR-02.1 pictures of the preview's ${viewName}`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openProposalsPreview(page, viewName);

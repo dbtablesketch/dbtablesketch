@@ -24,8 +24,8 @@ export const designPreviewMarkers = [
 
 /**
  * Text that only a server has, and the file it is written in: the assistant's settings, its panel and
- * what opens that (AI-01). A static build without the preview has none of it (AI-01.4); the settings are
- * in the preview of a static build too.
+ * what opens that (AI-01), and the same of the Proposals panel (PR-02). A static build without the preview
+ * has none of it (AI-01.4); the settings are in the preview of a static build too.
  */
 export const serverTexts = [
   {
@@ -41,6 +41,16 @@ export const serverTexts = [
   {
     text: "Loading the assistant...",
     source: "src/lib/i18n/assistant-command-messages.ts",
+    isInStaticPreview: false,
+  },
+  {
+    text: "Changes that a program proposes through the API or MCP are listed here.",
+    source: "src/lib/i18n/proposal-messages.ts",
+    isInStaticPreview: false,
+  },
+  {
+    text: "The proposals could not be loaded.",
+    source: "src/lib/i18n/proposal-command-messages.ts",
     isInStaticPreview: false,
   },
 ];

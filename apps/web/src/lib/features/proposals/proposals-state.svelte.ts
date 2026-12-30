@@ -21,6 +21,7 @@ import type {
   ProposalListView,
   ProposalsPanelState,
 } from "./proposal.ts";
+import { isProposalId } from "./proposal-address.ts";
 import { currentTime, proposalStateAt } from "./proposal-expiry.ts";
 
 export type ProposalsPorts = {
@@ -46,19 +47,24 @@ export class ProposalsState implements ProposalsPanelState {
   isReadingMore = $state(false);
   moreProblem = $state<string | null>(null);
   opened = $state.raw<OpenedProposal | null>(null);
+  isFocusWanted = $state(false);
   readonly openCount: OpenProposalCount;
 
   #read = $state.raw<ReadProposals | null>(null);
-  #listProblem = $state<string | null>(null);
+  #readingProblem = $state<string | null>(null);
+
+  readonly listProblem: string | null = $derived.by(() =>
+    this.#read === null ? null : this.#readingProblem,
+  );
 
   readonly list: ProposalListView = $derived.by(() => {
     if (this.#read !== null) {
       const { proposals, nextAfter } = this.#read;
       return { kind: "ready", proposals, hasMore: nextAfter !== null };
     }
-    return this.#listProblem === null
+    return this.#readingProblem === null
       ? { kind: "loading" }
-      : { kind: "failed", problem: this.#listProblem };
+      : { kind: "failed", problem: this.#readingProblem };
   });
 
   readonly #ports: ProposalsPorts;
@@ -84,11 +90,16 @@ export class ProposalsState implements ProposalsPanelState {
     await Promise.all([this.#readListAgain(), this.#readOpened()]);
   }
 
+  /** Reads the list alone again, as `load` does. */
+  loadList(): Promise<void> {
+    return this.#readListAgain();
+  }
+
   showListOf(listName: ProposalListName): void {
     if (listName !== this.listName) {
       this.listName = listName;
       this.#read = null;
-      this.#listProblem = null;
+      this.#readingProblem = null;
       void this.#readList();
     }
   }
@@ -128,7 +139,7 @@ export class ProposalsState implements ProposalsPanelState {
 
   readAgain(): void {
     if (this.opened === null) {
-      this.#listProblem = null;
+      this.#readingProblem = null;
       void this.#readList();
     } else {
       this.open(this.opened.id);
@@ -142,6 +153,17 @@ export class ProposalsState implements ProposalsPanelState {
         ? { kind: "loading", id: proposalId }
         : { kind: "ready", id: proposalId, proposal: listed };
     void this.#readOpened();
+  }
+
+  /** Opens what a link asks for. An address can hold anything, and only an id goes into a request. */
+  openAsked(askedText: string): void {
+    this.isFocusWanted = true;
+    if (isProposalId(askedText)) {
+      this.open(askedText);
+    } else {
+      this.#openedNumber += 1;
+      this.opened = { kind: "gone", id: askedText };
+    }
   }
 
   goToList(): void {
@@ -264,7 +286,8 @@ export class ProposalsState implements ProposalsPanelState {
   /** Reads the opened proposal, which keeps showing meanwhile. */
   async #readOpened(): Promise<void> {
     const { opened } = this;
-    if (opened === null || !this.#ports.canRead()) {
+    // One that is gone does not come back.
+    if (opened === null || opened.kind === "gone" || !this.#ports.canRead()) {
       return;
     }
     const { id } = opened;
@@ -347,7 +370,7 @@ export class ProposalsState implements ProposalsPanelState {
     } catch (error) {
       // What was read before stays: a decision about it is judged by the server.
       if (this.#isListCurrent(listNumber)) {
-        this.#listProblem = this.#problemOf(error);
+        this.#readingProblem = this.#problemOf(error);
       }
     }
   }
@@ -368,7 +391,7 @@ export class ProposalsState implements ProposalsPanelState {
 
   #show(proposals: Proposal[], { nextAfter, openCount }: ProposalListPage): void {
     this.#read = { proposals, nextAfter };
-    this.#listProblem = null;
+    this.#readingProblem = null;
     if (this.listName === "open") {
       this.openCount.takeOpen(openCount, proposals);
     } else {

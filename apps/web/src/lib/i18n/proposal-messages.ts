@@ -1,5 +1,6 @@
 // The words of the Proposals panel (PR-02), loaded with it, since only a server has them.
 import type { ProposalState } from "#lib/features/proposals/proposal.ts";
+import type { ProposalsEnd } from "#lib/features/proposals/proposal-rights.ts";
 
 export const proposalMessages = {
   /** The two tabs of the list. */
@@ -8,6 +9,12 @@ export const proposalMessages = {
   closed: "Closed",
   loading: "Loading proposals...",
   loadingProposal: "Loading the proposal...",
+  /** Over a list that shows and could not be read again. */
+  notUpToDate: "This list may not be up to date.",
+  ended: {
+    access_ended: "The proposals of this diagram can no longer be reached.",
+    other_account: "You are signed in with another account now. Reload to decide here.",
+  } satisfies Record<ProposalsEnd, string>,
   noneYet: "No proposals yet.",
   noneYetHint: "Changes that a program proposes through the API or MCP are listed here.",
   noOpen: "No open proposals.",

@@ -10,6 +10,7 @@ import {
   discussionsPanel,
   liveCoreProblems,
   liveCoreSizeProblems,
+  proposalsPanel,
   serverPanelGzipBytes,
   serverPanelSizeProblems,
   serverPanelTraces,
@@ -179,6 +180,7 @@ test("PF-03.1 CM-01.4 performance-budgets.json has every bundle budget", () => {
   expect(budgets.bundle.totalGzipBytes).toBeNumber();
   expect(budgets.bundle.discussionsPanelGzipBytes).toBeNumber();
   expect(budgets.bundle.assistantPanelGzipBytes).toBeNumber();
+  expect(budgets.bundle.proposalsPanelGzipBytes).toBeNumber();
 });
 
 for (const { panel, sizeCriterion, staticCriterion, attribute, requestPath } of [
@@ -245,6 +247,40 @@ for (const { panel, sizeCriterion, staticCriterion, attribute, requestPath } of 
     });
   });
 }
+
+describe("the Proposals panel", () => {
+  const serverBuild = {
+    ...fakeBuild,
+    "_app/immutable/chunks/panel.js": 'export const panel="data-proposals-panel";',
+    "_app/immutable/chunks/requests.js": "export const r=(id)=>`/api/diagrams/${id}/proposals`;",
+    "_app/immutable/chunks/state.js":
+      'import"./requests.js";export const p="Nobody is signed in to read proposals.";',
+  };
+
+  test("PR-02.5 its size is its panel, its requests and its state, and none is loaded with a page", () => {
+    expect(serverPanelGzipBytes(writeBuild("with-proposals", serverBuild), proposalsPanel)).toBe(
+      ["panel", "requests", "state"].reduce(
+        (bytes, name) =>
+          bytes +
+          gzipBytesOf(
+            serverBuild[`_app/immutable/chunks/${name}.js` as keyof typeof serverBuild] as string,
+          ),
+        0,
+      ),
+    );
+    const loadedWithPage = writeBuild("proposals-with-page", {
+      ...serverBuild,
+      "_app/immutable/chunks/shared.js": `${sharedChunk}export const panel="data-proposals-panel";`,
+    });
+    expect(() => serverPanelGzipBytes(loadedWithPage, proposalsPanel)).toThrow("PR-02.5");
+  });
+
+  test("PR-02.5 a static build with any part of it is a problem for each file", () => {
+    expect(serverPanelTraces(writeBuild("no-proposals", fakeBuild), proposalsPanel)).toEqual([]);
+    const withPanel = writeBuild("static-with-proposals", serverBuild);
+    expect(serverPanelTraces(withPanel, proposalsPanel)).toHaveLength(3);
+  });
+});
 
 const coreModuleBytes = "core module " + "a".repeat(400);
 const importModuleBytes = "import module " + "b,".repeat(900);

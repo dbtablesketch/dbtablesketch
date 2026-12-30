@@ -1,7 +1,13 @@
 // Steps in the Proposals tab of the right panel, for the design preview and the real editor.
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
+import { readTeamId } from "./access-steps";
+import { admin } from "./account-steps";
+import { makeTeamTokenThroughApi } from "./api-token-steps";
+import { onlineShopId } from "./diagram-steps";
 import { rightPanel } from "./discussion-steps";
+
+export const proposalsAddress = `/api/diagrams/${onlineShopId}/proposals`;
 
 /** Its name goes on with the number of open proposals. */
 export const proposalsTab = (page: Page): Locator =>
@@ -30,4 +36,44 @@ export async function openProposalsPreview(page: Page, viewName = "proposals"): 
 export async function openProposal(page: Page, title: string): Promise<void> {
   await proposalRow(page, title).getByRole("button").click();
   await expect(proposalHead(page)).toBeVisible();
+}
+
+/** Opens the tab in the editor, with its list there. */
+export async function openProposalsTab(page: Page): Promise<void> {
+  await proposalsTab(page).click();
+  await expect(proposalListTab(page, "Open")).toBeVisible();
+}
+
+/** The tab's name with the number of open proposals, and none at zero. */
+export async function expectOpenCount(page: Page, count: number): Promise<void> {
+  await expect(proposalsTab(page)).toHaveAccessibleName(
+    count === 0 ? "Proposals" : new RegExp(`^Proposals\\s*${count}\\s*open$`),
+  );
+}
+
+/** A token of the admin for the team of `shareShopWithMember`, with which a program proposes. */
+export async function makeProposingToken(request: APIRequestContext): Promise<string> {
+  const teamId = await readTeamId(request);
+  return makeTeamTokenThroughApi(request, teamId, "Schema script", admin.password, "read_write");
+}
+
+/** A program with this token proposes a column for the online shop. Returns the proposal's id. */
+export async function sendProposal(
+  origin: string,
+  tokenText: string,
+  title: string,
+): Promise<string> {
+  const answer = await fetch(`${origin}/v1/diagrams/${onlineShopId}/proposals`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${tokenText}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title,
+      patch: {
+        version: 1,
+        ops: [{ op: "column.add", table_id: "users", column: { id: "born_on", name: "born_on" } }],
+      },
+    }),
+  });
+  expect(answer.status).toBe(201);
+  return ((await answer.json()) as { id: string }).id;
 }

@@ -43,6 +43,12 @@
     }
   }
 
+  /** The button goes away with the problem, and the focus stays in the panel. */
+  function readAgain() {
+    proposals.readAgain();
+    document.getElementById(`proposals-${listName}-tab`)?.focus();
+  }
+
   /** The button goes away with the last page, and the focus goes to the first row that came. */
   async function showMore() {
     if (proposals.isReadingMore) {
@@ -91,6 +97,20 @@
       {/each}
     </div>
   </div>
+
+  {#if proposals.listProblem !== null}
+    <div
+      role="status"
+      class="flex shrink-0 items-center gap-2 border-b px-3 py-2 text-xs"
+      data-list-problem
+    >
+      <p class="min-w-0 flex-1 wrap-anywhere text-muted-foreground">
+        {proposalMessages.notUpToDate}
+        {proposals.listProblem}
+      </p>
+      <Button variant="outline" size="xs" onclick={readAgain}>{proposalMessages.tryAgain}</Button>
+    </div>
+  {/if}
 
   <div
     role="tabpanel"

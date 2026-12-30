@@ -7,6 +7,12 @@ import type { Proposal } from "./proposal.ts";
 /** Who looks at the panel, and with which level on the diagram. */
 export type ProposalReader = { userId: string; level: AccessLevel };
 
+/**
+ * Why nobody decides here any more, whatever the level was: the diagram is out of reach, or another
+ * account signed in in this browser.
+ */
+export type ProposalsEnd = "access_ended" | "other_account";
+
 /** Apply, decline and reopen. */
 export const canDecide = ({ level }: ProposalReader): boolean =>
   level === "edit" || level === "admin";

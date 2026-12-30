@@ -1728,6 +1728,7 @@
             <loadedTab.ProposalsPanel
               proposals={loadedTab.proposals}
               reader={loadedTab.proposals.reader}
+              end={loadedTab.proposals.end}
             />
           {/if}
         {/await}

@@ -76,6 +76,7 @@
   import ShortcutsSheet from "#lib/features/canvas-ui/shortcuts-sheet.svelte";
   import { assistantInEditor } from "#lib/features/assistant/load-assistant-panel.ts";
   import { discussionsInEditor } from "#lib/features/discussions/load-discussions-panel.ts";
+  import { proposalsInEditor } from "#lib/features/proposals/load-proposals-panel.ts";
   import { loadOpenedLinkLog } from "#lib/features/diagram-links/load-diagram-links.ts";
   import { RestoreSteps } from "#lib/features/diagrams/restore-steps.ts";
   import { createDiagramCommands } from "#lib/features/diagrams/create-diagram-commands.ts";
@@ -412,6 +413,7 @@
                   onAdopted: readCodeAgain,
                   onPeople: (message) => presence?.take(message),
                   onDiscussions: (message) => discussions?.live.take(message),
+                  onProposals: (message) => proposals?.live.take(message),
                   onBatch: (message, isOwn) => presence?.takeBatch(message, isOwn),
                   editor,
                   access: {
@@ -591,6 +593,23 @@
       untrack(() => discussions?.followAccount(isOtherAccount));
     });
     discussions?.followDiagram(() => (controller.status === "ready" ? session.openCount : null));
+  }
+  /** Proposals of programs (PR-02), which only a server has. */
+  const proposals =
+    proposalsInEditor && serverStorage !== null
+      ? // svelte-ignore state_referenced_locally
+        proposalsInEditor.create(diagramId, {
+          layout,
+          level: () => (access?.isEnded ? "view" : (access?.level ?? null)),
+          isAccessEnded: () => access?.isEnded ?? false,
+        })
+      : null;
+  if (proposalsInEditor) {
+    $effect(() => {
+      const isOtherAccount = liveSaving?.signedOut === "other_account";
+      untrack(() => proposals?.followAccount(isOtherAccount));
+    });
+    proposals?.followDiagram(() => (controller.status === "ready" ? session.openCount : null));
   }
   /** The assistant (AI-01), which only a server has, and only while its admin has it on. */
   const assistant =
@@ -1370,6 +1389,7 @@
   });
   const codeCommands = createCodeCommands(codeActions);
   const discussionCommands = discussions?.commands ?? [];
+  const proposalCommands = proposals?.commands ?? [];
   const assistantCommands = assistant?.commands ?? [];
   if (isOnServer && loadPresence) {
     commands.register(otherCursorsCommand(layout));
@@ -1378,6 +1398,7 @@
     ...editorCommandList,
     ...codeCommands,
     ...discussionCommands,
+    ...proposalCommands,
     ...assistantCommands,
     {
       id: "view.docs",
@@ -1463,6 +1484,7 @@
     ...commandActions(codeCommands),
     ...commandActions(editorCommandList, paletteLeadCommandIds),
     ...commandActions(discussionCommands),
+    ...commandActions(proposalCommands),
     ...commandActions(assistantCommands),
     ...commandAction("view.docs"),
   ]);
@@ -1731,6 +1753,15 @@
       isReady: () => controller.status === "ready" && discussions.isOffered && !host.isBehindDocs,
       take: discussionsInEditor.takeAsked,
       show: (threadId) => discussions.showThread(threadId),
+    });
+  }
+
+  // The link to a proposal (PR-02.3). An id of none opens the panel too, which says so.
+  if (proposalsInEditor && proposals) {
+    followAskedAddress({
+      isReady: () => controller.status === "ready" && proposals.isOffered && !host.isBehindDocs,
+      take: proposalsInEditor.takeAsked,
+      show: (askedText) => proposals.showProposal(askedText),
     });
   }
 
@@ -2776,6 +2807,11 @@
             />
           {/if}
         {/snippet}
+        {#snippet proposalsTab()}
+          {#if proposalsInEditor && proposals}
+            <proposalsInEditor.ProposalsTab {proposals} words={proposalsInEditor.tabWords} />
+          {/if}
+        {/snippet}
         {#snippet assistantTab()}
           {#if assistantInEditor && assistant}
             <assistantInEditor.AssistantTab
@@ -2808,6 +2844,18 @@
                         }
                       : {}),
                     content: discussionsTab,
+                  },
+                ]
+              : []),
+            ...(proposalsInEditor && proposals?.isOffered
+              ? [
+                  {
+                    id: "proposals" as const,
+                    label: proposalsInEditor.label,
+                    ...(proposals.openCount > 0
+                      ? { count: proposals.openCount, countNote: proposalsInEditor.openNote }
+                      : {}),
+                    content: proposalsTab,
                   },
                 ]
               : []),

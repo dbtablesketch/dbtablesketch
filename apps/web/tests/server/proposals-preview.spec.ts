@@ -30,6 +30,8 @@ const views = [
   { name: "proposals-empty", text: "No proposals yet." },
   { name: "proposals-loading", text: "Loading proposals..." },
   { name: "proposals-failed", text: "The server could not be reached." },
+  { name: "proposals-outdated", text: "This list may not be up to date." },
+  { name: "proposals-ended", text: "The proposals of this diagram can no longer be reached." },
   { name: "proposals-gone", text: "This proposal does not exist anymore." },
 ];
 

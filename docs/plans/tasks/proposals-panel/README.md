@@ -76,7 +76,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-30.
 - [x] Part 1 The panel in the design preview
 - [x] Part 2 Requests and state
-- [ ] Part 3 In the editor
+- [x] Part 3 In the editor
 - [ ] Part 4 A proposal on the canvas
 - [ ] Part 5 Apply, and its undo
 - [ ] Part 6 Without a live connection, and the version
@@ -95,25 +95,30 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D8 (2026-12-30, part 1): a longer list has Show more, 50 at a time, in place of a window over the rows as the discussions have. Reason: at most 100 are open, and closed ones are looked up rarely.
 - D9 (2026-12-30, part 2): after a decision whose answer was lost the proposal is read once, and what was found decides: made after all, somebody else was faster, or the failure itself. Deleting one that is gone already counts as done. Reason: a decision is never sent twice, and a person hears of a failure only when there was one.
 - D10 (2026-12-30, part 2): the number on the tab is a class of its own, `OpenProposalCount`, which subtracts the listed proposals that have expired since the server told the number. Reason: the badge is there before the panel is loaded, and both follow the same clock.
+- D11 (2026-12-30, part 3): `proposalsPanelGzipBytes` is 12,000: 10,354 measured, plus about 10%, rounded up to the next kB, as for the other two panels. Reason: PR-02.5 keeps its code out of what the editor loads.
+- D12 (2026-12-30, part 3): the number and the panel are also read when the page becomes visible, and every 25 seconds without a live connection, as the discussions are. Reason: a write that another server on the same database took is not told, and some networks let no connection through.
+- D13 (2026-12-30, part 3): View > Proposals has no key. Reason: PR-02.5 names none, and the palette finds it.
 
 ## Handoff
 
-- Done: parts 1 and 2. Part 2 is `ProposalsClient` (`server-api/proposals-client.ts`, six requests, `ProposalClosedError` and `ProposalDoesNotFitError`), `ProposalsState` (`proposals-state.svelte.ts`, implements `ProposalsPanelState`) and `OpenProposalCount` (`open-proposal-count.svelte.ts`). Nothing in the editor uses them yet.
-- Checked here: format, lint and types (the five errors left are the WASM modules, which are not built in this worktree). Not run yet, CI runs them: `proposals-client.test.ts` and `proposals-state.svelte.test.ts`, and `discussions-client.test.ts` on the readers of answers that moved. CI on this part's commit is still open.
-- CI of part 1 (`810e4b43`): every job that had ended passed, all e2e and server e2e jobs among them, so there was nothing to fix. Only `performance` had not ended; the push of part 2 may have cancelled it, and it runs again on the new commit.
-- The pictures of part 1, all 24 looked at in part 2 (both lists, each head, empty, failed, gone, the decline dialog, a small window and a phone, in both themes): nothing is cut off or overlaps, and nothing was changed. For the owner's look: in the dark theme the chosen one of Open and Closed hardly stands out. The Discussions panel has the same style, so both would change together.
-- For part 3:
-  - Make one `OpenProposalCount` with the editor. It has none of the panel's words, so it may load before the panel. Feed it with `takeOpen(openCount, proposals)` from `listProposals("open", null)`, show `value`, call `followTime()` while a component is made, and give it to `ProposalsState` as `openCount`. Without it the state makes its own, which nobody follows in time.
-  - `ProposalsState` reads nothing by itself when it is made: call `load()` when the panel opens, after `joined`, and after a live message. It reads the list and the opened proposal. Called while the list is on its way, it reads once more afterwards, so an answer always shows; the limit of once a second (D3) is part 3's.
-  - `canRead` is false once the access ended or another account is signed in: then nothing is asked, what was being read is dropped, and a decision answers in words. The panel has no line for that end yet, as `DiscussionsPanel` has with `end`.
-  - With more than 50 open ones, the number does not know when those on pages that were not read expire. The next answer of any list corrects it.
-  - When a list that shows cannot be read again it stays, and nothing says so. A first reading that fails says why.
-- For part 4: `readProposal` answers the patch too (`patch` with `ops` and `first_changes`, as `patch.review` takes them). `ProposalsState` leaves it out, since `OpenedProposal` has no place for it.
-- For part 5: `applyProposal` is in the client, not in the state. The private `#decide` of the state is the way to send it: one at a time, a lost answer is read, somebody faster is named. Its codes without a type are `review_outdated`, `no_changes`, `diagram_too_large` and `busy`.
-- For parts 3 and 4, from part 1: the words of the tab are in `i18n/proposal-command-messages.ts`; `load-preview-proposals.ts` is the pattern for the loader; nothing checks the static build for the panel's texts yet. `proposal-head.svelte` takes callbacks and holds no question, so the review can show it; `decide-proposal-dialog.svelte` is the question for Decline and Delete.
-- Moved: the readers of an answer's fields from `discussions-client.ts` to `server-api/answer-fields.ts`, and the rule of expiry from `proposal-time.ts` to `proposal-expiry.ts`, which has no words.
-- Checked by the adviser on the commits, read line by line, and the pictures of part 1; the tests of part 2 were still open in CI
-- Left: parts 3 to 8.
-- Decisions: D1 to D10, D9 and D10 new.
-- Files: those named above, `proposals-under-test.ts` (a pretend server for two people) and `i18n/proposal-messages.ts`.
+- Done: parts 1 to 3. The editor on a server has the tab with its number, View > Proposals (`view.proposals`, in the palette too), the link `?proposal=` and live news. `EditorProposals` (`editor-proposals.svelte.ts`) is what the editor knows: `proposals` in `shell/diagram-editor.svelte`, made by `proposalsInEditor` in `load-proposals-panel.ts`. The panel and `ProposalsState` are in `proposals.opened` once they are loaded.
+- Checked here: format, lint and types (only the five errors about the WASM modules, which are not built in this worktree), and the sizes with stand-ins for those modules: the panel 10,354 bytes, the static build's JavaScript within its budgets and without a text of the panel. CI on this part's commit is still open.
+- Not run yet, CI runs them: `editor-proposals.svelte.test.ts`, `live-proposals.svelte.test.ts`, `proposal-address.test.ts` (new), `proposals-state.svelte.test.ts`, `live-session.svelte.test.ts`, `discussion-address.test.ts`, `bundle-size.test.ts`, `design-preview-flag.test.ts`, `server/proposals-panel.spec.ts` and `server/proposal-link.spec.ts` (new), `server/proposals-preview.spec.ts`, `server/design-parity-proposals.spec.ts`, `server/move-diagram-proposals.spec.ts`, `e2e/proposals-static.spec.ts` (new).
+- CI of part 2 (`8530e8be`): its jobs were still running when this was written.
+- Look at in CI first: four or five tabs in the right panel of every editor on a server (D7), in the tests of the other tabs. The pictures `proposals-outdated` and `proposals-ended` are new, and nobody has looked at them yet.
+- For part 4:
+  - A link opens the proposal in the panel today, with the focus on Back. PR-02.3 says "with that proposal's review": `EditorProposals.showProposal` is the place, and `proposal-link.spec.ts` gets the review then.
+  - `ProposalsState.openAsked` is for text from an address; `open` is for an id of the list.
+  - `EditorProposals.level` and `end` say what the person may do now; both change while a review is open.
+  - A live message reads the opened proposal again too, so its state in the panel is at most about a second old. `readProposal` answers the patch, which the state still leaves out.
+- For part 5:
+  - The test of PR-02.2 with two people has sent, declined, reopened and deleted. **Applied is missing**, since it needs the digest of a review: add it there. The code does not look at which of the five it was.
+  - `applyProposal` is in the client, not in the state. The private `#decide` of the state is the way to send it: one at a time, a lost answer is read, somebody faster is named. Its codes without a type are `review_outdated`, `no_changes`, `diagram_too_large` and `busy`.
+- For part 8: the changelog and the row of the comparison are not written yet. The preview has the Proposals tab only at `?show=proposals...`, and no View > Proposals.
+- For the owner's look, from part 1: in the dark theme the chosen one of Open and Closed hardly stands out, as in the Discussions panel.
+- Known limits: with more than 50 open ones, the number does not know when those on pages that were not read expire, and the next answer of any list corrects it. When the number alone cannot be read, nothing says so.
+- Moved: reading one parameter off the address and the check for a UUID are in `shell/asked-search-parameter.ts`, shared with the discussions; `sendProposal` is in `tests/server/proposal-steps.ts`.
+- Left: parts 4 to 8.
+- Decisions: D1 to D13, D11 to D13 new.
+- Files: those named above, `open-proposals.ts`, `read-open-proposals.ts`, `proposal-commands.ts`, `proposals-tab.svelte`.
 - Open questions: none.

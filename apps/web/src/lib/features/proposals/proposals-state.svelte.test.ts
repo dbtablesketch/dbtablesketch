@@ -148,9 +148,14 @@ describe("the two lists", () => {
     expect(panel.list.kind).toBe("loading");
     await settle();
     expect(listedIds(panel)).toEqual([proposalId]);
+    expect(panel.listProblem).toBeNull();
     vi.mocked(requests.listProposals).mockRejectedValueOnce(noConnection());
     await panel.load();
     expect(listedIds(panel)).toEqual([proposalId]);
+    expect(panel.listProblem).toBe("No connection.");
+    panel.readAgain();
+    await settle();
+    expect(panel.listProblem).toBeNull();
   });
 
   test("PR-02.1 the answer to a list that was left does not show", async () => {

@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
@@ -14,12 +14,17 @@
   import type { ProposalQuestion, ProposalsPanelState } from "./proposal.ts";
   import ProposalHead from "./proposal-head.svelte";
   import ProposalList from "./proposal-list.svelte";
-  import type { ProposalReader } from "./proposal-rights.ts";
+  import type { ProposalReader, ProposalsEnd } from "./proposal-rights.ts";
   import { millisecondsUntilNextLook } from "./proposal-expiry.ts";
 
-  type Props = { proposals: ProposalsPanelState; reader: ProposalReader };
+  type Props = {
+    proposals: ProposalsPanelState;
+    reader: ProposalReader;
+    /** Why nothing is read or decided here any more; what was read stays. */
+    end?: ProposalsEnd | null;
+  };
 
-  let { proposals, reader }: Props = $props();
+  let { proposals, reader, end = null }: Props = $props();
 
   /** The times are told from here. */
   let now = $state.raw(new Date());
@@ -46,6 +51,13 @@
   let reopenProblem = $state<string | null>(null);
 
   const focusStart = () => panel?.querySelector<HTMLElement>("[data-proposals-focus]")?.focus();
+
+  $effect(() => {
+    if (proposals.isFocusWanted) {
+      untrack(() => (proposals.isFocusWanted = false));
+      void tick().then(focusStart);
+    }
+  });
 
   async function open(proposalId: string) {
     reopenProblem = null;
@@ -103,12 +115,19 @@
   }
 </script>
 
-<div bind:this={panel} class="h-full min-h-0" data-proposals-panel>
+<div bind:this={panel} class="flex h-full min-h-0 flex-col" data-proposals-panel>
+  {#if end !== null}
+    <p role="status" class="shrink-0 border-b px-3 py-2 text-xs" data-proposals-end>
+      {proposalMessages.ended[end]}
+    </p>
+  {/if}
   {#if proposals.opened === null}
-    <ProposalList {proposals} {now} onOpen={(proposalId) => void open(proposalId)} />
+    <div class="min-h-0 flex-1">
+      <ProposalList {proposals} {now} onOpen={(proposalId) => void open(proposalId)} />
+    </div>
   {:else}
     {@const { opened } = proposals}
-    <div class="flex h-full min-h-0 flex-col">
+    <div class="flex min-h-0 flex-1 flex-col">
       <div class="shrink-0 border-b p-2">
         <Button variant="ghost" size="sm" onclick={() => void goBack()} data-proposals-focus>
           <ArrowLeftIcon aria-hidden="true" />{proposalMessages.back}

@@ -53,12 +53,16 @@ export interface ProposalsPanelState {
   readonly listName: ProposalListName;
   /** The chosen list, the newest first. */
   readonly list: ProposalListView;
+  /** Why the list that shows could not be read again, null while it is as new as it can be. */
+  readonly listProblem: string | null;
   /** Whether the diagram has no proposal at all, open or closed. */
   readonly hasNone: boolean;
   readonly isReadingMore: boolean;
   readonly moreProblem: string | null;
   /** The proposal in place of the list, null while the list shows. */
   readonly opened: OpenedProposal | null;
+  /** Whether what shows was asked for from outside of the panel, which then takes the focus. */
+  isFocusWanted: boolean;
   showListOf(listName: ProposalListName): void;
   showMore(): Promise<void>;
   /** Reads again what failed: the opened proposal, or the list. */

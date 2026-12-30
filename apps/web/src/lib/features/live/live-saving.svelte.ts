@@ -61,6 +61,8 @@ export type LiveSavingOptions = {
   onPeople?: LiveSessionOptions["onPeople"];
   /** Hears what happens in the discussions (RT-03). */
   onDiscussions?: LiveSessionOptions["onDiscussions"];
+  /** Hears what happens to the diagram's proposals (PR-02.2). */
+  onProposals?: LiveSessionOptions["onProposals"];
   /** Hears of each change that the document has now, whether it is of this tab (RT-02.4). */
   onBatch?: (message: LiveBatchMessage, isOwn: boolean) => void;
   /** Replaced in tests. */
@@ -425,6 +427,7 @@ export class LiveSaving implements LiveSavingPort {
         this.#options.onPeople?.(message);
       },
       onDiscussions: (message) => this.#options.onDiscussions?.(message),
+      onProposals: (message) => this.#options.onProposals?.(message),
       onKept: (outcome) => {
         if (this.#live === live) {
           this.#keptTold(outcome);

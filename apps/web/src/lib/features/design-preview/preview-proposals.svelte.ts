@@ -14,7 +14,7 @@ import type {
   ProposalListView,
   ProposalsPanelState,
 } from "#lib/features/proposals/proposal.ts";
-import type { ProposalReader } from "#lib/features/proposals/proposal-rights.ts";
+import type { ProposalReader, ProposalsEnd } from "#lib/features/proposals/proposal-rights.ts";
 import { currentTimeIso } from "#lib/features/diagrams/saved-time.ts";
 import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
 
@@ -25,7 +25,11 @@ export class PreviewProposals implements ProposalsPanelState {
   readonly reader: ProposalReader;
   readonly isReadingMore = false;
   readonly moreProblem = null;
+  /** Why nothing is decided here any more. */
+  readonly end: ProposalsEnd | null;
   listName = $state<ProposalListName>("open");
+  listProblem = $state<string | null>(null);
+  isFocusWanted = $state(false);
 
   readonly #areDecisionsRefused: boolean;
   #proposals = $state.raw<Proposal[]>([]);
@@ -64,6 +68,8 @@ export class PreviewProposals implements ProposalsPanelState {
     const fake = fakeProposals(viewName);
     this.reader = { userId: shibbir.id, level: fake.level };
     this.#areDecisionsRefused = fake.areDecisionsRefused ?? false;
+    this.end = fake.end ?? null;
+    this.listProblem = fake.isListOutdated ? discussionMessages.requests.unreachable : null;
     this.#proposals = fake.proposals;
     this.#reading = fake.reading ?? null;
     this.#openedId = fake.openedId ?? null;
@@ -80,6 +86,7 @@ export class PreviewProposals implements ProposalsPanelState {
 
   readAgain(): void {
     this.#reading = null;
+    this.listProblem = null;
   }
 
   open(proposalId: string): void {

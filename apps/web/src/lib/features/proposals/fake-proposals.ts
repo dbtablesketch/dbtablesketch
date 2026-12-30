@@ -5,6 +5,7 @@ import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
 import type { Proposal, ProposalParticipant } from "./proposal.ts";
 import { proposalStateAt } from "./proposal-expiry.ts";
+import type { ProposalsEnd } from "./proposal-rights.ts";
 
 const minute = 60 * 1000;
 const hour = 60 * minute;
@@ -31,6 +32,9 @@ export type FakeProposals = {
   level: AccessLevel;
   /** A list that is still being read, or that could not be read the first time. */
   reading?: "loading" | "failed";
+  /** Whether the list that shows could not be read again. */
+  isListOutdated?: boolean;
+  end?: ProposalsEnd;
   /** Which one is open at first; one that is not there is gone. */
   openedId?: string;
   areDecisionsRefused?: boolean;
@@ -155,6 +159,16 @@ const views: Record<string, (now: Date) => FakeProposals> = {
     reading: "loading",
   }),
   "proposals-failed": (now) => ({ proposals: everyState(now), level: "admin", reading: "failed" }),
+  "proposals-outdated": (now) => ({
+    proposals: everyState(now),
+    level: "admin",
+    isListOutdated: true,
+  }),
+  "proposals-ended": (now) => ({
+    proposals: everyState(now),
+    level: "view",
+    end: "access_ended",
+  }),
   "proposals-gone": (now) => ({
     proposals: everyState(now),
     level: "admin",

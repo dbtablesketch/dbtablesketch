@@ -177,6 +177,18 @@ discussions, account) is not rendered in static mode.
   - Badges stand on the corner of a table, group or note without changing its
     size, so the core's heights know nothing of them; image export and
     presentation mode draw none (DS-08.3)
+  - Proposals (PR-02, D30, server mode only): the tabs Open and Closed, one
+    proposal in their place, and the number of open ones on the panel's tab. In
+    the editor `proposalsInEditor` (`features/proposals/load-proposals-panel.ts`)
+    makes one `EditorProposals`, undefined in the static build. Before the panel
+    is loaded it reads the first page of the open ones, for the number
+    - A live message `proposal` only asks to read again, at most once a second
+      (`LiveProposals`), and so do joining, a page that becomes visible and,
+      without a connection, every 25 seconds
+    - `?proposal=` is taken off the address once it was read. What is no UUID
+      goes into no request and shows as one that does not exist
+    - Whoever loses the diagram, or is signed in with another account, sees no
+      number any more, and the panel says why nothing is decided there
   - AI (AI-01, D32, server mode, only while the admin has a provider set and
     for people with edit): the messages, the field with Stop, the quick actions
     in an empty chat, finding cards, and View changes, which opens the
