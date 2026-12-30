@@ -1,4 +1,4 @@
-// The server's endpoints for moving a diagram to another place (DM-06.4, DM-06.5, DS-06.7): what a
+// The server's endpoints for moving a diagram to another place (DM-06.4, DM-06.5, DS-06.7, PR-01.5): what a
 // move would do, and the move. A place is a team's id, or null for the person's own. Every failure is
 // an `AuthRequestError` (server-api-request.ts).
 import {
@@ -16,12 +16,15 @@ export type MoveOutlook = {
   isPublic: boolean;
   /** How many discussions go with it, open and resolved (DS-06.7). */
   threadCount: number;
+  /** How many proposals go with it, open and closed (PR-01.5). */
+  proposalCount: number;
 };
 
 type MoveOutlookBody = {
   losing_access_count?: unknown;
   is_public?: unknown;
   thread_count?: unknown;
+  proposal_count?: unknown;
 };
 
 /** The endpoints of a diagram's place, on a `fetch` that tests can replace. */
@@ -45,12 +48,14 @@ export class DiagramPlaceClient {
       losing_access_count: losingAccessCount,
       is_public: isPublic,
       thread_count: threadCount,
+      proposal_count: proposalCount,
     } = answer ?? {};
     // A number that is not known is never read as nobody.
     if (
       typeof losingAccessCount !== "number" ||
       typeof isPublic !== "boolean" ||
-      typeof threadCount !== "number"
+      typeof threadCount !== "number" ||
+      typeof proposalCount !== "number"
     ) {
       throw new AuthRequestError({
         code: unexpectedAnswerCode,
@@ -58,7 +63,7 @@ export class DiagramPlaceClient {
         status: 200,
       });
     }
-    return { losingAccessCount, isPublic, threadCount };
+    return { losingAccessCount, isPublic, threadCount, proposalCount };
   }
 
   /** Moves the diagram; also when it is there already. */

@@ -6,7 +6,7 @@ mod common;
 
 use axum::http::{Method, StatusCode};
 use dbtablesketch_server::features::access::level::{AccessLevel, LEVEL_TOO_LOW_MESSAGE};
-use dbtablesketch_server::features::access::route_rules::{ROUTE_RULES, RightsRow, RouteRule};
+use dbtablesketch_server::features::access::route_rules::{RightsRow, RouteRule};
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
 use dbtablesketch_server::features::proposals::repository::PROPOSAL_NOT_FOUND_MESSAGE;
 use serde_json::json;
@@ -14,17 +14,8 @@ use serde_json::json;
 use common::diagram_requests::{
     MISSING_DIAGRAM_ID, OTHER_DIAGRAM_ID, RouteServer, example_request,
 };
-use common::proposal_steps::everything_but_proposals;
+use common::proposal_steps::{everything_but_proposals, proposal_rules};
 use common::sharing_server::{Answer, LIBRARY_ID};
-
-fn proposal_rules() -> Vec<&'static RouteRule> {
-    let rules: Vec<_> = ROUTE_RULES
-        .iter()
-        .filter(|rule| rule.path.starts_with("/proposals"))
-        .collect();
-    assert!(!rules.is_empty());
-    rules
-}
 
 fn case_name(rule: &RouteRule, who: &str) -> String {
     format!("{} {} ({:?}), {who}", rule.method, rule.path, rule.row)

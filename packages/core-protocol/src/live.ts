@@ -251,6 +251,17 @@ export type LiveDiscussionReadMessage =
   /** After Mark all as read: the numbers are read again. */
   | { type: "discussion_read"; thread_id: null; last_read_number: null };
 
+/** One stored write of a proposal, told to everybody who has joined. It is not kept for later. */
+export type LiveProposalMessage = {
+  type: "proposal";
+  proposal_id: Id;
+  change: "sent" | "applied" | "declined" | "reopened" | "deleted";
+  /** The name of who did it. */
+  user_name: string;
+  /** How many proposals of the diagram are open now. */
+  open_count: number;
+};
+
 export type LiveServerMessage =
   | LiveJoinedMessage
   | LiveReloadNeededMessage
@@ -260,7 +271,8 @@ export type LiveServerMessage =
   | LivePeopleMessage
   | LiveDiscussionMessage
   | LiveDiscussionCountMessage
-  | LiveDiscussionReadMessage;
+  | LiveDiscussionReadMessage
+  | LiveProposalMessage;
 
 // Between the UI and the core.
 

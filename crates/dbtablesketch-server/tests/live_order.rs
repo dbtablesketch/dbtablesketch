@@ -223,7 +223,7 @@ fn told_batches(seat: &mut LiveSeat) -> Vec<Arc<StoredBatch>> {
         match event {
             LiveEvent::Batch(told) => batches.push(told.batch),
             LiveEvent::ReloadNeeded => panic!("no reload is needed"),
-            LiveEvent::Discussion(_) => panic!("nobody discusses"),
+            LiveEvent::BesideBatches(_) => panic!("nobody discusses"),
         }
     }
     batches

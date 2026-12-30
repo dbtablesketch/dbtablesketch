@@ -73,12 +73,13 @@ export async function makeTeamTokenThroughApi(
   teamId: string,
   name: string,
   password: string,
+  scope: "read" | "read_write" = "read",
 ): Promise<string> {
   const made = await request.post("/api/account/tokens", {
     data: {
       name,
       team_id: teamId,
-      scope: "read",
+      scope,
       expires_in_days: 90,
       current_password: password,
     },

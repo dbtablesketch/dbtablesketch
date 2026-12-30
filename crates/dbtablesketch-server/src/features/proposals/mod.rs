@@ -9,4 +9,5 @@ pub mod proposal_texts;
 pub mod repository;
 pub mod routes;
 pub mod service;
+pub mod told_event;
 pub mod tried_patch;

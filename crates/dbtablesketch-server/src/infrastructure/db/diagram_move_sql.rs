@@ -61,6 +61,9 @@ pub(super) const COUNT_LOSING_ACCESS: &str = concat!(
 pub(super) const COUNT_THREADS: &str =
     "SELECT COUNT(*) FROM discussion_threads WHERE diagram_id = $1";
 
+/// How many proposals the diagram `$1` has, open and closed.
+pub(super) const COUNT_PROPOSALS: &str = "SELECT COUNT(*) FROM proposals WHERE diagram_id = $1";
+
 /// The owner and the team of a diagram, the person's roles in that team and in the target team, and
 /// the diagram's visibility.
 pub(super) type MoverStandingRow = (

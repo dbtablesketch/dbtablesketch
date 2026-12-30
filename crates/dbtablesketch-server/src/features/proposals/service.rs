@@ -15,6 +15,7 @@ use super::repository::{
     AddOutcome, DeclineOutcome, NewProposal, ProposalPage, ProposalRepository, ReopenOutcome,
     proposal_not_found,
 };
+use super::told_event::{ProposalChange, ProposalNews};
 use super::tried_patch::{TriedPatch, try_patch};
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
@@ -81,7 +82,7 @@ pub struct ProposalService {
     diagrams: DiagramService,
     access: AccessService,
     idempotency: IdempotencyService,
-    /// Applies them, in the order of every other change of the diagram.
+    /// Applies them, in the order of every other change of the diagram, and tells who has it open.
     live: LiveService,
     clock: Arc<dyn Clock>,
     import_places: Arc<ImportPlaces>,
@@ -222,7 +223,15 @@ impl ProposalService {
             .add_proposal(level_check, new_proposal, keyed_request)
             .await?;
         match outcome {
-            AddOutcome::Added(entry) => Ok(*entry),
+            AddOutcome::Added(entry) => {
+                let news = ProposalNews {
+                    proposal_id: entry.id.clone(),
+                    change: ProposalChange::Sent,
+                    user_name: sender.name.clone(),
+                };
+                self.live.tell_proposal(&diagram.id, news).await;
+                Ok(*entry)
+            }
             AddOutcome::TooManyOpen => Err(AppError::TooManyProposals),
         }
     }
@@ -328,16 +337,48 @@ impl ProposalService {
         self.require_level_and_id(decider, diagram_id, proposal_id, AccessLevel::Edit)
             .await?;
         let order = request.read(proposal_id)?;
-        let service = self.clone();
-        let (user_id, diagram_id) = (decider.id.clone(), diagram_id.to_owned());
+        let write = {
+            let service = self.clone();
+            let (user_id, diagram_id) = (decider.id.clone(), diagram_id.to_owned());
+            async move {
+                // Taken before the diagram's lock, so that nobody's change waits for a place.
+                let _place = service.import_places.take().await?;
+                let applied = service
+                    .live
+                    .apply_proposal(&user_id, &diagram_id, order)
+                    .await?;
+                Ok((applied, Some(ProposalChange::Applied)))
+            }
+        };
+        self.write_and_tell(decider, diagram_id, proposal_id, write)
+            .await
+    }
+
+    /// Runs a write of the person's on the proposal, which answers what it changed when it stored
+    /// something, and tells that to everybody who has the diagram open. Both go on to their end when the
+    /// browser has hung up, so what is stored is always told.
+    async fn write_and_tell<Answer: Send + 'static>(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        proposal_id: &str,
+        write: impl Future<Output = Result<(Answer, Option<ProposalChange>), AppError>> + Send + 'static,
+    ) -> Result<Answer, AppError> {
+        let live = self.live.clone();
+        let user_name = user.name.clone();
+        let (diagram_id, proposal_id) = (diagram_id.to_owned(), proposal_id.to_owned());
         // A request ends with its connection, a task does not.
         tokio::spawn(async move {
-            // Taken before the diagram's lock, so that nobody's change waits for a place.
-            let _place = service.import_places.take().await?;
-            service
-                .live
-                .apply_proposal(&user_id, &diagram_id, order)
-                .await
+            let (answer, change) = write.await?;
+            if let Some(change) = change {
+                let news = ProposalNews {
+                    proposal_id,
+                    change,
+                    user_name,
+                };
+                live.tell_proposal(&diagram_id, news).await;
+            }
+            Ok(answer)
         })
         .await
         .map_err(AppError::internal)?
@@ -357,20 +398,31 @@ impl ProposalService {
         let reason = read_reason(reason)
             .map_err(|field_error| AppError::InvalidFields(vec![field_error]))?;
         let now = self.clock.now();
-        let outcome = self
-            .proposals
-            .decline_proposal(
-                LevelCheck::new(&decider.id, AccessLevel::Edit),
-                diagram_id,
-                proposal_id,
-                reason.as_deref(),
-                now,
-            )
-            .await?;
-        match outcome {
-            DeclineOutcome::Declined(entry) => Ok(seen_at(*entry, now)),
-            DeclineOutcome::NotOpen(entry) => Err(proposal_closed(seen_at(*entry, now))),
-        }
+        let write = {
+            let proposals = self.proposals.clone();
+            let user_id = decider.id.clone();
+            let (diagram_id, proposal_id) = (diagram_id.to_owned(), proposal_id.to_owned());
+            async move {
+                let level_check = LevelCheck::new(&user_id, AccessLevel::Edit);
+                let outcome = proposals
+                    .decline_proposal(
+                        level_check,
+                        &diagram_id,
+                        &proposal_id,
+                        reason.as_deref(),
+                        now,
+                    )
+                    .await?;
+                match outcome {
+                    DeclineOutcome::Declined(entry) => {
+                        Ok((seen_at(*entry, now), Some(ProposalChange::Declined)))
+                    }
+                    DeclineOutcome::NotOpen(entry) => Err(proposal_closed(seen_at(*entry, now))),
+                }
+            }
+        };
+        self.write_and_tell(decider, diagram_id, proposal_id, write)
+            .await
     }
 
     /// Opens a closed or expired proposal again for 30 days (PR-04.6, PR-06.2), which needs edit. An open
@@ -384,21 +436,26 @@ impl ProposalService {
         self.require_level_and_id(decider, diagram_id, proposal_id, AccessLevel::Edit)
             .await?;
         let now = self.clock.now();
-        let outcome = self
-            .proposals
-            .reopen_proposal(
-                LevelCheck::new(&decider.id, AccessLevel::Edit),
-                diagram_id,
-                proposal_id,
-                now,
-            )
-            .await?;
-        match outcome {
-            ReopenOutcome::Reopened(entry) | ReopenOutcome::AlreadyOpen(entry) => {
-                Ok(seen_at(*entry, now))
+        let write = {
+            let proposals = self.proposals.clone();
+            let user_id = decider.id.clone();
+            let (diagram_id, proposal_id) = (diagram_id.to_owned(), proposal_id.to_owned());
+            async move {
+                let level_check = LevelCheck::new(&user_id, AccessLevel::Edit);
+                let outcome = proposals
+                    .reopen_proposal(level_check, &diagram_id, &proposal_id, now)
+                    .await?;
+                match outcome {
+                    ReopenOutcome::Reopened(entry) => {
+                        Ok((seen_at(*entry, now), Some(ProposalChange::Reopened)))
+                    }
+                    ReopenOutcome::AlreadyOpen(entry) => Ok((seen_at(*entry, now), None)),
+                    ReopenOutcome::TooManyOpen => Err(AppError::TooManyProposals),
+                }
             }
-            ReopenOutcome::TooManyOpen => Err(AppError::TooManyProposals),
-        }
+        };
+        self.write_and_tell(decider, diagram_id, proposal_id, write)
+            .await
     }
 
     /// Deletes the proposal, open or closed (PR-06.3): one's own with comment, and anybody's with edit,
@@ -411,12 +468,19 @@ impl ProposalService {
     ) -> Result<(), AppError> {
         self.require_level_and_id(user, diagram_id, proposal_id, AccessLevel::Comment)
             .await?;
-        self.proposals
-            .delete_proposal(
-                LevelCheck::new(&user.id, AccessLevel::Comment),
-                diagram_id,
-                proposal_id,
-            )
+        let write = {
+            let proposals = self.proposals.clone();
+            let user_id = user.id.clone();
+            let (diagram_id, proposal_id) = (diagram_id.to_owned(), proposal_id.to_owned());
+            async move {
+                let level_check = LevelCheck::new(&user_id, AccessLevel::Comment);
+                proposals
+                    .delete_proposal(level_check, &diagram_id, &proposal_id)
+                    .await?;
+                Ok(((), Some(ProposalChange::Deleted)))
+            }
+        };
+        self.write_and_tell(user, diagram_id, proposal_id, write)
             .await
     }
 

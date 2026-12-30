@@ -18,7 +18,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use super::code_readings::CodeReadingPlaces;
 use super::discussion_listeners::DiscussionListeners;
-use super::messages::{ToldBatch, ToldText};
+use super::messages::{ServerMessage, ToldBatch, ToldText};
 use super::present_people::PresentPeople;
 use super::recent_batches::RecentBatches;
 use super::repository::{
@@ -38,6 +38,7 @@ use crate::features::proposals::applying::{
 };
 use crate::features::proposals::repository::{ProposalRepository, proposal_not_found};
 use crate::features::proposals::service::require_open;
+use crate::features::proposals::told_event::{ProposalNews, ToldProposalEvent};
 use crate::features::proposals::tried_patch::shortened;
 use crate::features::sharing::repository::DiagramAccess;
 use crate::features::versions::repository::NewVersion;
@@ -73,8 +74,9 @@ pub(super) struct LiveStorage {
 pub enum LiveEvent {
     /// The next batch in the order, whoever made it.
     Batch(ToldBatch),
-    /// The message about something in the discussions, which are beside the order of the batches.
-    Discussion(ToldText),
+    /// The message about something in the discussions or a proposal, which are beside the order of the
+    /// batches.
+    BesideBatches(ToldText),
     /// The diagram changed in a way that no batch tells. Nothing follows this: the editor loads the
     /// diagram and joins again.
     ReloadNeeded,
@@ -209,6 +211,8 @@ pub struct LiveDiagram {
     pub(super) present_people: Arc<PresentPeople>,
     /// Beside it for the same reason.
     pub(super) discussion_listeners: DiscussionListeners,
+    /// Held from counting the open proposals until everybody was told the number.
+    proposal_order: Mutex<()>,
 }
 
 impl LiveDiagram {
@@ -218,6 +222,7 @@ impl LiveDiagram {
             state: Mutex::default(),
             present_people: Arc::default(),
             discussion_listeners: DiscussionListeners::default(),
+            proposal_order: Mutex::default(),
         }
     }
 
@@ -638,6 +643,30 @@ impl LiveDiagram {
         if is_write_due {
             self.write_document(storage).await?;
         }
+        Ok(())
+    }
+
+    /// Tells everybody who has joined of a stored write of a proposal. The open ones are counted after
+    /// the write and one telling after the other, so the last number told is the newest.
+    pub(super) async fn tell_proposal(
+        &self,
+        storage: &LiveStorage,
+        news: ProposalNews,
+    ) -> Result<(), AppError> {
+        let _order = self.proposal_order.lock().await;
+        let open_count = storage
+            .proposals
+            .count_open_proposals(&self.diagram_id, storage.clock.now())
+            .await?;
+        let event = ToldProposalEvent {
+            proposal_id: news.proposal_id,
+            change: news.change,
+            user_name: news.user_name,
+            open_count,
+        };
+        let text = ServerMessage::Proposal(&event).text()?;
+        self.discussion_listeners
+            .tell_everybody(&ToldText::new(text));
         Ok(())
     }
 

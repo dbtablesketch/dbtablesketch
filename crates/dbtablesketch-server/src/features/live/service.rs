@@ -22,6 +22,7 @@ use crate::features::auth::current_user::CurrentUser;
 use crate::features::diagrams::service::{SavedDiagram, diagram_not_found};
 use crate::features::discussions::told_event::DiscussionNews;
 use crate::features::proposals::applying::{AppliedRevision, ApplyOrder};
+use crate::features::proposals::told_event::ProposalNews;
 use crate::state::AppState;
 
 /// Joins diagrams and takes batches for signed-in people, with the ports it needs.
@@ -232,6 +233,15 @@ impl LiveService {
         })
         .await
         .map_err(AppError::internal)?
+    }
+
+    /// Tells everybody who has the diagram open of a proposal's write, which has to be stored. That stays
+    /// whatever comes of this, so a failure is only logged. The caller sees to it that this runs also when
+    /// the client has hung up.
+    pub async fn tell_proposal(&self, diagram_id: &str, news: ProposalNews) {
+        if let Some(diagram) = self.open_diagrams.find(diagram_id) {
+            log_failure(diagram.tell_proposal(&self.storage, news).await);
+        }
     }
 
     /// Whether the diagram is still there, for whoever had a level on it until now.

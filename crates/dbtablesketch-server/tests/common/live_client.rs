@@ -21,7 +21,7 @@ use super::fixed_now;
 use super::sharing_server::{
     Answer, LIBRARY_ID, OWNER_EMAIL, SharingServer, answer_of, own_page_request, send_to,
 };
-use super::team_server::MEMBER_USER_ID;
+use super::team_server::{MEMBER_USER_ID, grant_path, level_body};
 
 /// How long a test waits for a message before it fails. No test waits for this to pass.
 const MESSAGE_TIMEOUT: Duration = Duration::from_secs(30);
@@ -114,6 +114,20 @@ impl LiveServer {
                 )
                 .await;
         }
+    }
+
+    /// Changes the member's level through the API, which tells their connection.
+    pub async fn change_level(&self, level: Option<&str>) {
+        let path = grant_path(&format!("users/{MEMBER_USER_ID}"));
+        let body = level.map(level_body);
+        let method = if level.is_some() {
+            Method::PUT
+        } else {
+            Method::DELETE
+        };
+        let owner_token = &self.server.owner_token;
+        let changed = self.send(method, &path, body.as_deref(), owner_token).await;
+        assert!(changed.status.is_success(), "{}", changed.status);
     }
 
     /// Opens a connection to the library, which has not joined yet.

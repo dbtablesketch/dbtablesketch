@@ -1,7 +1,7 @@
 <script lang="ts">
   // The question before a diagram moves to another place (DM-06.4, DM-06.5): where to, how many people
-  // lose access, whether its public link stays and how many discussions go along (DS-06.7), all read
-  // before Move works. Open while `asked` is set. The dashboard, Diagram settings and the design
+  // lose access, whether its public link stays and how many discussions (DS-06.7) and proposals (PR-01.5)
+  // go along, all read before Move works. Open while `asked` is set. The dashboard, Diagram settings and the design
   // preview show it.
   import { untrack } from "svelte";
 
@@ -115,6 +115,11 @@
           {#if moveState.outlook.threadCount > 0}
             <p class="text-muted-foreground">
               {labels.discussionsGoAlong(moveState.outlook.threadCount)}
+            </p>
+          {/if}
+          {#if moveState.outlook.proposalCount > 0}
+            <p class="text-muted-foreground">
+              {labels.proposalsGoAlong(moveState.outlook.proposalCount)}
             </p>
           {/if}
         {:else if moveState.problem === null}

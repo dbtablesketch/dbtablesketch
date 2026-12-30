@@ -2,8 +2,8 @@
 //! library in a team, with something for every route to find.
 
 use axum::body::Body;
-use axum::http::header::CONTENT_TYPE;
-use axum::http::{Method, StatusCode};
+use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, COOKIE};
+use axum::http::{Method, Request, StatusCode};
 use dbtablesketch_server::features::access::level::AccessLevel;
 use dbtablesketch_server::features::access::route_rules::{
     DIAGRAM_PATH, ROUTE_RULES, RightsRow, RouteRule,
@@ -404,6 +404,26 @@ impl RouteServer {
     /// The rule's example request for this diagram. Where the row is about another person's
     /// version, discussion, message or proposal, the request names the owner's, otherwise the member's own.
     pub async fn send(&self, rule: &RouteRule, diagram_id: &str, session_token: &str) -> Answer {
+        let request = self.request(rule, diagram_id, session_token);
+        self.server.send_request(request).await
+    }
+
+    /// The same request with an API token and no session.
+    pub async fn send_with_api_token(
+        &self,
+        rule: &RouteRule,
+        diagram_id: &str,
+        api_token: &str,
+    ) -> Answer {
+        let mut request = self.request(rule, diagram_id, "no-session");
+        request.headers_mut().remove(COOKIE);
+        let authorization = format!("Bearer {api_token}");
+        let authorization = authorization.parse().expect("the token is a header");
+        request.headers_mut().insert(AUTHORIZATION, authorization);
+        self.server.send_request(request).await
+    }
+
+    fn request(&self, rule: &RouteRule, diagram_id: &str, session_token: &str) -> Request<Body> {
         let example = example_request(rule, diagram_id);
         let version_id = if rule.row == RightsRow::Administer {
             &self.owners_version_id
@@ -436,10 +456,9 @@ impl RouteServer {
         if let Some(content_type) = example.content_type {
             request = request.header(CONTENT_TYPE, content_type);
         }
-        let request = request
+        request
             .body(Body::from(example.body))
-            .expect("the request is valid");
-        self.server.send_request(request).await
+            .expect("the request is valid")
     }
 
     pub async fn member_sends(&self, rule: &RouteRule, diagram_id: &str) -> Answer {

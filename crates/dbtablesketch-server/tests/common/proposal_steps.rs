@@ -5,10 +5,21 @@ use std::collections::BTreeMap;
 use axum::http::{Method, StatusCode};
 use dbtablesketch_core::protocol::Bytes;
 use dbtablesketch_core::{Core, CoreEnvironment};
+use dbtablesketch_server::features::access::route_rules::{ROUTE_RULES, RouteRule};
 use serde_json::{Value, json};
 
 use super::sharing_server::{Answer, LIBRARY_ID, SharingServer};
 use super::v1_proposals::add_open_proposal;
+
+/// Every route of proposals in the app.
+pub fn proposal_rules() -> Vec<&'static RouteRule> {
+    let rules: Vec<_> = ROUTE_RULES
+        .iter()
+        .filter(|rule| rule.path.starts_with("/proposals"))
+        .collect();
+    assert!(!rules.is_empty());
+    rules
+}
 
 /// Below the library's proposals: a proposal's id, a decision about it, or a query with its `?`.
 pub fn library_proposals_path(rest: &str) -> String {

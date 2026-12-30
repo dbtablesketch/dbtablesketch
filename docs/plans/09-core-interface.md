@@ -1406,7 +1406,7 @@ connection with 1008.
 | `discussion` | something in a discussion changed (below) |
 | `discussion_count` | `discussion_count` alone: another server on the same database stored something in the discussions (below) |
 | `discussion_read` | `thread_id`, `last_read_number`, both null after Mark all as read: only to the same person's connections (below) |
-| `proposal` | `proposal_id`, `change` (`sent`, `applied`, `declined`, `reopened`, `deleted`), `user_name`, `open_count` (Phase 4, PR-02.2). It is not kept: the editor reads the list again after `joined` |
+| `proposal` | `proposal_id`, `change` (`sent`, `applied`, `declined`, `reopened`, `deleted`), `user_name` (of who did it), `open_count` (Phase 4, PR-02.2), counted once the write is stored, so the last one told is the newest. An expired proposal tells nothing, and a write that another server on the same database took is not told either. It is not kept: the editor reads the list again after `joined` |
 
 - **Undo** is a batch with one operation, `changes.revert { changes, mode }`.
   A change is `{ kind, id, field, before, after }`, an object that came or went

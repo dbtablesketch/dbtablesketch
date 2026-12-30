@@ -57,7 +57,7 @@ impl ListenerList {
             !is_for(listener)
                 || listener
                     .sender
-                    .send(LiveEvent::Discussion(text.clone()))
+                    .send(LiveEvent::BesideBatches(text.clone()))
                     .is_ok()
         });
     }
@@ -136,6 +136,11 @@ impl DiscussionListeners {
                 list.tell(&text, |listener| listener.user_id == mark.user_id);
             }
         }
+    }
+
+    /// Tells every connection of something that is no discussion, and so has no count.
+    pub(super) fn tell_everybody(&self, text: &ToldText) {
+        self.list().tell(text, |_| true);
     }
 
     /// Finds what another server on the same database stored, when that is due, and tells the new count
