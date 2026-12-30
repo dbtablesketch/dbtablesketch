@@ -8,7 +8,7 @@ A program reads a schema, proposes three changes, and a person applies them.
 
 1. This plan's README and part 7's Handoff.
 2. AP-07.6, AP-01.3, AP-01.4, AP-09.1 and AP-11.3 in `docs/plans/acceptance/06-ai-api.md`.
-3. The Handoffs of parts 1 to 7 (`git log -p docs/plans/tasks/proposals-server/README.md`).
+3. The Handoffs of parts 1 to 7 (`git log -p docs/plans/archive/proposals-server/README.md`).
 4. The files the Code section names.
 
 ## Known facts

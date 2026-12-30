@@ -366,8 +366,8 @@ Phase 2, server mode; static mode has no public diagrams (SH-01.9). Plan: [02-fe
 
 Phase 4, server mode; static mode has no proposals. Plan: [02-feature-inventory.md](../02-feature-inventory.md#17-version-history), decision: [D30](../04-decisions.md#d30-proposals) (Applying).
 
-- [ ] VH-07.1 Applying a proposal tags the diagram first as "Before applying: <title>", without a choice to leave it out: the version holds the document of the revision just before, every confirmed change of others included, and its author is the person who applied (a Rust test compares the bytes).
-- [ ] VH-07.2 A refused or failed Apply leaves no version, and a proposal applied, undone, reopened and applied again leaves two (a Rust test).
+- [x] VH-07.1 Applying a proposal tags the diagram first as "Before applying: <title>", without a choice to leave it out: the version holds the document of the revision just before, every confirmed change of others included, and its author is the person who applied (a Rust test compares the bytes). (#1381)
+- [x] VH-07.2 A refused or failed Apply leaves no version, and a proposal applied, undone, reopened and applied again leaves two (a Rust test). (#1381)
 - [ ] VH-07.3 It is a version like any other: the History panel lists it, and Preview, Compare with current, Restore and Delete version work on it. The applied proposal in the Proposals panel links to its preview, and says "The version was deleted." after that (Playwright on the server build).
 
 ## VH-08 Compare two versions side by side
