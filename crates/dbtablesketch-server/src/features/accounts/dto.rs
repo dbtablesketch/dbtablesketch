@@ -13,6 +13,9 @@ pub struct AccountBody {
     /// Whether this server's API for programs is on (AP-10.8), so people learn why their tokens do not
     /// work. Only admins read the other instance settings.
     pub api_open: bool,
+    /// The address people open the server at (`DBTABLESKETCH_PUBLIC_URL`), null when it is not set: the
+    /// settings that connect an agent hold it (MC-05.3).
+    pub public_url: Option<String>,
 }
 
 /// The signed-in user's own account.
@@ -43,9 +46,15 @@ pub struct AccountFacts {
 
 impl AccountBody {
     /// The answer for this user.
-    pub fn new(user: User, facts: AccountFacts, api_open: bool) -> Self {
+    pub fn new(
+        user: User,
+        facts: AccountFacts,
+        api_open: bool,
+        public_url: Option<String>,
+    ) -> Self {
         Self {
             api_open,
+            public_url,
             user: AccountResponse {
                 user: user.into(),
                 facts,

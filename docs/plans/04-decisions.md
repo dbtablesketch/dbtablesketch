@@ -1714,8 +1714,14 @@ prompts are in both. Rights: the rows T1 to T6 of D24.
   which many instances are not meant to be
 - What is not offered has to look so: a client that finds a web page under
   `/.well-known/` in place of a 404 fails with an error nobody understands
-- The setup texts name an environment variable or a prompt, never the token.
-  Reason: `.mcp.json` and `.vscode/mcp.json` are files people commit
+- The setup texts name an environment variable, never the token. Reason:
+  `.mcp.json` and `.cursor/mcp.json` are files people commit
+- **VS Code gets a variable too, not a password prompt** (2026-12-30). Its
+  documentation now calls `.vscode/mcp.json` deprecated, to be removed in
+  February 2027, and its agent refuses a server that needs a prompt. The file it
+  reads is `.mcp.json`, with `${NAME}` in a header
+- **Cursor is called Grok Build** in its documentation (2026-12-30), and still
+  reads `.cursor/mcp.json`. The tab has the new name and says the earlier one
 
 **The tools**: eight, few enough for an agent to choose well.
 - They call the services of `/v1`, so rights, rules and codes are the same
@@ -1787,10 +1793,10 @@ Sources (read 2026-12-28)
 - code.claude.com/docs/en/mcp: headers, `${VAR}` in `.mcp.json`, output limits
 - developers.openai.com/codex/mcp: `bearer_token_env_var`, 60 seconds for a
   tool; developers.openai.com/apps-sdk/build/auth: OAuth and `noauth`
-- cursor.com/docs/mcp: `headers` with `${env:NAME}`. The page now calls the
-  program Grok Build, so its tab's name: (verify) when MC-05 is built
-- code.visualstudio.com/docs/copilot/reference/mcp-configuration: `inputs` with
-  `promptString` and `password`
+- cursor.com/docs/mcp: `headers` with `${env:NAME}`; the program is called Grok
+  Build there (read again 2026-12-30)
+- code.visualstudio.com/docs/copilot/reference/mcp-configuration: `mcpServers`
+  in `.mcp.json` with `${NAME}`; `inputs` deprecated (read again 2026-12-30)
 - claude.com/docs/connectors/building/authentication: `static_headers`
 
 ## D32. The assistant

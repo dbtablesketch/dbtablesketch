@@ -37,7 +37,7 @@
     {
       listTokens: () => tokensClient.listOwnTokens(),
       listTeams: () => teamsClient.listTeams(),
-      readIsApiOpen: () => accountClient.readIsApiOpen(),
+      readApiAccess: () => accountClient.readApiAccess(),
       revokeToken: (tokenId) => tokensClient.revokeOwnToken(tokenId),
       onSignedOut,
     },
@@ -106,5 +106,6 @@
   {tokensState}
   {newTokenState}
   {providerState}
+  openedAddress={new URL(resolve("/"), window.location.origin).href}
   onSignInAgain={() => void signInAgain()}
 />

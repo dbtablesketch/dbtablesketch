@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-30.
-- [ ] Part 1 Connect an agent
+- [x] Part 1 Connect an agent (2026-12-30; its CI is read by part 2)
 - [ ] Part 2 Texts that really connect
 - [ ] Part 3 The files in a release
 - [ ] Part 4 The two pages
@@ -82,12 +82,17 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D2 (2026-12-30, adviser): the setup texts are made by one function in `packages/` or the app that takes the server's address, and the website calls the same with `https://your-server.example`. Reason: WS-08.5 wants one source.
 - D3 (2026-12-30, adviser): the two pages are made from data by components of the site and not with a finished reference viewer. Reason: WS-08.4 wants no form that sends a request, WS-08.7 nothing from other sites, and the file is ours and small.
 - D4 (2026-12-30, adviser): the pages get their data at build time in one step, `fetch-shown-release`, which has the release's hash list already. Reason: one place decides which release is shown.
+- D5 (2026-12-30, part 1): VS Code gets `.mcp.json` with `${DBTABLESKETCH_TOKEN}`, not a password prompt. Reason: its documentation calls `.vscode/mcp.json` with `inputs` deprecated, to be removed in February 2027, and says that its agent refuses a server that needs a prompt. MC-05.3 and D31 are reworded.
+- D6 (2026-12-30, part 1): the third tab is Grok Build, as its documentation calls the program now, with a line that it was Cursor; the file is still `.cursor/mcp.json`. MC-05.3, D31 and the feature inventory are reworded.
+- D7 (2026-12-30, part 1): `GET` and `PATCH /api/account` also answer `public_url` (null when not set), and without one the page takes the address it was opened at. Reason: no answer of the server told the page `DBTABLESKETCH_PUBLIC_URL`.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 5.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D4.
-- Files: none yet.
-- Open questions: none.
+- Done: part 1. Connect an agent is on `/settings/tokens` below the list and in the design preview (`/design-preview/tokens/list`), not there with `api_open` off, on a team's page or in the static build. Local checks: prettier, eslint, clippy and rustfmt pass; `bun run typecheck` reports only the five WASM modules that are not built in this worktree.
+- Not run yet, CI on part 1's commit is open: `agent-setup-texts.test.ts`, `agent-program-choice.test.ts`, `api-tokens-state.svelte.test.ts`, `tests/server/connect-an-agent.spec.ts`, `tests/e2e/connect-an-agent-preview.spec.ts` and `mc_05_3_...` in `v1_closed.rs`. The commit before it (`5003210e`) had 33 checks passed, none failed and 16 still open when it was last read.
+- Left: parts 2 to 5.
+- For part 2: read part 1's check runs first. The texts come from `agentSetupText(program, serverAddress).content` in `agent-setup-texts.ts`; `format` says JSON or TOML. Placeholders: `${NAME}` (Claude Code, VS Code), `${env:NAME}` (Grok Build), the variable's name in `bearer_token_env_var` (Codex). There is no `${input:...}` (D5), which the part's Known facts still name. `agent-setup-texts.test.ts` exists already: add to it.
+- For part 4: `agent-setup-texts.ts` imports nothing, but it is in the app, and the website depends only on `@dbtablesketch/core-protocol`: move it there, or import it by path (D2 allows both).
+- Decisions: D5 to D7.
+- Files: in `apps/web/src/lib/features/api-tokens/`: `connect-an-agent.svelte`, `agent-setup-texts.ts`, `agent-program-choice.ts`; `apps/web/src/lib/i18n/connect-an-agent-messages.ts`; `accounts/dto.rs` and `accounts/handlers.rs` of the server.
+- Open questions: none. The owner can look at the section in the design preview (MC-05).
