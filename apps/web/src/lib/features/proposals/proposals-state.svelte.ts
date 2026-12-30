@@ -2,7 +2,7 @@
 // from the server through the requests it is given. What a person decides is sent once: when its answer
 // is lost, the proposal is read again and shows what is true, also when somebody else was faster
 // (PR-04.7).
-import { newObjectId } from "#lib/core";
+import { ReviewOutdatedError } from "#lib/features/change-review/review-outdated-error.ts";
 import { problemMessageOf } from "#lib/features/teams/request-problem.ts";
 import { proposalMessages } from "#lib/i18n/proposal-messages.ts";
 import {
@@ -12,8 +12,15 @@ import {
   type ProposalPatch,
   type ProposalRequests,
 } from "#lib/server-api/proposals-client.ts";
-import { AuthRequestError, unexpectedAnswerCode } from "#lib/server-api/server-api-request.ts";
+import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
+import {
+  isAnswerLost,
+  isReviewOutdated,
+  ProposalApplier,
+  whenCome,
+  type ApplyingEditor,
+} from "./apply-proposal.ts";
 import { OpenProposalCount } from "./open-proposal-count.svelte.ts";
 import type {
   DecisionProblem,
@@ -44,6 +51,9 @@ export type ProposalsPorts = {
   canDecide: () => boolean;
   /** Shows a proposal on the diagram until it is applied or closed; answers why it was not, or null. */
   showReview: (proposalToReview: ProposalToReview) => Promise<string | null>;
+  applyingEditor: ApplyingEditor;
+  /** Says something that is about no place in the panel. */
+  tell: (text: string) => void;
 };
 
 type ReadProposals = { proposals: Proposal[]; nextAfter: string | null };
@@ -83,6 +93,7 @@ export class ProposalsState implements ProposalsPanelState {
   });
 
   readonly #ports: ProposalsPorts;
+  readonly #applier: ProposalApplier;
   /** Count what was asked for, since only the answer to the last one counts. */
   #listNumber = 0;
   #openedNumber = 0;
@@ -101,6 +112,13 @@ export class ProposalsState implements ProposalsPanelState {
   constructor(ports: ProposalsPorts) {
     this.#ports = ports;
     this.openCount = ports.openCount ?? new OpenProposalCount();
+    this.#applier = new ProposalApplier({
+      applyProposal: (proposalId, application) =>
+        ports.requests.applyProposal(proposalId, application),
+      userId: ports.userId,
+      editor: ports.applyingEditor,
+      reopen: (proposal) => void this.#reopenAfterUndo(proposal),
+    });
   }
 
   /**
@@ -270,15 +288,54 @@ export class ProposalsState implements ProposalsPanelState {
 
   /** Applies the opened proposal as its review showed it; throws with the reason when it did not. */
   async #apply(digest: string): Promise<void> {
-    const batchId = newObjectId();
-    const problem = await this.#decide(async ({ id }) => {
-      await this.#ports.requests.applyProposal(id, { batchId, digest });
+    const proposalId = this.opened?.id ?? null;
+    // The digest is of the diagram with the changes made here.
+    if (!(await this.#ports.applyingEditor.whenStored())) {
+      throw new Error(proposalMessages.changesNotStored);
+    }
+    if (this.opened?.id !== proposalId) {
+      throw new Error(proposalMessages.notLoadedYet);
+    }
+    const outcome = { applied: null as { hasCome: Promise<void> } | null, isOutdated: false };
+    const problem = await this.#decide(async (proposal) => {
+      try {
+        outcome.applied = await this.#applier.apply(proposal, digest);
+      } catch (error) {
+        outcome.isOutdated = isReviewOutdated(error);
+        throw error;
+      }
       // Its answer is not the proposal, which now says who applied it.
       void this.#readOpened();
     }, isAppliedBy(this.#ports.userId));
     if (problem !== null) {
-      throw new Error(problem);
+      throw outcome.isOutdated ? new ReviewOutdatedError(problem) : new Error(problem);
     }
+    // After a lost answer the proposal was read, and was applied after all.
+    const applied =
+      outcome.applied ??
+      (proposalId === null ? null : this.#applier.takeAppliedAfterAll(proposalId));
+    if (applied !== null) {
+      // The review closes on a diagram that has the changes.
+      await whenCome(applied);
+    }
+  }
+
+  /** The undo of an applied proposal offers this (PR-04.4). Another one may be open by then. */
+  async #reopenAfterUndo(proposal: Proposal): Promise<void> {
+    const problem = await this.#decideAbout(
+      { ...proposal, state: "applied" },
+      ({ id }) => this.#sendReopen(id),
+      isOpen,
+    );
+    this.#ports.tell(
+      problem === null
+        ? proposalMessages.reopened(proposal.title)
+        : `${proposalMessages.notReopened} ${problem}`,
+    );
+  }
+
+  async #sendReopen(proposalId: string): Promise<void> {
+    this.#take(await this.#ports.requests.reopenProposal(proposalId));
   }
 
   goToList(): void {
@@ -294,9 +351,7 @@ export class ProposalsState implements ProposalsPanelState {
   }
 
   reopen(): Promise<DecisionProblem> {
-    return this.#decide(async ({ id }) => {
-      this.#take(await this.#ports.requests.reopenProposal(id));
-    }, isOpen);
+    return this.#decide(({ id }) => this.#sendReopen(id), isOpen);
   }
 
   delete(): Promise<DecisionProblem> {
@@ -331,6 +386,15 @@ export class ProposalsState implements ProposalsPanelState {
     if (opened?.kind !== "ready") {
       return opened?.kind === "gone" ? proposalMessages.gone : proposalMessages.notLoadedYet;
     }
+    return this.#decideAbout(opened.proposal, send, isAsWanted, onGone);
+  }
+
+  async #decideAbout(
+    proposal: Proposal,
+    send: (proposal: Proposal) => Promise<void>,
+    isAsWanted: (proposal: Proposal) => boolean,
+    onGone: ((proposalId: string) => void) | null = null,
+  ): Promise<DecisionProblem> {
     if (!this.#ports.canRead()) {
       return proposalMessages.outOfReach;
     }
@@ -339,10 +403,10 @@ export class ProposalsState implements ProposalsPanelState {
     }
     this.#isDeciding = true;
     try {
-      await send(opened.proposal);
+      await send(proposal);
       return null;
     } catch (error) {
-      return await this.#afterFailure(opened.proposal, error, isAsWanted, onGone);
+      return await this.#afterFailure(proposal, error, isAsWanted, onGone);
     } finally {
       this.#isDeciding = false;
       // A list that was asked for before the decision does not have it.
@@ -578,11 +642,6 @@ const isAppliedBy =
 
 const isGone = (error: unknown): boolean =>
   error instanceof AuthRequestError && error.status === 404;
-
-/** Whether the server may have stored a decision although it seems to have failed. */
-const isAnswerLost = (error: unknown): boolean =>
-  error instanceof AuthRequestError &&
-  (error.status === 0 || error.status >= 500 || error.code === unexpectedAnswerCode);
 
 const wordsOfClosing = ({
   state,

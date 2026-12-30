@@ -3,6 +3,7 @@
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { ReviewOutdatedError } from "#lib/features/change-review/review-outdated-error.ts";
 import type { ProposalRequests } from "#lib/server-api/proposals-client.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
@@ -11,6 +12,7 @@ import { ProposalsState, type ProposalsPorts } from "./proposals-state.svelte.ts
 import {
   holdBack,
   noConnection,
+  PretendEditor,
   PretendServer,
   raihan,
   shibbir,
@@ -38,15 +40,21 @@ function startPanel() {
   const showReview = vi.fn<ProposalsPorts["showReview"]>(
     ({ signal }) => new Promise((resolve) => signal.addEventListener("abort", () => resolve(null))),
   );
+  const editor = new PretendEditor();
+  editor.isLive = false;
+  const tell = vi.fn<(text: string) => void>();
   const panel = new ProposalsState({
     requests,
     userId: shibbir.id,
     canRead: () => reach.canRead,
     canDecide: () => reach.canDecide,
     showReview,
+    applyingEditor: editor,
+    tell,
     unexpectedAnswer: "Odd answer.",
   });
-  return { server, requests, raihansRequests: server.requestsOf(raihan), reach, panel, showReview };
+  const raihansRequests = server.requestsOf(raihan);
+  return { server, requests, raihansRequests, reach, panel, showReview, editor, tell };
 }
 
 /** What is on its way comes in. */
@@ -485,7 +493,9 @@ describe("the review of the opened proposal", () => {
     const { apply } = showReview.mock.lastCall![0];
     const outdated = { code: "review_outdated", message: "Look at it again.", status: 409 };
     vi.mocked(requests.applyProposal).mockRejectedValueOnce(new AuthRequestError(outdated));
-    await expect(apply("seen")).rejects.toThrow("Look at it again.");
+    const refusal = await apply("seen").catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(ReviewOutdatedError);
+    expect(refusal).toMatchObject({ message: "Look at it again." });
     expect(server.find(proposalId).state).toBe("open");
     await apply("seen again");
     expect(requests.applyProposal).toHaveBeenLastCalledWith(proposalId, {
@@ -494,5 +504,69 @@ describe("the review of the opened proposal", () => {
     });
     await settle();
     expect(openedProposal(panel)).toMatchObject({ state: "applied", closedBy: shibbir });
+  });
+
+  test("PR-04.3 nothing is applied before the server has the changes made here", async () => {
+    const { panel, requests, showReview, editor } = await startWithOpened();
+    void panel.review();
+    await settle();
+    editor.isStored = false;
+    const { apply } = showReview.mock.lastCall![0];
+    await expect(apply("seen")).rejects.toThrow("have not reached the server yet");
+    expect(requests.applyProposal).not.toHaveBeenCalled();
+    editor.isStored = true;
+    await apply("seen");
+    expect(requests.applyProposal).toHaveBeenCalledTimes(1);
+  });
+
+  test("PR-04.4 one that was applied after a lost answer is told once its change is there", async () => {
+    const { panel, requests, showReview, editor } = await startWithOpened();
+    editor.isLive = true;
+    void panel.review();
+    await settle();
+    const send = vi.mocked(requests.applyProposal).getMockImplementation()!;
+    vi.mocked(requests.applyProposal).mockImplementationOnce(async (...sent) => {
+      await send(...sent);
+      throw noConnection();
+    });
+    const applied = vi.fn();
+    void showReview.mock.lastCall![0].apply("seen").then(applied);
+    await settle();
+    expect(openedProposal(panel).state).toBe("applied");
+    expect(applied).not.toHaveBeenCalled();
+    const { batchId } = vi.mocked(requests.applyProposal).mock.lastCall![1];
+    editor.bring(batchId, 3);
+    await settle();
+    expect(applied).toHaveBeenCalledOnce();
+    expect(requests.applyProposal).toHaveBeenCalledTimes(1);
+  });
+
+  test("PR-04.4 the undo offers to reopen it, also while another one is open", async () => {
+    const { server, panel, requests, showReview, editor, tell, proposalId } =
+      await startWithOpened();
+    editor.isLive = true;
+    void panel.review();
+    await settle();
+    const applying = showReview.mock.lastCall![0].apply("seen");
+    await settle();
+    editor.bring(vi.mocked(requests.applyProposal).mock.lastCall![1].batchId, 3);
+    await applying;
+    const { title } = server.find(proposalId);
+    expect(editor.steps).toMatchObject([{ undoStep: 3, label: `Apply proposal ${title}` }]);
+    const { versionBefore, offerAfterUndo } = editor.steps[0]!.note;
+    expect(versionBefore).toBe(`Before applying: ${title}`);
+
+    panel.open(server.send());
+    await settle();
+    offerAfterUndo.run();
+    await settle();
+    expect(server.find(proposalId).state).toBe("open");
+    expect(tell).toHaveBeenLastCalledWith(`Reopened the proposal ${title}.`);
+    await requests.deleteProposal(proposalId);
+    offerAfterUndo.run();
+    await settle();
+    expect(tell).toHaveBeenLastCalledWith(
+      "The proposal was not reopened. This proposal does not exist anymore.",
+    );
   });
 });

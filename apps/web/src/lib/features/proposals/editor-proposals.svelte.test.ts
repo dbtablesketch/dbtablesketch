@@ -14,6 +14,7 @@ import { ProposalsState } from "./proposals-state.svelte.ts";
 import {
   holdBack,
   noConnection,
+  PretendEditor,
   PretendServer,
   raihan,
   shibbir,
@@ -67,6 +68,7 @@ function startEditor() {
           unexpectedAnswer: "Odd answer.",
           ...surroundings,
           showReview: (proposalToReview) => reviewProposal(changeReview(), proposalToReview),
+          tell: () => {},
         }),
         userId: shibbir.id,
       }) as OpenedProposals,
@@ -76,6 +78,8 @@ function startEditor() {
     level: () => access.level,
     isAccessEnded: () => access.isEnded,
     changeReview: () => ({ show }),
+    applyingEditor: new PretendEditor(),
+    tellApplied: () => {},
     readOpenProposals: () => requests.listProposals("open", null),
     open,
   });

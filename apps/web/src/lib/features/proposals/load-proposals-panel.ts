@@ -17,12 +17,19 @@ export const proposalsInEditor =
         takeAsked: takeAskedProposal,
         create: (
           diagramId: string,
-          ports: Omit<EditorProposalsPorts, "open" | "readOpenProposals">,
+          ports: Omit<EditorProposalsPorts, "open" | "readOpenProposals" | "tellApplied">,
         ) =>
           new EditorProposals({
             ...ports,
             readOpenProposals: async () =>
               (await import("./read-open-proposals.ts")).readOpenProposals(diagramId),
+            tellApplied: (message, ownUserId) =>
+              void import("./tell-applied-proposal.ts")
+                .then(({ tellAppliedProposalOf }) =>
+                  tellAppliedProposalOf(diagramId, message, ownUserId),
+                )
+                // Without its chunk the change is there all the same.
+                .catch(() => {}),
             open: async (surroundings) =>
               (await import("./open-proposals.ts")).openProposals(diagramId, surroundings),
           }),

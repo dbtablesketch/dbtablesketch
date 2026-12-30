@@ -64,6 +64,19 @@ impl Room {
         outcome
     }
 
+    /// A batch that the server makes for one of them, as an applied proposal is. Nobody has it yet.
+    pub(super) fn make_on_server(
+        &mut self,
+        user_id: &str,
+        batch_id: &str,
+        operations: &Value,
+    ) -> String {
+        let batch = json!({ "type": "batch", "batch_id": batch_id, "created_ids": [],
+            "base_revision": self.server.document.revision(), "operations": operations });
+        let answer = self.server.accept(user_id, &batch.to_string());
+        answer.text().to_string()
+    }
+
     fn require_equal(&mut self) {
         let expected = self.server.document.to_json();
         assert_eq!(self.omar.document_json(), expected);

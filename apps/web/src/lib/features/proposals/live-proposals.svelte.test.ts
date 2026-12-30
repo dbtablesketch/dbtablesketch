@@ -2,9 +2,9 @@
 import type { LiveJoinedMessage, LiveProposalMessage } from "@dbtablesketch/core-protocol";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { LiveProposals } from "./live-proposals.svelte.ts";
+import { LiveProposals, type LiveProposalsPorts } from "./live-proposals.svelte.ts";
 
-const joined = { type: "joined" } as LiveJoinedMessage;
+const joined = { type: "joined", user_id: "shibbir" } as LiveJoinedMessage;
 const sent: LiveProposalMessage = {
   type: "proposal",
   proposal_id: "proposal-0001",
@@ -24,7 +24,9 @@ afterEach(() => {
 function startLive() {
   const reach = { canRead: true };
   const read = vi.fn<() => void>();
-  return { reach, read, live: new LiveProposals({ read, canRead: () => reach.canRead }) };
+  const tellApplied = vi.fn<LiveProposalsPorts["tellApplied"]>();
+  const live = new LiveProposals({ read, canRead: () => reach.canRead, tellApplied });
+  return { reach, read, tellApplied, live };
 }
 
 test("PR-02.2 joining and each message read again, also after a lost connection", async () => {
@@ -68,4 +70,18 @@ test("PR-02.2 nothing is read out of reach, nor after the diagram was left", asy
   live.stop();
   await vi.advanceTimersByTimeAsync(5_000);
   expect(read).toHaveBeenCalledTimes(1);
+});
+
+test("PR-04.3 one that was applied is told, with whose connection this is, and nothing else is", () => {
+  const { live, reach, tellApplied } = startLive();
+  const applied: LiveProposalMessage = { ...sent, change: "applied", open_count: 0 };
+  live.take(joined);
+  live.take(sent);
+  expect(tellApplied).not.toHaveBeenCalled();
+  live.take(applied);
+  expect(tellApplied).toHaveBeenCalledExactlyOnceWith(applied, "shibbir");
+  reach.canRead = false;
+  live.take(applied);
+  expect(tellApplied).toHaveBeenCalledOnce();
+  live.stop();
 });

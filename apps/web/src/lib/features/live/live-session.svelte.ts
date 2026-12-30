@@ -69,6 +69,8 @@ export type LiveReceived = {
   notApplied: LiveNotApplied[];
   /** Whether it is the confirmation of an own change. */
   isOwn: boolean;
+  /** The undo step that a batch became which the server made for this tab (`live.expect_own`). */
+  ownStep?: number;
   /** What the change took the place of, whoever it was of. */
   replaced: LiveReplacedChange[];
 };
@@ -537,6 +539,7 @@ export class LiveSession {
           message: answer,
           notApplied: received.not_applied,
           isOwn,
+          ownStep: received.own_step,
           replaced: received.replaced ?? [],
         });
         this.#followKept();

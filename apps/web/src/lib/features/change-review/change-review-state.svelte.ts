@@ -16,6 +16,7 @@ import type { ViewportState } from "#lib/state/viewport-state.svelte.ts";
 import { loadChangeReview } from "./load-change-review.ts";
 import { namesIn } from "./object-names.ts";
 import type { ChangesThatDoNotFit, ListedChanges } from "./meant-changes.ts";
+import { ReviewOutdatedError } from "./review-outdated-error.ts";
 import type { PatchReview, ReviewedPatch } from "./reviewed-changes.ts";
 
 /** The diagram behind an open review is tried again at most this often. */
@@ -61,7 +62,11 @@ export type ReviewRequest = ChangesToReview & {
   isShownWithoutFit?: boolean;
   /** Closes the review when it ends, and nothing can be applied from it any more. */
   signal?: AbortSignal;
-  /** Applies what was reviewed in place of the open diagram's core, such as at the server (PR-05.4). */
+  /**
+   * Applies what was reviewed in place of the open diagram's core, such as at the server (PR-05.4).
+   * After a `ReviewOutdatedError` the diagram is looked at again; any other failure is said, and the
+   * person can try once more.
+   */
   applyReviewed?: (reviewed: ReviewedPatch) => Promise<void>;
   /**
    * Called with what was applied, before `show` resolves, and the number of its undo step
@@ -125,7 +130,7 @@ export class ChangeReviewState {
   reviewed = $state.raw<ReviewedPatch | null>(null);
   /** In place of `reviewed` while the changes do not fit and a list of them is known. */
   unfitting = $state.raw<ChangesThatDoNotFit | null>(null);
-  /** That what is listed is not what was listed before. */
+  /** That what is listed is not what was listed before, or why Apply did not work and may next time. */
   notice = $state<string | null>(null);
   /** Why the changes do not fit the diagram as it is now. */
   #problem = $state<string | null>(null);
@@ -437,6 +442,7 @@ export class ChangeReviewState {
     let undoStep: number | null = null;
     try {
       if (visit.request.applyReviewed) {
+        this.notice = null;
         await visit.request.applyReviewed(reviewed);
       } else {
         undoStep = await this.#ports.session.applyReviewed(
@@ -454,13 +460,17 @@ export class ChangeReviewState {
         this.#end({ outcome: "closed" });
         return;
       }
-      if (error instanceof CoreRequestError && error.code !== "unsupported") {
+      const isOutdated = error instanceof ReviewOutdatedError;
+      if (isOutdated || (error instanceof CoreRequestError && error.code !== "unsupported")) {
         // The diagram is another one by now: the new review says what the changes do to it.
         this.#isOutdated = true;
         await this.#look();
-        if (visit === this.#visit && error.code === "conflict") {
+        if (visit === this.#visit && (isOutdated || error.code === "conflict")) {
           this.notice = visit.request.changedNotice ?? labels.diagramChanged;
         }
+      } else if (visit.request.applyReviewed) {
+        this.notice = this.#wordsOf(error, visit.changes);
+        this.#lookLater();
       } else {
         this.#problem = this.#wordsOf(error, visit.changes);
         this.#lookLater();

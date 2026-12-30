@@ -55,6 +55,14 @@ export const proposalMessages = {
   /** The review of a proposal whose diagram somebody else has changed (PR-03.6). */
   diagramChanged: "The diagram has changed. This is the proposal on the diagram as it is now.",
   undoLabel: (title: string) => `Apply proposal ${title}`,
+  /** What the server names the version that it tags before it applies a proposal (VH-07.1). */
+  versionBefore: (title: string) => `Before applying: ${title}`,
+  /** After the undo of an applied proposal, which stays applied until then (PR-04.4). */
+  reopenApplied: "Reopen proposal",
+  reopened: (title: string) => `Reopened the proposal ${title}.`,
+  notReopened: "The proposal was not reopened.",
+  /** Changes of the editor that the server does not have yet, on which it would not find what was seen. */
+  changesNotStored: "Your last changes have not reached the server yet. Try again in a moment.",
   notReadable: "The changes of this proposal could not be loaded.",
   /** Why it does not fit (PR-05.2): "Add column discount: the table orders was deleted." */
   misfit: (operationText: string, reason: string) =>

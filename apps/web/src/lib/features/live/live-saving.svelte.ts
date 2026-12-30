@@ -2,10 +2,13 @@
 // open, the revision it leaves for whoever saves or tags it, and what waits for its confirmations.
 import type {
   EventPayload,
+  Id,
   LiveBatchMessage,
   LivePosition,
   LiveUnsentCode,
 } from "@dbtablesketch/core-protocol";
+
+import { SvelteMap } from "svelte/reactivity";
 
 import { liveMessages } from "#lib/i18n/live-messages.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
@@ -106,6 +109,8 @@ export class LiveSaving implements LiveSavingPort {
    */
   #collected: { conflicts: Conflict[]; isAnyRefused: boolean } | null = null;
   #wasSending = false;
+  /** Who is told that a change the server makes for this tab is here, by the id of its batch. */
+  readonly #expected = new SvelteMap<Id, (undoStep: number) => void>();
   /** What the list of refused changes says; empty while it is closed. */
   refusedChanges = $state.raw<readonly Conflict[]>([]);
 
@@ -301,6 +306,42 @@ export class LiveSaving implements LiveSavingPort {
     return this.isInUse && this.waitingCount === 0;
   }
 
+  /**
+   * The server is about to make a change for this tab, such as applying a proposal (PR-04.4): it becomes
+   * an own undo step with the label when it comes, which `onCome` is told. False when nothing can bring
+   * it, as without a live connection.
+   */
+  async expectOwn(
+    batchId: Id,
+    label: string,
+    onCome: (undoStep: number) => void,
+  ): Promise<boolean> {
+    if (!this.isInUse) {
+      return false;
+    }
+    this.#expected.set(batchId, onCome);
+    try {
+      await this.#tellExpected(batchId, label);
+      return true;
+    } catch {
+      // The core has no live document now, such as while the diagram is loaded again.
+      this.#expected.delete(batchId);
+      return false;
+    }
+  }
+
+  /** The server did not make that change after all. */
+  async expectNoLonger(batchId: Id): Promise<void> {
+    if (this.#expected.delete(batchId)) {
+      await this.#tellExpected(batchId, null).catch(() => {});
+    }
+  }
+
+  async #tellExpected(batchId: Id, label: string | null): Promise<void> {
+    const core = this.#options.session.liveCore();
+    await core.request("live.expect_own", { batch_id: batchId, label });
+  }
+
   async readKept(): Promise<KeptInDraft | null | undefined> {
     const live = this.#live;
     if (live === null || !this.isInUse) {
@@ -369,6 +410,7 @@ export class LiveSaving implements LiveSavingPort {
     this.#isKeptWanted = false;
     this.#isKeptTooOld = false;
     this.keptCode = null;
+    this.#expected.clear();
     this.#showCollected();
     live.close();
     this.#options.storage.setLive(this.#diagramId, false);
@@ -450,7 +492,9 @@ export class LiveSaving implements LiveSavingPort {
     let typedTexts: string[] = [];
     if (message.type === "batch") {
       const connectionId = this.#live?.connectionId ?? null;
-      const isOwn = connectionId !== null && message.connection_id === connectionId;
+      const isOwn =
+        received.ownStep !== undefined ||
+        (connectionId !== null && message.connection_id === connectionId);
       if (!isOwn && !received.isOwn && restoredVersionOf(message) !== null) {
         typedTexts = this.#removedObjects?.takeTypedTexts() ?? [];
       } else {
@@ -467,7 +511,16 @@ export class LiveSaving implements LiveSavingPort {
       this.#options.onBatch?.(message, isOwn || received.isOwn);
     }
     this.#tellConflicts(received, typedTexts);
+    this.#tellExpectedCame(received);
     this.#followAnswers();
+  }
+
+  #tellExpectedCame({ message, ownStep }: LiveReceived): void {
+    const tellCame = this.#expected.get(message.batch_id);
+    if (ownStep !== undefined && tellCame !== undefined) {
+      this.#expected.delete(message.batch_id);
+      tellCame(ownStep);
+    }
   }
 
   /** Once the server has answered every change, those who wait for that hear it. */

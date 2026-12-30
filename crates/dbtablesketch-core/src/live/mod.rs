@@ -39,6 +39,8 @@ pub use written_fields::{NameChange, WrittenCell, WrittenField, WrittenFields, W
 
 #[cfg(all(test, feature = "dbml-import"))]
 mod code_simulation_tests;
+#[cfg(test)]
+mod expected_batch_tests;
 #[cfg(all(test, feature = "dbml-import"))]
 mod live_code_session_tests;
 #[cfg(all(test, feature = "dbml-import"))]

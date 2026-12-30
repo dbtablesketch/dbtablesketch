@@ -1,5 +1,5 @@
 // What the live connection says of the open diagram's proposals (PR-02.2). A message is not kept and does
-// not have all that a row shows, so each one only asks to read again, at most once a second: in which
+// not have all that a row shows, so for the panel each one only asks to read again, at most once a second: in which
 // order it comes with a save, a reload or a change of access makes no difference.
 import type { LiveJoinedMessage, LiveProposalMessage } from "@dbtablesketch/core-protocol";
 
@@ -14,6 +14,8 @@ export type LiveProposalsPorts = {
   read: () => void;
   /** Whether the proposals are within the person's reach. */
   canRead: () => boolean;
+  /** Somebody applied a proposal, maybe this person. */
+  tellApplied: (message: LiveProposalMessage, ownUserId: string) => void;
 };
 
 export class LiveProposals {
@@ -23,6 +25,8 @@ export class LiveProposals {
   readonly #ports: LiveProposalsPorts;
   #lastReadAt = Number.NEGATIVE_INFINITY;
   #timer: ReturnType<typeof setTimeout> | null = null;
+  /** Whose connection it is; null before it has joined. */
+  #ownUserId: string | null = null;
 
   constructor(ports: LiveProposalsPorts) {
     this.#ports = ports;
@@ -35,6 +39,9 @@ export class LiveProposals {
     }
     if (news.type === "joined") {
       this.isFollowing = true;
+      this.#ownUserId = news.user_id;
+    } else if (news.change === "applied" && this.#ownUserId !== null && this.#ports.canRead()) {
+      this.#ports.tellApplied(news, this.#ownUserId);
     }
     this.readSoon();
   }

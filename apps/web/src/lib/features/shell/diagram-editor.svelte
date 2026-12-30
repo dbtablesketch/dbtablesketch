@@ -79,6 +79,7 @@
   import { proposalsInEditor } from "#lib/features/proposals/load-proposals-panel.ts";
   import { loadOpenedLinkLog } from "#lib/features/diagram-links/load-diagram-links.ts";
   import { RestoreSteps } from "#lib/features/diagrams/restore-steps.ts";
+  import { StepNotes } from "#lib/features/diagrams/step-notes.ts";
   import { createDiagramCommands } from "#lib/features/diagrams/create-diagram-commands.ts";
   import { otherDiagrams, type DiagramSwitch } from "#lib/features/diagrams/diagram-switch.ts";
   import DiagramSettingsDialog from "#lib/features/diagrams/diagram-settings-dialog.svelte";
@@ -603,6 +604,16 @@
           level: () => (access?.isEnded ? "view" : (access?.level ?? null)),
           isAccessEnded: () => access?.isEnded ?? false,
           changeReview: () => changeReview,
+          applyingEditor: {
+            whenStored: async () => !liveSaving?.isInUse || (await liveSaving.whenConfirmed()),
+            expectOwn: async (batchId, label, onCome) =>
+              (await liveSaving?.expectOwn(batchId, label, onCome)) ?? false,
+            expectNoLonger: async (batchId) => liveSaving?.expectNoLonger(batchId),
+            noteStep: (undoStep, label, note) => {
+              stepNotes.add(undoStep, note);
+              session.announcer.say(label);
+            },
+          },
         })
       : null;
   if (proposalsInEditor) {
@@ -780,6 +791,7 @@
   let isAboutDialogOpen = $state(false);
   let isCommandPaletteOpen = $state(false);
   const restoreSteps = new RestoreSteps();
+  const stepNotes = new StepNotes(() => session.openCount);
   const diagramCommands = createDiagramCommands({
     controller,
     session,
@@ -811,6 +823,7 @@
     now: currentTimeIso,
     nameOfUser: (userId) => liveSaving?.nameOf(userId) ?? null,
     restoreSteps,
+    stepNotes,
     place,
     isOnServer,
   });

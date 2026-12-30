@@ -282,6 +282,16 @@ export type LiveStartPayload = { revision: number; access: LiveAccess };
 /** `live.receive`: a message of the server that is the core's to read. */
 export type LiveReceivePayload = { message: LiveBatchMessage | LiveRefusedMessage };
 
+/**
+ * `live.expect_own`: the server makes the batch with this id for this tab, such as an applied proposal.
+ * Once it comes it is an undo step here that goes back only whole.
+ */
+export type LiveExpectOwnPayload = {
+  batch_id: Id;
+  /** The label of the undo step; null when the batch is not expected any more. */
+  label: string | null;
+};
+
 /** An object as a sentence names it. */
 export type LiveNamedObject = {
   /** `table`, `column`, ...; `diagram` for the diagram as a whole. */
@@ -337,6 +347,8 @@ export type LiveReceiveResult = {
   not_applied: LiveNotApplied[];
   /** True when the batch is an own one, which is confirmed with it. Left out otherwise. */
   is_own?: true;
+  /** The number of the undo step that an expected batch became. Left out otherwise. */
+  own_step?: number;
   /** What the batch took the place of, whoever it was of. Left out when there is nothing. */
   replaced?: LiveReplacedChange[];
 };

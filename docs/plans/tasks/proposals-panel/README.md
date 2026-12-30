@@ -78,7 +78,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 Requests and state
 - [x] Part 3 In the editor
 - [x] Part 4 A proposal on the canvas
-- [ ] Part 5 Apply, and its undo
+- [x] Part 5 Apply, and its undo
 - [ ] Part 6 Without a live connection, and the version
 - [ ] Part 7 Large diagrams
 - [ ] Part 8 Keyboard, attacks, the whole way, and ready
@@ -103,34 +103,30 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D16 (2026-12-30, part 4): Hide unchanged keeps a table that a row of the list leads to, as well as what PR-03.3 names: one that only moves, and the one in which a changed enum is shown. The lines of a changed table count as its lines. Reason: a step must never lead to something hidden.
 - D17 (2026-12-30, part 4): "Edited since" says the value then and now in a line of its own above the change, which has the value now and the proposed one. Reason: the words for each field exist for two values.
 - D18 (2026-12-30, part 4): `proposalsPanelGzipBytes` is 16,000: 13,765 measured with CI's WASM modules, plus about 10%, rounded up to the next kB. Reason: the review's head, its words and what a misfit says come with the panel.
+- D19 (2026-12-30, part 5): the others' notice reads the proposal for its title, and who applied it by the id of `closed_by`. When that fails, nothing is said. Reason: the live message names nothing of what is in a proposal, on purpose, and the change itself is there.
+- D20 (2026-12-30, part 5): the name of VH-07's version is written in the app too (`proposalMessages.versionBefore`), as the server writes it. Reason: Apply answers its id alone, and `apply-proposal.spec.ts` compares both names.
+- D21 (2026-12-30, part 5): what a step's undo says is kept by the number of the step (`StepNotes`), so `followStep` stays in the assistant's folder. Reason: whoever undoes knows the number just before, so nothing has to be followed.
+- D22 (2026-12-30, part 5): after a failed Apply at the server the reason stands where the notice is, and Apply stays on. Reason: a lost connection has to let the person try again, and what cannot be applied any more takes Apply away by itself.
+- D23 (2026-12-30, part 5): the review closes once the change is in the diagram here, or 5 seconds after the answer. Reason: the view goes to what is new, which has to be there.
 
 ## Handoff
 
-- Done: parts 1 to 4. A proposal opens in the editor's review: from Review changes at its head in the panel, and at once from a link. `ProposalsState.review` reads the patch and calls `reviewProposal` (`proposal-review.ts`), which gives `ChangeReviewState.show` its request; `endReview` closes it when the proposal is deleted, another one is opened or another account signs in.
-- New in every review, Take to your AI and the assistant too: Hide unchanged (PR-03.3), "Edited since" (PR-05.3) and the sample rows of a new table (D5). `docs/plans/11-ui-architecture.md`, Review of changes, says what the request takes now.
-- A proposal that does not fit shows the diagram as it is with the list of `first_changes` (`meant-changes.ts`), and says "Add column discount: the table orders was deleted." It fits again by itself.
-- The design preview reviews its made-up proposals (`preview-proposal-changes.ts`): one is edited since, one does not fit, one changes nothing any more.
-- Checked here: format, lint of the changed files, types (only the five errors about the WASM modules, which are not built in this worktree), and the sizes of both builds with CI's modules: the panel 13,765 bytes (D18), the static build within its budgets and without a trace of the panel. All of that was before `develop` was merged in: the types of the merged code were not checked here, since the laptop ran out of memory, so read `js` first. CI on this part's commit is still open.
-- Not run yet, CI runs them: `proposal-review.test.ts` (new), `proposals-state.svelte.test.ts`, `editor-proposals.svelte.test.ts`, `reviewed-changes.test.ts`, `change-review-state.svelte.test.ts`; `server/proposal-review.spec.ts` and `server/design-parity-proposal-review.spec.ts` (new), `server/proposal-link.spec.ts`, `server/proposals-preview.spec.ts`; and, since the review has a new checkbox, `change-review*.spec.ts`, `design-parity-change-review.spec.ts` and `take-to-ai*.spec.ts`.
-- CI of part 3 (`b958c78b`): every job has ended, and what failed is mended in this part's commits. All of it was in tests but the first:
-  - `js`: the static preview of a test build had the panel's texts, since `load-preview-proposals.ts` asked for `DEV`, which is true there. It asks for `MODE` now, as the assistant's does.
-  - `e2e (app 5/6)`: `proposals-static.spec.ts` reloaded a diagram that nobody had saved.
-  - `server e2e (4/5)`: `sendProposal` read the id beside `data` and not in it, so every test that used the id asked for "undefined" (three of `proposal-link.spec.ts`, two of `proposals-panel.spec.ts`).
-  - `server e2e (2/5)`: `design-parity-assistant.spec.ts` compared the AI tab, which the fifth tab moved by a part of a pixel (44 of 600 pixels). The test hides the other tabs for this one picture. This is the only change to a test of the assistant. An answer that differed by 1 of 226,156 pixels in one run is mended by #1422.
-- The pictures `proposals-outdated` and `proposals-ended` were looked at in the light theme, and are as they should be.
+- Done: parts 1 to 5. Apply asks the server and the change comes in as one own undo step, whole or not at all.
+- How it goes (`apply-proposal.ts`, `ProposalApplier`): it waits until the server has the editor's changes (`whenConfirmed`), tells the core which batch is its own (`live.expect_own`, through `LiveSaving.expectOwn`), sends the request and waits for the batch. The order of the two makes no difference. After a lost answer the same batch id is kept for the next try; after a refusal it is not expected any more.
+- `live.expect_own` is in the core (`live_session.rs`), the protocol and `docs/plans/09-core-interface.md`. The answer of `live.receive` has `own_step`, the number of the undo step.
+- The undo: "Undone: Apply proposal <title>" has Reopen proposal beside Redo for 10 seconds. A refused one names who changed it and the version "Before applying: <title>".
+- `ChangeReviewState`: `applyReviewed` throws a `ReviewOutdatedError` for `review_outdated`, `proposal_does_not_fit` and `no_changes`, and the review looks again with the notice; any other failure is said in the notice (D22).
+- The others are told by `tell-applied-proposal.ts`. What they had waiting needed nothing new: RT-01.7's notice says it.
+- Checked here: `cargo fmt`, `cargo check` with the core's unit tests compiled, `cargo clippy` of the core, format and lint of the changed files, types of the protocol and the app (only the five errors about the WASM modules, which are not built in this worktree). The sizes were not measured: the panel had 13,765 of 16,000 bytes before this part.
+- Not run yet, CI runs them: in the core `live/expected_batch_tests.rs` (new) and `capabilities.rs`; `apply-proposal.test.ts`, `tell-applied-proposal.test.ts` and `step-notes.test.ts` (new), `proposals-state.svelte.test.ts`, `editor-proposals.svelte.test.ts`, `live-proposals.svelte.test.ts`, `live-saving.svelte.test.ts`, `change-review-state.svelte.test.ts`, `undo-commands.test.ts`, `refused-step.test.ts`, `live-core-worker.test.ts`, `wasm-core.test.ts`; `server/apply-proposal.spec.ts` (new, six tests with two people).
+- CI of part 4 (`ca8fcb3d`): nothing had failed when this part was pushed, but `js`, `performance`, `docker image` and every browser job had not ended, and the push cancels them. So what part 4 left untested is first seen on this part's commit: its list was `proposal-review.test.ts`, `reviewed-changes.test.ts`, `server/proposal-review.spec.ts`, `server/design-parity-proposal-review.spec.ts`, `server/proposal-link.spec.ts`, `server/proposals-preview.spec.ts`, `change-review*.spec.ts`, `design-parity-change-review.spec.ts` and `take-to-ai*.spec.ts`. Read `js` first.
 - Look at in CI first: the pictures `proposal-review-*` are new, and nobody has looked at them; the canvas builds that hide objects (`canvas-view.svelte`) run in every canvas, with nothing hidden.
-- `origin/develop` is merged in, with #1422 (steadied tests, AI-03.4 among them) and `mcp-setup-and-reference` (#1420).
-- For part 5:
-  - Apply works in its simplest form: `ProposalsState.#apply` sends the digest with a new `batchId`, reads the proposal again and gives a refusal to the review as its reason. **Missing**: `live.expect_own`, so the change comes in as somebody else's and is no undo step here; what others are told; Reopen after the undo.
-  - 409 `review_outdated` says the server's words where Apply is off, but `ChangeReviewState.apply` does not look again after it, as it does after the core's `conflict`: an error of `applyReviewed` has no type for that yet. After any failure Apply stays off, with the reason, until the diagram changes or the review is opened anew: a lost connection should let the person try again.
-  - `onApplied` gets null as the undo step when `applyReviewed` is used. The words "Apply proposal <title>" are `proposalMessages.undoLabel`, given with the request and not used by the server's way.
-  - The test of PR-02.2 with two people has sent, declined, reopened and deleted. **Applied is missing**: `applyChanges` of `e2e/change-review-pages.ts` does it now.
+- For part 6: without a live connection `whenStored` answers yes at once and `expectOwn` no, both in the `applyingEditor` of `diagram-editor.svelte`. So Apply works at the server today, saves nothing first, and the diagram here does not follow. That is where part 6 begins. The answer of the request has `versionId`, which nothing uses yet.
 - For part 7: `reviewedChanges` works `unchangedIds` out only when Hide unchanged is on. The review of a misfit reads the whole diagram once more for its names.
-- For part 8: the changelog and the row of the comparison are not written yet. Hide unchanged and "Edited since" are in the other reviews too, which the changelog can say. The preview has the Proposals tab only at `?show=proposals...`, and no View > Proposals.
+- For part 8: the changelog and the row of the comparison are not written yet. Hide unchanged and "Edited since" are in the other reviews too, which the changelog can say. The preview has the Proposals tab only at `?show=proposals...`, and no View > Proposals. Its undo of an applied proposal does not offer Reopen proposal, which the editor's does: add it there, so both are the same (CV-19).
 - For the owner's look, from part 1: in the dark theme the chosen one of Open and Closed hardly stands out, as in the Discussions panel.
-- Known limits: with more than 50 open ones, the number does not know when those on pages that were not read expire, and the next answer of any list corrects it. When the number alone cannot be read, nothing says so. A proposal that expires while its review is open keeps Apply until something is read again; the server refuses it then. In the list of what was meant, a change that names other objects is left out when its own object is gone.
-- Checked by the adviser on the commits, Status and Handoff of part 4 (`b7bfc97c`), 2026-12-30; its CI was still open, and its diff is reviewed while part 5 runs: what is found comes as a message. D14 is accepted.
-- Left: parts 5 to 8.
-- Decisions: D1 to D18, D14 to D18 new.
-- Files: those named above, `proposal-decisions.svelte`, `proposal-review-head.svelte`, `preview-proposal-review.ts`; `sendProposal` takes operations, and `reviewOpenedProposal` is new in `tests/server/proposal-steps.ts`.
+- Known limits: with more than 50 open ones, the number does not know when those on pages that were not read expire, and the next answer of any list corrects it. When the number alone cannot be read, nothing says so. A proposal that expires while its review is open keeps Apply until something is read again; the server refuses it then. In the list of what was meant, a change that names other objects is left out when its own object is gone. When the diagram has to be loaded again between Apply and its change, there is no undo step, as for every step before a reload; the version is there.
+- Left: parts 6 to 8.
+- Files: those named above; `load-proposals-panel.ts`, `open-proposals.ts` and `editor-proposals.svelte.ts` hand `applyingEditor` on, and `PretendEditor` in `proposals-under-test.ts` plays it in tests.
+- Decisions: D1 to D23, D19 to D23 new.
 - Open questions: none.

@@ -1,5 +1,6 @@
 // What the tests of the panel's state share: a pretend server that keeps proposals and decides as the
 // real one does, asked by two people.
+import type { StepNote } from "#lib/features/diagrams/step-notes.ts";
 import {
   ProposalClosedError,
   type ProposalPatch,
@@ -7,6 +8,7 @@ import {
 } from "#lib/server-api/proposals-client.ts";
 import { AuthRequestError, unreachableCode } from "#lib/server-api/server-api-request.ts";
 
+import type { ApplyingEditor } from "./apply-proposal.ts";
 import type { Proposal, ProposalParticipant, ProposalState } from "./proposal.ts";
 import { proposalStateAt } from "./proposal-expiry.ts";
 
@@ -133,6 +135,39 @@ export class PretendServer {
   #change(changed: Proposal): Proposal {
     this.proposals = this.proposals.map((kept) => (kept.id === changed.id ? changed : kept));
     return changed;
+  }
+}
+
+/** The editor's part of applying: a change comes when the test says so. */
+export class PretendEditor implements ApplyingEditor {
+  isStored = true;
+  /** Whether there is a live connection. */
+  isLive = true;
+  /** The expected changes, by the ids of their batches. */
+  readonly expected = new Map<string, { label: string; onCome: (undoStep: number) => void }>();
+  readonly steps: { undoStep: number; label: string; note: StepNote }[] = [];
+
+  whenStored = async () => this.isStored;
+
+  expectOwn = async (batchId: string, label: string, onCome: (undoStep: number) => void) => {
+    if (this.isLive) {
+      this.expected.set(batchId, { label, onCome });
+    }
+    return this.isLive;
+  };
+
+  expectNoLonger = async (batchId: string) => {
+    this.expected.delete(batchId);
+  };
+
+  noteStep = (undoStep: number, label: string, note: StepNote) => {
+    this.steps.push({ undoStep, label, note });
+  };
+
+  /** The change comes in over the live connection. */
+  bring(batchId: string, undoStep: number): void {
+    this.expected.get(batchId)?.onCome(undoStep);
+    this.expected.delete(batchId);
   }
 }
 

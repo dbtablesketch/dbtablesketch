@@ -714,7 +714,17 @@ const outcome = await changeReview.show({
   `changedNotice` the notice of PR-03.6. `isApplyOffered` is asked again whenever
   something it reads changes; without it there is no Apply and no reason
 - `applyReviewed` applies in place of the open diagram's core and gets the
-  reviewed answer with its `digest`
+  reviewed answer with its `digest`. After a `ReviewOutdatedError` the diagram is
+  looked at again with the notice of PR-03.6; any other failure is said, and
+  Apply stays on for another try
+- A proposal is applied by `ProposalApplier` (`features/proposals/apply-proposal.ts`,
+  PR-04.4): it waits until the server has the editor's changes, names the batch
+  to the core (`live.expect_own`, through `LiveSaving.expectOwn`), sends the
+  request, and lets the review close once the batch is in the diagram. After a
+  lost answer the same batch id is sent again. `StepNotes`
+  (`features/diagrams/step-notes.ts`) has what the messages of the step's undo
+  say: the version before it, and Reopen proposal. The others are told by
+  `tell-applied-proposal.ts`, after the live message
 - Hide unchanged (PR-03.3) is the same for every review. The canvas works
   everything out as before and leaves `CanvasState.hiddenObjectIds` out of what
   it draws, so nothing moves

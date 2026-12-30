@@ -14,3 +14,8 @@ export const proposalRequestMessages = {
   unreachable: "The server could not be reached.",
   unexpectedAnswer: "The server gave an unexpected answer.",
 };
+
+/** What people are told while they edit the diagram (PR-04.3). */
+export const proposalNotices = {
+  appliedBy: (person: string, title: string) => `${person} applied the proposal ${title}.`,
+};

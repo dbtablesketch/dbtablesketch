@@ -9,6 +9,7 @@ import { changeReviewStateMessages as labels } from "#lib/i18n/change-review-sta
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 
 import { ChangeReviewState, showWhatIsNew, type Misfit } from "./change-review-state.svelte.ts";
+import { ReviewOutdatedError } from "./review-outdated-error.ts";
 import type { PatchReview, ReviewedPatch } from "./reviewed-changes.ts";
 
 vi.mock("./load-change-review.ts", () => ({
@@ -447,6 +448,34 @@ describe("changes that have their ids", () => {
     expect(applyReviewed).toHaveBeenCalledExactlyOnceWith(shown);
     expect(onApplied).toHaveBeenCalledExactlyOnceWith(shown, null);
     expect(session.applyReviewed).not.toHaveBeenCalled();
+  });
+
+  test("PR-05.4 when somebody else finds another diagram it is looked at again, and says so", async () => {
+    const { review, core, session } = openEditor();
+    const applyReviewed = vi.fn(() => Promise.reject(new ReviewOutdatedError("Look again.")));
+    void review.show({ ...withIds, applyReviewed, changedNotice: "It is another one now." });
+    await settle();
+    core.digest = "second";
+    const lookCount = session.reviewPatch.mock.calls.length;
+    await review.apply(review.reviewed!);
+    expect(session.reviewPatch).toHaveBeenCalledTimes(lookCount + 1);
+    expect(review.reviewed?.answer.digest).toBe("second");
+    expect(review.notice).toBe("It is another one now.");
+    expect(review.refusal).toBeNull();
+    expect(review.isOpen).toBe(true);
+  });
+
+  test("PR-04.3 after a lost connection the person hears it and can try again", async () => {
+    const { review } = openEditor();
+    const applyReviewed = vi.fn(() => Promise.resolve());
+    applyReviewed.mockRejectedValueOnce(new Error("The server could not be reached."));
+    const outcome = review.show({ ...withIds, applyReviewed });
+    await settle();
+    await review.apply(review.reviewed!);
+    expect(review.notice).toBe("The server could not be reached.");
+    expect(review.refusal).toBeNull();
+    await review.apply(review.reviewed!);
+    expect(await outcome).toEqual({ outcome: "applied" });
   });
 
   test("AI-07.1 trying changes shows nothing", async () => {

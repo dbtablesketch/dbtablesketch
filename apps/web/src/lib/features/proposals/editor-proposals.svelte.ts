@@ -4,6 +4,8 @@
 import { untrack } from "svelte";
 import { on } from "svelte/events";
 
+import type { LiveProposalMessage } from "@dbtablesketch/core-protocol";
+
 import type { EditorCommand } from "#lib/commands/command-registry.ts";
 import { pollWhileVisible } from "#lib/features/discussions/discussion-polling.ts";
 import type { ProposalListPage } from "#lib/server-api/proposals-client.ts";
@@ -23,6 +25,10 @@ export type EditorProposalsPorts = {
   isAccessEnded: () => boolean;
   /** The editor's review of changes. */
   changeReview: ProposalsSurroundings["changeReview"];
+  /** What applying needs of the editor (PR-04.4). */
+  applyingEditor: ProposalsSurroundings["applyingEditor"];
+  /** Tells that a proposal was applied, unless it was this person (PR-04.3). */
+  tellApplied: (message: LiveProposalMessage, ownUserId: string) => void;
   /** The first page of the open proposals, for the number before the panel is there. */
   readOpenProposals: () => Promise<ProposalListPage>;
   /** Loads the panel and who reads it. */
@@ -51,7 +57,11 @@ export class EditorProposals {
 
   constructor(ports: EditorProposalsPorts) {
     this.#ports = ports;
-    this.live = new LiveProposals({ read: () => this.#read(), canRead: () => this.#canRead });
+    this.live = new LiveProposals({
+      read: () => this.#read(),
+      canRead: () => this.#canRead,
+      tellApplied: ports.tellApplied,
+    });
     this.commands = createProposalCommands({
       layout: ports.layout,
       isOffered: () => this.isOffered,
@@ -154,6 +164,7 @@ export class EditorProposals {
         canRead: () => this.#canRead,
         canDecide: () => canDecide(this),
         changeReview: this.#ports.changeReview,
+        applyingEditor: this.#ports.applyingEditor,
       });
       if (this.#askedText !== null) {
         opened.proposals.openAsked(this.#askedText);
