@@ -5,7 +5,7 @@ Where DBTableSketch stands, what is done and what is left. The plan is in
 [03-feature-scope.md](03-feature-scope.md); this file only tracks status.
 Format copied from our SendMock project.
 
-**Last updated:** 2026-12-30
+**Last updated:** 2026-12-31
 
 ## Current position
 
@@ -353,6 +353,12 @@ in [HISTORY.md](HISTORY.md).
 - A person's own AI key on a self-hosted server is planned (owner, 2026-12-30):
   AI-13, D37, task `own-ai-key` in milestone 1.0.0, after `assistant-panel` and
   `assistant-findings`, not started.
+- Following a person and drawing together while presenting are planned (owner,
+  2026-12-31): RT-08 and RT-09 with 15 criteria and D39, task
+  `follow-and-draw-together` in milestone 1.0.0, about 6 parts, not started. It is
+  lane B's first after `proposals-panel`.
+- Presentation mode (#1443, the owner's findings of 2026-12-31): the pointer looks
+  like the chosen tool, and the laser starts thick (CV-20.10, CV-20.11).
 - Threads pinned on the canvas are planned (owner, 2026-12-29: keep the
   discussions and add threads on the canvas beside them): DS-11 to DS-13 with 17
   criteria and D36, task `canvas-threads` in 7 parts, not started. A canvas thread is
@@ -768,3 +774,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   twice on #1422. Its speed is measured until all of it is drawn, not only until it ended.
 - 2026-12-30: Merged Connect an agent and the reference pages (#1420, five parts):
   12 criteria ticked, 1306 / 1423; archived.
+- 2026-12-31: The pointer of each tool and the laser's size while presenting (#1443):
+  2 criteria ticked, 1308 / 1440. Planned RT-08 and RT-09 (D39).
