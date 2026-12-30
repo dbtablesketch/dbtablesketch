@@ -20,6 +20,18 @@ const ONE_SCHEMA_REQUIRED: FieldError = FieldError {
 /// What to make of the arguments. What is wrong with them is told by [`Arguments::finish`], but for a patch
 /// over the import's limit, which is refused here.
 pub fn take_diagram_order(arguments: &mut Arguments) -> Result<Option<DiagramOrder>, AppError> {
+    take_order(arguments, Value::Null)
+}
+
+/// As [`take_diagram_order`], for a tool that takes a `name` too.
+pub fn take_named_diagram_order(
+    arguments: &mut Arguments,
+) -> Result<Option<DiagramOrder>, AppError> {
+    let name = arguments.take("name").unwrap_or_default();
+    take_order(arguments, name)
+}
+
+fn take_order(arguments: &mut Arguments, name: Value) -> Result<Option<DiagramOrder>, AppError> {
     let mut take = |name| arguments.take(name).unwrap_or_default();
     let fields = CreateDiagramFields {
         ddl: take("ddl"),
@@ -27,7 +39,7 @@ pub fn take_diagram_order(arguments: &mut Arguments) -> Result<Option<DiagramOrd
         patch: take("patch"),
         dialect: take("dialect"),
         document: Value::Null,
-        name: Value::Null,
+        name,
     };
     let read = match fields.read() {
         Ok(order) => Ok(order),

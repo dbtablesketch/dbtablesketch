@@ -197,3 +197,13 @@ pub fn assert_tool_answer(message: &Value, answer: &Answer) {
         _ => {}
     }
 }
+
+/// The text of the line `- <label>: "..."` between the marks of an answer.
+pub fn quoted_line(answer: &MarkedAnswer, label: &str) -> String {
+    let start = format!("- {label}: ");
+    let mut lines = answer.inside.lines();
+    let text = lines
+        .find_map(|line| line.strip_prefix(&start))
+        .unwrap_or_else(|| panic!("no {label} in {}", answer.inside));
+    serde_json::from_str(text).expect("a text in quotes")
+}

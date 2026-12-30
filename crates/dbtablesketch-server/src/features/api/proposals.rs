@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::dto::{DataBody, PublicAddresses, V1ProposalBody};
-use super::idempotency::{GivenIdempotencyKey, KeyedRequest, hash_of_request};
+use super::idempotency::{GivenIdempotencyKey, KeyedRequest, WhileFirstRuns, hash_of_request};
 use super::json_body::{HashedJsonBody, RequestFields};
 use super::patch_field::{InputProblem, read_patch_field};
 use super::reference::json_unless_held;
@@ -100,6 +100,7 @@ pub async fn send_proposal(
             token_id: token_bearer.token_id,
             key,
             body_hash: hash_of_request(&path, &body_hash),
+            while_first_runs: WhileFirstRuns::Refuse,
         }
     });
     let sent = proposal_service

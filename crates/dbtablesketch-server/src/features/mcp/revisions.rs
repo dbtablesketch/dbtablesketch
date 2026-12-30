@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use axum::Json;
 use axum::body::{Body, Bytes};
-use axum::extract::{FromRequest, Request};
+use axum::extract::{DefaultBodyLimit, FromRequest, Request};
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
@@ -16,6 +16,7 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 
 use crate::error::AppError;
+use crate::features::api::token_bearer::WithoutToken;
 use crate::features::diagrams::handlers::document_rejection_error;
 
 /// The revisions the server speaks, the newest first.
@@ -31,6 +32,11 @@ pub const NEWEST_REVISION_WITH_INITIALIZE: ProtocolVersion = ProtocolVersion::V_
 
 /// The method that opens a connection in the revisions before 2026-07-28.
 pub const INITIALIZE_METHOD: &str = "initialize";
+
+/// The most bytes of a message without a token. The one tool there gives a link, and what fits in
+/// [`LONGEST_LINK`](super::schema_link::LONGEST_LINK) has at most six bytes in JSON for each character of
+/// it, so that nobody can fill the memory with more (MC-02.5).
+pub const LARGEST_MESSAGE_WITHOUT_A_TOKEN: usize = 512 * 1024;
 
 /// The key of `_meta` that names the revision of a request.
 const REVISION_META_KEY: &str = "io.modelcontextprotocol/protocolVersion";
@@ -96,10 +102,17 @@ fn text_of(value: &RawValue) -> Option<String> {
 /// `-32022` and the revisions it does, and a request that names none 400 with `-32020`, since only
 /// revisions before 2025-06-18 go without the header. `initialize` goes on whatever revision it names, as
 /// long as its header names the same one. A header that is there twice or is no text answers 400 with
-/// `-32020` (MC-01.4). A body over the route's limit answers 413 `diagram_too_large`.
-pub async fn refuse_other_revisions(request: Request, next: Next) -> Result<Response, AppError> {
+/// `-32020` (MC-01.4). A body over the route's limit answers 413 `diagram_too_large`, and
+/// one without a token over [`LARGEST_MESSAGE_WITHOUT_A_TOKEN`] too.
+pub async fn refuse_other_revisions(
+    mut request: Request,
+    next: Next,
+) -> Result<Response, AppError> {
     if request.method() != Method::POST {
         return Ok(next.run(request).await);
+    }
+    if request.extensions().get::<WithoutToken>().is_some() {
+        DefaultBodyLimit::max(LARGEST_MESSAGE_WITHOUT_A_TOKEN).apply(&mut request);
     }
     let (request_parts, body) = request.into_parts();
     let body = Bytes::from_request(Request::from_parts(request_parts.clone(), body), &())

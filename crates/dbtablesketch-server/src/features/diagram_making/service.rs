@@ -17,10 +17,6 @@ use crate::features::diagrams::repository::DiagramListEntry;
 use crate::features::diagrams::service::DiagramService;
 use crate::state::AppState;
 
-/// What a request with a key that made a diagram is answered when the token cannot read that any more.
-const FIRST_DIAGRAM_GONE_MESSAGE: &str = "The diagram that this Idempotency-Key made is not in the \
-     token's place any more, or you cannot open it. Use a new key for a new diagram.";
-
 /// What to make, and how it is called.
 #[derive(Debug)]
 pub struct DiagramOrder {
@@ -41,6 +37,8 @@ pub struct StoredMadeDiagram {
     pub warnings: Vec<ImportWarning>,
     /// The statements the import did not read, by line. Empty for such a diagram too.
     pub skipped: Vec<SkippedStatement>,
+    /// Whether an earlier request with the same key made it.
+    pub was_there_already: bool,
 }
 
 /// Makes diagrams and stores them.
@@ -152,10 +150,10 @@ impl DiagramMakingService {
         };
         match self.idempotency.make_once(&keyed_request, make).await? {
             MadeOnce::Now(made) => Ok(made),
-            MadeOnce::Before(MadeByKey::Diagram(diagram_id)) => self
-                .find_first_diagram(&creator, team_id.as_deref(), &diagram_id)
-                .await
-                .map_err(Into::into),
+            MadeOnce::Before(MadeByKey::Diagram(diagram_id)) => {
+                self.find_first_diagram(&creator, team_id.as_deref(), &diagram_id)
+                    .await
+            }
             // The key was used at another address (AP-07.3).
             MadeOnce::Before(MadeByKey::Proposal(_)) => Err(AppError::IdempotencyKeyReused.into()),
         }
@@ -167,21 +165,20 @@ impl DiagramMakingService {
         creator: &User,
         team_id: Option<&str>,
         diagram_id: &str,
-    ) -> Result<StoredMadeDiagram, AppError> {
+    ) -> Result<StoredMadeDiagram, MakingError> {
         let found = self
             .diagrams
             .find_in_place(creator, team_id, diagram_id)
             .await;
         let entry = found.map_err(|error| match error {
-            AppError::NotFound { .. } => AppError::NotFound {
-                message: FIRST_DIAGRAM_GONE_MESSAGE.to_owned(),
-            },
-            error => error,
+            AppError::NotFound { .. } => MakingError::FirstDiagramGone,
+            error => error.into(),
         })?;
         Ok(StoredMadeDiagram {
             entry,
             warnings: Vec::new(),
             skipped: Vec::new(),
+            was_there_already: true,
         })
     }
 
@@ -222,6 +219,7 @@ impl DiagramMakingService {
             entry,
             warnings,
             skipped,
+            was_there_already: false,
         })
     }
 }

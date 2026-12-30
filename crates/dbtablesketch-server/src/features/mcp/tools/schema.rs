@@ -134,6 +134,7 @@ fn schema_text(stored: &StoredDiagram, asked: &AskedSchema) -> Result<String, To
             Err(ToolFailure {
                 error: AppError::InvalidFields(vec![TABLES_NOT_FOUND]),
                 explanation: Some(explanation.trim_end().to_owned()),
+                next_step: None,
             })
         }
         // The failure's own message can hold a name, and this one goes to the log.

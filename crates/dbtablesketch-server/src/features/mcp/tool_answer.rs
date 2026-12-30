@@ -21,6 +21,8 @@ pub struct ToolFailure {
     pub error: AppError,
     /// What helps besides, as Markdown. What a person typed stands between marks in it.
     pub explanation: Option<String>,
+    /// What to do next, where this tool knows better than [`next_step`] what helps.
+    pub next_step: Option<&'static str>,
 }
 
 impl From<AppError> for ToolFailure {
@@ -28,6 +30,7 @@ impl From<AppError> for ToolFailure {
         Self {
             error,
             explanation: None,
+            next_step: None,
         }
     }
 }
@@ -57,14 +60,18 @@ pub fn tool_answer(
 /// `invalid_fields: Some fields need changes.`, then each argument or the place of the mistake, then what
 /// the tool explains, then what to do next.
 fn refusal_text(tool_name: &str, failure: &ToolFailure) -> String {
-    let ToolFailure { error, explanation } = failure;
+    let ToolFailure {
+        error,
+        explanation,
+        next_step: own_next_step,
+    } = failure;
     let mut paragraphs = vec![format!("{}: {}", error.code(), error.public_message())];
     if let AppError::InvalidFields(field_errors) = error {
         paragraphs.push(argument_lines(field_errors));
     }
     paragraphs.extend(place_of_the_mistake(error));
     paragraphs.extend(explanation.clone());
-    paragraphs.push(next_step(tool_name, error));
+    paragraphs.push(own_next_step.map_or_else(|| next_step(tool_name, error), str::to_owned));
     paragraphs.join("\n\n")
 }
 
@@ -206,6 +213,7 @@ mod tests {
         let failure = ToolFailure {
             error: AppError::NoChanges,
             explanation: Some("The diagram has this column.".to_owned()),
+            next_step: None,
         };
         let text = refusal_text("a_tool", &failure);
         let paragraphs: Vec<&str> = text.split("\n\n").collect();
@@ -216,6 +224,12 @@ mod tests {
                 "Correct this and call a_tool again."
             ]
         );
+        let knowing_better = ToolFailure {
+            next_step: Some("Ask the person."),
+            ..failure
+        };
+        let text = refusal_text("a_tool", &knowing_better);
+        assert!(text.ends_with("this column.\n\nAsk the person."), "{text}");
     }
 
     // AC: MC-07.4

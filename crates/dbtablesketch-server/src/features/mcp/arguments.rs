@@ -27,6 +27,11 @@ impl Arguments {
         }
     }
 
+    /// What was sent and not taken yet, by its name. One that is `null` counts as left out.
+    pub fn left(&self) -> impl Iterator<Item = (&String, &Value)> {
+        self.given.iter().filter(|(_, value)| !value.is_null())
+    }
+
     /// The argument with this name. One that is `null` counts as left out.
     pub fn take(&mut self, name: &str) -> Option<Value> {
         self.given.remove(name).filter(|value| !value.is_null())

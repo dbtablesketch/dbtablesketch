@@ -102,6 +102,17 @@ fn marked_messages(revision: &str) -> Vec<(&'static str, Value)> {
             ] } })),
         ),
         (
+            "a new diagram",
+            call_of(
+                "create_diagram",
+                json!({ "name": MARKER, "ddl": format!("CREATE TABLE \"{MARKER}\" (id int);") }),
+            ),
+        ),
+        (
+            "a new diagram that cannot be read",
+            call_of("create_diagram", json!({ "ddl": MARKER, "name": MARKER })),
+        ),
+        (
             "a cursor",
             call_of("list_diagrams", json!({ "cursor": MARKER })),
         ),

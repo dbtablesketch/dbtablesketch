@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::dto::{DataBody, PublicAddresses, V1DiagramBody};
-use super::idempotency::{GivenIdempotencyKey, KeyedRequest};
+use super::idempotency::{GivenIdempotencyKey, KeyedRequest, WhileFirstRuns};
 use super::json_body::{HashedJsonBody, RequestFields};
 use super::patch_field::{InputProblem, read_patch_field};
 use super::reference::DIALECT_INVALID;
@@ -57,6 +57,10 @@ const DIALECT_REQUIRED: FieldError = FieldError {
     code: "dialect_required",
     message: "A patch needs a dialect: mysql, mariadb, postgresql, sqlserver or sqlite.",
 };
+
+/// What a request with a key that made a diagram is answered when the token cannot read that any more.
+const FIRST_DIAGRAM_GONE_MESSAGE: &str = "The diagram that this Idempotency-Key made is not in the \
+     token's place any more, or you cannot open it. Use a new key for a new diagram.";
 
 const DIALECT_NOT_ALLOWED: FieldError = FieldError {
     field: Cow::Borrowed("dialect"),
@@ -231,6 +235,7 @@ pub async fn create_diagram(
         token_id: token_bearer.token_id,
         key,
         body_hash,
+        while_first_runs: WhileFirstRuns::Refuse,
     });
     let stored = diagram_making
         .make_and_store(
@@ -265,6 +270,11 @@ pub(crate) fn making_error(error: MakingError) -> AppError {
         ..
     } = match error {
         MakingError::Failed(error) => return error,
+        MakingError::FirstDiagramGone => {
+            return AppError::NotFound {
+                message: FIRST_DIAGRAM_GONE_MESSAGE.to_owned(),
+            };
+        }
         MakingError::Refused(refused) => refused,
     };
     let message = match reason {

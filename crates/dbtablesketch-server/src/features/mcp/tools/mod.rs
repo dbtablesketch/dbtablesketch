@@ -1,5 +1,6 @@
 //! What each tool of `mcp/tools.json` does.
 
+pub mod create_diagram;
 pub mod diagram_link;
 pub mod diagram_list;
 pub mod dialect_rules;
@@ -12,6 +13,7 @@ use std::sync::Arc;
 
 use super::tool_list::McpTool;
 use crate::state::AppState;
+use create_diagram::CreateDiagramTool;
 use diagram_link::DiagramLinkTool;
 use diagram_list::DiagramListTool;
 use dialect_rules::DialectRulesTool;
@@ -26,5 +28,6 @@ pub fn registered_tools(state: &AppState) -> Vec<Arc<dyn McpTool>> {
         Arc::new(SchemaTool::new(state)),
         Arc::new(DiagramLinkTool::new(state)),
         Arc::new(DialectRulesTool),
+        Arc::new(CreateDiagramTool::new(state)),
     ]
 }

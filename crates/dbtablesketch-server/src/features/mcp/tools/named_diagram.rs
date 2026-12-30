@@ -57,5 +57,6 @@ pub async fn find_diagram(
         explanation: matches!(error, AppError::NotFound { .. })
             .then(|| "list_diagrams has the diagrams you can open.".to_owned()),
         error,
+        next_step: None,
     })
 }

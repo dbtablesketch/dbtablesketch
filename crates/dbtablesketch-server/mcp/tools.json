@@ -162,7 +162,7 @@
     {
       "name": "create_diagram",
       "title": "Make a new diagram",
-      "description": "Makes a new diagram from a database schema and stores it on this server, private at first. Use it when the person asks for a new diagram they can keep and edit. Give the schema as exactly one of ddl, dbml and patch. It never changes a diagram that is there already: use propose_diagram_changes for that. The same call sent again within 24 hours gives the first diagram.",
+      "description": "Makes a new diagram from a database schema and stores it on this server, private at first. Use it when the person asks for a new diagram they can keep and edit. Give the schema as exactly one of ddl, dbml and patch. It never changes a diagram that is there already: use propose_diagram_changes for that. The same call sent again within 24 hours gives the first diagram: for a second one with the same schema, give another name.",
       "scope": "read_write",
       "annotations": {
         "readOnlyHint": false,

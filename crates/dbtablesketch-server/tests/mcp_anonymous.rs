@@ -11,6 +11,8 @@ use axum::body::Body;
 use axum::http::header::{AUTHORIZATION, COOKIE, HeaderName, ORIGIN};
 use axum::http::{HeaderValue, Method, Request, StatusCode};
 use dbtablesketch_server::features::diagram_making::import_places::ImportPlaces;
+use dbtablesketch_server::features::mcp::revisions::LARGEST_MESSAGE_WITHOUT_A_TOKEN;
+use dbtablesketch_server::features::mcp::schema_link::LONGEST_LINK;
 use dbtablesketch_server::features::mcp::tool_list::tool_definitions;
 use dbtablesketch_server::state::AppState;
 use serde_json::{Value, json};
@@ -218,4 +220,28 @@ async fn mc_06_3_without_a_token_it_waits_in_the_same_queue() {
     call().await.refusal("busy", "no place");
     drop(taken_place);
     call().await.success("a place");
+}
+
+// AC: MC-02.5
+#[tokio::test]
+async fn mc_02_5_without_a_token_a_message_has_a_smaller_limit_that_every_link_fits_in() {
+    let server = SharingServer::start("mcp-anonymous-size").await;
+    save_setting(&server, "mcp_anonymous", true).await;
+    let made = make_api_token(&server, &server.owner_token, None, "read").await;
+    // As a program writes it that escapes every character.
+    let longest_text = "\\u0061".repeat(LONGEST_LINK);
+    assert!(longest_text.len() < LARGEST_MESSAGE_WITHOUT_A_TOKEN / 3 * 2);
+
+    let schema = json!({ "ddl": "a".repeat(LARGEST_MESSAGE_WITHOUT_A_TOKEN) });
+    let call = json!({ "name": OPEN_TOOL, "arguments": schema });
+    let message = mcp_message(NEWEST_REVISION, "tools/call", call);
+    let send = async |token| {
+        let request = mcp_request(Some(NEWEST_REVISION), &message, token);
+        server.send_request(request).await
+    };
+    let stranger = send(None).await;
+    assert_eq!(stranger.status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(stranger.error_code(), "diagram_too_large");
+    let person = tool_answer_of(&send(Some(made.token.as_str())).await);
+    person.refusal("link_too_long", "with a token");
 }

@@ -130,6 +130,8 @@ pub enum MakingError {
     Refused(RefusedInput),
     /// The server is.
     Failed(AppError),
+    /// The same request made a diagram before, which the token cannot read any more (AP-06.6).
+    FirstDiagramGone,
 }
 
 impl From<AppError> for MakingError {
