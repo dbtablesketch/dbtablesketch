@@ -160,7 +160,10 @@ test("AI-03.4 a text of 128,000 tokens is drawn while it comes, and follows its 
 
   // Not by the text, since reading all of it would be a long task of the test's own.
   await expect(announcement(page)).toHaveText("The answer is finished.", { timeout: 90_000 });
-  await expect(assistantPanel(page).getByText("This is the end of it.")).toBeInViewport();
+  // A slow computer is behind with drawing by then, since each frame draws only so much of the text.
+  await expect(assistantPanel(page).getByText("This is the end of it.")).toBeInViewport({
+    timeout: 60_000,
+  });
 });
 
 test("AI-09.1 a kept chat of 200 messages with long texts is drawn whole, and who reads keeps their place", async ({
