@@ -17,6 +17,7 @@ use common::team_server::{MEMBER_USER_ID, TeamServer, grant_path};
 use common::v1_diagrams::{
     EVERY_FIELD_PATH, create_diagram, delete_diagram, read_repository_json, schema_path,
 };
+use common::v1_proposals::{decline, proposal_body, proposal_of, proposal_path, send_proposal};
 use common::v1_requests::{make_api_token, v1_get_holding, v1_library_path, v1_request};
 
 /// The answers that say the same as long as the server is the same.
@@ -263,6 +264,47 @@ async fn ap_10_1_a_new_diagram_with_the_id_of_a_deleted_one_has_another_tag() {
     let data = answer.json()["data"].clone();
     assert_eq!(data["revision"], 1);
     assert_eq!(data["name"], "Another one");
+}
+
+// AC: AP-10.1
+#[tokio::test]
+async fn ap_10_1_a_decision_and_the_expiry_change_the_tag_of_a_proposal() {
+    let server = SharingServer::start("v1-tags-proposal").await;
+    let made = make_api_token(&server, &server.owner_token, None, "read_write").await;
+    let token = made.token.as_str();
+    let send = async || proposal_of(&send_proposal(&server, token, &proposal_body()).await);
+    let [declined, expiring] = [send().await, send().await];
+    let path_of = |proposal: &serde_json::Value| {
+        proposal_path(proposal["id"].as_str().expect("a proposal has an id"))
+    };
+    let expires_at = fixed_now() + Duration::days(30);
+
+    let mut seen_tags = HashSet::new();
+    for proposal in [&declined, &expiring] {
+        let path = path_of(proposal);
+        let entity_tag = tag_of(&read(&server, &path, token).await);
+        // Until the last second nothing of it is another.
+        for now in [fixed_now(), expires_at - Duration::seconds(1)] {
+            server.clock.set(now);
+            let held = v1_get_holding(&server, &path, Some(token), &entity_tag).await;
+            assert_eq!(held.status, StatusCode::NOT_MODIFIED, "{now}");
+            assert_eq!(held.header(ETAG), Some(entity_tag.as_str()));
+        }
+        assert!(seen_tags.insert(entity_tag.clone()));
+
+        if proposal == &declined {
+            decline(&server, proposal, None).await;
+        } else {
+            server.clock.set(expires_at);
+        }
+        let changed = v1_get_holding(&server, &path, Some(token), &entity_tag).await;
+        assert_eq!(changed.status, StatusCode::OK);
+        let changed_tag = tag_of(&changed);
+        let held = v1_get_holding(&server, &path, Some(token), &changed_tag).await;
+        assert_eq!(held.status, StatusCode::NOT_MODIFIED);
+        assert!(seen_tags.insert(changed_tag), "a tag of its own");
+        server.clock.set(fixed_now());
+    }
 }
 
 // AC: AP-10.2

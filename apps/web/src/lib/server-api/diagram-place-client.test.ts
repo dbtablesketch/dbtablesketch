@@ -15,11 +15,11 @@ function clientAnswering(answer: () => Response) {
   return { client: new DiagramPlaceClient(messages, fetchFunction), sent };
 }
 
-test("DM-06.5 DS-06.7 what a move would do is asked for the place it goes to", async () => {
+test("DM-06.5 DS-06.7 PR-01.5 what a move would do is asked for the place it goes to", async () => {
   const { client, sent } = clientAnswering(() =>
-    Response.json({ losing_access_count: 4, is_public: true, thread_count: 5 }),
+    Response.json({ losing_access_count: 4, is_public: true, thread_count: 5, proposal_count: 2 }),
   );
-  const outlook = { losingAccessCount: 4, isPublic: true, threadCount: 5 };
+  const outlook = { losingAccessCount: 4, isPublic: true, threadCount: 5, proposalCount: 2 };
   expect(await client.readMoveOutlook("orders", "shop")).toEqual(outlook);
   expect(await client.readMoveOutlook("orders", null)).toEqual(outlook);
   expect(sent).toEqual([
@@ -28,13 +28,14 @@ test("DM-06.5 DS-06.7 what a move would do is asked for the place it goes to", a
   ]);
 });
 
-test("DM-06.5 DS-06.7 an answer without a number is not read as nobody or none", async () => {
+test("DM-06.5 DS-06.7 PR-01.5 an answer without a number is not read as nobody or none", async () => {
   for (const body of [
     null,
     {},
-    { is_public: false, thread_count: 0 },
-    { losing_access_count: 0, thread_count: 0 },
-    { losing_access_count: 0, is_public: false },
+    { is_public: false, thread_count: 0, proposal_count: 0 },
+    { losing_access_count: 0, thread_count: 0, proposal_count: 0 },
+    { losing_access_count: 0, is_public: false, proposal_count: 0 },
+    { losing_access_count: 0, is_public: false, thread_count: 0 },
   ]) {
     const { client } = clientAnswering(() => Response.json(body));
     await expect(client.readMoveOutlook("orders", null)).rejects.toThrow("Not understood.");

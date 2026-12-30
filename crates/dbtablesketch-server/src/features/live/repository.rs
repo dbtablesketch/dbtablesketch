@@ -13,6 +13,7 @@ use crate::features::access::level::LevelCheck;
 use crate::features::diagrams::repository::DiagramListFields;
 use crate::features::discussions::anchor::NamedObject;
 use crate::features::sharing::repository::DiagramAccess;
+use crate::features::versions::repository::NewVersion;
 
 /// How long a batch stays once it is in the stored document, for editors that come back.
 pub const BATCH_LIFETIME: Duration = Duration::hours(24);
@@ -77,6 +78,30 @@ pub struct NewBatch {
     pub removed_objects: Vec<NamedObject>,
     /// When it was confirmed, the diagram's `updated_at` from then on.
     pub created_at: OffsetDateTime,
+    /// The proposal whose operations these are, for a batch that applies one.
+    pub applied_proposal: Option<AppliedProposal>,
+}
+
+/// What is stored together with the batch that applies a proposal: the version from just before it, and
+/// who closed the proposal and when, which are the batch's own person and time (PR-04.1).
+#[derive(Clone)]
+pub struct AppliedProposal {
+    /// The proposal, of the batch's diagram.
+    pub proposal_id: String,
+    /// The version to tag, of the revision before the batch (VH-07.1).
+    pub version: NewVersion,
+    /// The document of that revision with every batch in it.
+    pub document_before: String,
+}
+
+/// The version's name holds the proposal's title, and no text of a proposal belongs in a log line.
+impl std::fmt::Debug for AppliedProposal {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("AppliedProposal")
+            .field("proposal_id", &self.proposal_id)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A confirmed batch.
@@ -134,6 +159,10 @@ pub trait BatchRepository: Send + Sync {
     /// Stores a batch of the person who asks and moves the diagram on to its revision, in one
     /// transaction: a refusal is the error of [`LevelCheck::judge`]. Of two batches for one revision
     /// one is stored. The threads of what it removed keep the names, in the same transaction.
+    ///
+    /// With an `applied_proposal` that transaction tags the version and closes the proposal too, or
+    /// stores nothing: 409 `proposal_closed` when somebody decided first or it is expired, which is
+    /// judged before anything else of the batch, and `NotFound` when it is deleted.
     async fn append_batch(
         &self,
         level_check: LevelCheck<'_>,

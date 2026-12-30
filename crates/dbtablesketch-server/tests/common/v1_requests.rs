@@ -12,6 +12,7 @@ use dbtablesketch_server::features::api::routes::V1_PATH;
 use serde_json::json;
 
 use super::sharing_server::{Answer, LIBRARY_ID, SharingServer};
+use super::v1_proposals::{EXAMPLE_PROPOSAL_ID, proposal_body};
 use super::valid_password;
 
 /// The lines of the table whose routes need a token: all but the API's description.
@@ -121,9 +122,13 @@ pub async fn add_diagram(
 }
 
 /// The path of a line of the table for the library, with the query it cannot go without. A new parameter
-/// needs its value here.
+/// needs its value here. The proposal is there once a test has called
+/// [`add_example_proposal`](super::v1_proposals::add_example_proposal).
 pub fn example_path(rule: &V1Route) -> String {
-    let path = rule.path.replace("{diagram_id}", LIBRARY_ID);
+    let path = rule
+        .path
+        .replace("{diagram_id}", LIBRARY_ID)
+        .replace("{proposal_id}", EXAMPLE_PROPOSAL_ID);
     assert!(!path.contains('{'), "{path} lacks an example");
     let query = if rule.path == DATA_TYPES_PATH {
         "?dialect=postgresql"
@@ -140,6 +145,7 @@ fn example_body(rule: &V1Route) -> Option<String> {
         TokenRightsRow::CreateDiagram => {
             Some(json!({ "ddl": "CREATE TABLE examples (id int);" }).to_string())
         }
+        TokenRightsRow::SendProposal => Some(proposal_body().to_string()),
         _ => None,
     }
 }

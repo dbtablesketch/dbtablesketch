@@ -2,12 +2,14 @@
 //! the first one made. A key belongs to its token and is kept for [`KEYS_KEPT_FOR`].
 
 use std::borrow::Cow;
+use std::future::Future;
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::HeaderMap;
 use axum::http::request::Parts;
+use sha2::{Digest, Sha256};
 use time::{Duration, OffsetDateTime};
 
 use crate::error::{AppError, FieldError};
@@ -68,22 +70,47 @@ pub struct KeyedRequest {
     pub token_id: String,
     /// The key.
     pub key: String,
-    /// The SHA-256 of the body as it was sent, as lowercase hex.
+    /// What tells whether the same request is sent again, as lowercase hex: the SHA-256 of the body as it
+    /// was sent, and [`hash_of_request`] where the path says a part of what is asked for.
     pub body_hash: String,
+}
+
+/// The SHA-256, as lowercase hex, of a request's path and the hash of its body: the same body sent to
+/// another path is another request (AP-07.3).
+pub fn hash_of_request(path: &str, body_hash: &str) -> String {
+    Sha256::digest(format!("{path}\n{body_hash}"))
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// What the first request with a key made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MadeByKey {
+    /// The diagram with this id.
+    Diagram(String),
+    /// The proposal with this id (AP-07.3).
+    Proposal(String),
+}
+
+/// What came of a request with a key.
+#[derive(Debug)]
+pub enum MadeOnce<Made> {
+    /// It was the first, and made this now.
+    Now(Made),
+    /// The first one made this before.
+    Before(MadeByKey),
 }
 
 /// What a key is when a request comes with it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum KeyState {
-    /// It was free and is this request's now, which either stores its diagram with it or frees it.
+    /// It was free and is this request's now, which either stores what it makes with it or frees it.
     Taken,
     /// The first request with it still runs.
     Running,
-    /// The first request with it made this diagram.
-    Made {
-        /// The diagram's id.
-        diagram_id: String,
-    },
+    /// The first request with it made this.
+    Made(MadeByKey),
     /// The first request with it had another body.
     OtherBody,
 }
@@ -94,7 +121,7 @@ pub struct StoredKey {
     /// The hash of the first request's body.
     pub body_hash: String,
     /// What the first request made, `None` while it runs.
-    pub diagram_id: Option<String>,
+    pub made: Option<MadeByKey>,
     /// When the first request came.
     pub created_at: OffsetDateTime,
 }
@@ -107,17 +134,18 @@ impl StoredKey {
         }
         Some(if self.body_hash != body_hash {
             KeyState::OtherBody
-        } else if let Some(diagram_id) = self.diagram_id {
-            KeyState::Made { diagram_id }
+        } else if let Some(made) = self.made {
+            KeyState::Made(made)
         } else {
             KeyState::Running
         })
     }
 }
 
-/// Where keys are stored. They go with their token and with the diagram they made. A key gets its
-/// diagram in the transaction that stores it, by
-/// [`crate::features::diagrams::repository::DiagramRepository::create_for_key`].
+/// Where keys are stored. They go with their token and with what they made. A key gets that in the
+/// transaction that stores it, by
+/// [`crate::features::diagrams::repository::DiagramRepository::create_for_key`] or
+/// [`crate::features::proposals::repository::ProposalRepository::add_proposal`].
 #[async_trait]
 pub trait IdempotencyKeyRepository: Send + Sync {
     /// Takes the key when it is free or too old to count, and answers what it was. Of two requests at the
@@ -128,7 +156,7 @@ pub trait IdempotencyKeyRepository: Send + Sync {
         now: OffsetDateTime,
     ) -> Result<KeyState, AppError>;
 
-    /// Frees the key of a request that made nothing. One that has a diagram stays.
+    /// Frees the key of a request that made nothing. One that made something stays.
     async fn free_idempotency_key(&self, request: &KeyedRequest) -> Result<(), AppError>;
 
     /// Frees every key whose request has made nothing so far, and answers how many.
@@ -158,17 +186,41 @@ impl FromRef<AppState> for IdempotencyService {
 }
 
 impl IdempotencyService {
-    /// Takes the key for this request: `None` when it is the first and has to do its work, and else the id
-    /// of the diagram the first one made. 409 `still_creating` while that runs, 422
+    /// Takes the key for this request: `None` when it is the first and has to do its work, and else what
+    /// the first one made. 409 `still_creating` while that runs, 422
     /// `idempotency_key_reused` when it had another body.
-    pub async fn take(&self, request: &KeyedRequest) -> Result<Option<String>, AppError> {
+    pub async fn take(&self, request: &KeyedRequest) -> Result<Option<MadeByKey>, AppError> {
         let now = self.clock.now();
         match self.keys.take_idempotency_key(request, now).await? {
             KeyState::Taken => Ok(None),
-            KeyState::Made { diagram_id } => Ok(Some(diagram_id)),
+            KeyState::Made(made) => Ok(Some(made)),
             KeyState::Running => Err(AppError::still_creating()),
             KeyState::OtherBody => Err(AppError::IdempotencyKeyReused),
         }
+    }
+
+    /// Runs `make` for the first request with this key alone, which has to store the key with what it
+    /// makes. The key is free again whenever `make` fails.
+    pub async fn make_once<Made, Error>(
+        &self,
+        request: &KeyedRequest,
+        make: impl Future<Output = Result<Made, Error>> + Send + 'static,
+    ) -> Result<MadeOnce<Made>, Error>
+    where
+        Made: Send + 'static,
+        Error: From<AppError> + Send + 'static,
+    {
+        if let Some(made) = self.take(request).await? {
+            return Ok(MadeOnce::Before(made));
+        }
+        // In a task of its own, so that a panic frees the key too.
+        let outcome = tokio::spawn(make)
+            .await
+            .unwrap_or_else(|error| Err(AppError::internal(error).into()));
+        if outcome.is_err() {
+            self.free(request).await;
+        }
+        outcome.map(MadeOnce::Now)
     }
 
     /// Frees the key of a request that made nothing. A failure is logged, without the key, which then
@@ -206,6 +258,20 @@ mod tests {
             headers.append(IDEMPOTENCY_KEY_HEADER, value);
         }
         headers
+    }
+
+    // AC: AP-07.3
+    #[test]
+    fn ap_07_3_the_same_body_to_another_path_is_another_request() {
+        let hash = hash_of_request("/v1/diagrams/a/proposals", "0a");
+        assert_eq!(hash, hash_of_request("/v1/diagrams/a/proposals", "0a"));
+        assert_eq!(hash.len(), 64);
+        for (path, body_hash) in [
+            ("/v1/diagrams/b/proposals", "0a"),
+            ("/v1/diagrams/a/proposals", "0b"),
+        ] {
+            assert_ne!(hash, hash_of_request(path, body_hash), "{path} {body_hash}");
+        }
     }
 
     // AC: AP-06.6

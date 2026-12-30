@@ -282,6 +282,41 @@ const fromServer: LiveServerMessage[] = [
     last_read_number: 2,
   },
   { type: "discussion_read", thread_id: null, last_read_number: null },
+  {
+    type: "proposal",
+    proposal_id: "0193b8a0-0000-7000-8000-000000000091",
+    change: "sent",
+    user_name: "Grace Hopper",
+    open_count: 2,
+  },
+  {
+    type: "proposal",
+    proposal_id: "0193b8a0-0000-7000-8000-000000000091",
+    change: "declined",
+    user_name: "Ada Lovelace",
+    open_count: 1,
+  },
+  {
+    type: "proposal",
+    proposal_id: "0193b8a0-0000-7000-8000-000000000091",
+    change: "reopened",
+    user_name: "Ada Lovelace",
+    open_count: 2,
+  },
+  {
+    type: "proposal",
+    proposal_id: "0193b8a0-0000-7000-8000-000000000091",
+    change: "applied",
+    user_name: "Ada Lovelace",
+    open_count: 1,
+  },
+  {
+    type: "proposal",
+    proposal_id: "0193b8a0-0000-7000-8000-000000000091",
+    change: "deleted",
+    user_name: "Grace Hopper",
+    open_count: 1,
+  },
 ];
 
 describe("the messages of a live connection", () => {

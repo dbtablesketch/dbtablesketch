@@ -14,7 +14,10 @@
 //!   `team_id_invalid`, `scope_invalid` and `expiry_invalid` (AP-01.1), `unknown_field` in `/v1`
 //!   (AP-09.3), a new diagram's `one_input_required`, `ddl_invalid`, `dbml_invalid`, `patch_invalid`,
 //!   `patch_too_deep`, `patch_version_unknown`, `name_invalid`, `dialect_invalid`, `dialect_required`
-//!   and `dialect_not_allowed` and a header's `idempotency_key_invalid` there (AP-06), a message's
+//!   and `dialect_not_allowed` and a header's `idempotency_key_invalid` there (AP-06), a proposal's
+//!   `title_required`, `title_too_long`, `title_invalid`, `message_too_long` and `message_invalid`
+//!   (PR-01.4), `reason_too_long` and `reason_invalid` when it is declined (PR-04.5), `state_unknown` and
+//!   `after_invalid` of their list, a message's
 //!   `text_required`, `text_too_long`, `text_invalid` and `id_invalid` (DS-10.4), `count_invalid`
 //!   (DS-03.6), those of the audit log's filter in `features/audit/filter.rs`) and message.
 //! - `invalid_credentials` (401): sign-in with a wrong password or an unknown email, the same
@@ -71,15 +74,26 @@
 //! - `invalid_document` (422): the document is not one of a DBTableSketch diagram (SV-06.7).
 //! - `format_too_new` (422): the document's `format_version` is newer than this server reads
 //!   (SV-06.7).
-//! - `invalid_schema` (422): SQL, DBML or a patch sent to `/v1` cannot be read or holds no table; the
-//!   answer adds `line` and `column` when they are known, or `op_index` for a patch (AP-06.5).
-//! - `schema_too_large` (413): SQL, DBML or a patch sent to `/v1` is over the import's limit (AP-10.5).
+//! - `invalid_schema` (422): SQL, DBML or a patch sent to `/v1` cannot be read or holds no table, or a
+//!   proposal's patch does not run on its diagram; the answer adds `line` and `column` when they are
+//!   known, or `op_index` for a patch (AP-06.5, PR-01.2).
+//! - `no_changes` (422): a proposal's patch changes nothing in the diagram (PR-01.2).
+//! - `schema_too_large` (413): SQL, DBML or a patch sent to `/v1` is over the import's limit, or the
+//!   patch copies so much that the diagram would be far too large (AP-10.5).
 //! - `busy` (503): so many imports run that this one found no place in time (AP-10.6), or the assistant
 //!   answers as many people as it can (AI-11.7); the answer has `Retry-After` in seconds.
 //! - `still_creating` (409): the first request with this `Idempotency-Key` still runs; the answer has
 //!   `Retry-After` in seconds (AP-06.6).
-//! - `idempotency_key_reused` (422): the first request with this `Idempotency-Key` had another body
-//!   (AP-06.6).
+//! - `idempotency_key_reused` (422): the first request with this `Idempotency-Key` had another body, or
+//!   went to another address (AP-06.6, AP-07.3).
+//! - `too_many_proposals` (409): the diagram has as many open proposals as it may have (PR-01.4).
+//! - `proposal_closed` (409): somebody has decided about the proposal already, or it is expired; the answer
+//!   adds `state`, and `closed_at` and `closed_by`, both null for an expired one (PR-04.7).
+//! - `review_outdated` (409): the changes of a proposal are not the ones any more that the person saw, since
+//!   the diagram was changed; nothing is applied (PR-05.4).
+//! - `proposal_does_not_fit` (409): an operation of a proposal does not run on the diagram as it is now; the
+//!   answer adds `op_index` when one is at fault (PR-05.2).
+//! - `no_changes` (409): applying a proposal would change nothing in the diagram as it is now (PR-04.6).
 //! - `invalid_version` (422): a version's name or note breaks its rule; the answer adds `fields`,
 //!   as `invalid_fields` does (`name_required`, `name_too_long`, `note_too_long`) (VH-01.3).
 //! - `anchor_not_found` (422): a discussion is started about an object that the diagram does not have,
@@ -181,6 +195,8 @@ use crate::features::api::idempotency::STILL_CREATING_RETRY_SECONDS;
 use crate::features::api::request_limit::RequestCount;
 use crate::features::api_tokens::api_token::ApiTokenScope;
 use crate::features::assistant::failure::AssistantFailure;
+use crate::features::discussions::dto::ParticipantBody;
+use crate::features::proposals::proposal::ProposalState;
 
 /// The message an unexpected failure answers with; its cause goes to the log only.
 pub const INTERNAL_ERROR_MESSAGE: &str = "Something went wrong on the server.";
@@ -380,13 +396,14 @@ pub enum AppError {
     /// `format_too_new`.
     #[error("format too new")]
     FormatTooNew,
-    /// SQL, DBML or a patch sent to `/v1` makes no diagram: 422, code `invalid_schema`, with the line and
-    /// the column, or the operation of the patch, when they are known (AP-06.5). The core's own words are never sent, since they can quote
-    /// the input.
+    /// SQL, DBML or a patch sent to `/v1` makes no diagram, or a proposal's patch does not run on its
+    /// diagram: 422, code `invalid_schema`, with the line and the column, or the operation of the patch,
+    /// when they are known (AP-06.5, PR-01.2).
     #[error("invalid schema")]
     InvalidSchema {
-        /// What is wrong with it.
-        message: &'static str,
+        /// What is wrong with it. The core's own words can quote the input, so they are sent for a
+        /// proposal alone, cut to a length.
+        message: Cow<'static, str>,
         /// The line of the input, from 1.
         line: Option<u64>,
         /// The column, from 1.
@@ -394,6 +411,9 @@ pub enum AppError {
         /// The operation of a patch, from 0: `op_index`.
         operation_index: Option<u64>,
     },
+    /// A proposal's patch leaves the diagram as it is: 422, code `no_changes` (PR-01.2).
+    #[error("no changes")]
+    NoChanges,
     /// SQL, DBML or a patch sent to `/v1` over the import's limit: 413, code `schema_too_large` (AP-10.5).
     #[error("schema too large")]
     SchemaTooLarge,
@@ -413,6 +433,36 @@ pub enum AppError {
     /// `idempotency_key_reused` (AP-06.6).
     #[error("idempotency key reused")]
     IdempotencyKeyReused,
+    /// The diagram has as many open proposals as it may have: 409, code `too_many_proposals` (PR-01.4).
+    #[error("too many proposals")]
+    TooManyProposals,
+    /// The proposal is not open any more: 409, code `proposal_closed`, with the state, who and when
+    /// (PR-04.7).
+    #[error("proposal closed")]
+    ProposalClosed {
+        /// Applied, declined or expired.
+        state: ProposalState,
+        /// When somebody decided, as RFC 3339 text, `None` for an expired one.
+        closed_at: Option<String>,
+        /// Who decided, `None` for an expired one and when the account is deleted.
+        closed_by: Option<ParticipantBody>,
+    },
+    /// Applying the proposal would do something else than the person saw: 409, code `review_outdated`
+    /// (PR-05.4).
+    #[error("review outdated")]
+    ReviewOutdated,
+    /// The proposal's patch does not run on the diagram as it is now: 409, code `proposal_does_not_fit`,
+    /// with the operation when one is at fault (PR-05.2).
+    #[error("proposal does not fit")]
+    ProposalDoesNotFit {
+        /// Why, in the core's words, cut to a length.
+        message: Cow<'static, str>,
+        /// The operation of the patch, from 0: `op_index`.
+        operation_index: Option<u64>,
+    },
+    /// Applying the proposal would leave the diagram as it is now: 409, code `no_changes` (PR-04.6).
+    #[error("nothing to apply")]
+    NothingToApply,
     /// A version's name or note breaks its rule: 422, code `invalid_version`, with one entry per
     /// field (VH-01.3).
     #[error("invalid version")]
@@ -725,10 +775,15 @@ impl AppError {
             Self::InvalidDocument => "invalid_document",
             Self::FormatTooNew => "format_too_new",
             Self::InvalidSchema { .. } => "invalid_schema",
+            Self::NoChanges | Self::NothingToApply => "no_changes",
             Self::SchemaTooLarge => "schema_too_large",
             Self::ImportsBusy { .. } => "busy",
             Self::StillCreating { .. } => "still_creating",
             Self::IdempotencyKeyReused => "idempotency_key_reused",
+            Self::TooManyProposals => "too_many_proposals",
+            Self::ProposalClosed { .. } => "proposal_closed",
+            Self::ReviewOutdated => "review_outdated",
+            Self::ProposalDoesNotFit { .. } => "proposal_does_not_fit",
             Self::InvalidVersion(_) => "invalid_version",
             Self::AnchorNotFound => "anchor_not_found",
             Self::MentionNotAllowed => "mention_not_allowed",
@@ -801,6 +856,7 @@ impl AppError {
             | Self::InvalidDocument
             | Self::FormatTooNew
             | Self::InvalidSchema { .. }
+            | Self::NoChanges
             | Self::IdempotencyKeyReused
             | Self::InvalidVersion(_)
             | Self::AnchorNotFound
@@ -855,6 +911,11 @@ impl AppError {
             | Self::DiagramExists
             | Self::StillCreating { .. }
             | Self::IdTaken
+            | Self::TooManyProposals
+            | Self::ProposalClosed { .. }
+            | Self::ReviewOutdated
+            | Self::ProposalDoesNotFit { .. }
+            | Self::NothingToApply
             | Self::DiagramPrivate
             | Self::RevisionConflict { .. }
             | Self::SetByEnvironment { .. }
@@ -1005,15 +1066,26 @@ impl AppError {
             Self::RevisionConflict { .. } => "This diagram was changed since you opened it.",
             Self::InvalidDocument => "The document is not one of a DBTableSketch diagram.",
             Self::FormatTooNew => "This diagram was saved by a newer version of DBTableSketch.",
-            Self::InvalidSchema { message, .. } => message,
+            Self::InvalidSchema { message, .. } | Self::ProposalDoesNotFit { message, .. } => {
+                message
+            }
+            Self::NoChanges => "This patch changes nothing in the diagram.",
             Self::SchemaTooLarge => "This input is larger than an import takes.",
             Self::ImportsBusy { .. } => "Too many imports are running. Try again later.",
             Self::StillCreating { .. } => {
                 "The first request with this Idempotency-Key is still running. Try again later."
             }
             Self::IdempotencyKeyReused => {
-                "This Idempotency-Key was sent with another body before. Use a new key for a new diagram."
+                "This Idempotency-Key was sent with another request before. Use a new key for a new one."
             }
+            Self::TooManyProposals => {
+                "This diagram has 100 open proposals, and no room for another until one of them is closed."
+            }
+            Self::ProposalClosed { .. } => "This proposal is not open any more.",
+            Self::ReviewOutdated => {
+                "The diagram was changed since you looked, and this proposal would change something else now. Look at it again."
+            }
+            Self::NothingToApply => "This proposal has nothing left to change in the diagram.",
             Self::InvalidVersion(_) => "The version's name or note needs changes.",
             Self::AnchorNotFound => "The diagram has no such object any more.",
             Self::MentionNotAllowed => "Somebody in this message cannot be mentioned here.",
@@ -1145,6 +1217,23 @@ impl IntoResponse for AppError {
                     error.insert(name.to_owned(), json!(place));
                 }
             }
+        }
+        if let Self::ProposalDoesNotFit {
+            operation_index: Some(operation_index),
+            ..
+        } = &self
+        {
+            error.insert("op_index".to_owned(), json!(operation_index));
+        }
+        if let Self::ProposalClosed {
+            state,
+            closed_at,
+            closed_by,
+        } = &self
+        {
+            error.insert("state".to_owned(), json!(state));
+            error.insert("closed_at".to_owned(), json!(closed_at));
+            error.insert("closed_by".to_owned(), json!(closed_by));
         }
         if let Self::LastOwnerOfTeams { team_names } = &self {
             error.insert("teams".to_owned(), json!(team_names));

@@ -11,7 +11,8 @@ use dbtablesketch_server::features::api::idempotency::IDEMPOTENCY_KEY_HEADER;
 use dbtablesketch_server::logging::log_subscriber;
 
 use common::captured_logs::CapturedLogs;
-use common::sharing_server::{SharingServer, answer_of};
+use common::sharing_server::{LIBRARY_ID, SharingServer, answer_of};
+use common::v1_proposals::proposals_path;
 use common::v1_requests::{assert_v1_answer, make_api_token, v1_request, v1_request_with_body};
 
 const CREATE_PATH: &str = "/v1/diagrams";
@@ -120,6 +121,25 @@ async fn ap_09_3_no_answer_and_no_log_line_quotes_a_body_that_is_refused() {
             let fields = &answer.json()["error"]["fields"];
             assert_eq!(fields["color"]["code"], "unknown_field");
         }
+    }
+
+    // A proposal may be answered in words that name what it holds (PR-01.2), but no log line has any of it.
+    let good_operation = format!(
+        r#"{{"op": "column.add", "table_id": "authors", "column": {{"id": "{SENT_WORD}", "name": "{SENT_WORD}"}}}}"#
+    );
+    let bad_operation = format!(r#"{{"op": "table.delete", "id": "{SENT_WORD}"}}"#);
+    for (operation, status) in [
+        (good_operation, StatusCode::CREATED),
+        (bad_operation, StatusCode::UNPROCESSABLE_ENTITY),
+    ] {
+        let body = format!(
+            r#"{{"title": "{SENT_WORD}", "message": "{SENT_WORD}", "patch": {{"ops": [{operation}]}}}}"#
+        );
+        let path = proposals_path(LIBRARY_ID);
+        let request = v1_request_with_body(Method::POST, &path, Some(&made.token), body);
+        let answer = server.send_request(request).await;
+        assert_v1_answer(&answer, &operation);
+        assert_eq!(answer.status, status, "{operation}");
     }
 
     // A key that breaks its rule.

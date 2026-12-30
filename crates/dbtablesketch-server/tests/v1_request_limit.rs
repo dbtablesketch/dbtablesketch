@@ -17,6 +17,7 @@ use time::Duration;
 
 use common::fixed_now;
 use common::sharing_server::{Answer, SharingServer};
+use common::v1_proposals::add_example_proposal;
 use common::v1_requests::{
     assert_v1_answer, example_request, make_api_token, routes_with_token, v1_get, v1_get_holding,
     v1_library_path, v1_request,
@@ -213,6 +214,7 @@ async fn ap_10_4_each_token_has_its_own_count_and_the_next_minute_begins_anew() 
 #[tokio::test]
 async fn ap_10_4_every_counted_answer_has_the_headers_whatever_its_status() {
     let server = SharingServer::start("v1-limit-answers").await;
+    add_example_proposal(&server).await;
     let owner_token = server.owner_token.clone();
     let made = make_api_token(&server, &owner_token, None, "read_write").await;
     let token = Some(made.token.as_str());

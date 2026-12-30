@@ -88,6 +88,8 @@ pub struct AnsweringService {
     clock: Arc<dyn Clock>,
     timer: Arc<dyn Timer>,
     import_places: Arc<ImportPlaces>,
+    /// The largest document the server stores (SV-05.8).
+    max_diagram_bytes: usize,
     open_answers: Arc<OpenAnswers>,
 }
 
@@ -103,6 +105,7 @@ impl FromRef<AppState> for AnsweringService {
             clock: state.clock.clone(),
             timer: state.timer.clone(),
             import_places: state.import_places.clone(),
+            max_diagram_bytes: state.max_diagram_bytes,
             open_answers: state.open_answers.clone(),
         }
     }
@@ -199,8 +202,13 @@ impl AnsweringService {
         let tools_mark = Arc::clone(&mark);
         let mut tools = spawn_blocking(move || {
             let asked_diagram = Arc::new(AskedDiagram::read(&stored, request.revision)?);
-            let tools =
-                QuestionTools::new(asked_diagram, tools_mark, self.clock, self.import_places);
+            let tools = QuestionTools::new(
+                asked_diagram,
+                tools_mark,
+                self.clock,
+                self.import_places,
+                self.max_diagram_bytes,
+            );
             Ok::<_, AppError>(tools)
         })
         .await

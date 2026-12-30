@@ -14,6 +14,7 @@ pub mod clock_timer;
 pub mod diagram_requests;
 pub mod discussion_mails;
 pub mod discussion_steps;
+pub mod document_answers;
 pub mod email_server;
 pub mod embed_requests;
 pub mod fake_assistant_provider;
@@ -26,9 +27,11 @@ pub mod live_client;
 pub mod mailing_server;
 pub mod notification_steps;
 pub mod openapi_answers;
+pub mod proposal_steps;
 pub mod provider_answers;
 pub mod provider_questions;
 pub mod provider_sign_in;
+pub mod public_library;
 pub mod recorded_access_changes;
 mod running_server;
 pub mod sharing_server;
@@ -40,6 +43,7 @@ mod test_database;
 pub mod user_requests;
 pub mod v1_diagrams;
 pub mod v1_new_diagrams;
+pub mod v1_proposals;
 pub mod v1_requests;
 pub mod word_reading_provider;
 
@@ -140,6 +144,11 @@ use dbtablesketch_server::features::password_reset::repository::{
     NewPasswordReset, PasswordResetRepository, ResettableAccount,
 };
 use dbtablesketch_server::features::password_reset::requests::PasswordResetRequests;
+use dbtablesketch_server::features::proposals::proposal::{Proposal, ProposalEntry};
+use dbtablesketch_server::features::proposals::repository::{
+    AddOutcome, DeclineOutcome, NewProposal, ProposalList, ProposalPage, ProposalRepository,
+    ReopenOutcome,
+};
 use dbtablesketch_server::features::sharing::repository::{
     NewShareIdOutcome, ShareImage, ShareImageOutcome, SharedDiagram, SharedVersion,
     SharedVersionListEntry, SharingRepository,
@@ -1551,6 +1560,84 @@ impl IdempotencyKeyRepository for NoIdempotencyKeyRepository {
     }
 }
 
+/// A store of proposals that keeps nothing, for the router tests over fakes: every diagram is missing.
+pub struct NoProposalRepository;
+
+#[async_trait]
+impl ProposalRepository for NoProposalRepository {
+    async fn add_proposal(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _new_proposal: NewProposal,
+        _keyed_request: Option<&KeyedRequest>,
+    ) -> Result<AddOutcome, AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn list_proposals(
+        &self,
+        _diagram_id: &str,
+        _list: ProposalList,
+        _page: ProposalPage<'_>,
+        _now: OffsetDateTime,
+    ) -> Result<Vec<ProposalEntry>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn count_open_proposals(
+        &self,
+        _diagram_id: &str,
+        _now: OffsetDateTime,
+    ) -> Result<i64, AppError> {
+        Ok(0)
+    }
+
+    async fn find_proposal_entry(
+        &self,
+        _proposal_id: &str,
+    ) -> Result<Option<ProposalEntry>, AppError> {
+        Ok(None)
+    }
+
+    async fn find_proposal(
+        &self,
+        _diagram_id: &str,
+        _proposal_id: &str,
+    ) -> Result<Option<Proposal>, AppError> {
+        Ok(None)
+    }
+
+    async fn decline_proposal(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _proposal_id: &str,
+        _reason: Option<&str>,
+        _now: OffsetDateTime,
+    ) -> Result<DeclineOutcome, AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn reopen_proposal(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _proposal_id: &str,
+        _now: OffsetDateTime,
+    ) -> Result<ReopenOutcome, AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn delete_proposal(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _proposal_id: &str,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+}
+
 /// A team store that keeps nothing, for the router tests over fakes: every team is missing.
 pub struct NoTeamRepository;
 
@@ -2026,6 +2113,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         versions: Arc::new(NoVersionRepository),
         sharing: Arc::new(NoSharingRepository),
         discussions: Arc::new(NoDiscussionRepository),
+        proposals: Arc::new(NoProposalRepository),
         embed_tokens: Arc::new(NoEmbedTokenRepository),
         api_tokens: Arc::new(NoApiTokenRepository),
         idempotency_keys: Arc::new(NoIdempotencyKeyRepository),

@@ -11,6 +11,7 @@ use dbtablesketch_server::features::assistant::schema_for_a_model::{AskedDiagram
 use dbtablesketch_server::features::assistant::suggestion::RefusedPart;
 use dbtablesketch_server::features::assistant::tools::{QuestionTools, SUGGEST_CHANGES};
 use dbtablesketch_server::features::diagram_making::import_places::ImportPlaces;
+use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use serde_json::{Value, json};
 
 use super::FixedClock;
@@ -26,21 +27,32 @@ pub const LIBRARY_DIAGRAM: &str =
 
 /// The tools of a question about this document.
 pub fn tools_for(document: &Value) -> QuestionTools {
+    tools_about(asked(document))
+}
+
+/// This document as a question is about it.
+pub fn asked(document: &Value) -> AskedDiagram {
     let diagram = read_document(document.to_string().as_bytes())
         .expect("the diagram opens")
         .diagram;
-    tools_about(AskedDiagram {
+    AskedDiagram {
         diagram,
         revision: 7,
-    })
+    }
 }
 
 pub fn tools_about(asked_diagram: AskedDiagram) -> QuestionTools {
+    tools_within(asked_diagram, DEFAULT_MAX_DIAGRAM_BYTES)
+}
+
+/// The same on a server that stores diagrams of up to this many bytes.
+pub fn tools_within(asked_diagram: AskedDiagram, max_diagram_bytes: usize) -> QuestionTools {
     QuestionTools::new(
         Arc::new(asked_diagram),
         Arc::new(RequestMark::known(KNOWN_MARK)),
         Arc::new(FixedClock::default()),
         Arc::new(ImportPlaces::default()),
+        max_diagram_bytes,
     )
 }
 

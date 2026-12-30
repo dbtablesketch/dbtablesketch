@@ -11,6 +11,8 @@ pub mod handlers;
 pub mod idempotency;
 pub mod json_body;
 pub mod openapi_document;
+mod patch_field;
+pub mod proposals;
 pub mod reference;
 pub mod request_limit;
 pub mod route_rules;

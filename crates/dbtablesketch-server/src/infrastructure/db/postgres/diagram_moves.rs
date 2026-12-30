@@ -71,11 +71,17 @@ impl PostgresDatabase {
             .fetch_one(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        let proposal_count = sqlx::query_scalar::<_, i64>(diagram_move_sql::COUNT_PROPOSALS)
+            .bind(diagram_id)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(MoveOutlook {
             losing_access_count,
             is_public,
             thread_count,
+            proposal_count,
         })
     }
 

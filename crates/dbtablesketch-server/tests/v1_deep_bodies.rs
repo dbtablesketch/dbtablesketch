@@ -121,14 +121,17 @@ async fn ap_10_7_no_deep_body_ends_the_process() {
     let brackets = nested("(", "1", ")");
     let sql = format!("CREATE TABLE deep (id int, total int DEFAULT {brackets});");
     let arrays = nested("[", "", "]");
-    for (input, body, status, code) in [
+    let making = "POST /v1/diagrams";
+    for (request, input, body, status, code) in [
         (
+            making,
             "ddl",
             json!({ "ddl": sql }).to_string(),
             422,
             "invalid_schema",
         ),
         (
+            making,
             "dbml",
             json!({ "dbml": nested("Table deep {\n", "", "}\n") }).to_string(),
             422,
@@ -136,19 +139,29 @@ async fn ap_10_7_no_deep_body_ends_the_process() {
         ),
         // JSON itself is read to 127 levels only.
         (
+            making,
             "document",
             format!(r#"{{"document": {{"format": "dbtablesketch", "schema": {arrays}}}}}"#),
             400,
             "invalid_json",
         ),
         (
+            making,
             "patch",
             format!(r#"{{"patch": {{"ops": {arrays}}}, "dialect": "mysql"}}"#),
             400,
             "invalid_json",
         ),
+        // The body is read before anybody looks for the diagram.
+        (
+            "POST /v1/diagrams/some-diagram/proposals",
+            "patch",
+            format!(r#"{{"title": "Deep", "patch": {{"ops": {arrays}}}}}"#),
+            400,
+            "invalid_json",
+        ),
     ] {
-        let answer = send(address, "POST /v1/diagrams", &authorization, Some(&body));
+        let answer = send(address, request, &authorization, Some(&body));
         assert_eq!(answer.status, status, "{input}: {}", answer.body);
         assert_eq!(answer.json()["error"]["code"], code, "{input}");
 

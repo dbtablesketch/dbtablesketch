@@ -45,6 +45,7 @@ use crate::features::live::repository::BatchRepository;
 use crate::features::notifications::repository::NotificationRepository;
 use crate::features::password_reset::repository::PasswordResetRepository;
 use crate::features::password_reset::requests::PasswordResetRequests;
+use crate::features::proposals::repository::ProposalRepository;
 use crate::features::sharing::repository::SharingRepository;
 use crate::features::single_sign_on::provider::OpenIdProvider;
 use crate::features::single_sign_on::repository::SingleSignOnRepository;
@@ -130,6 +131,8 @@ pub struct AppState {
     pub sharing: Arc<dyn SharingRepository>,
     /// Where the diagrams' discussions are stored (DS-01).
     pub discussions: Arc<dyn DiscussionRepository>,
+    /// Where the proposals for the diagrams are stored (PR-01).
+    pub proposals: Arc<dyn ProposalRepository>,
     /// Where the tokens of private embeds are stored (SH-05).
     pub embed_tokens: Arc<dyn EmbedTokenRepository>,
     /// Where API tokens are stored (AP-01).
@@ -248,6 +251,7 @@ impl AppState {
             versions: database.versions,
             sharing: database.sharing,
             discussions: database.discussions,
+            proposals: database.proposals,
             embed_tokens: database.embed_tokens,
             api_tokens: database.api_tokens,
             idempotency_keys: database.idempotency_keys,

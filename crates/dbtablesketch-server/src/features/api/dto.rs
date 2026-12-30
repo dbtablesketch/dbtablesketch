@@ -10,6 +10,8 @@ use crate::features::access::level::AccessLevel;
 use crate::features::auth::guards::percent_encoded;
 use crate::features::diagrams::dto::wire_time;
 use crate::features::diagrams::repository::{DiagramListEntry, StoredDiagram};
+use crate::features::proposals::proposal::{ChangeCounts, Decision, ProposalState};
+use crate::features::proposals::service::SeenProposal;
 use crate::features::sharing::routes::{EMBED_PATH_PREFIX, SHARED_VIEW_PATH_PREFIX};
 use crate::state::AppState;
 
@@ -53,6 +55,12 @@ impl PublicAddresses {
     /// The address of a page. An id may be any text, so it is encoded as one part of the path.
     fn page(&self, path_prefix: &str, id: &str) -> String {
         format!("{}{path_prefix}{}", self.base, percent_encoded(id))
+    }
+
+    /// The editor's page of a diagram with the review of this proposal (PR-02.3).
+    fn proposal_page(&self, diagram_id: &str, proposal_id: &str) -> String {
+        let editor_page = self.page(EDITOR_PATH_PREFIX, diagram_id);
+        format!("{editor_page}?proposal={}", percent_encoded(proposal_id))
     }
 }
 
@@ -138,6 +146,74 @@ impl WholeDocumentBody {
     }
 }
 
+/// What a proposal is and what became of it, without its patch (AP-07.4). It names no person, neither the
+/// sender nor who decided. Not `Debug`, so its texts stay out of every log line.
+#[derive(Serialize)]
+pub struct V1ProposalBody {
+    /// The proposal's id.
+    pub id: String,
+    /// The diagram it is for.
+    pub diagram_id: String,
+    /// Its title.
+    pub title: String,
+    /// Its message, `null` without one.
+    pub message: Option<String>,
+    /// `open`, `applied`, `declined` or `expired`.
+    pub state: ProposalState,
+    /// When it was sent, as RFC 3339 text.
+    pub created_at: String,
+    /// When it expires, or did, as RFC 3339 text, if nobody decides before.
+    pub expires_at: String,
+    /// When somebody decided, as RFC 3339 text, `null` while nobody has.
+    pub closed_at: Option<String>,
+    /// Why it was declined, `null` without a reason.
+    pub decline_reason: Option<String>,
+    /// The diagram's revision with the changes, `null` for one that is not applied.
+    pub applied_revision: Option<i64>,
+    /// The version tagged just before they were applied, `null` for one that is not applied and once
+    /// that version is deleted.
+    pub applied_version_id: Option<String>,
+    /// How many changes it had when it was sent.
+    pub counts: ChangeCounts,
+    /// The page where a person reviews it.
+    pub url: String,
+}
+
+impl V1ProposalBody {
+    /// The answer for a proposal as it was just read.
+    pub fn from_seen(
+        seen: SeenProposal,
+        public_addresses: &PublicAddresses,
+    ) -> Result<Self, AppError> {
+        let SeenProposal { entry, state } = seen;
+        let closed_at = entry.closing.as_ref().map(|closing| closing.closed_at);
+        let (decline_reason, applied_revision, applied_version_id) =
+            match entry.closing.map(|closing| closing.decision) {
+                Some(Decision::Applied {
+                    revision,
+                    version_id,
+                }) => (None, Some(revision), version_id),
+                Some(Decision::Declined { reason }) => (reason, None, None),
+                None => (None, None, None),
+            };
+        Ok(Self {
+            url: public_addresses.proposal_page(&entry.diagram_id, &entry.id),
+            id: entry.id,
+            diagram_id: entry.diagram_id,
+            title: entry.title,
+            message: entry.message,
+            state,
+            created_at: wire_time(entry.created_at)?,
+            expires_at: wire_time(entry.expires_at)?,
+            closed_at: closed_at.map(wire_time).transpose()?,
+            decline_reason,
+            applied_revision,
+            applied_version_id,
+            counts: entry.counts,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{EDITOR_PATH_PREFIX, PublicAddresses};
@@ -156,6 +232,10 @@ mod tests {
             assert_eq!(
                 public_addresses.page(EDITOR_PATH_PREFIX, id),
                 format!("https://diagrams.example.com/d/{part}")
+            );
+            assert_eq!(
+                public_addresses.proposal_page(id, id),
+                format!("https://diagrams.example.com/d/{part}?proposal={part}")
             );
         }
     }

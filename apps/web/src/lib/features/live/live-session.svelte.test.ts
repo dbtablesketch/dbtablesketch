@@ -147,6 +147,14 @@ describe("messages", () => {
   test("a new level reaches the core, and messages of a later version change nothing", async () => {
     const { session, core, connection } = await startLiveSession();
     connection.tell({ type: "people", people: [] } as never);
+    // Known, and nothing to the session yet: an open editor goes on.
+    connection.tell({
+      type: "proposal",
+      proposal_id: "0193b8a0-0000-7000-8000-000000000091",
+      change: "sent",
+      user_name: "Ada Lovelace",
+      open_count: 1,
+    });
     connection.tell({ type: "access", access: "view" });
     await settle();
     expect(session.access).toBe("view");

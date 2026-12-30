@@ -778,7 +778,7 @@ fn id_field_error(field: &'static str, id: &str) -> Option<FieldError> {
 }
 
 /// Whether the text is a UUID v7 in its one usual spelling, so that no id has two.
-pub(super) fn is_uuid_v7(text: &str) -> bool {
+pub(crate) fn is_uuid_v7(text: &str) -> bool {
     Uuid::try_parse(text)
         .is_ok_and(|uuid| uuid.get_version_num() == 7 && uuid.hyphenated().to_string() == text)
 }
