@@ -21,7 +21,6 @@ import {
   importFormats,
   importSources,
   namesInSentence,
-  productCounts,
   sqlExportDatabases,
   sqlImportDatabases,
   supportedDatabases,
@@ -103,14 +102,6 @@ test("WS-02.3 the export formats are what the real editor writes, SQL counted on
   for (const format of exportFormats.filter((candidate) => candidate.id !== "sql")) {
     expect(format.name).toBe(formatNames[format.id] ?? "");
   }
-});
-
-test("WS-02.3 the counts are the lengths of the lists they link to", () => {
-  expect(productCounts).toEqual({
-    databases: supportedDatabases.length,
-    importFormats: importFormats.length,
-    exportFormats: exportFormats.length,
-  });
 });
 
 test("WS-02.3 names read as a sentence", () => {

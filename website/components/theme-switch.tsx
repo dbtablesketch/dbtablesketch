@@ -33,7 +33,7 @@ export function ThemeSwitch({ className, ...props }: ComponentProps<"div">) {
       aria-label="Theme"
       data-theme-toggle=""
       className={cn(
-        "inline-flex items-center gap-0.5 rounded-md border bg-fd-card p-0.5",
+        "inline-flex items-center gap-0.5 rounded-lg border bg-fd-card p-0.5",
         className,
       )}
       {...props}
@@ -48,8 +48,9 @@ export function ThemeSwitch({ className, ...props }: ComponentProps<"div">) {
             aria-pressed={isCurrent}
             onClick={() => setTheme(theme)}
             className={cn(
-              "rounded-[5px] p-1.5 text-fd-muted-foreground transition-colors hover:text-fd-foreground",
-              isCurrent && "bg-blueprint-soft text-blueprint hover:text-blueprint",
+              "rounded-md p-1.5 text-fd-muted-foreground ring-1 ring-transparent transition-colors ring-inset hover:text-fd-foreground",
+              isCurrent &&
+                "bg-blueprint-soft text-blueprint ring-blueprint/40 hover:text-blueprint",
             )}
           >
             <Icon aria-hidden="true" className="size-3.5" />

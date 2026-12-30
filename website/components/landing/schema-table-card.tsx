@@ -3,18 +3,26 @@ import type { CSSProperties } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { type TableColor, tintStyle } from "./table-tint";
+
 export type SchemaColumn = {
   name: string;
   type: string;
-  /** A primary key gets an amber key, a foreign key a blue link. */
+  /** A primary key gets a teal key, a foreign key a blue link. */
   key?: "primary" | "foreign";
+  /** Marked as just changed, in the design demo. */
+  isChanged?: boolean;
 };
 
 type SchemaTableCardProps = {
   tableName: string;
   columns: SchemaColumn[];
+  /** The table's color, on top of it and in its header. */
+  color?: TableColor;
   /** Drawn as the table being edited: a blue outline with resize handles. */
   isSelected?: boolean;
+  /** The color of the types, muted without one. */
+  typeClassName?: string;
   className?: string;
   /** Where the card sits on a diagram board. */
   style?: CSSProperties;
@@ -24,28 +32,31 @@ type SchemaTableCardProps = {
 export const schemaRowHeight = 28;
 export const schemaHeaderHeight = 36;
 
-/** A database table as the editor draws it: a header with the name, then one row per column. */
+/** A database table as the editor draws it: its color on top, a header with the name, then one row per column. */
 export function SchemaTableCard({
   tableName,
   columns,
+  color = "blue",
   isSelected = false,
+  typeClassName = "text-fd-muted-foreground",
   className,
   style,
 }: SchemaTableCardProps) {
   return (
     <div
-      style={style}
+      style={{ ...tintStyle(color), ...style }}
       className={cn(
-        "relative overflow-visible rounded-lg border bg-fd-card font-mono text-[12px] shadow-sm",
+        "relative overflow-visible rounded-xl border bg-fd-card font-mono text-[12px] shadow-md",
         isSelected && "border-blueprint ring-2 ring-blueprint/30",
         className,
       )}
     >
       <div
-        className="flex items-center gap-2 rounded-t-lg border-b bg-blueprint-soft px-3"
+        className="relative flex items-center gap-2 overflow-hidden rounded-t-[11px] border-b bg-(--tint)/8 px-3"
         style={{ height: schemaHeaderHeight }}
       >
-        <Table2Icon aria-hidden="true" className="size-3.5 text-blueprint" />
+        <span aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-(--tint)/70" />
+        <Table2Icon aria-hidden="true" className="size-3.5 text-(--tint)" />
         <span className="font-semibold text-fd-foreground">{tableName}</span>
       </div>
       <ul>
@@ -55,7 +66,8 @@ export function SchemaTableCard({
             className={cn(
               "flex items-center gap-2 px-3",
               index % 2 === 1 && "bg-row-alternate",
-              index === columns.length - 1 && "rounded-b-lg",
+              column.isChanged && "bg-blueprint-soft",
+              index === columns.length - 1 && "rounded-b-[11px]",
             )}
             style={{ height: schemaRowHeight }}
           >
@@ -68,7 +80,7 @@ export function SchemaTableCard({
               )}
             </span>
             <span className="text-fd-foreground">{column.name}</span>
-            <span className="ml-auto text-fd-muted-foreground">{column.type}</span>
+            <span className={cn("ml-auto", typeClassName)}>{column.type}</span>
           </li>
         ))}
       </ul>

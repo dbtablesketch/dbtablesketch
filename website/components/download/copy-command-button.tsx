@@ -3,6 +3,9 @@
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { useState } from "react";
 
+import { buttonClassName } from "@/components/control-styles";
+import { cn } from "@/lib/utils";
+
 /**
  * Puts exactly `text` on the clipboard and says Copied for a moment: the Docker command (WS-07.3)
  * or the Install with AI prompt (WS-05.2).
@@ -21,7 +24,7 @@ export function CopyCommandButton({ text, label }: { text: string; label: string
       type="button"
       aria-label={label}
       onClick={copyCommand}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-md border bg-fd-card px-2.5 py-1 text-xs font-medium text-fd-foreground shadow-sm transition-colors hover:bg-fd-accent"
+      className={cn("shrink-0", buttonClassName("secondary", "small"))}
     >
       {isCopied ? (
         <CheckIcon aria-hidden="true" className="size-3.5" />

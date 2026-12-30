@@ -11,6 +11,7 @@ import { notFound } from "next/navigation";
 
 import { createDocsLink, getMDXComponents } from "@/components/mdx";
 import { repositoryUrl } from "@/lib/community-links";
+import { pageMetadata } from "@/lib/page-metadata";
 import { source } from "@/lib/source";
 
 type DocsPageProps = {
@@ -53,8 +54,9 @@ export async function generateMetadata({ params }: DocsPageProps): Promise<Metad
   if (!docsPage) {
     notFound();
   }
-  return {
+  return pageMetadata({
+    path: docsPage.url,
     title: docsPage.data.title,
     description: docsPage.data.description,
-  };
+  });
 }
