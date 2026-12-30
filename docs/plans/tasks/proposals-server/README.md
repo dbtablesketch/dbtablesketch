@@ -127,7 +127,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Merged: develop at `1ad0b832` with `assistant-server` (#1366), both sides kept in the six files that conflicted; `CoreSession` stays in `diagram_making/core_session.rs`, where part 2 moved it. The branch adds no crate, and no new one may be GPL or AGPL (Apache-2.0, D38).
 - Ran: `cargo check` (the server, and the five test files that are new or changed most), `cargo clippy`, `cargo fmt --check`, and `bun run check`, which has only the five known errors about WASM modules that are not built here.
 - Not run yet, CI runs them for the first time: the test files named above, the examples in `messages.rs` and `live.test.ts`, the tests of `diagram-place-client` and `live-session` with their new lines, and `discussions_in_public`, `discussions_in_documents`, `live_discussions_access` and `proposal_rights` with the shared steps.
-- CI: open on this part's commit; on `25820cda`, which the part began with, the Rust tests were still waiting for a runner when this was written.
+- CI: open on this part's commit. On `25820cda`, which the part began with, `rust tests (SQLite)` and `server tests (PostgreSQL 15)` passed, so part 6's tests hold on both databases and nothing had to be fixed; only `server e2e (2/5)` still ran at the push, which may have cancelled it. Develop has the landing page (#1383) since the merge, without a conflict.
 - For every part: push nothing until `rust tests (SQLite)` and `server tests (PostgreSQL 15)` on the commit the part began with have ended, so that each part's tests run to their end once.
 - Left: part 8.
 - Decisions: D1 to D24, D22 to D24 new, and the reason of D21 put right.
