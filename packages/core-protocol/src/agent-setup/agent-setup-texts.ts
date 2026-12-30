@@ -41,7 +41,11 @@ export const agentServerName = "dbtablesketch";
 
 /** The address agents connect to; the server's own may have a path. */
 export function mcpAddressOf(serverAddress: string): string {
-  return `${serverAddress.replace(/\/+$/, "")}/mcp`;
+  let addressLength = serverAddress.length;
+  while (serverAddress[addressLength - 1] === "/") {
+    addressLength -= 1;
+  }
+  return `${serverAddress.slice(0, addressLength)}/mcp`;
 }
 
 /** The setup text of a program for the server at this address. */

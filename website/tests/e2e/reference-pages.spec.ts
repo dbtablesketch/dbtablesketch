@@ -209,7 +209,9 @@ for (const { path, subject } of [
   }) => {
     const sentRequests: string[] = [];
     page.on("request", (request) => {
-      if (request.method() !== "GET" || new URL(request.url()).hostname !== "127.0.0.1") {
+      // Next asks the site itself with HEAD whether the pages of its links are there.
+      const isReading = ["GET", "HEAD"].includes(request.method());
+      if (!isReading || new URL(request.url()).hostname !== "127.0.0.1") {
         sentRequests.push(`${request.method()} ${request.url()}`);
       }
     });

@@ -105,3 +105,4 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Decisions: D10 to D13 (part 4).
 - Files: `website/app/(reference)/`, `website/components/reference/`, `website/lib/reference/`, `website/scripts/remove-reference-pages.ts`, `website/scripts/build-fixture-sites.ts`, `website/scripts/fixtures/html-in-description.ts`, `website/playwright.config.ts`, `packages/core-protocol/src/agent-setup/agent-setup-texts.ts`.
 - Open questions: none.
+- Fixed from part 4's run (`d9f85509`), read when part 5 began: CodeQL refused the regular expression in `mcpAddressOf`, which is slow on many slashes; a loop is in its place. Two tests of `reference-pages.spec.ts` (WS-08.4) counted Next's own `HEAD` requests to the site as sent; reading requests to the site itself are allowed. That run was still going, with no other failure, when part 5 was pushed.
