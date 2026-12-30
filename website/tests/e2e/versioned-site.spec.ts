@@ -4,7 +4,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
-import { firstVisitAnswered } from "../../../apps/web/tests/e2e/first-visit-answered";
 import { basePath } from "../../playwright.config";
 import {
   betaOnlyDocsPage,
@@ -13,34 +12,15 @@ import {
   stableVersion,
 } from "../../scripts/fixtures/versioned-site";
 import { createDiagramInApp, deepLinkDiagramName, expectPathname } from "./app-deep-links";
-
-const betaBasePath = `${basePath}/next`;
-const siteVersions = [
-  { siteBasePath: basePath, version: stableVersion, channel: "stable" },
-  { siteBasePath: betaBasePath, version: betaVersion, channel: "beta" },
-] as const;
+import { answeredInBothApps, betaBasePath, siteVersions } from "./versioned-site-pages";
 
 const banner = (page: Page) => page.getByRole("region", { name: "About this version" });
 const stableLink = (page: Page) =>
   banner(page).getByRole("link", { name: "Go to the stable version" });
 
-// The first-visit question (PG-11.4) is answered in both apps. The beta keeps its answer under a
-// name of its own (apps/web/src/lib/storage/storage-names.ts).
 test.use({
   storageState: async ({ baseURL }, use) => {
-    const { name, value } = firstVisitAnswered;
-    await use({
-      cookies: [],
-      origins: [
-        {
-          origin: new URL(baseURL ?? "").origin,
-          localStorage: [
-            { name, value },
-            { name: `next-${name}`, value },
-          ],
-        },
-      ],
-    });
+    await use(answeredInBothApps(baseURL ?? ""));
   },
 });
 

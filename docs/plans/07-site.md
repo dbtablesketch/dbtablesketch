@@ -248,7 +248,13 @@ As in SendMock:
 - The site's root `404.html` is the only one Pages serves, so it redirects
   any path under a version's `/app/` to that app with the rest of the path
   in `?route=` (deep links into the app, `11-ui-architecture.md`)
-- Version switcher at the top of the docs sidebar keeps the same page
+- The switch at the top of the docs' sidebar (Stable, Beta) keeps the page and the
+  heading in its address, or goes to the first docs page when the other version
+  lacks the page. Without a stable tag there is none
+- An app's Help leads to the docs of its own version (`siteAddressFor` in
+  `apps/web/src/lib/site-address.ts`): a static app to those of the site it is on,
+  a server to `/docs/` for a stable release and every beta up to 1.0.0, and to
+  `/next/docs/` for the betas after it
 - Every deploy rebuilds every version; Playwright tests the versioned output
   under the Pages base path before upload. A second site from a fixture
   repository with a stable tag (`website/scripts/build-versioned-fixture-site.ts`)

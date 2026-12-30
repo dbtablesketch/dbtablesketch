@@ -23,12 +23,12 @@ export const siteOrigin = siteUrl.origin;
 // The live site has no fixture builds, so with SITE_URL these projects are left out. The builds
 // with the descriptions of the API and the tools (WS-08) have spec files of their own.
 const releaseSpecs =
-  /(download-page|install-with-ai|landing-self-host|reference-absent)\.spec\.ts$/;
+  /(docs-one-version|download-page|install-with-ai|landing-self-host|reference-absent)\.spec\.ts$/;
 const referenceSpecs = /reference-pages\.spec\.ts$/;
 const oneReferenceSpecs = /reference-one-file\.spec\.ts$/;
 // The whole site with a stable release at the root and the beta at /next/ (WS-04), apps included
 // (scripts/build-versioned-fixture-site.ts).
-const versionedSiteSpecs = /versioned-site\.spec\.ts$/;
+const versionedSiteSpecs = /versioned-(docs|site)\.spec\.ts$/;
 const fixtureSpecs = [releaseSpecs, referenceSpecs, oneReferenceSpecs, versionedSiteSpecs];
 const fixtureSites = [
   {
