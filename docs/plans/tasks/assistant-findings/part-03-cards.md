@@ -16,6 +16,12 @@ A review is a list of things one can look at, one by one, on the diagram.
 - The change list with old and new values is `apps/web/src/lib/features/change-review/change-review-list.svelte`.
 - The server checked each finding's change alone and says when it does not run; an unknown table's name shows as text.
 - Dismissed is kept in the chat's storage, so it survives a reload and goes with `/new`.
+- **A finding has no change yet**, unlike what the line about the server above says: `Finding` in `findings.rs` has `title`, `reason`, `table_ids` and `unknown_tables` only. So begin with the server's half, in a commit of its own: `report_findings` takes an optional change for each finding, in the same patch contract as the suggestion's tool; each is checked alone against the diagram of the question by the same code that checks a suggestion (no second checker), with the same bounds and refused operations (AI-05.4); one that does not run is kept without its operations and with the reason (AI-04.3). It goes out in the `findings` message with its operations and made ids, as a suggestion's part does. Extend `docs/plans/13-assistant-answers.md`, the tool's schema and its golden tests, `instructions.md`, and the types in the browser with it.
+- A finding stored in a chat before this has no change: read it as one without a change.
+- What is dismissed belongs to the finding in this chat, so it needs something of its own to be named by (an answer can bring findings in several messages, and Ask again brings new ones).
+- `proposals-panel` is below this branch: its look at proposals uses `change-review-list.svelte` too, so leave its props as they are or extend them.
+- Work locally: nothing is pushed (README, Local only for now). One `cargo` command at a time, `cargo clean` at the end: another session works beside this one on a laptop of 8 GB, on the presentation and presence files. Leave those alone.
+- No test of parts 1 and 2 has run, and none of parts 6 to 8 of `proposals-panel`.
 
 ## Code
 
