@@ -38,26 +38,49 @@
   let field = $state<ReturnType<typeof AssistantField> | null>(null);
   let consent = $state<ReturnType<typeof AssistantConsent> | null>(null);
   let messageArea = $state<HTMLElement | null>(null);
-  let isEndInView = true;
+  let messageContents = $state<HTMLElement | null>(null);
+  /** Whether the end was in view, so that it stays there while the messages grow. */
+  let isFollowingEnd = true;
+  let lastScrollTop = 0;
 
   $effect(() => {
-    // Read so that this runs again when an answer grows, ends or gets its suggestion.
-    const lastMessage = chat.messages.at(-1);
-    void chat.messages.length;
-    void lastMessage?.text;
-    if (lastMessage?.author === "assistant") {
-      void [lastMessage.status, lastMessage.addedTableCount, lastMessage.suggestion];
+    if (messageArea === null || messageContents === null) {
+      return;
     }
-    if (messageArea !== null && isEndInView) {
-      messageArea.scrollTop = messageArea.scrollHeight;
-    }
+    // Whatever grows: a text, a suggestion, a new message, or the field, which takes room from them.
+    const sizeObserver = new ResizeObserver(keepEndInView);
+    sizeObserver.observe(messageArea);
+    sizeObserver.observe(messageContents);
+    return () => sizeObserver.disconnect();
   });
+
+  function keepEndInView() {
+    if (messageArea !== null && isFollowingEnd) {
+      messageArea.scrollTop = messageArea.scrollHeight;
+      // Its own event can come together with a step up by the person, who is compared with this place.
+      lastScrollTop = messageArea.scrollTop;
+    }
+  }
 
   function noticeScrolling() {
     if (messageArea !== null) {
       const { scrollHeight, scrollTop, clientHeight } = messageArea;
-      isEndInView = scrollHeight - scrollTop - clientHeight <= nearEndPixels;
+      const pixelsToEnd = scrollHeight - scrollTop - clientHeight;
+      if (pixelsToEnd <= 1) {
+        isFollowingEnd = true;
+      } else if (scrollTop < lastScrollTop) {
+        // However little: whoever begins to read further up is not taken back to the end.
+        isFollowingEnd = false;
+      } else if (pixelsToEnd <= nearEndPixels) {
+        isFollowingEnd = true;
+      }
+      lastScrollTop = scrollTop;
     }
+  }
+
+  function followEnd() {
+    isFollowingEnd = true;
+    keepEndInView();
   }
 
   // Only that an answer began and how it ended is read out, and nothing of a chat that was there.
@@ -95,7 +118,7 @@
   }
 
   function send() {
-    isEndInView = true;
+    followEnd();
     const isNewChat = isNewChatCommand(chat.draft);
     chat.send();
     if (isNewChat) {
@@ -106,7 +129,7 @@
   function startNewChat() {
     // Its button goes away.
     field?.focus();
-    isEndInView = true;
+    followEnd();
     chat.startNewChat();
     tellNewChat();
   }
@@ -120,14 +143,14 @@
   function continueAnswer() {
     // Its button goes away.
     field?.focus();
-    isEndInView = true;
+    followEnd();
     chat.continueAnswer();
   }
 
   function askAgain() {
     // Its button goes away too.
     field?.focus();
-    isEndInView = true;
+    followEnd();
     chat.askAgain();
   }
 
@@ -160,32 +183,34 @@
     class="min-h-0 flex-1 overflow-y-auto p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     onscroll={noticeScrolling}
   >
-    {#if chat.messages.length === 0}
-      <div class="flex flex-col gap-1" data-chat-empty>
-        <h2 class="text-sm font-medium">{assistantMessages.emptyHeading}</h2>
-        <p class="text-xs text-muted-foreground">{assistantMessages.emptyText}</p>
-      </div>
-    {:else}
-      <ol class="flex flex-col gap-4">
-        {#each chat.messages as message, index (message.id)}
-          {#if index > 0 && index === chat.unseenMessageCount}
+    <div bind:this={messageContents}>
+      {#if chat.messages.length === 0}
+        <div class="flex flex-col gap-1" data-chat-empty>
+          <h2 class="text-sm font-medium">{assistantMessages.emptyHeading}</h2>
+          <p class="text-xs text-muted-foreground">{assistantMessages.emptyText}</p>
+        </div>
+      {:else}
+        <ol class="flex flex-col gap-4">
+          {#each chat.messages as message, index (message.id)}
+            {#if index > 0 && index === chat.unseenMessageCount}
+              {@render noLongerSeen()}
+            {/if}
+            <AssistantMessage
+              {message}
+              {findTableId}
+              {onLocateTable}
+              onViewChanges={() => chat.viewChanges(message.id)}
+              onUndoAll={() => chat.undoChanges(message.id)}
+              onContinue={canAsk && index === chat.messages.length - 1 ? continueAnswer : undefined}
+              onAskAgain={canAsk && index === chat.messages.length - 1 ? askAgain : undefined}
+            />
+          {/each}
+          {#if chat.unseenMessageCount === chat.messages.length}
             {@render noLongerSeen()}
           {/if}
-          <AssistantMessage
-            {message}
-            {findTableId}
-            {onLocateTable}
-            onViewChanges={() => chat.viewChanges(message.id)}
-            onUndoAll={() => chat.undoChanges(message.id)}
-            onContinue={canAsk && index === chat.messages.length - 1 ? continueAnswer : undefined}
-            onAskAgain={canAsk && index === chat.messages.length - 1 ? askAgain : undefined}
-          />
-        {/each}
-        {#if chat.unseenMessageCount === chat.messages.length}
-          {@render noLongerSeen()}
-        {/if}
-      </ol>
-    {/if}
+        </ol>
+      {/if}
+    </div>
   </div>
   <!-- On the page from the start, since only a change of it is read out. -->
   <p class="sr-only" role="status" data-assistant-announcement>{announcement}</p>

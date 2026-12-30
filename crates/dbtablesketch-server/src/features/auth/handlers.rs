@@ -20,7 +20,6 @@ use super::setup_service::{SetupInput, SetupService};
 use super::sign_up_service::{SignUpInput, SignUpService};
 use crate::error::AppError;
 use crate::features::assistant::answering::AnsweringService;
-use crate::features::assistant::dto::ShownProviderBody;
 use crate::features::single_sign_on::sign_out::ProviderSignOutService;
 
 /// `GET /api/setup` (SV-03.6): whether setup asks for the token, while no user exists; 409
@@ -116,15 +115,18 @@ pub async fn sign_in(
 }
 
 /// `GET /api/auth/session` (SV-04.2): 200 with the signed-in user, and while the assistant is on with
-/// the host and the model it asks (AI-01.4); 401 `unauthenticated`.
+/// the host and the model it asks (AI-01.4) and the messages this person has left today (AI-11.6); 401
+/// `unauthenticated`.
 pub async fn current_session(
     State(answering_service): State<AnsweringService>,
     current_user: CurrentUser,
 ) -> Result<Json<SessionBody>, AppError> {
-    let provider_now = answering_service.provider_now().await?;
+    let assistant = answering_service
+        .shown_provider(&current_user.user.id)
+        .await?;
     Ok(Json(SessionBody {
         user: current_user.user.into(),
-        assistant: provider_now.map(|now| ShownProviderBody::of(&now.provider)),
+        assistant,
     }))
 }
 

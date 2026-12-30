@@ -1,6 +1,6 @@
 // An assistant's provider inside a test, on a free port of 127.0.0.1: it speaks either kind of API and
 // answers each request as the test says. No key and nothing of the network is needed (AI-11.9).
-import { createServer } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
 export type ProviderKind = "openai_compatible" | "anthropic";
@@ -8,12 +8,24 @@ export type ProviderKind = "openai_compatible" | "anthropic";
 /** The end of what the model says, which the provider holds back until it is released. */
 export type HeldBackText = { text: string; whenReleased: Promise<void> };
 
-/** What the model does in a turn: calls a tool, or says something and is done. */
+/**
+ * What the model does in a turn: calls a tool, or says something and is done. `isCutOff`: it reaches the
+ * longest answer in the middle of its next call. `pieces`: a long text in many small events, some of
+ * them every few milliseconds.
+ */
 export type ModelTurn =
-  { tool: string; arguments: unknown } | { text: string; heldBack?: HeldBackText };
+  | { tool: string; arguments: unknown; isCutOff?: boolean }
+  | { text: string; heldBack?: HeldBackText }
+  | { pieces: readonly string[] };
 
 /** The events of a turn, and how many of them are sent before what is held back. */
 type TurnEvents = { events: string[]; countBeforeHeldBack: number };
+
+/** How a long text is written: about 128,000 tokens in 16 seconds, with four of them in a piece. */
+const piecesAtATime = 20;
+const millisecondsBetweenPieces = 10;
+/** What there is of the call in which an answer is cut off. */
+const begunCall = '{"version":1,"ops":[{"op":"table.add"';
 
 /** A request as it came, and how many turns of the model were in it already. */
 export type ProviderRequest = { bodyText: string; key: string | null; earlierTurnCount: number };
@@ -33,8 +45,27 @@ export type FakeAssistantProvider = {
   close: () => Promise<void>;
 };
 
-const textsOf = ({ text, heldBack }: { text: string; heldBack?: HeldBackText }): string[] =>
-  heldBack === undefined ? [text] : [text, heldBack.text];
+/** The texts of a turn that says something; null for one that calls a tool. */
+function textsOf(turn: ModelTurn): readonly string[] | null {
+  if ("tool" in turn) {
+    return null;
+  }
+  if ("pieces" in turn) {
+    return turn.pieces;
+  }
+  return turn.heldBack === undefined ? [turn.text] : [turn.text, turn.heldBack.text];
+}
+
+/** The calls of a turn: one, and a begun one after it when the answer is cut off. */
+const callsOf = (turn: ModelTurn, callId: string) =>
+  "tool" in turn
+    ? [
+        { id: callId, name: turn.tool, arguments: JSON.stringify(turn.arguments) },
+        ...(turn.isCutOff ? [{ id: `${callId}_cut`, name: turn.tool, arguments: begunCall }] : []),
+      ]
+    : [];
+
+const isCutOff = (turn: ModelTurn): boolean => "tool" in turn && turn.isCutOff === true;
 
 /** The events of Chat Completions, as `tests/common/provider_answers.rs` of the server has them. */
 function chatCompletion(turn: ModelTurn, callId: string): TurnEvents {
@@ -43,46 +74,56 @@ function chatCompletion(turn: ModelTurn, callId: string): TurnEvents {
       object: "chat.completion.chunk",
       choices: [{ index: 0, delta, finish_reason: finishReason }],
     })}\n\n`;
-  const events =
-    "text" in turn
-      ? [...textsOf(turn).map((text) => chunk({ content: text }, null)), chunk({}, "stop")]
-      : [
-          chunk(
-            {
-              tool_calls: [
-                {
-                  index: 0,
-                  id: callId,
-                  type: "function",
-                  function: { name: turn.tool, arguments: JSON.stringify(turn.arguments) },
-                },
-              ],
-            },
-            null,
-          ),
-          chunk({}, "tool_calls"),
-        ];
+  const texts = textsOf(turn);
+  const calls = callsOf(turn, callId).map((call, index) =>
+    chunk(
+      {
+        tool_calls: [
+          {
+            index,
+            id: call.id,
+            type: "function",
+            function: { name: call.name, arguments: call.arguments },
+          },
+        ],
+      },
+      null,
+    ),
+  );
+  const events = [
+    ...(texts ?? []).map((text) => chunk({ content: text }, null)),
+    ...calls,
+    chunk({}, isCutOff(turn) ? "length" : texts === null ? "tool_calls" : "stop"),
+  ];
   return { events: [...events, "data: [DONE]\n\n"], countBeforeHeldBack: 1 };
 }
 
 /** The events of the Messages API, likewise. */
 function messageStream(turn: ModelTurn, callId: string): TurnEvents {
-  const block =
-    "text" in turn
-      ? { type: "text", text: "" }
-      : { type: "tool_use", id: callId, name: turn.tool, input: {} };
-  const deltas =
-    "text" in turn
-      ? textsOf(turn).map((text) => ({ type: "text_delta", text }))
-      : [{ type: "input_json_delta", partial_json: JSON.stringify(turn.arguments) }];
+  const texts = textsOf(turn);
+  const blocks =
+    texts === null
+      ? callsOf(turn, callId).map(({ id, name, arguments: callArguments }) => ({
+          block: { type: "tool_use", id, name, input: {} },
+          deltas: [{ type: "input_json_delta", partial_json: callArguments }],
+        }))
+      : [
+          {
+            block: { type: "text", text: "" },
+            deltas: texts.map((text) => ({ type: "text_delta", text })),
+          },
+        ];
+  const stopReason = isCutOff(turn) ? "max_tokens" : texts === null ? "tool_use" : "end_turn";
   const events = [
     { type: "message_start", message: { usage: { input_tokens: 10, output_tokens: 1 } } },
-    { type: "content_block_start", index: 0, content_block: block },
-    ...deltas.map((delta) => ({ type: "content_block_delta", index: 0, delta })),
-    { type: "content_block_stop", index: 0 },
+    ...blocks.flatMap(({ block, deltas }, index) => [
+      { type: "content_block_start", index, content_block: block },
+      ...deltas.map((delta) => ({ type: "content_block_delta", index, delta })),
+      { type: "content_block_stop", index },
+    ]),
     {
       type: "message_delta",
-      delta: { stop_reason: "text" in turn ? "end_turn" : "tool_use" },
+      delta: { stop_reason: stopReason },
       usage: { output_tokens: 5 },
     },
     { type: "message_stop" },
@@ -99,10 +140,29 @@ export function turnForTestRequest({ bodyText }: ProviderRequest): ModelTurn {
   return { tool: "confirm_word", arguments: { word } };
 }
 
-/** Starts a provider of this kind that answers each request with what `answerTo` gives for it. */
+/** Writes these events a few at a time, until all are there or the connection is gone. */
+function writeSlowly(response: ServerResponse, events: readonly string[]): void {
+  let writtenCount = 0;
+  const timer = setInterval(() => {
+    response.write(events.slice(writtenCount, writtenCount + piecesAtATime).join(""));
+    writtenCount += piecesAtATime;
+    if (writtenCount >= events.length) {
+      clearInterval(timer);
+      response.end();
+    }
+  }, millisecondsBetweenPieces);
+  response.on("close", () => clearInterval(timer));
+}
+
+/**
+ * Starts a provider of this kind that answers each request with what `answerTo` gives for it, once that
+ * is there.
+ */
 export async function startFakeAssistantProvider(
   kind: ProviderKind,
-  answerTo: (request: ProviderRequest) => ModelTurn | ProviderRefusal,
+  answerTo: (
+    request: ProviderRequest,
+  ) => ModelTurn | ProviderRefusal | Promise<ModelTurn | ProviderRefusal>,
 ): Promise<FakeAssistantProvider> {
   const requests: ProviderRequest[] = [];
   let brokenOffCount = 0;
@@ -110,7 +170,7 @@ export async function startFakeAssistantProvider(
     let bodyText = "";
     request.setEncoding("utf8");
     request.on("data", (piece: string) => (bodyText += piece));
-    request.on("end", () => {
+    request.on("end", async () => {
       const { messages } = JSON.parse(bodyText) as { messages: { role: string }[] };
       const key = request.headers.authorization ?? request.headers["x-api-key"];
       const providerRequest: ProviderRequest = {
@@ -119,7 +179,7 @@ export async function startFakeAssistantProvider(
         earlierTurnCount: messages.filter((message) => message.role === "assistant").length,
       };
       requests.push(providerRequest);
-      const answer = answerTo(providerRequest);
+      const answer = await answerTo(providerRequest);
       if ("status" in answer) {
         response.writeHead(answer.status, { "content-type": "application/json" });
         response.end(JSON.stringify({ error: { code: answer.code, type: answer.code } }));
@@ -131,6 +191,10 @@ export async function startFakeAssistantProvider(
         answer,
         `call_${providerRequest.earlierTurnCount}`,
       );
+      if ("pieces" in answer) {
+        writeSlowly(response, events);
+        return;
+      }
       if (!("text" in answer) || answer.heldBack === undefined) {
         response.end(events.join(""));
         return;

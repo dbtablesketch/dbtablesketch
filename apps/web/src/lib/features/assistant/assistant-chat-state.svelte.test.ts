@@ -121,6 +121,7 @@ function openChat(changedPorts: Partial<AssistantChatPorts> = {}) {
   const keepConsent = vi.fn();
   const chat = new AssistantChatState({
     provider,
+    messagesLeft: null,
     readProvider: async () => provider,
     hasConsent: () => true,
     keepConsent,
@@ -561,6 +562,28 @@ test("AI-03.5 Continue sends the changes so far, and their place is taken by the
   expect(lastAnswer().suggestion).not.toBeNull();
 });
 
+test("AI-03.5 an answer that is cut off again goes on again, and only the last one offers the changes", async () => {
+  const { chat, answers, send, lastAnswer } = openChat();
+  const first = await send("A hospital");
+  await first.give(suggestion("a"), { type: "cut_off" }, ended, "end");
+  chat.continueAnswer();
+  await settle();
+  await answers[1]!.give(part("b", 2), suggestion("a", "b"), { type: "cut_off" }, ended, "end");
+  expect(lastAnswer().status).toBe("cut_off");
+  chat.continueAnswer();
+  await settle();
+  expect(answers[2]!.question.suggestedOperations).toEqual(["a", "b"].map(rename));
+  await answers[2]!.give(part("c", 3), suggestion("a", "b", "c"), ended, "end");
+  expect(lastAnswer().status).toBe("finished");
+  const offered = chat.messages.filter(
+    (message) => message.author === "assistant" && message.suggestion !== null,
+  );
+  expect(offered).toEqual([lastAnswer()]);
+  expect(chat.contentsOf(lastAnswer().id)?.changes?.operations).toEqual(
+    ["a", "b", "c"].map(rename),
+  );
+});
+
 test("AI-03.5 a Continue that fails leaves the cut answer with its changes, and the field as it was", async () => {
   const { chat, send, lastAnswer, answers } = openChat();
   const first = await send("A shop");
@@ -773,6 +796,20 @@ test("AI-11.6 without a message left nothing is sent until the day ends", async 
   expect(chat.limitEndsAt).toBeNull();
   await send("A shop");
   expect(answers).toHaveLength(2);
+});
+
+test("AI-11.6 what is left today is known before the first question, also that nothing is", async () => {
+  expect(openChat({ messagesLeft: 3 }).chat.messagesLeft).toBe(3);
+  const { chat, answers, send } = openChat({ messagesLeft: 0 });
+  expect(chat.messagesLeft).toBe(0);
+  expect(chat.limitEndsAt).toEqual(new Date("2026-12-31T00:00:00Z"));
+  chat.draft = "A shop";
+  chat.send();
+  await settle();
+  expect(answers).toHaveLength(0);
+  await vi.advanceTimersByTimeAsync(7_200_000);
+  await send("A shop");
+  expect(answers).toHaveLength(1);
 });
 
 test("AI-01.5 a diagram that nothing can be asked about sends nothing", async () => {

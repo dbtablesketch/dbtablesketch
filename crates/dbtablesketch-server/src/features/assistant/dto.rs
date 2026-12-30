@@ -50,14 +50,18 @@ pub struct ShownProviderBody {
     pub host: String,
     /// The model that answers.
     pub model: String,
+    /// How many messages the person has left today (AI-11.6). Left out when there is no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub messages_left: Option<u32>,
 }
 
 impl ShownProviderBody {
-    /// What is told about this provider.
-    pub fn of(provider: &AskedProvider) -> Self {
+    /// What is told about this provider to somebody who has so many messages left today.
+    pub fn of(provider: &AskedProvider, messages_left: Option<u32>) -> Self {
         Self {
             host: provider.server.host().to_owned(),
             model: provider.model.clone(),
+            messages_left,
         }
     }
 }

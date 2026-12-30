@@ -29,7 +29,10 @@ export async function openAssistantPreview(page: Page, viewName = "assistant"): 
 /** The admin connects a provider and turns the assistant on, or changes that. `admin` is signed in. */
 export async function setAssistant(
   admin: APIRequestContext,
-  settings: { address: string; kind?: ProviderKind } | { enabled: boolean },
+  settings:
+    | { address: string; kind?: ProviderKind }
+    | { enabled: boolean }
+    | { messages_per_day: number | null },
 ): Promise<void> {
   const answer = await admin.put("/api/instance/assistant", {
     data:

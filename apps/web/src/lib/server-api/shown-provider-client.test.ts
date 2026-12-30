@@ -18,8 +18,20 @@ function clientAnswering(status: number, body: unknown) {
 test("AI-01.6 the host and the model come with the account they are for", async () => {
   const provider = { host: "api.example.com:8443", model: "example-model" };
   const { client, paths } = clientAnswering(200, { user, assistant: provider });
-  expect(await client.readShownProvider()).toEqual({ accountId: "an-account", provider });
+  expect(await client.readShownProvider()).toEqual({
+    accountId: "an-account",
+    provider,
+    messagesLeft: null,
+  });
   expect(paths).toEqual(["/api/auth/session"]);
+});
+
+test("AI-11.6 the messages left today come with it, none among them", async () => {
+  for (const messagesLeft of [3, 0]) {
+    const assistant = { host: "api.example.com", model: "m", messages_left: messagesLeft };
+    const { client } = clientAnswering(200, { user, assistant });
+    expect(await client.readShownProvider()).toMatchObject({ messagesLeft });
+  }
 });
 
 test.each([

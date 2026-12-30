@@ -13,7 +13,7 @@ use futures_util::{Stream, StreamExt};
 use tokio::task::spawn_blocking;
 
 use super::answer_events::{AnswerMessage, AnswerSender, answer_channel};
-use super::dto::QuestionRequest;
+use super::dto::{QuestionRequest, ShownProviderBody};
 use super::failure::AssistantFailure;
 use super::open_answers::{AnswerPlace, OpenAnswers};
 use super::provider::{
@@ -123,6 +123,24 @@ impl AnsweringService {
                 messages_per_day: settings.messages_per_day,
             }),
         )
+    }
+
+    /// What this person is told about the assistant before they ask, `None` while it is off.
+    pub async fn shown_provider(
+        &self,
+        user_id: &str,
+    ) -> Result<Option<ShownProviderBody>, AppError> {
+        let Some(provider_now) = self.provider_now().await? else {
+            return Ok(None);
+        };
+        let messages_left = self
+            .usage
+            .messages_left(user_id, provider_now.messages_per_day)
+            .await?;
+        Ok(Some(ShownProviderBody::of(
+            &provider_now.provider,
+            messages_left,
+        )))
     }
 
     /// Whether the person may ask about this diagram: 404 without a level, 403 below edit.

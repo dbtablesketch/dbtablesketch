@@ -153,6 +153,32 @@ async fn ai_11_6_each_person_has_so_many_messages_until_midnight_utc() {
 
 // AC: AI-11.6
 #[tokio::test]
+async fn ai_11_6_a_person_learns_before_they_ask_how_many_messages_are_left() {
+    let server = AskingServer::start("told-before", [text_answer("Seven.")]).await;
+    let people = &server.live.server;
+    let messages_left_of = async |session_token: &str| {
+        let session = server
+            .live
+            .send(Method::GET, "/api/auth/session", None, session_token)
+            .await;
+        assert_eq!(session.status, StatusCode::OK);
+        session.json()["assistant"].get("messages_left").cloned()
+    };
+    assert_eq!(messages_left_of(&people.owner_token).await, None);
+
+    save_limit(&server, json!(1)).await;
+    assert_eq!(messages_left_of(&people.owner_token).await, Some(json!(1)));
+    server.owner_asks().await.rest().await;
+    assert_eq!(messages_left_of(&people.owner_token).await, Some(json!(0)));
+    assert_eq!(messages_left_of(&people.member_token).await, Some(json!(1)));
+
+    let next_midnight = (fixed_now() + Duration::DAY).date().midnight().assume_utc();
+    people.clock.set(next_midnight);
+    assert_eq!(messages_left_of(&people.owner_token).await, Some(json!(1)));
+}
+
+// AC: AI-11.6
+#[tokio::test]
 async fn ai_11_6_a_message_counts_once_and_only_when_something_of_the_answer_was_there() {
     let part = json!({ "version": 1, "ops": [
         { "op": "table.add", "table": { "id": "new_awards", "name": "awards" } },

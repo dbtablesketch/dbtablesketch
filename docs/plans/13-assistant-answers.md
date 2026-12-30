@@ -9,11 +9,13 @@ answer while it is written. Server mode only (D32). The server's side is in
 
 ## Whether there is one
 
-`GET /api/auth/session` has `"assistant": {"host", "model"}` beside `user`
+`GET /api/auth/session` has `"assistant": {"host", "model", "messages_left"}` beside `user`
 while the assistant is on and can work, and no such field otherwise. It is for
 the person who is signed in, whoever they are: anybody with an account can
 have a diagram of their own. `host` is what the question sends back as
-`provider_host`. No other setting is there, and nothing for who is signed out.
+`provider_host`. `messages_left` is how many messages this person has left today
+(AI-11.6), and is left out when there is no limit. No other setting is there, and
+nothing for who is signed out.
 
 ## The question
 

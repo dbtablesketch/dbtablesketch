@@ -68,6 +68,8 @@ export type AnswerContents = {
 export type AssistantChatPorts = {
   /** The provider as the editor knows it. */
   provider: AssistantProvider;
+  /** The messages left today when the editor was opened; null when there is no limit (AI-11.6). */
+  messagesLeft: number | null;
   /** Reads it again after the admin changed it; null once the assistant is off. */
   readProvider: () => Promise<AssistantProvider | null>;
   /** The person's agreement, kept for their account and this host (AI-01.6). */
@@ -155,6 +157,7 @@ export class AssistantChatState implements AssistantChat {
     this.#ports = ports;
     this.#provider = ports.provider;
     this.#consent = ports.hasConsent(ports.provider.host) ? "given" : "needed";
+    this.#setMessagesLeft(ports.messagesLeft, nextMidnightUtc());
     this.#applied = new AppliedSuggestions(ports.undoHistory, (answerId, stepState, counts) => {
       const suggestion = this.#answerWithId(answerId)?.suggestion;
       if (suggestion) {

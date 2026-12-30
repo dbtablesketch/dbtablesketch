@@ -31,7 +31,7 @@ export type AssistantChatSurroundings = Pick<
 /** Opens the panel's chat as this browser has it for the account and the diagram (AI-09.1). */
 export async function openAssistant(
   diagramId: string,
-  { accountId, provider }: ShownProvider,
+  { accountId, provider, messagesLeft }: ShownProvider,
   { isSaved, changeReview, readDiagram, ...surroundings }: AssistantChatSurroundings,
 ): Promise<OpenedAssistant> {
   const client = new AssistantClient(diagramId, messages.accountPages);
@@ -40,6 +40,7 @@ export async function openAssistant(
   const chat = new AssistantChatState({
     ...surroundings,
     provider,
+    messagesLeft,
     hasConsent: (host) => hasAssistantConsent(accountId, host),
     keepConsent: (host) => keepAssistantConsent(accountId, host),
     closedReason: () => (isSaved() ? null : assistantMessages.notSaved),

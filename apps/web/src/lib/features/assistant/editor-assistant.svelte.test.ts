@@ -10,6 +10,7 @@ import type { OpenedAssistant } from "./open-assistant.ts";
 const adasProvider: ShownProvider = {
   accountId: "ada",
   provider: { host: "api.example.com", model: "example-model" },
+  messagesLeft: null,
 };
 
 function startEditor(changedPorts: Partial<EditorAssistantPorts> = {}) {
@@ -146,9 +147,9 @@ test("AI-01.6 a changed provider is read again for the same account only", async
   await assistant.load();
   const { readProvider } = open.mock.calls[0]![1];
   const provider = { host: "models.example.com", model: "other-model" };
-  server.shownProvider = { accountId: "ada", provider };
+  server.shownProvider = { ...adasProvider, provider };
   expect(await readProvider()).toEqual(provider);
-  server.shownProvider = { accountId: "omar", provider };
+  server.shownProvider = { ...adasProvider, accountId: "omar", provider };
   expect(await readProvider()).toBeNull();
   server.shownProvider = null;
   expect(await readProvider()).toBeNull();

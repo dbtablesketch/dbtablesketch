@@ -184,7 +184,9 @@ async fn ai_01_4_a_person_learns_the_host_and_the_model_and_only_while_the_assis
         "reasoning_effort": "low",
     });
     server.save_accepted(settings).await;
-    let shown = json!({ "host": "models.example.com:8443", "model": "example-model" });
+    let shown = json!({
+        "host": "models.example.com:8443", "model": "example-model", "messages_left": 200,
+    });
     for session_token in [owner_token, member_token] {
         assert_eq!(what_is_told(session_token).await, Some(shown.clone()));
     }

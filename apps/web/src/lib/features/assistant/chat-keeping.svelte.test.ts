@@ -94,6 +94,7 @@ async function openTab(storage: FakeStorage) {
   let endReview: (applied: AppliedChanges | null) => void = () => {};
   const chat = new AssistantChatState({
     provider,
+    messagesLeft: null,
     readProvider: async () => provider,
     hasConsent: () => true,
     keepConsent: () => {},

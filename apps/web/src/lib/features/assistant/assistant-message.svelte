@@ -11,6 +11,7 @@
   import { copyText } from "#lib/features/sharing/copy-text.ts";
   import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
 
+  import AnswerText from "./answer-text.svelte";
   import type { ChatMessage } from "./assistant-chat.ts";
   import SuggestionLine from "./suggestion-line.svelte";
 
@@ -37,7 +38,7 @@
     onAskAgain,
   }: Props = $props();
 
-  const nodes = $derived(readMessageWithoutLinks(message.text));
+  const personNodes = $derived(readMessageWithoutLinks(message.text));
 </script>
 
 {#snippet copyCode(code: string)}
@@ -61,14 +62,14 @@
 {#if message.author === "person"}
   <li class="ms-6 flex flex-col gap-1 rounded-md bg-muted px-3 py-2" data-chat-message="person">
     <p class="text-xs font-medium text-muted-foreground">{assistantMessages.you}</p>
-    <div data-chat-text><MessageText {nodes} codeBlockActions={copyCode} /></div>
+    <div data-chat-text><MessageText nodes={personNodes} codeBlockActions={copyCode} /></div>
   </li>
 {:else}
   <li class="flex flex-col gap-2" data-chat-message="assistant">
     <p class="text-xs font-medium text-muted-foreground">{assistantMessages.assistant}</p>
     {#if message.text !== ""}
       <div data-chat-text>
-        <MessageText {nodes} codeBlockActions={copyCode} inlineCode={codeOrTable} />
+        <AnswerText text={message.text} codeBlockActions={copyCode} inlineCode={codeOrTable} />
       </div>
     {/if}
     {#if message.status === "writing"}
