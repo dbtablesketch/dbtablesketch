@@ -71,7 +71,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-30.
 - [x] Part 1 Connect an agent (2026-12-30; its CI is read by part 2)
-- [ ] Part 2 Texts that really connect
+- [x] Part 2 Texts that really connect (2026-12-30; its CI is read by part 3)
 - [ ] Part 3 The files in a release
 - [ ] Part 4 The two pages
 - [ ] Part 5 Linked when they are there, and ready
@@ -88,12 +88,12 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 1. Connect an agent is on `/settings/tokens` below the list and in the design preview (`/design-preview/tokens/list`), not there with `api_open` off, on a team's page or in the static build. Local checks: prettier, eslint, clippy and rustfmt pass; `bun run typecheck` reports only the five WASM modules that are not built in this worktree.
-- Not run yet, CI on part 1's commit is open: `agent-setup-texts.test.ts`, `agent-program-choice.test.ts`, `api-tokens-state.svelte.test.ts`, `tests/server/connect-an-agent.spec.ts`, `tests/e2e/connect-an-agent-preview.spec.ts` and `mc_05_3_...` in `v1_closed.rs`. The commit before it (`5003210e`) had 33 checks passed, none failed and 16 still open when it was last read.
-- Checked by the adviser on the commit, its texts against the four programs' own documentation (read again on 2026-12-30), and the server change; its tests were still open in CI
-- Left: parts 2 to 5.
-- For part 2: read part 1's check runs first. The texts come from `agentSetupText(program, serverAddress).content` in `agent-setup-texts.ts`; `format` says JSON or TOML. Placeholders: `${NAME}` (Claude Code, VS Code), `${env:NAME}` (Grok Build), the variable's name in `bearer_token_env_var` (Codex). There is no `${input:...}` (D5), which the part's Known facts still name. `agent-setup-texts.test.ts` exists already: add to it.
-- For part 4: `agent-setup-texts.ts` imports nothing, but it is in the app, and the website depends only on `@dbtablesketch/core-protocol`: move it there, or import it by path (D2 allows both).
-- Decisions: D5 to D7.
-- Files: in `apps/web/src/lib/features/api-tokens/`: `connect-an-agent.svelte`, `agent-setup-texts.ts`, `agent-program-choice.ts`; `apps/web/src/lib/i18n/connect-an-agent-messages.ts`; `accounts/dto.rs` and `accounts/handlers.rs` of the server.
+- Done: parts 1 and 2. Part 2 has tests only: `read-agent-setup-text.ts` reads each text as its program does (parse, put the variable's value in, find the address and the headers). `agent-setup-texts.test.ts` compares the parsed fields with the documentation's. `tests/server/agent-setup-texts.spec.ts` copies each tab's text from the page, connects the official SDK with what is found in it and lists the tools; the same text with a wrong header or field name gets 401. The four documentations were read again on 2026-12-30 and the texts did not have to change.
+- Local checks of part 2: prettier and eslint pass; `bun run typecheck` reports only the five WASM modules that are not built in this worktree. No Rust changed.
+- Not run yet: every test of parts 1 and 2. Part 2's push ended the run of part 1's commit (`0413701b`), in which nothing had failed but the test jobs had not started. Part 1's are `agent-setup-texts.test.ts`, `agent-program-choice.test.ts`, `api-tokens-state.svelte.test.ts`, `tests/server/connect-an-agent.spec.ts`, `tests/e2e/connect-an-agent-preview.spec.ts` and `mc_05_3_...` in `v1_closed.rs`; part 2's are the MC-05.4 tests in `agent-setup-texts.test.ts` and `tests/server/agent-setup-texts.spec.ts`.
+- Left: parts 3 to 5.
+- For part 3: read the check runs of part 2's commit first, and fix what failed in parts 1 and 2 in a commit of its own.
+- For part 4: `agent-setup-texts.ts` imports nothing, but it is in the app, and the website depends only on `@dbtablesketch/core-protocol`: move it there, or import it by path (D2 allows both). When it moves, `read-agent-setup-text.ts`, its test and the server spec import it from the new place; the reader is for tests only and starts `bun` to read TOML, so the website never imports it.
+- Decisions: D5 to D7 (part 1); none new in part 2.
+- Files: in `apps/web/src/lib/features/api-tokens/`: `connect-an-agent.svelte`, `agent-setup-texts.ts`, `agent-program-choice.ts`, `read-agent-setup-text.ts`; `apps/web/tests/server/agent-setup-texts.spec.ts`; `apps/web/src/lib/i18n/connect-an-agent-messages.ts`; `accounts/dto.rs` and `accounts/handlers.rs` of the server.
 - Open questions: none. The owner can look at the section in the design preview (MC-05).
