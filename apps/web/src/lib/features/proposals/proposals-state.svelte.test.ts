@@ -1,5 +1,6 @@
 // The state behind the Proposals panel, on a pretend server that a second person uses too (PR-02.1,
 // PR-04.7).
+import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { ProposalRequests } from "#lib/server-api/proposals-client.ts";
@@ -193,6 +194,8 @@ describe("the number of open proposals", () => {
     server.send();
     await panel.load();
     const stopFollowing = $effect.root(() => panel.openCount.followTime());
+    // Else it begins to follow only once the clock was set forward.
+    flushSync();
     await vi.advanceTimersByTimeAsync(4_000);
     expect(panel.openCount.value).toBe(2);
     await vi.advanceTimersByTimeAsync(1_000);
