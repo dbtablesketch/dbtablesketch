@@ -2,12 +2,14 @@
 // as used last (PG-11.2, PG-11.4, PG-17.2, D5 and D6 of the saving plan). The answers are remembered in this browser; the
 // Preferences dialog and the first-visit question change them.
 
+import { storageName } from "#lib/storage/storage-names.ts";
+
 import type { SavePlace } from "./save-places.ts";
 
 /** "later" is Decide later: the work stays a recovery draft until the first Save (D5). */
 export type NewDiagramPlace = "device" | "browser" | "later";
 
-export const savingPreferencesStorageKey = "dbtablesketch.saving-preferences";
+export const savingPreferencesStorageKey = storageName("dbtablesketch.saving-preferences");
 
 type StoredPreferences = {
   newDiagramPlace: NewDiagramPlace | null;

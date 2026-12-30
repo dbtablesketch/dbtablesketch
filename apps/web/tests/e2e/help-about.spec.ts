@@ -28,9 +28,10 @@ for (const side of sides) {
       /^https:\/\/github\.com\/shibbirweb\/dbtablesketch\/tree\/[0-9a-f]{40}$/,
     );
     await expect(sourceLink).toHaveAttribute("target", "_blank");
+    // The docs of the site the app is on (WS-04.3).
     await expect(about.getByRole("link", { name: "Documentation" })).toHaveAttribute(
       "href",
-      "https://shibbir.me/dbtablesketch/docs/",
+      `${new URL(page.url()).origin}/dbtablesketch/docs/`,
     );
     await page.keyboard.press("Escape");
     await expect(about).toHaveCount(0);

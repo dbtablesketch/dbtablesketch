@@ -127,7 +127,9 @@ requests; Pages source GitHub Actions; container registry permissions.
 | Website and static mode app | `/next/` (and `/next/app/`) | `/` (and `/app/`); previous minor moves to `/vX.Y/` |
 | More channels (Homebrew, Scoop, `.deb`, `.rpm`) | later, decided before 1.0 | later |
 
-Static mode on `/app/` is the stable app; `/next/app/` is the beta app.
+Static mode on `/app/` is the stable app; `/next/app/` is the beta app. Before the
+first stable tag there is no `/next/`, and the root is built from `develop`
+(`07-site.md`, Versioned builds).
 
 ## In-app version and update check
 

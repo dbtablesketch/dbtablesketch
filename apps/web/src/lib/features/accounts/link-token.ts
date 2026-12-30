@@ -2,10 +2,12 @@
 // request holds, and leaves the address at once; session storage keeps it over a reload and over
 // signing in, which leads back to the page without it.
 
+import { storageName } from "#lib/storage/storage-names.ts";
+
 /** Where the tab keeps each link's token. */
 export const linkTokenKeys = {
-  invitation: "dbtablesketch.invitation-token",
-  emailConfirmation: "dbtablesketch.email-confirmation-token",
+  invitation: storageName("dbtablesketch.invitation-token"),
+  emailConfirmation: storageName("dbtablesketch.email-confirmation-token"),
 } as const;
 
 type TabStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;

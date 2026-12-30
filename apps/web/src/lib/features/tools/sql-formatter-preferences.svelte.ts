@@ -5,6 +5,7 @@ import {
   browserStorage,
   type PreferencesStorage,
 } from "#lib/features/diagrams/saving-preferences.svelte.ts";
+import { storageName } from "#lib/storage/storage-names.ts";
 
 import {
   defaultSqlFormatOptions,
@@ -13,7 +14,7 @@ import {
 } from "./sql-format-options.ts";
 import { toolDialects } from "./tool-pages.ts";
 
-export const sqlFormatterPreferencesStorageKey = "dbtablesketch.sql-formatter";
+export const sqlFormatterPreferencesStorageKey = storageName("dbtablesketch.sql-formatter");
 
 function readStoredPreferences(storage: PreferencesStorage | null) {
   let stored: { dialect?: unknown; options?: unknown } | null;

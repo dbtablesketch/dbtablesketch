@@ -17,6 +17,7 @@ import {
   transactionDone,
   type DatabasePlan,
 } from "./browser-database.ts";
+import { storageName } from "./storage-names.ts";
 import { toStorageError } from "./storage-adapter.ts";
 
 export const assistantChatsStoreNames = {
@@ -28,7 +29,7 @@ export const assistantChatsStoreNames = {
 
 /** Raise the version by one with an upgrade step whenever the stores change. */
 export const assistantChatsDatabase: DatabasePlan = {
-  name: "dbtablesketch-assistant",
+  name: storageName("dbtablesketch-assistant"),
   version: 1,
   upgrade: (database, oldVersion) => {
     if (oldVersion < 1) {
@@ -68,7 +69,7 @@ type ChatNotice = { kind: ChatEvent; senderId: string; accountId?: string; diagr
 /** What was stored of an answer last. */
 type StoredContents = KeptContents & { length: number; isWhole: boolean };
 
-const channelName = "dbtablesketch-assistant-chats";
+const channelName = storageName("dbtablesketch-assistant-chats");
 
 /** Every key that begins with these parts. */
 const keysUnder = (...parts: string[]) => IDBKeyRange.bound(parts, [...parts, []]);
