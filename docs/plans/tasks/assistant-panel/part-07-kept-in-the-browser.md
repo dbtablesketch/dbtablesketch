@@ -18,6 +18,12 @@ A chat survives a reload, belongs to one account, and is gone when it should be.
 - Signing out happens in this tab, in another tab, or by a session that ended: only the first is a sign out that deletes; look at what else is deleted there today.
 - An answer that runs while the tab is reloaded is a stopped one afterwards.
 - Two tabs with the same diagram write the same chat: the newest whole chat wins, and neither tab breaks.
+- The gap in D19 is closed as asked, also while a cut off answer is still being counted. Nothing in part 6 has to be changed.
+- Hold your first push until every job on the starting commit has ended: part 6's push ended the PostgreSQL tests, two server browser shards and `performance` of part 5, so those have not run to their end since part 4.
+- `proposals-server` (#1381) merges into `develop` within minutes of this handover. Run `git fetch` at the start and again before your first push; once it is there, merge `develop` in (`git merge origin/develop -m "chore:[#191] merge develop into feat/assistant-panel"`), keeping both sides. A pull request that conflicts gets only a few checks.
+- The browser's database is also used by the static app and by older tabs that are still open: a raised version has to let an older tab go on or close cleanly, as the last raise did. Look at how `browser-database.ts` handles `blocked` and `versionchange`.
+- What is stored as applied comes back without an undo step; the test for AI-07.4's "after a reload" belongs to this part.
+- Begin with the check runs of `e2120665`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
