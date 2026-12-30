@@ -1,4 +1,4 @@
-//! The admin's switch for the API for programs (AP-10.8).
+//! The admin's switch for the API for programs (AP-10.8), which closes `/mcp` too (MC-01.6).
 
 use axum::extract::{Request, State};
 use axum::middleware::Next;

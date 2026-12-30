@@ -61,8 +61,8 @@ impl SetupState for RememberedSetupState {
     }
 }
 
-/// A layer on the API (SV-03.1): while no user exists, every path but health and setup answers
-/// 409 `setup_required`.
+/// A layer on the API, `/v1` and `/mcp` (SV-03.1): while no user exists, every path but health and
+/// setup answers 409 `setup_required`.
 pub async fn require_setup(
     State(state): State<AppState>,
     request: Request,
@@ -93,8 +93,8 @@ fn full_path(request: &Request) -> &str {
         .map_or_else(|| request.uri().path(), |original_uri| original_uri.path())
 }
 
-/// A layer on the API (SV-04.13): a `POST`, `PUT`, `PATCH` or `DELETE` whose `Origin` is not the
-/// instance's, or that has no `Origin` and `Sec-Fetch-Site: cross-site`, answers 403
+/// A layer on the API and on `/mcp` (SV-04.13, MC-01.5): a `POST`, `PUT`, `PATCH` or `DELETE` whose
+/// `Origin` is not the instance's, or that has no `Origin` and `Sec-Fetch-Site: cross-site`, answers 403
 /// `cross_origin` before any handler runs. It sits outside [`require_setup`], so a setup from
 /// another site is refused too.
 pub async fn refuse_cross_origin_requests(

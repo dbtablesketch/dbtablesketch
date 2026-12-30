@@ -1,4 +1,4 @@
-//! The admin's switch for the API for programs (AP-10.8), over the real router and a real database
+//! The admin's switch for the API for programs (AP-10.8, MC-01.6), over the real router and a real database
 //! (SQLite, or PostgreSQL when `DBTABLESKETCH_TEST_DATABASE_URL` is set). No assertion message prints a
 //! token.
 
@@ -8,6 +8,9 @@ use axum::http::header::WWW_AUTHENTICATE;
 use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
 
+use common::mcp_requests::{
+    assert_mcp_answer, assert_without_session, initialize_message, mcp_request, tool_list_request,
+};
 use common::sharing_server::SharingServer;
 use common::v1_proposals::add_example_proposal;
 use common::v1_requests::{
@@ -75,6 +78,42 @@ async fn ap_10_8_a_closed_api_refuses_every_route_and_opened_again_the_token_wor
         assert_v1_answer(&answer, &path);
         assert!(answer.status.is_success(), "{} {path}", rule.method);
     }
+}
+
+// AC: AP-10.8, MC-01.6
+#[tokio::test]
+async fn ap_10_8_the_switch_closes_mcp_too_and_opened_again_the_token_works() {
+    let server = SharingServer::start("mcp-closed").await;
+    let made = make_api_token(&server, &server.owner_token, None, "read").await;
+    set_api_open(&server, false).await;
+    let contents_before = server.database.contents().await;
+    for (token, case) in [
+        (Some(made.token.as_str()), "a working token"),
+        (Some("dbts_pat_wrong"), "a wrong token"),
+        (None, "no token"),
+    ] {
+        let mut read = tool_list_request(token);
+        *read.method_mut() = Method::GET;
+        let opening = mcp_request(None, &initialize_message("2025-11-25"), token);
+        for request in [tool_list_request(token), opening, read] {
+            let case = format!("{} with {case}", request.method());
+            let answer = server.send_request(request).await;
+            assert_without_session(&answer, &case);
+            assert_eq!(answer.status, StatusCode::FORBIDDEN, "{case}");
+            assert_eq!(answer.error_code(), "api_closed", "{case}");
+            assert_eq!(answer.header(WWW_AUTHENTICATE), None, "{case}");
+        }
+    }
+    assert!(
+        server.database.contents().await == contents_before,
+        "a refusal changed the database, the last use of a token included"
+    );
+
+    set_api_open(&server, true).await;
+    let request = tool_list_request(Some(&made.token));
+    let answer = server.send_request(request).await;
+    assert_mcp_answer(&answer, "opened again");
+    assert_eq!(answer.status, StatusCode::OK);
 }
 
 // AC: AP-10.8

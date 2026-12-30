@@ -1,6 +1,8 @@
 //! The revisions of the protocol the server speaks, and the check for every other one (MC-01.2). `rmcp`
 //! compares the header `MCP-Protocol-Version` with each revision it knows, not with these.
 
+use std::collections::HashMap;
+
 use axum::Json;
 use axum::body::{Body, Bytes};
 use axum::extract::{FromRequest, Request};
@@ -10,8 +12,8 @@ use axum::response::{IntoResponse, Response};
 use rmcp::ErrorData;
 use rmcp::model::{JsonRpcError, ProtocolVersion, RequestId};
 use rmcp::transport::common::http_header::HEADER_MCP_PROTOCOL_VERSION;
-use serde::Deserialize;
 use serde_json::Value;
+use serde_json::value::RawValue;
 
 use crate::error::AppError;
 use crate::features::diagrams::handlers::document_rejection_error;
@@ -30,44 +32,58 @@ pub const NEWEST_REVISION_WITH_INITIALIZE: ProtocolVersion = ProtocolVersion::V_
 /// The method that opens a connection in the revisions before 2026-07-28.
 const INITIALIZE_METHOD: &str = "initialize";
 
-/// What the check reads of a message. The rest of it is for `rmcp`, which also tells what is wrong with
-/// a message that cannot be read.
-#[derive(Debug, Default, Deserialize)]
-struct MessageStart {
-    id: Option<Value>,
-    method: Option<String>,
-    params: Option<MessageParameters>,
+/// The key of `_meta` that names the revision of a request.
+const REVISION_META_KEY: &str = "io.modelcontextprotocol/protocolVersion";
+
+/// What the check reads of a message, each field by itself: one of another type hides no other. The rest
+/// is for `rmcp`, which also tells what is wrong with a message.
+struct MessageStart<'body> {
+    /// The fields as they stand in the body, none when the message is no object.
+    fields: HashMap<String, &'body RawValue>,
+    is_object: bool,
 }
 
-#[derive(Debug, Deserialize)]
-struct MessageParameters {
-    #[serde(rename = "_meta")]
-    meta: Option<MessageMeta>,
-}
-
-#[derive(Debug, Deserialize)]
-struct MessageMeta {
-    #[serde(rename = "io.modelcontextprotocol/protocolVersion")]
-    protocol_version: Option<String>,
-}
-
-impl MessageStart {
-    fn revision_in_meta(&self) -> Option<&str> {
-        self.params
-            .as_ref()?
-            .meta
-            .as_ref()?
-            .protocol_version
-            .as_deref()
+impl<'body> MessageStart<'body> {
+    /// `None` for a body that is no JSON.
+    fn read(body: &'body [u8]) -> Option<Self> {
+        let message: &RawValue = serde_json::from_slice(body).ok()?;
+        let fields = fields_of(message);
+        Some(Self {
+            is_object: fields.is_some(),
+            fields: fields.unwrap_or_default(),
+        })
     }
 
+    fn is_initialize(&self) -> bool {
+        let method = self.fields.get("method").copied().and_then(text_of);
+        method.as_deref() == Some(INITIALIZE_METHOD)
+    }
+
+    fn revision_in_meta(&self) -> Option<String> {
+        let parameters = fields_of(self.fields.get("params")?)?;
+        let meta = fields_of(parameters.get("_meta")?)?;
+        text_of(meta.get(REVISION_META_KEY)?)
+    }
+
+    /// Whether the message asks for an answer. A list of messages counts as one that does, since only a
+    /// revision that is not spoken has lists.
     fn is_request(&self) -> bool {
-        self.id.is_some() && self.method.is_some()
+        !self.is_object || (self.fields.contains_key("id") && self.fields.contains_key("method"))
     }
 
-    fn request_id(self) -> Option<RequestId> {
-        serde_json::from_value(self.id?).ok()
+    fn request_id(&self) -> Option<RequestId> {
+        serde_json::from_str(self.fields.get("id")?.get()).ok()
     }
+}
+
+/// The fields of a JSON object, `None` for any other value.
+fn fields_of(value: &RawValue) -> Option<HashMap<String, &RawValue>> {
+    serde_json::from_str(value.get()).ok()
+}
+
+/// The text of a JSON string, `None` for any other value.
+fn text_of(value: &RawValue) -> Option<String> {
+    serde_json::from_str(value.get()).ok()
 }
 
 /// A layer in front of `rmcp`: a message in a revision the server does not speak answers 400 with
@@ -82,9 +98,10 @@ pub async fn refuse_other_revisions(request: Request, next: Next) -> Result<Resp
     let body = Bytes::from_request(Request::from_parts(request_parts.clone(), body), &())
         .await
         .map_err(document_rejection_error)?;
-    let message: MessageStart = serde_json::from_slice(&body).unwrap_or_default();
-    if let Some(refusal) = revision_refusal(&request_parts.headers, &message) {
-        let error = JsonRpcError::new(message.request_id(), refusal);
+    let message = MessageStart::read(&body);
+    if let Some(refusal) = revision_refusal(&request_parts.headers, message.as_ref()) {
+        let request_id = message.as_ref().and_then(MessageStart::request_id);
+        let error = JsonRpcError::new(request_id, refusal);
         return Ok((StatusCode::BAD_REQUEST, Json(error)).into_response());
     }
     let request = Request::from_parts(request_parts, Body::from(body));
@@ -92,18 +109,20 @@ pub async fn refuse_other_revisions(request: Request, next: Next) -> Result<Resp
 }
 
 /// Why the message is refused for its revision, `None` when it is not. The header counts before `_meta`,
-/// and `rmcp` refuses the two when they differ. It also refuses a header that is no text.
-fn revision_refusal(headers: &HeaderMap, message: &MessageStart) -> Option<ErrorData> {
-    if message.method.as_deref() == Some(INITIALIZE_METHOD) {
+/// and `rmcp` refuses the two when they differ. It also refuses a header that is no text, and a body that
+/// is no JSON, which has no message here.
+fn revision_refusal(headers: &HeaderMap, message: Option<&MessageStart<'_>>) -> Option<ErrorData> {
+    if message.is_some_and(MessageStart::is_initialize) {
         return None;
     }
     let header = headers.get(HEADER_MCP_PROTOCOL_VERSION);
     let named_revision = match header {
-        Some(value) => value.to_str().ok(),
-        None => message.revision_in_meta(),
+        Some(value) => value.to_str().ok().map(str::to_owned),
+        None => message.and_then(MessageStart::revision_in_meta),
     };
+    let is_request = message.is_some_and(MessageStart::is_request);
     match named_revision {
-        Some(revision) if is_spoken(revision) => None,
+        Some(revision) if is_spoken(&revision) => None,
         Some(revision) => {
             let requested = serde_json::from_value(Value::from(revision)).ok()?;
             Some(ErrorData::unsupported_protocol_version(
@@ -111,7 +130,7 @@ fn revision_refusal(headers: &HeaderMap, message: &MessageStart) -> Option<Error
                 SPOKEN_REVISIONS,
             ))
         }
-        None if header.is_none() && message.is_request() => Some(ErrorData::header_mismatch(
+        None if header.is_none() && is_request => Some(ErrorData::header_mismatch(
             "The header MCP-Protocol-Version is missing. Send the revision of the protocol in it.",
             None,
         )),

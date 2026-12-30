@@ -1,5 +1,5 @@
-//! The person a request to `/v1` acts for, and the check in front of every route there (AP-01.3,
-//! AP-01.4). It knows no cookie, as `CurrentUser` knows no token.
+//! The person a request to `/v1` or `/mcp` acts for, and the check in front of every route there
+//! (AP-01.3, AP-01.4, MC-05.1). It knows no cookie, as `CurrentUser` knows no token.
 
 use std::borrow::Cow;
 
@@ -16,7 +16,8 @@ use crate::features::api_tokens::repository::FoundApiToken;
 use crate::features::api_tokens::service::ApiTokenService;
 use crate::features::bearer::bearer_text;
 
-/// Whom the token of the request acts for and where: the only way a handler of `/v1` gets a person.
+/// Whom the token of the request acts for and where: the only way a handler of `/v1` or
+/// a tool of `/mcp` gets a person.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TokenBearer {
     /// The token's id, which is no secret.
@@ -32,7 +33,7 @@ pub struct TokenBearer {
 pub struct TokenCheck {
     /// Finds the token.
     pub api_tokens: ApiTokenService,
-    /// The scope the route's row needs.
+    /// The scope the route's row needs, the lowest on `/mcp`, where each tool has its own.
     pub needed_scope: ApiTokenScope,
     /// Counts the request when the admin has set a limit.
     pub request_limit: RequestLimitService,

@@ -8,9 +8,9 @@ use axum::http::{Method, StatusCode, Uri};
 use serde_json::{Value, json};
 
 use common::mcp_requests::{
-    MCP_PATH, NEWEST_REVISION, REVISIONS_WITH_INITIALIZE, SPOKEN_REVISIONS, assert_mcp_answer,
-    assert_mcp_error, assert_without_session, initialize_message, mcp_message, mcp_request,
-    request_meta, send_mcp,
+    MCP_PATH, NEWEST_REVISION, REQUEST_ID, REVISIONS_WITH_INITIALIZE, SPOKEN_REVISIONS,
+    assert_mcp_answer, assert_mcp_error, assert_without_session, initialize_message, mcp_message,
+    mcp_request, request_meta, send_mcp,
 };
 use common::sharing_server::{SharingServer, answer_of};
 use common::v1_requests::make_api_token;
@@ -229,6 +229,49 @@ async fn mc_01_2_a_request_that_names_no_revision_in_its_header_is_refused() {
         let request = mcp_request(None, &message, Some(&token));
         let answer = server.send_request(request).await;
         assert_mcp_error(&answer, StatusCode::BAD_REQUEST, HEADER_MISMATCH, revision);
+    }
+}
+
+// AC: MC-01.2
+#[tokio::test]
+async fn mc_01_2_a_field_of_another_type_does_not_hide_that_the_header_is_missing() {
+    let (server, token) = server_with_token("mcp-odd-fields").await;
+    let request = |field: &str, value: Value| {
+        let mut message = mcp_message(NEWEST_REVISION, "tools/list", json!({}));
+        message[field] = value;
+        message
+    };
+    let revision_key = "io.modelcontextprotocol/protocolVersion";
+    for (case, message, has_id) in [
+        ("params as a list", request("params", json!([1])), true),
+        ("params as a text", request("params", json!("none")), true),
+        (
+            "_meta as a text",
+            request("params", json!({ "_meta": "none" })),
+            true,
+        ),
+        (
+            "the revision as a number",
+            request("params", json!({ "_meta": { revision_key: 20260728 } })),
+            true,
+        ),
+        ("the method as a number", request("method", json!(5)), true),
+        ("the id as a list", request("id", json!([7])), false),
+        ("the id as null", request("id", json!(null)), false),
+        (
+            "a list of messages",
+            json!([request("params", json!({}))]),
+            false,
+        ),
+    ] {
+        let sent = mcp_request(None, &message, Some(&token));
+        let answer = server.send_request(sent).await;
+        assert_without_session(&answer, case);
+        assert_eq!(answer.status, StatusCode::BAD_REQUEST, "{case}");
+        let refusal = answer.json();
+        assert_eq!(refusal["error"]["code"], HEADER_MISMATCH, "{case}");
+        let expected_id = has_id.then(|| json!(REQUEST_ID));
+        assert_eq!(refusal.get("id"), expected_id.as_ref(), "{case}");
     }
 }
 

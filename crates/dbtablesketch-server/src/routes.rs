@@ -82,6 +82,10 @@ pub const TOOLS_PAGE_PATH: &str = "/tools";
 /// instance setting `playground_open` is on; their diagrams stay in the visitor's browser.
 pub const PLAYGROUND_PAGE_PATH: &str = "/draw";
 
+/// What a client looks for below `/.well-known/` to sign in with OAuth, which this server does not offer.
+const SIGN_IN_METADATA_PATH_PREFIXES: [&str; 2] =
+    ["/.well-known/oauth-", "/.well-known/openid-configuration"];
+
 /// The start page a signed-in visitor to `/setup` is sent to (SV-03.4).
 pub const START_PAGE_PATH: &str = "/";
 
@@ -211,7 +215,8 @@ pub(crate) fn no_endpoint(original_uri: &Uri) -> AppError {
 }
 
 /// A path outside `/api/` (SV-01.2): the app's file at that path when there is one, a 404 for a
-/// missing file under `/_app/`, and the app's page for any other path.
+/// missing file under `/_app/`, a 404 as JSON where a client looks for a sign-in with OAuth (MC-05.2),
+/// and the app's page for any other path.
 async fn serve_app_path(State(state): State<AppState>, request: Request) -> Response {
     let (mut request_parts, _body) = request.into_parts();
     let path = request_parts.uri.path().trim_start_matches('/');
@@ -220,6 +225,14 @@ async fn serve_app_path(State(state): State<AppState>, request: Request) -> Resp
     }
     if path.starts_with(APP_FILES_FOLDER) {
         return (StatusCode::NOT_FOUND, "Not found").into_response();
+    }
+    if is_sign_in_metadata(request_parts.uri.path()) {
+        return AppError::NotFound {
+            message:
+                "This server offers no sign-in with OAuth. Send an API token as a Bearer token."
+                    .to_owned(),
+        }
+        .into_response();
     }
     match page_redirect(&state, &mut request_parts).await {
         Ok(Some(location)) => Redirect::to(&location).into_response(),
@@ -283,6 +296,14 @@ async fn page_redirect(
         .path_and_query()
         .map_or(path.as_str(), |path_and_query| path_and_query.as_str());
     Ok(Some(sign_in_page_location(path_and_query)))
+}
+
+/// Whether a client asks at this path how to sign in with OAuth. A web page in place of a 404 would be an
+/// error to it that nobody understands (decision D31).
+fn is_sign_in_metadata(path: &str) -> bool {
+    SIGN_IN_METADATA_PATH_PREFIXES
+        .iter()
+        .any(|prefix| path.starts_with(prefix))
 }
 
 /// Whether the path is the given page or one below it, not one that only starts alike.

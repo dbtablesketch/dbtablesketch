@@ -82,6 +82,12 @@ pub fn mcp_request(revision: Option<&str>, message: &Value, token: Option<&str>)
         .expect("the request is valid")
 }
 
+/// Asks for the list of the tools in the newest revision, which every token may.
+pub fn tool_list_request(token: Option<&str>) -> Request<Body> {
+    let message = mcp_message(NEWEST_REVISION, "tools/list", json!({}));
+    mcp_request(Some(NEWEST_REVISION), &message, token)
+}
+
 /// Sends a request of this method in this revision, and checks what every answer has.
 pub async fn send_mcp(
     server: &SharingServer,
