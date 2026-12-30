@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/mcp-server` | 2026-12-30 |
 | Branch | `feat/mcp-server` from `origin/develop` at `941a5ea2`; each part pulls it first | 2026-12-30 |
 | Commits | `<type>:[#216] summary` | 2026-12-30 |
-| Pull request | PULL_REQUEST (draft; part 10 marks it ready) | 2026-12-30 |
+| Pull request | #1412 (draft; part 10 marks it ready) | 2026-12-30 |
 | CI | every part | 2026-12-30 |
 | Issues | #216 (MC-01), with #217 (MC-02), #218 (MC-03), #219 (MC-04), #221 (MC-05), #222 (MC-06), #220 (MC-07), and what waited in AP-01, AP-10 and PR-07; part sub-issues #1402 to #1411 (label `part`) | 2026-12-30 |
 | Criteria | MC-01.1 to MC-01.6, MC-02.1 to MC-02.6, MC-03.1 to MC-03.7, MC-04.1, MC-04.2, MC-04.4 to MC-04.6, MC-05.1, MC-05.2, MC-06.1 to MC-06.3, MC-07.1 to MC-07.6; and what waited for `/mcp`: AP-01.5, AP-10.8 and PR-07.2. MC-04.3 has its Rust test here and is ticked after `proposals-panel` (tests name them; the adviser ticks them at the fold) | 2026-12-30 |
