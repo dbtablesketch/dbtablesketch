@@ -27,6 +27,12 @@ export function textToDrawNext(drawnText: string, text: string): string {
   return text.slice(0, isInCharacter ? end - 1 : end);
 }
 
+/**
+ * The same characters without the text they were cut from. The browser keeps a piece of a long text as a
+ * place in it, so each section, and all that was read from it, would keep a copy of the whole answer.
+ */
+const ownCopy = (piece: string): string => ` ${piece}`.slice(1);
+
 /** The first line of a block of code: at least three marks, and no backtick after backticks. */
 const codeBeginning = /^( {0,3})(`{3,}(?=[^`]*$)|~{3,})/;
 const itemBeginning = /^(?:[-+*]|\d{1,9}[.)])[ \t]/;
@@ -109,7 +115,7 @@ export class AnswerSectionReader {
       this.#readLine(text.slice(this.#lineStart, lineEnd), lineEnd + 1);
       lineEnd = text.indexOf("\n", this.#lineStart);
     }
-    const rest = text.slice(this.#sectionStart);
+    const rest = ownCopy(text.slice(this.#sectionStart));
     if (rest === "") {
       return [...this.#doneSections];
     }
@@ -171,7 +177,7 @@ export class AnswerSectionReader {
   }
 
   #endSection(end: number, isCode: boolean): void {
-    const text = this.#text.slice(this.#sectionStart, end);
+    const text = ownCopy(this.#text.slice(this.#sectionStart, end));
     this.#doneSections.push(new AnswerSection(text, isCode, this.#openSection));
     this.#openSection = null;
     this.#sectionStart = end;
