@@ -18,6 +18,8 @@
   import Undo2Icon from "@lucide/svelte/icons/undo-2";
   import XIcon from "@lucide/svelte/icons/x";
 
+  import type { Snippet } from "svelte";
+
   import * as Tooltip from "@dbtablesketch/ui/components/ui/tooltip/index.js";
 
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
@@ -37,6 +39,7 @@
     drawing,
     onStop,
     sharing,
+    followersCount,
   }: {
     /** The drawing state the bar reads and changes (tool, color, size, strokes, undo, clear). */
     drawing: PresentationDrawing;
@@ -44,6 +47,8 @@
     onStop: () => void;
     /** Drawing together (RT-09), on a server with a live connection; without it there is no toggle. */
     sharing?: DrawingSharing;
+    /** How many follow this person (RT-08.5), on a server with a live connection. */
+    followersCount?: Snippet | undefined;
   } = $props();
   const labels = editorMessages.presentation;
 
@@ -188,6 +193,7 @@
         <SharingToggle isOn={sharing.isOn} onToggle={sharing.onToggle} buttonClass={barButton} />
       {/await}
     {/if}
+    {@render followersCount?.()}
     <BarTooltip label={isFullScreen ? labels.exitFullScreen : labels.fullScreen}>
       {#snippet children(triggerProps)}
         <button

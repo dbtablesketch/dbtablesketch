@@ -224,6 +224,10 @@
     othersDrawings?: { drawings: readonly PersonDrawings[]; now: number };
     /** The presentation bar's toggle and who shares (RT-09.1, RT-09.5). */
     sharing?: DrawingSharing;
+    /** In the presentation bar: how many follow this person (RT-08.5). */
+    followersInBar?: Snippet;
+    /** Called by Stop presenting in that bar. */
+    onStopPresenting: () => void;
     /** Drawn over the objects, in diagram units (the discussion badges, DS-03). */
     layerOverObjects?: Snippet<[PreviewCanvasView]>;
     /** A line at the top of the canvas, while an object is chosen for a discussion (DS-05.3). */
@@ -241,6 +245,8 @@
     frameAroundCanvas,
     othersDrawings,
     sharing,
+    followersInBar,
+    onStopPresenting,
     layerOverObjects,
     lineOverCanvas,
   }: Props = $props();
@@ -2604,8 +2610,9 @@
   {#if editor.isPresenting}
     <PresentationBar
       drawing={editor.presentation}
-      onStop={() => editor.stopPresenting()}
+      onStop={onStopPresenting}
       {sharing}
+      followersCount={followersInBar}
     />
   {:else}
     <div

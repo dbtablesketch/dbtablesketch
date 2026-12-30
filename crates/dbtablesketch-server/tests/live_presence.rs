@@ -225,7 +225,7 @@ fn position_message(x: f64) -> Value {
     json!({ "type": "presence", "cursor": { "x": x, "y": 0.5 }, "selection": ["authors"],
         "code_selection": { "from": 3, "to": 9 }, "code_revision": 1,
         "view": { "x": 0.5, "y": 0.5, "width": 1280.5, "height": 720.5 },
-        "is_presenting": true, "following": FOLLOWED_ID })
+        "place": "code", "is_presenting": true, "following": FOLLOWED_ID })
 }
 
 fn is_at(people: &[Value], connection_id: &str, x: f64) -> bool {
@@ -501,7 +501,7 @@ async fn rt_02_6_no_table_and_no_log_line_has_a_position() {
         "cursor": { "x": TELLING_X, "y": 1.5 }, "selection": [TELLING_ID],
         "code_selection": null, "code_revision": null,
         "view": { "x": 0.5, "y": 0.5, "width": TELLING_WIDTH, "height": 1.5 },
-        "is_presenting": false, "following": null });
+        "place": "canvas", "is_presenting": false, "following": null });
     owner.client.send(telling_position.clone()).await;
     member
         .hear_until(|people| is_at(people, &owner.connection_id, TELLING_X))

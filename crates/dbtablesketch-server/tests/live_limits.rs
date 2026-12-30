@@ -169,7 +169,7 @@ async fn rt_04_10_a_presence_over_16_kib_closes_with_1009_and_a_smaller_one_does
         let with_id = |id: &str| {
             json!({ "type": "presence", "cursor": null, "selection": [id],
                 "code_selection": null, "code_revision": null, "view": null,
-                "is_presenting": false, "following": null })
+                "place": "canvas", "is_presenting": false, "following": null })
             .to_string()
         };
         with_id(&"a".repeat(length - with_id("").len()))

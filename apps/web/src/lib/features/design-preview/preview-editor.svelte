@@ -404,6 +404,12 @@
     followedPerson = null;
   }
 
+  /** Escape and Stop presenting end following too (RT-08.4). */
+  function stopPresenting() {
+    stopFollowing();
+    editor.stopPresenting();
+  }
+
   /** Drawing together (RT-09): the page opens presenting, and one's own drawings go nowhere. */
   if (isDrawingTogether) {
     editor.isPresenting = true;
@@ -1229,8 +1235,7 @@
     const hasModifier = event.metaKey || event.ctrlKey;
     if (event.key === "Escape") {
       event.preventDefault();
-      stopFollowing();
-      editor.stopPresenting();
+      stopPresenting();
     } else if (hasModifier && event.key.toLowerCase() === "z") {
       event.preventDefault();
       if (event.shiftKey) {
@@ -1754,6 +1759,13 @@
               {/await}
             {/if}
           {/snippet}
+          {#snippet followersInBar()}
+            {#if followers.length > 0 && loadPresenceViews}
+              {#await loadPresenceViews() then { FollowersCount }}
+                <FollowersCount {followers} side="top" />
+              {/await}
+            {/if}
+          {/snippet}
           <PreviewCanvas
             isOptimizedViewOn={viewPreferences.isOptimizedViewOn}
             onShowInCode={(tableId) => codeJump.showInCode(tableId)}
@@ -1762,6 +1774,8 @@
             {followedView}
             onOwnMove={stopFollowing}
             frameAroundCanvas={isFollowingShown ? followingFrame : undefined}
+            {followersInBar}
+            onStopPresenting={stopPresenting}
             othersDrawings={isDrawingTogether
               ? { drawings: othersDrawings, now: elapsedMilliseconds }
               : undefined}

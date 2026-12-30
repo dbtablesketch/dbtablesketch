@@ -6,6 +6,7 @@ import type {
   LiveCodeEdits,
   LiveJoinedMessage,
   LivePeopleMessage,
+  LivePlace,
   LivePosition,
 } from "@dbtablesketch/core-protocol";
 
@@ -17,7 +18,7 @@ import type { ViewportState } from "#lib/state/viewport-state.svelte.ts";
 
 import { CodePresence } from "./code-presence.ts";
 import { followActions } from "./follow-actions.ts";
-import { FollowedPerson } from "./followed-person.svelte.ts";
+import { FollowedPerson, type PresentingAlong } from "./followed-person.svelte.ts";
 import { PeopleHere } from "./people-here.svelte.ts";
 import { presenceMessages } from "./presence-messages.ts";
 import { PresenceSender, type ScreenPoint } from "./presence-sender.ts";
@@ -31,10 +32,10 @@ export type DiagramPresenceOptions = {
   send: (position: LivePosition) => void;
   selection: SelectionState;
   viewport: ViewportState;
-  /** Whether nothing lies over the whole canvas, such as the docs. */
-  isCanvasUncovered: () => boolean;
-  /** Whether this person presents (CV-20). */
-  isPresenting: () => boolean;
+  /** What this person has in front of them. */
+  readPlace: () => LivePlace;
+  /** Presentation mode (CV-20), which also begins with that of the followed person. */
+  presentation: Omit<PresentingAlong, "canStart">;
   /** Shows a short message. */
   tell: (message: string) => void;
   /** Runs `show` with a canvas on the page. */
@@ -78,6 +79,10 @@ export class DiagramPresence {
       others: this.others,
       viewport: options.viewport,
       isCanvasOnPage: () => this.#pointOnCanvas !== null,
+      presentation: {
+        ...options.presentation,
+        canStart: () => ["canvas", "code"].includes(options.readPlace()),
+      },
       tell: options.tell,
     });
     this.#stopReactions = $effect.root(() => {
@@ -89,7 +94,8 @@ export class DiagramPresence {
         const { selection, viewport } = options;
         void [selection.selectedIds, selection.selectedColumnId, selection.selectedRelationshipId];
         void [viewport.x, viewport.y, viewport.zoom, viewport.width, viewport.height];
-        void [this.#isCanvasSeen, options.isPresenting(), this.following.followed];
+        void [this.#isCanvasSeen, options.readPlace(), options.presentation.isPresenting()];
+        void this.following.followed;
         this.#sender.noteChange();
       });
     });
@@ -139,6 +145,10 @@ export class DiagramPresence {
   readonly whyNotShown = ({ userId }: PresentPerson): string | null =>
     this.others.peopleAtCanvas.includes(userId) ? null : presenceMessages.notAtCanvas;
 
+  /** Why the person cannot be followed: they follow this one (RT-08.5). */
+  readonly whyNotFollowed = (person: PresentPerson): string | null =>
+    this.following.whyNotFollowed(person);
+
   /** Moves the canvas to what the person sees, and keeps it there (RT-08.1). */
   readonly follow = (person: PresentPerson): void => {
     void this.#options.withCanvas(() => this.following.follow(person));
@@ -153,6 +163,7 @@ export class DiagramPresence {
       followedUserId: this.following.followed?.userId ?? null,
       onFollow: this.follow,
       onStop: this.stopFollowing,
+      whyNotFollowed: this.whyNotFollowed,
     });
 
   close(): void {
@@ -165,7 +176,7 @@ export class DiagramPresence {
   }
 
   get #isCanvasSeen(): boolean {
-    return this.#pointOnCanvas !== null && this.#options.isCanvasUncovered();
+    return this.#pointOnCanvas !== null && this.#options.readPlace() === "canvas";
   }
 
   #readPosition(pointer: ScreenPoint | null): LivePosition {
@@ -185,7 +196,8 @@ export class DiagramPresence {
             height: Math.round(view.h),
           }
         : null,
-      is_presenting: this.#options.isPresenting(),
+      place: this.#options.readPlace(),
+      is_presenting: this.#options.presentation.isPresenting(),
       following: this.following.followed?.userId ?? null,
     };
   }

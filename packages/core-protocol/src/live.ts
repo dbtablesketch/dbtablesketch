@@ -66,6 +66,10 @@ export type LiveCodeMessage = {
 /** A change for the server: the payload's `message` of the event `live.send`. */
 export type LiveSentBatch = LiveOperationsMessage | LiveCodeMessage;
 
+/** What somebody has in front of them: the canvas (also beside the code), the code alone, the docs, or
+ * something else over the canvas, such as two versions side by side. */
+export type LivePlace = "canvas" | "code" | "docs" | "other";
+
 /** Where somebody is in the diagram and what they have selected. */
 export type LivePosition = {
   /** The place on the canvas, or null when the pointer is elsewhere. */
@@ -77,6 +81,7 @@ export type LivePosition = {
   code_revision: number | null;
   /** The rectangle of the canvas on the screen. */
   view: { x: number; y: number; width: number; height: number } | null;
+  place: LivePlace;
   /** Whether the person presents. */
   is_presenting: boolean;
   /** The `user_id` of whom they follow (RT-08), passed on as it is told. */

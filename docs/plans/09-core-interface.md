@@ -1445,7 +1445,7 @@ connection with 1008.
 | --- | --- |
 | `join` | `revision` (what `GET` answered or the last one received), `app_version` (the version of the app in the browser, which has to be the server's, below) |
 | `batch` | `batch_id` (UUIDv7), `base_revision` (the last revision received), and either `operations` with `created_ids`, or `code_changes` (as `dbml.edit`'s `changes`, placed in the text of `base_revision` with the batches of `own_waiting` made) with `own_waiting` (`[{ batch_id, code_changes }]`), `created_objects` (`[{ id, kind, name }]`) and, for an undo or a redo of typed code, `reverts` (`{ mode, changes }`), below |
-| `presence` | `cursor` (`{ x, y }` on the canvas, or null), `selection` (ids), `code_selection` (`{ from, to }` or null), `code_revision` (the revision of the text that `code_selection` is placed in, null exactly when that is), `view` (the visible rectangle `{ x, y, width, height }`, or null), `is_presenting` (true or false), `following` (the `user_id` of the person they follow, or null; not empty and at most 36 bytes; the server passes it on without looking for the person) |
+| `presence` | `cursor` (`{ x, y }` on the canvas, or null), `selection` (ids), `code_selection` (`{ from, to }` or null), `code_revision` (the revision of the text that `code_selection` is placed in, null exactly when that is), `view` (the visible rectangle `{ x, y, width, height }`, or null), `place` (what the person has in front of them: `canvas`, also beside the code, `code` alone, `docs`, or `other`, such as two versions side by side), `is_presenting` (true or false), `following` (the `user_id` of the person they follow, or null; not empty and at most 36 bytes; the server passes it on without looking for the person) |
 
 | From the server | Fields |
 | --- | --- |
@@ -1454,7 +1454,7 @@ connection with 1008.
 | `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `user_name` (their name when it is told, also for the missing ones after `join`; null for a deleted account), `operations` or `schema_change`, `code_changes`, `is_code_written_again`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
 | `refused` | `batch_id`, `code`, `message`, `details` (with `user_id` when somebody else's change is the reason) |
 | `access` | `access`, the new level; the same one again when somebody made the diagram public or private or gave it a new link, which the editor then asks for, and after a `refused` with `forbidden` |
-| `presence` | `people`, every other connection that came or changed, whole: `connection_id`, `user_id`, `name`, `access`, `is_guest` and the seven fields of the editor's `presence`; `left`, the `connection_id` of each that is gone |
+| `presence` | `people`, every other connection that came or changed, whole: `connection_id`, `user_id`, `name`, `access`, `is_guest` and the eight fields of the editor's `presence`; `left`, the `connection_id` of each that is gone |
 | `discussion` | something in a discussion changed (below) |
 | `discussion_count` | `discussion_count` alone: another server on the same database stored something in the discussions (below) |
 | `discussion_read` | `thread_id`, `last_read_number`, both null after Mark all as read: only to the same person's connections (below) |

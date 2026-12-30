@@ -4,7 +4,6 @@
   // `onShowPerson` a click or Enter shows once what that person looks at; who has no canvas in front of them has the
   // reason in the tooltip and the menu instead. With `onFollow` a click follows the person and a second
   // one stops (RT-08.1), and beside the avatars stands how many follow this person (RT-08.5).
-  import EyeIcon from "@lucide/svelte/icons/eye";
   import UsersIcon from "@lucide/svelte/icons/users";
 
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
@@ -12,6 +11,7 @@
 
   import PersonAvatar from "#lib/components/person-avatar.svelte";
 
+  import FollowersCount from "./followers-count.svelte";
   import { personColor } from "./person-colors.ts";
   import { presenceMessages } from "./presence-messages.ts";
   import type { PresentPerson } from "./present-people-list.ts";
@@ -217,27 +217,7 @@
     {#if followers.length > 0}
       <!-- On a phone there is no room for it: the menu says of each person that they follow. -->
       <div class="ml-1 flex max-sm:hidden">
-        <Tooltip.Provider>
-          <Tooltip.Root>
-            <!-- A button, so that Tab reaches it and its names. -->
-            <Tooltip.Trigger
-              class="flex h-6 shrink-0 cursor-default items-center gap-1 rounded-full border bg-muted px-1.5 text-xs font-medium text-foreground {focusOutline}"
-              aria-label={presenceMessages.followersLabel(followers.map(({ name }) => name))}
-              data-followers
-            >
-              <EyeIcon aria-hidden="true" class="size-3.5" />
-              {followers.length}
-            </Tooltip.Trigger>
-            <Tooltip.Content side="bottom" sideOffset={4} portalProps={{ disabled: true }}>
-              <span class="flex flex-col">
-                <span class="font-medium">{presenceMessages.followerCount(followers.length)}</span>
-                {#each followers as follower (follower.userId)}
-                  <span class="break-words">{follower.name}</span>
-                {/each}
-              </span>
-            </Tooltip.Content>
-          </Tooltip.Root>
-        </Tooltip.Provider>
+        <FollowersCount {followers} side="bottom" />
       </div>
     {/if}
   </div>

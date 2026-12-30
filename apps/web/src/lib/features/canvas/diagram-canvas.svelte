@@ -62,6 +62,8 @@
     lineOverCanvas?: Snippet | undefined;
     /** Around the canvas, over everything on it (RT-08.3). */
     frameAroundCanvas?: Snippet | undefined;
+    /** In the presentation bar: how many follow this person (RT-08.5). */
+    followersInBar?: Snippet | undefined;
   };
 
   let {
@@ -75,6 +77,7 @@
     layerOverObjects,
     lineOverCanvas,
     frameAroundCanvas,
+    followersInBar,
   }: Props = $props();
 
   const commands = useCommandRegistry();
@@ -191,6 +194,11 @@
       commands.run("view.fitToView");
     }
   }
+  /** As Escape does: following somebody ends with it (RT-08.4). */
+  function stopPresenting() {
+    presence?.stopFollowing();
+    layout.stopPresenting();
+  }
   /** Of its own on each canvas: the editor's stays on the page behind compare mode's (VH-05). */
   const canvasId = $props.id();
   const helpId = `canvas-help-${canvasId}`;
@@ -229,7 +237,11 @@
   </svelte:boundary>
 
   {#if layout.isPresenting}
-    <PresentationBar drawing={layout.presentation} onStop={() => layout.stopPresenting()} />
+    <PresentationBar
+      drawing={layout.presentation}
+      onStop={stopPresenting}
+      followersCount={followersInBar}
+    />
   {:else}
     {#if !canvas.isViewOnly}
       <div

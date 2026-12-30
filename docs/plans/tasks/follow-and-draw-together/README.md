@@ -71,7 +71,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-31.
 - [x] Part 1 In the design preview (2026-12-31, committed locally; its tests have not run)
 - [x] Part 2 Follow the view (2026-12-31, committed locally; its tests have not run)
-- [ ] Part 3 Presenting, and who follows whom
+- [x] Part 3 Presenting, and who follows whom (2026-12-31, committed locally; its tests have not run)
 - [ ] Part 4 Drawings on the server
 - [ ] Part 5 Drawing together
 - [ ] Part 6 Late, lost, fast, and ready
@@ -86,56 +86,60 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D6 (2026-12-31, adviser): only connections whose `is_presenting` is true are told of drawings. Reason: RT-09.2, and nobody else pays for them.
 - D7 (2026-12-31, adviser, asked by part 1): whoever presents sees the number of their followers in the presentation bar, with the names in its tooltip, as in the top bar. Reason: a leader who presents is the one who most needs to know, and the top bar is not there then. Part 3 builds it, in the preview first.
 - D8 (2026-12-31, adviser, after the owner asked whether drawing together is slow): what the others draw, move and point at with the laser glides from one place to the next, as their pointers do on the canvas (RT-02.9), and jumps with reduced motion. Reason: places come ten times a second and would look jerky; measured in the preview, the page itself is not slower (10 to 13% busy, no task over 50 ms). Part 5 builds it, in the preview first.
+- D9 (2026-12-31, part 3): `presence` gets `place`: `canvas` (also beside the code), `code`, `docs` or `other` (two versions side by side, a review). Reason: Code view without a cursor was told as the docs (RT-08.4).
+- D10 (2026-12-31, part 3): a presentation that following began ends when the leader stops presenting or leaves, with the drawings made in it. After Stop, a pan or zoom of one's own, a circle's end or a lost connection it goes on as one's own. Escape and the bar's Stop presenting end both. Reason: only what the leader ends is ended for the follower, and nobody's drawings go because they panned.
 
 ## Handoff
 
-- Done: parts 1 and 2, committed locally, not pushed. In the editor a click or Enter on an avatar, an entry of
-  the "+n" list and "Follow <name>" in the command palette follow; the canvas stays with the person, in the
-  frame of part 1. Stop, a second click, Escape (after the selection's own), "Stop following <name>" in the
-  palette and each pan or zoom of one's own end it, and so do the person's leaving and a lost connection,
-  each with a message of its own. `presence` has `is_presenting` and `following` on both sides.
-- Not run, no CI. New in part 2: `followed-person.svelte.test.ts`, the group "following somebody's view" in
-  `viewport-state.svelte.test.ts`, `tests/server/follow-person.spec.ts`, the palette test in
-  `follow-and-draw-preview.spec.ts`. Changed in part 2: `live.test.ts` and `live-messages.json`, the unit tests
-  in `messages.rs`, `live_presence.rs`, `live_connection.rs`, `live_limits.rs` (their code is not even compiled
-  here, clippy runs without the tests), `presence-people.spec.ts`, `presence-crowd-steps.ts`,
-  `presence-sender.test.ts`, `live-session.svelte.test.ts`. From part 1: `follow-and-draw-preview.spec.ts`,
-  `drawing-sharing-messages.test.ts`, and `presence-preview`, `presentation-*` and `design-parity-*`, which
-  cover what it changed. Nobody has looked at part 2 in a browser: the Rust core is not built here.
-- Local checks: prettier, eslint, `cargo fmt --check`, `cargo check` and `cargo clippy` of the server crate
-  pass; `svelte-check` has only the 5 errors "Cannot find module './wasm-modules/...'" of the unbuilt core.
-- Checked by the adviser on the commit `f88855d8` read against RT-08.1 to RT-08.3 and RT-08.7, nothing found; no test of it has run.
-- Left: parts 3 to 6.
-- How following works: `ViewportState` knows of it. `startFollowing` saves one's own view, `followArea` moves
-  without saving, and `noteOwnMove` ends it: the public ways to move call it themselves (zoom, fit, center,
-  minimap), `canvas-view.svelte` calls it for the wheel and drags. After Stop the view is still not saved
-  until a move of one's own. `FollowedPerson` (`presence.following`) has `followed`, `whereTheyAre`, `follow`,
-  `stop`; `PeopleHere.watch` keeps `watchedView`, which is new only when that person's view is.
-- For part 3: presenting begins with `fitTo`, which counts as a move of one's own and ends following, so
-  presenting along must not go through it. `whereTheyAre` is a guess: "code" when they have a place in the code,
-  else "docs", also in Code view without a cursor, in compare mode and in a review; the message does not say
-  which. `whyNotFollowed` and `followers` of `PeopleAvatars` and `whyNotFollowed` of `followActions` are not
-  given in the editor yet: until then two people with windows of another shape who follow each other zoom
-  each other out. Escape while presenting already ends both.
-- For part 5: the bar's `sharing` and the types `DrawingSharing` and `PersonDrawings` are in
-  `drawing-sharing.ts`; the toggle, `DrawingSharers` and `OthersDrawings` come from `loadSharingViews`, so
-  they are not in the first load. `drawn-strokes.svelte` and `laser-trail.svelte` were taken out of
-  `presentation-layer.svelte` and draw for both. Hide the pointer of whoever shares, as the preview does:
-  their pen or laser is where they are. `now` has to run on while a laser of the others fades.
-- For the adviser: RT-02.5 says "once", which RT-08.1 replaces; its tests now check only that the canvas goes
-  there, so reword it at the fold. `profile-photo` part 3 changes the same live messages: here two fields were
-  added after `view` everywhere.
-- Choices for the owner's look: the frame's name and Stop stand under the canvas toolbar, and at the top
-  while presenting; the followed avatar has a ring in its color; an eye with the number of followers
-  stands beside the avatars, and not on a phone, where the menu says "Follows you"; Escape clears a
-  selection first and ends following second; who shares is a line of its own under the bar's buttons; the
-  toggle has the cast icon. Dragging a table to the canvas's edge scrolls and does not end following, as in
-  the preview: the next view of the person takes the canvas back.
-- Decisions: D1 to D7.
-- Files: `apps/web/src/lib/features/presence/` (`followed-person.svelte.ts`, `follow-actions.ts`,
-  `diagram-presence.svelte.ts`, `people-here.svelte.ts`, `following-frame.svelte`, `people-avatars.svelte`),
-  `apps/web/src/lib/state/viewport-state.svelte.ts`, `apps/web/src/lib/features/canvas/` (`canvas-view.svelte`,
-  `diagram-canvas.svelte`), `apps/web/src/lib/commands/canvas-view-commands.ts` (Escape),
-  `apps/web/src/lib/features/shell/diagram-editor.svelte`, `packages/core-protocol/src/live.ts`,
-  `crates/dbtablesketch-server/src/features/live/messages.rs`.
+- Done: parts 1 to 3, committed locally, not pushed. New in part 3: the follower presents while the leader
+  does and goes back when they stop; the frame says where the leader is from what the message tells; the
+  number of followers with their names stands in the top bar and the presentation bar (D7), in the preview
+  too; somebody who follows you, also around others, cannot be followed, and a circle that two clicks made
+  is ended by whoever of it joined last, with a message.
+- Not run, no CI. New in part 3: `who-follows-whom.test.ts`, eight tests in `followed-person.svelte.test.ts`,
+  two in `people-here.svelte.test.ts`, `tests/server/follow-presenting.spec.ts`, `follow-circles.spec.ts`,
+  `tests/e2e/follow-static.spec.ts`, `tests/performance/follow-speed.spec.ts` (RT-08.7 has no number yet), two
+  tests in `follow-and-draw-preview.spec.ts`. Changed in part 3 for `place`: `live.test.ts`,
+  `live-messages.json`, `presence-sender.test.ts`, `live-session.svelte.test.ts`, `presence-crowd-steps.ts`, the
+  tests in `messages.rs`, `live_presence.rs`, `live_connection.rs`, `live_limits.rs`; `follow-person.spec.ts` has
+  its steps in `follow-steps.ts` now. From part 2: `viewport-state.svelte.test.ts` (following somebody's view),
+  `follow-person.spec.ts`, `presence-people.spec.ts`. From part 1: `drawing-sharing-messages.test.ts`, and
+  `presence-preview`, `presentation-*` and `design-parity-*`, which cover what it changed. Nobody has looked at
+  parts 2 and 3 in a browser: the Rust core is not built here.
+- Local checks: prettier, eslint, `cargo fmt --check`, `cargo check --tests` (so the changed Rust tests of parts 2 and 3
+  compile) and `cargo clippy` of the server crate pass; `svelte-check` has only the 5 errors "Cannot find module
+  './wasm-modules/...'" of the unbuilt core.
+- Left: parts 4 to 6.
+- How it works: `FollowedPerson.presentAlong` begins and ends presenting through `PresentingAlong`, which the
+  editor gives (`presentAlong` in `diagram-editor.svelte`: leaves the field being typed in, clears the
+  selection, does not fit the view). It waits while the docs, two versions or a review are in front.
+  `PeopleHere` keeps `followings`, `followers`, `isWatchedPresenting` and `watchedPlaceAway`; who follows whom is
+  pure, in `who-follows-whom.ts`, which the preview uses as well. Somebody with two tabs: view and presenting
+  come from the tab with a canvas that was heard of last, whom they follow from the tab heard of last.
+- For part 4: `PersonPosition` has `place` before `is_presenting` everywhere (messages, fixtures, tests).
+- For part 5: `layout.stopPresenting()` drops the drawings, also when the leader ends it for a follower, so
+  sharing has to end there too. The bar's `followersCount` is a snippet beside the toggle. The bar's `sharing`
+  and the types `DrawingSharing` and `PersonDrawings` are in `drawing-sharing.ts`; the toggle, `DrawingSharers` and
+  `OthersDrawings` come from `loadSharingViews`, so they are not in the first load. `drawn-strokes.svelte` and
+  `laser-trail.svelte` draw for both. Hide the pointer of whoever shares, as the preview does. `now` has to run on
+  while a laser of the others fades.
+- For part 6: the rows of `feature-comparison.ts` are still to be added for both features.
+- For the adviser: RT-02.5 says "once", which RT-08.1 replaces; reword it at the fold. `profile-photo` part 3
+  changes the same live messages: here three fields were added after `view` everywhere.
+- Choices for the owner's look: Stop presenting in the bar ends following too, as Escape does (changed in the
+  preview as well; its tooltip already said "Escape"); D10; the number of followers stands left of Full
+  screen in the bar. From before: the frame's name and Stop stand under the canvas toolbar, and at the top
+  while presenting; the followed avatar has a ring in its color; an eye with the number of followers stands
+  beside the avatars, and not on a phone, where the menu says "Follows you"; Escape clears a selection first
+  and ends following second; who shares is a line of its own under the bar's buttons; the toggle has the cast
+  icon. Dragging a table to the canvas's edge scrolls and does not end following. A table that is being
+  dragged when the leader begins to present goes back to its place, since presenting is read-only (read in the
+  code, not tried).
+- Decisions: D1 to D10.
+- Files: `apps/web/src/lib/features/presence/` (`who-follows-whom.ts`, `followed-person.svelte.ts`,
+  `people-here.svelte.ts`, `diagram-presence.svelte.ts`, `followers-count.svelte`, `people-avatars.svelte`,
+  `following-frame.svelte`), `apps/web/src/lib/features/canvas-ui/presentation/presentation-bar.svelte`,
+  `apps/web/src/lib/features/canvas/diagram-canvas.svelte`, `apps/web/src/lib/features/shell/diagram-editor.svelte`,
+  `apps/web/src/lib/state/viewport-state.svelte.ts`, `packages/core-protocol/src/live.ts`,
+  `crates/dbtablesketch-server/src/features/live/messages.rs`, `docs/plans/09-core-interface.md`.
 - Open questions: none.

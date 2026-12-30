@@ -149,6 +149,21 @@ pub struct CodeSelection {
     pub to: u64,
 }
 
+/// What somebody has in front of them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PersonPlace {
+    /// The canvas, alone or beside the code.
+    #[default]
+    Canvas,
+    /// The code alone.
+    Code,
+    /// The diagram's docs.
+    Docs,
+    /// Something else over the canvas, such as two versions side by side.
+    Other,
+}
+
 /// Where somebody is in a diagram and what they have selected.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct PersonPosition {
@@ -162,6 +177,8 @@ pub struct PersonPosition {
     pub code_revision: Option<i64>,
     /// What the person sees of the canvas.
     pub view: Option<CanvasView>,
+    /// What the person has in front of them.
+    pub place: PersonPlace,
     /// Whether the person presents.
     pub is_presenting: bool,
     /// The person they follow (RT-08), passed on as the editor tells it.
@@ -183,6 +200,7 @@ struct PresenceMessage {
     code_revision: Option<i64>,
     #[serde(deserialize_with = "Option::deserialize")]
     view: Option<CanvasView>,
+    place: PersonPlace,
     is_presenting: bool,
     #[serde(deserialize_with = "Option::deserialize")]
     following: Option<Id>,
@@ -216,6 +234,7 @@ impl TryFrom<PresenceMessage> for PersonPosition {
             code_selection: message.code_selection,
             code_revision: message.code_revision,
             view: message.view,
+            place: message.place,
             is_presenting: message.is_presenting,
             following: message.following,
         })
@@ -558,6 +577,7 @@ mod tests {
                     width: 1280.5,
                     height: 720.5,
                 }),
+                place: PersonPlace::Canvas,
                 is_presenting: true,
                 following: Some("0193b8a0-0000-7000-8000-0000000000d1".to_owned()),
             },
@@ -806,7 +826,7 @@ mod tests {
         let presence = json!({ "type": "presence", "cursor": { "x": 1, "y": 2 },
             "selection": ["a"], "code_selection": { "from": 2, "to": 2 }, "code_revision": 4,
             "view": { "x": -1.5, "y": 0, "width": 0, "height": 9 },
-            "is_presenting": false, "following": "a".repeat(LONGEST_PERSON_ID) });
+            "place": "other", "is_presenting": false, "following": "a".repeat(LONGEST_PERSON_ID) });
         for readable in [&join, &presence, &batch()] {
             let read = EditorMessage::read(&readable.to_string());
             assert!(read.is_ok(), "{readable}");
@@ -860,6 +880,8 @@ mod tests {
             presence
                 .to_string()
                 .replace(r#""code_revision":4"#, r#""code_revision":null"#),
+            with_field(presence.clone(), "place", Value::Null),
+            with_field(presence.clone(), "place", json!("garden")),
             with_field(presence.clone(), "is_presenting", Value::Null),
             with_field(presence.clone(), "is_presenting", json!(1)),
             with_field(presence.clone(), "following", Value::Null),

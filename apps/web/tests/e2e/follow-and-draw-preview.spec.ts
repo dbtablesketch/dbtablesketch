@@ -142,6 +142,25 @@ test.describe("on a wide screen", () => {
     ).toHaveAttribute("aria-disabled", "true");
   });
 
+  test("RT-08.5 the presentation bar has the number of the followers too", async ({ page }) => {
+    await openFollowing(page);
+    await page.getByRole("button", { name: "Present", exact: true }).click();
+    const followers = bar(page).getByRole("button", {
+      name: "2 people follow you: Lina Guest, Bea Member",
+    });
+    await expect(followers).toHaveText("2");
+    await followers.focus();
+    await expect(bar(page).locator("[data-slot=tooltip-content]")).toContainText("Bea Member");
+  });
+
+  test("RT-08.4 Stop presenting ends following too, as Escape does", async ({ page }) => {
+    await openDrawingTogether(page, "&following&still");
+    await expect(frame(page)).toBeVisible();
+    await bar(page).getByRole("button", { name: "Stop presenting" }).click();
+    await expect(bar(page)).toHaveCount(0);
+    await expect(frame(page)).toHaveCount(0);
+  });
+
   test("RT-08 the preview passes axe in both themes and is there to look at", async ({ page }) => {
     await openFollowing(page);
     await expectNoAxeViolationsInBothThemes(page, "the preview with ?show=following");

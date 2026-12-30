@@ -1,7 +1,9 @@
 // The words about who else has the diagram open (RT-02).
 
+import type { LivePlace } from "@dbtablesketch/core-protocol";
+
 /** What somebody has in front of them in place of the canvas. */
-export type PlaceAwayFromCanvas = "code" | "docs";
+export type PlaceAwayFromCanvas = Exclude<LivePlace, "canvas">;
 
 export const presenceMessages = {
   /** Names the avatars in the top bar as a group. */
@@ -27,6 +29,10 @@ export const presenceMessages = {
   stopFollowing: (name: string) => `Stop following ${name}`,
   /** Said when following ended without this person. */
   followedLeft: (name: string) => `${name} left, so you no longer follow them.`,
+  followedInCircle: (name: string) =>
+    `${name} began to follow you too, so you no longer follow them.`,
+  followedInLargerCircle: (name: string) =>
+    `${name} began to follow you through others, so you no longer follow them.`,
   followedLost: (name: string) => `The connection is lost, so you no longer follow ${name}.`,
   clickToFollow: "Click to follow",
   clickToStop: "Click to stop following",
@@ -34,10 +40,12 @@ export const presenceMessages = {
   awayFromCanvas: {
     code: "In the code now",
     docs: "In the docs now",
+    other: "Not at the canvas now",
   } satisfies Record<PlaceAwayFromCanvas, string>,
   /** Why somebody cannot be followed: two people never follow each other, also not around others. */
   followsYou: "Follows you",
   followsYouThrough: (name: string) => `Follows ${name}, who follows you`,
+  followsYouThroughOthers: "Follows you through others",
   /** How many follow this person; the number alone shows. */
   followerCount: (count: number) =>
     count === 1 ? "1 person follows you" : `${count} people follow you`,

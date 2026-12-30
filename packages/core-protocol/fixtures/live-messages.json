@@ -34,6 +34,7 @@
       "code_selection": { "from": 3, "to": 9 },
       "code_revision": 4,
       "view": { "x": 0, "y": 0, "width": 1280, "height": 720 },
+      "place": "canvas",
       "is_presenting": true,
       "following": "0193b8a0-0000-7000-8000-0000000000d2"
     },
@@ -44,6 +45,7 @@
       "code_selection": null,
       "code_revision": null,
       "view": null,
+      "place": "docs",
       "is_presenting": false,
       "following": null
     }
@@ -67,6 +69,7 @@
           "code_selection": null,
           "code_revision": null,
           "view": null,
+          "place": "canvas",
           "is_presenting": false,
           "following": null
         }
@@ -149,6 +152,7 @@
           "code_selection": { "from": 3, "to": 9 },
           "code_revision": 4,
           "view": { "x": 0.5, "y": 0.5, "width": 1280.5, "height": 720.5 },
+          "place": "canvas",
           "is_presenting": true,
           "following": "0193b8a0-0000-7000-8000-0000000000d1"
         }

@@ -28,6 +28,7 @@ const unsaidPosition: LivePosition = {
   code_selection: null,
   code_revision: null,
   view: null,
+  place: "canvas",
   is_presenting: false,
   following: null,
 };

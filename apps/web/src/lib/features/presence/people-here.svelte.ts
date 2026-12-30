@@ -22,6 +22,7 @@ import {
   type OtherSelection,
   type PresentPerson,
 } from "./present-people-list.ts";
+import { listFollowings, whoFollowsWhom, type PersonFollowing } from "./who-follows-whom.ts";
 import { browserTimers, type PresenceTimers } from "./presence-timers.ts";
 
 /** A pointer that has not moved for so long goes (RT-02.2). */
@@ -44,10 +45,17 @@ export class PeopleHere {
   codeSelections = $state.raw<readonly OtherCodeSelection[]>([]);
   /** The ids of those who have a canvas in front of them. */
   peopleAtCanvas = $state.raw<readonly Id[]>([]);
+  /** Whom everybody follows (RT-08.5), in the order of joining, the person themselves too. */
+  followings = $state.raw<readonly PersonFollowing[]>([]);
+  /** Those of `people` who follow this person. */
+  followers = $state.raw<readonly PresentPerson[]>([]);
   /** What the watched person sees (RT-08.2); null without a canvas, or while nobody is watched. */
   watchedView = $state.raw<LivePosition["view"]>(null);
   /** What the watched person has in front of them in place of the canvas. */
   watchedPlaceAway = $state.raw<PlaceAwayFromCanvas | null>(null);
+
+  /** Whether the watched person presents (RT-08.4), in the tab whose view is watched. */
+  isWatchedPresenting = $state.raw(false);
 
   readonly #timers: PresenceTimers;
   /** In the order of joining, the own connection too. Not reactive: `#show` says what is new. */
@@ -80,13 +88,17 @@ export class PeopleHere {
     return hasNewcomer;
   }
 
+  get ownUserId(): Id {
+    return this.#ownUserId;
+  }
+
   /** There is no connection any more, so nobody knows who is here. */
   clear(): void {
     this.#forgetTabs([...this.#tabs.keys()]);
     this.#show();
   }
 
-  /** Keeps `watchedView` and `watchedPlaceAway` for this person from now on; null for nobody. */
+  /** Keeps what is watched for this person from now on; null for nobody. */
   watch(userId: Id | null): void {
     this.#watchedUserId = userId;
     this.#showWatched();
@@ -94,14 +106,22 @@ export class PeopleHere {
 
   /** What the person sees of the canvas, in the tab that was heard of last; null without a canvas. */
   viewOf(userId: Id): LivePosition["view"] {
+    return this.#latestTab(userId, ({ view }) => view !== null)?.view ?? null;
+  }
+
+  /** The person's tab that was heard of last, of those that `isWanted`. */
+  #latestTab(
+    userId: Id,
+    isWanted: (person: LivePresentPerson) => boolean = () => true,
+  ): LivePresentPerson | null {
     let latest: PersonTab | null = null;
     for (const tab of this.#tabs.values()) {
-      const isTheirs = tab.person.user_id === userId && tab.person.view !== null;
+      const isTheirs = tab.person.user_id === userId && isWanted(tab.person);
       if (isTheirs && (latest === null || tab.heardNumber > latest.heardNumber)) {
         latest = tab;
       }
     }
-    return latest?.person.view ?? null;
+    return latest?.person ?? null;
   }
 
   #note(person: LivePresentPerson): void {
@@ -168,16 +188,35 @@ export class PeopleHere {
     if (!isSame(peopleAtCanvas, this.peopleAtCanvas)) {
       this.peopleAtCanvas = peopleAtCanvas;
     }
+    this.#showFollowings(tabs);
     this.#showWatched();
+  }
+
+  #showFollowings(tabs: readonly PersonTab[]): void {
+    const followings = listFollowings(tabs);
+    if (!isSame(followings, this.followings)) {
+      this.followings = followings;
+    }
+    const followerIds = whoFollowsWhom(followings).followersOf(this.#ownUserId);
+    const followers = this.people.filter(({ userId }) => followerIds.includes(userId));
+    if (!isSame(followers, this.followers)) {
+      this.followers = followers;
+    }
   }
 
   #showWatched(): void {
     const userId = this.#watchedUserId;
-    const view = userId === null ? null : this.viewOf(userId);
+    const tab =
+      userId === null
+        ? null
+        : (this.#latestTab(userId, (person) => person.view !== null) ?? this.#latestTab(userId));
+    const view = tab?.view ?? null;
     if (!isSame(view, this.watchedView)) {
       this.watchedView = view;
     }
-    const isInCode = this.codeSelections.some(({ person }) => person.userId === userId);
-    this.watchedPlaceAway = userId === null || view !== null ? null : isInCode ? "code" : "docs";
+    // A canvas that has no size yet is a canvas all the same.
+    this.watchedPlaceAway =
+      tab === null || view !== null || tab.place === "canvas" ? null : tab.place;
+    this.isWatchedPresenting = tab?.is_presenting ?? false;
   }
 }

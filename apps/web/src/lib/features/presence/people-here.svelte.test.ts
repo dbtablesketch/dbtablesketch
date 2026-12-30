@@ -134,3 +134,39 @@ test("RT-02.4 where the others are in the code, and whether somebody came", () =
   here.clear();
   expect(here.codeSelections).toEqual([]);
 });
+
+test("RT-08.5 somebody with two tabs counts once, and follows whom the tab heard of last does", () => {
+  const { here } = peopleWith(
+    tabOf("sara-1", "sara", { following: "own" }),
+    tabOf("sara-2", "sara", { following: "own" }),
+  );
+  const followerIds = () => here.followers.map(({ userId }) => userId);
+  expect(followerIds()).toEqual(["sara"]);
+  here.take(newsOf(tabOf("sara-1", "sara", { following: null })));
+  expect(followerIds()).toEqual([]);
+  here.take(newsOf(tabOf("sara-2", "sara", { following: "own", cursor: { x: 1, y: 2 } })));
+  expect(followerIds()).toEqual(["sara"]);
+  // A pointer that moves changes nothing of it.
+  const { followers, followings } = here;
+  here.take(newsOf(tabOf("sara-2", "sara", { following: "own", cursor: { x: 3, y: 2 } })));
+  expect(here.followers).toBe(followers);
+  expect(here.followings).toBe(followings);
+  here.clear();
+  expect(here.followers).toEqual([]);
+});
+
+test("RT-08.4 whether the watched person presents, and where they are, is told of the tab with the view", () => {
+  const view = { x: 0, y: 0, width: 10, height: 10 };
+  const { here } = peopleWith(tabOf("sara-1", "sara", { view, is_presenting: true }));
+  here.watch("sara");
+  expect(here.isWatchedPresenting).toBe(true);
+  // Another tab of theirs has the code.
+  here.take(newsOf(tabOf("sara-2", "sara", { place: "code" })));
+  expect(here.isWatchedPresenting).toBe(true);
+  expect(here.watchedPlaceAway).toBeNull();
+  here.take(newsOf(tabOf("sara-1", "sara", { place: "docs" })));
+  expect(here.isWatchedPresenting).toBe(false);
+  expect(here.watchedPlaceAway).toBe("docs");
+  here.watch(null);
+  expect(here.watchedPlaceAway).toBeNull();
+});

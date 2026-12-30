@@ -2,7 +2,7 @@
 // follows whom.
 import type { PlaceAwayFromCanvas } from "#lib/features/presence/presence-messages.ts";
 import type { PresentPerson } from "#lib/features/presence/present-people-list.ts";
-import { presenceMessages } from "#lib/features/presence/presence-messages.ts";
+import { whyNotFollowed } from "#lib/features/presence/who-follows-whom.ts";
 
 import { previewOwnUserId } from "./preview-people-here.ts";
 
@@ -57,18 +57,12 @@ export function previewFollowersOf(people: readonly PresentPerson[]): PresentPer
 
 /** Why following the person would make a circle (RT-08.5); null when it would not. */
 export function whyNotFollowedInPreview(
-  { userId }: PresentPerson,
+  person: PresentPerson,
   people: readonly PresentPerson[],
 ): string | null {
-  const followedId = followedBy[userId];
-  if (followedId === undefined) {
-    return null;
-  }
-  if (followedId === previewOwnUserId) {
-    return presenceMessages.followsYou;
-  }
-  const between = people.find((person) => person.userId === followedId);
-  return between && followedBy[between.userId] === previewOwnUserId
-    ? presenceMessages.followsYouThrough(between.name)
-    : null;
+  const everybody = people.map(({ userId }) => ({
+    userId,
+    followedUserId: followedBy[userId] ?? null,
+  }));
+  return whyNotFollowed(person, previewOwnUserId, everybody, people);
 }

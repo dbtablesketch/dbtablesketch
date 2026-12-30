@@ -364,6 +364,18 @@
   let liveSaving = $state.raw<LiveSaving | null>(null);
   /** Who else is here (RT-02), beside it. */
   let presence = $state.raw<DiagramPresence | null>(null);
+  /**
+   * Presents because the followed person does (RT-08.4): as Present, but the canvas stays with their
+   * view in place of fitting the diagram.
+   */
+  function presentAlong() {
+    // What is being typed is kept, as when the button is clicked; presenting is read-only.
+    if (isTyping(document.activeElement)) {
+      (document.activeElement as HTMLElement).blur();
+    }
+    selection.clear();
+    layout.isPresenting = true;
+  }
   const controller = provideDiagramStorageController(
     new DiagramStorageController({
       session,
@@ -395,8 +407,19 @@
                   send: (position) => liveSaving?.sendPosition(position),
                   selection,
                   viewport,
-                  isCanvasUncovered: () => !isEditorCovered && !host.isBehindDocs,
-                  isPresenting: () => layout.isPresenting,
+                  readPlace: () =>
+                    host.isBehindDocs
+                      ? "docs"
+                      : isEditorCovered
+                        ? "other"
+                        : layout.shownView === "code"
+                          ? "code"
+                          : "canvas",
+                  presentation: {
+                    isPresenting: () => layout.isPresenting,
+                    start: presentAlong,
+                    stop: () => layout.stopPresenting(),
+                  },
                   tell: (message) => {
                     if (!isEditorClosed) {
                       toast(message);
@@ -2575,7 +2598,8 @@
         {/snippet}
         {#snippet peopleHere()}
           {#if presence && presence.others.people.length > 0 && loadPresenceViews}
-            {@const { others, following, follow, stopFollowing, whyNotShown } = presence}
+            {@const { others, following, follow, stopFollowing, whyNotShown, whyNotFollowed } =
+              presence}
             {#await loadPresenceViews() then { PeopleAvatars }}
               <PeopleAvatars
                 people={others.people}
@@ -2583,6 +2607,8 @@
                 onFollow={follow}
                 onStopFollowing={stopFollowing}
                 followedUserId={following.followed?.userId}
+                {whyNotFollowed}
+                followers={others.followers}
               />
             {/await}
           {/if}
@@ -2762,6 +2788,14 @@
                 {/await}
               {/if}
             {/snippet}
+            {#snippet followersInBar()}
+              {#if presence && presence.others.followers.length > 0 && loadPresenceViews}
+                {@const { others } = presence}
+                {#await loadPresenceViews() then { FollowersCount }}
+                  <FollowersCount followers={others.followers} side="top" />
+                {/await}
+              {/if}
+            {/snippet}
             <DiagramCanvas
               {session}
               {index}
@@ -2772,6 +2806,7 @@
               layerOverObjects={hasDiscussionBadges ? discussionBadges : undefined}
               lineOverCanvas={choosingDiscussions ? choosingLine : undefined}
               frameAroundCanvas={followingFrame}
+              {followersInBar}
             />
           {/snippet}
         </CodeSplit>
