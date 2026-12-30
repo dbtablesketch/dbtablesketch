@@ -17,7 +17,8 @@ const FORMAT_INVALID: FieldError = FieldError {
     message: "Give json or markdown.",
 };
 
-const LEVEL_INVALID: FieldError = FieldError {
+/// What another `level` answers with, at `/mcp` too.
+pub const LEVEL_INVALID: FieldError = FieldError {
     field: Cow::Borrowed("level"),
     code: "level_invalid",
     message: "Give simple or detailed.",

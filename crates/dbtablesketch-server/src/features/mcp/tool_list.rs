@@ -9,6 +9,7 @@ use rmcp::model::{JsonObject, Tool, ToolAnnotations};
 use serde::{Deserialize, Deserializer, de};
 
 use super::arguments::Arguments;
+use super::tool_answer::ToolFailure;
 use crate::error::AppError;
 use crate::features::api::token_bearer::TokenBearer;
 use crate::features::api_tokens::api_token::ApiTokenScope;
@@ -82,7 +83,11 @@ pub trait McpTool: Send + Sync {
     fn name(&self) -> &'static str;
 
     /// The Markdown it answers this person with. It checks no scope: [`ToolList::call`] has.
-    async fn answer(&self, bearer: TokenBearer, arguments: Arguments) -> Result<String, AppError>;
+    async fn answer(
+        &self,
+        bearer: TokenBearer,
+        arguments: Arguments,
+    ) -> Result<String, ToolFailure>;
 }
 
 /// A tool with its place in the file.
@@ -130,14 +135,14 @@ impl ToolList {
         name: &str,
         bearer: TokenBearer,
         arguments: JsonObject,
-    ) -> Option<Result<String, AppError>> {
+    ) -> Option<Result<String, ToolFailure>> {
         let offered = self
             .offered
             .iter()
             .find(|offered| offered.definition.name == name)?;
         let needed_scope = offered.definition.scope;
         if bearer.scope < needed_scope {
-            return Some(Err(AppError::InsufficientScope { needed_scope }));
+            return Some(Err(AppError::InsufficientScope { needed_scope }.into()));
         }
         let arguments = Arguments::new(arguments);
         Some(offered.tool.answer(bearer, arguments).await)
@@ -159,7 +164,7 @@ mod tests {
             self.0
         }
 
-        async fn answer(&self, _: TokenBearer, _: Arguments) -> Result<String, AppError> {
+        async fn answer(&self, _: TokenBearer, _: Arguments) -> Result<String, ToolFailure> {
             Ok(format!("{} ran", self.0))
         }
     }
@@ -258,11 +263,12 @@ mod tests {
             assert_eq!(answer.expect("it runs"), format!("{name} ran"));
         }
         let refusal = call("writes", ApiTokenScope::Read).await;
+        let failure = refusal.expect("there is such a tool").expect_err("refused");
         assert!(matches!(
-            refusal,
-            Some(Err(AppError::InsufficientScope {
+            failure.error,
+            AppError::InsufficientScope {
                 needed_scope: ApiTokenScope::ReadWrite
-            }))
+            }
         ));
         assert!(
             call("no_such_tool", ApiTokenScope::ReadWrite)

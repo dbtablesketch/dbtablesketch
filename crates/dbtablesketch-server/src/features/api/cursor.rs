@@ -60,10 +60,11 @@ impl PageQuery {
     /// The page a query names; 422 `invalid_fields` with every field that cannot be read.
     pub fn read(query: Result<Query<Self>, QueryRejection>) -> Result<PageRequest, AppError> {
         let Query(query) = query.map_err(|_| AppError::InvalidFields(vec![QUERY_INVALID]))?;
-        query.page_request()
+        query.page_request().map_err(AppError::InvalidFields)
     }
 
-    fn page_request(&self) -> Result<PageRequest, AppError> {
+    /// The page of these values, or what is wrong with each. `/mcp` reads its arguments with it too.
+    pub fn page_request(&self) -> Result<PageRequest, Vec<FieldError>> {
         let entry_count = match self.limit.as_deref() {
             None => Ok(DEFAULT_ENTRY_COUNT),
             Some(text) => read_limit(text).ok_or(LIMIT_INVALID),
@@ -74,12 +75,10 @@ impl PageQuery {
         };
         match (entry_count, after) {
             (Ok(entry_count), Ok(after)) => Ok(PageRequest { after, entry_count }),
-            (entry_count, after) => Err(AppError::InvalidFields(
-                [entry_count.err(), after.err()]
-                    .into_iter()
-                    .flatten()
-                    .collect(),
-            )),
+            (entry_count, after) => Err([entry_count.err(), after.err()]
+                .into_iter()
+                .flatten()
+                .collect()),
         }
     }
 }
@@ -127,12 +126,11 @@ mod tests {
             limit: limit.map(str::to_owned),
             cursor: cursor.map(str::to_owned),
         };
-        query.page_request().map_err(|error| match error {
-            AppError::InvalidFields(field_errors) => field_errors
+        query.page_request().map_err(|field_errors| {
+            field_errors
                 .into_iter()
                 .map(|field_error| field_error.field.into_owned())
-                .collect(),
-            other => panic!("{other:?} is no refusal of a field"),
+                .collect()
         })
     }
 

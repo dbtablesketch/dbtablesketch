@@ -32,18 +32,47 @@ impl Arguments {
         self.given.remove(name).filter(|value| !value.is_null())
     }
 
-    /// One of the values that have a name in JSON. Left out, or with any other value, the argument is
-    /// refused with this error, which says what it takes.
-    pub fn take_choice<Choice: DeserializeOwned>(&mut self, refusal: FieldError) -> Option<Choice> {
-        let choice = match self.take(&refusal.field) {
-            // An object can stand for a choice too, as serde reads one; the schema takes a text only.
-            Some(Value::String(name)) => serde_json::from_value(Value::String(name)).ok(),
-            _ => None,
-        };
-        if choice.is_none() {
+    /// An argument that may be left out, `None` then. A value that `read` finds nothing in is refused with
+    /// this error, which says what the argument takes; [`Arguments::finish`] tells it.
+    pub fn take_optional<Read>(
+        &mut self,
+        refusal: FieldError,
+        read: impl FnOnce(Value) -> Option<Read>,
+    ) -> Option<Read> {
+        let value = self.take(&refusal.field)?;
+        let found = read(value);
+        if found.is_none() {
             self.field_errors.push(refusal);
         }
-        choice
+        found
+    }
+
+    /// An argument the tool cannot go without: left out, it is refused as a wrong one is.
+    pub fn take_required<Read>(
+        &mut self,
+        refusal: FieldError,
+        read: impl FnOnce(Value) -> Option<Read>,
+    ) -> Option<Read> {
+        let found = self.take(&refusal.field).and_then(read);
+        if found.is_none() {
+            self.field_errors.push(refusal);
+        }
+        found
+    }
+
+    /// One of the values that have a name in JSON, which the tool cannot go without.
+    pub fn take_choice<Choice: DeserializeOwned>(&mut self, refusal: FieldError) -> Option<Choice> {
+        self.take_required(refusal, |value| match value {
+            // An object can stand for a choice too, as serde reads one; the schema takes a text only.
+            Value::String(_) => serde_json::from_value(value).ok(),
+            _ => None,
+        })
+    }
+
+    /// What `/v1` has read from arguments that were taken, with what is wrong with them.
+    pub fn check<Read>(&mut self, read: Result<Read, Vec<FieldError>>) -> Option<Read> {
+        read.map_err(|field_errors| self.field_errors.extend(field_errors))
+            .ok()
     }
 
     /// What the tool has read, or 422 `invalid_fields` with every argument that is wrong or unknown.

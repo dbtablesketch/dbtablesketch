@@ -14,33 +14,56 @@ const MOST_NAMED_ARGUMENTS: usize = 20;
 /// agent made it.
 const LONGEST_REPEATED_NAME: usize = 100;
 
+/// Why a tool did not do what it was asked.
+#[derive(Debug)]
+pub struct ToolFailure {
+    /// What `/v1` answers for the same mistake.
+    pub error: AppError,
+    /// What helps besides, as Markdown. What a person typed stands between marks in it.
+    pub explanation: Option<String>,
+}
+
+impl From<AppError> for ToolFailure {
+    fn from(error: AppError) -> Self {
+        Self {
+            error,
+            explanation: None,
+        }
+    }
+}
+
 /// The answer of a call to this tool. The cause of an unexpected failure goes to the log only, as for
 /// `/v1`.
 pub fn tool_answer(
     tool_name: &str,
-    outcome: Result<String, AppError>,
+    outcome: Result<String, ToolFailure>,
 ) -> Result<CallToolResult, ErrorData> {
     match outcome {
         Ok(text) => Ok(CallToolResult::success(vec![ContentBlock::text(text)])),
-        Err(AppError::Internal(cause)) => {
+        Err(ToolFailure {
+            error: AppError::Internal(cause),
+            ..
+        }) => {
             tracing::error!(cause = %cause, "unexpected failure");
             Err(ErrorData::internal_error(INTERNAL_ERROR_MESSAGE, None))
         }
-        Err(error) => {
-            let text = refusal_text(tool_name, &error);
+        Err(failure) => {
+            let text = refusal_text(tool_name, &failure);
             Ok(CallToolResult::error(vec![ContentBlock::text(text)]))
         }
     }
 }
 
 /// `invalid_fields: Some fields need changes.`, then each argument or the place of the mistake, then what
-/// to do next.
-fn refusal_text(tool_name: &str, error: &AppError) -> String {
+/// the tool explains, then what to do next.
+fn refusal_text(tool_name: &str, failure: &ToolFailure) -> String {
+    let ToolFailure { error, explanation } = failure;
     let mut paragraphs = vec![format!("{}: {}", error.code(), error.public_message())];
     if let AppError::InvalidFields(field_errors) = error {
         paragraphs.push(argument_lines(field_errors));
     }
     paragraphs.extend(place_of_the_mistake(error));
+    paragraphs.extend(explanation.clone());
     paragraphs.push(next_step(tool_name, error));
     paragraphs.join("\n\n")
 }
@@ -99,9 +122,7 @@ fn next_step(tool_name: &str, error: &AppError) -> String {
             retry_after_seconds,
         } => format!("Call {tool_name} again in {retry_after_seconds} seconds."),
         AppError::NotFound { .. } => {
-            format!(
-                "Check the id, then call {tool_name} again. list_diagrams has the diagrams you can open."
-            )
+            format!("Check the id, then call {tool_name} again.")
         }
         AppError::InvalidFields(_) | AppError::InvalidSchema { .. } | AppError::NoChanges => {
             format!("Correct this and call {tool_name} again.")
@@ -163,11 +184,29 @@ mod tests {
                 "insufficient_scope: The scope of this API token does not allow this.\n\nNothing was done. a_tool needs a token with the scope read_write: ask the person to make one on this server's page /settings/tokens and to connect you with it.",
             ),
         ] {
-            let answer = tool_answer("a_tool", Err(error)).expect("a refusal is a result");
+            let answer = tool_answer("a_tool", Err(error.into())).expect("a refusal is a result");
             assert_eq!(answer.is_error, Some(true));
             let content = json!(answer.content);
             assert_eq!(content, json!([{ "type": "text", "text": expected }]));
         }
+    }
+
+    // AC: MC-07.4
+    #[test]
+    fn mc_07_4_what_a_tool_explains_stands_before_what_to_do() {
+        let failure = ToolFailure {
+            error: AppError::NoChanges,
+            explanation: Some("The diagram has this column.".to_owned()),
+        };
+        let text = refusal_text("a_tool", &failure);
+        let paragraphs: Vec<&str> = text.split("\n\n").collect();
+        assert_eq!(
+            paragraphs[1..],
+            [
+                "The diagram has this column.",
+                "Correct this and call a_tool again."
+            ]
+        );
     }
 
     // AC: MC-07.4
@@ -179,7 +218,7 @@ mod tests {
             field_error(long_name.clone()),
         ];
         field_errors.extend((0..30).map(|number| field_error(format!("field_{number}"))));
-        let text = refusal_text("a_tool", &AppError::InvalidFields(field_errors));
+        let text = refusal_text("a_tool", &AppError::InvalidFields(field_errors).into());
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines[0], "invalid_fields: Some fields need changes.");
         assert_eq!(lines[2], r#"- "two\nlines": Leave it out."#);
@@ -195,8 +234,11 @@ mod tests {
     // AC: MC-07.4
     #[test]
     fn mc_07_4_an_unexpected_failure_says_nothing_of_its_cause() {
-        let failure = tool_answer("a_tool", Err(AppError::internal("no such table: diagrams")))
-            .expect_err("a failure is an error of the protocol");
+        let failure = tool_answer(
+            "a_tool",
+            Err(AppError::internal("no such table: diagrams").into()),
+        )
+        .expect_err("a failure is an error of the protocol");
         assert_eq!(
             json!(failure),
             json!({ "code": -32603, "message": INTERNAL_ERROR_MESSAGE })

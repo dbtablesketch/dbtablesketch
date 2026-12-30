@@ -2,6 +2,7 @@
 //! services `/v1` calls. `rmcp` speaks the protocol; nothing here has a session or a stream.
 
 pub mod arguments;
+pub mod marked_text;
 pub mod revisions;
 pub mod routes;
 pub mod server_handler;

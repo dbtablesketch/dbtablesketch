@@ -44,7 +44,7 @@ pub fn mcp_routes(state: &AppState) -> Router {
         .with_max_request_body_bytes(state.max_diagram_bytes);
     let handler = McpServerHandler::new(
         state.running_build.version_text(),
-        ToolList::new(tool_definitions(), &registered_tools()),
+        ToolList::new(tool_definitions(), &registered_tools(state)),
     );
     let protocol = StreamableHttpService::new(
         move || Ok(handler.clone()),

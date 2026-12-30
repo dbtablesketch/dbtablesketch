@@ -52,6 +52,11 @@ impl FromRef<AppState> for PublicAddresses {
 }
 
 impl PublicAddresses {
+    /// Whether they are paths, since the server has no public URL.
+    pub fn are_paths(&self) -> bool {
+        self.base.is_empty()
+    }
+
     /// The address of a page. An id may be any text, so it is encoded as one part of the path.
     fn page(&self, path_prefix: &str, id: &str) -> String {
         format!("{}{path_prefix}{}", self.base, percent_encoded(id))

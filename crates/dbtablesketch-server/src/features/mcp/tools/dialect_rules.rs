@@ -10,10 +10,11 @@ use dbtablesketch_core::import::LARGEST_IMPORT_BYTES;
 use dbtablesketch_core::model::Dialect;
 use serde::Deserialize;
 
-use crate::error::{AppError, FieldError};
+use crate::error::FieldError;
 use crate::features::api::reference::{DIALECT_INVALID, SCHEMA_PATCH_CONTRACT};
 use crate::features::api::token_bearer::TokenBearer;
 use crate::features::mcp::arguments::Arguments;
+use crate::features::mcp::tool_answer::ToolFailure;
 use crate::features::mcp::tool_list::McpTool;
 use crate::features::proposals::proposal_texts::{MESSAGE_MAX_CHARACTERS, TITLE_MAX_CHARACTERS};
 
@@ -42,7 +43,11 @@ impl McpTool for DialectRulesTool {
         "get_dialect_rules"
     }
 
-    async fn answer(&self, _: TokenBearer, mut arguments: Arguments) -> Result<String, AppError> {
+    async fn answer(
+        &self,
+        _: TokenBearer,
+        mut arguments: Arguments,
+    ) -> Result<String, ToolFailure> {
         let dialect: Option<Dialect> = arguments.take_choice(DIALECT_INVALID);
         let part: Option<RulesPart> = arguments.take_choice(PART_INVALID);
         let (dialect, part) = arguments.finish(dialect.zip(part))?;

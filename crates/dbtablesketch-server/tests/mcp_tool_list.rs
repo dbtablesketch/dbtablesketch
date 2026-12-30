@@ -31,11 +31,8 @@ const TOOL_NAMES: [&str; 8] = [
 const WRITING_TOOL_NAMES: [&str; 2] = ["create_diagram", "propose_diagram_changes"];
 
 /// The tools that are described and not built yet. Each part of the plan takes its own out.
-const TOOLS_WITHOUT_A_FUNCTION_YET: [&str; 7] = [
+const TOOLS_WITHOUT_A_FUNCTION_YET: [&str; 4] = [
     "visualize_schema",
-    "list_diagrams",
-    "get_schema",
-    "get_diagram_link",
     "get_proposal_status",
     "create_diagram",
     "propose_diagram_changes",
@@ -76,14 +73,15 @@ async fn mc_07_1_the_list_is_the_file_and_each_tool_has_its_function() {
         .collect();
     assert_eq!(described, TOOL_NAMES);
 
-    let mut functions: Vec<&str> = registered_tools().iter().map(|tool| tool.name()).collect();
+    let server = SharingServer::start("mcp-tool-list").await;
+    let registered = registered_tools(&server.state());
+    let mut functions: Vec<&str> = registered.iter().map(|tool| tool.name()).collect();
     functions.extend(TOOLS_WITHOUT_A_FUNCTION_YET);
     functions.sort_unstable();
     let mut expected = TOOL_NAMES;
     expected.sort_unstable();
     assert_eq!(functions, expected, "one function for each tool");
 
-    let server = SharingServer::start("mcp-tool-list").await;
     let made = make_api_token(&server, &server.owner_token, None, "read_write").await;
     for revision in SPOKEN_REVISIONS {
         let listed = listed_tools(&server, revision, &made.token).await;

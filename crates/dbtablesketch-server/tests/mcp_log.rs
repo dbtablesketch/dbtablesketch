@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use common::captured_logs::CapturedLogs;
 use common::mcp_requests::{SPOKEN_REVISIONS, initialize_message, mcp_message, mcp_request};
-use common::sharing_server::SharingServer;
+use common::sharing_server::{LIBRARY_ID, SharingServer};
 use common::v1_requests::make_api_token;
 
 const MARKER: &str = "customer-secret-column";
@@ -28,10 +28,11 @@ fn with_header(mut request: Request<Body>, name: &'static str, value: &str) -> R
 /// Messages with the marker in one place each, with what they are.
 fn marked_messages(revision: &str) -> Vec<(&'static str, Value)> {
     let call = json!({ "name": "get_schema", "arguments": {} });
-    let running_call = |arguments: Value| {
-        let call = json!({ "name": "get_dialect_rules", "arguments": arguments });
+    let call_of = |tool_name: &str, arguments: Value| {
+        let call = json!({ "name": tool_name, "arguments": arguments });
         mcp_message(revision, "tools/call", call)
     };
+    let running_call = |arguments: Value| call_of("get_dialect_rules", arguments);
     let changed = |change: &dyn Fn(&mut Value)| {
         let mut message = mcp_message(revision, "tools/call", call.clone());
         change(&mut message);
@@ -63,6 +64,27 @@ fn marked_messages(revision: &str) -> Vec<(&'static str, Value)> {
         (
             "an argument's name of a tool that runs",
             running_call(json!({ "dialect": "mysql", "part": "types", MARKER: MARKER })),
+        ),
+        // The diagram's name is the marker, so these answers hold it.
+        ("a list with the name", call_of("list_diagrams", json!({}))),
+        (
+            "a link with the name",
+            call_of("get_diagram_link", json!({ "diagram_id": LIBRARY_ID })),
+        ),
+        (
+            "a cursor",
+            call_of("list_diagrams", json!({ "cursor": MARKER })),
+        ),
+        (
+            "a diagram's id",
+            call_of("get_schema", json!({ "diagram_id": MARKER })),
+        ),
+        (
+            "a table's name",
+            call_of(
+                "get_schema",
+                json!({ "diagram_id": LIBRARY_ID, "tables": [MARKER] }),
+            ),
         ),
         (
             "arguments of another form",
@@ -112,6 +134,13 @@ async fn mc_02_4_no_log_line_holds_anything_of_a_call() {
     let server = SharingServer::start("mcp-log").await;
     let made = make_api_token(&server, &server.owner_token, None, "read_write").await;
     let token = Some(made.token.as_str());
+    server
+        .database
+        .execute(
+            "UPDATE diagrams SET name = ? WHERE id = ?",
+            &[MARKER, LIBRARY_ID],
+        )
+        .await;
     let mut request_count = 0;
     for revision in SPOKEN_REVISIONS {
         for (case, message) in marked_messages(revision) {
