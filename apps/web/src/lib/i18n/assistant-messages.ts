@@ -109,6 +109,28 @@ export const assistantMessages = {
       `This cannot be applied: the diagram has no table ${names.join(", ")}.`,
     changeDoesNotRun: "The change for this does not fit your diagram:",
     notRead: "The changes could not be shown. Close this finding and open it to try again.",
+    apply: "Apply",
+    applyTitle: (title: string) => `Apply: ${title}`,
+    /** While Apply is off: nobody applies what they did not see. */
+    showAllToApply:
+      "Show all of the changes to apply them here, or select this finding and use Review selected.",
+    notApplied: "The changes could not be applied. Try again.",
+    diagramChanged:
+      "Nothing was applied, because the diagram has changed. This is what the finding changes now.",
+    /** Beside the title. */
+    done: "Done",
+    isDone: "Your diagram has this change already.",
+    unfit: "Does not fit",
+    select: (title: string) => `Select: ${title}`,
+    reviewSelected: "Review selected",
+    selectFirst: "Select the findings to review together first.",
+    notReviewed: "The changes could not be shown. Try again.",
+    doNotGoTogether: (first: string, second: string) =>
+      `"${first}" and "${second}" do not go together. Nothing was applied. Select only one of them.`,
+    doesNotGoWithOthers: (title: string) =>
+      `"${title}" does not go together with the others you selected. Nothing was applied.`,
+    doesNotFitAlone: (title: string, reason: string) =>
+      `"${title}" does not fit your diagram any more. ${reason}`,
     dismiss: "Dismiss",
     dismissTitle: (title: string) => `Dismiss: ${title}`,
     showDismissed: (count: number) => `Show ${count.toLocaleString("en")} dismissed`,

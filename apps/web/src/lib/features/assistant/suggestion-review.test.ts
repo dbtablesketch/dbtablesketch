@@ -34,7 +34,12 @@ test("AI-07.3 a deleted object is named as it was when the question was asked", 
   ).buffer as ArrayBuffer;
   const tryChanges = vi.fn<ChangeReviewState["tryChanges"]>(async () => ({ problem: "Gone." }));
   const review = createSuggestionReview({
-    changeReview: () => ({ show: vi.fn(), tryChanges }),
+    changeReview: () => ({
+      show: vi.fn(),
+      tryChanges,
+      checkChanges: vi.fn(),
+      applyListed: vi.fn(),
+    }),
     readDiagram: async () => file,
   });
   const operations: Operation[] = [deleteUsers, { op: "column.delete", id: "email" }];

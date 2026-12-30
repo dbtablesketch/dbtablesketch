@@ -44,6 +44,7 @@ function startEditor(changedPorts: Partial<EditorAssistantPorts> = {}) {
       throw new Error("No review here");
     },
     readDiagram: async () => new ArrayBuffer(0),
+    followDiagram: () => () => {},
     undoHistory: {
       nextSteps: () => ({ undoStep: null, redoStep: null }),
       follow: () => () => {},

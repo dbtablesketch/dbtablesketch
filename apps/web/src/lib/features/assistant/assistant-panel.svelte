@@ -230,6 +230,12 @@
     announcement = assistantMessages.newChatStarted;
   }
 
+  // Only while the panel is shown: with many findings each check costs the core some time (AI-04.5).
+  $effect(() => {
+    const shownChat = chat;
+    return untrack(() => shownChat.followFindings());
+  });
+
   const findingActions: FindingActions = $derived({
     asked: opening.askedFinding,
     onOpened: () => {
@@ -237,7 +243,10 @@
       // The card is what the person reads now, however long it gets.
       isFollowingEnd = false;
     },
-    onReadChanges: (place) => chat.readFindingChanges(place),
+    checkOf: (place) => chat.findingCheckOf(place),
+    onListChanges: (place) => chat.listFindingChanges(place),
+    onApply: (place) => chat.applyFinding(place),
+    onReviewTogether: (answerId, positions) => chat.reviewFindings(answerId, positions),
     onDismiss: (place) => chat.dismissFinding(place),
     onShowDismissed: (answerId) => chat.showDismissedFindings(answerId),
   });

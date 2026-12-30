@@ -1,6 +1,6 @@
 // What an answer suggests, tried on the open diagram and seen in the editor's review of changes (AI-07.1
-// to AI-07.3). Everything here is asked of the core; nothing is taken from the assistant's words, and
-// Apply stands in the review alone.
+// to AI-07.3), and the same for the change of a finding, which its card lists and applies (AI-04.4).
+// Everything here is asked of the core; nothing is taken from the assistant's words.
 import type { Operation } from "@dbtablesketch/core-protocol";
 import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
@@ -15,16 +15,20 @@ import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
 import type { AppliedChanges } from "./applied-suggestions.ts";
 import type { AnswerChanges, AssistantChatPorts } from "./assistant-chat-state.svelte.ts";
 import type { ChangedKind, SuggestionCounts } from "./assistant-chat.ts";
+import { isChangeThere } from "./change-is-there.ts";
 
 export type SuggestionReviewPorts = {
-  changeReview: () => Pick<ChangeReviewState, "show" | "tryChanges">;
+  changeReview: () => Pick<
+    ChangeReviewState,
+    "show" | "tryChanges" | "checkChanges" | "applyListed"
+  >;
   /** The open diagram as a file, with the editor's own changes. */
   readDiagram: () => Promise<ArrayBuffer>;
 };
 
 type SuggestionPorts = Pick<
   AssistantChatPorts,
-  "readNames" | "reviewChanges" | "listChanges" | "showChanges"
+  "readNames" | "reviewChanges" | "checkFinding" | "runChanges" | "applyListed" | "showChanges"
 >;
 
 export function createSuggestionReview({
@@ -56,14 +60,37 @@ export function createSuggestionReview({
       lastCounts.set(operations, { answerKey, counts });
       return { operations, counts };
     },
-    listChanges: async (changes) => {
-      const tried = await changeReview().tryChanges(changesToReview(changes));
-      if ("problem" in tried) {
-        return tried;
+    checkFinding: async (changes, isListed) => {
+      const toReview = changesToReview(changes);
+      const { operations } = toReview;
+      const checkOperations = (remaining: Operation[]) =>
+        changeReview().checkChanges({ ...toReview, operations: remaining });
+      const checked = await checkOperations(operations);
+      if (await isChangeThere(operations, checked, checkOperations)) {
+        return { state: "done" };
       }
+      if ("problem" in checked) {
+        return { state: "unfit", problem: checked.problem };
+      }
+      if (!isListed) {
+        return { state: "open", listed: null };
+      }
+      const tried = await changeReview().tryChanges(toReview);
+      if ("problem" in tried) {
+        return { state: "unfit", problem: tried.problem };
+      }
+      const { reviewed } = tried;
       const { reviewedChanges } = await import("#lib/features/change-review/reviewed-changes.ts");
-      return { changes: await reviewedChanges(tried.reviewed) };
+      return { state: "open", listed: { reviewed, changes: await reviewedChanges(reviewed) } };
     },
+    runChanges: async (changes) => {
+      const checked = await changeReview().checkChanges(changesToReview(changes));
+      return "problem" in checked
+        ? { problem: checked.problem, operationIndex: checked.failed?.index ?? null }
+        : null;
+    },
+    applyListed: ({ reviewed }) =>
+      changeReview().applyListed(reviewed, assistantMessages.undoLabel),
     showChanges: async (changes, signal) => {
       let applied: { reviewed: ReviewedPatch; undoStep: number | null } | null = null;
       const outcome = await changeReview().show({

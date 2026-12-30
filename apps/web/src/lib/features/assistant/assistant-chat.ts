@@ -1,7 +1,10 @@
 // What the assistant's panel shows (AI-01, AI-07): a chat as the panel reads it, whoever keeps it. The
 // design preview has made-up ones (`fake-chats.ts`).
 import type { ChangeMark } from "#lib/features/canvas-ui/change-marks.ts";
-import type { ReviewedChanges } from "#lib/features/change-review/reviewed-changes.ts";
+import type {
+  ReviewedChanges,
+  ReviewedPatch,
+} from "#lib/features/change-review/reviewed-changes.ts";
 
 /** Where questions go now, as the admin set it. The app names no provider or model by itself. */
 export type AssistantProvider = { host: string; model: string };
@@ -59,8 +62,16 @@ export type AssistantFinding = {
 /** A finding by its answer and its place in it. An answer only gets more of them, at the end. */
 export type FindingPlace = { answerId: string; position: number };
 
-/** What the change of a finding does to the diagram as it is now, or why it does not fit. */
-export type FindingChanges = { changes: ReviewedChanges } | { problem: string };
+/** What the change of a finding does to the diagram as it is now: as its card lists it, and to apply. */
+export type ListedChanges = { reviewed: ReviewedPatch; changes: ReviewedChanges };
+
+/** What the core says of a finding's change on the diagram as it is now (AI-04.5). */
+export type FindingCheck =
+  /** It can be applied. `listed` is there for an open card only. */
+  | { state: "open"; listed: ListedChanges | null }
+  /** The diagram has it already. */
+  | { state: "done" }
+  | { state: "unfit"; problem: string };
 
 export type AssistantAnswer = {
   id: string;
@@ -119,8 +130,19 @@ export interface AssistantChat {
   viewChanges(answerId: string): void | Promise<void>;
   /** Takes the applied changes back, all of them or none, and is done once that is known (AI-07.4). */
   undoChanges(answerId: string): void | Promise<void>;
-  /** Has the core say what the change of a finding does; nothing is changed (AI-04.2). */
-  readFindingChanges(place: FindingPlace): Promise<FindingChanges>;
+  /** What is known of a finding's change; null while that is not known, or for one without a change. */
+  findingCheckOf(place: FindingPlace): FindingCheck | null;
+  /** Checks the findings now and after every change of the diagram, until the given function is called. */
+  followFindings(): () => void;
+  /** Lists what the change of a finding does (AI-04.2), until the given function is called. */
+  listFindingChanges(place: FindingPlace): () => void;
+  /** Applies what the open card lists, or nothing. Gives why nothing was applied, else null (AI-04.4). */
+  applyFinding(place: FindingPlace): Promise<string | null>;
+  /**
+   * Opens one review of the changes of several findings, and is done once that is closed. Gives why
+   * there was none, such as two that do not go together, else null (AI-04.4).
+   */
+  reviewFindings(answerId: string, positions: readonly number[]): Promise<string | null>;
   /** Takes a finding's card and its badge away, in this chat (AI-04.6). */
   dismissFinding(place: FindingPlace): void;
   /** Brings back every finding of the answer that was dismissed. */

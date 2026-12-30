@@ -47,8 +47,12 @@ test("AI-04.2 a table's badge counts its findings in the whole chat and leads to
     answer("review", [{ ...first!, isDismissed: true }, second!]),
     answer("second-review", [first!]),
   ];
-  expect(tablesWithFindings(messages)).toEqual([
+  expect(tablesWithFindings(messages, () => false)).toEqual([
     { tableId: "users", findingCount: 1, first: { answerId: "review", position: 1 } },
     { tableId: "posts", findingCount: 2, first: { answerId: "review", position: 1 } },
+  ]);
+  // One that the diagram has already is no open finding (AI-04.5).
+  expect(tablesWithFindings(messages, ({ answerId }) => answerId === "review")).toEqual([
+    { tableId: "posts", findingCount: 1, first: { answerId: "second-review", position: 0 } },
   ]);
 });

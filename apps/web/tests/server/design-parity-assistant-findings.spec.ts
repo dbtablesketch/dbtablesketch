@@ -103,6 +103,11 @@ for (const theme of themes) {
         ),
       );
     };
+    for (const page of [preview, real]) {
+      // The core has said of both changes that they can be applied.
+      await page.bringToFront();
+      await expect(assistantPanel(page).locator('[data-finding-state="open"]')).toHaveCount(2);
+    }
     await compare("the folded cards");
     for (const page of [preview, real]) {
       await page.bringToFront();

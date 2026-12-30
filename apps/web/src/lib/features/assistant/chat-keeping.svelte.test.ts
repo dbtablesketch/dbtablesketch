@@ -125,7 +125,10 @@ async function openTab(storage: FakeStorage) {
       reviewed.push(operations);
       return { operations, counts };
     },
-    listChanges: async () => ({ problem: "Not listed here." }),
+    checkFinding: async () => ({ state: "unfit", problem: "Not checked here." }),
+    runChanges: async () => null,
+    applyListed: async () => ({ problem: "Not applied here.", isOutdated: false }),
+    followDiagram: () => () => {},
     showChanges: (_changes, signal) =>
       new Promise((resolve) => {
         endReview = resolve;

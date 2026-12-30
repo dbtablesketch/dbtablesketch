@@ -12,6 +12,7 @@ import type {
   AnswerLayout,
   AssistantQuestion,
 } from "#lib/server-api/assistant-client.ts";
+import type { AppliedAtOnce } from "#lib/features/change-review/change-review-state.svelte.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 import { nextTask } from "#lib/state/next-task.ts";
 
@@ -29,8 +30,9 @@ import {
   type AssistantProvider,
   type AssistantSuggestion,
   type ChatMessage,
-  type FindingChanges,
+  type FindingCheck,
   type FindingPlace,
+  type ListedChanges,
   type PersonMessage,
   type QuickMessage,
   type SuggestionCounts,
@@ -38,6 +40,9 @@ import {
 import { ChatKeeper, type ChatPlace } from "./chat-keeper.svelte.ts";
 import { firstSentIndex, mostKeptMessages } from "./chat-window.ts";
 import { findingCards, tablesWithFindings } from "./finding-badges.ts";
+import { FindingChecks } from "./finding-checks.svelte.ts";
+import { changesTogether, whyNotTogether, type RunChanges } from "./findings-together.ts";
+import { withoutPlaces } from "./suggestion-review.ts";
 
 /** How long the server takes at most to notice that an answer was stopped (AI-07.5). */
 const stopNoticedMilliseconds = 1000;
@@ -102,13 +107,22 @@ export type AssistantChatPorts = {
   readNames: () => Promise<NamesInChanges>;
   /** Tries the changes on the open diagram, which stays as it is (AI-07.1). */
   reviewChanges: (changes: AnswerChanges) => Promise<ReviewedChanges>;
-  /** The same for one finding, with each change in it as the review lists it (AI-04.2). */
-  listChanges: (changes: AnswerChanges) => Promise<FindingChanges>;
+  /**
+   * The same for one finding, or that the diagram has its changes already (AI-04.5). With `isListed` each
+   * change is there as the review lists it (AI-04.2).
+   */
+  checkFinding: (changes: AnswerChanges, isListed: boolean) => Promise<FindingCheck>;
+  /** Only whether the changes run on the open diagram, and which of them does not. */
+  runChanges: RunChanges;
+  /** Applies what a card lists as one undo step, or nothing (AI-04.4). */
+  applyListed: (listed: ListedChanges) => Promise<AppliedAtOnce>;
   /**
    * Shows the changes on the diagram as it is now, where the person applies them or not (AI-07.2). Gives
    * what was applied, null when nothing was. The review closes when the signal ends.
    */
   showChanges: (changes: AnswerChanges, signal: AbortSignal) => Promise<AppliedChanges | null>;
+  /** Calls the listener after every change of the open diagram, and gives what stops it. */
+  followDiagram: (listener: () => void) => () => void;
   undoHistory: UndoHistory;
   /** Where the browser keeps this chat (AI-09.1). */
   chatPlace: ChatPlace;
@@ -157,7 +171,9 @@ export class AssistantChatState implements AssistantChat {
     return firstSentIndex(isWriting ? this.#messages.slice(0, -1) : this.#messages);
   });
   /** What has a badge on the canvas (AI-04.2). */
-  readonly tablesWithFindings = $derived.by(() => tablesWithFindings(this.#messages));
+  readonly tablesWithFindings = $derived.by(() =>
+    tablesWithFindings(this.#messages, (place) => this.findingCheckOf(place)?.state === "done"),
+  );
 
   /** By the answer's id; only answers that have any of it. */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing on the page is drawn from it
@@ -167,9 +183,11 @@ export class AssistantChatState implements AssistantChat {
   readonly #continued = new Map<string, ContinuedAnswer>();
   readonly #applied: AppliedSuggestions;
   readonly #keeper: ChatKeeper;
+  readonly #findingChecks: FindingChecks;
   #asking: Asking | null = null;
-  /** The review that is open for one of the answers, or about to be. */
-  #viewing: { answerId: string; controller: AbortController } | null = null;
+  /** The review that is open, or about to be: of an answer's suggestion, or of findings without an id. */
+  #viewing: { answerId: string | null; controller: AbortController } | null = null;
+  #isApplyingFinding = false;
   #isCountingAgain = false;
   #stopNoticedAt = 0;
   /** The message of a quick action that is in the field. */
@@ -191,6 +209,15 @@ export class AssistantChatState implements AssistantChat {
         this.#settleViewProblems();
         this.#keeper.noteChange();
       }
+    });
+    this.#findingChecks = new FindingChecks({
+      places: () => this.#checkedFindings(),
+      changesOf: (place) => this.#changesOfFinding(place),
+      check: (changes, isListed) =>
+        ports
+          .checkFinding(changes, isListed)
+          .catch(() => ({ state: "unfit", problem: assistantMessages.findings.notRead })),
+      followDiagram: ports.followDiagram,
     });
     this.#keeper = new ChatKeeper(
       ports.chatPlace,
@@ -375,16 +402,100 @@ export class AssistantChatState implements AssistantChat {
     return this.#applied.undo(answerId);
   }
 
-  async readFindingChanges({ answerId, position }: FindingPlace): Promise<FindingChanges> {
-    const contents = this.contentsOf(answerId);
-    const operations = contents?.findings[position]?.operations;
-    if (!operations) {
-      return { problem: assistantMessages.findings.notRead };
+  findingCheckOf(place: FindingPlace): FindingCheck | null {
+    return this.#findingChecks.checkOf(place);
+  }
+
+  followFindings(): () => void {
+    return this.#findingChecks.follow();
+  }
+
+  listFindingChanges(place: FindingPlace): () => void {
+    return this.#findingChecks.list(place);
+  }
+
+  async applyFinding(place: FindingPlace): Promise<string | null> {
+    const check = this.findingCheckOf(place);
+    if (
+      this.#isApplyingFinding ||
+      this.#viewing !== null ||
+      check?.state !== "open" ||
+      check.listed === null
+    ) {
+      return null;
     }
-    const names = contents?.findingNames ?? {};
-    return this.#ports
-      .listChanges({ operations, needsIds: false, names })
-      .catch(() => ({ problem: assistantMessages.findings.notRead }));
+    this.#isApplyingFinding = true;
+    try {
+      const applied = await this.#ports
+        .applyListed(check.listed)
+        .catch(() => ({ problem: assistantMessages.findings.notApplied, isOutdated: false }));
+      // The card says at once that it is done, or lists what the change does by now.
+      await this.#findingChecks.check(place);
+      if ("undoStep" in applied) {
+        return null;
+      }
+      if (!applied.isOutdated) {
+        return applied.problem;
+      }
+      // Else the card says why by now.
+      const isStillOpen = this.findingCheckOf(place)?.state === "open";
+      return isStillOpen ? assistantMessages.findings.diagramChanged : null;
+    } finally {
+      this.#isApplyingFinding = false;
+    }
+  }
+
+  async reviewFindings(answerId: string, positions: readonly number[]): Promise<string | null> {
+    if (this.#viewing !== null || this.#isApplyingFinding) {
+      return null;
+    }
+    const places = positions.toSorted((a, b) => a - b).map((position) => ({ answerId, position }));
+    const findings = places.flatMap((place) => {
+      const changes = this.#changesOfFinding(place);
+      const title = this.#answerWithId(answerId)?.findings?.[place.position]?.title;
+      return changes === null || title === undefined ? [] : [{ title, changes }];
+    });
+    if (findings.length === 0) {
+      return null;
+    }
+    const controller = new AbortController();
+    this.#viewing = { answerId: null, controller };
+    try {
+      const reason = await whyNotTogether(findings, this.#ports.runChanges);
+      if (reason === null && !controller.signal.aborted) {
+        await this.#ports.showChanges(changesTogether(findings), controller.signal);
+      }
+      return reason;
+    } catch {
+      return assistantMessages.findings.notReviewed;
+    } finally {
+      this.#viewing = null;
+      this.#findingChecks.noteChange();
+    }
+  }
+
+  /** The findings that can have Apply, in the order of the chat. */
+  #checkedFindings(): FindingPlace[] {
+    return this.#messages.flatMap((message) =>
+      message.author === "assistant"
+        ? (message.findings ?? []).flatMap(({ hasChange, isDismissed }, position) =>
+            hasChange && !isDismissed ? [{ answerId: message.id, position }] : [],
+          )
+        : [],
+    );
+  }
+
+  #changesOfFinding({ answerId, position }: FindingPlace): AnswerChanges | null {
+    const contents = this.contentsOf(answerId);
+    const finding = contents?.findings[position];
+    const isOffered = this.#answerWithId(answerId)?.findings?.[position]?.hasChange ?? false;
+    return finding?.operations === undefined || !isOffered
+      ? null
+      : {
+          operations: withoutPlaces(finding.operations),
+          needsIds: false,
+          names: contents?.findingNames ?? {},
+        };
   }
 
   dismissFinding({ answerId, position }: FindingPlace): void {
@@ -400,6 +511,7 @@ export class AssistantChatState implements AssistantChat {
       finding.isDismissed = false;
     }
     this.#keeper.noteChange();
+    this.#findingChecks.noteChange();
   }
 
   /** Counts what is offered again, since the diagram may be another one by now. */
@@ -567,6 +679,7 @@ export class AssistantChatState implements AssistantChat {
         const earlierFindings = this.contentsOf(answerId)?.findings ?? [];
         this.#keep(answerId, { findings: [...earlierFindings, ...event.findings] });
         answer.findings = [...(answer.findings ?? []), ...findingCards(event.findings)];
+        this.#findingChecks.noteChange();
         break;
       }
       case "layout":
@@ -682,6 +795,7 @@ export class AssistantChatState implements AssistantChat {
       }
     }
     this.#settleViewProblems();
+    this.#findingChecks.noteChange();
     for (const message of [...this.#messages]) {
       // The page was closed before the core had counted them.
       if (message.author === "assistant" && message.suggestion === null) {
@@ -726,6 +840,10 @@ export class AssistantChatState implements AssistantChat {
     this.#settleViewProblems();
     if (this.#viewing !== null) {
       const { answerId, controller } = this.#viewing;
+      if (answerId === null) {
+        // What the diagram has of the findings by now, their review says itself.
+        return;
+      }
       const isApplied = this.#answerWithId(answerId)?.suggestion?.state === "applied";
       if (isApplied || this.#viewProblemOf(answerId) !== null) {
         controller.abort();
@@ -769,6 +887,8 @@ export class AssistantChatState implements AssistantChat {
     if (namesIn !== null && this.contentsOf(answerId)?.findings === findings) {
       this.#keep(answerId, { findingNames: namesIn(operations) });
       this.#keeper.noteChange();
+      // A reason can name what is gone now.
+      this.#findingChecks.noteChange();
     }
   }
 

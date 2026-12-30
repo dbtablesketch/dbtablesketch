@@ -1,5 +1,8 @@
 // The chat of the design preview's AI tab: it begins as one of the made-up chats and answers by itself,
 // a piece at a time. Nothing leaves the page and nothing outlives a reload.
+import type { Operation } from "@dbtablesketch/core-protocol";
+import { untrack } from "svelte";
+
 import {
   isNewChatCommand,
   writtenAnswer,
@@ -7,7 +10,7 @@ import {
   type AssistantChat,
   type AssistantFinding,
   type ChatMessage,
-  type FindingChanges,
+  type FindingCheck,
   type FindingPlace,
   type QuickMessage,
 } from "#lib/features/assistant/assistant-chat.ts";
@@ -17,11 +20,20 @@ import {
   fakeFindingOperations,
   fakeProvider,
 } from "#lib/features/assistant/fake-chats.ts";
+import { isChangeThere } from "#lib/features/assistant/change-is-there.ts";
 import { tablesWithFindings } from "#lib/features/assistant/finding-badges.ts";
+import { FindingChecks } from "#lib/features/assistant/finding-checks.svelte.ts";
+import {
+  changesTogether,
+  whyNotTogether,
+  type ChosenFinding,
+} from "#lib/features/assistant/findings-together.ts";
 import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
 
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 
+import { PreviewChangeTrials } from "./preview-change-trials.ts";
+import type { PreviewReview } from "./preview-changes.ts";
 import type { PreviewDiagram } from "./preview-diagram.svelte.ts";
 
 const pieceMilliseconds = 250;
@@ -33,6 +45,8 @@ export type PreviewAssistantPorts = {
   gridStep: () => number | null;
   /** Opens the review of the preview's own changes, and tells whether they were applied. */
   reviewChanges: (onEnd: (outcome: "applied" | "closed") => void) => void;
+  /** Opens a review of other changes. */
+  showReview: (review: PreviewReview) => void;
 };
 
 export class PreviewAssistantChat implements AssistantChat {
@@ -47,6 +61,9 @@ export class PreviewAssistantChat implements AssistantChat {
   messagesLeft = $state<number | null>(null);
 
   readonly #ports: PreviewAssistantPorts;
+  readonly #trials: PreviewChangeTrials;
+  readonly #findingChecks: FindingChecks;
+  #isTakingFindings = false;
   #messages = $state<ChatMessage[]>([]);
   /** The answer whose changes were applied here, and the undo step they are. */
   #applied = $state.raw<{ answerId: string; step: number } | null>(null);
@@ -72,10 +89,25 @@ export class PreviewAssistantChat implements AssistantChat {
     }),
   );
 
-  readonly tablesWithFindings = $derived.by(() => tablesWithFindings(this.#messages));
+  readonly tablesWithFindings = $derived.by(() =>
+    tablesWithFindings(this.#messages, (place) => this.findingCheckOf(place)?.state === "done"),
+  );
 
   constructor(viewName: string, ports: PreviewAssistantPorts) {
     this.#ports = ports;
+    this.#trials = new PreviewChangeTrials(ports.diagram, ports.startSession, ports.gridStep);
+    this.#findingChecks = new FindingChecks({
+      places: () => this.#checkedFindings(),
+      changesOf: (place) => this.#findingAt(place)?.changes ?? null,
+      check: ({ operations }, isListed) => this.#checkFinding(operations, isListed),
+      followDiagram: (listener) =>
+        $effect.root(() => {
+          $effect(() => {
+            void ports.diagram.changeCount;
+            untrack(listener);
+          });
+        }),
+    });
     const chat = fakeChat(viewName) ?? { messages: [] };
     this.#messages = chat.messages;
     this.draft = chat.draft ?? "";
@@ -154,22 +186,119 @@ export class PreviewAssistantChat implements AssistantChat {
     }
   }
 
-  async readFindingChanges({ position }: FindingPlace): Promise<FindingChanges> {
-    const { diagram, startSession, gridStep } = this.#ports;
-    const [{ reviewPreviewChanges }, { reviewedChanges }] = await Promise.all([
-      import("./preview-changes.ts"),
+  findingCheckOf(place: FindingPlace): FindingCheck | null {
+    return this.#findingChecks.checkOf(place);
+  }
+
+  followFindings(): () => void {
+    return this.#findingChecks.follow();
+  }
+
+  listFindingChanges(place: FindingPlace): () => void {
+    return this.#findingChecks.list(place);
+  }
+
+  async applyFinding(place: FindingPlace): Promise<string | null> {
+    const check = this.findingCheckOf(place);
+    if (this.#isTakingFindings || check?.state !== "open" || check.listed === null) {
+      return null;
+    }
+    this.#isTakingFindings = true;
+    try {
+      const { answer } = check.listed.reviewed;
+      const now = await this.#trials.check(answer.ops);
+      if ("answer" in now && now.answer.digest === answer.digest) {
+        const { applyPreviewChanges } = await import("./preview-changes.ts");
+        applyPreviewChanges(
+          this.#ports.diagram,
+          check.listed.reviewed,
+          assistantMessages.undoLabel,
+        );
+      }
+      await this.#findingChecks.check(place);
+      const isStillOpen = this.findingCheckOf(place)?.state === "open";
+      return isStillOpen ? assistantMessages.findings.diagramChanged : null;
+    } finally {
+      this.#isTakingFindings = false;
+    }
+  }
+
+  async reviewFindings(answerId: string, positions: readonly number[]): Promise<string | null> {
+    const findings = positions
+      .toSorted((a, b) => a - b)
+      .flatMap((position) => this.#findingAt({ answerId, position }) ?? []);
+    if (this.#isTakingFindings || findings.length === 0) {
+      return null;
+    }
+    this.#isTakingFindings = true;
+    try {
+      const reason = await whyNotTogether(findings, async ({ operations }) => {
+        const checked = await this.#trials.check(operations);
+        return "problem" in checked
+          ? { problem: checked.problem, operationIndex: checked.failed?.index ?? null }
+          : null;
+      });
+      if (reason === null) {
+        await this.#showReview(await this.#trials.review(changesTogether(findings).operations));
+      }
+      return reason;
+    } catch {
+      return assistantMessages.findings.notReviewed;
+    } finally {
+      this.#isTakingFindings = false;
+    }
+  }
+
+  #showReview(reviewed: PreviewReview["reviewed"]): Promise<void> {
+    const focusedBefore = document.activeElement;
+    return new Promise((resolve) =>
+      this.#ports.showReview({
+        title: assistantMessages.reviewTitle,
+        undoLabel: assistantMessages.undoLabel,
+        reviewed,
+        onEnd: () => {
+          if (focusedBefore instanceof HTMLElement && focusedBefore.isConnected) {
+            focusedBefore.focus();
+          }
+          resolve();
+        },
+      }),
+    );
+  }
+
+  async #checkFinding(operations: readonly Operation[], isListed: boolean): Promise<FindingCheck> {
+    const checkOperations = (remaining: Operation[]) => this.#trials.check(remaining);
+    const checked = await this.#trials.check(operations);
+    if (await isChangeThere(operations, checked, checkOperations)) {
+      return { state: "done" };
+    }
+    if ("problem" in checked) {
+      return { state: "unfit", problem: checked.problem };
+    }
+    if (!isListed) {
+      return { state: "open", listed: null };
+    }
+    const [reviewed, { reviewedChanges }] = await Promise.all([
+      this.#trials.review(operations),
       import("#lib/features/change-review/reviewed-changes.ts"),
     ]);
-    const patch = {
-      operations: [...(fakeFindingOperations[position % fakeFindingOperations.length] ?? [])],
-      givesIds: false,
-    };
-    try {
-      const reviewed = await reviewPreviewChanges(diagram, patch, startSession, gridStep());
-      return { changes: await reviewedChanges(reviewed) };
-    } catch (error) {
-      return { problem: error instanceof Error ? error.message : String(error) };
-    }
+    return { state: "open", listed: { reviewed, changes: await reviewedChanges(reviewed) } };
+  }
+
+  #checkedFindings(): FindingPlace[] {
+    return this.#messages.flatMap(({ id }) =>
+      this.#findingsOf(id).flatMap(({ hasChange, isDismissed }, position) =>
+        hasChange && !isDismissed ? [{ answerId: id, position }] : [],
+      ),
+    );
+  }
+
+  #findingAt({ answerId, position }: FindingPlace): ChosenFinding | null {
+    const finding = this.#findingsOf(answerId)[position];
+    const operations = fakeFindingOperations[position % fakeFindingOperations.length] ?? [];
+    return finding?.hasChange
+      ? { title: finding.title, changes: { operations, needsIds: false, names: {} } }
+      : null;
   }
 
   dismissFinding({ answerId, position }: FindingPlace): void {
@@ -183,6 +312,7 @@ export class PreviewAssistantChat implements AssistantChat {
     for (const finding of this.#findingsOf(answerId)) {
       finding.isDismissed = false;
     }
+    this.#findingChecks.noteChange();
   }
 
   #findingsOf(answerId: string): AssistantFinding[] {

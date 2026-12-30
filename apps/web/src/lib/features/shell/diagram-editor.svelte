@@ -646,6 +646,11 @@
             await session.whenEditsSettle();
             return session.serialize({ markSaved: false });
           },
+          followDiagram: (listener) => {
+            // Opening it again tells the history only.
+            const stops = [session.onChange(listener), session.onHistory(listener)];
+            return () => stops.forEach((stop) => stop());
+          },
           undoHistory: {
             nextSteps: () => session.history,
             follow: (listener) => session.onHistory(listener),

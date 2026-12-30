@@ -426,6 +426,10 @@
             onAssistantReviewEnd = onEnd;
             isReviewOpen = true;
           },
+          showReview: (review) => {
+            answerReview = review;
+            isReviewOpen = true;
+          },
         })
       : undefined;
   /** The chat of the AI tab, whose findings have badges on the canvas (AI-04.2). */
