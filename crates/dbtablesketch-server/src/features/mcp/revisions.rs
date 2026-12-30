@@ -122,19 +122,18 @@ fn revision_refusal(headers: &HeaderMap, message: Option<&MessageStart<'_>>) -> 
     };
     let is_request = message.is_some_and(MessageStart::is_request);
     match named_revision {
-        Some(revision) if is_spoken(&revision) => None,
-        Some(revision) => {
+        Some(revision) if !is_spoken(&revision) => {
             let requested = serde_json::from_value(Value::from(revision)).ok()?;
             Some(ErrorData::unsupported_protocol_version(
                 requested,
                 SPOKEN_REVISIONS,
             ))
         }
-        None if header.is_none() && is_request => Some(ErrorData::header_mismatch(
+        _ if header.is_none() && is_request => Some(ErrorData::header_mismatch(
             "The header MCP-Protocol-Version is missing. Send the revision of the protocol in it.",
             None,
         )),
-        None => None,
+        _ => None,
     }
 }
 
