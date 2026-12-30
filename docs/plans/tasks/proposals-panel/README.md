@@ -132,5 +132,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - For the owner's look, from part 1: in the dark theme the chosen one of Open and Closed hardly stands out, as in the Discussions panel.
 - Known limits: with more than 50 open ones, the number does not know when those on pages that were not read expire, and the next answer of any list corrects it. When the number alone cannot be read, nothing says so. A proposal that expires while its review is open keeps Apply until something is read again; the server refuses it then. In the list of what was meant, a change that names other objects is left out when its own object is gone. When the diagram has to be loaded again between Apply and its change, there is no undo step, as for every step before a reload; the version is there. A version deleted while the proposal shows is said to be deleted once something is read again, such as when the tab is shown.
 - Left: parts 7 and 8.
+- Files: in `apps/web/src/lib/features/proposals/` `applying-in-editor.ts` and `apply-without-live-dialog.svelte` (new), `apply-proposal.ts`, `proposals-state.svelte.ts`, `proposal-head.svelte`; `change-review-state.svelte.ts`, `diagram-editor.svelte`, `proposal-messages.ts`, `performance-budgets.json`; the tests named above.
 - Decisions: D1 to D29, D24 to D29 new.
 - Open questions: none.
