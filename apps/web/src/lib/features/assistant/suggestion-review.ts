@@ -129,9 +129,9 @@ const kindOrder: readonly ChangedKind[] = [
 /** The changes by kind, each counted once as the review's bar and list count it. */
 export async function suggestionCounts(reviewed: ReviewedPatch): Promise<SuggestionCounts> {
   // Loaded with the first suggestion, since the review needs it too.
-  const { reviewedChanges } = await import("#lib/features/change-review/reviewed-changes.ts");
-  const { comparison, layoutChangeCount } = reviewedChanges(reviewed);
-  const { schemas } = reviewed.answer;
+  const { compareReviewedPatch } = await import("#lib/features/change-review/reviewed-changes.ts");
+  const comparison = await compareReviewedPatch(reviewed);
+  const { schemas, layout_changes: layoutChanges } = reviewed.answer;
   const marks = ["added", "changed", "removed"] as const;
   const changes = marks.flatMap((mark) =>
     kindOrder.map((kind) => ({
@@ -145,7 +145,10 @@ export async function suggestionCounts(reviewed: ReviewedPatch): Promise<Suggest
             ).length,
     })),
   );
-  return { changes: changes.filter(({ count }) => count > 0), layoutChangeCount };
+  return {
+    changes: changes.filter(({ count }) => count > 0),
+    layoutChangeCount: layoutChanges.length,
+  };
 }
 
 /** Every text in the operations, the ids of objects among them. */

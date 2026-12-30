@@ -201,6 +201,18 @@ test("AI-09.3 deleting a diagram deletes its chat", async ({ page, request }) =>
   await expectNothingStored(page);
 });
 
+test("AI-09.3 a diagram that somebody else deleted takes its chat with it when it is opened again", async ({
+  page,
+  request,
+}) => {
+  await chatAboutSecret(page);
+  await page.goto("/");
+  const deleted = await request.delete(`/api/diagrams/${onlineShopId}`);
+  expect(deleted.status()).toBe(204);
+  await page.goto(`/d/${onlineShopId}`);
+  await expectNothingStored(page);
+});
+
 for (const problem of ["not allowed", "full"] as const) {
   test(`AI-09.5 with storage that is ${problem} the chat works until the tab is closed, and says so`, async ({
     page,

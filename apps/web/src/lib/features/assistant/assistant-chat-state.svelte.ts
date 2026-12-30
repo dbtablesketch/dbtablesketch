@@ -13,6 +13,7 @@ import type {
   AssistantQuestion,
 } from "#lib/server-api/assistant-client.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
+import { nextTask } from "#lib/state/next-task.ts";
 
 import {
   AppliedSuggestions,
@@ -34,6 +35,8 @@ import { firstSentIndex, mostKeptMessages } from "./chat-window.ts";
 
 /** How long the server takes at most to notice that an answer was stopped (AI-07.5). */
 const stopNoticedMilliseconds = 1000;
+/** After so long the page gets its turn, also while more events of the answer are there already. */
+const readingMilliseconds = 10;
 const millisecondsOfADay = 86_400_000;
 
 /** The changes of an answer, which the panel only counts. */
@@ -315,7 +318,7 @@ export class AssistantChatState implements AssistantChat {
     clearTimeout(this.#limitTimer);
   }
 
-  viewChanges(answerId: string): void {
+  async viewChanges(answerId: string): Promise<void> {
     const suggestion = this.#answerWithId(answerId)?.suggestion;
     const changes = this.contentsOf(answerId)?.changes;
     if (
@@ -325,7 +328,7 @@ export class AssistantChatState implements AssistantChat {
       suggestion.state !== "applied" &&
       this.#viewProblemOf(answerId) === null
     ) {
-      void this.#view(answerId, changes);
+      await this.#view(answerId, changes);
     }
   }
 
@@ -444,11 +447,17 @@ export class AssistantChatState implements AssistantChat {
         selectedTableIds: this.#ports.selectedTableIds(),
         suggestedOperations: asking.continued?.changes?.operations ?? [],
       };
+      let readingSince = performance.now();
       for await (const event of this.#ports.ask(question, asking.controller.signal)) {
         if (!isCurrent()) {
           return;
         }
         this.#take(event, asking);
+        // What came while the page was busy is there at once, and would be read in one long task.
+        if (isPageShown() && performance.now() - readingSince > readingMilliseconds) {
+          await nextTask();
+          readingSince = performance.now();
+        }
       }
       if (!isCurrent()) {
         return;
@@ -918,6 +927,9 @@ function changesOfWholeParts({ partOperations, continued }: Asking): AnswerChang
   const operations = [...(continued?.changes?.operations ?? []), ...partOperations];
   return { operations, needsIds: true, names: {} };
 }
+
+/** A hidden page gets a task of its own only once a second, and has nobody who would wait. */
+const isPageShown = () => typeof document !== "undefined" && document.visibilityState === "visible";
 
 /** When a new day of messages begins (AI-11.6). */
 function nextMidnightUtc(): Date {

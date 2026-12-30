@@ -138,15 +138,19 @@
   // Only that an answer began and how it ended is read out, and nothing of a chat that was there.
   let announcement = $state("");
   let announcedAnswerId: string | null = null;
+  /** Whether the person ended the answer, which then can be gone: the one before Ask again is back. */
+  let isStopped = false;
   $effect(() => {
     const answerId = writtenAnswer(chat.messages)?.id ?? null;
     if (answerId !== announcedAnswerId) {
       const announcedId = answerId ?? announcedAnswerId;
       const answer = chat.messages.find((message) => message.id === announcedId);
-      // One that failed before anything of it came is not in the chat any more.
-      const status = answer?.author === "assistant" ? answer.status : "failed";
+      // One of which nothing came is not in the chat any more.
+      const goneStatus = isStopped ? "stopped" : "failed";
+      const status = answer?.author === "assistant" ? answer.status : goneStatus;
       announcement = assistantMessages.announcements[status];
       announcedAnswerId = answerId;
+      isStopped = false;
     }
   });
 
@@ -206,12 +210,17 @@
     chat.askAgain();
   }
 
+  function stop() {
+    isStopped = true;
+    chat.stop();
+  }
+
   function stopWithEscape(event: KeyboardEvent) {
     if (event.key === "Escape" && !event.isComposing && isAnswering) {
       event.preventDefault();
       event.stopPropagation();
       field?.focus();
-      chat.stop();
+      stop();
     }
   }
 </script>
@@ -272,9 +281,12 @@
   <!-- On the page from the start, since only a change of it is read out. -->
   <p class="sr-only" role="status" data-assistant-announcement>{announcement}</p>
   <div class="flex max-h-2/3 shrink-0 flex-col gap-2 overflow-y-auto border-t p-3">
-    {#if chat.isNotKept}
-      <p class="text-xs text-muted-foreground" data-chat-not-kept>{assistantMessages.notKept}</p>
-    {/if}
+    <!-- There from the start too, and out of the layout while it is empty. -->
+    <div role="status" class={chat.isNotKept ? "" : "sr-only"} data-chat-not-kept>
+      {#if chat.isNotKept}
+        <p class="text-xs text-muted-foreground">{assistantMessages.notKept}</p>
+      {/if}
+    </div>
     {#if chat.closedReason !== null}
       <p class="text-xs text-muted-foreground" data-assistant-closed>{chat.closedReason}</p>
     {:else if chat.consent !== "given"}
@@ -292,7 +304,7 @@
         {limitReason}
         problem={chat.problem}
         onSend={send}
-        onStop={() => chat.stop()}
+        onStop={stop}
       />
       <div class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <p class="min-w-0 wrap-anywhere" data-assistant-provider>

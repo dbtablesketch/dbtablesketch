@@ -7,6 +7,7 @@ import { ShownProviderClient } from "#lib/server-api/shown-provider-client.ts";
 
 import AssistantTab from "./assistant-tab.svelte";
 import { EditorAssistant, type EditorAssistantPorts } from "./editor-assistant.svelte.ts";
+import { forgetAssistantChats } from "./forget-chats.ts";
 
 export const assistantInEditor =
   __APP_MODE__ === "server"
@@ -16,12 +17,14 @@ export const assistantInEditor =
         tabWords: assistantCommandMessages,
         create: (
           diagramId: string,
-          ports: Omit<EditorAssistantPorts, "readShownProvider" | "open">,
+          ports: Omit<EditorAssistantPorts, "readShownProvider" | "open" | "forgetChat">,
         ) => {
           const providers = new ShownProviderClient(messages.accountPages);
           return new EditorAssistant({
             ...ports,
             readShownProvider: () => providers.readShownProvider(),
+            forgetChat: async (accountId) =>
+              forgetAssistantChats?.ofPersonAndDiagram(accountId, diagramId),
             open: async (shownProvider, surroundings) =>
               (await import("./open-assistant.ts")).openAssistant(
                 diagramId,

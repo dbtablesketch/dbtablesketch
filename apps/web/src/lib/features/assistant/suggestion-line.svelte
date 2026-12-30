@@ -6,6 +6,7 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
   import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
+  import { afterFrame } from "#lib/state/after-frame.ts";
 
   import type { AssistantSuggestion } from "./assistant-chat.ts";
 
@@ -13,32 +14,58 @@
     suggestion: AssistantSuggestion;
     /** The answer's id, for the ids on the page. */
     answerId: string;
-    onViewChanges: () => void;
+    onViewChanges: () => void | Promise<void>;
     onUndoAll: () => void | Promise<void>;
   };
 
   let { suggestion, answerId, onViewChanges, onUndoAll }: Props = $props();
 
   const reasonId = $derived(`assistant-suggestion-problem-${answerId}`);
+  const countsId = $derived(`assistant-suggestion-counts-${answerId}`);
   const undoProblem = $derived(suggestion.state === "applied" ? suggestion.undoProblem : null);
   let line = $state<HTMLElement | null>(null);
 
-  /** Undo all goes away once that is done, so the focus moves to what stands there then. */
+  /** How long the review can still cover the panel once it was closed. */
+  const framesUntilUncovered = 10;
+
+  /**
+   * View changes is gone once they are applied. The line takes the focus and not Undo all, so that a key
+   * that is still held down from Apply undoes nothing.
+   */
+  async function viewChanges() {
+    await onViewChanges();
+    for (let frame = 0; frame < framesUntilUncovered; frame += 1) {
+      await new Promise<void>((resolve) => afterFrame(() => resolve()));
+      if (suggestion.state !== "applied" || line === null) {
+        return;
+      }
+      line.focus();
+      if (document.activeElement === line) {
+        return;
+      }
+    }
+  }
+
+  /** Undo all goes away once that is done, or is off with a reason, and the focus stays in the line. */
   async function undoAll() {
     await onUndoAll();
     await tick();
-    if (document.activeElement === document.body) {
-      line?.querySelector("button")?.focus();
+    const focused = document.activeElement;
+    if (focused === document.body || (line?.contains(focused) && focused?.matches(":disabled"))) {
+      (line?.querySelector<HTMLElement>("button:enabled") ?? line)?.focus();
     }
   }
 </script>
 
 <div
   bind:this={line}
-  class="flex flex-col items-start gap-2 rounded-md border px-3 py-2 text-xs"
+  role="group"
+  aria-labelledby={countsId}
+  tabindex="-1"
+  class="flex flex-col items-start gap-2 rounded-md border px-3 py-2 text-xs outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
   data-suggestion={suggestion.state}
 >
-  <p class="wrap-anywhere">
+  <p id={countsId} class="wrap-anywhere">
     {#if suggestion.state !== "open"}
       <span class="font-medium">{assistantMessages[suggestion.state]}:</span>
     {/if}
@@ -68,7 +95,7 @@
       size="xs"
       disabled={suggestion.viewProblem !== null}
       aria-describedby={suggestion.viewProblem === null ? undefined : reasonId}
-      onclick={onViewChanges}
+      onclick={() => void viewChanges()}
     >
       {assistantMessages.viewChanges}
     </Button>

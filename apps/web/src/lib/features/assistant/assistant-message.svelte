@@ -25,7 +25,8 @@
     /** The diagram's tables, which an answer can name (AI-06.6). */
     tableNames: TableNames;
     onLocateTable: (tableId: string) => void;
-    onViewChanges: () => void;
+    /** Is done once the review of the changes is closed. */
+    onViewChanges: () => void | Promise<void>;
     onUndoAll: () => void | Promise<void>;
     /** Left out where the rest cannot be asked for. */
     onContinue?: () => void;

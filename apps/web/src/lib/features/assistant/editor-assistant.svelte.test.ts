@@ -49,6 +49,7 @@ function startEditor(changedPorts: Partial<EditorAssistantPorts> = {}) {
       undo: async () => {},
     },
     readShownProvider: async () => server.shownProvider,
+    forgetChat: async () => {},
     open,
     ...changedPorts,
   });
@@ -153,6 +154,16 @@ test("AI-01.6 a changed provider is read again for the same account only", async
   expect(await readProvider()).toBeNull();
   server.shownProvider = null;
   expect(await readProvider()).toBeNull();
+});
+
+test("AI-09.3 a diagram that is gone takes the chat of whoever is signed in with it", async () => {
+  const forgetChat = vi.fn<EditorAssistantPorts["forgetChat"]>(async () => {});
+  const { assistant, server } = startEditor({ forgetChat });
+  await assistant.forgetGoneDiagram();
+  expect(forgetChat.mock.calls).toEqual([["ada"]]);
+  server.shownProvider = null;
+  await assistant.forgetGoneDiagram();
+  expect(forgetChat).toHaveBeenCalledTimes(1);
 });
 
 test("a panel that comes after the editor was left is closed at once", async () => {

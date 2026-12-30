@@ -16,6 +16,9 @@ export const forgetAssistantChats =
     ? {
         /** To be called when the person signs out here, and not when a session only ended. */
         ofAccount: (accountId: string) => removeChats((chats) => chats.removeOfAccount(accountId)),
+        /** To be called when the diagram is gone for this person, who may be one of several here. */
+        ofPersonAndDiagram: (accountId: string, diagramId: string) =>
+          removeChats((chats) => chats.remove({ accountId, diagramId })),
         ofDiagram: (diagramId: string) => removeChats((chats) => chats.removeOfDiagram(diagramId)),
       }
     : undefined;

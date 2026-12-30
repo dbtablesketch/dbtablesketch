@@ -73,9 +73,12 @@ export async function askAssistant(page: Page, message: string): Promise<void> {
   await assistantField(page).press("Enter");
 }
 
-/** The chat's messages, which scroll. It is busy while a kept chat is still being drawn. */
+/**
+ * The chat's messages, which scroll. It is busy while a kept chat is still being drawn. Not by its role:
+ * that looks at every element of the panel each time, and with a long chat the page waits for seconds.
+ */
 export const messageArea = (page: Page): Locator =>
-  assistantPanel(page).getByRole("group", { name: "Chat with the assistant" });
+  page.locator('[data-assistant-panel] > [role="group"]');
 
 /**
  * Puts these messages in the place of the chat that this browser keeps, which there has to be. The page

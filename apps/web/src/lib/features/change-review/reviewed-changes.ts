@@ -20,6 +20,7 @@ import {
 import { changeReviewMessages as labels } from "#lib/i18n/change-review-messages.ts";
 import { compareListMessages as listLabels } from "#lib/i18n/compare-list-messages.ts";
 import { editorMessages } from "#lib/i18n/editor-messages.ts";
+import { nextTask } from "#lib/state/next-task.ts";
 
 export type PatchReview = RequestResult<"patch.review">;
 
@@ -92,6 +93,18 @@ const nowhere: CanvasPlace = { objectIds: [] };
  */
 function readOwnDocument(bytes: ArrayBuffer): Diagram {
   return JSON.parse(new TextDecoder().decode(bytes)) as Diagram;
+}
+
+/**
+ * The comparison alone, for who only counts: the review's rows are not made. In several tasks, so that
+ * hundreds of tables never make the page wait.
+ */
+export async function compareReviewedPatch({ base, answer }: ReviewedPatch): Promise<Comparison> {
+  const baseDocument = readOwnDocument(base);
+  await nextTask();
+  const otherDocument = readOwnDocument(answer.bytes);
+  await nextTask();
+  return compareDocuments(baseDocument, otherDocument, answer);
 }
 
 export function reviewedChanges({ base, answer }: ReviewedPatch): ReviewedChanges {

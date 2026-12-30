@@ -17,6 +17,8 @@ export type EditorAssistantPorts = Omit<AssistantChatSurroundings, "readProvider
   mayEdit: () => boolean;
   /** Null while the assistant is off (AI-01.4). */
   readShownProvider: () => Promise<ShownProvider | null>;
+  /** Deletes what this browser keeps of the account's chat about the diagram. */
+  forgetChat: (accountId: string) => Promise<void>;
   /** Loads the panel. */
   open: (
     shownProvider: ShownProvider,
@@ -117,6 +119,17 @@ export class EditorAssistant {
       this.hasFailed = true;
     } finally {
       this.isLoading = false;
+    }
+  }
+
+  /**
+   * The diagram is deleted, or the person may not open it any more: their chat about it goes too
+   * (AI-09.3). While the assistant is off it stays until they sign out here.
+   */
+  async forgetGoneDiagram(): Promise<void> {
+    const shownProvider = await this.#ports.readShownProvider().catch(() => null);
+    if (shownProvider !== null) {
+      await this.#ports.forgetChat(shownProvider.accountId);
     }
   }
 

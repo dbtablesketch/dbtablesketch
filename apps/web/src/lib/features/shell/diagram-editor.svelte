@@ -635,6 +635,11 @@
       untrack(() => assistant?.followAccount(isOtherAccount));
     });
     assistant?.followDiagram();
+    $effect(() => {
+      if (controller.status === "not_found") {
+        untrack(() => void assistant?.forgetGoneDiagram());
+      }
+    });
     onDestroy(() => assistant?.close());
   }
   const canvas = provideCanvasState(

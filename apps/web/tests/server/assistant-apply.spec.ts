@@ -171,6 +171,8 @@ test("AI-07.4 once somebody else changed part of it nothing is taken back, and i
   await expect(lastAnswer(page)).toContainText("Applied:");
   await expect(undoAll(page)).toBeDisabled();
   await expect(lastAnswer(page)).toContainText("Somebody else has changed some of this since");
+  // The button is off, so the line with the reason has the focus in its place.
+  await expect(lastAnswer(page).locator("[data-suggestion]")).toBeFocused();
   const tableNames = await storedTableNames(page);
   expect(tableNames).toContain("wishlists");
   expect(tableNames).not.toContain("coupons");

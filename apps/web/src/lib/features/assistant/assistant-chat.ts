@@ -75,7 +75,8 @@ export interface AssistantChat {
    * its changes are applied (AI-07.6).
    */
   askAgain(): void;
-  viewChanges(answerId: string): void;
+  /** Opens the review of the changes, and is done once that is closed. */
+  viewChanges(answerId: string): void | Promise<void>;
   /** Takes the applied changes back, all of them or none, and is done once that is known (AI-07.4). */
   undoChanges(answerId: string): void | Promise<void>;
 }

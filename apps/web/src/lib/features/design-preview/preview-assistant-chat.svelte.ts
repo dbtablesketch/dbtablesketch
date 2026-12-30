@@ -107,13 +107,16 @@ export class PreviewAssistantChat implements AssistantChat {
     this.#endAnswer("stopped");
   }
 
-  viewChanges(answerId: string): void {
-    this.#ports.reviewChanges((outcome) => {
-      const step = this.#ports.diagram.undoSteps.at(-1);
-      if (outcome === "applied" && step !== undefined) {
-        this.#applied = { answerId, step };
-      }
-    });
+  viewChanges(answerId: string): Promise<void> {
+    return new Promise((resolve) =>
+      this.#ports.reviewChanges((outcome) => {
+        const step = this.#ports.diagram.undoSteps.at(-1);
+        if (outcome === "applied" && step !== undefined) {
+          this.#applied = { answerId, step };
+        }
+        resolve();
+      }),
+    );
   }
 
   undoChanges(answerId: string): void {

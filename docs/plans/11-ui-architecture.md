@@ -767,6 +767,9 @@ AI-01, AI-11), and the panel is in the editor (task `assistant-panel`):
   of the history with its cause. Undo all on the message, Undo and Redo go the
   same way, so the message is right after each. Undo all runs the editor's own
   Undo, with its message or refusal, and only while the step is the next one
+- The focus is never lost: after Apply it is on the message's line of counts, and
+  not on Undo all, so a key that is still held down undoes nothing; after a
+  refused Undo all it is there too. `viewChanges` is done when the review closes
 - Ask again takes the last answer out while the new one is written and puts it
   back when nothing of the new one comes
 - The browser is the only place of a chat (`storage/assistant-chats.ts`, AI-09):
@@ -779,7 +782,9 @@ AI-01, AI-11), and the panel is in the editor (task `assistant-panel`):
 - Two tabs with one chat tell each other over a `BroadcastChannel`, ids only.
   The newest whole chat wins, an idle tab shows it, and a busy one still takes
   over what was applied. A new chat, signing out here (`forget-chats.ts`) and a
-  deleted diagram empty it in every tab; a session that only ended does not
+  deleted diagram empty it in every tab; a session that only ended does not. A
+  diagram that answers 404 when it is opened takes the chat of who is signed in
+  with it, while there is an assistant (`forgetGoneDiagram`)
 - A question takes the newest whole messages up to 60,000 characters
   (`chat-window.ts`), counted as the server counts them
 - A table's name in backticks in an answer, and a table that the core names in
