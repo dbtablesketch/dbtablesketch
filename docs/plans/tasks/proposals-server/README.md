@@ -119,6 +119,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Numbers: how long sending and applying take on 2,000 tables, on SQLite and PostgreSQL, and the size of the image are in the description of #1381, read from CI's run on its head commit (`tests/proposal_speed.rs`, D27; the check of the image's budget in `docker.yml`).
 - Ran: `cargo check` with the four test files that are new or changed most, `cargo clippy`, `cargo fmt --check`, and `bun run check`, which has only the five known errors about WASM modules that are not built here.
 - Fixed first: on `293b3403`, which the part began with, two tests failed on both databases and every other check that had ended was green. Neither was a fault of the server. `pr_04_1_a_failure_at_any_of_the_three_...` took part 7's `proposal` message for a mistake, and now checks that it comes once and after the batches; `pr_01_5_proposals_are_in_no_document_...` read Markdown with a step that expects JSON.
+- A test in a file of `databaseTestFiles` that opens no database stands in `TESTS_WITHOUT_A_DATABASE` (`tests/common/test_database.rs`), else the `acceptance` job fails: two that only read the tables of routes were missing there.
 - Merged: develop at `aca7f090` (the landing page and the fold of `assistant-server`), without a conflict. The migration is `0027_proposals.sql` in both folders and still the next free number.
 
 For the fold, criterion by criterion (each has a test that names it):
