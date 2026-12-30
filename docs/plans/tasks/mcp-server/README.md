@@ -118,6 +118,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D29 (2026-12-30, part 8): when a patch does not run, the server says so in a sentence of its own, and the core's words stand between marks after it. Reason: they can quote names of the diagram (MC-07.5), and an agent needs them to correct the patch.
 - D30 (2026-12-30, part 8): `get_proposal_status` and an equal call of `propose_diagram_changes` say the same of a proposal, from one function (`proposal_text.rs`). Its title is shown and its message is not. Reason: MC-04.5 for a proposal that was decided meanwhile; the message is for the person.
 - D31 (2026-12-30, part 8): a proposal of a diagram whose id has more than 200 characters, which only `/v1` can make, is `not_found` for `get_proposal_status`. Reason: D18, its address would have no longest length.
+- D32 (2026-12-30, part 9): when the first proposal of an equal call is deleted while the call looks for it, `propose_diagram_changes` answers `not_found`, says that the same call made a proposal that is not there any more, and names another title. Reason: `list_diagrams` does not help there, and `create_diagram` says the same of its first diagram.
 
 
 ## Handoff

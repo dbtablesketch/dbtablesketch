@@ -8,12 +8,18 @@ mod common;
 use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use axum::http::StatusCode;
 use dbtablesketch_core::import::LARGEST_IMPORT_BYTES;
+use dbtablesketch_server::error::AppError;
+use dbtablesketch_server::features::api::idempotency::{
+    IdempotencyKeyRepository, KeyState, KeyedRequest, MadeByKey,
+};
 use dbtablesketch_server::features::diagram_making::import_places::ImportPlaces;
 use dbtablesketch_server::features::proposals::proposal::MOST_OPEN_PROPOSALS;
 use dbtablesketch_server::state::AppState;
 use serde_json::{Value, json};
+use time::OffsetDateTime;
 use tokio::task::JoinSet;
 
 use common::discussion_steps::numbered_id;
@@ -554,6 +560,53 @@ async fn mc_04_5_another_title_diagram_token_or_day_makes_another_proposal() {
     server.clock.set(fixed_now() + time::Duration::hours(25));
     let third = proposed(&server, &token, library_call(), true, "after 25 hours").await;
     assert_ne!(quoted_line(&third, "id"), second_id);
+}
+
+/// Every key made a proposal that somebody has deleted since it was looked up.
+struct KeysOfADeletedProposal;
+
+#[async_trait]
+impl IdempotencyKeyRepository for KeysOfADeletedProposal {
+    async fn take_idempotency_key(
+        &self,
+        _request: &KeyedRequest,
+        _now: OffsetDateTime,
+    ) -> Result<KeyState, AppError> {
+        Ok(KeyState::Made(MadeByKey::Proposal(numbered_id(7))))
+    }
+
+    async fn free_idempotency_key(&self, _request: &KeyedRequest) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn free_running_idempotency_keys(&self) -> Result<u64, AppError> {
+        Ok(0)
+    }
+
+    async fn delete_idempotency_keys_made_by(
+        &self,
+        _made_by: OffsetDateTime,
+    ) -> Result<u64, AppError> {
+        Ok(0)
+    }
+}
+
+// AC: MC-04.5
+#[tokio::test]
+async fn mc_04_5_a_first_proposal_deleted_at_that_moment_is_told_with_what_helps() {
+    let server = SharingServer::start("mcp-proposal-gone").await;
+    let token = read_write_token(&server).await;
+    let state = AppState {
+        idempotency_keys: Arc::new(KeysOfADeletedProposal),
+        ..server.state()
+    };
+    let answer = call_tool_in_state(state, PROPOSE, library_call(), Some(&token)).await;
+    let text = answer.refusal("not_found", "the first is gone");
+    assert!(text.contains(SENT_BEFORE), "{text}");
+    assert!(text.ends_with("again with another title."), "{text}");
+    assert!(!text.contains("list_diagrams"), "{text}");
+    assert_eq!(proposal_count(&server).await, 0);
+    server.settle_api_token_uses().await;
 }
 
 // AC: MC-04.5

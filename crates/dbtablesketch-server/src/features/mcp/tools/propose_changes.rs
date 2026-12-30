@@ -20,6 +20,7 @@ use crate::features::mcp::marked_text::AnswerMark;
 use crate::features::mcp::tool_answer::ToolFailure;
 use crate::features::mcp::tool_list::McpTool;
 use crate::features::proposals::proposal::SentThrough;
+use crate::features::proposals::repository::PROPOSAL_NOT_FOUND_MESSAGE;
 use crate::features::proposals::service::{ProposalOrder, ProposalService, SentProposal};
 use crate::state::AppState;
 
@@ -30,6 +31,10 @@ const NEW_SENTENCE: &str = "The proposal is stored.";
 const THERE_ALREADY_SENTENCE: &str = "The same call was sent before, within the last 24 hours, and made \
     this proposal, so there is no second one. To propose the same again, call propose_diagram_changes \
     again with another title. This is the proposal as it is now.";
+
+/// When the first proposal was deleted while this call looked for it: `list_diagrams` cannot help then.
+const FIRST_PROPOSAL_GONE_MESSAGE: &str = "The same call was sent before, within the last 24 hours, and \
+    the proposal it made is not there any more.";
 
 /// In place of the core's words, which can quote names of the diagram and stand between marks.
 const PATCH_DOES_NOT_RUN: &str =
@@ -139,6 +144,15 @@ fn sending_failure(error: AppError) -> Result<ToolFailure, AppError> {
             next_step: Some(
                 "Read the diagram again with get_schema and with_ids, correct the patch and call \
                  propose_diagram_changes again.",
+            ),
+        },
+        AppError::NotFound { message } if message == PROPOSAL_NOT_FOUND_MESSAGE => ToolFailure {
+            error: AppError::NotFound {
+                message: FIRST_PROPOSAL_GONE_MESSAGE.to_owned(),
+            },
+            explanation: None,
+            next_step: Some(
+                "To make a new one, call propose_diagram_changes again with another title.",
             ),
         },
         // The level or the diagram, for somebody who lost it while the patch waited.
