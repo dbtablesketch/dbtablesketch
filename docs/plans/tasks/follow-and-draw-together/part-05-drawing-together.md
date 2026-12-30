@@ -20,6 +20,12 @@ People who present the same diagram see each other's drawings as they are made.
 - The laser's trail is made here from the places that arrive, ten a second: `moveLaser` keeps points for 600 ms.
 - A text is drawn by Svelte as text (RT-09.6). Never build markup from it.
 - D8: a laser and the end of a stroke of somebody else glide between the places that arrive, with no more messages. `other-pointers.svelte` has the way pointers do it. Look at `~/prefetch/dbtablesketch/drawing-speed/measure.mjs`, which compares how busy the page is with and without others.
+- The Handoff's "For part 5, the messages" is the contract with the server, and `docs/plans/09-core-interface.md`, Drawing together, says the rest. Two things that are easy to miss: a stroke put again with `before` null goes to the top, so name the one above it unless it is the newest; and the server passes over `sharing` without an answer until a `presence` has said that the person presents.
+- `too_many_messages` can come several times while somebody is refused, up to 20 a second: say "There are too many drawings to share." once and not for each.
+- Try `drawingSteps` against the server's rules in a test of the browser: a small copy that takes steps as `EditorCopy` in `shared_drawings.rs` does.
+- The other session works on the assistant's panel, the discussion badges and `ai-menu.svelte`. Leave those alone; both change `diagram-editor.svelte`, so keep what you add there small and in one place.
+- Work locally: nothing is pushed (README, Local only for now). This part should need no Rust.
+- No test of parts 1 to 4 has run.
 
 ## Code
 
