@@ -160,8 +160,7 @@ async fn mc_07_2_the_list_depends_on_the_scope_alone() {
     }
 
     let server = SharingServer::start("mcp-tool-scopes").await;
-    let member_token = server.add_signed_in_member().await;
-    for session_token in [&server.owner_token, &member_token] {
+    for session_token in [&server.owner_token, &server.member_token] {
         for scope in ["read", "read_write"] {
             let made = make_api_token(&server, session_token, None, scope).await;
             let listed = listed_tools(&server, NEWEST_REVISION, &made.token).await;
@@ -180,6 +179,8 @@ async fn mc_07_2_the_list_depends_on_the_scope_alone() {
 async fn mc_07_2_a_tool_outside_the_list_needs_another_scope_and_an_unknown_one_is_told_so() {
     let server = SharingServer::start("mcp-tool-outside").await;
     let made = make_api_token(&server, &server.owner_token, None, "read").await;
+    // The first use of a token is stored, and the clock stands still after it.
+    listed_tools(&server, NEWEST_REVISION, &made.token).await;
     let contents_before = server.database.contents().await;
     let offered_writing = WRITING_TOOL_NAMES
         .into_iter()
