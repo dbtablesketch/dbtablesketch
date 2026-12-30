@@ -1,8 +1,10 @@
 <!--
-  The discussion badges on the editor's canvas (DS-03): says where its objects are, finds their focus
-  stops and opens the panel. Loaded once something has a badge (load-discussions-panel.ts).
+  The badges on the editor's canvas for discussions (DS-03) and the assistant's findings (AI-04.2): says where
+  its objects are, finds their focus stops and opens the panel. Loaded once something has a badge (load-discussions-panel.ts).
 -->
 <script lang="ts">
+  import type { Id } from "@dbtablesketch/core-protocol";
+
   import { peopleNamesBox } from "#lib/features/discussions/badge-places.ts";
   import DiscussionBadgesLayer from "#lib/features/discussions/discussion-badges-layer.svelte";
   import type { EditorDiscussions } from "#lib/features/discussions/editor-discussions.svelte.ts";
@@ -21,8 +23,15 @@
     objectObstacles,
   } from "./discussed-boxes.ts";
 
-  let { discussions, canvasView }: { discussions: EditorDiscussions; canvasView: CanvasLayerView } =
-    $props();
+  type Props = {
+    discussions: EditorDiscussions;
+    /** The tables the assistant found something about, with how many findings each has. */
+    findingCounts?: ReadonlyMap<Id, number> | undefined;
+    onOpenFindings: (tableId: Id) => void;
+    canvasView: CanvasLayerView;
+  };
+
+  let { discussions, findingCounts = new Map(), onOpenFindings, canvasView }: Props = $props();
 
   const canvas = useCanvasState();
   const index = useDiagramIndex();
@@ -37,7 +46,7 @@
       : new Map(),
   );
   const discussedBoxes = $derived(
-    discussedBoxesOf(discussions.discussedObjects, index, boxes, {
+    discussedBoxesOf(discussions.discussedObjects, findingCounts, index, boxes, {
       // A selected group or note has its tools there.
       hasToolsAbove: (kind, objectId) =>
         kind !== "table" && canvas.isSchemaEditable && selection.isSelected(objectId),
@@ -87,6 +96,7 @@
   zoom={canvasView.zoom}
   tabStops={{ tables: canvasTableStops(() => index.tables), objectIdAt, stopOf }}
   onOpen={({ kind, objectId }) => discussions.showThreadsOf({ kind, id: objectId })}
+  {onOpenFindings}
   onFocusTable={goToTable}
   onShowCorner={({ x, y, width }) => viewport.centerOn({ x: x + width, y, w: 0, h: 0 })}
 />

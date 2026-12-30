@@ -2417,7 +2417,7 @@
   /** Whether something on this canvas has a badge now (DS-03.1); never while presenting (DS-08.3). */
   const hasDiscussionBadges = $derived(
     discussions !== null &&
-      discussions.discussedObjects.length > 0 &&
+      (discussions.discussedObjects.length > 0 || (assistant?.findingCounts.size ?? 0) > 0) &&
       !layout.isPresenting &&
       !isEditorCovered &&
       !host.isBehindDocs,
@@ -2776,7 +2776,12 @@
             {#snippet discussionBadges(canvasView: CanvasLayerView)}
               {#await discussionsInEditor?.loadBadges() then DiscussionBadges}
                 {#if DiscussionBadges && discussions}
-                  <DiscussionBadges {discussions} {canvasView} />
+                  <DiscussionBadges
+                    {discussions}
+                    findingCounts={assistant?.findingCounts}
+                    onOpenFindings={(tableId) => assistant?.showFindingOf(tableId)}
+                    {canvasView}
+                  />
                 {/if}
               {/await}
             {/snippet}

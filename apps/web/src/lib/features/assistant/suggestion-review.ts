@@ -22,7 +22,10 @@ export type SuggestionReviewPorts = {
   readDiagram: () => Promise<ArrayBuffer>;
 };
 
-type SuggestionPorts = Pick<AssistantChatPorts, "readNames" | "reviewChanges" | "showChanges">;
+type SuggestionPorts = Pick<
+  AssistantChatPorts,
+  "readNames" | "reviewChanges" | "listChanges" | "showChanges"
+>;
 
 export function createSuggestionReview({
   changeReview,
@@ -52,6 +55,14 @@ export function createSuggestionReview({
         last?.answerKey === answerKey ? last.counts : await suggestionCounts(tried.reviewed);
       lastCounts.set(operations, { answerKey, counts });
       return { operations, counts };
+    },
+    listChanges: async (changes) => {
+      const tried = await changeReview().tryChanges(changesToReview(changes));
+      if ("problem" in tried) {
+        return tried;
+      }
+      const { reviewedChanges } = await import("#lib/features/change-review/reviewed-changes.ts");
+      return { changes: await reviewedChanges(tried.reviewed) };
     },
     showChanges: async (changes, signal) => {
       let applied: { reviewed: ReviewedPatch; undoStep: number | null } | null = null;

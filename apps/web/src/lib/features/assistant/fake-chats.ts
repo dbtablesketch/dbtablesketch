@@ -2,6 +2,7 @@
 // host, model and answers are invented.
 import { attackTexts } from "#lib/features/discussions/message-text/attack-texts.ts";
 import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
+import type { AnswerFinding } from "#lib/server-api/assistant-client.ts";
 
 import type {
   AssistantAnswer,
@@ -10,6 +11,7 @@ import type {
   ChatMessage,
   SuggestionCounts,
 } from "./assistant-chat.ts";
+import { findingCards } from "./finding-badges.ts";
 
 export const fakeProvider: AssistantProvider = {
   host: "api.example.com",
@@ -68,6 +70,82 @@ SELECT orders.id, orders.status, orders.placed_at FROM orders WHERE orders.user_
 
 1. \`users\` has the person
 2. \`shipments\` has where the order is now`;
+
+/** What a made-up review of the online shop found, as the server sends it. */
+export const fakeFindings: readonly AnswerFinding[] = [
+  {
+    title: "Orders are searched by date without an index",
+    reason:
+      "A list of the newest orders reads the whole table. It gets slower with every order, and a shop only gets more of them.",
+    tableIds: ["orders"],
+    unknownTables: [],
+    operations: [
+      {
+        op: "index.add",
+        table_id: "orders",
+        index: {
+          id: "orders_placed_at",
+          name: "orders_placed_at",
+          kind: "index",
+          method: null,
+          comment: "",
+          parts: [{ column_id: "orders.placed_at", order: "asc" }],
+        },
+      },
+    ],
+  },
+  {
+    title: "Prices can become too large for their column",
+    reason:
+      "The prices are whole numbers in cents that end at about 21 million. In some currencies a sofa costs more.",
+    tableIds: ["products", "orders"],
+    unknownTables: [],
+    operations: [
+      {
+        op: "column.update",
+        id: "products.price_cents",
+        set: { type: { name: "bigint", params: [], array_dims: 0 } },
+      },
+    ],
+  },
+  {
+    title: "Nothing says who changed a price",
+    reason: "Somebody has to decide whether the shop needs a history of its prices.",
+    tableIds: ["products"],
+    unknownTables: [],
+  },
+  {
+    title: "Invoices refer to a table that is not there",
+    reason: "The totals of a month cannot be compared with what was paid.",
+    tableIds: [],
+    unknownTables: ["invoices"],
+  },
+  {
+    title: "Coupons are never used",
+    reason: "No order refers to a coupon, so nobody can tell which one was used.",
+    tableIds: ["coupons"],
+    unknownTables: [],
+    changeProblem: "Table coupons already has a column named order_id",
+  },
+];
+
+/** What puts each of them right, by its place. */
+export const fakeFindingOperations = fakeFindings.map(({ operations }) => operations ?? []);
+
+export const reviewText =
+  "I looked at the whole schema and found five things, the most important first.";
+
+const reviewQuestion: ChatMessage = {
+  id: "question",
+  author: "person",
+  text: assistantMessages.quickActions.wholeMessages.review(0),
+};
+
+/** So many findings that the list has to stay readable. */
+const manyFindings: readonly AnswerFinding[] = Array.from({ length: 30 }, (_, position) => {
+  const finding = fakeFindings[position % fakeFindings.length]!;
+  return { ...finding, title: `${position + 1}. ${finding.title}` };
+});
 
 function openSuggestion(changes: Partial<AssistantSuggestion> = {}): AssistantSuggestion {
   return {
@@ -136,6 +214,12 @@ const chats: Record<string, () => FakeChat> = {
       question,
       answer({ text: beginning, status: "cut_off", suggestion: openSuggestion() }),
     ],
+  }),
+  "assistant-findings": () => ({
+    messages: [reviewQuestion, answer({ text: reviewText, findings: findingCards(fakeFindings) })],
+  }),
+  "assistant-many-findings": () => ({
+    messages: [reviewQuestion, answer({ text: reviewText, findings: findingCards(manyFindings) })],
   }),
   // What the answer goes on from cannot be applied meanwhile, since the new one has it too.
   "assistant-continued": () => ({

@@ -120,6 +120,22 @@ test("the changes of the oldest answers go first when a chat gets too large, and
   expect(smallest?.contents.get("b")?.contents.changes).toBeNull();
 });
 
+test("a finding whose change is too large to keep stays, and says that its change is gone", async () => {
+  const finding = { title: "No index", reason: "Slow.", tableIds: [], unknownTables: [] };
+  const operations = [{ op: "table.delete" as const, id: "a" }];
+  const chat = chatWith("a", "b");
+  const contents = new Map(chat.contents).set("a", {
+    contents: { ...contentsWith("a"), findings: [{ ...finding, operations }, finding] },
+    continued: null,
+  });
+  await new AssistantChats(database, 1).write(adasShop, { ...chat, contents });
+  const kept = await read(adasShop);
+  expect(kept?.contents.get("a")?.contents.findings).toEqual([
+    { ...finding, isChangeLost: true },
+    finding,
+  ]);
+});
+
 test("AI-09.3 a new chat, signing out and a deleted diagram each leave nothing of theirs", async () => {
   const chats = new AssistantChats(database);
   const writeAll = async () => {

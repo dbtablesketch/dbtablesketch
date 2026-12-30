@@ -162,6 +162,7 @@
   import { previewJumpCanvas } from "./preview-jump-canvas.ts";
   import { createPreviewExportSource } from "./preview-export-source.ts";
   import { createPreviewImportSource } from "./preview-import-source.ts";
+  import type { PreviewAssistantChat } from "./preview-assistant-chat.svelte.ts";
   import type { PreviewReview } from "./preview-changes.ts";
   import {
     createPreviewAnswerPorts,
@@ -419,15 +420,21 @@
     shownOnOpen !== null && /^assistant(-|$)/.test(shownOnOpen)
       ? createPreviewAssistantAccess?.(shownOnOpen, editor, {
           diagram,
+          startSession: startShortSession,
+          gridStep: () => editor.gridStep,
           reviewChanges: (onEnd) => {
             onAssistantReviewEnd = onEnd;
             isReviewOpen = true;
           },
         })
       : undefined;
+  /** The chat of the AI tab, whose findings have badges on the canvas (AI-04.2). */
+  let assistantChat = $state.raw<PreviewAssistantChat | null>(null);
   if (assistant) {
     editor.showRightPanelTab("assistant");
+    void assistant.loadTab().then(({ chat }) => (assistantChat = chat));
   }
+  const tablesWithFindings = $derived(assistantChat?.tablesWithFindings ?? []);
   /** The Proposals tab, only where it is asked for, in a build that has it. */
   const proposals =
     shownOnOpen !== null && /^proposals(-|$)/.test(shownOnOpen)
@@ -1706,7 +1713,20 @@
           {#snippet discussionBadges(canvasView: PreviewCanvasView)}
             {#await discussions?.loadBadges() then PreviewDiscussionBadges}
               {#if PreviewDiscussionBadges}
-                <PreviewDiscussionBadges.default canvas={canvasView} level={shownLevel} />
+                <PreviewDiscussionBadges.default
+                  canvas={canvasView}
+                  level={shownLevel}
+                  hasDiscussions={areBadgesShown}
+                  findingCounts={new Map(
+                    tablesWithFindings.map(({ tableId, findingCount }) => [tableId, findingCount]),
+                  )}
+                  onOpenFindings={(tableId) => {
+                    const found = tablesWithFindings.find((table) => table.tableId === tableId);
+                    if (found) {
+                      assistant?.opening.showFinding(found.first);
+                    }
+                  }}
+                />
               {/if}
             {/await}
           {/snippet}
@@ -1723,7 +1743,9 @@
             findDiscussMenuItem={discussions?.findMenuItem}
             otherPointers={editor.areOtherCursorsShown ? otherPointers : []}
             {otherSelections}
-            layerOverObjects={areBadgesShown ? discussionBadges : undefined}
+            layerOverObjects={areBadgesShown || tablesWithFindings.length > 0
+              ? discussionBadges
+              : undefined}
             lineOverCanvas={attachMode?.thread && !editor.isPresenting && !comparedVersion
               ? choosingLine
               : undefined}

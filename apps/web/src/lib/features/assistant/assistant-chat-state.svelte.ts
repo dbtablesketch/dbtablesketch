@@ -25,15 +25,19 @@ import {
   writtenAnswer,
   type AssistantAnswer,
   type AssistantChat,
+  type AssistantFinding,
   type AssistantProvider,
   type AssistantSuggestion,
   type ChatMessage,
+  type FindingChanges,
+  type FindingPlace,
   type PersonMessage,
   type QuickMessage,
   type SuggestionCounts,
 } from "./assistant-chat.ts";
 import { ChatKeeper, type ChatPlace } from "./chat-keeper.svelte.ts";
 import { firstSentIndex, mostKeptMessages } from "./chat-window.ts";
+import { findingCards, tablesWithFindings } from "./finding-badges.ts";
 
 /** How long the server takes at most to notice that an answer was stopped (AI-07.5). */
 const stopNoticedMilliseconds = 1000;
@@ -66,9 +70,14 @@ export type NamesInChanges = (operations: readonly Operation[]) => Record<string
 /** What an answer has beside its text, kept out of what the page draws: it can have megabytes. */
 export type AnswerContents = {
   changes: AnswerChanges | null;
-  findings: readonly AnswerFinding[];
+  findings: readonly StoredFinding[];
+  /** The names of the objects in the findings' changes, as `AnswerChanges` has them. */
+  findingNames?: AnswerChanges["names"];
   layout: AnswerLayout | null;
 };
+
+/** `isChangeLost`: its change was too large for the browser's storage. */
+export type StoredFinding = AnswerFinding & { isChangeLost?: boolean };
 
 export type AssistantChatPorts = {
   /** The provider as the editor knows it. */
@@ -93,6 +102,8 @@ export type AssistantChatPorts = {
   readNames: () => Promise<NamesInChanges>;
   /** Tries the changes on the open diagram, which stays as it is (AI-07.1). */
   reviewChanges: (changes: AnswerChanges) => Promise<ReviewedChanges>;
+  /** The same for one finding, with each change in it as the review lists it (AI-04.2). */
+  listChanges: (changes: AnswerChanges) => Promise<FindingChanges>;
   /**
    * Shows the changes on the diagram as it is now, where the person applies them or not (AI-07.2). Gives
    * what was applied, null when nothing was. The review closes when the signal ends.
@@ -145,6 +156,8 @@ export class AssistantChatState implements AssistantChat {
     const isWriting = writtenAnswer(this.#messages) !== null;
     return firstSentIndex(isWriting ? this.#messages.slice(0, -1) : this.#messages);
   });
+  /** What has a badge on the canvas (AI-04.2). */
+  readonly tablesWithFindings = $derived.by(() => tablesWithFindings(this.#messages));
 
   /** By the answer's id; only answers that have any of it. */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing on the page is drawn from it
@@ -362,6 +375,33 @@ export class AssistantChatState implements AssistantChat {
     return this.#applied.undo(answerId);
   }
 
+  async readFindingChanges({ answerId, position }: FindingPlace): Promise<FindingChanges> {
+    const contents = this.contentsOf(answerId);
+    const operations = contents?.findings[position]?.operations;
+    if (!operations) {
+      return { problem: assistantMessages.findings.notRead };
+    }
+    const names = contents?.findingNames ?? {};
+    return this.#ports
+      .listChanges({ operations, needsIds: false, names })
+      .catch(() => ({ problem: assistantMessages.findings.notRead }));
+  }
+
+  dismissFinding({ answerId, position }: FindingPlace): void {
+    const finding = this.#answerWithId(answerId)?.findings?.[position];
+    if (finding) {
+      finding.isDismissed = true;
+      this.#keeper.noteChange();
+    }
+  }
+
+  showDismissedFindings(answerId: string): void {
+    for (const finding of this.#answerWithId(answerId)?.findings ?? []) {
+      finding.isDismissed = false;
+    }
+    this.#keeper.noteChange();
+  }
+
   /** Counts what is offered again, since the diagram may be another one by now. */
   async countAgain(): Promise<void> {
     if (this.#isCountingAgain) {
@@ -526,6 +566,7 @@ export class AssistantChatState implements AssistantChat {
       case "findings": {
         const earlierFindings = this.contentsOf(answerId)?.findings ?? [];
         this.#keep(answerId, { findings: [...earlierFindings, ...event.findings] });
+        answer.findings = [...(answer.findings ?? []), ...findingCards(event.findings)];
         break;
       }
       case "layout":
@@ -625,8 +666,10 @@ export class AssistantChatState implements AssistantChat {
         return message;
       }
       const { suggestion } = message;
+      const findings = findingsAfterReload(message, contents.get(message.id));
       return {
         ...message,
+        ...(findings === undefined ? {} : { findings }),
         status: message.status === "writing" ? "stopped" : message.status,
         suggestion:
           ownSuggestions.get(message.id) ??
@@ -711,6 +754,21 @@ export class AssistantChatState implements AssistantChat {
         this.#forgetAnswer(asking.replaced.id);
       }
       void this.#offerChanges(asking);
+      void this.#nameFindings(asking);
+    }
+  }
+
+  /** Keeps the names of what the findings' changes are about, for when it is deleted. */
+  async #nameFindings({ answerId, readingNames }: Asking): Promise<void> {
+    const findings = this.contentsOf(answerId)?.findings ?? [];
+    const operations = findings.flatMap((finding) => finding.operations ?? []);
+    if (operations.length === 0) {
+      return;
+    }
+    const namesIn = await readingNames;
+    if (namesIn !== null && this.contentsOf(answerId)?.findings === findings) {
+      this.#keep(answerId, { findingNames: namesIn(operations) });
+      this.#keeper.noteChange();
     }
   }
 
@@ -960,6 +1018,23 @@ export class AssistantChatState implements AssistantChat {
 function changesOfWholeParts({ partOperations, continued }: Asking): AnswerChanges {
   const operations = [...(continued?.changes?.operations ?? []), ...partOperations];
   return { operations, needsIds: true, names: {} };
+}
+
+/**
+ * The cards of an answer from the storage. They are made of what is stored of its findings, since a chat
+ * from before there were cards has nothing else, and a change can have been too large to store.
+ */
+function findingsAfterReload(
+  { findings }: AssistantAnswer,
+  kept: KeptContents | undefined,
+): AssistantFinding[] | undefined {
+  const storedFindings = kept?.contents.findings ?? [];
+  return storedFindings.length === 0
+    ? findings
+    : findingCards(storedFindings).map((card, position) => ({
+        ...card,
+        isDismissed: findings?.[position]?.isDismissed ?? false,
+      }));
 }
 
 /** A hidden page gets a task of its own only once a second, and has nobody who would wait. */

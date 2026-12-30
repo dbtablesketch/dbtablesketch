@@ -20,6 +20,8 @@
 
   import AnswerText from "./answer-text.svelte";
   import type { ChatMessage } from "./assistant-chat.ts";
+  import CoreSentence from "./core-sentence.svelte";
+  import FindingList, { type FindingActions } from "./finding-list.svelte";
   import type { TableNames } from "./named-table.ts";
   import { likelyHeight, skippedOutOfView } from "./skipped-out-of-view.ts";
   import SuggestionLine from "./suggestion-line.svelte";
@@ -33,6 +35,7 @@
     /** Is done once the review of the changes is closed. */
     onViewChanges: () => void | Promise<void>;
     onUndoAll: () => void | Promise<void>;
+    findingActions: FindingActions;
     /** Left out where the rest cannot be asked for. */
     onContinue?: () => void;
     /** Left out for every answer but the last, and while nothing can be asked (AI-07.6). */
@@ -51,6 +54,7 @@
     onLocateTable,
     onViewChanges,
     onUndoAll,
+    findingActions,
     onContinue,
     onAskAgain,
     isSkippedOutOfView,
@@ -123,6 +127,15 @@
           : assistantMessages.writing}
       </p>
     {/if}
+    {#if message.findings !== undefined && message.findings.length > 0}
+      <FindingList
+        answerId={message.id}
+        findings={message.findings}
+        {tableNames}
+        {onLocateTable}
+        actions={findingActions}
+      />
+    {/if}
     {#if message.suggestion !== null}
       <SuggestionLine
         suggestion={message.suggestion}
@@ -137,11 +150,7 @@
         <ul class="list-disc ps-5 wrap-anywhere">
           {#each message.leftOutReasons as reason, index (index)}
             <li dir="auto">
-              {#each tableNames.piecesOf(reason) as { text, tableId }, position (position)}{#if tableId === null}{text}{:else}<TableNameButton
-                    name={text}
-                    {tableId}
-                    {onLocateTable}
-                  />{/if}{/each}
+              <CoreSentence sentence={reason} {tableNames} {onLocateTable} />
             </li>
           {/each}
         </ul>

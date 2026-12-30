@@ -97,6 +97,23 @@ export const assistantMessages = {
   },
   showOnCanvas: "Show on canvas",
 
+  /** What a review found, a card each (AI-04.2). */
+  findings: {
+    heading: (count: number) => counted(count, ["finding", "findings"]),
+    tables: "Tables",
+    changes: "What it changes",
+    loadingChanges: "Working out the changes...",
+    showMoreChanges: (count: number) => `Show ${count.toLocaleString("en")} more`,
+    noChange: "There is no change to apply for this one.",
+    unknownTables: (names: readonly string[]) =>
+      `This cannot be applied: the diagram has no table ${names.join(", ")}.`,
+    changeDoesNotRun: "The change for this does not fit your diagram:",
+    notRead: "The changes could not be shown. Close this finding and open it to try again.",
+    dismiss: "Dismiss",
+    dismissTitle: (title: string) => `Dismiss: ${title}`,
+    showDismissed: (count: number) => `Show ${count.toLocaleString("en")} dismissed`,
+  },
+
   /** What a suggestion does in one line, such as "3 tables added, 1 column changed, 2 layout changes". */
   counts: ({ changes, layoutChangeCount }: SuggestionCounts): string =>
     [

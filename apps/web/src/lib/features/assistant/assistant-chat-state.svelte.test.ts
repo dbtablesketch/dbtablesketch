@@ -3,7 +3,11 @@ import type { Operation } from "@dbtablesketch/core-protocol";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
-import type { AnswerEvent, AssistantQuestion } from "#lib/server-api/assistant-client.ts";
+import type {
+  AnswerEvent,
+  AnswerFinding,
+  AssistantQuestion,
+} from "#lib/server-api/assistant-client.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 import type { HistoryCause } from "#lib/state/core-session.svelte.ts";
 
@@ -139,6 +143,7 @@ function openChat(changedPorts: Partial<AssistantChatPorts> = {}) {
       reviewed.push(changes);
       return { operations: changes.operations, counts };
     },
+    listChanges: async () => ({ problem: "Not listed here." }),
     showChanges: async () => null,
     undoHistory: history,
     chatPlace: noChatPlace,
@@ -277,6 +282,72 @@ test("AI-02.2 without the consent a message of a quick action is not sent", asyn
   await settle();
   expect(answers).toHaveLength(0);
   expect(chat.messages).toEqual([]);
+});
+
+const noIndex: AnswerFinding = {
+  title: "No index",
+  reason: "Slow.",
+  tableIds: ["posts", "users"],
+  unknownTables: [],
+  operations: [rename("a")],
+};
+const noOwner: AnswerFinding = {
+  title: "No owner",
+  reason: "Somebody has to decide.",
+  tableIds: ["posts"],
+  unknownTables: [],
+};
+const foundThings = (...findings: AnswerFinding[]): AnswerEvent => ({ type: "findings", findings });
+
+test("AI-04.2 the findings of every message are cards of one list, whose changes are listed on demand", async () => {
+  const listed: AnswerChanges[] = [];
+  const { chat, send, lastAnswer } = openChat({
+    listChanges: async (changes) => {
+      listed.push(changes);
+      return { problem: "Table authors does not exist" };
+    },
+  });
+  const answer = await send("Review it.");
+  await answer.give(foundThings(noIndex));
+  await answer.give(foundThings(noOwner), ended, "end");
+  expect(lastAnswer().findings).toMatchObject([
+    { title: "No index", hasChange: true, isDismissed: false },
+    { title: "No owner", hasChange: false, isDismissed: false },
+  ]);
+  // The core is asked for nothing before somebody looks.
+  expect(listed).toEqual([]);
+  const answerId = lastAnswer().id;
+  expect(await chat.readFindingChanges({ answerId, position: 0 })).toEqual({
+    problem: "Table authors does not exist",
+  });
+  expect(listed).toEqual([{ operations: [rename("a")], needsIds: false, names }]);
+  // Findings are no suggestion.
+  expect(lastAnswer().suggestion).toBeNull();
+  chat.close();
+});
+
+test("AI-04.6 Dismiss takes a finding from the tables with a badge, and Show dismissed brings it back", async () => {
+  const { chat, send, lastAnswer } = openChat();
+  const answer = await send("Review it.");
+  await answer.give(foundThings(noIndex, noOwner), ended, "end");
+  const answerId = lastAnswer().id;
+  const badges = () =>
+    chat.tablesWithFindings.map(({ tableId, findingCount, first }) => [
+      tableId,
+      findingCount,
+      first.position,
+    ]);
+  expect(badges()).toEqual([
+    ["posts", 2, 0],
+    ["users", 1, 0],
+  ]);
+  chat.dismissFinding({ answerId, position: 0 });
+  expect(badges()).toEqual([["posts", 1, 1]]);
+  chat.showDismissedFindings(answerId);
+  expect(badges()).toHaveLength(2);
+  chat.startNewChat();
+  expect(badges()).toEqual([]);
+  chat.close();
 });
 
 test("AI-06.1 without the editor's changes on the server nothing is asked", async () => {

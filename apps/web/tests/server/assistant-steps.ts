@@ -189,6 +189,23 @@ export const suggest = (ops: readonly unknown[]): ModelTurn => ({
   arguments: { version: 1, ops },
 });
 
+/** The turn of a model that reports these findings. */
+export const reportFindings = (findings: readonly unknown[]): ModelTurn => ({
+  tool: "report_findings",
+  arguments: { findings },
+});
+
+/** The card of a finding, folded or open, by its title. */
+export const findingCard = (page: Page, title: string): Locator =>
+  assistantPanel(page)
+    .locator("[data-finding]")
+    .filter({ has: page.getByRole("button", { name: title, exact: true }) });
+export const findingTitle = (page: Page, title: string): Locator =>
+  findingCard(page, title).getByRole("button", { name: title, exact: true });
+/** The badge of a table with findings. */
+export const findingBadge = (page: Page, tableId: string): Locator =>
+  page.locator(`[data-finding-badge="${tableId}"]`);
+
 /** For the online shop: adds a table, renames a column of users and deletes the coupons. */
 export const wishlistOperations: Operation[] = [
   {

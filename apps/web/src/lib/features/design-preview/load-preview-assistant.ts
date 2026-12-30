@@ -33,6 +33,7 @@ function createAccess(
   }));
   return {
     label: assistantCommandMessages.tab,
+    opening,
     loadTab: () => loaded,
     commands: createAssistantCommands(opening, () => true),
   };

@@ -33,6 +33,10 @@ export type AnswerFinding = {
   tableIds: readonly string[];
   /** Names the assistant gave that no table has. */
   unknownTables: readonly string[];
+  /** What puts it right, with the ids of what it makes; left out when nothing can be applied (AI-04.3). */
+  operations?: readonly Operation[];
+  /** Why the change that the assistant gave does not run. */
+  changeProblem?: string;
 };
 
 /** What to arrange; the whole diagram when both are empty. */
@@ -147,11 +151,15 @@ function readAnswerEvent(data: string): AnswerEvent | "unknown" | "malformed" {
       return isListOf(event.findings, isGivenFinding)
         ? {
             type: "findings",
-            findings: event.findings.map(({ title, reason, table_ids, unknown_tables }) => ({
-              title,
-              reason,
-              tableIds: table_ids,
-              unknownTables: unknown_tables,
+            findings: event.findings.map((finding) => ({
+              title: finding.title,
+              reason: finding.reason,
+              tableIds: finding.table_ids,
+              unknownTables: finding.unknown_tables,
+              ...(finding.ops === undefined ? {} : { operations: finding.ops }),
+              ...(finding.change_problem === undefined
+                ? {}
+                : { changeProblem: finding.change_problem }),
             })),
           }
         : "malformed";
@@ -183,6 +191,8 @@ type GivenFinding = {
   reason: string;
   table_ids: string[];
   unknown_tables: string[];
+  ops?: Operation[];
+  change_problem?: string;
 };
 
 function isListOf<Entry>(
@@ -202,11 +212,14 @@ function isOperation(value: unknown): value is Operation {
 }
 
 function isGivenFinding(value: unknown): value is GivenFinding {
-  const { title, reason, table_ids, unknown_tables } = (value ?? {}) as Partial<GivenFinding>;
+  const { title, reason, table_ids, unknown_tables, ops, change_problem } = (value ??
+    {}) as Partial<GivenFinding>;
   return (
     isText(title) &&
     isText(reason) &&
     isListOf(table_ids, isText) &&
-    isListOf(unknown_tables, isText)
+    isListOf(unknown_tables, isText) &&
+    (ops === undefined || isListOf(ops, isOperation)) &&
+    (change_problem === undefined || isText(change_problem))
   );
 }

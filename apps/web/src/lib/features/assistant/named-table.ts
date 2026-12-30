@@ -38,6 +38,11 @@ export class TableNames {
     return this.#idsByShownName.get(name) ?? this.#idsByName.get(name) ?? null;
   }
 
+  /** The name of a table as the diagram shows it, null when the diagram does not have it any more. */
+  nameOf(tableId: string): string | null {
+    return this.#shownNamesById.get(tableId) ?? null;
+  }
+
   /**
    * A sentence of the core in pieces, such as "Table orders already has a primary key". It writes a
    * table's name or id after the word "table", without marks. An id is replaced by the table's name.

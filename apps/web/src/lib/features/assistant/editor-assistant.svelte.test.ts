@@ -109,6 +109,32 @@ test("AI-01.7 the commands open the tab, and the one of the AI menu wants the fo
   }
 });
 
+test("AI-04.2 the badge of a table opens the tab with its first finding, while the person may edit", async () => {
+  const first = { answerId: "review", position: 2 };
+  const { access, assistant, layout } = startEditor({
+    open: async ({ accountId }) => {
+      const tablesWithFindings = [{ tableId: "posts", findingCount: 3, first }];
+      const chat = { close: vi.fn(), dropAnswer: vi.fn(), tablesWithFindings };
+      return { chat, accountId } as unknown as OpenedAssistant;
+    },
+  });
+  await assistant.findProvider();
+  expect(assistant.findingCounts.size).toBe(0);
+  await assistant.load();
+  expect([...assistant.findingCounts]).toEqual([["posts", 3]]);
+  assistant.showFindingOf("users");
+  expect(layout.isRightPanelOpen).toBe(false);
+  assistant.showFindingOf("posts");
+  expect(layout).toMatchObject({ isRightPanelOpen: true, rightPanelTab: "assistant" });
+  expect(assistant.opening.askedFinding).toEqual(first);
+  // Whoever opens the tab again did not ask for it.
+  assistant.opening.noteTabGone();
+  expect(assistant.opening.askedFinding).toBeNull();
+  access.mayEdit = false;
+  assistant.showFindingOf("posts");
+  expect(assistant.opening.askedFinding).toBeNull();
+});
+
 test("AI-01.7 the panel is loaded when it is asked for, and once", async () => {
   const { assistant, open } = startEditor();
   await assistant.findProvider();

@@ -2119,7 +2119,7 @@
       isSpaceHeld ||
       canvas.tool === "pan" ||
       !target.closest(".svelte-flow__pane") ||
-      target.closest(".svelte-flow__node, .svelte-flow__edge, [data-discussion-badge]")
+      target.closest(".svelte-flow__node, .svelte-flow__edge, [data-canvas-badge]")
     ) {
       return;
     }

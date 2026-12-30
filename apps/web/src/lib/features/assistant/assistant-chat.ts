@@ -1,6 +1,7 @@
 // What the assistant's panel shows (AI-01, AI-07): a chat as the panel reads it, whoever keeps it. The
 // design preview has made-up ones (`fake-chats.ts`).
 import type { ChangeMark } from "#lib/features/canvas-ui/change-marks.ts";
+import type { ReviewedChanges } from "#lib/features/change-review/reviewed-changes.ts";
 
 /** Where questions go now, as the admin set it. The app names no provider or model by itself. */
 export type AssistantProvider = { host: string; model: string };
@@ -39,6 +40,28 @@ export type PersonMessage = {
 /** A whole message of a quick action. */
 export type QuickMessage = Required<Omit<PersonMessage, "id" | "author">>;
 
+/** What a review found (AI-04.2), as its card shows it. What its change does is asked of the core. */
+export type AssistantFinding = {
+  title: string;
+  reason: string;
+  /** The tables it is about, which the diagram had at the answer. */
+  tableIds: readonly string[];
+  /** Names the assistant gave that no table has. */
+  unknownTables: readonly string[];
+  /** Whether it has a change that ran on the diagram of the question. */
+  hasChange: boolean;
+  /** Why the change it was given cannot be applied, null when there is no such reason (AI-04.3). */
+  changeProblem: string | null;
+  /** Whether the person took the card and its badge away (AI-04.6). */
+  isDismissed: boolean;
+};
+
+/** A finding by its answer and its place in it. An answer only gets more of them, at the end. */
+export type FindingPlace = { answerId: string; position: number };
+
+/** What the change of a finding does to the diagram as it is now, or why it does not fit. */
+export type FindingChanges = { changes: ReviewedChanges } | { problem: string };
+
 export type AssistantAnswer = {
   id: string;
   author: "assistant";
@@ -50,6 +73,8 @@ export type AssistantAnswer = {
   suggestion: AssistantSuggestion | null;
   /** Why each part that is not offered did not fit the diagram (AI-03.3). */
   leftOutReasons: readonly string[];
+  /** Left out for an answer without any. */
+  findings?: AssistantFinding[];
 };
 
 export type ChatMessage = PersonMessage | AssistantAnswer;
@@ -94,6 +119,12 @@ export interface AssistantChat {
   viewChanges(answerId: string): void | Promise<void>;
   /** Takes the applied changes back, all of them or none, and is done once that is known (AI-07.4). */
   undoChanges(answerId: string): void | Promise<void>;
+  /** Has the core say what the change of a finding does; nothing is changed (AI-04.2). */
+  readFindingChanges(place: FindingPlace): Promise<FindingChanges>;
+  /** Takes a finding's card and its badge away, in this chat (AI-04.6). */
+  dismissFinding(place: FindingPlace): void;
+  /** Brings back every finding of the answer that was dismissed. */
+  showDismissedFindings(answerId: string): void;
 }
 
 /** Whether a draft is the command that starts a new chat, which is never sent (AI-09.3). */

@@ -15,6 +15,7 @@
   import AssistantMessage from "./assistant-message.svelte";
   import type { AssistantOpening } from "./assistant-opening.svelte.ts";
   import { nextWaitingCount } from "./earlier-messages.ts";
+  import type { FindingActions } from "./finding-list.svelte";
   import { TableNames, type NamedTable } from "./named-table.ts";
   import { draftWithQuickAction, wholeMessageOf } from "./quick-action-texts.ts";
   import type { ChosenQuickAction } from "./quick-actions.ts";
@@ -229,6 +230,18 @@
     announcement = assistantMessages.newChatStarted;
   }
 
+  const findingActions: FindingActions = $derived({
+    asked: opening.askedFinding,
+    onOpened: () => {
+      opening.askedFinding = null;
+      // The card is what the person reads now, however long it gets.
+      isFollowingEnd = false;
+    },
+    onReadChanges: (place) => chat.readFindingChanges(place),
+    onDismiss: (place) => chat.dismissFinding(place),
+    onShowDismissed: (answerId) => chat.showDismissedFindings(answerId),
+  });
+
   function continueAnswer() {
     // Its button goes away.
     field?.focus();
@@ -300,6 +313,7 @@
               {onLocateTable}
               onViewChanges={() => chat.viewChanges(message.id)}
               onUndoAll={() => chat.undoChanges(message.id)}
+              {findingActions}
               onContinue={canAsk && index === chat.messages.length - 1 ? continueAnswer : undefined}
               onAskAgain={canAsk && index === chat.messages.length - 1 ? askAgain : undefined}
               isSkippedOutOfView={index < chat.messages.length - newestMessageCount}
