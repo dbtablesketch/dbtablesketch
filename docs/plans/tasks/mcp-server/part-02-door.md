@@ -18,6 +18,10 @@ Whoever `/v1` refuses, `/mcp` refuses too, before it looks at the body.
 - The order: origin, setup, switch, token, limit. A request that is refused for its origin counts for nobody.
 - `/.well-known/` is the app's page today (`serve_app_path` in `crates/dbtablesketch-server/src/routes.rs`), or a redirect to `/login`. Only paths that begin with `oauth-` or `openid-configuration` change.
 - A session cookie is no token, and an `Authorization` that is not `Bearer` is none either.
+- Found by the adviser in part 1, fix it with a test: `refuse_other_revisions` reads the message with `unwrap_or_default`, so valid JSON of which one field has another type (`params` as a list, `_meta` as a text, `protocolVersion` as a number, a list of messages) counts as a message without id and method. Without the header it then passes the refusal of D7 and reaches `rmcp`, which takes it for 2025-03-26. Read method, id and `_meta` leniently, each on its own, so that a request without the header is refused whatever its other fields are. A body that is no JSON stays with `rmcp`, for part 3.
+- Hold your first push until the Rust jobs and `docker image` on the starting commit have ended: they are the first run of this branch's tests, and the size of the image is read there.
+- The fold of `proposals-server` (#1413) moves its plan to `docs/plans/archive/proposals-server/` when it merges, within the hour.
+- Begin with the check runs of `654b77d3`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

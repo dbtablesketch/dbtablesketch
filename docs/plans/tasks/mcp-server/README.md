@@ -100,6 +100,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Done: part 1. `POST /mcp` answers through `rmcp` 3.17.1 (features `server` and `transport-streamable-http-server`, no default ones) without a session or a stream, in 2026-07-28, 2025-11-25 and 2025-06-18. It has no tool yet: `tools/list` is empty and `tools/call` answers `-32602`. MC-01.2 is reworded by D2.
 - Not run yet: every test of `tests/mcp_revisions.rs` (ten, on both databases). CI on part 1's commit was still open when the part ended, and so were the checks of the commit it began with (`b2cdcba6`).
 - **Part 2 first**: read those check runs, and the size of the image in the log of the job `docker image`, step "Check the image's size against its budget". Before: 25,022,458 bytes, budget 26,740,000. Write the new number here and in D31 (`docs/plans/04-decisions.md`, The transport, where it says "(verify)"). When it is over the budget, look for what can be left out before raising it; `rmcp` has no smaller set of features that still serves HTTP.
+- Checked by the adviser on the commit, by reading the check of the revisions, the route, the handler and the reworded criterion; its tests have not run yet.
 - Left: parts 2 to 10.
 - For part 2:
   - `/mcp` is open to everybody until its layers are there. They go into `mcp_routes` (`features/mcp/routes.rs`) after the two `.layer` calls, so that they stand outside of the check of the revision, which reads the body.
