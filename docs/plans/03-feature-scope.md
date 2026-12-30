@@ -354,6 +354,7 @@ and ticked once the task named here has added the rest:
 | MC-04.3, PR-05.2 | the panel | `proposals-panel` |
 | AI-01.4 to AI-01.6, AI-03.3 to AI-03.6, AI-11.4, AI-11.6 | the panel | `assistant-panel` |
 | AI-06.2 | a proposal in the test's data | `proposals-server` |
+| AI-01.8, AI-07.2, AI-09.1 | findings and their cards | `assistant-findings` |
 
 ## Phase 5: beyond the basics
 

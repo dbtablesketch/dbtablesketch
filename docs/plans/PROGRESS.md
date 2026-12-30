@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | a beta at the end of milestone 0.5.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 278 / 336 features accepted, 1274 / 1423 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 278 / 336 features accepted, 1294 / 1423 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -246,11 +246,19 @@ in [HISTORY.md](HISTORY.md).
   Building order of Phase 4 and Phase 4b, independent tasks side by side, at most
   two part sessions (owner, 2026-12-27). Merged: `patch-contract-and-prompts`,
   `release-upgrades`, `api-tokens`, `change-review`, `api-reading`, `webmcp`,
-  `api-creating`, `assistant-server`, `proposals-server` and `mcp-server`. Running:
-  `assistant-panel` (#1400 for #191, ten parts), which goes before `proposals-panel`,
-  and `mcp-setup-and-reference` (#1420 for #221, five parts). **No beta is released
+  `api-creating`, `assistant-server`, `proposals-server`, `mcp-server` and
+  `assistant-panel`. Running: `proposals-panel` (for #185, eight parts) and
+  `mcp-setup-and-reference` (#1420 for #221, five parts). **No beta is released
   before `proposals-panel` has merged**: a program can send a proposal, and nobody
   could see it.
+- The assistant's panel merged and folded (#1400 for #191, part issues #1390 to #1399;
+  plan in `archive/assistant-panel/`): on a server whose admin has set a provider up,
+  whoever may edit a diagram asks for changes beside it, looks at the suggestion on the
+  canvas and applies it as one undo step. The chat stays in the browser. A text of
+  128,000 tokens passes its 50 ms with no room (52 and 71 ms, then 50): when the
+  `performance` job fails on it again, it is a task; the limit is the owner's. Not ticked:
+  AI-01.8, AI-07.2 and AI-09.1, which name findings (`assistant-findings`). **For the
+  owner**, nothing waits: a look at the panel in a server build, `/draw/d/online-shop?show=assistant`.
 - The MCP server merged and folded (#1412 for #216, part issues #1402 to #1411; plan
   in `archive/mcp-server/`): an agent connects to a server at `/mcp` with an API token
   and has eight tools, which list and read diagrams, make new ones and links, and
@@ -273,8 +281,7 @@ in [HISTORY.md](HISTORY.md).
 - The assistant on the server merged and folded (#1366 for #191, part issues #1357 to
   #1365; plan in `archive/assistant-server/`): the provider an admin sets up, one
   question about a diagram answered as a stream, suggestions that the core checked,
-  limits and failures. Nothing in the app shows it until `assistant-panel`. Not
-  ticked: what needs the panel, and AI-06.2 (`proposals-server`). **For the owner**,
+  limits and failures. **For the owner**,
   before a release has the assistant, nothing waits for it: try
   `scripts/assistant/try-real-provider.ts` with a key of your own, for each kind of
   provider and one local model; its first lines say how.
@@ -746,5 +753,7 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   Browser and Self-Hosted (#280, the owner's wish).
 - 2026-12-30: Merged the MCP server (#1412, ten parts):
   38 criteria ticked, 1274 / 1423; archived.
+- 2026-12-30: Merged the assistant's panel (#1400, ten parts):
+  20 criteria ticked, 1294 / 1423; archived.
 - 2026-12-30: The speed of hostile messages (DS-10.5) is measured in the `performance`
   job, and the AI tab is compared with gray text edges: both tests failed by chance.
