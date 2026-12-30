@@ -2,13 +2,16 @@
 // for a day (ci.yml, server-e2e).
 import type { Page } from "@playwright/test";
 
+import { applyChanges } from "../e2e/change-review-pages";
 import { setUpThroughApi } from "./account-steps";
 import { rightPanel } from "./discussion-steps";
 import {
+  applyQuestion,
   openProposal,
   openProposalsPreview,
   proposalButton,
   proposalListTab,
+  reviewOpenedProposal,
 } from "./proposal-steps";
 import { expect, test } from "./server-fixture";
 
@@ -61,6 +64,20 @@ test("PR-02.1 pictures of the closed proposals and of each head", async ({ page 
     await proposalButton(page, "Back").click();
   }
 });
+
+for (const viewName of ["proposals-without-live", "proposals-without-live-unsaved"]) {
+  test(`PR-04.8 pictures of the question before Apply in the preview's ${viewName}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openProposalsPreview(page, viewName);
+    await openProposal(page, "Add wishlists");
+    await reviewOpenedProposal(page, "Add wishlists");
+    await applyChanges(page).click();
+    await expect(applyQuestion(page)).toBeVisible();
+    await takePictures(page, viewName, true);
+  });
+}
 
 for (const [screen, viewport] of [
   ["small-window", { width: 1024, height: 768 }],

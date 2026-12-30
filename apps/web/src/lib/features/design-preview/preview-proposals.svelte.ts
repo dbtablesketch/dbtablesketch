@@ -7,6 +7,7 @@ import {
   shibbir,
 } from "#lib/features/proposals/fake-proposals.ts";
 import type {
+  ApplyQuestion,
   DecisionProblem,
   OpenedProposal,
   Proposal,
@@ -40,12 +41,13 @@ export class PreviewProposals implements ProposalsPanelState {
   /** Set while a review is open: closes it. */
   endReview: () => void = () => {};
   reviewProblem = $state<string | null>(null);
-  /** The preview applies in its own page, so there is nothing to ask. */
-  readonly applyQuestion = null;
+  /** Asked only where the view pretends that there is no live connection (PR-04.8). */
+  applyQuestion = $state.raw<ApplyQuestion | null>(null);
   /** Set by the page. */
   versionAddress: (versionId: string) => string = () => "";
 
   readonly #areDecisionsRefused: boolean;
+  readonly #withoutLive: { hasUnsavedChanges: boolean } | null;
   #proposals = $state.raw<Proposal[]>([]);
   #reading = $state<"loading" | "failed" | null>(null);
   #shownCount = $state(proposalsOnPage);
@@ -82,6 +84,7 @@ export class PreviewProposals implements ProposalsPanelState {
     const fake = fakeProposals(viewName);
     this.reader = { userId: shibbir.id, level: fake.level };
     this.#areDecisionsRefused = fake.areDecisionsRefused ?? false;
+    this.#withoutLive = fake.withoutLive ?? null;
     this.end = fake.end ?? null;
     this.listProblem = fake.isListOutdated ? discussionMessages.requests.unreachable : null;
     this.#proposals = fake.proposals;
@@ -115,6 +118,25 @@ export class PreviewProposals implements ProposalsPanelState {
     return (
       canDecide(this.reader) && this.opened?.kind === "ready" && isOpenNow(this.opened.proposal)
     );
+  }
+
+  /** What the person answers before the opened one is applied; yes where nothing is asked. */
+  askBeforeApplying(): Promise<boolean> {
+    const { opened } = this;
+    const withoutLive = this.#withoutLive;
+    if (withoutLive === null || opened?.kind !== "ready") {
+      return Promise.resolve(true);
+    }
+    return new Promise((resolve) => {
+      this.applyQuestion = {
+        title: opened.proposal.title,
+        hasUnsavedChanges: withoutLive.hasUnsavedChanges,
+        answer: (isYes) => {
+          this.applyQuestion = null;
+          resolve(isYes);
+        },
+      };
+    });
   }
 
   /** What its review applied. */

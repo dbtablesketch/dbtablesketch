@@ -785,6 +785,7 @@
           proposal: {
             about: proposalReviewHead,
             isApplyOffered: () => panelState.isApplyOffered,
+            askBeforeApplying: () => panelState.askBeforeApplying(),
           },
           onEnd: (outcome) => {
             panelState.endReview = () => {};

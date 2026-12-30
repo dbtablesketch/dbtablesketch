@@ -25,6 +25,8 @@ import { previewObjectsFromDocument } from "./preview-objects.ts";
 type ProposalParts = {
   about: Snippet;
   isApplyOffered: () => boolean;
+  /** Asks the person what the editor asks before Apply. After a no all stays as it is. */
+  askBeforeApplying: () => Promise<boolean>;
 };
 
 /** A review over the preview, until `onEnd` says that it was applied or closed. */

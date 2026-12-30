@@ -38,6 +38,8 @@ export type FakeProposals = {
   /** Which one is open at first; one that is not there is gone. */
   openedId?: string;
   areDecisionsRefused?: boolean;
+  /** Pretends that there is no live connection, so Apply asks first (PR-04.8). */
+  withoutLive?: { hasUnsavedChanges: boolean };
 };
 
 type SentProposal = Pick<Proposal, "id" | "title"> &
@@ -181,6 +183,16 @@ const views: Record<string, (now: Date) => FakeProposals> = {
     proposals: everyState(now),
     level: "admin",
     areDecisionsRefused: true,
+  }),
+  "proposals-without-live": (now) => ({
+    proposals: everyState(now),
+    level: "admin",
+    withoutLive: { hasUnsavedChanges: false },
+  }),
+  "proposals-without-live-unsaved": (now) => ({
+    proposals: everyState(now),
+    level: "admin",
+    withoutLive: { hasUnsavedChanges: true },
   }),
   "proposals-many": (now) => ({
     proposals: Array.from({ length: 70 }, (_, position) =>

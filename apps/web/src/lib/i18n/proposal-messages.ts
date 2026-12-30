@@ -17,6 +17,9 @@ export const proposalMessages = {
   } satisfies Record<ProposalsEnd, string>,
   noneYet: "No proposals yet.",
   noneYetHint: "Changes that a program proposes through the API or MCP are listed here.",
+  /** Told to a screen reader when they come into the list. */
+  newProposal: (title: string) => `New proposal: ${title}`,
+  newProposals: (count: number) => `${count} new proposals`,
   noOpen: "No open proposals.",
   noClosed: "No closed proposals.",
   showMore: "Show more",

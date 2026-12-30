@@ -10,6 +10,7 @@
 
   import { proposalMessages } from "#lib/i18n/proposal-messages.ts";
 
+  import { NewProposals } from "./new-proposals.ts";
   import type { ProposalsPanelState } from "./proposal.ts";
   import ProposalDecisions from "./proposal-decisions.svelte";
   import ProposalHead from "./proposal-head.svelte";
@@ -42,6 +43,15 @@
       millisecondsUntilNextLook(shownProposals, now),
     );
     return () => clearTimeout(timer);
+  });
+
+  const newProposals = new NewProposals();
+  let announcement = $state.raw({ text: "" });
+  $effect(() => {
+    const text = newProposals.take(proposals.listName, proposals.list);
+    if (text !== null) {
+      announcement = { text };
+    }
   });
 
   let panel = $state<HTMLElement | null>(null);
@@ -77,6 +87,10 @@
 <ProposalDecisions {proposals} onFocusStart={focusStart}>
   {#snippet children(decisions)}
     <div bind:this={panel} class="flex h-full min-h-0 flex-col" data-proposals-panel>
+      <div class="sr-only" role="status" data-proposals-announcement>
+        <!-- Made anew each time, so that the same title twice is read out twice. -->
+        {#key announcement}<p dir="auto">{announcement.text}</p>{/key}
+      </div>
       {#if end !== null}
         <p role="status" class="shrink-0 border-b px-3 py-2 text-xs" data-proposals-end>
           {proposalMessages.ended[end]}

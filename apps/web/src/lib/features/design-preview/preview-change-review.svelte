@@ -47,6 +47,9 @@
   });
 
   async function apply(shown: ReviewedPatch): Promise<void> {
+    if (proposal && !(await proposal.askBeforeApplying())) {
+      return;
+    }
     applyPreviewChanges(diagram, shown, undoLabel);
     onEnd("applied");
   }

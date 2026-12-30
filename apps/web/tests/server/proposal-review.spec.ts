@@ -33,6 +33,8 @@ import {
   openProposalsTab,
   proposalHead,
   proposalListTab,
+  reviewHead,
+  reviewHeadButton,
   reviewOpenedProposal,
   sendProposal,
 } from "./proposal-steps";
@@ -44,10 +46,6 @@ const diagramHasChanged =
   "The diagram has changed. This is the proposal on the diagram as it is now.";
 const varchar = (length: number) => ({ name: "varchar", params: [length], array_dims: 0 });
 
-/** What stands above the list of changes. */
-const reviewHead = (page: Page): Locator => changeReview(page).locator("[data-proposal-head]");
-const headButton = (page: Page, name: string): Locator =>
-  reviewHead(page).getByRole("button", { name, exact: true });
 const reviewedTableNamed = (page: Page, tableName: string): Locator =>
   changeReview(page)
     .locator("[data-table-node]")
@@ -261,23 +259,23 @@ test("PR-07.4 the review follows the level of the person and the state of the pr
   await expectNothingToDecide();
   await grantLevel(request, memberId, "edit");
   await expect(applyChanges(page)).toBeEnabled();
-  await expect(headButton(page, "Decline")).toBeVisible();
+  await expect(reviewHeadButton(page, "Decline")).toBeVisible();
   await grantLevel(request, memberId, "comment");
   await expectNothingToDecide();
   await grantLevel(request, memberId, "edit");
 
-  await headButton(page, "Decline").click();
+  await reviewHeadButton(page, "Decline").click();
   const dialog = page.getByRole("dialog", { name: "Decline this proposal?" });
   await dialog.getByRole("textbox").fill("Not now.");
   // Escape closes the question alone.
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(headButton(page, "Decline")).toBeFocused();
-  await headButton(page, "Decline").click();
+  await expect(reviewHeadButton(page, "Decline")).toBeFocused();
+  await reviewHeadButton(page, "Decline").click();
   await dialog.getByRole("button", { name: "Decline", exact: true }).click();
   await expect(reviewHead(page)).toContainText("Declined");
   await expect(applyChanges(page)).toHaveCount(0);
-  await headButton(page, "Reopen").click();
+  await reviewHeadButton(page, "Reopen").click();
   await expect(applyChanges(page)).toBeEnabled();
   await closeReview(page).click();
   await expect(proposalHead(page)).toContainText("Open");
@@ -292,7 +290,7 @@ test("PR-05.2 PR-05.3 PR-07.4 the preview's review says the same", async ({ page
   await reviewOpenedProposal(page, splitNames);
   await expect(applyChanges(page)).toBeEnabled();
   await expect(reviewRow(page, "Edited since")).toContainText("name: varchar(80) to varchar(120)");
-  await headButton(page, "Delete").click();
+  await reviewHeadButton(page, "Delete").click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(changeReview(page)).toHaveCount(0);
 
@@ -300,7 +298,7 @@ test("PR-05.2 PR-05.3 PR-07.4 the preview's review says the same", async ({ page
   await openProposal(page, "Rename suppliers to vendors");
   await reviewOpenedProposal(page, "Rename suppliers to vendors");
   await expect(applyChanges(page)).toHaveCount(0);
-  await headButton(page, "Reopen").click();
+  await reviewHeadButton(page, "Reopen").click();
   await expect(applyChanges(page)).toBeDisabled();
   await expect(reviewRefusal(page)).toHaveText(
     "Add column email: the table supplier_contacts was deleted.",

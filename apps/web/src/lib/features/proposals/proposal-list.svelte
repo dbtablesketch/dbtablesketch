@@ -1,11 +1,19 @@
-<!-- The list of proposals (PR-02.1): Open and Closed, the newest first, a page at a time. -->
+<!--
+  The list of proposals (PR-02.1): Open and Closed, the newest first, a page at a time. Its rows are one
+  Tab stop with the keys of the versions in History (PR-02.5); they have no menu.
+-->
 <script lang="ts">
   import GitPullRequestArrowIcon from "@lucide/svelte/icons/git-pull-request-arrow";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
   import { tabIndexAfterKey } from "#lib/components/tab-keys.ts";
+  import {
+    tabStopIndex,
+    versionListAction,
+    type ActiveVersion,
+  } from "#lib/features/version-history/version-list-keys.ts";
   import { proposalMessages } from "#lib/i18n/proposal-messages.ts";
 
   import type { ProposalListName, ProposalsPanelState } from "./proposal.ts";
@@ -31,6 +39,55 @@
         : list.proposals.filter((proposal) => proposalStateAt(proposal, now) === "open"),
   );
   const hasMore = $derived(list.kind === "ready" && list.hasMore);
+
+  /** The row the focus was on last, and its place for when it goes. */
+  let activeRow = $state.raw<ActiveVersion | null>(null);
+  const tabStop = $derived(
+    tabStopIndex(
+      listed.map(({ id }) => id),
+      activeRow,
+    ),
+  );
+
+  function focusRowAt(index: number) {
+    const proposal = listed[index];
+    const row = proposal && document.getElementById(`proposal-row-${proposal.id}`);
+    (row ?? document.getElementById(`proposals-${listName}-tab`))?.focus();
+  }
+
+  function moveWithKeyboard(event: KeyboardEvent, index: number) {
+    const action = versionListAction(event, index, listed.length);
+    if (action?.kind === "move") {
+      // The arrow keys would also move what is selected on the canvas.
+      event.preventDefault();
+      event.stopPropagation();
+      focusRowAt(action.index);
+    }
+  }
+
+  // Rows come and go above the one the focus was on last. When somebody else decides about that one, the
+  // focus goes to the one in its place.
+  $effect.pre(() => {
+    const rowIds = listed.map(({ id }) => id);
+    untrack(() => {
+      if (activeRow === null) {
+        return;
+      }
+      const { id, index: indexBefore } = activeRow;
+      const index = rowIds.indexOf(id);
+      if (index !== -1) {
+        if (index !== indexBefore) {
+          activeRow = { id, index };
+        }
+      } else if (document.activeElement?.id === `proposal-row-${id}`) {
+        void tick().then(() => {
+          if (document.activeElement === document.body) {
+            focusRowAt(tabStop);
+          }
+        });
+      }
+    });
+  });
 
   function chooseWithKeyboard(event: KeyboardEvent, index: number) {
     const nextName = listNames[tabIndexAfterKey(event.key, index, listNames.length) ?? -1];
@@ -121,8 +178,15 @@
   >
     {#if listed.length > 0}
       <ul class="flex flex-col gap-0.5 p-2">
-        {#each listed as proposal (proposal.id)}
-          <ProposalListRow {proposal} {now} onOpen={() => onOpen(proposal.id)} />
+        {#each listed as proposal, index (proposal.id)}
+          <ProposalListRow
+            {proposal}
+            {now}
+            isTabStop={index === tabStop}
+            onOpen={() => onOpen(proposal.id)}
+            onFocus={() => (activeRow = { id: proposal.id, index })}
+            onKeyDown={(event) => moveWithKeyboard(event, index)}
+          />
         {/each}
       </ul>
     {:else if !hasMore}

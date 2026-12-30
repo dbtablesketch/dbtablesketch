@@ -24,6 +24,7 @@ import {
   storedDiagram,
   turnAutosaveOff,
 } from "./diagram-steps";
+import { applyQuestion } from "./proposal-steps";
 import { startProxyWithoutSockets, type ProxyWithoutSockets } from "./proxy-without-sockets";
 import { expect, test as serverTest } from "./server-fixture";
 
@@ -37,9 +38,8 @@ const test = serverTest.extend<{ socketlessProxy: ProxyWithoutSockets }>({
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
-const question = (page: Page) => page.getByRole("dialog", { name: "Apply this proposal?" });
 const answer = (page: Page, name: string) =>
-  question(page).getByRole("button", { name, exact: true });
+  applyQuestion(page).getByRole("button", { name, exact: true });
 const editorTitle = (page: Page) => page.getByTestId("editor-title");
 
 /** The owner's editor behind the proxy, with a new name that is not saved and the review open. */
@@ -77,10 +77,10 @@ test("PR-04.8 it asks, saves what is unsaved, applies and loads the diagram agai
     proxy: proxy.origin,
   });
   await applyChanges(proxiedPage).click();
-  await expect(question(proxiedPage)).toContainText("not saved yet are saved first");
-  await expect(question(proxiedPage)).toContainText(`restore the version "${versionBefore}"`);
+  await expect(applyQuestion(proxiedPage)).toContainText("not saved yet are saved first");
+  await expect(applyQuestion(proxiedPage)).toContainText(`restore the version "${versionBefore}"`);
   await answer(proxiedPage, "Cancel").click();
-  await expect(question(proxiedPage)).toHaveCount(0);
+  await expect(applyQuestion(proxiedPage)).toHaveCount(0);
   await expectReview(proxiedPage, title);
   await expect(reviewNotice(proxiedPage)).toBeEmpty();
   expect(await readState(request, proposalId)).toBe("open");
@@ -161,7 +161,7 @@ test("PR-04.8 a failure after the save says what was done, and Apply works after
   await proxiedPage.unroute(applyAddress);
   await applyChanges(proxiedPage).click();
   // Nothing is unsaved any more.
-  await expect(question(proxiedPage)).not.toContainText("saved first");
+  await expect(applyQuestion(proxiedPage)).not.toContainText("saved first");
   await answer(proxiedPage, "Apply").click();
   await expect(changeReview(proxiedPage)).toHaveCount(0);
   await expect(wishlistsCard(proxiedPage)).toBeVisible();

@@ -9,6 +9,7 @@
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
 
   import { proposalMessages } from "#lib/i18n/proposal-messages.ts";
+  import { nextTask } from "#lib/state/next-task.ts";
 
   import type { ApplyQuestion } from "./proposal.ts";
 
@@ -32,9 +33,10 @@
     }
   }
 
-  /** Apply is off while it runs, and the review itself takes the focus then. */
-  function returnFocus(event: Event) {
+  /** Apply is off while it runs, and the review itself takes the focus then. After a no it is on again. */
+  async function returnFocus(event: Event) {
     event.preventDefault();
+    await nextTask();
     if (focusedBefore instanceof HTMLButtonElement && !focusedBefore.disabled) {
       focusedBefore.focus();
     } else {
@@ -44,7 +46,7 @@
 </script>
 
 <Dialog.Root bind:open={() => question !== null, changeOpen}>
-  <Dialog.Content onCloseAutoFocus={returnFocus}>
+  <Dialog.Content onCloseAutoFocus={(event) => void returnFocus(event)}>
     <Dialog.Header>
       <Dialog.Title>{words.title}</Dialog.Title>
       <Dialog.Description class="flex flex-col gap-2 text-sm wrap-anywhere text-muted-foreground">

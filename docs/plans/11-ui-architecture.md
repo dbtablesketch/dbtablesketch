@@ -189,6 +189,14 @@ discussions, account) is not rendered in static mode.
       goes into no request and shows as one that does not exist
     - Whoever loses the diagram, or is signed in with another account, sees no
       number any more, and the panel says why nothing is decided there
+    - By keyboard (PR-02.5): the rows are one Tab stop with the keys of the
+      versions in History (`version-list-keys.ts`). When somebody else decides
+      about the row that has the focus, the one in its place gets it.
+      `NewProposals` says each proposal that is sent while the open list shows
+      once, to a screen reader
+    - The design preview has every state at `?show=proposals` and the names in
+      `fake-proposals.ts`, the question before Apply without a live connection
+      at `proposals-without-live` and `proposals-without-live-unsaved`
   - AI (AI-01, D32, server mode, only while the admin has a provider set and
     for people with edit): the messages, the field with Stop, the quick actions
     in an empty chat, finding cards, and View changes, which opens the

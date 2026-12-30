@@ -2,7 +2,7 @@
 import type { Operation } from "@dbtablesketch/core-protocol";
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
-import { expectReview } from "../e2e/change-review-pages";
+import { changeReview, expectReview } from "../e2e/change-review-pages";
 import { readTeamId } from "./access-steps";
 import { admin } from "./account-steps";
 import { makeTeamTokenThroughApi } from "./api-token-steps";
@@ -46,6 +46,16 @@ export async function reviewOpenedProposal(page: Page, title: string): Promise<v
   await expectReview(page, title);
 }
 
+/** What stands above the list of changes in a proposal's review. */
+export const reviewHead = (page: Page): Locator =>
+  changeReview(page).locator("[data-proposal-head]");
+export const reviewHeadButton = (page: Page, name: string): Locator =>
+  reviewHead(page).getByRole("button", { name, exact: true });
+
+/** The question before Apply without a live connection (PR-04.8). */
+export const applyQuestion = (page: Page): Locator =>
+  page.getByRole("dialog", { name: "Apply this proposal?" });
+
 /** Opens the tab in the editor, with its list there. */
 export async function openProposalsTab(page: Page): Promise<void> {
   await proposalsTab(page).click();
@@ -76,12 +86,14 @@ export async function sendProposal(
   title: string,
   operations: Operation[] = newColumn,
   diagramId = onlineShopId,
+  message: string | null = null,
 ): Promise<string> {
   const answer = await fetch(`${origin}/v1/diagrams/${diagramId}/proposals`, {
     method: "POST",
     headers: { Authorization: `Bearer ${tokenText}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       title,
+      message,
       patch: { version: 1, ops: operations },
     }),
   });
