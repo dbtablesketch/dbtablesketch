@@ -99,7 +99,10 @@ impl InstanceUserService {
         let audit_source = self.audit_source(admin, client_address);
         self.instance_users
             .remove_avatar(&admin.id, user_id, audit_source)
-            .await
+            .await?;
+        self.access_changes
+            .tell(AccessChange::OfPerson(user_id.to_owned()));
+        Ok(())
     }
 
     /// What deleting somebody else's account would do (SV-10.5).

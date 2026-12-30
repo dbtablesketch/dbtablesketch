@@ -53,9 +53,10 @@ use super::email_confirmation_sql;
 use super::user_list_sql;
 use super::{
     DatabaseError, PostgresUrl, SharedVersionListRow, SharedVersionRow, StoredVersionRow,
-    VersionListRow, diagram_access, grant_sql, highest_level, invitation_sql, is_unique_violation,
-    migration_error, read_time, redacted_database_address, shared_version,
-    shared_version_list_entries, stored_time, stored_version, team_sql, version_list_entries,
+    UserWithPasswordHashRow, VersionListRow, diagram_access, grant_sql, highest_level,
+    invitation_sql, is_unique_violation, migration_error, read_time, redacted_database_address,
+    shared_version, shared_version_list_entries, stored_time, stored_version, team_sql,
+    user_with_password_hash, version_list_entries,
 };
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
@@ -360,6 +361,7 @@ async fn insert_member(
         name: new_user.name,
         email: new_user.email,
         role: new_user.role,
+        avatar_id: None,
     }))
 }
 
@@ -407,6 +409,7 @@ impl UserRepository for PostgresDatabase {
             name: new_user.name,
             email: new_user.email,
             role: new_user.role,
+            avatar_id: None,
         }))
     }
 
@@ -454,48 +457,30 @@ impl UserRepository for PostgresDatabase {
 
     async fn find_by_email(&self, email: &str) -> Result<Option<UserWithPasswordHash>, AppError> {
         // The unique index `users_email_lower` is on `lower(email)`.
-        let row = sqlx::query_as::<_, (String, String, String, String, Option<String>)>(
-            "SELECT id, name, email, role, password_hash FROM users WHERE lower(email) = lower($1)",
-        )
+        let row = sqlx::query_as::<_, UserWithPasswordHashRow>(concat!(
+            select_user_with_password_hash_sql!(),
+            "WHERE lower(users.email) = lower($1)"
+        ))
         .bind(email.trim())
         .fetch_optional(&self.pool)
         .await
         .map_err(AppError::internal)?;
-        Ok(row.map(
-            |(id, name, email, role, password_hash)| UserWithPasswordHash {
-                user: User {
-                    id,
-                    name,
-                    email,
-                    role,
-                },
-                password_hash,
-            },
-        ))
+        Ok(row.map(user_with_password_hash))
     }
 
     async fn find_with_password_hash(
         &self,
         user_id: &str,
     ) -> Result<Option<UserWithPasswordHash>, AppError> {
-        let row = sqlx::query_as::<_, (String, String, String, String, Option<String>)>(
-            "SELECT id, name, email, role, password_hash FROM users WHERE id = $1",
-        )
+        let row = sqlx::query_as::<_, UserWithPasswordHashRow>(concat!(
+            select_user_with_password_hash_sql!(),
+            "WHERE users.id = $1"
+        ))
         .bind(user_id)
         .fetch_optional(&self.pool)
         .await
         .map_err(AppError::internal)?;
-        Ok(row.map(
-            |(id, name, email, role, password_hash)| UserWithPasswordHash {
-                user: User {
-                    id,
-                    name,
-                    email,
-                    role,
-                },
-                password_hash,
-            },
-        ))
+        Ok(row.map(user_with_password_hash))
     }
 
     async fn update_profile(
@@ -519,10 +504,11 @@ impl UserRepository for PostgresDatabase {
         };
         // The unique index on the email refuses another user's email inside this statement, so
         // two changes at the same time cannot both store it (AC-01.5).
-        let updated = sqlx::query_as::<_, (String, String, String, String)>(
+        let updated = sqlx::query_as::<_, (String, String, String, String, Option<String>)>(
             "UPDATE users SET name = $1, email = $2, updated_at = $3, email_confirmed_at = \
              CASE WHEN lower(email) = lower($2) THEN email_confirmed_at END WHERE id = $4 \
-             RETURNING id, name, email, role",
+             RETURNING id, name, email, role, \
+             (SELECT avatar_id FROM user_avatars WHERE user_avatars.user_id = users.id)",
         )
         .bind(name)
         .bind(email)
@@ -530,7 +516,7 @@ impl UserRepository for PostgresDatabase {
         .bind(user_id)
         .fetch_one(&mut *transaction)
         .await;
-        let (id, name, email, role) = match updated {
+        let (id, name, email, role, avatar_id) = match updated {
             Ok(row) => row,
             Err(error) if is_unique_violation(&error) => return Ok(ProfileUpdate::EmailTaken),
             Err(error) => return Err(AppError::internal(error)),
@@ -553,6 +539,7 @@ impl UserRepository for PostgresDatabase {
             name,
             email,
             role,
+            avatar_id,
         }))
     }
 
@@ -691,11 +678,14 @@ impl SessionRepository for PostgresDatabase {
                 String,
                 String,
                 Option<String>,
+                Option<String>,
             ),
         >(
             "SELECT users.id, users.name, users.email, users.role, sessions.last_used_at, \
-             sessions.expires_at, sessions.signed_in_with, sessions.signed_in_again_at \
+             sessions.expires_at, sessions.signed_in_with, sessions.signed_in_again_at, \
+             user_avatars.avatar_id \
              FROM sessions JOIN users ON users.id = sessions.user_id \
+             LEFT JOIN user_avatars ON user_avatars.user_id = users.id \
              WHERE sessions.token_hash = $1",
         )
         .bind(token_hash)
@@ -711,6 +701,7 @@ impl SessionRepository for PostgresDatabase {
             expires_at,
             signed_in_with,
             signed_in_again_at,
+            avatar_id,
         )) = row
         else {
             return Ok(None);
@@ -721,6 +712,7 @@ impl SessionRepository for PostgresDatabase {
                 name,
                 email,
                 role,
+                avatar_id,
             },
             last_used_at: read_time(&last_used_at)?,
             expires_at: read_time(&expires_at)?,
@@ -808,13 +800,19 @@ impl AccessRepository for PostgresDatabase {
         user_id: &str,
         diagram_id: &str,
     ) -> Result<Option<PersonOnDiagram>, AppError> {
-        let person = sqlx::query_as::<_, (String, bool)>(grant_sql::SELECT_PERSON_ON_DIAGRAM)
-            .bind(diagram_id)
-            .bind(user_id)
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(AppError::internal)?;
-        Ok(person.map(|(name, is_guest)| PersonOnDiagram { name, is_guest }))
+        let person = sqlx::query_as::<_, (String, bool, Option<String>)>(
+            grant_sql::SELECT_PERSON_ON_DIAGRAM,
+        )
+        .bind(diagram_id)
+        .bind(user_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(AppError::internal)?;
+        Ok(person.map(|(name, is_guest, avatar_id)| PersonOnDiagram {
+            name,
+            is_guest,
+            avatar_id,
+        }))
     }
 
     async fn is_diagram_there(&self, diagram_id: &str) -> Result<bool, AppError> {

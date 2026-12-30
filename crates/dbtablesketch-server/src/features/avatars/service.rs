@@ -11,6 +11,7 @@ use super::change_limit::AvatarChangeLimit;
 use super::jpeg_size::{JpegSize, jpeg_size};
 use super::repository::AvatarRepository;
 use crate::error::{AppError, FieldError};
+use crate::features::access::access_changes::{AccessChange, AccessChanges};
 use crate::features::accounts::repository::User;
 use crate::features::auth::clock::Clock;
 use crate::features::auth::session_service::seconds_until;
@@ -34,6 +35,7 @@ const AVATAR_INVALID: FieldError = FieldError {
 pub struct AvatarService {
     avatars: Arc<dyn AvatarRepository>,
     change_limit: Arc<AvatarChangeLimit>,
+    access_changes: Arc<dyn AccessChanges>,
     clock: Arc<dyn Clock>,
 }
 
@@ -42,6 +44,7 @@ impl FromRef<AppState> for AvatarService {
         Self {
             avatars: state.avatars.clone(),
             change_limit: state.avatar_change_limit.clone(),
+            access_changes: state.access_changes.clone(),
             clock: state.clock.clone(),
         }
     }
@@ -76,13 +79,16 @@ impl AvatarService {
         self.avatars
             .save_avatar(&user.id, &avatar_id, image.to_vec())
             .await?;
+        self.tell_connections(user);
         Ok(avatar_id)
     }
 
     /// Removes the person's photo, also when they have none.
     pub async fn delete_avatar(&self, user: &User) -> Result<(), AppError> {
         self.count_change(user)?;
-        self.avatars.delete_avatar(&user.id).await
+        self.avatars.delete_avatar(&user.id).await?;
+        self.tell_connections(user);
+        Ok(())
     }
 
     /// The photo an id opens, for anybody who is signed in: whoever is told a name is told the id beside
@@ -95,6 +101,12 @@ impl AvatarService {
             .find_avatar(&avatar_id)
             .await?
             .ok_or_else(avatar_not_found)
+    }
+
+    /// The person's live connections ask again what the others are told of them (AC-07.6).
+    fn tell_connections(&self, user: &User) {
+        self.access_changes
+            .tell(AccessChange::OfPerson(user.id.clone()));
     }
 
     fn count_change(&self, user: &User) -> Result<(), AppError> {

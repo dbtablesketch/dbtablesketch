@@ -12,6 +12,7 @@ export function tabOf(
     name: `${userId} Example`,
     access: "edit",
     is_guest: false,
+    avatar_id: null,
     cursor: null,
     selection: [],
     code_selection: null,

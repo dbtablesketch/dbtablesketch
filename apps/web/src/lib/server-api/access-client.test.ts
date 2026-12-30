@@ -20,7 +20,7 @@ function clientAnswering(answer: () => Response) {
   return { client: new AccessClient(messages, fetchFunction), sent };
 }
 
-test("TM-04.3 the list says what each person really has and where it comes from", async () => {
+test("TM-04.3 AC-07.6 the list says what each person really has and where it comes from", async () => {
   const person = { name: "Bea", email: "bea@example.com", is_guest: false };
   const { client, sent } = clientAnswering(() =>
     Response.json({
@@ -41,6 +41,7 @@ test("TM-04.3 the list says what each person really has and where it comes from"
           granted_level: "view",
           level: "edit",
           source: { kind: "group", group_id: "everyone", name: "Everyone" },
+          avatar_id: "a1",
         },
       ],
       groups: [{ group_id: "everyone", name: "Everyone", is_everyone: true, level: "edit" }],
@@ -75,6 +76,7 @@ test("TM-04.3 the list says what each person really has and where it comes from"
         grantedLevel: "view",
         level: "edit",
         source: { kind: "group", groupId: "everyone", name: "Everyone" },
+        photoAddress: "/api/avatars/a1",
       },
     ],
     groups: [{ groupId: "everyone", name: "Everyone", isEveryone: true, level: "edit" }],

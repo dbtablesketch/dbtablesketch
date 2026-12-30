@@ -419,6 +419,7 @@ impl UserRepository for FakeUserRepository {
             name: new_user.name,
             email: new_user.email,
             role: new_user.role,
+            avatar_id: None,
         };
         users.push((user.clone(), new_user.password_hash));
         Ok(Some(user))
@@ -442,6 +443,7 @@ impl UserRepository for FakeUserRepository {
             name: new_user.name,
             email: new_user.email,
             role: new_user.role,
+            avatar_id: None,
         };
         users.push((user.clone(), new_user.password_hash));
         Ok(Some(user))
@@ -1887,6 +1889,7 @@ pub fn fixture_user() -> User {
         name: "Fixture Admin".to_owned(),
         email: "admin@example.com".to_owned(),
         role: "admin".to_owned(),
+        avatar_id: None,
     }
 }
 

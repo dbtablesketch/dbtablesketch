@@ -66,6 +66,8 @@ pub struct TeamMemberBody {
     /// Whether they are in it because of the sign-in provider, which then decides about their role
     /// (TM-10.4).
     pub is_from_provider: bool,
+    /// The id of their photo for `GET /api/avatars/{avatar_id}`, `null` without one (AC-07.6).
+    pub avatar_id: Option<String>,
 }
 
 impl From<TeamMember> for TeamMemberBody {
@@ -76,6 +78,7 @@ impl From<TeamMember> for TeamMemberBody {
             email: member.email,
             role: member.role,
             is_from_provider: member.is_from_provider,
+            avatar_id: member.avatar_id,
         }
     }
 }

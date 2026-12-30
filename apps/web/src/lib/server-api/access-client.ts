@@ -6,6 +6,7 @@ import {
   type MadeEmailStatus,
   type PendingEmailStatus,
 } from "#lib/server-api/invitation-email.ts";
+import { photoOf } from "#lib/server-api/person-photo.ts";
 import {
   AuthRequestError,
   ServerApiRequester,
@@ -181,6 +182,8 @@ type PersonAccessBody = {
   granted_level: AccessLevel | null;
   level: AccessLevel;
   source: LevelSourceBody;
+  /** The id of their photo, null without one (AC-07.6). */
+  avatar_id?: string | null;
 };
 
 type GroupAccessBody = {
@@ -230,6 +233,7 @@ function personAccessOf(person: PersonAccessBody): PersonAccess {
       source.kind === "group"
         ? { kind: "group", groupId: source.group_id, name: source.name }
         : source,
+    ...photoOf(person.avatar_id),
   };
 }
 

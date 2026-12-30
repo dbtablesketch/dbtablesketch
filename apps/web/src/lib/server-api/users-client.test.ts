@@ -16,7 +16,7 @@ function clientAnswering(answer: () => Response) {
 
 const answering = (body: unknown) => () => new Response(JSON.stringify(body), { status: 200 });
 
-test("SV-10.1 a page is asked for with the search and the cursor, and has the page's names", async () => {
+test("SV-10.1 AC-07.6 a page is asked for with the search and the cursor, and has the page's names", async () => {
   const { client, requests } = clientAnswering(
     answering({
       users: [
@@ -28,6 +28,7 @@ test("SV-10.1 a page is asked for with the search and the cursor, and has the pa
           suspended: true,
           created_at: "2026-12-13T09:30:00Z",
           last_sign_in_at: null,
+          avatar_id: "a1",
         },
       ],
       next_cursor: "after ada",
@@ -44,6 +45,7 @@ test("SV-10.1 a page is asked for with the search and the cursor, and has the pa
         isSuspended: true,
         createdAt: "2026-12-13T09:30:00Z",
         lastSignInAt: null,
+        photoAddress: "/api/avatars/a1",
       },
     ],
     nextCursor: "after ada",

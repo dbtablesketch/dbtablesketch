@@ -15,6 +15,8 @@ pub struct Participant {
     pub id: String,
     /// The name the account has now.
     pub name: String,
+    /// The id of the photo the account has now, `None` without one (AC-07.6).
+    pub avatar_id: Option<String>,
 }
 
 /// A message to store. Not `Debug`, so its text stays out of every log line.

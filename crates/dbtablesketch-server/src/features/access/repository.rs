@@ -13,6 +13,8 @@ pub struct PersonOnDiagram {
     /// Whether they are neither the diagram's owner nor in its team, as the list of who has access
     /// says it (`grants/access_list.rs`).
     pub is_guest: bool,
+    /// The id of their photo, `None` without one (AC-07.6).
+    pub avatar_id: Option<String>,
 }
 
 /// Where levels come from: owning a personal diagram, a role in the diagram's team, and grants to
