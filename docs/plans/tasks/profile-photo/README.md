@@ -84,6 +84,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Done: part 1, committed locally on `feat/profile-photo`, not pushed. To look at: `/design-preview/profile-photo/` with `none`, `photo`, `refused` and `not-loaded`; `/d/online-shop?show=people` and `?show=sharing-team`; `/design-preview/teams/owner`; `/design-preview/users/few`; `/d/online-shop?show=discussions` in a server build.
 - Checks: `prettier --check` and `eslint` pass. The web typecheck has 5 errors, all "Cannot find module ./wasm-modules/...", because the WASM modules are not built in this worktree; no other error.
 - Tests that have not run, in CI or here: `small-photo.test.ts` (new, Vitest), `profile-photo-preview.spec.ts` (new, e2e), the new AC-07.6 test in `tests/server/discussions-preview.spec.ts`, and every existing suite on this change, parity too. Look first at the turned picture (`imageOrientation` together with `resizeWidth`) and the presence, users, team and Manage access tests.
+- Checked by the adviser on the commit `1862c85d` read against AC-07.1 to AC-07.3 and AC-07.6, nothing found; no test of it has run.
 - Left: parts 2 to 4.
 - For part 2: the browser sends a JPEG of 256 by 256, at most 64 KiB (`photoSide`, `largestPhotoBytes` in `small-photo.ts`).
 - For part 3: the app's types `ListedUser`, `TeamMember`, `PersonAccess`, `DiscussionParticipant` and `PresentPerson` have an optional `photoAddress`, which nothing but the preview fills yet: make it from `avatar_id` in the clients and in `listPresentPeople`.

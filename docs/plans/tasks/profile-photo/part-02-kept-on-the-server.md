@@ -20,6 +20,9 @@ The server keeps one small picture for an account and gives it to people who are
 - A new route needs its line in the rules of access and in the lists that tests hold (`PUBLIC_ROUTES` must not have it), and the tests with both databases.
 - An admin's action on the Users page and its audit event: `features/users/`, and a new `AuditKind` is sorted into `can_change_access` in `tests/live_access.rs`.
 - Upgrades from every published release run in CI (DR-08.1) and need nothing more.
+- Work locally: nothing is pushed (README, Local only for now). `cargo check`, `cargo clippy` without `--all-targets` and `cargo fmt --check`, one at a time, then `cargo clean`: another session may be at work on this laptop of 8 GB.
+- `feat/proposals-panel` and `feat/docs-in-the-palette` are not merged and have no migration of their own: the next free number is the one after the newest file here.
+- No test of part 1 has run. The first CI run has to be read for the turned picture (`imageOrientation` with `resizeWidth`), and `small-photo.ts` decodes again when that one is wrong.
 
 ## Code
 
