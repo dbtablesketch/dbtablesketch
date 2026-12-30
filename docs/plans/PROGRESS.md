@@ -258,7 +258,9 @@ in [HISTORY.md](HISTORY.md).
   together. No page shows any of it until `proposals-panel`. Not ticked: PR-05.2
   (`proposals-panel`) and PR-07.2 (`mcp-server`).
 - The landing, download and changelog pages are new (#1383 for #280, 2026-12-30, the
-  owner's own work with a session). **For the owner**: name the site's sitemap in the
+  owner's own work with a session). In its comparison of Browser and Self-Hosted the
+  Browser picture names nobody and the other one has User 1 to User 3 (owner,
+  2026-12-30: real names look too personal). **For the owner**: name the site's sitemap in the
   `robots.txt` of shibbir.me and in Search Console.
 - The assistant on the server merged and folded (#1366 for #191, part issues #1357 to
   #1365; plan in `archive/assistant-server/`): the provider an admin sets up, one
@@ -732,3 +734,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   18 criteria ticked, 1204 / 1423; archived.
 - 2026-12-30: Merged proposals on the server (#1381, eight parts):
   32 criteria ticked, 1236 / 1423; archived.
+- 2026-12-30: Demo users in place of names in the landing page's comparison of
+  Browser and Self-Hosted (#280, the owner's wish).
