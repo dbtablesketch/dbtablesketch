@@ -18,6 +18,11 @@ Programs we did not write connect and work.
 - `server e2e` in CI has the built server and a database already: the clients go there, so no new required check is needed. A new job would want `sync-required-checks.ts` and develop in every open branch.
 - The suite wants a server with test tools of its own (`test_simple_text` and others) for many scenarios. What is left out stands in a file with one reason each, and a scenario that is new in a later version fails until it is looked at.
 - It is the first time that somebody else's reading of the protocol meets ours: leave time for what it finds.
+- #1400 (`assistant-panel`) will probably merge into `develop` while this part runs. Merge `develop` in once it has, before the last run of the checks, so that both are tested together: the changelog, the landing page's comparison, `ci.yml` and `docs/plans/11-ui-architecture.md` are where they can meet.
+- The optional arguments have a list of types (`["string", "null"]`), which some programs may not take: see what both clients and the suite say to it, and write the answer into Handoff.
+- The packages of the clients and the suite are development dependencies with an exact version, and nothing of them goes into the app, the server or the image.
+- This is the last part: wait for every check on the head commit, and only then run `gh pr ready`. Leave no turn open for the adviser in between.
+- Begin with the check runs of `9927d0f4`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

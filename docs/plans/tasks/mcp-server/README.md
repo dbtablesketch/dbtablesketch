@@ -149,6 +149,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - The next free migration number is 0028. The plan of `proposals-server` is in `docs/plans/archive/proposals-server/`.
 - A test in a file of `databaseTestFiles` that opens no database stands in `TESTS_WITHOUT_A_DATABASE` (`crates/dbtablesketch-server/tests/common/test_database.rs`), else the `acceptance` job fails.
 - `assistant-panel` (#1400) runs beside this task, in the editor and in the core's undo history.
+- Checked by the adviser on the code and the new tests, by reading how each walks over the file of tools, the refusal for a first proposal that is gone, and the queue shared by both doors; D32 and D33 are accepted; all 68 checks passed on part 8's commit, and part 9's own tests have not run yet
 - Left: part 10. The Playwright half of MC-04.3 ("Sara, through MCP" in the panel) comes with `proposals-panel`.
 - Local checks: `cargo check` and `clippy` (the server and the 6 test files that changed or are new) and `cargo fmt --check` pass. `bun run check` passes its format and lint; its types have 5 errors, all for the WASM modules, which are not built in this worktree.
 - Decisions: D1 to D33; D32 and D33 are part 9's.
