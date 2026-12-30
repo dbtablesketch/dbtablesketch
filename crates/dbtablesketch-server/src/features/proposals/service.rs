@@ -55,6 +55,14 @@ pub struct SeenProposal {
     pub state: ProposalState,
 }
 
+/// A proposal that was sent. Not `Debug`, as the entry is not.
+pub struct SentProposal {
+    /// The proposal as it is now.
+    pub seen: SeenProposal,
+    /// Whether an earlier request with the same key made it. It can be closed or expired by now.
+    pub was_there_already: bool,
+}
+
 /// A proposal with its patch, as it is at the moment it was read. Not `Debug`, as the entry is not.
 pub struct SeenProposalWithPatch {
     /// Everything but the patch.
@@ -132,37 +140,40 @@ impl ProposalService {
         diagram: DiagramListEntry,
         order: ProposalOrder,
         keyed_request: Option<KeyedRequest>,
-    ) -> Result<SeenProposal, AppError> {
+    ) -> Result<SentProposal, AppError> {
         let service = self.clone();
         let sender = sender.clone();
         // A request ends with its connection, a task does not.
-        let entry = tokio::spawn(async move {
+        let (entry, was_there_already) = tokio::spawn(async move {
             match keyed_request {
                 Some(keyed_request) => {
                     service
                         .send_once(sender, diagram, order, keyed_request)
                         .await
                 }
-                None => {
-                    service
-                        .send_in_a_place(&sender, &diagram, order, None)
-                        .await
-                }
+                None => service
+                    .send_in_a_place(&sender, &diagram, order, None)
+                    .await
+                    .map(|entry| (entry, false)),
             }
         })
         .await
         .map_err(AppError::internal)??;
-        Ok(self.seen_now(entry))
+        Ok(SentProposal {
+            seen: self.seen_now(entry),
+            was_there_already,
+        })
     }
 
-    /// As [`ProposalService::send`], for the first request with this key alone.
+    /// As [`ProposalService::send`], for the first request with this key alone, and whether this was not
+    /// the first.
     async fn send_once(
         &self,
         sender: User,
         diagram: DiagramListEntry,
         order: ProposalOrder,
         keyed_request: KeyedRequest,
-    ) -> Result<ProposalEntry, AppError> {
+    ) -> Result<(ProposalEntry, bool), AppError> {
         let service = self.clone();
         let taken_request = keyed_request.clone();
         let make = async move {
@@ -171,11 +182,12 @@ impl ProposalService {
                 .await
         };
         match self.idempotency.make_once(&keyed_request, make).await? {
-            MadeOnce::Now(entry) => Ok(entry),
+            MadeOnce::Now(entry) => Ok((entry, false)),
             MadeOnce::Before(MadeByKey::Proposal(proposal_id)) => self
                 .proposals
                 .find_proposal_entry(&proposal_id)
                 .await?
+                .map(|entry| (entry, true))
                 .ok_or_else(proposal_not_found),
             MadeOnce::Before(MadeByKey::Diagram(_)) => Err(AppError::IdempotencyKeyReused),
         }

@@ -113,6 +113,28 @@ fn marked_messages(revision: &str) -> Vec<(&'static str, Value)> {
             call_of("create_diagram", json!({ "ddl": MARKER, "name": MARKER })),
         ),
         (
+            "a proposal",
+            call_of(
+                "propose_diagram_changes",
+                json!({ "diagram_id": LIBRARY_ID, "title": MARKER, "message": MARKER, "patch": {
+                    "ops": [{ "op": "table.add", "table": { "id": MARKER, "name": MARKER } }],
+                } }),
+            ),
+        ),
+        (
+            "a proposal that does not run",
+            call_of(
+                "propose_diagram_changes",
+                json!({ "diagram_id": LIBRARY_ID, "title": MARKER, "patch": {
+                    "ops": [{ "op": "table.delete", "id": MARKER }],
+                } }),
+            ),
+        ),
+        (
+            "a proposal's id",
+            call_of("get_proposal_status", json!({ "proposal_id": MARKER })),
+        ),
+        (
             "a cursor",
             call_of("list_diagrams", json!({ "cursor": MARKER })),
         ),

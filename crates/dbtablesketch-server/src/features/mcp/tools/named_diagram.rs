@@ -53,10 +53,15 @@ pub async fn find_diagram(
     } else {
         Err(diagram_not_found())
     };
-    found.map_err(|error| ToolFailure {
+    found.map_err(finding_failure)
+}
+
+/// The refusal of a call about a diagram, which says for `not_found` where the ids are.
+pub fn finding_failure(error: AppError) -> ToolFailure {
+    ToolFailure {
         explanation: matches!(error, AppError::NotFound { .. })
             .then(|| "list_diagrams has the diagrams you can open.".to_owned()),
         error,
         next_step: None,
-    })
+    }
 }

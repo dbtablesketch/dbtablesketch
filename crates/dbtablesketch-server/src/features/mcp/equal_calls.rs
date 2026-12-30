@@ -5,8 +5,11 @@
 use sha2::{Digest, Sha256};
 
 use super::arguments::Arguments;
+use super::tool_answer::ToolFailure;
 use crate::error::AppError;
-use crate::features::api::idempotency::{KeyedRequest, WhileFirstRuns};
+use crate::features::api::idempotency::{
+    KeyedRequest, STILL_CREATING_RETRY_SECONDS, WhileFirstRuns,
+};
 use crate::features::api::token_bearer::TokenBearer;
 
 /// The call with its key, which has to be made before the tool takes an argument. The order of the fields
@@ -26,6 +29,22 @@ pub fn keyed_call(
         body_hash: hash,
         while_first_runs: WhileFirstRuns::Wait,
     })
+}
+
+/// What a call is told that waited too long for the first one like it: `busy`, since no tool has a code for
+/// the `still_creating` of `/v1`, which speaks of a header.
+pub fn first_call_still_runs() -> ToolFailure {
+    ToolFailure {
+        error: AppError::ImportsBusy {
+            retry_after_seconds: STILL_CREATING_RETRY_SECONDS,
+        },
+        explanation: Some(
+            "The same call was sent before and is still running. Send it again unchanged, and you get \
+             what it makes."
+                .to_owned(),
+        ),
+        next_step: None,
+    }
 }
 
 /// The SHA-256, as lowercase hex, of the arguments as JSON with one line for each. The objects of

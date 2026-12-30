@@ -10,12 +10,11 @@ use super::schema_input::take_named_diagram_order;
 use crate::error::AppError;
 use crate::features::api::creating::making_error;
 use crate::features::api::dto::{PublicAddresses, V1DiagramBody};
-use crate::features::api::idempotency::STILL_CREATING_RETRY_SECONDS;
 use crate::features::api::token_bearer::TokenBearer;
 use crate::features::diagram_making::MakingError;
 use crate::features::diagram_making::service::{DiagramMakingService, StoredMadeDiagram};
 use crate::features::mcp::arguments::Arguments;
-use crate::features::mcp::equal_calls::keyed_call;
+use crate::features::mcp::equal_calls::{first_call_still_runs, keyed_call};
 use crate::features::mcp::marked_text::{AnswerMark, LONGEST_SHOWN_NAME, quoted, shortened};
 use crate::features::mcp::tool_answer::ToolFailure;
 use crate::features::mcp::tool_list::McpTool;
@@ -107,17 +106,7 @@ fn creating_failure(error: MakingError) -> ToolFailure {
         };
     }
     match making_error(error) {
-        AppError::StillCreating { .. } => ToolFailure {
-            error: AppError::ImportsBusy {
-                retry_after_seconds: STILL_CREATING_RETRY_SECONDS,
-            },
-            explanation: Some(
-                "The same call was sent before and is still running. Send it again unchanged, and you \
-                 get the diagram it makes."
-                    .to_owned(),
-            ),
-            next_step: None,
-        },
+        AppError::StillCreating { .. } => first_call_still_runs(),
         // The team, for somebody who has just left it.
         error @ AppError::NotFound { .. } => ToolFailure {
             error,

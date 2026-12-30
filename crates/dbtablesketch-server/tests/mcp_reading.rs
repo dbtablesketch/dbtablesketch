@@ -9,7 +9,7 @@ use dbtablesketch_server::error::INTERNAL_ERROR_MESSAGE;
 use serde_json::{Value, json};
 
 use common::mcp_answers::{
-    assert_refused_arguments, call_tool, marked_answer, refused_names, tool_answer_of,
+    answered_id, assert_refused_arguments, call_tool, marked_answer, refused_names, tool_answer_of,
 };
 use common::mcp_requests::{
     NEWEST_REVISION, assert_mcp_answer, mcp_message, mcp_request, send_mcp,
@@ -334,17 +334,6 @@ async fn mc_03_2_a_diagram_that_is_not_there_is_not_found() {
         assert!(texts[0].contains("list_diagrams"), "{}", texts[0]);
         assert!(texts.iter().all(|text| *text == texts[0]), "{texts:?}");
     }
-}
-
-/// The id a line of the answer has for the object with this kind and name.
-fn answered_id(inside: &str, object: &str) -> String {
-    let beginning = format!("- {object}: `");
-    let line = inside
-        .lines()
-        .find_map(|line| line.strip_prefix(&beginning));
-    let id = line.and_then(|line| line.strip_suffix('`'));
-    id.unwrap_or_else(|| panic!("no id of {object} in {inside}"))
-        .to_owned()
 }
 
 /// The ids of everything in a schema that a patch can name.

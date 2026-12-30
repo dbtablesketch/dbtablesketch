@@ -30,14 +30,7 @@ const TOOL_NAMES: [&str; 8] = [
 /// The tools that only a `read_write` token has.
 const WRITING_TOOL_NAMES: [&str; 2] = ["create_diagram", "propose_diagram_changes"];
 
-/// The tools that are described and not built yet. Each part of the plan takes its own out.
-const TOOLS_WITHOUT_A_FUNCTION_YET: [&str; 2] = ["get_proposal_status", "propose_diagram_changes"];
-
 const INVALID_PARAMETERS: i64 = -32602;
-
-fn is_offered(tool_name: &str) -> bool {
-    !TOOLS_WITHOUT_A_FUNCTION_YET.contains(&tool_name)
-}
 
 /// The tools of the file as the protocol lists them: without the fields that are only ours.
 fn expected_list(is_expected: impl Fn(&str) -> bool) -> Vec<Value> {
@@ -71,7 +64,6 @@ async fn mc_07_1_the_list_is_the_file_and_each_tool_has_its_function() {
     let server = SharingServer::start("mcp-tool-list").await;
     let registered = registered_tools(&server.state());
     let mut functions: Vec<&str> = registered.iter().map(|tool| tool.name()).collect();
-    functions.extend(TOOLS_WITHOUT_A_FUNCTION_YET);
     functions.sort_unstable();
     let mut expected = TOOL_NAMES;
     expected.sort_unstable();
@@ -82,7 +74,7 @@ async fn mc_07_1_the_list_is_the_file_and_each_tool_has_its_function() {
         let listed = listed_tools(&server, revision, &made.token).await;
         assert_eq!(
             listed["tools"],
-            json!(expected_list(is_offered)),
+            json!(expected_list(|_| true)),
             "{revision}"
         );
         assert!(listed.get("nextCursor").is_none(), "{revision}");
@@ -157,9 +149,8 @@ async fn mc_07_2_the_list_depends_on_the_scope_alone() {
         for scope in ["read", "read_write"] {
             let made = make_api_token(&server, session_token, None, scope).await;
             let listed = listed_tools(&server, NEWEST_REVISION, &made.token).await;
-            let expected = expected_list(|name| {
-                is_offered(name) && (scope == "read_write" || !WRITING_TOOL_NAMES.contains(&name))
-            });
+            let expected =
+                expected_list(|name| scope == "read_write" || !WRITING_TOOL_NAMES.contains(&name));
             assert_eq!(listed["tools"], json!(expected), "{scope}");
             assert_eq!(listed["cacheScope"], "private", "{scope}");
             assert_eq!(listed["ttlMs"], 300_000, "{scope}");
@@ -175,10 +166,7 @@ async fn mc_07_2_a_tool_outside_the_list_needs_another_scope_and_an_unknown_one_
     // The first use of a token is stored, and the clock stands still after it.
     listed_tools(&server, NEWEST_REVISION, &made.token).await;
     let contents_before = server.database.contents().await;
-    let offered_writing = WRITING_TOOL_NAMES
-        .into_iter()
-        .filter(|name| is_offered(name));
-    for name in offered_writing {
+    for name in WRITING_TOOL_NAMES {
         // The scope counts before the arguments.
         let answer = call_tool(&server, name, json!({ "nothing": 1 }), &made.token).await;
         let text = answer.refusal("insufficient_scope", name);
@@ -190,10 +178,7 @@ async fn mc_07_2_a_tool_outside_the_list_needs_another_scope_and_an_unknown_one_
         "Get_Dialect_Rules",
         "get_dialect_rules ",
     ];
-    for name in unknown_names
-        .into_iter()
-        .chain(TOOLS_WITHOUT_A_FUNCTION_YET)
-    {
+    for name in unknown_names {
         for revision in ["2025-11-25", "2025-06-18"] {
             let call = json!({ "name": name, "arguments": {} });
             let answer = send_mcp(&server, revision, "tools/call", call, Some(&made.token)).await;

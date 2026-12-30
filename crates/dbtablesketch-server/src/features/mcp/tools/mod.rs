@@ -5,6 +5,9 @@ pub mod diagram_link;
 pub mod diagram_list;
 pub mod dialect_rules;
 pub mod named_diagram;
+pub mod proposal_status;
+pub mod proposal_text;
+pub mod propose_changes;
 pub mod schema;
 pub mod schema_input;
 pub mod visualize_schema;
@@ -17,6 +20,8 @@ use create_diagram::CreateDiagramTool;
 use diagram_link::DiagramLinkTool;
 use diagram_list::DiagramListTool;
 use dialect_rules::DialectRulesTool;
+use proposal_status::ProposalStatusTool;
+use propose_changes::ProposeChangesTool;
 use schema::SchemaTool;
 use visualize_schema::VisualizeSchemaTool;
 
@@ -28,6 +33,8 @@ pub fn registered_tools(state: &AppState) -> Vec<Arc<dyn McpTool>> {
         Arc::new(SchemaTool::new(state)),
         Arc::new(DiagramLinkTool::new(state)),
         Arc::new(DialectRulesTool),
+        Arc::new(ProposalStatusTool::new(state)),
         Arc::new(CreateDiagramTool::new(state)),
+        Arc::new(ProposeChangesTool::new(state)),
     ]
 }

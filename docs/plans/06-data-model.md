@@ -503,8 +503,8 @@ The REST API (Phase 4, D29):
   (null: no limit) and `mcp_anonymous` (off), each for `/v1` and `/mcp` as D31
   says. All three are there, and the settings need no migration
 - MCP (D31) has no table of its own. A tool that writes makes its key itself,
-  `mcp`, a space and the SHA-256 of the tool's name and its arguments with
-  sorted keys; no header can hold that space (AP-06.6)
+  the tool's name, a space and the SHA-256 of its arguments with sorted
+  keys; no header can hold that space (AP-06.6)
 
 Proposals (Phase 4, D30):
 

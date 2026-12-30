@@ -121,6 +121,7 @@ export const databaseTestFiles = [
   "mcp_limit",
   "mcp_log",
   "mcp_marks",
+  "mcp_proposals",
   "mcp_reading",
   "mcp_revisions",
   "mcp_tool_list",

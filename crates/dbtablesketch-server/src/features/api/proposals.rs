@@ -30,9 +30,9 @@ use crate::features::proposals::service::{ProposalOrder, ProposalService};
 #[derive(Default, Deserialize)]
 #[serde(default)]
 pub struct SendProposalFields {
-    title: Value,
-    message: Value,
-    patch: Value,
+    pub(crate) title: Value,
+    pub(crate) message: Value,
+    pub(crate) patch: Value,
 }
 
 impl RequestFields for SendProposalFields {
@@ -42,7 +42,7 @@ impl RequestFields for SendProposalFields {
 impl SendProposalFields {
     /// What is proposed; 422 `invalid_fields` with every field that is wrong, 413 `schema_too_large` for
     /// a patch over the import's limit.
-    fn read(self) -> Result<ProposalOrder, AppError> {
+    pub(crate) fn read(self, sent_through: SentThrough) -> Result<ProposalOrder, AppError> {
         let mut field_errors = Vec::new();
         let title = read_title(&self.title)
             .map_err(|error| field_errors.push(error))
@@ -63,7 +63,7 @@ impl SendProposalFields {
                 title,
                 message,
                 operations,
-                sent_through: SentThrough::Api,
+                sent_through,
             }),
             _ => Err(AppError::InvalidFields(field_errors)),
         }
@@ -93,7 +93,7 @@ pub async fn send_proposal(
             &diagram_id,
         )
         .await?;
-    let order = fields.read()?;
+    let order = fields.read(SentThrough::Api)?;
     let keyed_request = key.map(|key| {
         let path = DIAGRAM_PROPOSALS_PATH.replace("{diagram_id}", &diagram.id);
         KeyedRequest {
@@ -106,8 +106,8 @@ pub async fn send_proposal(
     let sent = proposal_service
         .send(&token_bearer.person, diagram, order, keyed_request)
         .await?;
-    let path = PROPOSAL_PATH.replace("{proposal_id}", &sent.entry.id);
-    let data = V1ProposalBody::from_seen(sent, &public_addresses)?;
+    let path = PROPOSAL_PATH.replace("{proposal_id}", &sent.seen.entry.id);
+    let data = V1ProposalBody::from_seen(sent.seen, &public_addresses)?;
     Ok((
         StatusCode::CREATED,
         [(LOCATION, format!("{V1_PATH}{path}"))],

@@ -207,3 +207,14 @@ pub fn quoted_line(answer: &MarkedAnswer, label: &str) -> String {
         .unwrap_or_else(|| panic!("no {label} in {}", answer.inside));
     serde_json::from_str(text).expect("a text in quotes")
 }
+
+/// The id a line of the answer has for the object with this kind and name.
+pub fn answered_id(inside: &str, object: &str) -> String {
+    let beginning = format!("- {object}: `");
+    let line = inside
+        .lines()
+        .find_map(|line| line.strip_prefix(&beginning));
+    let id = line.and_then(|line| line.strip_suffix('`'));
+    id.unwrap_or_else(|| panic!("no id of {object} in {inside}"))
+        .to_owned()
+}
