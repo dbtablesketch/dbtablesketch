@@ -16,6 +16,9 @@ A person stays in the version they are in until they choose the other.
 - `docs-in-the-palette` and `files-with-the-diagram` need the same rule for the address of the site: make it one function of version, channel and mode, with a test on version numbers.
 - The search index is a static file for each build (`website/app/api/search`): look that its address has the build's base path.
 - The switch needs to know which pages the other site has: write the list of addresses into each build, since a request that may answer 404 tells it too late.
+- Write the time of `website build` from part 3's run into Handoff (before: 7 to 8 minutes; at most 4 more).
+- #1422 (steadied tests, AI-03.4 among them) merges soon: merge `origin/develop` before your last push when it is in.
+- Begin with the check runs of `4560f5c9`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

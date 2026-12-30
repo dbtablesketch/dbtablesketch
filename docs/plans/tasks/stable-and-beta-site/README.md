@@ -140,6 +140,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   the cache is not measured; a tag's app is built with the runner's Bun, not the one the
   tag names; a new stored name goes through `storageName` and into the list of
   `storage-names.test.ts`.
+- Checked by the adviser on the commits, Status and Handoff of part 3 (`4560f5c9`), 2026-12-30; its CI was still open, and its diff is reviewed while part 4 runs: what is found comes as a message. D7 is accepted: the adviser rewords WS-04.2 at the fold.
 - Left: parts 4 and 5.
 - Decisions: D7 and D8.
 - Files: the ones above, `scripts/build-pages-site.ts`, `website/playwright.config.ts`,
