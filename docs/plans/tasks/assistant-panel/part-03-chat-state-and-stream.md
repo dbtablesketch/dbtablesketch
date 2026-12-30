@@ -17,6 +17,12 @@ A question goes out, and what comes back in pieces is one message that is right 
 - What a question carries: messages, the parts so far for Continue, the selected tables, the host the person agreed to.
 - The editor's own waiting changes are stored before a question goes out (`whenEditsSettle`), since the server reads the stored document (AI-06.1).
 - Refusals before the stream begins are JSON (`provider_changed`, `assistant_answering`, `busy`, `assistant_limit_reached`, 403, 404); after it began a failure is an event.
+- Part 1's commit had no failed check. Part 2's tests, the Rust ones among them, run for the first time on this part's starting commit. Look at `assistant-consent-*.png` once more in both themes and on the phone: the list is longer now.
+- D9 stands (adviser): the session answer cannot fail because of the assistant, since a key that does not decrypt counts as off, and that is tested.
+- `docs/plans/archive/assistant-server/` is on develop since #1401 (08:15), with `docs/plans/13-assistant-answers.md` for the events. `proposals-server` (#1381) is about to merge, and `mcp-server` runs beside this task then: `features/api/` and `features/mcp/` stay theirs.
+- Merge develop in before the first push of this part.
+- An answer that was given up on this side (Stop, a closed tab) must not come back: what the reader still gets after Stop is dropped, and a new question can go out at once, though the server may say `assistant_answering` for a moment. Decide what the person sees then, and test it.
+- Begin with the check runs of `2be64827`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
