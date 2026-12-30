@@ -31,6 +31,23 @@ const mixedText = Array.from({ length: 24 }, (_, number) =>
 const linesOfCode = (count: number) =>
   Array.from({ length: count }, (_, number) => `SELECT ${number} FROM orders;`).join("\n");
 
+test("AI-03.4 what a section had already is the very same when more of it comes", () => {
+  const start = `${paragraph(1)}\n\n${list(1)}\n\n${code(1)}`;
+  const reader = new AnswerSectionReader();
+  const [, earlierList, earlierCode] = nodesOf(reader.read(start));
+  const longer = `${start}\n\nMore`;
+  const nodes = nodesOf(reader.read(longer));
+  expect(nodes).toEqual(readMessageWithoutLinks(longer));
+  expect(nodes[1]).toBe(earlierList);
+  expect(nodes[2]).toBe(earlierCode);
+
+  // Another text at the same place is read as it is.
+  const other = `${paragraph(1)}\n\n${list(2)}\n\n${code(1)}`;
+  const otherNodes = nodesOf(reader.read(other));
+  expect(otherNodes).toEqual(readMessageWithoutLinks(other));
+  expect(otherNodes[1]).not.toBe(earlierList);
+});
+
 test("AI-03.4 a short text is one section", () => {
   const sections = new AnswerSectionReader().read(`${paragraph(1)}\n\n${code(1)}\n\n${list(1)}`);
   expect(sections).toHaveLength(1);
