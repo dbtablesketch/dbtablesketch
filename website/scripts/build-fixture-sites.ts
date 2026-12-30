@@ -18,6 +18,8 @@ export type FixtureSiteBuild = {
   fixtureFileName: string;
   /** The folder in `website/` the build is copied to. */
   siteFolderName: string;
+  /** The GitHub stars the header has: many in one build, too few to show in the other. */
+  starCount: number;
 };
 
 export const fixtureSiteBuilds: readonly FixtureSiteBuild[] = [
@@ -25,11 +27,13 @@ export const fixtureSiteBuilds: readonly FixtureSiteBuild[] = [
     projectName: "with-release",
     fixtureFileName: "beta-with-manifest.json",
     siteFolderName: "out-with-release",
+    starCount: 1234,
   },
   {
     projectName: "without-release",
     fixtureFileName: "no-releases.json",
     siteFolderName: "out-without-release",
+    starCount: 1,
   },
 ];
 
@@ -42,6 +46,7 @@ export function buildFixtureSites(websiteFolder: string, basePath: string): void
       env: {
         ...process.env,
         NEXT_PUBLIC_BASE_PATH: basePath,
+        SITE_STAR_COUNT: String(build.starCount),
         SITE_RELEASES_FIXTURE: join(
           websiteFolder,
           "scripts",

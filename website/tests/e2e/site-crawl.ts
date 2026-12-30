@@ -51,6 +51,11 @@ export async function crawlSite(
     if (path.endsWith(".json")) {
       continue;
     }
+    // The landing page links its screenshots in full size: pictures, not pages with an h1.
+    if (path.endsWith(".webp")) {
+      expect(response.headers()["content-type"], `${path} is no picture`).toBe("image/webp");
+      continue;
+    }
     if (path.endsWith(".txt") || path.endsWith(".md")) {
       const markdownLinks = [...(await response.text()).matchAll(/\]\((\/[^)\s]+)\)/g)];
       for (const markdownLink of markdownLinks) {

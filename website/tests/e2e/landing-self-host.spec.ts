@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 import { docsPageOrder } from "../../lib/docs/docs-page-order";
+import { serverSlides, showcaseSlides } from "../../lib/landing/showcase-slides";
 import { basePath } from "../../playwright.config";
 
 const wikiFolder = join(import.meta.dirname, "..", "..", "..", "docs", "wiki");
@@ -13,7 +14,7 @@ const downloadPath = `${basePath}/download/`;
 
 test.describe("Landing page self-hosting", () => {
   test(
-    "WS-07.9 with a release the hero has Self-host and the quick start has Docker and Binaries tabs",
+    "WS-07.9 with a release the hero has Self-host and the self-host section has the Docker command",
     { tag: "@with-release" },
     async ({ page }) => {
       await page.goto(`${basePath}/`);
@@ -21,90 +22,169 @@ test.describe("Landing page self-hosting", () => {
       await expect(hero.getByRole("link", { name: "Open the app" })).toBeVisible();
       const selfHost = hero.getByRole("link", { name: "Self-host" });
       await expect(selfHost).toHaveAttribute("href", downloadPath);
-
-      const quickStart = page.locator("section#quick-start");
-      const tabList = quickStart.getByRole("tablist");
-      await expect(tabList).toBeVisible();
-      const tabs = tabList.getByRole("tab");
-      await expect(tabs).toHaveText(["browser", "docker", "binaries"]);
-      const browserTab = tabList.getByRole("tab", { name: "browser" });
-      const dockerTab = tabList.getByRole("tab", { name: "docker" });
-      const binariesTab = tabList.getByRole("tab", { name: "binaries" });
-      await expect(browserTab).toHaveAttribute("aria-selected", "true");
-      await expect(browserTab).toHaveAttribute("aria-controls", "quick-start-panel-browser");
-      await expect(quickStart.getByRole("tabpanel")).toHaveCount(1);
-      await expect(quickStart.getByRole("tabpanel")).toHaveAttribute(
-        "data-quick-start-panel",
-        "browser",
-      );
-      await expect(
-        quickStart.getByRole("tabpanel").getByRole("link", { name: "Open the app" }),
-      ).toBeVisible();
-
-      // Arrow keys move between the tabs and show each one's panel.
-      await browserTab.focus();
-      await page.keyboard.press("ArrowRight");
-      await expect(dockerTab).toBeFocused();
-      await expect(dockerTab).toHaveAttribute("aria-selected", "true");
-      await expect(browserTab).toHaveAttribute("aria-selected", "false");
-      const dockerPanel = quickStart.locator("#quick-start-panel-docker");
-      await expect(dockerPanel).toBeVisible();
-      await expect(quickStart.locator("#quick-start-panel-browser")).toBeHidden();
-      const quickStartDockerCommand = (
-        await dockerPanel.locator("[data-quick-start-command]").first().innerText()
-      )
-        .replace(/^\$\s*/, "")
-        .trim();
-      await expect(dockerPanel).toContainText("Open http://localhost:8080, where setup starts.");
-
-      await page.keyboard.press("ArrowRight");
-      await expect(binariesTab).toBeFocused();
-      await expect(binariesTab).toHaveAttribute("aria-selected", "true");
-      const binariesPanel = quickStart.locator("#quick-start-panel-binaries");
-      await expect(binariesPanel).toBeVisible();
-      await expect(binariesPanel.getByRole("link", { name: "Download page" })).toHaveAttribute(
+      const footer = page.getByRole("navigation", { name: "Footer" });
+      await expect(footer.getByRole("link", { name: "Download" })).toHaveAttribute(
         "href",
         downloadPath,
       );
 
-      await page.keyboard.press("ArrowRight");
-      await expect(browserTab).toBeFocused();
-      await page.keyboard.press("ArrowLeft");
-      await expect(binariesTab).toBeFocused();
-      await page.keyboard.press("Home");
-      await expect(browserTab).toBeFocused();
-      await page.keyboard.press("End");
-      await expect(binariesTab).toBeFocused();
+      const workTogether = page.locator("section#work-together");
+      await expect(workTogether.locator("[data-server-feature-list] > li")).toHaveCount(6);
+      await expect(workTogether.getByRole("link", { name: "Run your own server" })).toHaveAttribute(
+        "href",
+        downloadPath,
+      );
 
-      // Clicking a tab selects it too.
-      await dockerTab.click();
-      await expect(dockerPanel).toBeVisible();
+      // The page says which of the two apps has what, so nobody looks for a server's features here.
+      await expect(page.locator('section#showcase [data-edition="browser"]')).toBeVisible();
+      const editions = page.locator("section#editions");
+      await expect(editions.getByText("Free", { exact: true })).toHaveCount(2);
+      const discussionsChip = { hasText: "Discussions" };
+      await expect(
+        editions.locator('[data-edition-features="browser"] li').filter(discussionsChip),
+      ).toHaveCount(0);
+      await expect(
+        editions.locator('[data-edition-features="server"] li').filter(discussionsChip),
+      ).toHaveCount(1);
 
-      // The Docker tab's command is the one the Download page shows, from the same source.
+      const dockerCommand = await workTogether.locator("[data-self-host-command]").innerText();
+      expect(dockerCommand).toContain("docker run");
+      await expect(
+        workTogether.getByRole("button", { name: "Copy the Docker command" }),
+      ).toBeVisible();
+      await expect(workTogether).toContainText("http://localhost:8080");
+      // Those who prefer Compose get its file and command in place of it, and can go back.
+      await workTogether.getByRole("button", { name: "Compose", exact: true }).click();
+      await expect(workTogether.locator("[data-self-host-compose-file]")).toContainText(
+        "services:",
+      );
+      await expect(workTogether.locator("[data-self-host-command]")).toHaveText(
+        "docker compose up -d",
+      );
+      await expect(workTogether.getByRole("button", { name: "Copy compose.yaml" })).toBeVisible();
+      await workTogether.getByRole("button", { name: "Docker", exact: true }).click();
+      await expect(workTogether.locator("[data-self-host-command]")).toHaveText(dockerCommand);
+      // Docker is the only server download the landing page names until 1.0.0.
+      expect((await workTogether.innerText()).toLowerCase()).not.toContain("binar");
+
+      // The command is the one the Download page shows, from the same source.
       await selfHost.click();
       await expect(page).toHaveURL(new RegExp(`${downloadPath}$`));
-      await expect(page.getByTestId("docker-command-text")).toHaveText(quickStartDockerCommand);
+      await expect(
+        page.getByTestId("docker-command").locator("[data-self-host-command]"),
+      ).toHaveText(dockerCommand);
     },
   );
 
   test(
-    "WS-07.9 with a release every quick start panel shows without JavaScript",
+    "WS-02.1 the header shows the GitHub stars when there is more than one",
     { tag: "@with-release" },
-    async ({ browser }) => {
-      const context = await browser.newContext({ javaScriptEnabled: false });
-      const page = await context.newPage();
+    async ({ page }) => {
+      // The fixture build has 1234 stars (scripts/build-fixture-sites.ts).
       await page.goto(`${basePath}/`);
-      const quickStart = page.locator("section#quick-start");
-      for (const panelId of ["browser", "docker", "binaries"]) {
-        await expect(quickStart.locator(`#quick-start-panel-${panelId}`)).toBeVisible();
-      }
-      await expect(quickStart.locator("#quick-start-panel-docker")).toContainText("docker run");
-      await context.close();
+      const header = page.locator("header");
+      await expect(header.getByRole("link", { name: "GitHub 1.2k stars" }).first()).toBeVisible();
     },
   );
 
   test(
-    "WS-07.9 without a release there is no Self-host, one Browser panel and no link to /download/ anywhere",
+    "WS-02.1 the header shows no number for a single GitHub star",
+    { tag: "@without-release" },
+    async ({ page }) => {
+      await page.goto(`${basePath}/`);
+      const header = page.locator("header");
+      await expect(header.getByRole("link", { name: "GitHub", exact: true }).first()).toBeVisible();
+      await expect(page.locator("[data-star-count]")).toHaveCount(0);
+    },
+  );
+
+  test(
+    "WS-07.9 with a release the showcase switches to the server, which has the app's slides and more",
+    { tag: "@with-release" },
+    async ({ page }) => {
+      await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+      await page.goto(`${basePath}/`);
+      const showcase = page.locator("section#showcase");
+      const tabs = showcase.getByRole("tab");
+      await expect(tabs).toHaveCount(showcaseSlides.length);
+      await expect(showcase.locator('[data-edition="browser"]')).toBeVisible();
+
+      await showcase.getByRole("button", { name: /^Self-Hosted/ }).click();
+      await expect(tabs).toHaveCount(serverSlides.length + showcaseSlides.length);
+      for (const slide of serverSlides) {
+        await showcase.getByRole("tab", { name: slide.label, exact: true }).click();
+        await expect(showcase.locator('[data-edition="server"]')).toBeVisible();
+        const screenshot = showcase.getByRole("img", { name: slide.imageDescription });
+        await expect(screenshot).toHaveAttribute(
+          "src",
+          `${basePath}/landing/${slide.id}-light.webp`,
+        );
+        await expect
+          .poll(() => screenshot.evaluate((image: HTMLImageElement) => image.naturalWidth))
+          .toBeGreaterThan(0);
+      }
+      await showcase.getByRole("tab", { name: "Canvas", exact: true }).click();
+      await expect(showcase.locator('[data-edition="both"]')).toBeVisible();
+
+      await showcase.getByRole("button", { name: /^Browser/ }).click();
+      await expect(tabs).toHaveCount(showcaseSlides.length);
+    },
+  );
+
+  test(
+    "WS-07.9 with a release every feature of both editions is compared, more on demand",
+    { tag: "@with-release" },
+    async ({ page }) => {
+      await page.goto(`${basePath}/`);
+      const compare = page.locator("section#compare");
+      const shownRows = compare.locator("[data-compared-feature]:visible");
+      const allRows = compare.locator("[data-compared-feature]");
+      const totalCount = await allRows.count();
+      await expect(shownRows).toHaveCount(12);
+      await expect(compare.getByRole("button", { name: "Show less" })).toHaveCount(0);
+
+      await compare.getByRole("button", { name: "Show 25 more" }).click();
+      await expect(shownRows).toHaveCount(37);
+      await compare.getByRole("button", { name: "Show all" }).click();
+      await expect(shownRows).toHaveCount(totalCount);
+      await compare.getByRole("button", { name: "Show less" }).click();
+      await expect(shownRows).toHaveCount(12);
+      await expect(compare.getByRole("heading", { level: 2 })).toBeVisible();
+
+      // Differences leaves out what both have in the same way.
+      await compare.getByRole("button", { name: "Differences" }).click();
+      await expect(compare.locator('[data-compared-feature="Minimap"]')).toHaveCount(0);
+      await expect(
+        compare.locator('[data-compared-feature="Several people edit one diagram at once"]'),
+      ).toBeVisible();
+    },
+  );
+
+  test(
+    "WS-07.9 with a release the team demo plays in view and can be paused",
+    { tag: "@with-release" },
+    async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.goto(`${basePath}/`);
+      const demo = page.locator("[data-team-demo]");
+      await demo.evaluate((element) => element.scrollIntoView({ block: "center" }));
+      // It starts over without the added columns, then each person adds one.
+      await expect(demo.getByText("total", { exact: true })).toHaveCount(0);
+      await expect(demo.getByText("name", { exact: true })).toBeVisible({ timeout: 15_000 });
+      await expect(demo.getByText("total", { exact: true })).toBeVisible({ timeout: 15_000 });
+      await demo.getByRole("button", { name: "Pause the team demo" }).click();
+      await expect(demo).toHaveAttribute("data-team-demo", "paused");
+
+      // With reduced motion it stands still on the finished picture.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(`${basePath}/`);
+      await expect(demo).toHaveAttribute("data-team-demo", "paused");
+      await expect(demo.getByText("total", { exact: true })).toBeVisible();
+    },
+  );
+
+  test(
+    "WS-07.9 without a release there is no Self-host, no Docker command and no link to /download/ anywhere",
     { tag: "@without-release" },
     async ({ page }) => {
       await page.goto(`${basePath}/`);
@@ -112,14 +192,13 @@ test.describe("Landing page self-hosting", () => {
       await expect(hero.getByRole("link", { name: "Open the app" })).toBeVisible();
       await expect(hero.getByRole("link", { name: "Self-host" })).toHaveCount(0);
       await expect(page.locator("body")).not.toContainText("Self-host");
+      await expect(page.locator("section#work-together")).toHaveCount(0);
+      await expect(page.locator("section#compare")).toHaveCount(0);
+      await expect(page.locator("section#editions")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /^Self-Hosted/ })).toHaveCount(0);
 
-      const quickStart = page.locator("section#quick-start");
-      await expect(quickStart.getByRole("tablist")).toHaveCount(0);
-      const tabs = quickStart.locator("[data-quick-start-tab]");
-      await expect(tabs).toHaveCount(1);
-      await expect(tabs).toHaveText("browser");
-      expect(await quickStart.innerText()).not.toContain("Docker");
-      await expect(quickStart.locator('[data-quick-start-steps="browser"] > li')).toHaveCount(3);
+      await expect(page.locator("[data-self-host-command]")).toHaveCount(0);
+      await expect(page.locator("body")).not.toContainText("docker run");
 
       const pagePaths = [
         `${basePath}/`,

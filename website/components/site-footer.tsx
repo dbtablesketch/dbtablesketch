@@ -9,6 +9,7 @@ import {
   featureRequestUrl,
   repositoryUrl,
 } from "@/lib/community-links";
+import { loadShownRelease } from "@/lib/download/load-shown-release";
 import { appUrl } from "@/lib/layout.shared";
 
 type FooterLink = {
@@ -16,26 +17,28 @@ type FooterLink = {
   href: string;
   /** GitHub and the app are outside the Next.js site. */
   isExternal?: boolean;
+  /** Shown only when the build has a release, since /download/ is built only then (WS-07). */
+  needsRelease?: boolean;
 };
 
 const footerColumns: { heading: string; links: FooterLink[] }[] = [
   {
-    heading: "product",
+    heading: "Product",
     links: [
       { label: "Open the app", href: appUrl, isExternal: true },
-      { label: "Docs", href: "/docs" },
+      { label: "Download", href: "/download", needsRelease: true },
       { label: "Changelog", href: "/changelog" },
     ],
   },
   {
-    heading: "get_started",
+    heading: "Docs",
     links: [
       { label: "Introduction", href: "/docs" },
       { label: "Getting started", href: "/docs/getting-started" },
     ],
   },
   {
-    heading: "community",
+    heading: "Community",
     links: [
       { label: "Discussions", href: discussionsUrl, isExternal: true },
       { label: "Report an issue", href: bugReportUrl, isExternal: true },
@@ -45,7 +48,8 @@ const footerColumns: { heading: string; links: FooterLink[] }[] = [
   },
 ];
 
-const footerLinkClassName = "text-fd-muted-foreground transition-colors hover:text-fd-foreground";
+const footerLinkClassName =
+  "inline-flex items-center py-3 text-fd-muted-foreground transition-colors hover:text-blueprint sm:py-1.5";
 
 function FooterLinkItem({ footerLink }: { footerLink: FooterLink }) {
   if (footerLink.isExternal) {
@@ -62,55 +66,48 @@ function FooterLinkItem({ footerLink }: { footerLink: FooterLink }) {
   );
 }
 
-/** The site footer, laid out as table cells: the project, then one column per link group. */
+/** The site footer: the project, then one open column per link group, and the drawn name. */
 export function SiteFooter() {
+  const hasRelease = loadShownRelease() !== null;
   return (
-    <footer className="border-t bg-fd-card/40">
-      <div className="mx-auto grid w-full max-w-6xl px-4 py-12 text-sm lg:grid-cols-[1.3fr_3fr]">
-        <div className="flex flex-col gap-4 pb-8 lg:pr-8 lg:pb-0">
-          <Link href="/" className="flex w-fit items-center gap-2">
-            <DbTableSketchLogo />
-            <span className="text-base font-semibold">DBTableSketch</span>
+    <footer className="border-t border-fd-border/60">
+      <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 pt-12 pb-10 text-sm sm:pt-16 lg:grid-cols-[1.4fr_2fr]">
+        <div className="flex flex-col items-start gap-4">
+          <Link href="/" className="flex items-center gap-2.5">
+            <DbTableSketchLogo className="size-8 rounded-lg" />
+            <span className="text-lg font-semibold tracking-tight">DBTableSketch</span>
           </Link>
-          <p className="max-w-xs text-fd-muted-foreground">
-            Design your database on a canvas, right in your browser.
+          <p className="max-w-xs leading-6 text-fd-muted-foreground">
+            Design your database on a canvas or in code, right in your browser.
           </p>
           <a
             href={repositoryUrl}
             aria-label="DBTableSketch on GitHub"
-            className="w-fit rounded-md border p-2 text-fd-muted-foreground transition-colors hover:bg-fd-accent hover:text-fd-foreground"
+            className="flex size-11 items-center justify-center rounded-xl bg-blueprint/10 text-blueprint transition-colors hover:bg-blueprint/20 sm:size-9"
           >
             <GitHubLogoIcon aria-hidden="true" className="size-4" />
           </a>
         </div>
-        <nav
-          aria-label="Footer"
-          className="grid overflow-hidden rounded-lg border bg-fd-card sm:grid-cols-3"
-        >
+        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3">
           {footerColumns.map((footerColumn) => (
-            <div
-              key={footerColumn.heading}
-              className="border-b last:border-b-0 sm:border-r sm:border-b-0 sm:last:border-r-0"
-            >
-              <h2 className="border-b bg-blueprint-soft px-4 py-2 font-mono text-xs font-medium">
-                {footerColumn.heading}
-              </h2>
+            <div key={footerColumn.heading}>
+              <h2 className="mb-1.5 font-semibold sm:mb-2.5">{footerColumn.heading}</h2>
               <ul>
-                {footerColumn.links.map((footerLink) => (
-                  <li key={footerLink.label} className="border-b px-4 py-2 last:border-b-0">
-                    <FooterLinkItem footerLink={footerLink} />
-                  </li>
-                ))}
+                {footerColumn.links
+                  .filter((footerLink) => hasRelease || !footerLink.needsRelease)
+                  .map((footerLink) => (
+                    <li key={footerLink.label}>
+                      <FooterLinkItem footerLink={footerLink} />
+                    </li>
+                  ))}
               </ul>
             </div>
           ))}
         </nav>
       </div>
-      <div className="border-t">
-        <p className="mx-auto w-full max-w-6xl px-4 py-5 font-mono text-xs text-fd-muted-foreground">
-          -- open source under the Apache License 2.0; every feature is free
-        </p>
-      </div>
+      <p className="mx-auto w-full max-w-6xl px-4 pb-8 font-mono text-xs text-fd-muted-foreground">
+        -- open source under the Apache License 2.0; every feature is free
+      </p>
       <FooterWordmark />
     </footer>
   );

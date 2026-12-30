@@ -5,6 +5,7 @@ import { BugIcon, LightbulbIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { bugReportUrl, featureRequestUrl, repositoryUrl } from "@/lib/community-links";
+import { loadStarCount } from "@/lib/community/star-count";
 import { baseOptions } from "@/lib/layout.shared";
 import { source } from "@/lib/source";
 
@@ -50,7 +51,7 @@ const linksTheSidebarAlreadyHas = new Set<string | undefined>([
 ]);
 
 export default function Layout({ children }: { children: ReactNode }) {
-  const sharedOptions = baseOptions();
+  const sharedOptions = baseOptions(loadStarCount());
 
   return (
     <DocsLayout

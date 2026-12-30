@@ -19,7 +19,9 @@ function promptCommands(prompt: string): string[] {
 /** Every command line the Download page shows in its Docker and Binaries sections. */
 async function downloadPageCommands(page: Page): Promise<string[]> {
   const blocks = await page
-    .locator("[data-testid=docker-command] pre code, [data-testid=binaries] pre code")
+    .locator(
+      "[data-testid=docker-command] [data-self-host-command], [data-testid=binaries] pre code",
+    )
     .allTextContents();
   return blocks.flatMap((block) => block.split("\n").map((line) => line.trim()));
 }
