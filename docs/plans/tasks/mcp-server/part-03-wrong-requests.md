@@ -18,6 +18,10 @@ A client that makes a mistake is told so in the protocol's own words, and the lo
 - The answers 405, 406, 413 and 415 of `rmcp` are plain text. An `Accept` without `text/event-stream` is 406 there; the older clients of the wild send both.
 - `rmcp` logs `received request payload` and `response message payload` at `trace`, and the client's info at `info`, with the target `rmcp`. `log_subscriber` is in `crates/dbtablesketch-server/src/logging.rs`; `tests/common/captured_logs.rs` reads the log in tests, and `tests/api_token_secrets.rs` is the pattern of a search for a marker.
 - JSON nested very deep: `serde_json` stops at 128 levels, which is an error of the body and not of a tool.
+- D9 is right, but MC-01.5 says "a request": reword it so that it names `POST` as what answers 403 `cross_origin`, and that `GET` and `DELETE` are told what they are told from anywhere and run nothing. Check `DELETE` against SV-04.13, which does look at it, so the words fit what the server does.
+- D31 (`docs/plans/04-decisions.md`) still says that `rmcp` "fits AGPL-3.0": the project is under Apache-2.0 since 2026-12-30 (D38). Correct that half sentence while you are there.
+- Hold your first push until the Rust jobs on the starting commit have ended (both databases): the tests of the door have never run. The browser jobs need not be waited for.
+- Begin with the check runs of `3198ff8e`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
