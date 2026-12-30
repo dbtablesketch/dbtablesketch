@@ -13,7 +13,8 @@ Rules for these files:
 - The dump is kept exactly as the tool wrote it, so the importer is tested
   on real output (comments, versioned comments, `DELIMITER` blocks, view
   stand-ins, `SET` and `ALTER ... OWNER TO` lines).
-- Every schema is under a license compatible with AGPL-3.0, kept beside it.
+- Every schema keeps its own license, which is beside it. Only tests read these
+  files: no build has them (D38).
 
 | Folder | MySQL | PostgreSQL | License |
 | --- | --- | --- | --- |

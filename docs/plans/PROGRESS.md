@@ -252,6 +252,13 @@ in [HISTORY.md](HISTORY.md).
   parts), which merges only once 0.5.0 is released. **No beta is released
   before `proposals-panel` has merged**: a program can send a proposal, and nobody
   could see it.
+- Open: `fix/index-expressions` for #1386, small fixes: the Tables list shows an index's
+  expression and keeps it, the order and the prefix length when columns are picked, and the
+  website's structured data names the Apache-2.0. With them AI-03.4's speed, which failed
+  on `develop` at `8fce031f` (52 ms, then 56 and 61, of 50): a running answer keeps the
+  blocks that did not change, a frame draws at most 500 new characters, not 800, and
+  no section keeps a copy of the whole text any more, whose garbage was the longest
+  part of those tasks (#1438). It waits for CI.
 - Connect an agent and the reference pages merged and folded (#1420 for #221, part
   issues #1415 to #1419; plan in `archive/mcp-setup-and-reference/`): the page of one's
   API tokens has the settings for four programs, a release carries `openapi-v1.json` and
@@ -777,3 +784,6 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2026-12-31: The pointer of each tool and the laser's size while presenting (#1443):
   2 criteria ticked. Planned RT-08 and RT-09 (D39). An avatar with a menu in the
   corner of the dashboard and the settings (#1445, AC-01.9): 1309 / 1441.
+- 2026-12-30: Small fixes on `fix/index-expressions` (#1386): expressions of an
+  index in the Tables list, the license in the website's structured data, and
+  less work in each frame of a long answer (AI-03.4).

@@ -204,6 +204,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 - In presentation mode the pointer looks like the chosen tool: a pen, a highlighter, an eraser, a crosshair for Arrow and Box, a text cursor, the laser's dot, and a hand for Pan alone. Before, it was a hand for every tool. While editing, the empty canvas has an arrow with the Select tool, not a hand.
 - In presentation mode the laser pointer starts at its thick size, and keeps a size of its own. The other tools start at medium, as before.
+- The Tables list shows an index on an expression with its text, such as `(lower(email))`, in place of `()`. Choosing an index's columns there keeps its expressions, and the descending order and prefix length of the columns that stay.
 - The Issues panel, and the warnings of a review, call a relationship without a name by its two tables. Before, they showed its internal id.
 - In the docs view, the PK, UK and FK marks of a column no longer break in the middle of the word.
 - On a server, the links in mails about a diagram, and the page after an accepted invitation with single sign-on, lead to the diagram also when its id has characters such as `/` or `?`.
