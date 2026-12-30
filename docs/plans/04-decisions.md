@@ -1691,8 +1691,9 @@ prompts are in both. Rights: the rows T1 to T6 of D24.
 - **`rmcp`**, the official Rust SDK (3.17.0, Apache-2.0, which fits AGPL-3.0),
   as a service in the Axum router. It serves both eras and checks the headers.
   Writing it by hand was turned down: the protocol had a large change this year
-  and will have more. What it adds to the image (budget: SV-02.9): (verify)
-  when MC-01 is built, with only the server features on. By itself it answers
+  and will have more. What it adds to the image (budget: SV-02.9): 836,150
+  bytes of gzip with only the server features on, from 25,022,458 to 25,858,608
+  of 26,740,000 (measured in CI, 2026-12-30). By itself it answers
   only the hosts `localhost`, `127.0.0.1` and `::1`, and checks `Origin` only
   with a list; both are set to what SV-04.13 does
 - **`Origin` is checked here and not on `/v1`.** The specification demands it,

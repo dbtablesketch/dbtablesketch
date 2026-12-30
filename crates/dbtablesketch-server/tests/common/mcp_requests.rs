@@ -3,7 +3,7 @@
 //! the server cannot agree with itself.
 
 use axum::body::Body;
-use axum::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, SET_COOKIE};
+use axum::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HOST, SET_COOKIE};
 use axum::http::{Request, StatusCode};
 use serde_json::{Value, json};
 
@@ -56,9 +56,11 @@ pub fn initialize_message(revision: &str) -> Value {
 }
 
 /// A message to `/mcp` with this revision in its header, `None` for no such header. In the newest
-/// revision the headers repeat the method and the tool's name.
+/// revision the headers repeat the method and the tool's name. It names a host, as every client does:
+/// `rmcp` refuses a request without one.
 pub fn mcp_request(revision: Option<&str>, message: &Value, token: Option<&str>) -> Request<Body> {
     let mut request = Request::post(MCP_PATH)
+        .header(HOST, "localhost")
         .header(CONTENT_TYPE, "application/json")
         .header(ACCEPT, "application/json, text/event-stream");
     if let Some(revision) = revision {
