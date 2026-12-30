@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-30.
-- [ ] Part 1 The endpoint, and what it weighs
+- [x] Part 1 The endpoint, and what it weighs (2026-12-30; the size is read from CI by part 2, see Handoff)
 - [ ] Part 2 The door
 - [ ] Part 3 Requests that are wrong, and the log
 - [ ] Part 4 The tool list, and the first tool
@@ -93,15 +93,25 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2026-12-30, adviser): the tools are written in `mcp/tools.json` and not with the macros of `rmcp`. Reason: MC-07.1 and the website's page (WS-08) want one file.
 - D5 (2026-12-30, adviser): a call sent twice is found by a key the server makes, a hash of the tool's name and its arguments with sorted keys, in the table of `Idempotency-Key`, whose keys from a header cannot look like it. Reason: D31, and two requests at one moment are then handled by what `/v1` has.
 - D6 (2026-12-30, adviser): the refusals in front of `rmcp` (401, 403, 409, 429) have the JSON body of `/v1`, not one of JSON-RPC. Reason: they are answers of HTTP, the criteria name AP-01.3's and AP-10's, and a client reads the status.
+- D7 (2026-12-30, part 1): a request without `MCP-Protocol-Version` is refused with 400 and `-32020`, whether its `_meta` names a spoken revision or nothing does; `initialize` and a notification may go without it. When only `_meta` names a revision and it is not spoken, the answer is `-32022`. Reason: only clients before 2025-06-18 go without the header, and the specification 2026-07-28 says a server that does not support them must refuse so; `rmcp` would take such a request for 2025-03-26.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 10.
-- For part 1: start from this README and the part's Code section.
-- `proposals-server` merged on 2026-12-30 (#1381, `941a5ea2`), which this branch begins with. Its plan is in `docs/plans/tasks/proposals-server/` until its fold is on develop, and in `docs/plans/archive/proposals-server/` after that. The last size of the image is 25,022,458 bytes of 26,740,000, and the next free migration number is 0028.
+- Done: part 1. `POST /mcp` answers through `rmcp` 3.17.1 (features `server` and `transport-streamable-http-server`, no default ones) without a session or a stream, in 2026-07-28, 2025-11-25 and 2025-06-18. It has no tool yet: `tools/list` is empty and `tools/call` answers `-32602`. MC-01.2 is reworded by D2.
+- Not run yet: every test of `tests/mcp_revisions.rs` (ten, on both databases). CI on part 1's commit was still open when the part ended, and so were the checks of the commit it began with (`b2cdcba6`).
+- **Part 2 first**: read those check runs, and the size of the image in the log of the job `docker image`, step "Check the image's size against its budget". Before: 25,022,458 bytes, budget 26,740,000. Write the new number here and in D31 (`docs/plans/04-decisions.md`, The transport, where it says "(verify)"). When it is over the budget, look for what can be left out before raising it; `rmcp` has no smaller set of features that still serves HTTP.
+- Left: parts 2 to 10.
+- For part 2:
+  - `/mcp` is open to everybody until its layers are there. They go into `mcp_routes` (`features/mcp/routes.rs`) after the two `.layer` calls, so that they stand outside of the check of the revision, which reads the body.
+  - The tests already send a token with `read`. `tests/common/mcp_requests.rs` has `send_mcp` (a method in a revision, checked to be one JSON object with its id and no `Mcp-Session-Id`), `mcp_request` and `mcp_message` for a request that is changed first, `initialize_message` and `assert_mcp_error`.
+  - A path below `/mcp` answers 404 `not_found` with the body of `/v1`; `/mcp/` is the endpoint too.
+- For part 3: `refuse_other_revisions` (`features/mcp/revisions.rs`) reads the body before `rmcp` does and hands on what it cannot read, so the errors `-32700` and `-32600` are still those of `rmcp`. A body over `max_diagram_bytes` answers 413 `diagram_too_large` there. A header that is no text, or is there twice, is left to `rmcp`.
+- For part 4: `McpServerHandler` (`features/mcp/server_handler.rs`) holds only the version; it is cloned for each request, so what it gets has to be cheap to clone. `rmcp` puts the request's `Parts`, with its extensions, into the `RequestContext`.
+- Known of `rmcp` 3.17.1: it brings five crates (`futures`, `futures-macro`, `pastey`, `rmcp`, `sse-stream`), all with licenses on the allow list, and does not turn on `preserve_order` of `serde_json`. What this server does not offer (`subscriptions/listen` too) is an unknown method by its defaults, 404 in the newest revision.
+- Local checks: `cargo check`, `clippy`, `cargo fmt --check`, prettier, eslint, the crates' licenses and pins pass. `bun run check` ends with five errors in `apps/web`, since this worktree has no built WebAssembly modules (`src/lib/core/wasm-modules/`); nothing there was changed.
+- The next free migration number is 0028. The plan of `proposals-server` is in `docs/plans/tasks/proposals-server/` until its fold is on develop, then in `docs/plans/archive/proposals-server/`.
 - A test in a file of `databaseTestFiles` that opens no database stands in `TESTS_WITHOUT_A_DATABASE` (`crates/dbtablesketch-server/tests/common/test_database.rs`), else the `acceptance` job fails.
 - `assistant-panel` (#1400) runs beside this task, in the editor and in the core's undo history.
-- Decisions: D1 to D6.
-- Files: none yet.
+- Decisions: D1 to D7.
+- Files: `crates/dbtablesketch-server/src/features/mcp/`, `tests/mcp_revisions.rs`, `tests/common/mcp_requests.rs`.
 - Open questions: none.

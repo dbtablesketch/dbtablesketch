@@ -25,6 +25,7 @@ pub mod invitation_steps;
 pub mod keeping_sender;
 pub mod live_client;
 pub mod mailing_server;
+pub mod mcp_requests;
 pub mod notification_steps;
 pub mod openapi_answers;
 pub mod proposal_steps;

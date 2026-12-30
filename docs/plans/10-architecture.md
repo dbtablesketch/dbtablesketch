@@ -246,6 +246,9 @@ src/
 │   │   ├── handlers.rs
 │   │   └── dto.rs          the `data` envelope and the promised answers
 │   ├── mcp/                `/mcp`: the tools over the same services, with `rmcp`, Phase 4 (D31)
+│   │   ├── routes.rs       the one path, and how `rmcp` is set up: no session, no stream
+│   │   ├── revisions.rs    the revisions that are spoken, and the refusal of every other one
+│   │   └── server_handler.rs  what the server says of itself, and what answers a request
 │   └── assistant/          one question with its requests, checks and limits, Phase 4 (D32)
 │       ├── settings.rs     the provider of the page or the environment, and `AskedProvider`, the one a question goes to
 │       ├── provider.rs     trait AssistantProvider (the port), its events and failures

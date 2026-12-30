@@ -113,6 +113,7 @@ export const databaseTestFiles = [
   "live_proposals",
   "live_restart",
   "live_saving",
+  "mcp_revisions",
   "migrations",
   "notifications",
   "password_reset",

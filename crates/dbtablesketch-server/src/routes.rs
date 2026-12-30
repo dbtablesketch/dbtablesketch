@@ -1,4 +1,5 @@
-//! The router's paths: the app's API under `/api/`, the one for programs under `/v1`, then everything else (the app's pages and files).
+//! The router's paths: the app's API under `/api/`, the one for programs under `/v1`, the one for agents
+//! at `/mcp`, then everything else (the app's pages and files).
 
 use axum::Router;
 use axum::extract::{FromRef, FromRequestParts, OriginalUri, Request, State};
@@ -36,6 +37,7 @@ use crate::features::instance::routes::instance_routes;
 use crate::features::instance::service::InstanceSettingsService;
 use crate::features::invitations::routes::invitation_routes;
 use crate::features::live::routes::live_routes;
+use crate::features::mcp::routes::{MCP_PATH, mcp_routes};
 use crate::features::notifications::mail_at_its_turn::UNSUBSCRIBE_PAGE_PATH;
 use crate::features::notifications::routes::notification_routes;
 use crate::features::password_reset::routes::password_reset_routes;
@@ -94,7 +96,7 @@ pub const APP_NOT_BUILT_MESSAGE: &str =
     "This server was built without the app: build apps/web first.";
 
 /// Every path the server answers, before the common layers. Feature routers are merged into
-/// [`api_routes`]; every path outside `/api/` and `/v1` is the app's (`GET` and `HEAD`, 405 otherwise).
+/// [`api_routes`]; every path outside `/api/`, `/v1` and `/mcp` is the app's (`GET` and `HEAD`, 405 otherwise).
 /// A renewed session's cookie goes out with any answer (SV-04.8), and the framing and robots
 /// headers with every answer they cover, refusals and redirects too. The guards' layers read
 /// `state`.
@@ -103,6 +105,7 @@ pub fn app_routes(state: &AppState) -> Router<AppState> {
         .nest(API_PATH, api_routes(state))
         // As a service it gets `/v1/` too, which the fallback of a nested router does not.
         .nest_service(V1_PATH, v1_routes(state))
+        .nest_service(MCP_PATH, mcp_routes(state))
         .fallback(get(serve_app_path))
         .layer(middleware::from_fn(send_renewed_session_cookie))
         .layer(middleware::from_fn(send_framing_and_robots_headers))
