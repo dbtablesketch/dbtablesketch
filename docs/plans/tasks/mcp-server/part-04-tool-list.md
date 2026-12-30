@@ -20,6 +20,10 @@ One file says what there is, and every later tool only adds its function.
 - An argument is checked by the input's schema of the file and then read; both have to say the same. `jsonschema` is a test's dependency only: the reading is by hand, as `RequestFields` does it for `/v1`, and a test runs the schema over the same cases.
 - An unknown tool is `-32602`; a tool that the token's scope hides is a result with `insufficient_scope`. An unexpected failure is `-32603` with SV-01.11's message, its cause in the log.
 - `outputSchema` and structured data are left out (D31). `rmcp` asks the handler's `get_tool` for headers that a schema may name; ours name none.
+- The fold of `proposals-server` is on develop since 11:15 (`8219da0e`), docs only: its plan is in `docs/plans/archive/proposals-server/` there. Merge develop in with your first push (`git merge origin/develop -m "chore:[#216] merge develop into feat/mcp-server"`).
+- `tools.json` is what the website's reference and Connect an agent (the next task, `mcp-setup-and-reference`) read too: keep each field in it plain data, with nothing that only Rust can work out.
+- By the time this part has something to push, the Rust jobs of the starting commit should have ended. Look, and wait for them if they have not; the browser jobs need not be waited for.
+- Begin with the check runs of `c1c41fb4`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
