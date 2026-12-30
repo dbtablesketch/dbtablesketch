@@ -14,7 +14,11 @@ import type {
   ProposalListView,
   ProposalsPanelState,
 } from "#lib/features/proposals/proposal.ts";
-import type { ProposalReader, ProposalsEnd } from "#lib/features/proposals/proposal-rights.ts";
+import {
+  canDecide,
+  type ProposalReader,
+  type ProposalsEnd,
+} from "#lib/features/proposals/proposal-rights.ts";
 import { currentTimeIso } from "#lib/features/diagrams/saved-time.ts";
 import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
 
@@ -30,6 +34,12 @@ export class PreviewProposals implements ProposalsPanelState {
   listName = $state<ProposalListName>("open");
   listProblem = $state<string | null>(null);
   isFocusWanted = $state(false);
+
+  /** Set by the page: shows a proposal on its diagram, and answers why it did not, or null. */
+  showReview: (proposal: Proposal) => Promise<string | null> = async () => null;
+  /** Set while a review is open: closes it. */
+  endReview: () => void = () => {};
+  reviewProblem = $state<string | null>(null);
 
   readonly #areDecisionsRefused: boolean;
   #proposals = $state.raw<Proposal[]>([]);
@@ -89,7 +99,27 @@ export class PreviewProposals implements ProposalsPanelState {
     this.listProblem = null;
   }
 
+  async review(): Promise<void> {
+    if (this.opened?.kind === "ready") {
+      this.reviewProblem = null;
+      this.reviewProblem = await this.showReview(this.opened.proposal);
+    }
+  }
+
+  /** Whether the opened one may be applied by this person. */
+  get isApplyOffered(): boolean {
+    return (
+      canDecide(this.reader) && this.opened?.kind === "ready" && isOpenNow(this.opened.proposal)
+    );
+  }
+
+  /** What its review applied. */
+  takeApplied(): void {
+    this.#change({ state: "applied", closedAt: currentTimeIso(), closedBy: shibbir });
+  }
+
   open(proposalId: string): void {
+    this.reviewProblem = null;
     this.#openedId = proposalId;
   }
 
@@ -122,6 +152,7 @@ export class PreviewProposals implements ProposalsPanelState {
     }
     this.#proposals = this.#proposals.filter(({ id }) => id !== this.#openedId);
     this.#openedId = null;
+    this.endReview();
     return null;
   }
 

@@ -7,7 +7,7 @@ import type { ProposalRequests } from "#lib/server-api/proposals-client.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
 import type { Proposal } from "./proposal.ts";
-import { ProposalsState } from "./proposals-state.svelte.ts";
+import { ProposalsState, type ProposalsPorts } from "./proposals-state.svelte.ts";
 import {
   holdBack,
   noConnection,
@@ -33,14 +33,20 @@ function startPanel() {
   for (const name of Object.keys(requests) as (keyof ProposalRequests)[]) {
     vi.spyOn(requests, name);
   }
-  const reach = { canRead: true };
+  const reach = { canRead: true, canDecide: true };
+  /** The review: it stays open until its signal ends. */
+  const showReview = vi.fn<ProposalsPorts["showReview"]>(
+    ({ signal }) => new Promise((resolve) => signal.addEventListener("abort", () => resolve(null))),
+  );
   const panel = new ProposalsState({
     requests,
     userId: shibbir.id,
     canRead: () => reach.canRead,
+    canDecide: () => reach.canDecide,
+    showReview,
     unexpectedAnswer: "Odd answer.",
   });
-  return { server, requests, raihansRequests: server.requestsOf(raihan), reach, panel };
+  return { server, requests, raihansRequests: server.requestsOf(raihan), reach, panel, showReview };
 }
 
 /** What is on its way comes in. */
@@ -403,4 +409,90 @@ test("PR-02.1 out of reach nothing is asked, and what was on its way does not sh
   expect(await panel.decline(null)).toMatch(/no longer be reached/);
   expect(requests.readProposal).not.toHaveBeenCalled();
   expect(requests.declineProposal).not.toHaveBeenCalled();
+});
+
+describe("the review of the opened proposal", () => {
+  test("PR-03.6 it opens with the stored changes, and closing it leaves the proposal open", async () => {
+    const { panel, requests, showReview, proposalId } = await startWithOpened();
+    vi.mocked(requests.readProposal).mockClear();
+    const review = panel.review();
+    await settle();
+    expect(requests.readProposal).not.toHaveBeenCalled();
+    expect(panel.reviewedId).toBe(proposalId);
+    expect(showReview.mock.lastCall?.[0].patch.ops).toEqual([]);
+    panel.endReview();
+    await review;
+    expect(panel.reviewedId).toBeNull();
+    expect(panel.reviewProblem).toBeNull();
+    expect(openedProposal(panel).state).toBe("open");
+    for (const name of ["applyProposal", "declineProposal", "reopenProposal"] as const) {
+      expect(requests[name]).not.toHaveBeenCalled();
+    }
+  });
+
+  test("PR-03.6 why nothing was shown is said at the proposal, until another one is opened", async () => {
+    const { server, panel, showReview } = await startWithOpened();
+    showReview.mockResolvedValueOnce("Other changes are being reviewed.");
+    await panel.review();
+    expect(panel.reviewProblem).toBe("Other changes are being reviewed.");
+    panel.open(server.send());
+    expect(panel.reviewProblem).toBeNull();
+  });
+
+  test("PR-03.6 changes that cannot be read are asked for once more, then it says so", async () => {
+    const { requests, panel, server, showReview } = startPanel();
+    const proposalId = server.send();
+    await panel.load();
+    vi.mocked(requests.readProposal).mockRejectedValue(noConnection());
+    panel.open(proposalId);
+    await panel.review();
+    expect(requests.readProposal).toHaveBeenCalledTimes(2);
+    expect(showReview).not.toHaveBeenCalled();
+    expect(panel.reviewProblem).toBe("The changes of this proposal could not be loaded.");
+  });
+
+  test("PR-02.2 one that somebody deletes closes its review", async () => {
+    const { panel, raihansRequests, showReview, proposalId } = await startWithOpened();
+    void panel.review();
+    await settle();
+    await raihansRequests.deleteProposal(proposalId);
+    await panel.load();
+    await settle();
+    expect(showReview.mock.lastCall?.[0].signal.aborted).toBe(true);
+    expect(panel.reviewedId).toBeNull();
+    expect(panel.opened).toMatchObject({ kind: "gone" });
+  });
+
+  test("PR-07.4 Apply is offered for an open one alone, to who may decide", async () => {
+    const { panel, reach, showReview } = await startWithOpened();
+    void panel.review();
+    await settle();
+    const { isApplyOffered } = showReview.mock.lastCall![0];
+    expect(isApplyOffered()).toBe(true);
+    reach.canDecide = false;
+    expect(isApplyOffered()).toBe(false);
+    reach.canDecide = true;
+    await panel.decline(null);
+    expect(isApplyOffered()).toBe(false);
+    await panel.reopen();
+    expect(isApplyOffered()).toBe(true);
+  });
+
+  test("PR-05.4 Apply sends the digest of what was seen, and says why when it was not taken", async () => {
+    const { panel, requests, showReview, server, proposalId } = await startWithOpened();
+    void panel.review();
+    await settle();
+    const { apply } = showReview.mock.lastCall![0];
+    const outdated = { code: "review_outdated", message: "Look at it again.", status: 409 };
+    vi.mocked(requests.applyProposal).mockRejectedValueOnce(new AuthRequestError(outdated));
+    await expect(apply("seen")).rejects.toThrow("Look at it again.");
+    expect(server.find(proposalId).state).toBe("open");
+    await apply("seen again");
+    expect(requests.applyProposal).toHaveBeenLastCalledWith(proposalId, {
+      batchId: expect.any(String),
+      digest: "seen again",
+    });
+    await settle();
+    expect(openedProposal(panel)).toMatchObject({ state: "applied", closedBy: shibbir });
+  });
 });

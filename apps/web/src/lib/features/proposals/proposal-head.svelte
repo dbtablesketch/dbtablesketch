@@ -1,6 +1,7 @@
 <!--
   One proposal without its changes (PR-02): its texts, who sent it, who closed it and why, and what this
-  person may do with it. Apply is not here: it stands in the review only (PR-07.3).
+  person may do with it. It stands in the panel and in the review. Apply is not here: the review has it
+  (PR-07.3).
 -->
 <script lang="ts">
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
@@ -19,15 +20,26 @@
     reader: ProposalReader;
     now: Date;
     isReopening: boolean;
-    /** Why it could not be reopened. */
+    /** Why it could not be reopened or shown. */
     problem: string | null;
+    /** Opens its review; left out in the review itself. */
+    onReview?: () => void;
     onDecline: () => void;
     onReopen: () => void;
     onDelete: () => void;
   };
 
-  let { proposal, reader, now, isReopening, problem, onDecline, onReopen, onDelete }: Props =
-    $props();
+  let {
+    proposal,
+    reader,
+    now,
+    isReopening,
+    problem,
+    onReview,
+    onDecline,
+    onReopen,
+    onDelete,
+  }: Props = $props();
 
   const state = $derived(proposalStateAt(proposal, now));
   const mayDecide = $derived(canDecide(reader));
@@ -75,10 +87,13 @@
     </p>
   {/if}
 
-  {#if mayDecide || mayDelete}
+  {#if onReview || mayDecide || mayDelete}
     <div class="flex flex-wrap gap-1.5">
+      {#if onReview}
+        <Button size="sm" onclick={onReview}>{proposalMessages.review}</Button>
+      {/if}
       {#if mayDecide && state === "open"}
-        <Button variant="outline" size="sm" id="proposal-decline" onclick={onDecline}>
+        <Button variant="outline" size="sm" data-proposal-question="decline" onclick={onDecline}>
           {proposalMessages.decline}
         </Button>
       {:else if mayDecide}
@@ -98,7 +113,7 @@
           variant="ghost"
           size="sm"
           class="text-muted-foreground"
-          id="proposal-delete"
+          data-proposal-question="delete"
           onclick={onDelete}
         >
           {proposalMessages.delete}

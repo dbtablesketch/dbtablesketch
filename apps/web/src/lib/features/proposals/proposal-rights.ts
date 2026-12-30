@@ -14,7 +14,7 @@ export type ProposalReader = { userId: string; level: AccessLevel };
 export type ProposalsEnd = "access_ended" | "other_account";
 
 /** Apply, decline and reopen. */
-export const canDecide = ({ level }: ProposalReader): boolean =>
+export const canDecide = ({ level }: Pick<ProposalReader, "level">): boolean =>
   level === "edit" || level === "admin";
 
 /** With comment only what one's own token sent. */

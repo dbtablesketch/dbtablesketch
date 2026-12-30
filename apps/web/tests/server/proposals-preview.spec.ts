@@ -237,8 +237,8 @@ test("PR-07.4 view and comment decide nothing, and comment deletes what its own 
   page,
 }) => {
   for (const [viewName, namesOfOwn] of [
-    ["proposals-view-only", []],
-    ["proposals-can-comment", ["Delete"]],
+    ["proposals-view-only", ["Review changes"]],
+    ["proposals-can-comment", ["Review changes", "Delete"]],
   ] as const) {
     await openProposalsPreview(page, viewName);
     await openProposal(page, "Split the name of a user");
@@ -246,11 +246,11 @@ test("PR-07.4 view and comment decide nothing, and comment deletes what its own 
     await expect(proposalHead(page)).toContainText("People who can edit this diagram decide");
     await proposalButton(page, "Back").click();
     await openProposal(page, "Add wishlists");
-    await expect(proposalHead(page).getByRole("button")).toHaveCount(0);
+    await expect(proposalHead(page).getByRole("button")).toHaveText(["Review changes"]);
     await proposalButton(page, "Back").click();
     await proposalListTab(page, "Closed").click();
     await openProposal(page, "Remove the reviews");
-    await expect(proposalHead(page).getByRole("button")).toHaveCount(0);
+    await expect(proposalHead(page).getByRole("button")).toHaveText(["Review changes"]);
   }
 });
 

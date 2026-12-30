@@ -602,6 +602,7 @@
           layout,
           level: () => (access?.isEnded ? "view" : (access?.level ?? null)),
           isAccessEnded: () => access?.isEnded ?? false,
+          changeReview: () => changeReview,
         })
       : null;
   if (proposalsInEditor) {
@@ -2540,11 +2541,21 @@
   />
 {/if}
 
+{#snippet proposalReviewHead()}
+  {#if proposals?.opened}
+    {@const { ProposalReviewHead, proposals: panelState, userId } = proposals.opened}
+    <ProposalReviewHead proposals={panelState} reader={{ userId, level: proposals.level }} />
+  {/if}
+{/snippet}
+
 {#if changeReview.screen}
   <changeReview.screen.ChangeReview
     class="fixed inset-0 z-50"
     title={changeReview.screen.title}
     reviewed={changeReview.reviewed}
+    unfitting={changeReview.unfitting}
+    about={proposals?.isReviewing ? proposalReviewHead : undefined}
+    isApplyOffered={changeReview.isApplyOffered}
     refusal={changeReview.refusal}
     notice={changeReview.notice}
     onApply={changeReview.apply}

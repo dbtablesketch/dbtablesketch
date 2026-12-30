@@ -706,10 +706,22 @@ const outcome = await changeReview.show({
   without Apply, and can be applied once they fit (AI-07.3, PR-05.2). `nameOf`
   names what was deleted since
 - `signal` closes the review when it ends. `onApplied` gets what was applied
-- For proposals there are `firstChanges` (what was listed when it was sent, for
-  `edited_since`) and `applyReviewed`, which applies in place of the open
-  diagram's core and gets the reviewed answer with its `digest`. Nothing uses
-  them yet. Who sent a proposal has no place of its own in the review
+- With `firstChanges` (what was listed when it was sent) a change whose old value
+  is another one now has the label "Edited since", with the value then, now and
+  proposed (PR-05.3). When the changes do not fit, the diagram is drawn as it is
+  and that list says what was meant (`unfitting`, `meant-changes.ts`)
+- `describeMisfit` puts why an operation does not run into the caller's words,
+  `changedNotice` the notice of PR-03.6. `isApplyOffered` is asked again whenever
+  something it reads changes; without it there is no Apply and no reason
+- `applyReviewed` applies in place of the open diagram's core and gets the
+  reviewed answer with its `digest`
+- Hide unchanged (PR-03.3) is the same for every review. The canvas works
+  everything out as before and leaves `CanvasState.hiddenObjectIds` out of what
+  it draws, so nothing moves
+- A proposal is shown by `reviewProposal` (`features/proposals/proposal-review.ts`),
+  which `ProposalsState.review` calls: from Review changes at its head, and from
+  a link. What stands above the list is the caller's snippet `about`: for a
+  proposal its head with Decline, Reopen and Delete (`proposal-review-head.svelte`)
 - `tryChanges` tries changes without showing anything, or says why they do not
   fit
 - Whoever may not edit can still look: Apply is off and says why. A caller

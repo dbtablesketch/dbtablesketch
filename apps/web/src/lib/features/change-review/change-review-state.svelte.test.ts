@@ -8,7 +8,7 @@ import { CoreRequestError } from "#lib/core";
 import { changeReviewStateMessages as labels } from "#lib/i18n/change-review-state-messages.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 
-import { ChangeReviewState, showWhatIsNew } from "./change-review-state.svelte.ts";
+import { ChangeReviewState, showWhatIsNew, type Misfit } from "./change-review-state.svelte.ts";
 import type { PatchReview, ReviewedPatch } from "./reviewed-changes.ts";
 
 vi.mock("./load-change-review.ts", () => ({
@@ -354,6 +354,57 @@ describe("changes that have their ids", () => {
       12,
     );
     expect(await outcome).toEqual({ outcome: "applied" });
+  });
+
+  test("PR-05.2 with a list of what was meant the diagram shows as it is, and the changes again once they fit", async () => {
+    const { review, core, changeDiagram } = openEditor();
+    const listed = {
+      added: [],
+      changed: [],
+      removed: [],
+      schemas: { added: [], changed: [], removed: [] },
+    };
+    const describeMisfit = vi.fn(({ nameOf }: Misfit) => `Gone: ${nameOf("posts-id")}`);
+    void review.show({
+      ...withIds,
+      firstChanges: listed,
+      changedNotice: "It is another one now.",
+      describeMisfit,
+    });
+    await settle();
+    expect(review.reviewed).not.toBeNull();
+    expect(review.unfitting).toBeNull();
+
+    core.failure = goneError();
+    changeDiagram();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(review.reviewed).toBeNull();
+    expect(review.unfitting).toEqual({ base, listed });
+    expect(review.refusal).toBe("Gone: posts");
+    expect(describeMisfit.mock.lastCall?.[0].operation).toEqual(givenOperations[0]);
+
+    core.failure = null;
+    changeDiagram();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(review.unfitting).toBeNull();
+    expect(review.reviewed).not.toBeNull();
+    expect(review.refusal).toBeNull();
+    expect(review.notice).toBe("It is another one now.");
+  });
+
+  test("PR-07.4 to whom Apply is not offered nothing is applied, and nobody says why", async () => {
+    const { review, editor, session } = openEditor();
+    const may = $state({ apply: false });
+    editor.refusal = "You can no longer edit this diagram.";
+    void review.show({ ...withIds, isApplyOffered: () => may.apply });
+    await settle();
+    expect(review.isApplyOffered).toBe(false);
+    expect(review.refusal).toBeNull();
+    await review.apply(review.reviewed!);
+    expect(session.applyReviewed).not.toHaveBeenCalled();
+    may.apply = true;
+    expect(review.isApplyOffered).toBe(true);
+    expect(review.refusal).toBe("You can no longer edit this diagram.");
   });
 
   test("AI-07.3 a review whose signal ends closes, and nothing is applied from it", async () => {

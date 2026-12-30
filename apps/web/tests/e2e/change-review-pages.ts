@@ -20,6 +20,7 @@ export const nextReviewStep = (page: Page) => barButton(page, "Next change");
 export const previousReviewStep = (page: Page) => barButton(page, "Previous change");
 export const applyChanges = (page: Page) => barButton(page, "Apply");
 export const closeReview = (page: Page) => barButton(page, "Close");
+export const hideUnchanged = (page: Page) => page.getByRole("checkbox", { name: "Hide unchanged" });
 export const showLayoutChanges = (page: Page) =>
   page.getByRole("checkbox", { name: "Show layout changes" });
 

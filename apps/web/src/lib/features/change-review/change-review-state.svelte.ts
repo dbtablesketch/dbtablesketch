@@ -2,7 +2,7 @@
 // anywhere, has the open diagram's core try it, and resolves once the person has applied or closed
 // it. While it is open it follows the diagram, so what is on the screen is what Apply does. Nothing
 // is changed, saved or sent before that.
-import type { Id, Operation, RequestPayload } from "@dbtablesketch/core-protocol";
+import type { Id, Operation } from "@dbtablesketch/core-protocol";
 import { tick, untrack } from "svelte";
 
 import { CoreRequestError } from "#lib/core";
@@ -15,6 +15,7 @@ import type { ViewportState } from "#lib/state/viewport-state.svelte.ts";
 
 import { loadChangeReview } from "./load-change-review.ts";
 import { namesIn } from "./object-names.ts";
+import type { ChangesThatDoNotFit, ListedChanges } from "./meant-changes.ts";
 import type { PatchReview, ReviewedPatch } from "./reviewed-changes.ts";
 
 /** The diagram behind an open review is tried again at most this often. */
@@ -29,9 +30,19 @@ export type ChangesToReview = {
    */
   hasOwnIds?: boolean;
   /** What an earlier review of the patch listed, for the answer's `edited_since` (PR-05.3). */
-  firstChanges?: RequestPayload<"patch.review">["first_changes"];
+  firstChanges?: ListedChanges;
   /** The name of an object the diagram may not have any more. */
   nameOf?: (id: Id) => string | null;
+  /** Says why an operation does not run, in place of the review's own words (PR-05.2). */
+  describeMisfit?: (misfit: Misfit) => string;
+};
+
+/** An operation that does not run on the diagram as it is. */
+export type Misfit = {
+  operation: Operation;
+  error: CoreRequestError;
+  /** The name an object has, or had when it was seen last. */
+  nameOf: (id: Id) => string | null;
 };
 
 export type ReviewRequest = ChangesToReview & {
@@ -39,7 +50,14 @@ export type ReviewRequest = ChangesToReview & {
   title: string;
   /** The undo step's name. */
   undoLabel: string;
-  /** Changes that do not fit the diagram are shown with the reason too, and can fit later (PR-05.2). */
+  /** What is said when the diagram has changed what is listed. */
+  changedNotice?: string;
+  /** Whether the person may apply the changes; asked again whenever something it reads changes. */
+  isApplyOffered?: () => boolean;
+  /**
+   * Changes that do not fit the diagram are shown with the reason too, and can fit later (PR-05.2).
+   * With `firstChanges` the diagram is drawn as it is, and that list says what was meant.
+   */
   isShownWithoutFit?: boolean;
   /** Closes the review when it ends, and nothing can be applied from it any more. */
   signal?: AbortSignal;
@@ -105,11 +123,19 @@ export class ChangeReviewState {
   /** The review over the editor; null until the core has tried the changes. */
   screen = $state.raw<ReviewScreen | null>(null);
   reviewed = $state.raw<ReviewedPatch | null>(null);
+  /** In place of `reviewed` while the changes do not fit and a list of them is known. */
+  unfitting = $state.raw<ChangesThatDoNotFit | null>(null);
   /** That what is listed is not what was listed before. */
   notice = $state<string | null>(null);
   /** Why the changes do not fit the diagram as it is now. */
   #problem = $state<string | null>(null);
-  readonly refusal = $derived.by(() => this.#ports.changeRefusal() ?? this.#problem);
+  readonly isApplyOffered = $derived.by(() => this.#visit?.request.isApplyOffered?.() ?? true);
+  /** To whom Apply is not offered nobody says why it would be off. */
+  readonly refusal = $derived.by(
+    () => (this.isApplyOffered ? this.#ports.changeRefusal() : null) ?? this.#problem,
+  );
+  /** The diagram of the last review that fitted, for the names of what was deleted since. */
+  #lastBase: ArrayBuffer | null = null;
 
   #isLooking = false;
   #isApplying = false;
@@ -224,10 +250,26 @@ export class ChangeReviewState {
       if (!visit.request.isShownWithoutFit || operationIndexOf(error) === null) {
         throw error;
       }
-      if (visit === this.#visit) {
-        this.#problem = this.#wordsOf(error, visit.changes);
-      }
+      await this.#showMisfit(error, visit);
       return null;
+    }
+  }
+
+  /** Says why the changes do not fit, and shows what was meant where that is known. */
+  async #showMisfit(error: unknown, visit: Visit): Promise<void> {
+    const { firstChanges: listed } = visit.changes;
+    const base =
+      listed === undefined || operationIndexOf(error) === null
+        ? null
+        : await this.#ports.session.serialize({ markSaved: false }).catch(() => null);
+    if (visit !== this.#visit) {
+      return;
+    }
+    this.#problem = this.#wordsOf(error, visit.changes, base);
+    if (listed !== undefined && base !== null) {
+      this.unfitting = { base, listed };
+      this.reviewed = null;
+      this.notice = null;
     }
   }
 
@@ -236,7 +278,9 @@ export class ChangeReviewState {
       visit.hasAnswer = true;
       visit.changes = { ...visit.changes, operations: reviewed.answer.ops, hasOwnIds: true };
     }
+    this.#lastBase = reviewed.base;
     this.reviewed = reviewed;
+    this.unfitting = null;
   }
 
   /** The diagram as it is and what the changes do to it: asked together, so nothing comes between. */
@@ -290,15 +334,13 @@ export class ChangeReviewState {
         return;
       }
       if (this.reviewed?.answer.digest !== reviewed.answer.digest) {
-        this.notice = labels.diagramChanged;
+        this.notice = visit.request.changedNotice ?? labels.diagramChanged;
       }
       this.#problem = null;
       this.#take(reviewed, visit);
     } catch (error) {
-      if (visit === this.#visit) {
-        // The last review stays on the screen, and says why it cannot be applied.
-        this.#problem = this.#wordsOf(error, visit.changes);
-      }
+      // Without a list of what was meant the last review stays on the screen, and says why.
+      await this.#showMisfit(error, visit);
     } finally {
       if (visit === this.#visit) {
         this.#isLooking = false;
@@ -308,7 +350,11 @@ export class ChangeReviewState {
   }
 
   /** An error in words: an operation that does not run by its place, with names where there are any. */
-  #wordsOf(error: unknown, { nameOf }: ChangesToReview): string {
+  #wordsOf(
+    error: unknown,
+    { operations, nameOf, describeMisfit }: ChangesToReview,
+    base: ArrayBuffer | null = null,
+  ): string {
     const message = error instanceof Error ? error.message : String(error);
     const operationIndex = operationIndexOf(error);
     if (!(error instanceof CoreRequestError) || operationIndex === null) {
@@ -316,12 +362,21 @@ export class ChangeReviewState {
     }
     // The core names what the diagram has. What was deleted since is in the last review's diagram, or
     // known to whoever handed the changes over.
+    const lastNameOf = (id: Id): string | null => {
+      for (const file of [base, this.#lastBase]) {
+        const name = file && namesIn(file, [id]).get(id);
+        if (name) {
+          return name;
+        }
+      }
+      return nameOf?.(id) ?? null;
+    };
+    const operation = operations[operationIndex];
+    if (describeMisfit && operation) {
+      return describeMisfit({ operation, error, nameOf: lastNameOf });
+    }
     const { id } = error.details;
-    const lastBase = this.reviewed?.base;
-    const name =
-      typeof id === "string"
-        ? ((lastBase && namesIn(lastBase, [id]).get(id)) ?? nameOf?.(id) ?? null)
-        : null;
+    const name = typeof id === "string" ? lastNameOf(id) : null;
     const reason = name === null ? message : message.replaceAll(id as string, () => name);
     return labels.doesNotFit(operationIndex + 1, reason);
   }
@@ -374,7 +429,7 @@ export class ChangeReviewState {
   /** Applies what the person saw, or nothing: the core compares the digest (AI-07.3). */
   apply = async (reviewed: ReviewedPatch): Promise<void> => {
     const visit = this.#visit;
-    if (visit === null || this.#isApplying || this.refusal !== null) {
+    if (visit === null || this.#isApplying || !this.isApplyOffered || this.refusal !== null) {
       return;
     }
     this.#isApplying = true;
@@ -404,7 +459,7 @@ export class ChangeReviewState {
         this.#isOutdated = true;
         await this.#look();
         if (visit === this.#visit && error.code === "conflict") {
-          this.notice = labels.diagramChanged;
+          this.notice = visit.request.changedNotice ?? labels.diagramChanged;
         }
       } else {
         this.#problem = this.#wordsOf(error, visit.changes);
@@ -449,6 +504,8 @@ export class ChangeReviewState {
     this.#visit = null;
     this.screen = null;
     this.reviewed = null;
+    this.unfitting = null;
+    this.#lastBase = null;
     this.notice = null;
     this.#problem = null;
     this.#isLooking = false;

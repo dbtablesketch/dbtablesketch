@@ -30,10 +30,12 @@
     () => answerReview ?? { title: "Add wishlists", undoLabel: "Add wishlists" },
   );
   let reviewed = $state.raw<ReviewedPatch | null>(untrack(() => answerReview?.reviewed ?? null));
-  let refusal = $state<string | null>(null);
+  let refusal = $state<string | null>(untrack(() => answerReview?.refusal ?? null));
+  const unfitting = untrack(() => answerReview?.unfitting ?? null);
+  const proposal = untrack(() => answerReview?.proposal);
 
   onMount(async () => {
-    if (reviewed !== null) {
+    if (reviewed !== null || unfitting !== null) {
       return;
     }
     try {
@@ -54,6 +56,9 @@
   class="fixed inset-0 z-50"
   {title}
   {reviewed}
+  {unfitting}
+  about={proposal?.about}
+  isApplyOffered={proposal?.isApplyOffered() ?? true}
   {refusal}
   onApply={apply}
   onClose={() => onEnd("closed")}

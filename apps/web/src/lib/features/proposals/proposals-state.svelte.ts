@@ -2,12 +2,14 @@
 // from the server through the requests it is given. What a person decides is sent once: when its answer
 // is lost, the proposal is read again and shows what is true, also when somebody else was faster
 // (PR-04.7).
+import { newObjectId } from "#lib/core";
 import { problemMessageOf } from "#lib/features/teams/request-problem.ts";
 import { proposalMessages } from "#lib/i18n/proposal-messages.ts";
 import {
   ProposalClosedError,
   type ProposalClosing,
   type ProposalListPage,
+  type ProposalPatch,
   type ProposalRequests,
 } from "#lib/server-api/proposals-client.ts";
 import { AuthRequestError, unexpectedAnswerCode } from "#lib/server-api/server-api-request.ts";
@@ -23,6 +25,7 @@ import type {
 } from "./proposal.ts";
 import { isProposalId } from "./proposal-address.ts";
 import { currentTime, proposalStateAt } from "./proposal-expiry.ts";
+import type { ProposalToReview } from "./proposal-review.ts";
 
 export type ProposalsPorts = {
   requests: ProposalRequests;
@@ -37,6 +40,10 @@ export type ProposalsPorts = {
   unexpectedAnswer: string;
   /** The number on the tab, when it is there before the panel. */
   openCount?: OpenProposalCount;
+  /** Whether this person may apply, decline and reopen now. */
+  canDecide: () => boolean;
+  /** Shows a proposal on the diagram until it is applied or closed; answers why it was not, or null. */
+  showReview: (proposalToReview: ProposalToReview) => Promise<string | null>;
 };
 
 type ReadProposals = { proposals: Proposal[]; nextAfter: string | null };
@@ -48,6 +55,14 @@ export class ProposalsState implements ProposalsPanelState {
   moreProblem = $state<string | null>(null);
   opened = $state.raw<OpenedProposal | null>(null);
   isFocusWanted = $state(false);
+  /** The proposal whose review is open, null while there is none. */
+  reviewedId = $state<string | null>(null);
+  #reviewFailure = $state.raw<{ id: string; problem: string } | null>(null);
+  readonly reviewProblem: string | null = $derived.by(() =>
+    this.#reviewFailure !== null && this.#reviewFailure.id === this.opened?.id
+      ? this.#reviewFailure.problem
+      : null,
+  );
   readonly openCount: OpenProposalCount;
 
   #read = $state.raw<ReadProposals | null>(null);
@@ -75,7 +90,13 @@ export class ProposalsState implements ProposalsPanelState {
   #listReading: Promise<void> | null = null;
   /** Whether the list is to be read once more after what is on its way. */
   #isListWanted = false;
+  /** The last reading of the opened proposal. */
+  #openedReading: Promise<void> = Promise.resolve();
   #isDeciding = false;
+  /** The changes of the proposal that was read last; the server never changes them. */
+  #lastPatch: { id: string; patch: ProposalPatch } | null = null;
+  /** The review that is open or about to be; its end closes it. */
+  #review: { id: string; ending: AbortController } | null = null;
 
   constructor(ports: ProposalsPorts) {
     this.#ports = ports;
@@ -147,6 +168,8 @@ export class ProposalsState implements ProposalsPanelState {
   }
 
   open(proposalId: string): void {
+    this.endReview();
+    this.#reviewFailure = null;
     const listed = this.#read?.proposals.find(({ id }) => id === proposalId);
     this.opened =
       listed === undefined
@@ -155,18 +178,111 @@ export class ProposalsState implements ProposalsPanelState {
     void this.#readOpened();
   }
 
-  /** Opens what a link asks for. An address can hold anything, and only an id goes into a request. */
+  /**
+   * Opens what a link asks for with its review (PR-02.3). An address can hold anything, and only an id
+   * goes into a request.
+   */
   openAsked(askedText: string): void {
     this.isFocusWanted = true;
     if (isProposalId(askedText)) {
       this.open(askedText);
+      void this.review();
     } else {
+      this.endReview();
       this.#openedNumber += 1;
       this.opened = { kind: "gone", id: askedText };
     }
   }
 
+  async review(): Promise<void> {
+    const id = this.opened?.id;
+    if (id === undefined || this.#review !== null) {
+      return;
+    }
+    const review = { id, ending: new AbortController() };
+    this.#review = review;
+    this.#reviewFailure = null;
+    try {
+      const patch = await this.#patchOf(id);
+      const { opened } = this;
+      if (review.ending.signal.aborted || opened?.kind !== "ready") {
+        return;
+      }
+      if (patch === null) {
+        const problem = this.#ports.canRead()
+          ? proposalMessages.notReadable
+          : proposalMessages.outOfReach;
+        this.#reviewFailure = { id, problem };
+        return;
+      }
+      this.reviewedId = id;
+      const problem = await this.#ports.showReview({
+        proposal: opened.proposal,
+        patch,
+        isApplyOffered: () => this.#isApplyOffered(id),
+        apply: (digest) => this.#apply(digest),
+        signal: review.ending.signal,
+      });
+      this.#reviewFailure = problem === null ? null : { id, problem };
+    } finally {
+      if (this.#review === review) {
+        this.#review = null;
+        this.reviewedId = null;
+      }
+    }
+  }
+
+  /** Closes the review, such as when its proposal is gone. */
+  endReview(): void {
+    const review = this.#review;
+    this.#review = null;
+    this.reviewedId = null;
+    review?.ending.abort();
+  }
+
+  /** The changes of the opened proposal, null when they could not be read. */
+  async #patchOf(proposalId: string): Promise<ProposalPatch | null> {
+    const readPatch = () => (this.#lastPatch?.id === proposalId ? this.#lastPatch.patch : null);
+    if (readPatch() === null || this.opened?.kind === "loading") {
+      // A live message can have it read once more meanwhile, and only the last answer counts.
+      let reading: Promise<void> | null = null;
+      while (reading !== this.#openedReading) {
+        reading = this.#openedReading;
+        await reading;
+      }
+    }
+    if (readPatch() === null && this.opened?.id === proposalId) {
+      // That reading failed, or was for another one.
+      await this.#readOpened();
+    }
+    return readPatch();
+  }
+
+  #isApplyOffered(proposalId: string): boolean {
+    const { opened } = this;
+    return (
+      this.#ports.canDecide() &&
+      opened?.kind === "ready" &&
+      opened.id === proposalId &&
+      isOpen(opened.proposal)
+    );
+  }
+
+  /** Applies the opened proposal as its review showed it; throws with the reason when it did not. */
+  async #apply(digest: string): Promise<void> {
+    const batchId = newObjectId();
+    const problem = await this.#decide(async ({ id }) => {
+      await this.#ports.requests.applyProposal(id, { batchId, digest });
+      // Its answer is not the proposal, which now says who applied it.
+      void this.#readOpened();
+    }, isAppliedBy(this.#ports.userId));
+    if (problem !== null) {
+      throw new Error(problem);
+    }
+  }
+
   goToList(): void {
+    this.endReview();
     this.#openedNumber += 1;
     this.opened = null;
   }
@@ -284,7 +400,12 @@ export class ProposalsState implements ProposalsPanelState {
   }
 
   /** Reads the opened proposal, which keeps showing meanwhile. */
-  async #readOpened(): Promise<void> {
+  #readOpened(): Promise<void> {
+    this.#openedReading = this.#readOpenedNow();
+    return this.#openedReading;
+  }
+
+  async #readOpenedNow(): Promise<void> {
     const { opened } = this;
     // One that is gone does not come back.
     if (opened === null || opened.kind === "gone" || !this.#ports.canRead()) {
@@ -295,7 +416,10 @@ export class ProposalsState implements ProposalsPanelState {
     const openedNumber = this.#openedNumber;
     const isCurrent = () => openedNumber === this.#openedNumber && this.#ports.canRead();
     try {
-      const { proposal } = await this.#ports.requests.readProposal(id);
+      const { proposal, patch } = await this.#ports.requests.readProposal(id);
+      if (this.opened?.id === id) {
+        this.#lastPatch = { id, patch };
+      }
       if (isCurrent()) {
         this.#take(proposal);
       }
@@ -411,6 +535,9 @@ export class ProposalsState implements ProposalsPanelState {
   }
 
   #takeGone(proposalId: string): void {
+    if (this.#review?.id === proposalId) {
+      this.endReview();
+    }
     this.#changeRows((rows) => rows.filter(({ id }) => id !== proposalId));
     if (this.opened?.id === proposalId) {
       this.#openedNumber += 1;
@@ -443,6 +570,11 @@ const isDeclinedBy =
   (userId: string) =>
   ({ state, closedBy }: Proposal): boolean =>
     state === "declined" && closedBy?.id === userId;
+
+const isAppliedBy =
+  (userId: string) =>
+  ({ state, closedBy }: Proposal): boolean =>
+    state === "applied" && closedBy?.id === userId;
 
 const isGone = (error: unknown): boolean =>
   error instanceof AuthRequestError && error.status === 404;

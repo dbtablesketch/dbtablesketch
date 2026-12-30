@@ -69,6 +69,10 @@ export interface ProposalsPanelState {
   readAgain(): void;
   open(proposalId: string): void;
   goToList(): void;
+  /** Why the opened proposal could not be shown on the diagram, null while nothing is wrong. */
+  readonly reviewProblem: string | null;
+  /** Shows the opened proposal on the diagram (PR-03), until the person closes the review. */
+  review(): Promise<void>;
   /** Each of these is about the opened proposal. */
   decline(reason: string | null): Promise<DecisionProblem>;
   reopen(): Promise<DecisionProblem>;

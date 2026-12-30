@@ -10,8 +10,8 @@
 
   import { proposalMessages } from "#lib/i18n/proposal-messages.ts";
 
-  import DecideProposalDialog from "./decide-proposal-dialog.svelte";
-  import type { ProposalQuestion, ProposalsPanelState } from "./proposal.ts";
+  import type { ProposalsPanelState } from "./proposal.ts";
+  import ProposalDecisions from "./proposal-decisions.svelte";
   import ProposalHead from "./proposal-head.svelte";
   import ProposalList from "./proposal-list.svelte";
   import type { ProposalReader, ProposalsEnd } from "./proposal-rights.ts";
@@ -45,10 +45,6 @@
   });
 
   let panel = $state<HTMLElement | null>(null);
-  let question = $state<ProposalQuestion>("decline");
-  let isAsking = $state(false);
-  let isReopening = $state(false);
-  let reopenProblem = $state<string | null>(null);
 
   const focusStart = () => panel?.querySelector<HTMLElement>("[data-proposals-focus]")?.focus();
 
@@ -60,7 +56,6 @@
   });
 
   async function open(proposalId: string) {
-    reopenProblem = null;
     proposals.open(proposalId);
     await tick();
     focusStart();
@@ -77,105 +72,69 @@
       row.focus();
     }
   }
-
-  function ask(asked: ProposalQuestion) {
-    reopenProblem = null;
-    question = asked;
-    isAsking = true;
-  }
-
-  /** The button that asked is gone once the answer was yes. */
-  function focusAfterQuestion() {
-    const askingButton = document.getElementById(`proposal-${question}`);
-    if (askingButton === null) {
-      focusStart();
-    } else {
-      askingButton.focus();
-    }
-  }
-
-  async function reopen() {
-    if (isReopening) {
-      return;
-    }
-    isReopening = true;
-    reopenProblem = null;
-    const proposalId = proposals.opened?.id;
-    const problem = await proposals.reopen();
-    isReopening = false;
-    // Another one may be open by now.
-    if (proposals.opened?.id !== proposalId) {
-      return;
-    }
-    reopenProblem = problem;
-    await tick();
-    if (document.activeElement === document.body) {
-      focusStart();
-    }
-  }
 </script>
 
-<div bind:this={panel} class="flex h-full min-h-0 flex-col" data-proposals-panel>
-  {#if end !== null}
-    <p role="status" class="shrink-0 border-b px-3 py-2 text-xs" data-proposals-end>
-      {proposalMessages.ended[end]}
-    </p>
-  {/if}
-  {#if proposals.opened === null}
-    <div class="min-h-0 flex-1">
-      <ProposalList {proposals} {now} onOpen={(proposalId) => void open(proposalId)} />
-    </div>
-  {:else}
-    {@const { opened } = proposals}
-    <div class="flex min-h-0 flex-1 flex-col">
-      <div class="shrink-0 border-b p-2">
-        <Button variant="ghost" size="sm" onclick={() => void goBack()} data-proposals-focus>
-          <ArrowLeftIcon aria-hidden="true" />{proposalMessages.back}
-        </Button>
-      </div>
-      {#if opened.kind === "ready"}
-        <!-- It scrolls, so the keyboard has to reach it, also where it has no button. -->
-        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-        <div
-          role="group"
-          aria-label={opened.proposal.title}
-          tabindex="0"
-          class="min-h-0 flex-1 overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-        >
-          <ProposalHead
-            proposal={opened.proposal}
-            {reader}
-            {now}
-            {isReopening}
-            problem={reopenProblem}
-            onDecline={() => ask("decline")}
-            onReopen={() => void reopen()}
-            onDelete={() => ask("delete")}
-          />
+<ProposalDecisions {proposals} onFocusStart={focusStart}>
+  {#snippet children(decisions)}
+    <div bind:this={panel} class="flex h-full min-h-0 flex-col" data-proposals-panel>
+      {#if end !== null}
+        <p role="status" class="shrink-0 border-b px-3 py-2 text-xs" data-proposals-end>
+          {proposalMessages.ended[end]}
+        </p>
+      {/if}
+      {#if proposals.opened === null}
+        <div class="min-h-0 flex-1">
+          <ProposalList {proposals} {now} onOpen={(proposalId) => void open(proposalId)} />
         </div>
       {:else}
-        <div class="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-sm">
-          {#if opened.kind === "failed"}
-            <p role="alert" class="wrap-anywhere text-destructive">{opened.problem}</p>
-            <Button variant="outline" size="sm" onclick={() => proposals.readAgain()}>
-              {proposalMessages.tryAgain}
+        {@const { opened } = proposals}
+        <div class="flex min-h-0 flex-1 flex-col">
+          <div class="shrink-0 border-b p-2">
+            <Button variant="ghost" size="sm" onclick={() => void goBack()} data-proposals-focus>
+              <ArrowLeftIcon aria-hidden="true" />{proposalMessages.back}
             </Button>
+          </div>
+          {#if opened.kind === "ready"}
+            <!-- It scrolls, so the keyboard has to reach it, also where it has no button. -->
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+            <div
+              role="group"
+              aria-label={opened.proposal.title}
+              tabindex="0"
+              class="min-h-0 flex-1 overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            >
+              <ProposalHead
+                proposal={opened.proposal}
+                {reader}
+                {now}
+                isReopening={decisions.isReopening}
+                problem={decisions.reopenProblem ?? proposals.reviewProblem}
+                onReview={() => void proposals.review()}
+                onDecline={decisions.onDecline}
+                onReopen={decisions.onReopen}
+                onDelete={decisions.onDelete}
+              />
+            </div>
           {:else}
-            <p role="status" class="text-muted-foreground">
-              {opened.kind === "gone" ? proposalMessages.gone : proposalMessages.loadingProposal}
-            </p>
+            <div
+              class="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-sm"
+            >
+              {#if opened.kind === "failed"}
+                <p role="alert" class="wrap-anywhere text-destructive">{opened.problem}</p>
+                <Button variant="outline" size="sm" onclick={() => proposals.readAgain()}>
+                  {proposalMessages.tryAgain}
+                </Button>
+              {:else}
+                <p role="status" class="text-muted-foreground">
+                  {opened.kind === "gone"
+                    ? proposalMessages.gone
+                    : proposalMessages.loadingProposal}
+                </p>
+              {/if}
+            </div>
           {/if}
         </div>
       {/if}
     </div>
-  {/if}
-</div>
-
-<DecideProposalDialog
-  isOpen={isAsking}
-  {question}
-  onDecline={(reason) => proposals.decline(reason)}
-  onDelete={() => proposals.delete()}
-  onClose={() => (isAsking = false)}
-  onReturnFocus={focusAfterQuestion}
-/>
+  {/snippet}
+</ProposalDecisions>

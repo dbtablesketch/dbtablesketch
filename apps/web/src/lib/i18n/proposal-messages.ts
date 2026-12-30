@@ -50,6 +50,41 @@ export const proposalMessages = {
   declineReason: "Reason",
   /** For somebody who may not decide about an open one. */
   whoDecides: "People who can edit this diagram decide about it.",
+  /** Opens the review, in which Apply is. */
+  review: "Review changes",
+  /** The review of a proposal whose diagram somebody else has changed (PR-03.6). */
+  diagramChanged: "The diagram has changed. This is the proposal on the diagram as it is now.",
+  undoLabel: (title: string) => `Apply proposal ${title}`,
+  notReadable: "The changes of this proposal could not be loaded.",
+  /** Why it does not fit (PR-05.2): "Add column discount: the table orders was deleted." */
+  misfit: (operationText: string, reason: string) =>
+    `${operationText}: ${reason}${reason.endsWith(".") ? "" : "."}`,
+  /** The kind is one of `kinds` below. */
+  wasDeleted: (kind: string, name: string) => `the ${kind} ${name} was deleted`,
+  kinds: {
+    schema: "schema",
+    enum: "enum",
+    table: "table",
+    column: "column",
+    index: "index",
+    check: "check",
+    relationship: "relationship",
+    group: "group",
+    note: "note",
+    object: "object",
+  },
+  /** What an operation does, by its name; an object is "column discount", or its kind alone. */
+  operations: {
+    add: (object: string) => `Add ${object}`,
+    update: (object: string) => `Change ${object}`,
+    delete: (object: string) => `Delete ${object}`,
+    move: (object: string) => `Move ${object}`,
+    swap: (object: string) => `Swap the ends of ${object}`,
+    duplicate: (object: string) => `Copy ${object}`,
+    set_members: (object: string) => `Change what is in ${object}`,
+    layout: "Change the layout",
+    objects: "Change several objects",
+  },
   decline: "Decline",
   reopen: "Reopen",
   delete: "Delete",

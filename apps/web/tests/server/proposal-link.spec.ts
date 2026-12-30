@@ -2,9 +2,10 @@
 // one that is not there. The page is a member of the shop's team; `request` is the team's owner.
 import { newObjectId } from "../../src/lib/core/object-ids";
 import { header } from "../e2e/canvas-behavior-pages";
+import { applyChanges, changeReview, closeReview, expectReview } from "../e2e/change-review-pages";
 import { shareShopWithMember } from "./access-steps";
 import { member } from "./account-steps";
-import { onlineShopId, onlineShopText, openOnlineShop } from "./diagram-steps";
+import { onlineShopId, onlineShopText, openOnlineShop, storedDiagram } from "./diagram-steps";
 import {
   makeProposingToken,
   proposalButton,
@@ -23,7 +24,7 @@ const diagramPath = `/d/${onlineShopId}`;
 const proposalPath = (proposalId: string) => `${diagramPath}?proposal=${proposalId}`;
 const goneSentence = "This proposal does not exist anymore.";
 
-test("PR-02.3 the link opens the proposal, and a reload the diagram alone", async ({
+test("PR-02.3 PR-07.3 the link opens the review and applies nothing, and a reload the diagram alone", async ({
   page,
   request,
   server,
@@ -32,7 +33,13 @@ test("PR-02.3 the link opens the proposal, and a reload the diagram alone", asyn
   const token = await makeProposingToken(request);
   const proposalId = await sendProposal(server.origin, token, "Add the day of birth");
   await page.goto(proposalPath(proposalId));
+  await expectReview(page, "Add the day of birth");
+  await expect(applyChanges(page)).toBeEnabled();
+  await closeReview(page).click();
+  await expect(changeReview(page)).toHaveCount(0);
+  expect((await storedDiagram(page)).revision).toBe(1);
   await expect(proposalHead(page)).toContainText("Add the day of birth");
+  await expect(proposalHead(page)).toContainText("Open");
   await expect(header(page, "orders")).toBeAttached();
   await expect(proposalButton(page, "Back")).toBeFocused();
   await expect(page).toHaveURL(`${server.origin}${diagramPath}`);
@@ -43,7 +50,7 @@ test("PR-02.3 the link opens the proposal, and a reload the diagram alone", asyn
   await expect(proposalHead(page)).toHaveCount(0);
 });
 
-test("PR-02.3 the link opens the proposal also after signing in first", async ({
+test("PR-02.3 the link opens the review also after signing in first", async ({
   page,
   request,
   server,
@@ -60,7 +67,8 @@ test("PR-02.3 the link opens the proposal also after signing in first", async ({
   await page.getByLabel("Email").fill(member.email);
   await page.getByLabel("Password").fill(member.password);
   await page.keyboard.press("Enter");
-  await expect(proposalHead(page)).toContainText("Add the day of birth");
+  await expectReview(page, "Add the day of birth");
+  await expect(applyChanges(page)).toHaveCount(0);
   await expect(page).toHaveURL(`${server.origin}${diagramPath}`);
 });
 
@@ -90,6 +98,7 @@ for (const kind of ["deleted", "unknown", "malformed"] as const) {
     await expect(proposalsPanel(page)).toContainText(goneSentence);
     await expect(header(page, "orders")).toBeAttached();
     await expect(proposalHead(page)).toHaveCount(0);
+    await expect(changeReview(page)).toHaveCount(0);
     if (kind === "malformed") {
       expect(proposalRequests).toEqual([]);
     }

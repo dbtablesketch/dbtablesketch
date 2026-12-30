@@ -13,7 +13,7 @@ import { LiveProposals } from "./live-proposals.svelte.ts";
 import { OpenProposalCount } from "./open-proposal-count.svelte.ts";
 import type { OpenedProposals, ProposalsSurroundings } from "./open-proposals.ts";
 import { createProposalCommands, type ProposalCommandPorts } from "./proposal-commands.ts";
-import type { ProposalsEnd } from "./proposal-rights.ts";
+import { canDecide, type ProposalsEnd } from "./proposal-rights.ts";
 
 export type EditorProposalsPorts = {
   layout: ProposalCommandPorts["layout"];
@@ -21,6 +21,8 @@ export type EditorProposalsPorts = {
   level: () => AccessLevel | null;
   /** Whether the diagram was deleted or is out of the person's reach. */
   isAccessEnded: () => boolean;
+  /** The editor's review of changes. */
+  changeReview: ProposalsSurroundings["changeReview"];
   /** The first page of the open proposals, for the number before the panel is there. */
   readOpenProposals: () => Promise<ProposalListPage>;
   /** Loads the panel and who reads it. */
@@ -72,6 +74,11 @@ export class EditorProposals {
     return this.#ports.isAccessEnded() ? "access_ended" : null;
   }
 
+  /** Whether the review that is open is a proposal's. */
+  get isReviewing(): boolean {
+    return this.opened !== null && this.opened.proposals.reviewedId !== null;
+  }
+
   /** The number on the tab; none is told to somebody who may not know it any more. */
   get openCount(): number {
     return this.#canRead ? this.#count.value : 0;
@@ -86,6 +93,7 @@ export class EditorProposals {
     const wasOtherAccount = this.#isOtherAccount;
     this.#isOtherAccount = isOtherAccount;
     if (isOtherAccount) {
+      this.opened?.proposals.endReview();
       this.#count.takeOpen(0, []);
     } else if (wasOtherAccount) {
       // The tab loads it again when it shows, and `followDiagram` reads the number.
@@ -144,6 +152,8 @@ export class EditorProposals {
       const opened = await this.#ports.open({
         openCount: this.#count,
         canRead: () => this.#canRead,
+        canDecide: () => canDecide(this),
+        changeReview: this.#ports.changeReview,
       });
       if (this.#askedText !== null) {
         opened.proposals.openAsked(this.#askedText);

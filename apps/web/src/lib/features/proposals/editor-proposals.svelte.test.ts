@@ -3,11 +3,13 @@ import type { LiveJoinedMessage, LiveProposalMessage } from "@dbtablesketch/core
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { newObjectId } from "#lib/core";
+import type { ChangeReviewState } from "#lib/features/change-review/change-review-state.svelte.ts";
 import type { RightPanelTab } from "#lib/state/layout-state.svelte.ts";
 import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
 import { EditorProposals, type EditorProposalsPorts } from "./editor-proposals.svelte.ts";
 import type { OpenedProposals } from "./open-proposals.ts";
+import { reviewProposal } from "./proposal-review.ts";
 import { ProposalsState } from "./proposals-state.svelte.ts";
 import {
   holdBack,
@@ -49,14 +51,22 @@ function startEditor() {
       layout.rightPanelTab = tab;
     }),
   };
+  /** The editor's review: it stays open until its signal ends. */
+  const show = vi.fn<ChangeReviewState["show"]>(
+    ({ signal }) =>
+      new Promise((resolve) =>
+        signal?.addEventListener("abort", () => resolve({ outcome: "closed" })),
+      ),
+  );
   const open = vi.fn<EditorProposalsPorts["open"]>(
-    async (surroundings) =>
+    async ({ changeReview, ...surroundings }) =>
       ({
         proposals: new ProposalsState({
           requests,
           userId: shibbir.id,
           unexpectedAnswer: "Odd answer.",
           ...surroundings,
+          showReview: (proposalToReview) => reviewProposal(changeReview(), proposalToReview),
         }),
         userId: shibbir.id,
       }) as OpenedProposals,
@@ -65,10 +75,11 @@ function startEditor() {
     layout,
     level: () => access.level,
     isAccessEnded: () => access.isEnded,
+    changeReview: () => ({ show }),
     readOpenProposals: () => requests.listProposals("open", null),
     open,
   });
-  return { access, layout, open, proposals, requests, server };
+  return { access, layout, open, proposals, requests, server, show };
 }
 
 test("PR-02.5 View > Proposals opens and closes the tab, where the diagram has proposals", () => {
@@ -217,4 +228,55 @@ test("PR-02.2 another account sees no number, and gets a panel of its own", asyn
   await settle();
   expect(open).toHaveBeenCalledTimes(2);
   expect(proposals.openCount).toBe(1);
+});
+
+test("PR-02.3 PR-07.3 a link shows the review of its proposal and applies nothing, also when it is read again meanwhile", async () => {
+  const { proposals, requests, server, show } = startEditor();
+  const proposalId = newObjectId();
+  server.send({ id: proposalId, title: "Add wishlists" });
+  const { letGo } = holdBack(requests, "readProposal");
+  proposals.showProposal(proposalId);
+  await settle();
+  expect(proposals.isReviewing).toBe(false);
+  // The answer to the link's own reading does not count any more, only what it says of the changes.
+  proposals.live.take(told);
+  letGo();
+  await settle();
+  expect(show).toHaveBeenCalledOnce();
+  expect(show.mock.lastCall?.[0]).toMatchObject({ title: "Add wishlists", hasOwnIds: true });
+  expect(proposals.isReviewing).toBe(true);
+  expect(server.find(proposalId).state).toBe("open");
+});
+
+test("PR-07.4 Apply is offered by the level of this moment, and never on an ended diagram", async () => {
+  const { access, proposals, server, show } = startEditor();
+  const proposalId = newObjectId();
+  server.send({ id: proposalId });
+  proposals.showProposal(proposalId);
+  await settle();
+  const isApplyOffered = () => show.mock.lastCall?.[0].isApplyOffered?.();
+  for (const [level, isOffered] of [
+    ["edit", true],
+    ["comment", false],
+    ["admin", true],
+    ["view", false],
+  ] as const) {
+    access.level = level;
+    expect(isApplyOffered(), level).toBe(isOffered);
+  }
+  access.level = "admin";
+  access.isEnded = true;
+  expect(isApplyOffered()).toBe(false);
+});
+
+test("PR-02.2 another account that signs in closes the review", async () => {
+  const { proposals, server, show } = startEditor();
+  const proposalId = newObjectId();
+  server.send({ id: proposalId });
+  proposals.showProposal(proposalId);
+  await settle();
+  proposals.followAccount(true);
+  await settle();
+  expect(show.mock.lastCall?.[0].signal?.aborted).toBe(true);
+  expect(proposals.isReviewing).toBe(false);
 });

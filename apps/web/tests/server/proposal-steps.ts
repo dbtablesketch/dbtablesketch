@@ -1,6 +1,8 @@
 // Steps in the Proposals tab of the right panel, for the design preview and the real editor.
+import type { Operation } from "@dbtablesketch/core-protocol";
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
+import { expectReview } from "../e2e/change-review-pages";
 import { readTeamId } from "./access-steps";
 import { admin } from "./account-steps";
 import { makeTeamTokenThroughApi } from "./api-token-steps";
@@ -38,6 +40,12 @@ export async function openProposal(page: Page, title: string): Promise<void> {
   await expect(proposalHead(page)).toBeVisible();
 }
 
+/** Shows the opened proposal on the diagram. */
+export async function reviewOpenedProposal(page: Page, title: string): Promise<void> {
+  await proposalButton(page, "Review changes").click();
+  await expectReview(page, title);
+}
+
 /** Opens the tab in the editor, with its list there. */
 export async function openProposalsTab(page: Page): Promise<void> {
   await proposalsTab(page).click();
@@ -57,23 +65,25 @@ export async function makeProposingToken(request: APIRequestContext): Promise<st
   return makeTeamTokenThroughApi(request, teamId, "Schema script", admin.password, "read_write");
 }
 
-/** A program with this token proposes a column for the online shop. Returns the proposal's id. */
+const newColumn: Operation[] = [
+  { op: "column.add", table_id: "users", column: { id: "born_on", name: "born_on" } },
+];
+
+/** A program with this token proposes a column, or other changes, for the online shop. Returns its id. */
 export async function sendProposal(
   origin: string,
   tokenText: string,
   title: string,
+  operations: Operation[] = newColumn,
 ): Promise<string> {
   const answer = await fetch(`${origin}/v1/diagrams/${onlineShopId}/proposals`, {
     method: "POST",
     headers: { Authorization: `Bearer ${tokenText}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       title,
-      patch: {
-        version: 1,
-        ops: [{ op: "column.add", table_id: "users", column: { id: "born_on", name: "born_on" } }],
-      },
+      patch: { version: 1, ops: operations },
     }),
   });
   expect(answer.status).toBe(201);
-  return ((await answer.json()) as { id: string }).id;
+  return ((await answer.json()) as { data: { id: string } }).data.id;
 }

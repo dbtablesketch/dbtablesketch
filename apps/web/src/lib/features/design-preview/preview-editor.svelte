@@ -765,6 +765,41 @@
   let isReviewOpen = $state(shownOnOpen === "changes");
   /** The changes of an answer (AI-10.4) while they are reviewed; null for the preview's own. */
   let answerReview = $state.raw<PreviewReview | null>(null);
+  if (proposals) {
+    void proposals.loadTab().then(({ proposals: panelState, tryPreviewProposal }) => {
+      panelState.showReview = async (proposal) => {
+        const tried = await tryPreviewProposal(
+          diagram,
+          proposal,
+          startShortSession,
+          editor.gridStep,
+        );
+        if ("problem" in tried) {
+          return tried.problem;
+        }
+        panelState.endReview = () => void endReview("closed");
+        const focusedBefore = document.activeElement;
+        answerReview = {
+          ...tried,
+          proposal: {
+            about: proposalReviewHead,
+            isApplyOffered: () => panelState.isApplyOffered,
+          },
+          onEnd: (outcome) => {
+            panelState.endReview = () => {};
+            if (outcome === "applied") {
+              panelState.takeApplied();
+            }
+            if (focusedBefore instanceof HTMLElement && focusedBefore.isConnected) {
+              focusedBefore.focus();
+            }
+          },
+        };
+        isReviewOpen = true;
+        return null;
+      };
+    });
+  }
   /** Told how the review ended that the AI tab opened. */
   let onAssistantReviewEnd: ((outcome: "applied" | "closed") => void) | null = null;
   /** Whether a screen of its own is over the editor, whose keys and dialogs then wait. */
@@ -1486,6 +1521,17 @@
     />
   {/await}
 {/if}
+
+{#snippet proposalReviewHead()}
+  {#await proposals?.loadTab() then loadedTab}
+    {#if loadedTab}
+      <loadedTab.ProposalReviewHead
+        proposals={loadedTab.proposals}
+        reader={loadedTab.proposals.reader}
+      />
+    {/if}
+  {/await}
+{/snippet}
 
 {#if isReviewOpen}
   {#await import("./preview-change-review.svelte") then { default: PreviewChangeReview }}

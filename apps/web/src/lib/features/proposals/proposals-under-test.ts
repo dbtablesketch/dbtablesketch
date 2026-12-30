@@ -20,7 +20,15 @@ export const timeAfter = (milliseconds: number): string =>
   new Date(startTime.getTime() + milliseconds).toISOString();
 
 const pageLength = 50;
-const patch = { ops: [], first_changes: {} } as unknown as ProposalPatch;
+const patch: ProposalPatch = {
+  ops: [],
+  first_changes: {
+    added: [],
+    changed: [],
+    removed: [],
+    schemas: { added: [], changed: [], removed: [] },
+  },
+};
 
 export const noConnection = () =>
   new AuthRequestError({ code: unreachableCode, message: "No connection.", status: 0 });

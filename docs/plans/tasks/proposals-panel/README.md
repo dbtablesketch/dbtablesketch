@@ -77,7 +77,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 The panel in the design preview
 - [x] Part 2 Requests and state
 - [x] Part 3 In the editor
-- [ ] Part 4 A proposal on the canvas
+- [x] Part 4 A proposal on the canvas
 - [ ] Part 5 Apply, and its undo
 - [ ] Part 6 Without a live connection, and the version
 - [ ] Part 7 Large diagrams
@@ -98,30 +98,38 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D11 (2026-12-30, part 3): `proposalsPanelGzipBytes` is 12,000: 10,354 measured, plus about 10%, rounded up to the next kB, as for the other two panels. Reason: PR-02.5 keeps its code out of what the editor loads.
 - D12 (2026-12-30, part 3): the number and the panel are also read when the page becomes visible, and every 25 seconds without a live connection, as the discussions are. Reason: a write that another server on the same database took is not told, and some networks let no connection through.
 - D13 (2026-12-30, part 3): View > Proposals has no key. Reason: PR-02.5 names none, and the palette finds it.
+- D14 (2026-12-30, part 4): choosing a row opens the proposal's head in the panel, and Review changes there opens the review; a link opens the review at once. Reason: declining, deleting and reading a message need no canvas, and the assistant's suggestions open the same way.
+- D15 (2026-12-30, part 4): the review shows the proposal's head above its list, with Decline, Reopen and Delete. Apply alone is the review's own button, and is not there for who may not decide or for a closed proposal. Reason: PR-07.4, and one component decides in both places.
+- D16 (2026-12-30, part 4): Hide unchanged keeps a table that a row of the list leads to, as well as what PR-03.3 names: one that only moves, and the one in which a changed enum is shown. The lines of a changed table count as its lines. Reason: a step must never lead to something hidden.
+- D17 (2026-12-30, part 4): "Edited since" says the value then and now in a line of its own above the change, which has the value now and the proposed one. Reason: the words for each field exist for two values.
+- D18 (2026-12-30, part 4): `proposalsPanelGzipBytes` is 16,000: 13,765 measured with CI's WASM modules, plus about 10%, rounded up to the next kB. Reason: the review's head, its words and what a misfit says come with the panel.
 
 ## Handoff
 
-- Done: parts 1 to 3. The editor on a server has the tab with its number, View > Proposals (`view.proposals`, in the palette too), the link `?proposal=` and live news. `EditorProposals` (`editor-proposals.svelte.ts`) is what the editor knows: `proposals` in `shell/diagram-editor.svelte`, made by `proposalsInEditor` in `load-proposals-panel.ts`. The panel and `ProposalsState` are in `proposals.opened` once they are loaded.
-- Checked here: format, lint and types (only the five errors about the WASM modules, which are not built in this worktree), and the sizes with stand-ins for those modules: the panel 10,354 bytes, the static build's JavaScript within its budgets and without a text of the panel. CI on this part's commit is still open.
-- Not run yet, CI runs them: `editor-proposals.svelte.test.ts`, `live-proposals.svelte.test.ts`, `proposal-address.test.ts` (new), `proposals-state.svelte.test.ts`, `live-session.svelte.test.ts`, `discussion-address.test.ts`, `bundle-size.test.ts`, `design-preview-flag.test.ts`, `server/proposals-panel.spec.ts` and `server/proposal-link.spec.ts` (new), `server/proposals-preview.spec.ts`, `server/design-parity-proposals.spec.ts`, `server/move-diagram-proposals.spec.ts`, `e2e/proposals-static.spec.ts` (new).
-- CI of part 2 (`8530e8be`): every job passed but `js`, in one test of `proposals-state.svelte.test.ts` ("one that expires is not counted from that second on"). The test began to follow the clock too late, the code was right; it is fixed in a commit of its own and runs again on this push. `js` stopped there, so its sizes were not measured in CI yet; `acceptance` had not ended.
-- Not this task's: when `server e2e (5/5)` fails on AI-03.4 "a text of 128,000 tokens is drawn while it comes" (`assistant-long-answers.spec.ts`), the test's own waiting starves the page, and #1422 mends it (adviser, 2026-12-30). Do not change that test and do not wait for it. Everything else that failed is this task's to look at.
-- CI of part 3 (`b958c78b`), mended by part 4: `js` failed since the static preview of a test build had the panel's texts (`load-preview-proposals.ts` asked for `DEV`, which is true there, and asks for `MODE` now), and `e2e (app 5/6)` since `proposals-static.spec.ts` reloaded a diagram that nobody had saved.
-- Look at in CI first: four or five tabs in the right panel of every editor on a server (D7), in the tests of the other tabs. The pictures `proposals-outdated` and `proposals-ended` are new, and nobody has looked at them yet.
-- For part 4:
-  - A link opens the proposal in the panel today, with the focus on Back. PR-02.3 says "with that proposal's review": `EditorProposals.showProposal` is the place, and `proposal-link.spec.ts` gets the review then.
-  - `ProposalsState.openAsked` is for text from an address; `open` is for an id of the list.
-  - `EditorProposals.level` and `end` say what the person may do now; both change while a review is open.
-  - A live message reads the opened proposal again too, so its state in the panel is at most about a second old. `readProposal` answers the patch, which the state still leaves out.
+- Done: parts 1 to 4. A proposal opens in the editor's review: from Review changes at its head in the panel, and at once from a link. `ProposalsState.review` reads the patch and calls `reviewProposal` (`proposal-review.ts`), which gives `ChangeReviewState.show` its request; `endReview` closes it when the proposal is deleted, another one is opened or another account signs in.
+- New in every review, Take to your AI and the assistant too: Hide unchanged (PR-03.3), "Edited since" (PR-05.3) and the sample rows of a new table (D5). `docs/plans/11-ui-architecture.md`, Review of changes, says what the request takes now.
+- A proposal that does not fit shows the diagram as it is with the list of `first_changes` (`meant-changes.ts`), and says "Add column discount: the table orders was deleted." It fits again by itself.
+- The design preview reviews its made-up proposals (`preview-proposal-changes.ts`): one is edited since, one does not fit, one changes nothing any more.
+- Checked here: format, lint of the changed files, types (only the five errors about the WASM modules, which are not built in this worktree), and the sizes of both builds with CI's modules: the panel 13,765 bytes (D18), the static build within its budgets and without a trace of the panel. CI on this part's commit is still open.
+- Not run yet, CI runs them: `proposal-review.test.ts` (new), `proposals-state.svelte.test.ts`, `editor-proposals.svelte.test.ts`, `reviewed-changes.test.ts`, `change-review-state.svelte.test.ts`; `server/proposal-review.spec.ts` and `server/design-parity-proposal-review.spec.ts` (new), `server/proposal-link.spec.ts`, `server/proposals-preview.spec.ts`; and, since the review has a new checkbox, `change-review*.spec.ts`, `design-parity-change-review.spec.ts` and `take-to-ai*.spec.ts`.
+- CI of part 3 (`b958c78b`): every job has ended, and what failed is mended in this part's commits. All of it was in tests but the first:
+  - `js`: the static preview of a test build had the panel's texts, since `load-preview-proposals.ts` asked for `DEV`, which is true there. It asks for `MODE` now, as the assistant's does.
+  - `e2e (app 5/6)`: `proposals-static.spec.ts` reloaded a diagram that nobody had saved.
+  - `server e2e (4/5)`: `sendProposal` read the id beside `data` and not in it, so every test that used the id asked for "undefined" (three of `proposal-link.spec.ts`, two of `proposals-panel.spec.ts`).
+  - `server e2e (2/5)`: `design-parity-assistant.spec.ts` compared the AI tab, which the fifth tab moved by a part of a pixel (44 of 600 pixels). The test hides the other tabs for this one picture. This is the only change to a test of the assistant. In one of its two runs an answer in the light theme differed by 1 of 226,156 pixels too, which has no cause yet: look at it when it comes again.
+- The pictures `proposals-outdated` and `proposals-ended` were looked at in the light theme, and are as they should be.
+- Look at in CI first: the pictures `proposal-review-*` are new, and nobody has looked at them; the canvas builds that hide objects (`canvas-view.svelte`) run in every canvas, with nothing hidden.
+- Not this task's: when `server e2e (5/5)` fails on AI-03.4 "a text of 128,000 tokens is drawn while it comes" (`assistant-long-answers.spec.ts`), #1422 mends it (adviser, 2026-12-30). It had not merged when this part ended, so `origin/develop` is not merged in: do it when it has. Do not change that test and do not wait for it.
 - For part 5:
-  - The test of PR-02.2 with two people has sent, declined, reopened and deleted. **Applied is missing**, since it needs the digest of a review: add it there. The code does not look at which of the five it was.
-  - `applyProposal` is in the client, not in the state. The private `#decide` of the state is the way to send it: one at a time, a lost answer is read, somebody faster is named. Its codes without a type are `review_outdated`, `no_changes`, `diagram_too_large` and `busy`.
-- For part 8: the changelog and the row of the comparison are not written yet. The preview has the Proposals tab only at `?show=proposals...`, and no View > Proposals.
+  - Apply works in its simplest form: `ProposalsState.#apply` sends the digest with a new `batchId`, reads the proposal again and gives a refusal to the review as its reason. **Missing**: `live.expect_own`, so the change comes in as somebody else's and is no undo step here; what others are told; Reopen after the undo.
+  - 409 `review_outdated` says the server's words where Apply is off, but `ChangeReviewState.apply` does not look again after it, as it does after the core's `conflict`: an error of `applyReviewed` has no type for that yet. After any failure Apply stays off, with the reason, until the diagram changes or the review is opened anew: a lost connection should let the person try again.
+  - `onApplied` gets null as the undo step when `applyReviewed` is used. The words "Apply proposal <title>" are `proposalMessages.undoLabel`, given with the request and not used by the server's way.
+  - The test of PR-02.2 with two people has sent, declined, reopened and deleted. **Applied is missing**: `applyChanges` of `e2e/change-review-pages.ts` does it now.
+- For part 7: `reviewedChanges` works `unchangedIds` out only when Hide unchanged is on. The review of a misfit reads the whole diagram once more for its names.
+- For part 8: the changelog and the row of the comparison are not written yet. Hide unchanged and "Edited since" are in the other reviews too, which the changelog can say. The preview has the Proposals tab only at `?show=proposals...`, and no View > Proposals.
 - For the owner's look, from part 1: in the dark theme the chosen one of Open and Closed hardly stands out, as in the Discussions panel.
-- Known limits: with more than 50 open ones, the number does not know when those on pages that were not read expire, and the next answer of any list corrects it. When the number alone cannot be read, nothing says so.
-- Moved: reading one parameter off the address and the check for a UUID are in `shell/asked-search-parameter.ts`, shared with the discussions; `sendProposal` is in `tests/server/proposal-steps.ts`.
-- Checked by the adviser on the commits, Status and Handoff of part 3 (`b958c78b`), 2026-12-30; its CI had not started, and its diff is reviewed while part 4 runs: what is found comes as a message.
-- Left: parts 4 to 8.
-- Decisions: D1 to D13, D11 to D13 new.
-- Files: those named above, `open-proposals.ts`, `read-open-proposals.ts`, `proposal-commands.ts`, `proposals-tab.svelte`.
+- Known limits: with more than 50 open ones, the number does not know when those on pages that were not read expire, and the next answer of any list corrects it. When the number alone cannot be read, nothing says so. A proposal that expires while its review is open keeps Apply until something is read again; the server refuses it then. In the list of what was meant, a change that names other objects is left out when its own object is gone.
+- Left: parts 5 to 8.
+- Decisions: D1 to D18, D14 to D18 new.
+- Files: those named above, `proposal-decisions.svelte`, `proposal-review-head.svelte`, `preview-proposal-review.ts`; `sendProposal` takes operations, and `reviewOpenedProposal` is new in `tests/server/proposal-steps.ts`.
 - Open questions: none.

@@ -7,10 +7,21 @@ function createAccess(viewName: string) {
   const loaded = Promise.all([
     import("./preview-proposals.svelte.ts"),
     import("#lib/features/proposals/proposals-panel.svelte"),
-  ]).then(([{ PreviewProposals }, { default: ProposalsPanel }]) => ({
-    ProposalsPanel,
-    proposals: new PreviewProposals(viewName),
-  }));
+    import("#lib/features/proposals/proposal-review-head.svelte"),
+    import("./preview-proposal-review.ts"),
+  ]).then(
+    ([
+      { PreviewProposals },
+      { default: ProposalsPanel },
+      { default: ProposalReviewHead },
+      { tryPreviewProposal },
+    ]) => ({
+      ProposalsPanel,
+      ProposalReviewHead,
+      tryPreviewProposal,
+      proposals: new PreviewProposals(viewName),
+    }),
+  );
   return {
     label: proposalCommandMessages.proposals,
     openNote: proposalCommandMessages.open,

@@ -9,6 +9,7 @@ import { readPairSide } from "#lib/features/version-history/compare/compare-fixt
 
 import ChangeReviewBar from "./change-review-bar.svelte";
 import ChangeReviewList from "./change-review-list.svelte";
+import { meantChanges } from "./meant-changes.ts";
 import {
   reviewedChanges,
   type PatchReview,
@@ -174,6 +175,141 @@ describe("what only a review has", () => {
       kind: "Error",
       place: { objectIds: ["archived_orders"] },
     });
+  });
+});
+
+describe("what somebody else changed since", () => {
+  const typeOf = (name: string) => ({ name, params: [], array_dims: 0 });
+  const changes = reviewPair("online-shop", {
+    edited_since: [
+      {
+        kind: "column",
+        id: "users.email",
+        table_id: "users",
+        name: "email",
+        changes: [{ field: "name", before: "mail", now: "email" }],
+      },
+      {
+        kind: "column",
+        id: "products.price_cents",
+        table_id: "products",
+        name: "price_cents",
+        changes: [{ field: "type", before: typeOf("smallint"), now: typeOf("integer") }],
+      },
+    ],
+  });
+  const textOf = (name: string) => {
+    const row = entriesOf(changes).find((entry) => changes.textOf(entry).name === name);
+    return row && changes.textOf(row);
+  };
+
+  test("PR-05.3 a change says the value then, now and proposed", () => {
+    expect(changes.isEditedSince).toBe(true);
+    expect(textOf("email_address")).toMatchObject({
+      sinceLines: ["Since it was sent, mail renamed to email"],
+    });
+    expect(textOf("price_cents")?.sinceLines).toEqual([
+      "Since it was sent, price_cents: smallint to integer",
+    ]);
+    expect(textOf("price_cents")?.lines[0]).toMatch(/ to bigint$/);
+    expect(textOf("last_seen_at")?.sinceLines).toEqual([]);
+  });
+
+  test("PR-05.3 the list has the label at these changes alone", () => {
+    const { body } = render(ChangeReviewList, {
+      props: { changes, rows: changes.rows(false), currentKey: null, onChoose: doNothing },
+    });
+    expect(body.match(/data-edited-since/g)).toHaveLength(2);
+    expect(reviewPair("online-shop").isEditedSince).toBe(false);
+  });
+});
+
+describe("Hide unchanged", () => {
+  test("PR-03.3 what changes stays, with the tables that its lines end at and what a row leads to", () => {
+    const changes = reviewPair("online-shop", { layout_changes: auditEventsMoved });
+    const hiddenIds = changes.unchangedIds();
+    const { marks, document } = changes.comparison;
+    for (const mark of [marks.table, marks.relationship, marks.group, marks.note]) {
+      for (const id of mark.keys()) {
+        expect(hiddenIds.has(id), id).toBe(false);
+      }
+    }
+    const linesOfChanged = document.schema.relationships.filter(
+      ({ from, to }) => marks.table.has(from.table_id) || marks.table.has(to.table_id),
+    );
+    expect(linesOfChanged.length).toBeGreaterThan(0);
+    for (const { id, from, to } of linesOfChanged) {
+      expect([id, from.table_id, to.table_id].filter((shown) => hiddenIds.has(shown))).toEqual([]);
+    }
+    expect(hiddenIds.has("audit_events")).toBe(false);
+    expect(reviewPair("online-shop").unchangedIds().has("audit_events")).toBe(true);
+  });
+});
+
+test("PR-03.2 a new table says how many sample rows it has", () => {
+  const other = JSON.parse(new TextDecoder().decode(readPairSide("online-shop", "other"))) as {
+    schema: { tables: { id: string; columns: { id: string }[]; records: unknown }[] };
+  };
+  const wishlists = other.schema.tables.find(({ id }) => id === "wishlists")!;
+  wishlists.records = { columns: [wishlists.columns[0]!.id], rows: [["1"], ["2"]] };
+  const changes = reviewPair("online-shop", {
+    bytes: new TextEncoder().encode(JSON.stringify(other)).buffer as ArrayBuffer,
+  });
+  const row = entriesOf(changes).find((entry) => changes.textOf(entry).name === "wishlists")!;
+  expect(changes.textOf(row).detail).toMatch(/^\d+ columns, 2 sample rows$/);
+});
+
+describe("changes that do not run", () => {
+  const changes = meantChanges({
+    base: readPairSide("online-shop", "base"),
+    listed: {
+      added: [
+        { kind: "column", id: "gone.email", table_id: "gone", name: "email" },
+        { kind: "table", id: "vendors", name: "vendors" },
+        { kind: "column", id: "vendors.id", table_id: "vendors", name: "id" },
+      ],
+      changed: [
+        { kind: "table", id: "gone", name: "contacts", changes: [] },
+        {
+          kind: "column",
+          id: "users.email",
+          table_id: "users",
+          name: "email_address",
+          changes: [{ field: "name", before: "email", after: "email_address" }],
+        },
+        {
+          kind: "column",
+          id: "gone.phone",
+          table_id: "gone",
+          name: "phone",
+          changes: [{ field: "nullable", before: false, after: true }],
+        },
+      ],
+      removed: [{ kind: "relationship", id: "gone->users", name: "contact_user" }],
+      schemas: { added: [], changed: [], removed: [] },
+    },
+  });
+
+  test("PR-05.2 the list says what was meant, also of what is gone", () => {
+    expect(sentencesOf(changes)).toEqual([
+      "Table vendors, added",
+      "Table contacts, changed",
+      "Column email in contacts, added",
+      "Column phone in contacts, changed",
+      "Table users, changed",
+      "Column email_address in users, changed",
+      "Relationship contact_user, removed",
+    ]);
+    expect(changes.counts).toEqual({ added: 2, changed: 2, removed: 1 });
+    const lines = entriesOf(changes).flatMap((row) => changes.textOf(row).lines);
+    expect(lines).toEqual(["allows NULL: no to yes", "email renamed to email_address"]);
+  });
+
+  test("PR-05.2 the diagram is drawn as it is", () => {
+    const { marks, document } = changes.comparison;
+    expect(Object.values(marks).every((mark) => mark.size === 0)).toBe(true);
+    expect(document.schema.tables.some(({ id }) => id === "vendors")).toBe(false);
+    expect(changes.unchangedIds().size).toBe(0);
   });
 });
 
