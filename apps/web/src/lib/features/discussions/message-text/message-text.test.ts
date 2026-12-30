@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 
 import { attackTexts } from "./attack-texts.ts";
 import MessageText from "./message-text.svelte";
-import { readMessage } from "./read-message.ts";
+import { readMessage, readMessageWithoutLinks } from "./read-message.ts";
 
 const knownElements = new Set("div p br strong em code pre blockquote ol ul li a".split(" "));
 const knownAttributes = new Set(
@@ -99,4 +99,25 @@ test("DS-09.1 a mention is an element with the name as text, whatever the name h
   const { body } = render(MessageText, { props: { nodes } });
   expect(body).toContain('data-mention="reader"');
   expect(body).toContain("@&lt;img src=x></bdi>");
+});
+
+test.each(attackTexts)("AI-01.8 without links nothing is a link: %j", (attackText) => {
+  const { body } = render(MessageText, { props: { nodes: readMessageWithoutLinks(attackText) } });
+  expect(body).not.toMatch(/<(?:a|img)[\s>]/);
+});
+
+test("AI-01.8 without links an address shows as it was typed", () => {
+  const typed = "[a](https://a.example/) and https://b.example/ and **bold**";
+  expect(readMessageWithoutLinks(typed)).toEqual([
+    {
+      type: "paragraph",
+      children: [
+        { type: "text", text: "[a](https://a.example/)" },
+        { type: "text", text: " and " },
+        { type: "text", text: "https://b.example/" },
+        { type: "text", text: " and " },
+        { type: "bold", children: [{ type: "text", text: "bold" }] },
+      ],
+    },
+  ]);
 });

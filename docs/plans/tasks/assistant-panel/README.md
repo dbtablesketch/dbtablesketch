@@ -76,7 +76,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-30.
-- [ ] Part 1 The panel in the design preview
+- [x] Part 1 The panel in the design preview (2026-12-30; CI on the commit still open)
 - [ ] Part 2 The admin's section in the app
 - [ ] Part 3 The stream and the chat's state
 - [ ] Part 4 In the editor
@@ -94,16 +94,24 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D3 (2026-12-30, adviser): a suggestion is kept as the server gave it, with its ids, and the review reads it with `gives_ids: false`. Reason: the server gave the ids once (AI-03.2), and a second set would let one suggestion be applied twice as other tables.
 - D4 (2026-12-30, adviser): the browser is the only place of a chat: the state writes it to the browser's database under account and diagram, and what is sent is made from that. Reason: D32, The chat.
 - D5 (2026-12-30, adviser): the sentence about an answer's changes is counted by the core of the tab when the answer ended, and again when the panel is opened. Reason: AI-07.1 trusts no word of the model, and the diagram may have changed.
+- D6 (2026-12-30, part 1): the preview's specs are in `apps/web/tests/server/` (`assistant-preview.spec.ts`, `design-parity-assistant.spec.ts`), not in `tests/e2e/` as the part file says. Reason: `tests/e2e/` runs on the static build, which has no panel (rule above), and `scripts/bundle-size.ts` fails a static build that has the Markdown parser. Discussions do the same.
+- D7 (2026-12-30, part 1): the preview has the AI tab only with `?show=assistant` and the names that begin with it. Reason: the other previews and their comparisons with the editor keep their three tabs until the editor has the fourth.
+- D8 (2026-12-30, part 1): the panel takes one object, `AssistantChat` (`assistant-chat.ts`), with what shows and what can be done. Reason: the preview's made-up chat and part 3's state both are one, and no component changes for it. The provider's host and model are its `provider`.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 10.
-- For part 1: start from this README and the part's Code section.
-- `assistant-server` merged on 2026-12-30 (#1366). Its plan moves to `docs/plans/archive/assistant-server/` with a docs pull request that is open now; until that is on develop it is in `docs/plans/tasks/assistant-server/`. Its Handoff lists what this task has to add, `docs/plans/13-assistant-answers.md` has the question, the events and Continue.
+- Done: part 1. The panel is drawn in the design preview of a build for a server, `/draw/d/online-shop?show=assistant` (or `bun run dev`), and its states by the names in `apps/web/src/lib/features/assistant/fake-chats.ts` (`assistant-consent`, `assistant-counting`, `assistant-cut-off`, `assistant-failed-busy` and so on). Sending there answers by itself, View changes opens the review of the preview's own changes, and Undo all takes them back.
+- Not run yet, since no test runs on the laptop: `tests/server/assistant-preview.spec.ts`, `tests/server/design-parity-assistant.spec.ts`, `assistant-messages.test.ts`, `assistant/no-html-from-text.test.ts` and the new cases of `message-text.test.ts`. Nobody has looked at the panel in a browser either: the pictures of both themes come from CI, in the artifacts of the jobs `server e2e` (kept for a day). `bun run check` passed but for five type errors, all for the core's WebAssembly modules, which are not built in this worktree.
+- Left: parts 2 to 10. CI on part 1's commit was open at the end: the next part reads it first and fixes what failed. A budget that may have moved is `discussionsPanelGzipBytes`, since the message text is shared by two panels now.
+- For part 3: `assistant-chat-state.svelte.ts` implements `AssistantChat`. The sentences of the failures are in `assistantMessages.problems` by the server's code, the same as in `failure.rs`; the refusals before the stream and a broken connection have none yet. After a failure the message is back in `draft` with `problem`, and an answer that had complete parts stays in the chat as `failed`.
+- For part 4: not in the preview yet are the AI menu's first item, the command and the tab in the editor. `design-parity-assistant.spec.ts` takes pictures only; the comparison of preview and editor goes there. `load-preview-assistant.ts` is the pattern of the loader.
+- For parts 5 and 6: `suggestion-line.svelte` takes counts by kind and mark, and `undoProblem` turns Undo all off with a reason. Ask again is not drawn. In the preview Ctrl/Cmd+Z after Apply does not set the message to Undone.
+- For part 7: New chat, the mark where the assistant no longer sees the messages, and the line that a chat will not be kept are not drawn.
+- For part 9: links are off by `readMessageWithoutLinks`, and code is drawn by the snippet `inlineCode` of `message-text.svelte`. A table is found by `findTableId`; the preview compares the name alone, without a schema. The reasons of what was left out show as plain text. `?show=assistant-attacks` has every attack text on both sides.
+- `assistant-server` merged on 2026-12-30 (#1366). Its plan moves to `docs/plans/archive/assistant-server/` with a docs pull request that may still be open; until that is on develop it is in `docs/plans/tasks/assistant-server/`. Its Handoff lists what this task has to add, `docs/plans/13-assistant-answers.md` has the question, the events and Continue.
 - `proposals-panel` has not started, so this task goes first: where a part extends `ChangeReviewState` for operations that have their ids, make it so that a proposal can use it as well.
 - Another part session runs in `worktrees/proposals-server` (the server, and the sentence of the move dialog on the dashboard). Leave both alone.
 - The project is under Apache-2.0 since 2026-12-30: no code and no dependency under the GPL or AGPL.
-- Decisions: D1 to D5.
-- Files: none yet.
+- Decisions: D1 to D8.
+- Files: `apps/web/src/lib/features/assistant/`, `apps/web/src/lib/i18n/assistant-messages.ts`, `apps/web/src/lib/features/design-preview/` (`load-preview-assistant.ts`, `preview-assistant-chat.svelte.ts`, `preview-assistant-tab.svelte`), `apps/web/src/lib/features/discussions/message-text/`, `apps/web/tests/server/assistant-steps.ts`.
 - Open questions: none.

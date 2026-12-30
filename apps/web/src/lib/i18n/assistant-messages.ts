@@ -1,0 +1,122 @@
+// The words of the assistant's panel (AI-01, AI-03, AI-07, AI-11), loaded with it only.
+import type { ChangeMark } from "#lib/features/canvas-ui/change-marks.ts";
+import type { ChangedKind, SuggestionCounts } from "#lib/features/assistant/assistant-chat.ts";
+
+const kindNames: Record<ChangedKind, [one: string, several: string]> = {
+  schema: ["schema", "schemas"],
+  table: ["table", "tables"],
+  column: ["column", "columns"],
+  index: ["index", "indexes"],
+  check: ["check", "checks"],
+  relationship: ["relationship", "relationships"],
+  enum: ["enum", "enums"],
+  group: ["group", "groups"],
+  note: ["note", "notes"],
+};
+const markOrder: readonly ChangeMark[] = ["added", "changed", "removed"];
+
+const counted = (count: number, [one, several]: [string, string]) =>
+  `${count.toLocaleString("en")} ${count === 1 ? one : several}`;
+
+export const assistantMessages = {
+  panel: "Assistant",
+  chat: "Chat with the assistant",
+  you: "You",
+  assistant: "Assistant",
+  emptyHeading: "Ask about this diagram",
+  emptyText:
+    "Ask a question, or say what to add or change. You see every change before it is applied.",
+
+  consent: {
+    heading: (host: string) => `Your messages go to ${host}`,
+    changedHeading: (host: string) => `Your messages now go to ${host}`,
+    provider: (model: string) => `The admin of this instance chose it, with the model ${model}.`,
+    sentHeading: "Each message sends:",
+    sent: [
+      "the messages of this chat",
+      "the diagram's name, tables, comments and notes",
+    ] as readonly string[],
+    agree: "Continue",
+  },
+
+  field: "Message",
+  fieldHint: "Enter sends, Shift+Enter starts a new line.",
+  send: "Send",
+  stop: "Stop",
+  tryAgain: "Try again",
+  characterCount: (count: number, longest: number) =>
+    `${count.toLocaleString("en")} of ${longest.toLocaleString("en")} characters`,
+  provider: (host: string, model: string) => `${model} at ${host}`,
+  messagesLeft: (count: number) => `${counted(count, ["message", "messages"])} left today`,
+  limitReached: (endsAt: Date | null) =>
+    endsAt === null
+      ? "You have no messages left today."
+      : `You have no messages left today. You can ask again at ${new Intl.DateTimeFormat("en", {
+          timeStyle: "short",
+        }).format(endsAt)}.`,
+
+  writing: "Writing...",
+  tablesSoFar: (count: number) => `${counted(count, kindNames.table)} so far`,
+  stopped: "You stopped this answer.",
+  cutOff: "The answer was cut off.",
+  continueAnswer: "Continue",
+  brokeOff: "This answer is not complete.",
+  leftOut: "Part of this answer did not fit your diagram and was left out.",
+  copyCode: "Copy",
+  codeCopy: {
+    copied: "Code copied",
+    notCopied: "The code was not copied",
+    copyByHand: "Select it and copy it by hand.",
+  },
+  showOnCanvas: "Show on canvas",
+
+  /** What a suggestion does in one line, such as "3 tables added, 1 column changed, 2 layout changes". */
+  counts: ({ changes, layoutChangeCount }: SuggestionCounts): string =>
+    [
+      ...markOrder.flatMap((mark) =>
+        changes
+          .filter((change) => change.mark === mark && change.count > 0)
+          .map(({ kind, count }) => `${counted(count, kindNames[kind])} ${mark}`),
+      ),
+      ...(layoutChangeCount > 0
+        ? [counted(layoutChangeCount, ["layout change", "layout changes"])]
+        : []),
+    ].join(", "),
+  viewChanges: "View changes",
+  undoAll: "Undo all",
+  applied: "Applied",
+  undone: "Undone",
+  undoProblems: {
+    changedSince: "You made other changes since. Undo those first.",
+    historyGone: "The undo history ended when the page was loaded again.",
+  },
+
+  /** What a screen reader hears: that an answer began and how it ended, not its words (AI-01.7). */
+  announcements: {
+    writing: "The assistant is answering.",
+    finished: "The answer is finished.",
+    stopped: "The answer was stopped.",
+    cut_off: "The answer was cut off.",
+    failed: "The answer failed.",
+  },
+
+  notSaved: "Save the diagram to use the assistant.",
+  readOnly: "You can no longer change this diagram, so you cannot ask the assistant about it.",
+
+  /** What to do and who can, by the server's code (AI-11.3). */
+  problems: {
+    assistant_key_refused:
+      "The assistant's provider refused the key of this instance. Tell the admin of this instance.",
+    assistant_out_of_credit:
+      "The assistant's account at its provider is out of credit or at its limit. Tell the admin of this instance.",
+    assistant_busy: "The assistant's provider is busy. Try again in a few minutes.",
+    assistant_model_missing:
+      "The assistant's provider does not have the model that is set. Tell the admin of this instance.",
+    assistant_request_refused:
+      "The assistant's provider did not take this request. Start a new chat and ask for less at once. If that does not help, tell the admin of this instance.",
+    assistant_declined: "The assistant declined to answer this. Ask in another way.",
+    assistant_timeout: "The assistant took too long to answer. Try again, or ask for less at once.",
+    assistant_unreachable:
+      "This server got no answer from the assistant's provider. Try again later. If that does not help, tell the admin of this instance.",
+  },
+};

@@ -1,0 +1,159 @@
+<!-- The right panel's AI tab (AI-01.7): the messages, and below them the field, the consent or why nothing
+  can be asked. It takes the chat and what only the editor around it knows, so the design preview and the
+  real editor share it. -->
+<script lang="ts">
+  import { tick } from "svelte";
+
+  import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
+
+  import { writtenAnswer, type AssistantChat } from "./assistant-chat.ts";
+  import AssistantConsent from "./assistant-consent.svelte";
+  import AssistantField from "./assistant-field.svelte";
+  import AssistantMessage from "./assistant-message.svelte";
+
+  type Props = {
+    chat: AssistantChat;
+    findTableId: (tableName: string) => string | null;
+    onLocateTable: (tableId: string) => void;
+  };
+
+  let { chat, findTableId, onLocateTable }: Props = $props();
+
+  /** This near to the end the list follows the answer that is written. */
+  const nearEndPixels = 24;
+
+  const isAnswering = $derived(writtenAnswer(chat.messages) !== null);
+  const limitReason = $derived(
+    chat.messagesLeft === 0 ? assistantMessages.limitReached(chat.limitEndsAt) : null,
+  );
+  const canAsk = $derived(
+    !isAnswering && chat.closedReason === null && chat.consent === "given" && limitReason === null,
+  );
+
+  let field = $state<ReturnType<typeof AssistantField> | null>(null);
+  let messageArea = $state<HTMLElement | null>(null);
+  let isEndInView = true;
+
+  $effect(() => {
+    // Read so that this runs again when an answer grows, ends or gets its suggestion.
+    const lastMessage = chat.messages.at(-1);
+    void chat.messages.length;
+    void lastMessage?.text;
+    if (lastMessage?.author === "assistant") {
+      void [lastMessage.status, lastMessage.addedTableCount, lastMessage.suggestion];
+    }
+    if (messageArea !== null && isEndInView) {
+      messageArea.scrollTop = messageArea.scrollHeight;
+    }
+  });
+
+  function noticeScrolling() {
+    if (messageArea !== null) {
+      const { scrollHeight, scrollTop, clientHeight } = messageArea;
+      isEndInView = scrollHeight - scrollTop - clientHeight <= nearEndPixels;
+    }
+  }
+
+  // Only that an answer began and how it ended is read out, and nothing of a chat that was there.
+  let announcement = $state("");
+  let wasAnswering = false;
+  $effect(() => {
+    const lastMessage = chat.messages.at(-1);
+    const status = lastMessage?.author === "assistant" ? lastMessage.status : null;
+    if (isAnswering !== wasAnswering) {
+      wasAnswering = isAnswering;
+      announcement = assistantMessages.announcements[status ?? "failed"];
+    }
+  });
+
+  async function giveConsent() {
+    chat.giveConsent();
+    await tick();
+    field?.focus();
+  }
+
+  function send() {
+    isEndInView = true;
+    chat.send();
+  }
+
+  function continueAnswer() {
+    // Its button goes away.
+    field?.focus();
+    isEndInView = true;
+    chat.continueAnswer();
+  }
+
+  function stopWithEscape(event: KeyboardEvent) {
+    if (event.key === "Escape" && !event.isComposing && isAnswering) {
+      event.preventDefault();
+      event.stopPropagation();
+      field?.focus();
+      chat.stop();
+    }
+  }
+</script>
+
+<!-- The key ends an answer from anywhere in the panel (AI-07.5). -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="flex h-full min-h-0 flex-col" onkeydown={stopWithEscape} data-assistant-panel>
+  <!-- It scrolls, so the keyboard has to reach it. -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div
+    bind:this={messageArea}
+    role="group"
+    aria-label={assistantMessages.chat}
+    tabindex="0"
+    class="min-h-0 flex-1 overflow-y-auto p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+    onscroll={noticeScrolling}
+  >
+    {#if chat.messages.length === 0}
+      <div class="flex flex-col gap-1" data-chat-empty>
+        <h2 class="text-sm font-medium">{assistantMessages.emptyHeading}</h2>
+        <p class="text-xs text-muted-foreground">{assistantMessages.emptyText}</p>
+      </div>
+    {:else}
+      <ol class="flex flex-col gap-4">
+        {#each chat.messages as message, index (message.id)}
+          <AssistantMessage
+            {message}
+            {findTableId}
+            {onLocateTable}
+            onViewChanges={() => chat.viewChanges(message.id)}
+            onUndoAll={() => chat.undoChanges(message.id)}
+            onContinue={canAsk && index === chat.messages.length - 1 ? continueAnswer : undefined}
+          />
+        {/each}
+      </ol>
+    {/if}
+  </div>
+  <!-- On the page from the start, since only a change of it is read out. -->
+  <p class="sr-only" role="status" data-assistant-announcement>{announcement}</p>
+  <div class="flex max-h-2/3 shrink-0 flex-col gap-2 overflow-y-auto border-t p-3">
+    {#if chat.closedReason !== null}
+      <p class="text-xs text-muted-foreground" data-assistant-closed>{chat.closedReason}</p>
+    {:else if chat.consent !== "given"}
+      <AssistantConsent
+        provider={chat.provider}
+        hasProviderChanged={chat.consent === "provider_changed"}
+        onAgree={() => void giveConsent()}
+      />
+    {:else}
+      <AssistantField
+        bind:this={field}
+        bind:text={chat.draft}
+        {isAnswering}
+        {limitReason}
+        problem={chat.problem}
+        onSend={send}
+        onStop={() => chat.stop()}
+      />
+      <p class="text-xs wrap-anywhere text-muted-foreground" data-assistant-provider>
+        {assistantMessages.provider(chat.provider.host, chat.provider.model)}
+        {#if chat.messagesLeft !== null && chat.messagesLeft > 0}
+          · {assistantMessages.messagesLeft(chat.messagesLeft)}
+        {/if}
+      </p>
+    {/if}
+  </div>
+</div>

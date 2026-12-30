@@ -150,6 +150,7 @@
   import type { EndedAccess } from "#lib/features/diagrams/diagram-storage-controller.svelte.ts";
   import type { AttachMode } from "#lib/features/discussions/attach-mode.svelte.ts";
   import type { DiscussionSummary } from "#lib/features/discussions/discussion-summary.svelte.ts";
+  import { createPreviewAssistantAccess } from "./load-preview-assistant.ts";
   import { createPreviewDiscussionsAccess } from "./load-preview-discussions.ts";
   import type { PreviewCanvasView } from "./preview-canvas-view.ts";
   import { createPreviewAccess } from "./preview-access.ts";
@@ -322,7 +323,8 @@
    * `?show=discussion-badges` has more discussions and their badges on the canvas (DS-03), with
    * `&people` beside the three others, and `?show=live-discussions` has others who answer the open
    * discussion and delete it once something is typed (RT-03.4). `?show=changes` reviews changes
-   * before they are applied (AI-08). Read once, when the preview opens.
+   * before they are applied (AI-08). `?show=assistant`, and the names that begin with it in
+   * `fake-chats.ts`, open the AI tab, which only they have, in a build for a server (AI-01.7). Read once, when the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
 
@@ -409,6 +411,20 @@
   const areOthersWriting = shownOnOpen === "live-discussions";
   if (shownOnOpen === "discussions" || areOthersWriting) {
     editor.showRightPanelTab("discussions");
+  }
+  /** The AI tab, only where it is asked for, in a build that has it. */
+  const assistant =
+    shownOnOpen !== null && /^assistant(-|$)/.test(shownOnOpen)
+      ? createPreviewAssistantAccess?.(shownOnOpen, {
+          diagram,
+          reviewChanges: (onEnd) => {
+            onAssistantReviewEnd = onEnd;
+            isReviewOpen = true;
+          },
+        })
+      : undefined;
+  if (assistant) {
+    editor.showRightPanelTab("assistant");
   }
   /** Why the diagram cannot be changed, in the app's words. */
   const readOnlyReason =
@@ -735,11 +751,15 @@
   let isReviewOpen = $state(shownOnOpen === "changes");
   /** The changes of an answer (AI-10.4) while they are reviewed; null for the preview's own. */
   let answerReview = $state.raw<PreviewReview | null>(null);
+  /** Told how the review ended that the AI tab opened. */
+  let onAssistantReviewEnd: ((outcome: "applied" | "closed") => void) | null = null;
   /** Whether a screen of its own is over the editor, whose keys and dialogs then wait. */
   const isEditorCovered = $derived(comparedVersion !== null || isReviewOpen);
 
   async function endReview(outcome: "applied" | "closed"): Promise<void> {
     const endedReview = answerReview;
+    const tellAssistant = onAssistantReviewEnd;
+    onAssistantReviewEnd = null;
     isReviewOpen = false;
     answerReview = null;
     await tick();
@@ -749,6 +769,7 @@
       focusRegion(canvasRegion);
     }
     endedReview?.onEnd(outcome);
+    tellAssistant?.(outcome);
   }
 
   async function exitCompare(): Promise<void> {
@@ -1679,6 +1700,13 @@
           {/if}
         {/await}
       {/snippet}
+      {#snippet assistantContent()}
+        {#await assistant?.loadTab() then loadedTab}
+          {#if loadedTab}
+            <loadedTab.PreviewAssistantTab chat={loadedTab.chat} />
+          {/if}
+        {/await}
+      {/snippet}
       <RightPanel
         tabs={[
           {
@@ -1700,6 +1728,9 @@
                   content: discussionsContent,
                 },
               ]
+            : []),
+          ...(assistant
+            ? [{ id: "assistant" as const, label: assistant.label, content: assistantContent }]
             : []),
         ]}
       />

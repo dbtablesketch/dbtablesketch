@@ -1,0 +1,72 @@
+// What the assistant's panel shows (AI-01, AI-07): a chat as the panel reads it, whoever keeps it. The
+// design preview has made-up ones (`fake-chats.ts`).
+import type { ChangeMark } from "#lib/features/canvas-ui/change-marks.ts";
+
+/** Where questions go now, as the admin set it. The app names no provider or model by itself. */
+export type AssistantProvider = { host: string; model: string };
+
+export type ChangedKind =
+  "schema" | "table" | "column" | "index" | "check" | "relationship" | "enum" | "group" | "note";
+
+/** What an answer would change, counted by the core and never taken from the model's words (AI-07.1). */
+export type SuggestionCounts = {
+  changes: readonly { kind: ChangedKind; mark: ChangeMark; count: number }[];
+  layoutChangeCount: number;
+};
+
+export type AssistantSuggestion = {
+  counts: SuggestionCounts;
+  state: "open" | "applied" | "undone";
+  /** Why Undo all cannot take the applied changes back, null when it can (AI-07.4). */
+  undoProblem: string | null;
+};
+
+export type PersonMessage = { id: string; author: "person"; text: string };
+
+export type AssistantAnswer = {
+  id: string;
+  author: "assistant";
+  text: string;
+  status: "writing" | "finished" | "stopped" | "cut_off" | "failed";
+  /** The tables of all parts so far, while more parts come (AI-03.4). */
+  addedTableCount: number;
+  /** Null for an answer in words, and while it is written. */
+  suggestion: AssistantSuggestion | null;
+  /** Why each part that is not offered did not fit the diagram (AI-03.3). */
+  leftOutReasons: readonly string[];
+};
+
+export type ChatMessage = PersonMessage | AssistantAnswer;
+
+export interface AssistantChat {
+  readonly provider: AssistantProvider;
+  readonly messages: readonly ChatMessage[];
+  /** What is typed in the field. A message that failed is back in it (AI-11.4). */
+  draft: string;
+  /** Whether the person agreed to where questions go (AI-01.6). */
+  readonly consent: "given" | "needed" | "provider_changed";
+  /** What went wrong with the last message, and who can help (AI-11.3). */
+  readonly problem: string | null;
+  /** The messages left today; null when there is no limit (AI-11.6). */
+  readonly messagesLeft: number | null;
+  /** When messages can be sent again, once none is left. */
+  readonly limitEndsAt: Date | null;
+  /** Why nothing can be asked here, such as a diagram that is not saved yet (AI-01.5). */
+  readonly closedReason: string | null;
+  giveConsent(): void;
+  /** Sends the draft. */
+  send(): void;
+  stop(): void;
+  /** Asks for the rest of an answer that was cut off (AI-03.5). */
+  continueAnswer(): void;
+  viewChanges(answerId: string): void;
+  undoChanges(answerId: string): void;
+}
+
+/** The answer that is being written, null when there is none. */
+export function writtenAnswer(messages: readonly ChatMessage[]): AssistantAnswer | null {
+  const lastMessage = messages.at(-1);
+  return lastMessage?.author === "assistant" && lastMessage.status === "writing"
+    ? lastMessage
+    : null;
+}

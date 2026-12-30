@@ -24,9 +24,23 @@ export function readMessage(
   mentions: readonly DiscussionParticipant[] = [],
   readerId: string | null = null,
 ): MessageNode[] {
+  return readText(text, mentions, readerId, true);
+}
+
+/** The same without mentions and links, whose characters show as typed (AI-01.8). */
+export function readMessageWithoutLinks(text: string): MessageNode[] {
+  return readText(text, [], null, false);
+}
+
+function readText(
+  text: string,
+  mentions: readonly DiscussionParticipant[],
+  readerId: string | null,
+  hasLinks: boolean,
+): MessageNode[] {
   // The parser leaves out a byte order mark, and its positions would then be one off.
   const source = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-  const reader = new MessageReader(source, mentions, readerId);
+  const reader = new MessageReader(source, mentions, readerId, hasLinks);
   if (isSlowToRead(source)) {
     return [{ type: "paragraph", children: reader.withMentions(source) }];
   }
@@ -42,11 +56,18 @@ class MessageReader {
 
   readonly #mentions: readonly DiscussionParticipant[];
   readonly #readerId: string | null;
+  readonly #hasLinks: boolean;
 
-  constructor(source: string, mentions: readonly DiscussionParticipant[], readerId: string | null) {
+  constructor(
+    source: string,
+    mentions: readonly DiscussionParticipant[],
+    readerId: string | null,
+    hasLinks: boolean,
+  ) {
     this.#source = source;
     this.#mentions = mentions;
     this.#readerId = readerId;
+    this.#hasLinks = hasLinks;
   }
 
   /** Characters to show, with each mention as a node of its own. */
@@ -106,7 +127,7 @@ class MessageReader {
           ];
         case "link": {
           // `[<https://a.example>](https://b.example)` would be a link in a link.
-          const address = isInLink ? null : safeAddress(inline.url);
+          const address = isInLink || !this.#hasLinks ? null : safeAddress(inline.url);
           if (address !== null) {
             const children = this.#readInlines(inline.children, depth + 1, true);
             return [{ type: "link", address, children }];

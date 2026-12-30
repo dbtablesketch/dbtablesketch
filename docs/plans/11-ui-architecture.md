@@ -708,6 +708,10 @@ does:
   `/settings/instance` it gets `AssistantSettingsClient`
   (`server-api/assistant-settings-client.ts`). Its text then no longer marks
   the preview, so `previewOnlyText` leaves `scripts/design-preview-flag.ts`
+- The panel is `features/assistant/assistant-panel.svelte`. It takes an
+  `AssistantChat` (`assistant-chat.ts`), whoever keeps it. The design preview
+  draws it on made-up chats (`fake-chats.ts`): `?show=assistant` and the names
+  that begin with it, in a build for a server only
 - The panel asks and reads the stream as `13-assistant-answers.md` says. It
   waits until the editor's own changes are confirmed and sends that revision
 - A `suggestion` goes into the review above:
