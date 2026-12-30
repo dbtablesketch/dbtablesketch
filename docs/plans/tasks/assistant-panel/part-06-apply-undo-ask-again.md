@@ -16,6 +16,10 @@ One click applies the whole suggestion, and one takes all of it back or says why
 - Undo all works only while the step is the newest of the person's undo history; Ctrl/Cmd+Z does the same and has to set the message to Undone, and Redo to Applied.
 - Somebody else's change to what was applied refuses the undo as a whole, naming who (RT-05.5's way).
 - After a reload the undo history is gone: the message still says Applied, and Undo all is off with the reason.
+- Found by the adviser in part 5, fix it first with a unit test: D19 has a gap. `continueAnswer` sets `viewProblem` only when `answer.suggestion` is there. While a cut off answer is still being counted (`#offerChanges` waits for the names and the core) its suggestion is null but its changes are kept, so Continue pressed then sends them, and the count that ends afterwards offers the old suggestion with View changes on. Applied from there, the new answer makes the same tables once more. Hold it for the whole Continue whatever the count's state (for example by asking whether the running question continues that answer when the suggestion is made), and refuse the old one's Apply too.
+- `proposals-server` (#1381) is about to merge into `develop`. Look with `git fetch` before your first push: when it is there, merge `develop` in first (`git merge origin/develop -m "chore:[#191] merge develop into feat/assistant-panel"`), keeping both sides. Both change the live connection's messages. After the merge the server's migration 0027 is taken.
+- Undo all, Undo and Redo have to agree on one state: what sets the message to Undone or Applied is the undo history, not the button. Two quick clicks on Apply or on Undo all do it once.
+- Begin with the check runs of `3ca133a4`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
