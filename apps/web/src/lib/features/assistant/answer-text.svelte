@@ -1,6 +1,6 @@
 <!-- The text of an answer, which can be very long and comes in many small pieces: it is drawn at most once
-  in a frame, only its last section is read again, and of a text that is there at once each frame draws a
-  few sections more, so no text of any length makes the page wait. One that is there from the start, as in
+  in a frame, only its last section is read again, and of a text that is there at once each frame draws one
+  section more, so no text of any length makes the page wait. One that is there from the start, as in
   a kept chat, is drawn from its end up, where the person is. -->
 <script lang="ts">
   import { untrack, type Snippet } from "svelte";
@@ -22,7 +22,7 @@
 
   let { text, codeBlockActions, inlineCode, growAbove, onDrawn }: Props = $props();
 
-  const sectionsPerFrame = 2;
+  const sectionsPerFrame = 1;
 
   const reader = new AnswerSectionReader();
   let drawnText = $state(untrack(() => text));

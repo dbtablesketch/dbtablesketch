@@ -118,12 +118,10 @@ test("AI-01.8 attack texts do nothing in the chat, the counts, the review, the d
 
   await viewChanges(page).click();
   await expect(reviewTitle(page)).toHaveText(suggestionReviewTitle);
-  // It opens at the middle of what is new, where the notes are, and only what is in view is drawn.
-  const reviewedTables = changeReview(page).locator("[data-table-node]");
-  await changeReview(page).getByRole("button", { name: "Fit to view" }).click();
-  await expect(reviewedTables.first()).toBeVisible();
+  // The notes make it too high to be in view as a whole. The first change is a table.
   await expect(reviewList(page)).toContainText("alert(1)");
   await nextReviewStep(page).click();
+  await expect(changeReview(page).locator("[data-table-node]").first()).toBeVisible();
   expect(await readTracesInReviewList(page)).toEqual([]);
 
   await applyChanges(page).click();

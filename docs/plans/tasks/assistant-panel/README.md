@@ -133,8 +133,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D42 (2026-12-30, part 9): the review of changes reads the core's two documents without the check that a file gets (`readOwnDocument` in `reviewed-changes.ts`). Reason: that check is made ready at its first use, 56 of the 80 to 97 ms that counting 200 tables took, and the core of the same page wrote both documents just before.
 - D43 (2026-12-30, part 10): after Apply the focus is on the message's line of counts, not on Undo all, and after a refused Undo all too. Reason: a key that is still held down from Apply would undo it at once, and the line is read out with what was applied.
 - D44 (2026-12-30, part 10): a suggestion is counted from the comparison alone, in tasks of its own (`compareReviewedPatch`), without the review's rows; and the stream gives the page its turn after 10 ms of reading, only while the page shows. Reason: counting 350 tables took 55 to 62 ms in one task on CI, and what came while the page was busy was read in one task of up to 111 ms.
-- D45 (2026-12-30, part 10): the browser tests find the chat's messages by `[data-assistant-panel] > [role="group"]` and not by the role's name. Reason: `getByRole` goes through every element of the panel at each check, with the style of each code block, inside the page that is measured. The log says how long a frame was in no script of the page.
+- D45 (2026-12-30, part 10): the browser tests ask a long chat for its state with a script, `expectChatDrawn`, and find its messages by an attribute. Reason: at every check that does not hold yet, `toHaveAttribute` makes a snapshot of all that is in the element with its styles, and `getByRole` goes through every element of the panel; both run inside the page that is measured. The log says how long a frame was in no script of the page.
 - D46 (2026-12-30, part 10): a diagram that answers 404 at opening takes the chat of who is signed in with it, only while there is an assistant. Reason: the account's id comes with the assistant's provider, and while it is off signing out still deletes the chat.
+- D47 (2026-12-30, part 10): each frame draws one section of a text that is there at once, where D33 has two. Reason: drawing took 24 to 43 ms of a frame on CI, before its style and layout.
 
 ## Handoff
 
@@ -142,11 +143,11 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Left: the checks of part 10's commit, then `gh pr ready 1400`. The adviser merges, ticks the criteria below and folds.
 - Files: new in `apps/web/tests/server/`: `assistant-keyboard.spec.ts`, `assistant-whole.spec.ts`, `assistant-nowhere-in-public.spec.ts`; changed in `apps/web/src/lib/features/`: `assistant/` (the panel, `suggestion-line.svelte`, the chat's state, `editor-assistant.svelte.ts`, `suggestion-review.ts`), `change-review/reviewed-changes.ts`, `shell/diagram-editor.svelte`.
 - Fixed in part 10: the focus after Apply and after a refused Undo all (D43); Stop of an Ask again that brought nothing was read out as failed; that the chat will not be kept is read out; the chat of a diagram that is gone (D46).
-- CI on part 9's commit `8013ae8c`: everything passed but `server e2e` 1/5 and 5/5. 200 tables in ten parts had no task over 50 ms. Three things failed:
-  - AI-01.8's attack test waited for a table in the review, which opened where only notes were in view. The test shows the whole diagram now.
-  - AI-03.5's two Continues had tasks of 61 and 54 ms, and none at the retry: D44.
-  - AI-03.4's text of 128,000 tokens had tasks of up to 199 ms, at the retry 100 ms, and AI-09.1's kept chat was not drawn after 60 s. Most of the longest frames were in no script of the page, so the likely cause is the test's own search by role (D45). That is not proven: the next run says it, and the 50 ms stay as they are.
-- Not run yet: the three new specs, AI-09.3's test of a diagram that somebody else deleted, the unit test of `forgetGoneDiagram`, and D44.
+- CI on part 9's commit `8013ae8c`: everything passed but three tests in `server e2e` 1/5 and 5/5. 200 tables in ten parts had no task over 50 ms.
+- CI on part 10's first commit `c7fbdfb0`: the new specs passed, and the two Continues of AI-03.5 had no long task (D44). The same shards failed with three tests:
+  - AI-01.8's attack test expected a table in view, and its notes make the review too high for that. The test goes to the first change now.
+  - AI-03.4's text of 128,000 tokens had two tasks of 114 and 134 ms, at the retry one of 67 ms, where it was 18 and 5 before: D47.
+  - AI-09.1's kept chat was not drawn after 60 s. Playwright's own code shows what kept the page busy: a snapshot of the whole chat about once a second (D45). The next run has to prove that it was only this.
 - The criteria and what proves them, all in `apps/web/tests/server/` unless it says otherwise:
   - AI-01.1's page: `assistant-settings.spec.ts`, `assistant-whole.spec.ts`; AI-01.4: `assistant-off.spec.ts`, `assistant-nowhere-in-public.spec.ts`, `tests/e2e/assistant-static.spec.ts`; AI-01.5: `assistant-rights.spec.ts`; AI-01.6: `assistant-panel.spec.ts`; AI-01.7: `assistant-panel.spec.ts`, `assistant-keyboard.spec.ts`, `design-parity-assistant.spec.ts`; AI-01.8: `assistant-attacks.spec.ts`, `assistant-preview.spec.ts`
   - AI-03.1: `assistant-dialects.spec.ts`; AI-03.3, AI-03.6: `assistant-suggestion.spec.ts`; AI-03.4, AI-03.5: `assistant-long-answers.spec.ts`; AI-06.6: `assistant-table-names.spec.ts`
@@ -158,6 +159,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - For `own-ai-key`: whose provider answers, its host and its model come from `ShownProviderClient` alone; the consent is under account and host in `assistant-consent.ts`; the first use of an own key has to change what `GET /api/auth/session` tells, and the panel follows `provider_changed` already.
 - For `proposals-panel`: `ChangeReviewState.show` takes `hasOwnIds`, `isShownWithoutFit`, `firstChanges`, `nameOf`, `applyReviewed` (for the apply at the server with the `digest`) and `signal`; `onApplied` gives the step's number too, null with `applyReviewed` (`docs/plans/11-ui-architecture.md`, Review of changes). `followStep` (`applied-suggestions.ts`) can follow PR-04.4's step as well. The review shows neither `edited_since` nor who sent it.
 - Not covered: one block of code with hundreds of thousands of characters is drawn whole with each piece, and is not measured. A page that is loaded again within half a second of a change can lose that change. A typed message that was not sent is lost with the editor, without a question. Without Web Locks (a server without HTTPS) two tabs can both ask; one that opens in the middle of the other's answer shows it as stopped, and its whole parts could be applied there before the other tab offers the finished answer with other ids. The chat of a diagram that is gone stays while the assistant is off, until the person signs out here.
-- Decisions: D1 to D46, D43 to D46 new.
+- Decisions: D1 to D47, D43 to D47 new.
 - `review-hook.ts` stays: `change-review-pages.ts` hands changes over through it.
 - Open questions: none.

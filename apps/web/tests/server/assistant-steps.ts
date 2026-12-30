@@ -81,6 +81,18 @@ export const messageArea = (page: Page): Locator =>
   page.locator('[data-assistant-panel] > [role="group"]');
 
 /**
+ * Waits until the whole kept chat is drawn. Without `toHaveAttribute`, which at every check that does not
+ * hold yet makes a snapshot of all that is in the element: with a long chat the page is then busy with
+ * little else.
+ */
+export const expectChatDrawn = (page: Page): Promise<void> =>
+  expect
+    .poll(() => messageArea(page).evaluate((area) => area.getAttribute("aria-busy")), {
+      timeout: 60_000,
+    })
+    .toBe("false");
+
+/**
  * Puts these messages in the place of the chat that this browser keeps, which there has to be. The page
  * shows them once it is loaded again.
  */

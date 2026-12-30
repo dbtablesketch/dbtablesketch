@@ -14,6 +14,7 @@ import {
   assistantPanel,
   assistantTab,
   chatMessages,
+  expectChatDrawn,
   expectKeptChat,
   lastAnswer,
   messageArea,
@@ -263,7 +264,7 @@ test("AI-09.1 a kept chat of 200 messages with long texts opens without a long t
   await takeLongTasks(page);
 
   await assistantTab(page).click();
-  await expect(messageArea(page)).toHaveAttribute("aria-busy", "false", { timeout: 60_000 });
+  await expectChatDrawn(page);
   await expectNoLongTask(page, testInfo, "A kept chat of 200 messages, first opened");
   await expect(chatMessages(page)).toHaveCount(200);
   await expect(lastAnswer(page).getByText("This is the end of it.")).toBeInViewport();
@@ -285,8 +286,8 @@ test("AI-09.1 a kept chat of 200 messages with long texts opens without a long t
   const endOfLastAnswer = () =>
     lastAnswer(page).evaluate((answer) => answer.getBoundingClientRect().bottom);
   const readAt = await endOfLastAnswer();
-  await expect(messageArea(page)).toHaveAttribute("aria-busy", "true");
-  await expect(messageArea(page)).toHaveAttribute("aria-busy", "false", { timeout: 60_000 });
+  expect(await messageArea(page).evaluate((area) => area.getAttribute("aria-busy"))).toBe("true");
+  await expectChatDrawn(page);
   expect(Math.abs((await endOfLastAnswer()) - readAt)).toBeLessThanOrEqual(2);
   await expectNoLongTask(page, testInfo, "A kept chat of 200 messages, opened again");
   await expect(chatMessages(page)).toHaveCount(200);
