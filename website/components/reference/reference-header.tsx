@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { exampleServerAddress } from "@/lib/reference/example-server";
 
 import { inlineCodeClassName } from "./description-text";
+import { LinkedHeading } from "./linked-heading";
 
 /** The top of a reference page: which release it is of, and where what it describes runs (WS-08.4). */
 export function ReferenceHeader({
@@ -79,9 +80,9 @@ export function ReferenceGroup({
 }) {
   return (
     <section aria-labelledby={headingId} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
-      <h2 id={headingId} className="scroll-mt-20 text-2xl font-bold tracking-tight">
+      <LinkedHeading level="h2" id={headingId} className="text-2xl font-bold tracking-tight">
         {title}
-      </h2>
+      </LinkedHeading>
       {children}
     </section>
   );

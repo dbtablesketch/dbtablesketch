@@ -7,6 +7,7 @@ import {
 import { exampleServerAddress } from "@/lib/reference/example-server";
 
 import { ExampleBlock } from "./example-block";
+import { LinkedHeading } from "./linked-heading";
 
 /** The settings of each agent's program, the same as the app shows them (WS-08.5). */
 export function AgentSetupList() {
@@ -26,9 +27,9 @@ export function AgentSetupList() {
             data-testid="agent-setup"
             data-program={program}
           >
-            <h3 id={`setup-${program}`} className="scroll-mt-20 text-base font-semibold">
+            <LinkedHeading level="h3" id={`setup-${program}`} className="text-base font-semibold">
               {programName}
-            </h3>
+            </LinkedHeading>
             <dl className="grid gap-1 [overflow-wrap:anywhere]">
               <div>
                 <dt className="inline text-fd-muted-foreground">For one project: </dt>

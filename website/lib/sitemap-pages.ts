@@ -1,5 +1,6 @@
 // The pages of the site for `/sitemap.xml`: only pages that exist and that a search should find.
 // The files for AI agents and the app, which draws itself in the browser, are not in it.
+import type { ReferencePage } from "./reference/reference-pages";
 import { pageAddress } from "./site-address";
 
 export type SitemapPage = { url: string; lastModified?: string };
@@ -8,17 +9,21 @@ export function sitemapPages({
   docsPaths,
   newestReleaseDate,
   hasDownloadPage,
+  referencePages,
 }: {
   docsPaths: string[];
   /** The day of the newest release, when these pages last changed for sure. */
   newestReleaseDate: string | null;
   hasDownloadPage: boolean;
+  /** The reference pages the site has, made from the newest release (WS-08.3). */
+  referencePages: readonly ReferencePage[];
 }): SitemapPage[] {
   const releaseDate = newestReleaseDate === null ? {} : { lastModified: newestReleaseDate };
   return [
     { url: pageAddress("/") },
     ...(hasDownloadPage ? [{ url: pageAddress("/download/"), ...releaseDate }] : []),
     { url: pageAddress("/changelog/"), ...releaseDate },
+    ...referencePages.map(({ path }) => ({ url: pageAddress(path), ...releaseDate })),
     ...docsPaths.map((path) => ({ url: pageAddress(path) })),
   ];
 }

@@ -10,12 +10,13 @@ import {
   repositoryUrl,
 } from "@/lib/community-links";
 import { loadShownRelease } from "@/lib/download/load-shown-release";
-import { appUrl } from "@/lib/layout.shared";
+import { appUrl, basePath } from "@/lib/layout.shared";
+import { loadReferencePages } from "@/lib/reference/reference-pages";
 
 type FooterLink = {
   label: string;
   href: string;
-  /** GitHub and the app are outside the Next.js site. */
+  /** A plain link: GitHub and the app are outside the Next.js site. */
   isExternal?: boolean;
   /** Shown only when the build has a release, since /download/ is built only then (WS-07). */
   needsRelease?: boolean;
@@ -66,6 +67,23 @@ function FooterLinkItem({ footerLink }: { footerLink: FooterLink }) {
   );
 }
 
+/**
+ * The columns with the reference pages the site has (WS-08.3). They are plain links, since a Next
+ * link would load the whole of such a page, which is large, from every page with the footer.
+ */
+function shownColumns(): typeof footerColumns {
+  const referenceLinks = loadReferencePages().map(({ name, path }) => ({
+    label: name,
+    href: `${basePath}${path}`,
+    isExternal: true,
+  }));
+  return footerColumns.map((footerColumn) =>
+    footerColumn.heading === "Docs"
+      ? { ...footerColumn, links: [...footerColumn.links, ...referenceLinks] }
+      : footerColumn,
+  );
+}
+
 /** The site footer: the project, then one open column per link group, and the drawn name. */
 export function SiteFooter() {
   const hasRelease = loadShownRelease() !== null;
@@ -89,7 +107,7 @@ export function SiteFooter() {
           </a>
         </div>
         <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3">
-          {footerColumns.map((footerColumn) => (
+          {shownColumns().map((footerColumn) => (
             <div key={footerColumn.heading}>
               <h2 className="mb-1.5 font-semibold sm:mb-2.5">{footerColumn.heading}</h2>
               <ul>

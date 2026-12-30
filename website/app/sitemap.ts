@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 
 import { loadShownRelease } from "@/lib/download/load-shown-release";
+import { loadReferencePages } from "@/lib/reference/reference-pages";
 import { sitemapPages } from "@/lib/sitemap-pages";
 import { source } from "@/lib/source";
 
@@ -13,5 +14,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     docsPaths: source.getPages().map((docsPage) => docsPage.url),
     newestReleaseDate: shownRelease?.releaseDate ?? null,
     hasDownloadPage: shownRelease !== null,
+    referencePages: loadReferencePages(),
   });
 }

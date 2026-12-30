@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 import {
@@ -18,6 +19,8 @@ import {
 } from "../../../scripts/ci/openapi-description";
 import { exampleServerAddress } from "../../lib/reference/example-server";
 import { basePath } from "../../playwright.config";
+import { placesThatCanLink, placesThatLink } from "./reference-links";
+import { crawlSite, expectEveryDocsPageVisited, siteStartPaths } from "./site-crawl";
 
 const serverFolder = join(import.meta.dirname, "..", "..", "..", "crates", "dbtablesketch-server");
 
@@ -158,17 +161,19 @@ test("WS-08.2 /api/ has every description of the file", async ({ page }) => {
   );
 });
 
-test("WS-08.2 every link to an object leads to it on /api/", async ({ page }) => {
-  await page.goto(`${basePath}/api/`);
-  const brokenLinks = await page
-    .locator("main a[href^='#']")
-    .evaluateAll((links) =>
-      links
-        .map((link) => link.getAttribute("href") ?? "")
-        .filter((href) => document.getElementById(href.slice(1)) === null),
-    );
-  expect(brokenLinks).toEqual([]);
-});
+for (const path of ["/api/", "/mcp/"]) {
+  test(`WS-08.2 WS-08.7 every link to a place on ${path} leads to it`, async ({ page }) => {
+    await page.goto(`${basePath}${path}`);
+    const brokenLinks = await page
+      .locator("main a[href^='#']")
+      .evaluateAll((links) =>
+        links
+          .map((link) => link.getAttribute("href") ?? "")
+          .filter((href) => document.getElementById(href.slice(1)) === null),
+      );
+    expect(brokenLinks).toEqual([]);
+  });
+}
 
 test("WS-08.2 /mcp/ has every tool of the file, in its order, and no other", async ({ page }) => {
   await page.goto(`${basePath}/mcp/`);
@@ -204,7 +209,7 @@ for (const { path, subject } of [
   { path: "/api/", subject: "The API runs on your own server" },
   { path: "/mcp/", subject: "The MCP server runs on your own server" },
 ]) {
-  test(`WS-08.4 ${path} names its release and one's own server, and sends nothing`, async ({
+  test(`WS-08.4 WS-08.7 ${path} names its release and one's own server, and sends nothing`, async ({
     page,
   }) => {
     const sentRequests: string[] = [];
@@ -261,4 +266,120 @@ test("WS-08.5 /mcp/ has the app's setup texts with the example address", async (
       };
     }),
   );
+});
+
+test("WS-08.7 every route and tool has a heading with a link to it", async ({ page }) => {
+  for (const { path, sectionTestId, sectionIds } of [
+    {
+      path: "/api/",
+      sectionTestId: "route",
+      sectionIds: Object.values(objectIn(openApi, "paths")).flatMap((pathItem) =>
+        Object.entries(pathItem as JsonObject)
+          .filter(([method]) => httpMethods.some((httpMethod) => httpMethod === method))
+          .map(([, operation]) => String((operation as JsonObject).operationId)),
+      ),
+    },
+    {
+      path: "/mcp/",
+      sectionTestId: "tool",
+      sectionIds: toolsFile.tools.map((tool) => tool.name),
+    },
+  ]) {
+    await page.goto(`${basePath}${path}`);
+    const headings = await page
+      .getByTestId(sectionTestId)
+      .locator("h3")
+      .evaluateAll((elements) =>
+        elements.map((heading) => ({
+          id: heading.id,
+          link: heading.querySelector("a")?.getAttribute("href"),
+        })),
+      );
+    expect(headings).toEqual(sectionIds.map((id) => ({ id, link: `#${id}` })));
+
+    const lastId = sectionIds.at(-1) ?? "";
+    await page.locator(`h3#${lastId} a`).click();
+    await expect(page).toHaveURL(new RegExp(`${path}#${lastId}$`));
+    await expect(page.locator(`h3#${lastId}`)).toBeInViewport();
+  }
+});
+
+for (const path of ["/api/", "/mcp/"]) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`WS-08.7 axe finds no accessibility violations on ${path} in ${colorScheme}`, async ({
+      page,
+    }) => {
+      // The page of the API is long, and axe reads all of it.
+      test.setTimeout(180_000);
+      await page.emulateMedia({ colorScheme });
+      await page.goto(`${basePath}${path}`);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      // The same WCAG 2.1 A and AA rules as the site's WS-10.2 tests (site.spec.ts).
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
+      expect(
+        results.violations.map(({ id, nodes }) => ({
+          id,
+          targets: nodes.slice(0, 5).map((node) => node.target),
+        })),
+      ).toEqual([]);
+    });
+  }
+}
+
+test("WS-08.3 the footer, the docs, the sitemap and both files for agents link the pages", async ({
+  request,
+}) => {
+  expect(await placesThatLink(request, "/api/")).toEqual(placesThatCanLink());
+  expect(await placesThatLink(request, "/mcp/")).toEqual(placesThatCanLink());
+});
+
+test("WS-08.3 the footer and the docs' sidebar lead to the pages", async ({ page }) => {
+  await page.goto(`${basePath}/`);
+  await page
+    .getByRole("navigation", { name: "Footer" })
+    .getByRole("link", { name: "REST API" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "REST API" })).toBeVisible();
+
+  await page.goto(`${basePath}/docs/`);
+  await page.locator("#nd-sidebar").getByRole("link", { name: "MCP server" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "MCP server" })).toBeVisible();
+});
+
+test("AL-02.2 AL-02.3 /agents.md has both parts, and every address of the site in it answers", async ({
+  request,
+}) => {
+  const agentsText = await (await request.get(`${basePath}/agents.md`)).text();
+  expect(agentsText.length).toBeLessThanOrEqual(10_000);
+  expect(agentsText).toContain("## The REST API of a server");
+  expect(agentsText).toContain("## The MCP server");
+  const paths = [...agentsText.matchAll(/<(https:\/\/[^>]+)>/g)]
+    .map(([, address = ""]) => new URL(address))
+    .filter(({ hostname }) => hostname !== "github.com" && hostname !== "your-server.example")
+    .map(({ pathname }) => pathname)
+    // This build has no app.
+    .filter((pathname) => !pathname.startsWith(`${basePath}/app/`));
+  expect(paths).toEqual(expect.arrayContaining([`${basePath}/api/`, `${basePath}/mcp/`]));
+  for (const path of paths) {
+    expect((await request.get(path)).status(), path).toBe(200);
+  }
+});
+
+test("WS-08.7 AL-02.3 the WS-10.1 link check covers both pages, reached from /llms.txt", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const visited = await crawlSite(page, request, { startPaths: siteStartPaths(), hasApp: false });
+  expect([...visited]).toEqual(
+    expect.arrayContaining([
+      `${basePath}/api/`,
+      `${basePath}/mcp/`,
+      `${basePath}/agents.md`,
+      `${basePath}/schema-patch-contract.json`,
+    ]),
+  );
+  expectEveryDocsPageVisited(visited);
 });

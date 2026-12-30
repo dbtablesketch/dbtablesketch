@@ -7,6 +7,7 @@ import { AgentSetupList } from "./agent-setup-list";
 import { ErrorCodes, ScopeChip } from "./code-chips";
 import { DescriptionText, inlineCodeClassName } from "./description-text";
 import { FieldList, ValueRules } from "./field-list";
+import { LinkedHeading } from "./linked-heading";
 import { ReferenceContents, ReferenceGroup, ReferenceHeader } from "./reference-header";
 
 function ToolSection({ tool }: { tool: ToolReference }) {
@@ -17,9 +18,9 @@ function ToolSection({ tool }: { tool: ToolReference }) {
       data-testid="tool"
     >
       <div className="grid gap-3">
-        <h3 id={tool.name} className="scroll-mt-20 text-xl font-semibold tracking-tight">
+        <LinkedHeading level="h3" id={tool.name} className="text-xl font-semibold tracking-tight">
           {tool.title}
-        </h3>
+        </LinkedHeading>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <code
             className="font-mono text-sm font-semibold [overflow-wrap:anywhere] text-(--tint)"

@@ -1,6 +1,7 @@
 // `/agents.md` (AL-02): what an agent needs to hand somebody a diagram as a link. The rules, the
 // examples and the names of the databases are the prompts' own (AL-02.4), so a changed link format
-// changes both. It says what works today, so it has no word on what the site does not have yet.
+// changes both. It says what works today, so the API and MCP have a part only while the site has
+// their reference pages (AL-02.2).
 import type { Dialect } from "@dbtablesketch/core-protocol";
 import {
   dialectNames,
@@ -18,7 +19,11 @@ import {
   type WrittenLinkKind,
 } from "@dbtablesketch/core-protocol/link-prompts";
 
+import { tokenVariable } from "@dbtablesketch/core-protocol/agent-setup-texts";
+
 import { repositoryUrl } from "../community-links";
+import { exampleServerAddress } from "../reference/example-server";
+import type { ReferencePage } from "../reference/reference-pages";
 import { exampleSchemaFile } from "./example-schema-file";
 
 const exampleDialect: Dialect = "postgresql";
@@ -73,8 +78,30 @@ function linkKindSection(kind: WrittenLinkKind, appAddress: string): string[] {
   ];
 }
 
-/** The file for the site at `siteAddress`, which has no slash at its end. */
-export function buildAgentsText(siteAddress: string): string {
+/** The part on what somebody's own server has, for each reference page of the site (AL-02.2). */
+const serverParts: Record<ReferencePage["path"], (pageAddress: string) => string[]> = {
+  "/api/": (pageAddress) => [
+    "## The REST API of a server",
+    "",
+    `Somebody's own server has a REST API at \`${exampleServerAddress}/v1\`, never this site. It lists and reads diagrams, makes new ones and takes proposals for changes. Send a token of the person, made at \`/settings/tokens\` there, as \`Authorization: Bearer <token>\`. Every route: <${pageAddress}>`,
+    "",
+  ],
+  "/mcp/": (pageAddress) => [
+    "## The MCP server",
+    "",
+    `Somebody's own server speaks MCP at \`${exampleServerAddress}/mcp\`, never this site. The person puts a token, made at \`/settings/tokens\` there, into the variable \`${tokenVariable}\`, and the agent's program sends it as \`Authorization: Bearer <token>\`. The settings and every tool: <${pageAddress}>`,
+    "",
+  ],
+};
+
+/**
+ * The file for the site at `siteAddress`, which has no slash at its end, with a part for each of
+ * its reference pages.
+ */
+export function buildAgentsText(
+  siteAddress: string,
+  referencePages: readonly ReferencePage[],
+): string {
   const appAddress = `${siteAddress}/app/`;
   const drivers = Object.entries(driverOfDialect).map(
     ([dialect, driver]) => `- ${dialectNames[dialect as Dialect]}: \`${driver}\``,
@@ -129,6 +156,7 @@ export function buildAgentsText(siteAddress: string): string {
     "- Leave places and sizes out, and the app lays the diagram out.",
     "- One operation that cannot be made, or one unknown field, and the link opens nothing.",
     "",
+    ...referencePages.flatMap(({ path }) => serverParts[path](`${siteAddress}${path}`)),
     "## More",
     "",
     // Without the page's own address, which GitHub Pages answers with the app but status 404.

@@ -4,6 +4,7 @@ import type { ApiReference } from "@/lib/reference/api-reference";
 
 import { DescriptionText, inlineCodeClassName, InlineDescription } from "./description-text";
 import { FieldList, objectSectionId, ValueRules } from "./field-list";
+import { LinkedHeading } from "./linked-heading";
 import { ReferenceContents, ReferenceGroup, ReferenceHeader } from "./reference-header";
 import { RouteSection } from "./route-section";
 
@@ -57,12 +58,13 @@ export function ApiReferencePage({
               className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3"
               data-testid="object"
             >
-              <h3
+              <LinkedHeading
+                level="h3"
                 id={objectSectionId(name)}
-                className="scroll-mt-20 font-mono text-lg font-semibold"
+                className="font-mono text-lg font-semibold"
               >
                 {name}
-              </h3>
+              </LinkedHeading>
               {value.description !== null && <DescriptionText text={value.description} />}
               <ValueRules value={value} />
               {value.fields.length > 0 && <FieldList fields={value.fields} />}

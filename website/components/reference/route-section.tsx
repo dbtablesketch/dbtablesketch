@@ -10,6 +10,7 @@ import { DescriptionText, inlineCodeClassName, InlineDescription } from "./descr
 import { ExampleBlock } from "./example-block";
 import { FieldList, ValueRules } from "./field-list";
 import { FoldedPart } from "./folded-part";
+import { LinkedHeading } from "./linked-heading";
 
 const partHeadingClassName = "text-sm font-semibold";
 
@@ -85,9 +86,13 @@ export function RouteSection({ route }: { route: RouteReference }) {
       data-testid="route"
     >
       <div className="grid gap-3">
-        <h3 id={route.operationId} className="scroll-mt-20 text-xl font-semibold tracking-tight">
+        <LinkedHeading
+          level="h3"
+          id={route.operationId}
+          className="text-xl font-semibold tracking-tight"
+        >
           {route.summary}
-        </h3>
+        </LinkedHeading>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <code className="font-mono text-sm [overflow-wrap:anywhere]">
             <span className="font-semibold text-(--tint)" data-testid="method">

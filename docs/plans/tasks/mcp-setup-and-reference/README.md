@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 Texts that really connect (2026-12-30; its CI is read by part 3)
 - [x] Part 3 The files in a release (2026-12-30; its CI is read by part 4)
 - [x] Part 4 The two pages (2026-12-30; its CI is read by part 5)
-- [ ] Part 5 Linked when they are there, and ready
+- [x] Part 5 Linked when they are there, and ready (2026-12-30; #1420 is marked ready once every check on its head commit passed)
 
 ## Decisions
 
@@ -91,18 +91,25 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D11 (2026-12-30, part 4): the setup texts moved to `packages/core-protocol/src/agent-setup/agent-setup-texts.ts` (`@dbtablesketch/core-protocol/agent-setup-texts`), with the two hints about Codex and Grok Build. Reason: D2 wants one source, and the website depends on this package already.
 - D12 (2026-12-30, part 4): besides backticks and blank lines, a page reads the `**Name.**` a paragraph of a description begins with, as that paragraph's name in bold. This goes beyond the part file, which wanted backticks alone. Reason: the server's own description names its paragraphs so, and the stars would stand in the text. Everything else, HTML and Markdown links too, stays text.
 - D13 (2026-12-30, part 4): two more fixture builds of the site, `with-reference` (both files) and `with-one-reference` (the tools alone, one with HTML in its description). The existing two have neither file. Reason: WS-08.2 compares built pages, and WS-08.3 wants neither, one and both.
+- D14 (2026-12-30, part 5): the footer and the docs' sidebar link the reference pages, and the header does not. They are plain links, not Next's. Reason: a Next link loads the page it leads to ahead of the click, about 700 kB for `/api/`, from every page that has the link; and the header of the landing page stays as the owner decided it.
+- D15 (2026-12-30, part 5): no new row in the landing page's comparison. Reason: "AI agents connect to list, read and make diagrams (MCP)" says what a person gets, and Connect an agent is how they set it up.
 
 ## Handoff
 
-- Done: parts 1 to 4. Part 4: `/api/` shows every route with its scope, parameters, request, answers, error codes and a `curl` example, then the objects they name; `/mcp/` shows how to connect, the four setup texts and every tool. Both come from `loadReferenceTexts()` alone, and `remove-reference-pages.ts` runs at the end of the website's build and removes a page without its file.
-- Local checks of part 4: prettier, eslint and the type checks of the website, the packages and the scripts pass. The app's type check has 5 errors, all about the WebAssembly modules that are not built in this worktree; CI builds them. A build with both files made both pages, every description paragraph of both files (243 and 31) was found in them, and they had no form or field. Looked at in light and dark at 1280 px and in dark at 390 px: nothing is wider than the page. No Rust changed.
-- Not run yet: `description-parts.test.tsx`, `api-reference.test.ts`, `tools-reference.test.ts`, `remove-reference-pages.test.ts`, the changed `build-fixture-sites.test.ts`, the e2e specs `reference-pages`, `reference-one-file` and `reference-absent`, and the app's tests that import the setup texts from their new place (`agent-setup-texts.test.ts`, `agent-setup-texts.spec.ts`). The builds with neither or one file were not made here either.
-- CI of part 3 (`65b71676`): its website build and the `js` job passed, so its tests ran and nothing had to be fixed. Its other jobs were still running, none had failed, when part 4's push ended that run. CI on part 4's commit is still open.
-- Checked by the adviser on the commit, read line by line (the pages, the reading of both files, their removal); its tests were still open in CI
-- Left: part 5.
-- For part 5: read the check runs of part 4's commit first. Nothing links to the pages yet, and `sitemap.ts`, `/llms.txt`, `/agents.md` and the navigation do not know them: ask `loadReferenceTexts()` for each file apart. The headings have ids (a route's `operationId`, a tool's name, `object-<name>`, `setup-<program>`) and a list of links leads to them, but no heading has a link to itself (WS-08.7). axe has not run on either page. The link check for them belongs on the `with-reference` build. `CHANGELOG.md` has no line about the pages yet.
-- For part 5: the website's e2e run makes two more builds, so its start may take up to 600 seconds now (420 before); look at how long the job takes. `/api/` is 1.5 MB of HTML, 104 kB gzipped, mostly the headers that each answer repeats.
-- Decisions: D10 to D13 (part 4).
-- Files: `website/app/(reference)/`, `website/components/reference/`, `website/lib/reference/`, `website/scripts/remove-reference-pages.ts`, `website/scripts/build-fixture-sites.ts`, `website/scripts/fixtures/html-in-description.ts`, `website/playwright.config.ts`, `packages/core-protocol/src/agent-setup/agent-setup-texts.ts`.
-- Open questions: none.
+- Done: all five parts. Part 5: `website/lib/reference/reference-pages.ts` alone says which reference pages the site has, each by its own file, and the footer, the docs' sidebar, `/sitemap.xml`, `/llms.txt` and `/agents.md` ask it. Every heading of both pages is a link to itself. `/agents.md` has a part on the API and one on MCP while their pages are there, and stays below 10,000 characters with both.
 - Fixed from part 4's run (`d9f85509`), read when part 5 began: CodeQL refused the regular expression in `mcpAddressOf`, which is slow on many slashes; a loop is in its place. Two tests of `reference-pages.spec.ts` (WS-08.4) counted Next's own `HEAD` requests to the site as sent; reading requests to the site itself are allowed. That run was still going, with no other failure, when part 5 was pushed.
+- Local checks of part 5: `bun run check` passes but for the 5 known errors about the WebAssembly modules that are not built in this worktree. A build with both files has the links in every place, and the footer, the docs' sidebar and `/mcp/` were looked at in dark at 1280 px. No Rust changed.
+- CI of part 5 is read on the head commit of #1420, not here: the pull request is marked ready only after every check on it passed.
+- Which test proves which criterion:
+  - MC-05.3, MC-05.5: `apps/web/tests/server/connect-an-agent.spec.ts` and `apps/web/tests/e2e/connect-an-agent-preview.spec.ts`.
+  - MC-05.4: `agent-setup-texts.test.ts` (parsed as each program does) and `apps/web/tests/server/agent-setup-texts.spec.ts` (connects and lists the tools).
+  - WS-08.1: `scripts/release/reference-files.test.ts` and `website/scripts/fetch-reference-files.test.ts`.
+  - WS-08.2, WS-08.4, WS-08.5: `website/tests/e2e/reference-pages.spec.ts`, with the unit tests in `website/lib/reference/`.
+  - WS-08.3: `reference-absent.spec.ts`, `reference-one-file.spec.ts` and `reference-pages.spec.ts` (neither, one, both), `reference-pages.test.ts` and `remove-reference-pages.test.ts`.
+  - WS-08.6: `reference-one-file.spec.ts` (HTML as text) and `scripts/release/release-workflows.test.ts` (the run of a published release).
+  - WS-08.7: `reference-pages.spec.ts` (headings, axe in both themes, the link check, nothing from other sites).
+  - AL-02.2, AL-02.3: `agents-text.test.ts`, `llms-text.test.ts` and the three `reference-*.spec.ts`.
+- Left: for the adviser, check and merge #1420, tick the criteria, fold. The live site is unchanged until a release carries the two files; the first one brings both pages and their links with its own run.
+- Decisions: D14, D15 (part 5).
+- Files: `website/lib/reference/reference-pages.ts`, `website/components/reference/linked-heading.tsx`, `website/components/site-footer.tsx`, `website/app/docs/layout.tsx`, `website/lib/agents/agents-text.ts`, `website/lib/llms/`, `website/lib/sitemap-pages.ts`, `website/tests/e2e/reference-links.ts`, `packages/core-protocol/src/agent-setup/agent-setup-texts.ts`.
+- Open questions: none.
