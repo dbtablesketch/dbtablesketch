@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-30.
-- [ ] Part 1 The panel in the design preview
+- [x] Part 1 The panel in the design preview
 - [ ] Part 2 Requests and state
 - [ ] Part 3 In the editor
 - [ ] Part 4 A proposal on the canvas
@@ -90,12 +90,24 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D3 (2026-12-30, adviser): the list asks the server again after a live message, at most once a second, and changes nothing in it by itself. Reason: the message is not kept and does not have all a row shows.
 - D4 (2026-12-30, adviser): `?proposal=` is taken off the address once it was read, as `?discussion=` is, and only opens the review. Reason: PR-07.3, and a reload opens the diagram alone.
 - D5 (2026-12-30, adviser): a new table's sample rows are said in the review with their number (D6 of `proposals-server`). Reason: a person can only answer for what they saw.
+- D6 (2026-12-30, part 1): the specs of the preview are in `apps/web/tests/server/`, not in `tests/e2e/`. Reason: `tests/e2e/` runs on the static build, which has nothing of the panel; the assistant's preview is tested the same way.
+- D7 (2026-12-30, part 1): where the labels of the right panel's tabs do not fit (28 letters together), only the open tab shows its label and the others their icons, with the label as name and title. Reason: Issues, History, Discussions and Proposals with two numbers need more than the panel's 288 pixels, and AI may come as the fifth. Four tabs with AI look as before.
+- D8 (2026-12-30, part 1): a longer list has Show more, 50 at a time, in place of a window over the rows as the discussions have. Reason: at most 100 are open, and closed ones are looked up rarely.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 8.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D5.
-- Files: none yet.
+- Done: part 1. The panel and the head of one proposal in the design preview: `/d/online-shop?show=proposals`, and `proposals-` with `can-comment`, `view-only`, `empty`, `loading`, `failed`, `gone`, `refused`, `many` and `attacks` (`fake-proposals.ts`), in a build for a server and in development.
+- Checked here: format, lint and types (the five errors left are the WASM modules, `src/lib/core/wasm-modules/`, which are not built in this worktree). Not run yet, CI runs them: `proposals-preview.spec.ts` and `design-parity-proposals.spec.ts` in `apps/web/tests/server/`, `proposal-time.test.ts`, `proposal-rights.test.ts` and `no-html-from-text.test.ts` in the feature folder. CI on this part's commit is still open. The commit before it (`56f5540a`) had only the CodeQL checks, still queued.
+- For the owner's look: the pictures of the list, each head, the decline dialog, a small window and a phone, in both themes, are in CI's server-e2e artifacts for a day. Nobody has looked at them yet.
+- For part 2:
+  - `ProposalsPanelState` in `proposal.ts` is what the panel needs; `ProposalsState` implements it, as `PreviewProposals` (`design-preview/preview-proposals.svelte.ts`) does. `Proposal` has the fields the panel shows; `counts`, `applied_revision` and `applied_version_id` of the server's answer are not in it yet.
+  - `decline`, `reopen` and `delete` answer why it was not done, in words, or null. A 409 `proposal_closed` can change the opened proposal and answer the words of who was faster. After `delete` the state goes to the list.
+  - `hasNone` chooses between "No proposals yet." and "No open proposals.": the open list's answer does not say whether closed ones exist, so an empty one needs a look at the closed list.
+  - `proposal-rights.ts` and its test are there already, since the head has its buttons by level.
+  - The panel itself works out that a proposal expired (`proposalStateAt`) and leaves it out of Open; the number on the tab is the state's, and the preview's does not follow it.
+- For part 3: the words of the tab are in `i18n/proposal-command-messages.ts`, apart from the panel's. `RightPanelTab` has `proposals`, and `load-preview-proposals.ts` is the pattern for the loader. Nothing checks the static build for the panel's texts yet.
+- For part 4: `proposal-head.svelte` takes callbacks and holds no question, so the review can show it; `decide-proposal-dialog.svelte` is the question for Decline and Delete.
+- Left: parts 2 to 8.
+- Decisions: D1 to D8, D6 to D8 new.
+- Files: `apps/web/src/lib/features/proposals/` (the files of the Code section, and `proposal-rights.ts`, `proposal-sender.svelte`, `proposal-state-line.svelte`, `decide-proposal-dialog.svelte`), `i18n/proposal-messages.ts`, `i18n/proposal-command-messages.ts`, `design-preview/preview-proposals.svelte.ts`, `design-preview/load-preview-proposals.ts`, `design-preview/preview-editor.svelte`, `shell/right-panel.svelte`, `state/layout-state.svelte.ts`, `docs/plans/11-ui-architecture.md`, and `proposal-steps.ts` beside the two specs.
 - Open questions: none.

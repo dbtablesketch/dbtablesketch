@@ -149,6 +149,9 @@ discussions, account) is not rendered in static mode.
 - Right panel, collapsible, one panel at a time. Phase 1 ships the panel
   with Issues only (EX-12); NV-04 adds History in Phase 2, Discussions in
   Phase 3, Proposals and AI in Phase 4
+  - Where the labels of all tabs do not fit (with Proposals), only the open tab
+    shows its label and the others their icons, with the label as their name and
+    title (`shell/right-panel.svelte`)
   - Discussions (DS-02, D27, server mode only): the tabs Open and Resolved,
     a thread with its message field, and the unread number on the panel's tab.
     Its code, with the Markdown parser, is loaded when it is first opened;
