@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/stable-and-beta-site` | 2026-12-30 |
 | Branch | `feat/stable-and-beta-site` from `origin/develop` at `d17948d5`; each part pulls it first | 2026-12-30 |
 | Commits | `<type>:[#282] summary` | 2026-12-30 |
-| Pull request | PULL_REQUEST (draft; part 5 marks it ready) | 2026-12-30 |
+| Pull request | #1437 (draft; part 5 marks it ready) | 2026-12-30 |
 | CI | every part | 2026-12-30 |
 | Issues | #282 (WS-04); part sub-issues #1432 to #1436 (label `part`) | 2026-12-30 |
 | Criteria | WS-04.1 to WS-04.4 (tests name them; the adviser ticks them at the fold) | 2026-12-30 |
