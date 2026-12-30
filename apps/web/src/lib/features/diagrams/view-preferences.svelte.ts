@@ -2,9 +2,11 @@
 // plan), off by default, hides table rows when zoomed out so very large diagrams stay fast, and the
 // code editor's side in Split (CM-01.5). Both are about this computer and the person at it, so they
 // are remembered in this browser, not in the diagram.
+import { storageName } from "#lib/storage/storage-names.ts";
+
 import { browserStorage, type PreferencesStorage } from "./saving-preferences.svelte.ts";
 
-export const viewPreferencesStorageKey = "dbtablesketch.view-preferences";
+export const viewPreferencesStorageKey = storageName("dbtablesketch.view-preferences");
 
 export type CodeEditorSide = "left" | "right";
 export const codeEditorSides: readonly CodeEditorSide[] = ["left", "right"];

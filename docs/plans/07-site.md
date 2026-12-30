@@ -231,6 +231,13 @@ As in SendMock:
   Nothing of a tag is patched: when it cannot be built, the build fails and
   names it, and the site that is up stays up
 - Each version has its own search index and its own `/app/` build
+- The app of a tag is built with the packages, Rust and `wasm-bindgen` the tag
+  pins (`scripts/build-tagged-app.ts`) and kept in CI's cache by the tag's
+  commit and the build's settings, since it never changes
+- The apps are on one origin, so the beta at `/next/app/` puts `next-` in front
+  of every name it keeps something under in the browser
+  (`apps/web/src/lib/storage/storage-names.ts`), and a diagram goes from one app
+  to the other as a file or through the system clipboard
 - The site's root `404.html` is the only one Pages serves, so it redirects
   any path under a version's `/app/` to that app with the rest of the path
   in `?route=` (deep links into the app, `11-ui-architecture.md`)

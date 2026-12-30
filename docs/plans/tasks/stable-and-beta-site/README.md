@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-30.
 - [x] Part 1 Which versions the site has (2026-12-30)
-- [ ] Part 2 The app of a tag
+- [x] Part 2 The app of a tag (2026-12-30)
 - [ ] Part 3 Two sites in one folder
 - [ ] Part 4 From one to the other, and from the app
 - [ ] Part 5 Deep links, robots, the live check, and ready
@@ -81,48 +81,60 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D2 (2026-12-30, adviser): the website's code is always today's, and one setting names the checkout its content comes from (docs, changelog, contract). Only the app is built inside of a worktree of the tag. Reason: `07-site.md` wanted today's `website/` copied over the tag, but the website imports from `scripts/` and `packages/`, which would then be the tag's; part 1 changes the text there.
 - D3 (2026-12-30, adviser): the app at `/next/app/` keeps its diagrams and settings under names of its own. Reason: both apps are on one origin and share IndexedDB and localStorage. A beta that raises `browserDatabaseVersion` would leave the stable app unable to open its own database, and a beta's `format_version` would make a person's diagrams read-only in the stable app. Whoever used `/app/` as a beta before 1.0.0 finds everything there still; a diagram goes from one app to the other as a file.
 - D4 (2026-12-30, adviser): `/api/` and `/mcp/` are built for the root alone, from the shown stable release, as WS-04.1 says.
+- D5 (2026-12-30, part 2): the beta has every stored name to itself, the last copy (`dbtablesketch.clipboard`), light or dark (`mode-watcher-mode`) and the folder window's id among them. Reason: a beta's copy may be in a newer `format_version`, and a copy still goes from one app to the other through the system clipboard, as from one computer to another.
+- D6 (2026-12-30, part 2): CI builds the tag's app in a step of its own before Playwright, whose web server has ten minutes for everything it builds. The cache key also has a hash of the origin trial's token, which is in the built page: a deploy takes only a build with its own token, a pull request (it has none) also the one `develop` built.
 
 ## Handoff
 
-- Done: part 1. `siteVersionsFrom(tags, checkoutChannel)` in
-  `scripts/site-versions.ts` gives one build without a stable tag, and with one
-  the newest stable tag at the root (`stable`) and the checkout at `/next`
-  (`beta`). `readVersionTags` reads the tags and refuses a shallow clone, which
-  could lack the stable tag and put `develop` at the root; `website build` in
-  `website.yml` now checks out with `fetch-depth: 0`. `buildPagesSite` takes the
-  list of versions: the ones under the root are built first and wait in
-  `website/out-versions` until the root is built. `SITE_CONTENT_ROOT`
-  (`website/lib/content-root.ts`) is read by the docs sync, `llms.txt`, the
-  changelog and the patch contract.
-- Checked by hand: one real website build with `SITE_CONTENT_ROOT` on another
-  checkout; its docs, `llms-full.txt` and patch contract came from there. No
-  build of a real tag has run.
-- Local checks: format, lint and the type checks pass, but for five errors in
-  `apps/web` about `core/wasm-modules/`, which is not built in this worktree.
-- Not run yet: every test of this part (`scripts/site-versions.test.ts`,
+- Done: parts 1 and 2. Part 2:
+  - `storageName(name)` (`apps/web/src/lib/storage/storage-names.ts`) gives the
+    name as it is, and `next-<name>` in a build whose base path ends in
+    `/next/app` (`__APP_BASE_PATH__`, set in `vite.config.ts`). Every stored
+    name goes through it: databases, local and session storage, locks,
+    channels, folder windows, and mode-watcher's two.
+  - An ESLint rule (`eslint.config.js`, WS-04.2) finds a name that does not and
+    says what to do. `storage-names.test.ts` holds the list of today's names: a
+    new name needs a line there.
+  - `buildTaggedApp` (`scripts/build-tagged-app.ts`) installs, builds the
+    modules and the app in the tag's checkout with the tools the tag pins, and
+    keeps the build in `TAGGED_APP_CACHE`. `website.yml` names the cache key,
+    restores and builds. Without a stable tag there is no key and none of it runs.
+- Names both builds share: none of the app's. SvelteKit's own `sveltekit:*` keys
+  in session storage (a tab's scroll positions and snapshots) are the same in
+  both; the app keeps nothing of a person's there.
+- Checked by hand: the lint rule on a sample file with four wrong names and two
+  right ones; a small Vite build at `/app`, `/next/app` and the root, whose
+  names came out right; `--cache-keys` with today's tags (betas only) gives
+  nothing.
+- Local checks: format, lint and the type checks pass, but for the five errors
+  about `core/wasm-modules/`, which is not built in this worktree.
+- Not run yet: every test of this part (`scripts/build-tagged-app.test.ts`,
   `scripts/build-pages-site.test.ts`, `scripts/ci/workflow-gates.test.ts`,
-  `website/lib/content-root.test.ts`,
-  `website/lib/docs/remark-component-tags.test.ts`). CI on the commit is still
-  open, and so was CI on the commit this part started from (`5690beca`, all
-  runs queued): part 2 reads the check runs first.
-- Checked by the adviser on the commit, read line by line; its tests were still open in CI
-- Left: parts 2 to 5.
-- For part 2: `withTagCheckout` in `scripts/site-versions.ts` already makes and
-  removes the tag's worktree (the content needs it too), and `buildSiteVersion`
-  runs `bun run build` of `apps/web` in it. What is missing is
-  `bun install --frozen-lockfile` and `build:wasm` there before it, and the
-  cache; until then a build with a stable tag fails at the app and names the tag.
-- For part 3: `/next/` still gets `/api/` and `/mcp/` when the shown release has
-  the files (D4 is not built yet), and both builds show the same release.
-  `repositoryFileLink` (`website/components/mdx.tsx`) links files at
-  `blob/develop` in the stable docs too.
-- Known difference: with the history there, About names the release when the
-  built commit itself has its tag (`apps/web/vite.config.ts`); without the tags
-  it never did on the site. Every other commit builds as before.
-- Found: a docs tag of a component the website does not have was dropped
-  without a word, not a failed build as Known facts said. `remarkComponentTags`
-  now fails and names it.
-- Decisions: D1 to D4, none new.
-- Files: the ones above, `scripts/ci/changes.ts` (the site's sources have
-  `site-versions.ts` and `version.ts`), `docs/plans/07-site.md`.
+  `apps/web/src/lib/storage/storage-names.test.ts`). CI on the commit is still
+  open. No real tag has been built, neither here nor in CI, since no stable tag
+  exists: what it costs without the cache is not measured.
+- CI of `c00f30bc` (part 1): `website build` passed, with the website's
+  end-to-end tests on the site it builds today, and no other job had failed. `js`,
+  with part 1's own unit tests, had not started when this part was pushed, which
+  cancels that run: those tests run for the first time on this part's commit.
+  Part 3 reads its check runs first.
+- For part 3:
+  - `buildPagesSite` takes `builders` (`runStep`, `buildTaggedApp`) in place of
+    `runStep`; a fixture repository gives its own.
+  - The end-to-end steps of `apps/web/tests/e2e/` read the names of `/app/`. A
+    test of `/next/app/` needs `storageNameAt("/next/app", name)`, also for the
+    first-visit answer (`first-visit-answered.ts`).
+  - The tag's app is built with the Bun of the runner, not the one the tag
+    names in `packageManager`.
+  - `/next/` still gets `/api/` and `/mcp/` when the shown release has the files
+    (D4 is not built yet), and both builds show the same release.
+    `repositoryFileLink` (`website/components/mdx.tsx`) links files at
+    `blob/develop` in the stable docs too.
+- Known difference (part 1): with the history there, About names the release when
+  the built commit itself has its tag (`apps/web/vite.config.ts`).
+- Left: parts 3 to 5.
+- Decisions: D5 and D6.
+- Files: the ones above, every file with a stored name (its line and the
+  import), `scripts/site-versions.ts` (`normalizeBasePath` moved there),
+  `scripts/ci/changes.ts`, `docs/plans/07-site.md`.
 - Open questions: none.

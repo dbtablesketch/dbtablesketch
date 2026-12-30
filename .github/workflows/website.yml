@@ -100,6 +100,29 @@ jobs:
         name: Build the core's WebAssembly modules for the app
         working-directory: apps/web
         run: bun run build:wasm
+      # The app of the newest stable release (WS-04.2), built from its tag with the tag's own
+      # packages and Rust. It never changes, so it is kept by the tag's commit and the base path.
+      # Without a stable tag there is no key, and nothing of this runs.
+      - if: needs.changes.outputs.website == 'true'
+        id: tagged_app
+        name: Name the stable release's app
+        run: bun scripts/build-tagged-app.ts --cache-keys
+        env:
+          PAGES_BASE_PATH: /dbtablesketch
+          PUBLIC_ORIGIN_TRIAL_TOKEN: ${{ needs.changes.outputs.is_deploy == 'true' && vars.ORIGIN_TRIAL_TOKEN || '' }}
+      - if: needs.changes.outputs.website == 'true' && steps.tagged_app.outputs.key != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tagged-apps
+          key: ${{ steps.tagged_app.outputs.key }}
+          restore-keys: ${{ steps.tagged_app.outputs.fallback_key }}
+      - if: needs.changes.outputs.website == 'true' && steps.tagged_app.outputs.key != ''
+        name: Build the stable release's app, unless it is kept
+        run: bun scripts/build-tagged-app.ts
+        env:
+          PAGES_BASE_PATH: /dbtablesketch
+          PUBLIC_ORIGIN_TRIAL_TOKEN: ${{ needs.changes.outputs.is_deploy == 'true' && vars.ORIGIN_TRIAL_TOKEN || '' }}
+          TAGGED_APP_CACHE: ${{ runner.temp }}/tagged-apps
       - if: needs.changes.outputs.website == 'true'
         name: Install Chromium for Playwright
         working-directory: website
@@ -115,6 +138,7 @@ jobs:
           PUBLIC_ORIGIN_TRIAL_TOKEN: ${{ needs.changes.outputs.is_deploy == 'true' && vars.ORIGIN_TRIAL_TOKEN || '' }}
           # The build reads the shown release from the Releases API (WS-07.1).
           GITHUB_TOKEN: ${{ github.token }}
+          TAGGED_APP_CACHE: ${{ runner.temp }}/tagged-apps
       # D4 of the acceptance-test-results plan: the website's own e2e results, checked here since
       # artifacts stay in their workflow run; ci.yml's acceptance job checks the docs.
       - if: always() && needs.changes.outputs.website == 'true'

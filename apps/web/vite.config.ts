@@ -202,6 +202,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(appPackage.version),
     __APP_CHANNEL__: JSON.stringify(process.env.PUBLIC_APP_CHANNEL ?? "dev"),
+    __APP_BASE_PATH__: JSON.stringify(basePath),
     __APP_MODE__: JSON.stringify(appMode),
     __APP_COMMIT__: JSON.stringify(sourceValues.commit),
     __APP_RELEASE_TAG__: JSON.stringify(sourceValues.releaseTag),

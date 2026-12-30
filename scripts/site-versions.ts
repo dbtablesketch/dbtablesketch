@@ -17,6 +17,15 @@ export type SiteVersion = {
   gitReference: string | null;
 };
 
+/** "/dbtablesketch/" and "/dbtablesketch" are the same base path; "/" is the root (""). */
+export function normalizeBasePath(basePath: string): string {
+  const trimmed = basePath.trim().replace(/\/+$/, "");
+  if (trimmed !== "" && !trimmed.startsWith("/")) {
+    throw new Error(`The base path must start with "/": ${basePath}`);
+  }
+  return trimmed;
+}
+
 /** The builds the tags call for. `checkoutChannel` is the channel of a site without a stable tag. */
 export function siteVersionsFrom(tags: string[], checkoutChannel: string): SiteVersion[] {
   const newestStableTag = latestTagged(tags.filter((tag) => parseVersion(tag)?.beta === null)).tag;
@@ -29,7 +38,8 @@ export function siteVersionsFrom(tags: string[], checkoutChannel: string): SiteV
   ];
 }
 
-function gitOutput(repositoryRoot: string, gitArguments: string[]): string {
+/** What a git command prints; one that fails throws with its message. */
+export function gitOutput(repositoryRoot: string, gitArguments: string[]): string {
   const result = spawnSync("git", gitArguments, { cwd: repositoryRoot, encoding: "utf8" });
   if (result.status !== 0) {
     throw new Error(`git ${gitArguments.join(" ")} failed: ${result.stderr}`);

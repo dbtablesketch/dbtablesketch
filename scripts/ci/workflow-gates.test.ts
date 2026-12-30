@@ -450,6 +450,7 @@ describe("ci.yml", () => {
       "docs/wiki/getting-started.md",
       "CHANGELOG.md",
       "scripts/build-pages-site.ts",
+      "scripts/build-tagged-app.ts",
       "scripts/site-versions.ts",
       "scripts/version.ts",
       "scripts/acceptance.ts",
@@ -468,6 +469,23 @@ describe("ci.yml", () => {
       step.uses?.startsWith("actions/checkout@"),
     );
     expect(checkoutStep?.with?.["fetch-depth"]).toBe(0);
+  });
+
+  test("WS-04.2 the stable release's app is kept or built only where a stable tag names one", () => {
+    const websiteWorkflow = workflows.find(([file]) => file === "website.yml")?.[1] as Workflow & {
+      jobs: Record<string, { steps?: { if?: string; uses?: string; run?: string }[] }>;
+    };
+    const steps = websiteWorkflow.jobs.build?.steps ?? [];
+    const taggedAppSteps = steps.filter(
+      (step) =>
+        step.uses?.startsWith("actions/cache@") || step.run === "bun scripts/build-tagged-app.ts",
+    );
+    expect(taggedAppSteps).toHaveLength(2);
+    for (const step of taggedAppSteps) {
+      expect(step.if).toBe(
+        "needs.changes.outputs.website == 'true' && steps.tagged_app.outputs.key != ''",
+      );
+    }
   });
 
   test("WS-08.1 what the site reads of a release and the server's descriptions run its workflow", () => {

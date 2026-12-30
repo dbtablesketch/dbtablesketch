@@ -7,6 +7,7 @@ import {
   type ApiTokenLifetimeInDays,
   type ApiTokenScope,
 } from "#lib/server-api/api-tokens-client.ts";
+import { storageName } from "#lib/storage/storage-names.ts";
 
 export type ApiTokenDraft = {
   userId: string;
@@ -18,7 +19,7 @@ export type ApiTokenDraft = {
 
 export class ApiTokenDraftKeeper extends TabDraftKeeper<ApiTokenDraft> {
   constructor(storage?: () => TabStorage, now?: () => number) {
-    super("dbtablesketch.api-token-draft", readApiTokenDraft, storage, now);
+    super(storageName("dbtablesketch.api-token-draft"), readApiTokenDraft, storage, now);
   }
 }
 

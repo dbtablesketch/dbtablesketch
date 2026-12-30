@@ -10,7 +10,9 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
+import { appBuildEnvironment, buildTaggedApp } from "./build-tagged-app";
 import {
+  normalizeBasePath,
   readVersionTags,
   type SiteVersion,
   siteVersionsFrom,
@@ -22,15 +24,6 @@ export type BuildStep = {
   folder: string;
   environment: Record<string, string>;
 };
-
-/** "/dbtablesketch/" and "/dbtablesketch" are the same base path; "/" is the root (""). */
-export function normalizeBasePath(basePath: string): string {
-  const trimmed = basePath.trim().replace(/\/+$/, "");
-  if (trimmed !== "" && !trimmed.startsWith("/")) {
-    throw new Error(`The base path must start with "/": ${basePath}`);
-  }
-  return trimmed;
-}
 
 /**
  * The two builds of a version and their settings: the website at the base path, the app under
@@ -51,11 +44,7 @@ export function pagesBuildSteps(
     },
     {
       folder: "apps/web",
-      environment: {
-        PUBLIC_BASE_PATH: `${basePath}/app`,
-        PUBLIC_APP_MODE: "static",
-        PUBLIC_APP_CHANNEL: appChannel,
-      },
+      environment: appBuildEnvironment(basePath, appChannel),
     },
   ];
 }
@@ -70,6 +59,19 @@ function runBuildStep(repositoryRoot: string, step: BuildStep): void {
     env: { ...process.env, ...step.environment },
   });
 }
+
+/** What builds a version; a test brings its own. */
+export type SiteBuilders = {
+  /** Runs a build of this checkout. */
+  runStep: RunBuildStep;
+  /** Builds the app in a tag's checkout and returns the folder that holds it. */
+  buildTaggedApp: (checkoutFolder: string, environment: Record<string, string>) => string;
+};
+
+const siteBuilders: SiteBuilders = {
+  runStep: runBuildStep,
+  buildTaggedApp: (checkoutFolder, environment) => buildTaggedApp(checkoutFolder, environment),
+};
 
 /** Moves a built folder to a place in the site that no page of the website may have taken. */
 function moveIntoSite(builtFolder: string, siteFolder: string, folderName: string): void {
@@ -88,19 +90,24 @@ function buildSiteVersion(
   checkoutFolder: string,
   basePath: string,
   channel: string,
-  runStep: RunBuildStep,
+  builders: SiteBuilders,
 ): void {
-  const contentRoot = checkoutFolder === repositoryRoot ? undefined : checkoutFolder;
-  for (const step of pagesBuildSteps(basePath, channel, contentRoot)) {
+  const isTagged = checkoutFolder !== repositoryRoot;
+  let builtAppFolder = join(repositoryRoot, "apps", "web", "build");
+  for (const step of pagesBuildSteps(basePath, channel, isTagged ? checkoutFolder : undefined)) {
     // The website's code is always this checkout's; only the app is built in the version's own.
-    runStep(step.folder === "website" ? repositoryRoot : checkoutFolder, step);
+    if (isTagged && step.folder === "apps/web") {
+      builtAppFolder = builders.buildTaggedApp(checkoutFolder, step.environment);
+    } else {
+      builders.runStep(repositoryRoot, step);
+    }
   }
   const siteFolder = join(repositoryRoot, "website", "out");
   const appFolder = join(siteFolder, "app");
   if (existsSync(appFolder)) {
     throw new Error("The website build has its own app/ folder; the app must own <base>/app/.");
   }
-  cpSync(join(checkoutFolder, "apps", "web", "build"), appFolder, { recursive: true });
+  cpSync(builtAppFolder, appFolder, { recursive: true });
 }
 
 /**
@@ -112,7 +119,7 @@ export function buildPagesSite(
   repositoryRoot: string,
   basePath: string,
   versions: SiteVersion[],
-  runStep: RunBuildStep = runBuildStep,
+  builders: SiteBuilders = siteBuilders,
 ): string {
   const siteFolder = join(repositoryRoot, "website", "out");
   const waitingFolder = join(repositoryRoot, "website", "out-versions");
@@ -126,7 +133,13 @@ export function buildPagesSite(
     for (const version of [...versionsUnderRoot, rootVersion]) {
       const buildFrom = (checkoutFolder: string): void => {
         const versionBasePath = `${basePath}${version.path}`;
-        buildSiteVersion(repositoryRoot, checkoutFolder, versionBasePath, version.channel, runStep);
+        buildSiteVersion(
+          repositoryRoot,
+          checkoutFolder,
+          versionBasePath,
+          version.channel,
+          builders,
+        );
       };
       if (version.gitReference === null) {
         buildFrom(repositoryRoot);

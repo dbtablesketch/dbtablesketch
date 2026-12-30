@@ -14,11 +14,11 @@ import { join } from "node:path";
 
 import {
   buildPagesSite,
-  normalizeBasePath,
   pagesBuildSteps,
   type RunBuildStep,
+  type SiteBuilders,
 } from "./build-pages-site";
-import { siteVersionsFrom } from "./site-versions";
+import { normalizeBasePath, siteVersionsFrom } from "./site-versions";
 
 describe("build-pages-site", () => {
   test("base paths lose their trailing slash and the root is empty", () => {
@@ -81,6 +81,14 @@ describe("the versions in one folder", () => {
     );
   };
 
+  const fixtureBuilders: SiteBuilders = {
+    runStep: runFixtureStep,
+    buildTaggedApp: (checkoutFolder, environment) => {
+      runFixtureStep(checkoutFolder, { folder: "apps/web", environment });
+      return join(checkoutFolder, "apps/web", "build");
+    },
+  };
+
   function builtPages(siteFolder: string): Record<string, string> {
     return Object.fromEntries(
       readdirSync(siteFolder, { recursive: true, encoding: "utf8" })
@@ -104,7 +112,7 @@ describe("the versions in one folder", () => {
 
   test("WS-04.1 without a stable tag the site is the checkout's website and app alone", () => {
     const versions = siteVersionsFrom(["v1.0.0-beta.1"], "dev");
-    const siteFolder = buildPagesSite(repositoryFolder, "/base", versions, runFixtureStep);
+    const siteFolder = buildPagesSite(repositoryFolder, "/base", versions, fixtureBuilders);
     expect(siteFolder).toBe(join(repositoryFolder, "website", "out"));
     expect(builtPages(siteFolder)).toEqual({
       "app/index.html": "newer /base/app dev",
@@ -114,7 +122,7 @@ describe("the versions in one folder", () => {
 
   test("WS-04.1 a stable tag is at the root and the checkout under /next/", () => {
     const versions = siteVersionsFrom(["v1.0.0", "v1.1.0-beta.1"], "dev");
-    const siteFolder = buildPagesSite(repositoryFolder, "/base", versions, runFixtureStep);
+    const siteFolder = buildPagesSite(repositoryFolder, "/base", versions, fixtureBuilders);
     expect(builtPages(siteFolder)).toEqual({
       "app/index.html": "stable /base/app stable",
       "index.html": "stable /base website",
@@ -127,10 +135,17 @@ describe("the versions in one folder", () => {
   test("WS-04.1 the website builds with today's code, and only the app in the tag's checkout", () => {
     const stepFolders: string[] = [];
     const versions = siteVersionsFrom(["v1.0.0"], "dev");
-    buildPagesSite(repositoryFolder, "", versions, (repositoryRoot, step) => {
-      const checkout = repositoryRoot === repositoryFolder ? "today" : "tag";
-      stepFolders.push(`${checkout} ${step.folder}`);
-      runFixtureStep(repositoryRoot, step);
+    buildPagesSite(repositoryFolder, "", versions, {
+      runStep: (repositoryRoot, step) => {
+        expect(repositoryRoot).toBe(repositoryFolder);
+        stepFolders.push(`today ${step.folder}`);
+        fixtureBuilders.runStep(repositoryRoot, step);
+      },
+      buildTaggedApp: (checkoutFolder, environment) => {
+        expect(checkoutFolder).not.toBe(repositoryFolder);
+        stepFolders.push("tag apps/web");
+        return fixtureBuilders.buildTaggedApp(checkoutFolder, environment);
+      },
     });
     expect(stepFolders).toEqual([
       "today website",
@@ -143,11 +158,11 @@ describe("the versions in one folder", () => {
   test("WS-04.1 a tag that cannot be built fails the build and is named", () => {
     const versions = siteVersionsFrom(["v1.0.0"], "dev");
     expect(() =>
-      buildPagesSite(repositoryFolder, "", versions, (repositoryRoot, step) => {
-        if (step.environment.PUBLIC_APP_CHANNEL === "stable") {
+      buildPagesSite(repositoryFolder, "", versions, {
+        ...fixtureBuilders,
+        buildTaggedApp: () => {
           throw new Error("the build failed");
-        }
-        runFixtureStep(repositoryRoot, step);
+        },
       }),
     ).toThrow("v1.0.0");
     expect(existsSync(join(repositoryFolder, "website", "out-versions"))).toBe(false);
