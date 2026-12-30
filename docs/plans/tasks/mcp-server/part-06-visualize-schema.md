@@ -20,6 +20,10 @@ A schema becomes a link that opens in the browser, and nothing of it stays behin
 - Settings of the instance: `api_open` is the pattern from the migration to the page (`archive/api-tokens/`). The page of the settings gets the switch with a sentence on what it opens: that is the one file of `apps/web` this plan touches, and its test is a server test of the browser.
 - With `mcp_anonymous` on, a request without `Authorization` comes in as nobody, and one with a wrong token is still 401. Its count is the client's address.
 - The log: part 3's test with a marker in each kind of input, and a search through every table of the database.
+- `assistant-panel` (#1400) changed the instance settings page too (its section Assistant, `docs/plans/tasks/assistant-panel/` on that branch) and merges soon. Keep the change for `mcp_anonymous` small and in the section that has `api_open`, so that the merge is easy. It has no migration, so 0028 is free.
+- The step `mcp-codes-met` and the job `acceptance` have not run on this branch yet. Look at them first in the check runs of the starting commit. If the Rust jobs there have not ended when you are ready to push, wait up to ten minutes for them and push then either way: your run has all of these tests again.
+- `mcp_anonymous` lets strangers use the server's time: look that a call without a token is held by the queue of the imports and by the limit for an address, and that only this one tool can be reached, whatever name is called.
+- Begin with the check runs of `d664345f`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
