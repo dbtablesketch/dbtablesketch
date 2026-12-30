@@ -1,0 +1,92 @@
+# mcp-setup-and-reference Connect an agent, and the reference pages (#221)
+
+Task A7 of the building order (`docs/plans/03-feature-scope.md`, Building order of Phase 4 and Phase 4b), milestone 0.5.0. After it a person copies the settings that connect their agent to this server, a release carries the descriptions of its API and tools, and the website makes `/api/` and `/mcp/` from them.
+
+The work is five parts. Run each one in its own new session so the context stays small.
+
+## How to start a part
+
+The advisor (the adviser session in the main folder) starts each part in a new session by itself, checks it from these files and moves on until the plan is done.
+
+To start a part by hand, start a new session with one line:
+
+```
+Continue mcp-setup-and-reference part N from docs/plans/tasks/mcp-setup-and-reference/README.md.
+```
+
+The session then:
+
+1. Reads this README (rules, formats, Status, Handoff).
+2. Reads `part-NN-*.md` and only the files that part lists under "Read first".
+3. Does the steps in order, writes results into the shared files, ticks the part in Status and rewrites Handoff.
+4. Stops. It does not start the next part. Its last message starts with `Part N done: <one fact>` or `Part N blocked: <reason>`.
+
+From split-plan-skill a part session needs only its runner checklist, `.claude/skills/split-plan-skill/references/running-a-part.md`.
+
+This plan runs in delivery mode: every session also follows `.claude/skills/split-plan-skill/references/delivery-mode.md`, the section for its role.
+
+## Base
+
+| What | Value | Checked |
+|---|---|---|
+| Worktree | `worktrees/mcp-setup-and-reference` | 2026-12-30 |
+| Branch | `feat/mcp-setup-and-reference` from `origin/develop` at `c1893408`; each part pulls it first | 2026-12-30 |
+| Commits | `<type>:[#221] summary` | 2026-12-30 |
+| Pull request | PULL_REQUEST (draft; part 5 marks it ready) | 2026-12-30 |
+| CI | every part | 2026-12-30 |
+| Issues | #221 (MC-05), with #286 (WS-08) and #203 (AL-02); part sub-issues #1415 to #1419 (label `part`) | 2026-12-30 |
+| Criteria | MC-05.3 to MC-05.5, WS-08.1 to WS-08.7, AL-02.2 and AL-02.3 (tests name them; the adviser ticks them at the fold) | 2026-12-30 |
+
+## Rules for every part
+
+- Follow `docs/plans/tasks/README.md`, Every part session (local checks, tests, commits, CI, end report line).
+- Commit only to `feat/mcp-setup-and-reference`, push only to it, after every commit. Never merge into another branch, never rewrite history. After each push wait for CI on that commit and read its own check runs (`gh api "repos/shibbirweb/dbtablesketch/commits/<sha>/check-runs?per_page=100&filter=latest"`) before writing that CI is green. When a push gets only a few checks, look at `gh pr view <n> --json mergeable`: on a conflict merge develop in yourself (`git merge origin/develop -m "chore:[#221] merge develop into feat/mcp-setup-and-reference"`), keeping both sides. Known flakes, re-run once (`gh run rerun <run> --failed`, newest commit only): SE-04.1, CV-25.4, PF-01.5 on a slow runner, an apt 403 while installing Playwright.
+- Never close or edit the part issues; the adviser closes each once it has checked the part.
+- The laptop has 8 GB of memory: one `cargo` command at a time. Run no tests on it (owner, 2026-12-27): no `cargo test`, `vitest`, `bun test` or Playwright; write them, push, and CI runs them. `cargo check`, `clippy` (without `--all-targets`, CI lints the tests; once near the end of the part, never beside another check), `cargo fmt --check` and `bun run check` stay. Human-readable names, no em-dash characters, temp files in `~/prefetch/dbtablesketch/mcp-setup-and-reference/`.
+- A size budget may be raised only when the feature needs it, after making it small, with the numbers in Handoff (owner, 2026-12-24). Speed budgets stay.
+- The site describes only what the shown release has: until a release carries the files, the live site has no reference page and no word about one. Tests use fixture releases.
+- The bytes of `openapi/v1.json` and `mcp/tools.json` are the server's and are changed by nothing on the way to the release and the site.
+- No token stands in a text, a fixture that looks real, a picture or an address: the example names the variable `DBTABLESKETCH_TOKEN`.
+- How a program reads its settings is read in its documentation on the day (`curl`), with the address and the date in a comment beside the text. Write no field from memory.
+- Product names of the four programs stand only in the setup tabs and on `/mcp/`, as names and without a logo.
+- The owner's own session may work on `website/` (the landing page): start only when its pull request is merged, and change nothing of the landing page.
+- Another task may run beside this one in the editor (the assistant's panel): leave `features/assistant/`, `features/proposals/` and `features/change-review/` alone.
+
+## Shared result files
+
+None: the output is the code and its tests. Handoff carries what the next part needs.
+
+## Parts
+
+| Part | File | Model | Issue | Output |
+|---|---|---|---|---|
+| 1 | `part-01-connect-an-agent.md` | opus | #1415 | The section on `/settings/tokens` with four tabs, in the design preview first (MC-05.3, MC-05.5) |
+| 2 | `part-02-texts-that-connect.md` | opus | #1416 | Each text parsed as its program does, and a connection made with what is in it (MC-05.4) |
+| 3 | `part-03-files-in-the-release.md` | opus | #1417 | `openapi-v1.json` and `mcp-tools.json` as assets, read by the site's build with their hashes (WS-08.1, WS-08.6's run) |
+| 4 | `part-04-the-two-pages.md` | opus | #1418 | `/api/` and `/mcp/` made from the files (WS-08.2, WS-08.4, WS-08.5) |
+| 5 | `part-05-linked-and-ready.md` | opus | #1419 | Navigation, docs, sitemap, `/llms.txt`, `/agents.md`, headings with links, axe, the pull request ready (WS-08.3, WS-08.7, AL-02.2, AL-02.3) |
+
+## Status
+
+- [x] Plan drafted 2026-12-30.
+- [ ] Part 1 Connect an agent
+- [ ] Part 2 Texts that really connect
+- [ ] Part 3 The files in a release
+- [ ] Part 4 The two pages
+- [ ] Part 5 Linked when they are there, and ready
+
+## Decisions
+
+- D1 (2026-12-30, adviser): standing approvals apply (owner, 2026-12-03, 2026-12-05): parts commit and push to `feat/mcp-setup-and-reference`, CI on every part, a draft pull request and part issues; the adviser merges on green. Reason: delivery mode.
+- D2 (2026-12-30, adviser): the setup texts are made by one function in `packages/` or the app that takes the server's address, and the website calls the same with `https://your-server.example`. Reason: WS-08.5 wants one source.
+- D3 (2026-12-30, adviser): the two pages are made from data by components of the site and not with a finished reference viewer. Reason: WS-08.4 wants no form that sends a request, WS-08.7 nothing from other sites, and the file is ours and small.
+- D4 (2026-12-30, adviser): the pages get their data at build time in one step, `fetch-shown-release`, which has the release's hash list already. Reason: one place decides which release is shown.
+
+## Handoff
+
+- Done: nothing yet; the plan is written.
+- Left: parts 1 to 5.
+- For part 1: start from this README and the part's Code section.
+- Decisions: D1 to D4.
+- Files: none yet.
+- Open questions: none.
