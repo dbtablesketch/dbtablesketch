@@ -120,9 +120,10 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Local checks: format and lint pass, and the type checks but for the five errors about
   `core/wasm-modules/`, which is not built in this worktree. The beta's website was built once
   here: `noindex` on each page looked at, no sitemap, the switch in the docs' HTML.
-- CI: `website build` of part 4's commit `54f31567` passed with that part's tests. Nothing had
-  failed there when this part was pushed, but the e2e shards, the server e2e and some Rust jobs
-  had not ended. The tests of this part have not run yet; the end report says how they ended.
+- CI of `e5c42f7a`: every check passed but two shards of the server e2e, and `website build` ran
+  every test of parts 4 and 5 (12 min 7 s, 11 min 21 s in part 4's run). The two were AI-03.4 on
+  a long answer and AI-01.7 in the dark theme (1 pixel of 226,156), tests that #1422 steadied, so
+  `develop` was merged in at `8fce031f`. The end report says how the checks after it ended.
 - Not proven before the first stable tag: the build of a real tag in CI (its time without the
   cache too) and the job `website live` on two versions. Look at the first run after it.
 - For the adviser:
@@ -135,8 +136,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Still true: a new stored name goes through `storageName` and into the list of
   `storage-names.test.ts`; `docs-in-the-palette` and `files-with-the-diagram` take
   `siteAddress`; "Edit on GitHub" in the stable docs leads to the page at `develop`.
-- When `server e2e (5/5)` fails on AI-03.4 "a text of 128,000 tokens is drawn while it comes",
-  #1422 mends it.
 - Files: the ones above, `website/playwright.config.ts`, `website/tests/e2e/site-crawl.ts`,
   `scripts/ci/website-workflow.test.ts`, `docs/plans/07-site.md`, `docs/plans/08-releases.md`.
 - Left: nothing. The merge waits for 0.5.0.
