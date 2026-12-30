@@ -56,6 +56,8 @@
   const personNodes = $derived(readMessageWithoutLinks(message.text));
 
   const skippedClass = $derived(isSkippedOutOfView ? skippedOutOfView : "");
+  /** Nothing for the newest messages: the one that is written has another length with every piece. */
+  const skippedHeight = $derived(isSkippedOutOfView ? likelyHeight(message.text.length) : null);
 
   onMount(() => {
     // The text of an answer tells this itself.
@@ -80,7 +82,7 @@
 {#if message.author === "person"}
   <li
     class="ms-6 flex flex-col gap-1 rounded-md bg-muted px-3 py-2 {skippedClass}"
-    style:contain-intrinsic-block-size={likelyHeight(message.text.length)}
+    style:contain-intrinsic-block-size={skippedHeight}
     data-chat-message="person"
   >
     <p class="text-xs font-medium text-muted-foreground">{assistantMessages.you}</p>
@@ -89,7 +91,7 @@
 {:else}
   <li
     class="flex flex-col gap-2 {skippedClass}"
-    style:contain-intrinsic-block-size={likelyHeight(message.text.length)}
+    style:contain-intrinsic-block-size={skippedHeight}
     data-chat-message="assistant"
   >
     <p class="text-xs font-medium text-muted-foreground">{assistantMessages.assistant}</p>

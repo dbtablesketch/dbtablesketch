@@ -47,6 +47,17 @@
 
   /** Only a narrow screen hides the list. */
   let isTableListOpen = $state(false);
+
+  // What is scrolled to, by a column's link or by the keyboard, stops below the bar. Not by a rule with
+  // `html:has(...)`: the editor can have loaded it too, and the browser then searches the whole page for
+  // each element that comes or goes.
+  $effect(() => {
+    const { style } = document.documentElement;
+    style.scrollPaddingTop = "5rem";
+    return () => {
+      style.scrollPaddingTop = "";
+    };
+  });
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the addresses are given resolved -->
@@ -148,10 +159,3 @@
 </div>
 
 <!-- eslint-enable svelte/no-navigation-without-resolve -->
-
-<style>
-  /* What is scrolled to, by a column's link or by the keyboard, stops below the bar. */
-  :global(html:has([data-docs-frame])) {
-    scroll-padding-top: 5rem;
-  }
-</style>
