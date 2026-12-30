@@ -112,6 +112,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - For part 5: `applyProposal` is in the client, not in the state. The private `#decide` of the state is the way to send it: one at a time, a lost answer is read, somebody faster is named. Its codes without a type are `review_outdated`, `no_changes`, `diagram_too_large` and `busy`.
 - For parts 3 and 4, from part 1: the words of the tab are in `i18n/proposal-command-messages.ts`; `load-preview-proposals.ts` is the pattern for the loader; nothing checks the static build for the panel's texts yet. `proposal-head.svelte` takes callbacks and holds no question, so the review can show it; `decide-proposal-dialog.svelte` is the question for Decline and Delete.
 - Moved: the readers of an answer's fields from `discussions-client.ts` to `server-api/answer-fields.ts`, and the rule of expiry from `proposal-time.ts` to `proposal-expiry.ts`, which has no words.
+- Checked by the adviser on the commits, read line by line, and the pictures of part 1; the tests of part 2 were still open in CI
 - Left: parts 3 to 8.
 - Decisions: D1 to D10, D9 and D10 new.
 - Files: those named above, `proposals-under-test.ts` (a pretend server for two people) and `i18n/proposal-messages.ts`.

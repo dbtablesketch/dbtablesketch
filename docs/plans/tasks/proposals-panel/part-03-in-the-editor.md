@@ -18,6 +18,12 @@ A proposal that arrives shows at once, and its address opens it.
 - The badge needs the number when the editor opens, from the list's answer (`open_count`), without the panel's code.
 - `?proposal=` survives signing in first through `next`. What is no UUID goes into no request.
 - The first load of the editor has a budget; the panel gets one of its own (`discussionsPanelGzipBytes` is the pattern).
+- Begin with the check runs of `8530e8be`: the tests of part 2 run there for the first time. This handover commit is only local, so that the run goes on. Build this part first, look then, fix what failed in a commit of its own, and push once, after its `js`, `e2e` and `server e2e` jobs have ended.
+- The panel needs a line for the end of the access, as `DiscussionsPanel` has with `end`, and a word for a list that shows and could not be read again (both in Handoff of part 2): they belong here, since here they can happen.
+- A save of the diagram, a full reload and a change of access can come together with a `proposal` message: the order must not matter, since each only asks to read again (D3).
+- The right panel's tabs show icons in every editor of a server from here on (D7). The tests of the other tabs find them by role and name, which stays; look at `design-parity` pictures of the right panel, and at the one test that measures the tab bar at 1,024 pixels.
+- `stable-and-beta-site` (#1437) puts every stored name (localStorage, IndexedDB, channels, locks) through `storageName(...)` of `storage/storage-names.ts`. It merges later than this task. When this part stores something, keep its name in one constant, so that the line is easy to change.
+- Begin with the check runs of `8530e8be`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
