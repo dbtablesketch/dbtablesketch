@@ -1,33 +1,33 @@
-import { HardDriveIcon, MousePointer2Icon, ServerIcon } from "lucide-react";
+import { HardDriveIcon, MousePointer2Icon, ServerIcon, UserIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 import { selfHostedTint, TintedIcon } from "./table-tint";
 import { WindowBar, WindowPicture } from "./window-picture";
 
-/** A person's initial and name, in their color. */
-function PersonTag({ name, className }: { name: string; className: string }) {
+/** A demo user's icon and name, in their color. */
+function DemoUserTag({ name, className }: { name: string; className: string }) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full border bg-fd-card py-0.5 pr-2.5 pl-0.5 text-xs font-medium shadow-md">
       <span
         className={cn(
-          "flex size-5 items-center justify-center rounded-full text-[11px] font-semibold text-fd-background",
+          "flex size-5 items-center justify-center rounded-full text-fd-background",
           className,
         )}
       >
-        {name[0]}
+        <UserIcon aria-hidden="true" className="size-3" />
       </span>
       {name}
     </span>
   );
 }
 
-/** Browser: one person, one window, and the diagram kept inside it. */
+/** Browser: one window, and the diagram kept inside it. It has no accounts, so nobody is named. */
 export function BrowserEditionPicture() {
   return (
     <div
       role="img"
-      aria-label="One person, Shibbir, with a diagram open in a browser window. It is saved in that browser."
+      aria-label="A diagram open in a browser window. It is saved in that browser."
       className="flex aspect-[4/3] items-center justify-center p-4 sm:aspect-auto sm:px-6 sm:pt-8 sm:pb-12 lg:aspect-[16/11] lg:p-6"
     >
       <div className="relative w-full max-w-md sm:max-lg:max-w-xl">
@@ -35,8 +35,7 @@ export function BrowserEditionPicture() {
           <WindowBar />
           <WindowPicture screenshot="canvas" imageClassName="w-full" />
         </div>
-        <div className="absolute inset-x-3 -bottom-3 flex items-center justify-between">
-          <PersonTag name="Shibbir" className="bg-blueprint" />
+        <div className="absolute inset-x-0 -bottom-3 flex justify-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border bg-fd-card px-2.5 py-1 text-xs font-medium shadow-md">
             <HardDriveIcon aria-hidden="true" className="size-3.5 text-blueprint" />
             Saved here
@@ -47,9 +46,9 @@ export function BrowserEditionPicture() {
   );
 }
 
-const teammates = [
+const demoUsers = [
   {
-    name: "Shibbir",
+    name: "User 1",
     tagClassName: "bg-blueprint",
     borderClassName: "border-blueprint",
     pointerClassName: "top-[30%] left-[24%] fill-blueprint",
@@ -58,7 +57,7 @@ const teammates = [
     line: "M260 4 V26 Q260 40 246 40 H94 Q80 40 80 54 V80",
   },
   {
-    name: "Raihan",
+    name: "User 2",
     tagClassName: "bg-key",
     borderClassName: "border-key",
     pointerClassName: "top-[56%] left-[60%] fill-key",
@@ -66,7 +65,7 @@ const teammates = [
     line: "M260 4 V80",
   },
   {
-    name: "Rezaul",
+    name: "User 3",
     tagClassName: "bg-(--table-slate)",
     borderClassName: "border-(--table-slate)",
     pointerClassName: "top-[34%] left-[68%] fill-(--table-slate)",
@@ -75,12 +74,12 @@ const teammates = [
   },
 ];
 
-/** Self-Hosted: one server that keeps the diagram, and three people joined to it. */
+/** Self-Hosted: one server that keeps the diagram, and three demo users joined to it. */
 export function SelfHostedEditionPicture() {
   return (
     <div
       role="img"
-      aria-label="One server that keeps the diagram, connected to three people, Shibbir, Raihan and Rezaul, who all have it open at the same time."
+      aria-label="One server that keeps the diagram, connected to three demo users who all have it open at the same time."
       className="flex aspect-[4/3] flex-col items-center justify-center p-4 sm:aspect-auto sm:px-6 sm:pt-8 sm:pb-12 lg:aspect-[16/11] lg:p-6"
     >
       <div
@@ -107,11 +106,11 @@ export function SelfHostedEditionPicture() {
         className="h-10 w-full sm:h-16"
         fill="none"
       >
-        {teammates.map((teammate) => (
+        {demoUsers.map((demoUser) => (
           <path
-            key={teammate.name}
-            d={teammate.line}
-            stroke={teammate.lineColor}
+            key={demoUser.name}
+            d={demoUser.line}
+            stroke={demoUser.lineColor}
             strokeWidth="1.5"
             vectorEffect="non-scaling-stroke"
             className="relationship-line"
@@ -119,12 +118,12 @@ export function SelfHostedEditionPicture() {
         ))}
       </svg>
       <div className="grid w-full grid-cols-3 gap-2 sm:gap-4">
-        {teammates.map((teammate) => (
-          <div key={teammate.name} className="relative">
+        {demoUsers.map((demoUser) => (
+          <div key={demoUser.name} className="relative">
             <div
               className={cn(
                 "relative overflow-hidden rounded-lg border bg-fd-background shadow-lg",
-                teammate.borderClassName,
+                demoUser.borderClassName,
               )}
             >
               <WindowBar />
@@ -138,12 +137,12 @@ export function SelfHostedEditionPicture() {
                 aria-hidden="true"
                 className={cn(
                   "absolute size-4 text-fd-background sm:size-5",
-                  teammate.pointerClassName,
+                  demoUser.pointerClassName,
                 )}
               />
             </div>
             <div className="absolute inset-x-0 -bottom-3 flex justify-center">
-              <PersonTag name={teammate.name} className={teammate.tagClassName} />
+              <DemoUserTag name={demoUser.name} className={demoUser.tagClassName} />
             </div>
           </div>
         ))}
