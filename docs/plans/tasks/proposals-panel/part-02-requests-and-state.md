@@ -16,6 +16,12 @@ The panel can read and decide, and is right about what it shows when somebody el
 - The clients of the server are in `apps/web/src/lib/server-api/`, each checks the form of an answer; `discussions-state.svelte.ts` and `thread-list-pages.ts` read 50 at a time.
 - 409 `proposal_closed` says the state, who and when: the row and the head take it from there and a notice says it.
 - Once the access ended or another account signed in, the panel reads and writes nothing by itself (D15 of `discussions-panel`).
+- Begin with the check runs of `810e4b43`: the tests of part 1 run there for the first time, and the pictures come from there. This handover commit is only local, so that the run goes on. The queue is long: build this part first, look then, fix what failed in a commit of its own, and push once. When its `server e2e` jobs have not ended when you are done, wait for them in a background shell, so that the pictures are there.
+- When the pictures are there, look at them yourself (`gh run download`, the artifacts of `server e2e`): the list, each head, the dialog, a small window and a phone, in both themes. Write in Handoff what you saw, and mend what looks wrong.
+- The routes, their answers and their refusals in order are in `docs/plans/archive/proposals-server/README.md`, Handoff, "For `proposals-panel`". `open_count` comes with the list, also for the closed one.
+- The number on the tab has to follow an expiry too (part 1 left it to the state): the panel and the badge must not disagree.
+- A decision whose answer was lost (the network) is not sent again by itself: read the proposal again and show what is true.
+- Begin with the check runs of `810e4b43`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

@@ -107,6 +107,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - The panel itself works out that a proposal expired (`proposalStateAt`) and leaves it out of Open; the number on the tab is the state's, and the preview's does not follow it.
 - For part 3: the words of the tab are in `i18n/proposal-command-messages.ts`, apart from the panel's. `RightPanelTab` has `proposals`, and `load-preview-proposals.ts` is the pattern for the loader. Nothing checks the static build for the panel's texts yet.
 - For part 4: `proposal-head.svelte` takes callbacks and holds no question, so the review can show it; `decide-proposal-dialog.svelte` is the question for Decline and Delete.
+- Checked by the adviser on the commit, read line by line; its tests and its pictures were still open in CI
 - Left: parts 2 to 8.
 - Decisions: D1 to D8, D6 to D8 new.
 - Files: `apps/web/src/lib/features/proposals/` (the files of the Code section, and `proposal-rights.ts`, `proposal-sender.svelte`, `proposal-state-line.svelte`, `decide-proposal-dialog.svelte`), `i18n/proposal-messages.ts`, `i18n/proposal-command-messages.ts`, `design-preview/preview-proposals.svelte.ts`, `design-preview/load-preview-proposals.ts`, `design-preview/preview-editor.svelte`, `shell/right-panel.svelte`, `state/layout-state.svelte.ts`, `docs/plans/11-ui-architecture.md`, and `proposal-steps.ts` beside the two specs.
