@@ -1,24 +1,20 @@
 // What people may paste into the Discussions tab, against the real binary: texts that try to run or
-// load something (DS-10.2), and texts made to be slow or wide (DS-10.5).
+// load something (DS-10.2), and texts made to be wide (DS-10.5). That no text made to be slow makes the page
+// wait is measured in tests/performance/discussion-texts-speed.spec.ts.
 import type { Page } from "@playwright/test";
 
 import { attackTexts } from "../../src/lib/features/discussions/message-text/attack-texts";
 import { setUpThroughApi } from "./account-steps";
-import { onlineShopId, onlineShopText, openOnlineShop, storeOnlineShop } from "./diagram-steps";
+import { onlineShopId, onlineShopText, openOnlineShop } from "./diagram-steps";
 import {
   answerThroughApi,
   discussionRows,
   discussionsPanel,
   messagesShown,
   openDiscussionsTab,
-  panelButton,
   startDiscussionThroughApi,
 } from "./discussion-steps";
-import { recordLongTasks, takeLongTasks } from "./long-task-steps";
 import { expect, test } from "./server-fixture";
-
-const longestMessage = 10_000;
-const longestTaskMilliseconds = 50;
 
 const rowOf = (page: Page, threadId: string) =>
   discussionsPanel(page).locator(`[data-discussion-row="${threadId}"]`);
@@ -182,64 +178,8 @@ test.describe("attacks", () => {
   });
 });
 
-const repeated = (characters: string) =>
-  characters.repeat(longestMessage / characters.length + 1).slice(0, longestMessage);
-
-/** Slow to read, or as much to draw as the look before the parser lets through. */
-const slowTexts: [kind: string, text: string][] = [
-  ["[", repeated("[")],
-  ["*", repeated("*")],
-  [">", repeated(">")],
-  ["*_", repeated("*_")],
-  ["quotes", repeated("> ")],
-  ["lines", repeated("a\n")],
-  ["a list", "- a\n".repeat(250)],
-  ["nested lists", Array.from({ length: 36 }, (_, level) => `${"  ".repeat(level)}- a\n`).join("")],
-  ["bold words", `${"**a** ".repeat(140)}${"a".repeat(9_000)}`],
-  ["links", "[a](https://shop.example/a) ".repeat(100)],
-];
-
-test.describe("slow and wide texts", () => {
+test.describe("wide texts", () => {
   test.use({ viewport: { width: 1600, height: 1000 } });
-
-  test("DS-10.5 no message made to be slow shows with a main-thread task over 50 ms", async ({
-    page,
-  }, testInfo) => {
-    test.setTimeout(120_000);
-    await storeOnlineShop(page);
-    const threadIds: string[] = [];
-    for (const [, text] of slowTexts) {
-      threadIds.push(await startDiscussionThroughApi(page.request, text));
-    }
-    await recordLongTasks(page);
-    await openOnlineShop(page);
-    await openDiscussionsTab(page);
-    // At the panel's smallest width, where a text takes the most lines.
-    await page.setViewportSize({ width: 320, height: 900 });
-    await expect(discussionRows(page).first()).toBeVisible();
-    await page.waitForLoadState("networkidle");
-
-    const longestTasks: Record<string, number> = {};
-    for (const [position, [kind]] of slowTexts.entries()) {
-      // Measured once more when it misses: a pause of the runner is not the message's.
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        await takeLongTasks(page);
-        await openThread(page, threadIds[position]!);
-        longestTasks[kind] = Math.max(0, ...(await takeLongTasks(page)));
-        await panelButton(page, "Back").click();
-        await expect(discussionRows(page).first()).toBeVisible();
-        if (longestTasks[kind] <= longestTaskMilliseconds) {
-          break;
-        }
-      }
-    }
-    const summary = `Longest task of each slow message: ${JSON.stringify(longestTasks)}`;
-    console.log(summary);
-    await testInfo.attach("slow-messages", { body: summary, contentType: "text/plain" });
-    expect(Math.max(...Object.values(longestTasks)), summary).toBeLessThanOrEqual(
-      longestTaskMilliseconds,
-    );
-  });
 
   test("DS-10.5 a long word wraps and a wide code block scrolls, at the panel's smallest width", async ({
     page,

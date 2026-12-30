@@ -41,7 +41,26 @@ export function longText(characterCount = 512_000): string {
     blocks.push(block);
     length += block.length + 2;
   }
-  return [...blocks, "This is the end of it."].join("\n\n");
+  return [...blocks, endOfLongText].join("\n\n");
+}
+
+/** The last paragraph of `longText`. */
+export const endOfLongText = "This is the end of it.";
+
+/**
+ * Waits until the page has drawn a long text to its end, which can be after the answer has ended: each
+ * frame draws only so much of it. A script looks at the last paragraphs alone. A check of Playwright's
+ * that does not hold yet looks through the whole page each time, and the page then hardly draws.
+ */
+export async function waitForEndOfLongText(page: Page): Promise<void> {
+  await page.waitForFunction(
+    (endText) =>
+      [...document.querySelectorAll("[data-assistant-panel] p")]
+        .slice(-20)
+        .some((paragraph) => paragraph.textContent?.trim() === endText),
+    endOfLongText,
+    { polling: 250, timeout: 60_000 },
+  );
 }
 
 /** A chat of 200 messages, with 100 answers of about 8,000 characters. */
