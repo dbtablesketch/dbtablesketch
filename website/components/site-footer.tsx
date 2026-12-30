@@ -106,7 +106,7 @@ export function SiteFooter() {
         </nav>
       </div>
       <p className="mx-auto w-full max-w-6xl px-4 pb-8 font-mono text-xs text-fd-muted-foreground">
-        -- open source under the AGPL-3.0 license; every feature is free
+        -- open source under the Apache License 2.0; every feature is free
       </p>
       <FooterWordmark />
     </footer>

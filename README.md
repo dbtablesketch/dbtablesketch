@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="LICENSE">
-    <img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg"></a>
+    <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
   <a href="https://github.com/shibbirweb/dbtablesketch/releases">
     <img alt="Newest release" src="https://img.shields.io/github/v/release/shibbirweb/dbtablesketch?include_prereleases&label=release"></a>
   <a href="https://github.com/shibbirweb/dbtablesketch/actions/workflows/ci.yml">
@@ -100,4 +100,4 @@ DBTableSketch is built with Rust, which also runs in the browser as WebAssembly,
 
 ## License
 
-[AGPL-3.0](LICENSE). You can use, change and share DBTableSketch freely. If you run a changed version for others, you have to offer them its source code.
+[Apache License 2.0](LICENSE). You can use, change and share DBTableSketch freely, at work and in products of your own too. When you share it or something made from it, keep the [NOTICE](NOTICE), which credits this repository, and say in the files you changed that you changed them. The releases up to `0.1.0-beta.3` are under the AGPL-3.0.

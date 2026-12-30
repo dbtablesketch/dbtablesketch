@@ -14,15 +14,17 @@ describe("licenses", () => {
       "BSD-3-Clause",
       "MPL-2.0",
       "OFL-1.1",
-      "AGPL-3.0-only",
+      "LGPL-3.0-or-later",
     ]) {
       expect(isAllowed(license)).toBe(true);
     }
   });
 
-  test("DR-02.6 licenses that AGPL-3.0 cannot use are refused", () => {
+  test("DR-02.6 licenses that do not fit Apache-2.0 are refused", () => {
     for (const license of [
       "GPL-2.0-only",
+      "GPL-3.0-or-later",
+      "AGPL-3.0-only",
       "SSPL-1.0",
       "BUSL-1.1",
       "CC-BY-NC-4.0",
@@ -37,7 +39,7 @@ describe("licenses", () => {
     expect(isAllowed("(MIT OR GPL-2.0-only)")).toBe(true);
     expect(isAllowed("(MIT AND CC-BY-4.0)")).toBe(true);
     expect(isAllowed("(MIT AND SSPL-1.0)")).toBe(false);
-    expect(isAllowed("GPL-3.0+")).toBe(true);
+    expect(isAllowed("LGPL-3.0+")).toBe(true);
   });
 
   test("DR-02.6 the license field is read in all its package.json forms", () => {

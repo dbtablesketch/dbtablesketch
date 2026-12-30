@@ -56,7 +56,7 @@ export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | nul
           <p className="flex flex-wrap gap-x-2 gap-y-1 font-mono text-xs text-fd-muted-foreground *:whitespace-nowrap">
             <span>runs in your browser ·</span>
             <span>no account needed ·</span>
-            <span>AGPL-3.0</span>
+            <span>Apache-2.0</span>
           </p>
         </div>
         <HeroDiagram />

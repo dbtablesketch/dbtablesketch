@@ -48,7 +48,7 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
       differs("People on one diagram", "One", "Many, live"),
       differs("Draw without signing in", true, "Playground"),
       ...inBoth(
-        "Open source under AGPL-3.0",
+        "Open source under the Apache License 2.0",
         "No limit on the number of tables",
         "Keep editing when the connection drops",
         "Light and dark theme",

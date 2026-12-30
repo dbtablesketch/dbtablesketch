@@ -1,5 +1,5 @@
-// Fails when a Rust crate in the dependency graph has a license that is not AGPL-compatible
-// (AGENTS.md: only AGPL-compatible dependencies). Uses the same allow list as the JavaScript
+// Fails when a Rust crate in the dependency graph has a license that does not fit ours, the
+// Apache License 2.0 (AGENTS.md, Writing conventions). Uses the same allow list as the JavaScript
 // packages (licenses.ts), read from `cargo metadata`.
 //
 //     bun scripts/ci/crate-licenses.ts
@@ -41,5 +41,5 @@ if (import.meta.main) {
     process.exit(1);
   }
   const crateCount = metadata.packages.filter((crate) => crate.source !== null).length;
-  console.log(`${crateCount} crates have AGPL-compatible licenses.`);
+  console.log(`${crateCount} crates have licenses that fit Apache-2.0.`);
 }

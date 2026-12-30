@@ -100,9 +100,10 @@ the limit of your [proxy](./https-and-proxy.md) if it has one.
 
 ## If you change the code
 
-DBTableSketch is under the [AGPL-3.0](../../../LICENSE). If you run a changed
-copy for others, the license asks you to offer them its source code. The
-setup page, the sign-in page, the list of diagrams and **Help > About** have a
+DBTableSketch is under the [Apache License 2.0](../../../LICENSE). When you share
+a changed copy, the license asks you to say in the files you changed that you
+changed them, and to keep the [NOTICE](../../../NOTICE), which credits the
+original project. The setup page, the sign-in page, the list of diagrams and **Help > About** have a
 link **Star on GitHub**, which opens the source of the exact version you run.
-Set `DBTABLESKETCH_SOURCE_URL` to where your source code is: the link then says
+If you publish your changes, set `DBTABLESKETCH_SOURCE_URL` to where they are: the link then says
 **Source code** and leads there.

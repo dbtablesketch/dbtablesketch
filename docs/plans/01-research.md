@@ -22,7 +22,7 @@ MCP server, template gallery, SQL formatter, accounts. Code mode (DBML) is in
 
 ## License notes
 
-- Our license is AGPL-3.0 (D1). Code from other AGPL-3.0 projects may be
+- Our license was AGPL-3.0 when this was written (D1; Apache-2.0 since D38). Code from other AGPL-3.0 projects may be
   reused, keeping their copyright notices and crediting them.
 - Closed-source products are researched from public information only.
   Matching features is fine; copying branding, UI assets, copy text or

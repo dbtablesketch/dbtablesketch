@@ -21,7 +21,7 @@ type ProjectFact = { id: string; subject: string; value: ReactNode; Icon: Lucide
 
 function projectFacts(hasServer: boolean): ProjectFact[] {
   return [
-    { id: "license", subject: "License", value: "AGPL-3.0", Icon: ScaleIcon },
+    { id: "license", subject: "License", value: "Apache-2.0", Icon: ScaleIcon },
     { id: "price", subject: "Price", value: "Free, every feature", Icon: GiftIcon },
     { id: "limits", subject: "Plans and limits", value: "None", Icon: InfinityIcon },
     {
@@ -57,7 +57,7 @@ export function OpenSourceSection({ shownRelease }: { shownRelease: ShownRelease
             headingId="open-source-heading"
             query="SELECT * FROM project WHERE free;"
             title="Free for everyone, every feature"
-            description="Open source under the AGPL-3.0. No plans, paid tiers or limits."
+            description="Open source under the Apache License 2.0. No plans, paid tiers or limits."
             className="items-center text-center"
           />
           <div className="flex w-full items-center justify-center gap-3 max-sm:flex-col max-sm:*:w-full">
