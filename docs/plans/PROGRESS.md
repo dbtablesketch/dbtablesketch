@@ -763,7 +763,8 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   20 criteria ticked, 1294 / 1423; archived.
 - 2026-12-30: The speed of hostile messages (DS-10.5) is measured in the `performance`
   job, and the AI tab is compared with gray text edges: both tests failed by chance.
-- 2026-12-30: The test of a long answer (AI-03.4) waits until a slow computer has drawn all
-  of it; it failed on #1422, where drawing was behind when the answer ended.
+- 2026-12-30: The test of a long answer (AI-03.4) waits for its end with a script, since
+  Playwright's own waiting kept a slow page from drawing it; it failed on `c7984835` and
+  twice on #1422. Its speed is measured until all of it is drawn, not only until it ended.
 - 2026-12-30: Merged Connect an agent and the reference pages (#1420, five parts):
   12 criteria ticked, 1306 / 1423; archived.
