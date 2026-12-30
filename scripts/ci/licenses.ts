@@ -1,5 +1,5 @@
-// Fails when an installed JavaScript package has a license that is not AGPL-compatible
-// (AGENTS.md: only AGPL-compatible dependencies). Exceptions need a reason in
+// Fails when an installed JavaScript package has a license that does not fit ours, the
+// Apache License 2.0 (AGENTS.md, Writing conventions). Exceptions need a reason in
 // license-exceptions.json. Rust crates are checked with the same list by crate-licenses.ts.
 //
 //     bun scripts/ci/licenses.ts
@@ -7,8 +7,9 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { join } from "node:path";
 
 /**
- * SPDX identifiers we accept: permissive licenses and the GPL family that AGPL-3.0 can use, and the
- * fonts' own license, which lets a program of any license bundle and embed them.
+ * SPDX identifiers we accept: permissive licenses, those that ask for changes of their own files
+ * alone (MPL, LGPL), and the fonts' own license, which lets a program of any license bundle and embed
+ * them. The GPL and the AGPL are not among them: what has their code in it cannot be Apache-2.0 (D38).
  */
 export const allowedLicenses = new Set([
   "0BSD",
@@ -32,10 +33,6 @@ export const allowedLicenses = new Set([
   "LGPL-2.1-or-later",
   "LGPL-3.0-only",
   "LGPL-3.0-or-later",
-  "GPL-3.0-only",
-  "GPL-3.0-or-later",
-  "AGPL-3.0-only",
-  "AGPL-3.0-or-later",
 ]);
 
 /** Splits an SPDX expression on a keyword (`OR`, `AND`) outside parentheses. */
@@ -182,5 +179,5 @@ if (import.meta.main) {
     console.error(`License problems:\n${problems.join("\n")}`);
     process.exit(1);
   }
-  console.log(`${packages.length} installed packages have AGPL-compatible licenses.`);
+  console.log(`${packages.length} installed packages have licenses that fit Apache-2.0.`);
 }

@@ -74,7 +74,7 @@ visitor's OS first, each with its SHA-256, then the Install with AI prompt.
 | Works with | Marquee | text badges, no logos: MySQL, MariaDB, PostgreSQL, SQL Server, SQLite, DBML, Laravel, Rails, AdonisJS |
 | Features | Bento Grid | six cards with a small product scene each: Canvas editor, Code mode, Import and export, Teams and real-time, AI and MCP, Fast and self-hosted (Rust + WASM, memory panel) |
 | Numbers | Number Ticker | databases supported, import formats, export formats, keyboard shortcuts; each links to the page that lists them, kept in sync by a test |
-| Open source | plain section | AGPL-3.0, everything free, GitHub star badge |
+| Open source | plain section | Apache-2.0, everything free, GitHub star badge |
 | Promotional video | Safari mockup as poster | later, when a video exists |
 | Footer | plain links | logo and tagline, GitHub, Product, Docs, Community columns |
 

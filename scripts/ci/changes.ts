@@ -64,7 +64,7 @@ const wasmModulePatterns = [
 ];
 
 // Files no JavaScript or TypeScript tool reads: hand-written docs and the license.
-const notJsPatterns = [/\.md$/, /^LICENSE$/];
+const notJsPatterns = [/\.md$/, /^(LICENSE|NOTICE)$/];
 
 // Everything the GitHub Pages site is built from (website.yml): the website, the app and the
 // packages it uses, the user docs, the changelog, the build script, the acceptance check its

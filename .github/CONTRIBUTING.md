@@ -25,7 +25,7 @@ Every planned feature is an issue with an ID in its title, for example `(TB-11)`
 
 ## Build it yourself
 
-The code is yours to read, build, change and share under the [AGPL-3.0](../LICENSE).
+The code is yours to read, build, change and share under the [Apache License 2.0](../LICENSE).
 
 You need:
 

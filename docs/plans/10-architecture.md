@@ -170,7 +170,7 @@ dbtablesketch/
 ├── package.json                 Bun workspaces (apps/web, website, packages/*)
 ├── rust-toolchain.toml
 ├── Dockerfile
-├── README.md, LICENSE (AGPL-3.0), CHANGELOG.md
+├── README.md, LICENSE (Apache-2.0), NOTICE, CHANGELOG.md
 ├── AGENTS.md                    rules for contributors and coding agents (CLAUDE.md points here)
 └── .editorconfig, .gitignore, .gitattributes
 ```

@@ -5,7 +5,7 @@ import { repositoryUrl } from "@/lib/community-links";
 import { SectionHeading } from "./section-heading";
 
 const projectRecord: [field: string, value: string][] = [
-  ["license", "AGPL-3.0"],
+  ["license", "Apache-2.0"],
   ["price", "free, every feature"],
   ["plans_and_limits", "none"],
   ["runs_on", "your browser"],
@@ -25,7 +25,7 @@ export function OpenSourceSection() {
           headingId="open-source-heading"
           query="SELECT * FROM project WHERE name = 'dbtablesketch';"
           title="Free for everyone, every feature"
-          description="Open source under the AGPL-3.0. No plans, paid tiers or limits."
+          description="Open source under the Apache License 2.0. No plans, paid tiers or limits."
         />
         <a
           href={repositoryUrl}

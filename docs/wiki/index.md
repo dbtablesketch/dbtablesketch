@@ -58,7 +58,7 @@ If you import a schema from GitHub, your browser asks GitHub for that file.
 
 Every feature is there for everyone. There are no plans and no paid tiers,
 and the number of diagrams you can have is not limited. DBTableSketch is
-licensed under the [AGPL-3.0](../../LICENSE).
+licensed under the [Apache License 2.0](../../LICENSE).
 
 ## Still in development
 

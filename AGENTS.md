@@ -7,7 +7,7 @@ app: design by drawing on a canvas or by writing DBML. Repository:
 https://github.com/shibbirweb/dbtablesketch (naming details in decision D9).
 
 - Backend: Rust (decided 2026-11-29)
-- License: AGPL-3.0 (decided 2026-11-29)
+- License: Apache-2.0 (D38, 2026-12-30; AGPL-3.0 before)
 - Frontend: Svelte 5 + Svelte Flow; Rust core as WASM in a Web Worker,
   split into `core.wasm` and a prefetched `import.wasm` (decided 2026-11-29)
 - UI library: shadcn-svelte + Tailwind CSS + Bits UI, Lucide icons
@@ -314,7 +314,8 @@ Acceptance
 - Never name other diagram products (closed or open source) in our docs,
   code or UI copy. Do not copy any product's branding, UI assets, copy text
   or template content.
-- License is AGPL-3.0 (decided 2026-11-29). Code from other AGPL
-  projects may be reused, keeping their copyright notices and
-  crediting them (credit goes in the code's license notices, not the plan
-  docs). Only add dependencies with AGPL-compatible licenses.
+- License is Apache-2.0 (D38, 2026-12-30). Never copy code from GPL or AGPL
+  projects, and add no dependency under them; code under MIT, BSD, ISC or
+  Apache-2.0 may be reused, keeping its copyright notice and crediting it
+  (credit goes in the code's license notices, not the plan docs). `NOTICE`
+  credits this repository and goes with every release file and image.
