@@ -20,6 +20,10 @@ A person applies what they saw, everybody gets it as one change, and one undo ta
 - The undo that is refused as a whole, with who and the version's name: Restore has it (`apps/web/src/lib/features/version-history/`, RT-05.5).
 - `followStep` (`features/assistant/applied-suggestions.ts`) follows an applied step of the assistant through undo and redo: PR-04.4's step can be followed the same way; move it out of the assistant's folder when both use it.
 - 409 `review_outdated` shows the new review with its notice; `apply` in `ChangeReviewState` does that for `conflict` of the core.
+- `performance` can fail on AI-03.4 "a text of 128,000 tokens" with a task over 50 ms: it failed on `develop` too (`8fce031f`), and #1438 mends it. Do not change it and do not wait for it.
+- After an Apply that a lost connection ended, the person can try again: a request sent twice with the same `batchId` applies once, so keep the id for the second try.
+- The laptop has little memory: run one check at a time, and leave the type check of everything to CI when it is short.
+- Begin with the check runs of `ca8fcb3d`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
