@@ -74,6 +74,7 @@
   import DocsLinkButton from "#lib/features/canvas-ui/docs-link-button.svelte";
   import SaveToAccountButton from "#lib/features/canvas-ui/save-to-account-button.svelte";
   import ShortcutsSheet from "#lib/features/canvas-ui/shortcuts-sheet.svelte";
+  import { assistantInEditor } from "#lib/features/assistant/load-assistant-panel.ts";
   import { discussionsInEditor } from "#lib/features/discussions/load-discussions-panel.ts";
   import { loadOpenedLinkLog } from "#lib/features/diagram-links/load-diagram-links.ts";
   import { RestoreSteps } from "#lib/features/diagrams/restore-steps.ts";
@@ -590,6 +591,56 @@
       untrack(() => discussions?.followAccount(isOtherAccount));
     });
     discussions?.followDiagram(() => (controller.status === "ready" ? session.openCount : null));
+  }
+  /** The assistant (AI-01), which only a server has, and only while its admin has it on. */
+  const assistant =
+    assistantInEditor && serverStorage !== null
+      ? // svelte-ignore state_referenced_locally
+        assistantInEditor.create(diagramId, {
+          layout,
+          // The level is known once the document is open.
+          mayEdit: () => documentVersion > 0 && isChangeAllowed(),
+          isSaved: () => (access?.level ?? null) !== null,
+          selectedTableIds: () => exportSelectedTableIds,
+          whenStored: async () => {
+            // With autosave off only Save saves, and there is no revision until then.
+            if (controller.savesBeforeLeaving) {
+              await controller.saveBeforeLeaving();
+            }
+            return savedRevision();
+          },
+          changeReview: () => changeReview,
+          readDiagram: async () => {
+            await session.whenEditsSettle();
+            return session.serialize({ markSaved: false });
+          },
+          undoHistory: {
+            nextSteps: () => session.history,
+            follow: (listener) => session.onHistory(listener),
+            undo: async (step) => {
+              // Typed code that goes out now is a later step, and an undo can be on its way already.
+              await session.whenEditsSettle();
+              const { history } = diagramCommands;
+              const isNext = session.history.undoStep === step && !session.isOwnChangePending;
+              if (isNext && history?.canUndo()) {
+                await history.undo();
+              }
+            },
+          },
+        })
+      : null;
+  if (assistantInEditor) {
+    $effect(() => {
+      const isOtherAccount = liveSaving?.signedOut === "other_account";
+      untrack(() => assistant?.followAccount(isOtherAccount));
+    });
+    assistant?.followDiagram();
+    $effect(() => {
+      if (controller.status === "not_found") {
+        untrack(() => void assistant?.forgetGoneDiagram());
+      }
+    });
+    onDestroy(() => assistant?.close());
   }
   const canvas = provideCanvasState(
     new CanvasState({
@@ -1319,15 +1370,22 @@
   });
   const codeCommands = createCodeCommands(codeActions);
   const discussionCommands = discussions?.commands ?? [];
+  const assistantCommands = assistant?.commands ?? [];
   if (isOnServer && loadPresence) {
     commands.register(otherCursorsCommand(layout));
   }
-  commands.register(...editorCommandList, ...codeCommands, ...discussionCommands, {
-    id: "view.docs",
-    label: editorMessages.docs.open,
-    // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
-    run: () => void goto(docsAddress),
-  });
+  commands.register(
+    ...editorCommandList,
+    ...codeCommands,
+    ...discussionCommands,
+    ...assistantCommands,
+    {
+      id: "view.docs",
+      label: editorMessages.docs.open,
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
+      run: () => void goto(docsAddress),
+    },
+  );
 
   // The command palette (NV-03.1) lists the design preview's view actions first, with its
   // labels, then every other menu command that can run now.
@@ -1405,6 +1463,7 @@
     ...commandActions(codeCommands),
     ...commandActions(editorCommandList, paletteLeadCommandIds),
     ...commandActions(discussionCommands),
+    ...commandActions(assistantCommands),
     ...commandAction("view.docs"),
   ]);
   const paletteTables = $derived<PaletteTable[]>(
@@ -2717,6 +2776,16 @@
             />
           {/if}
         {/snippet}
+        {#snippet assistantTab()}
+          {#if assistantInEditor && assistant}
+            <assistantInEditor.AssistantTab
+              {assistant}
+              words={assistantInEditor.tabWords}
+              tables={index.tables}
+              onLocateTable={(tableId) => void withCanvasShown(layout, () => locateTable(tableId))}
+            />
+          {/if}
+        {/snippet}
         <RightPanel
           tabs={[
             {
@@ -2739,6 +2808,15 @@
                         }
                       : {}),
                     content: discussionsTab,
+                  },
+                ]
+              : []),
+            ...(assistantInEditor && assistant?.isOffered
+              ? [
+                  {
+                    id: "assistant" as const,
+                    label: assistantInEditor.label,
+                    content: assistantTab,
                   },
                 ]
               : []),

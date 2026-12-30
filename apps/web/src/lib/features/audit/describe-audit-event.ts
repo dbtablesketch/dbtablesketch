@@ -2,6 +2,7 @@
 // a test compares the table with the server's list of kinds (crates/dbtablesketch-server/src/features/
 // audit/kind.rs). An event of a later server, or one that tells less than expected, still shows.
 import { defaultLevelName, defaultLevels } from "#lib/features/teams/default-levels.ts";
+import { assistantSettingsMessages } from "#lib/i18n/assistant-settings-messages.ts";
 import { auditMessages } from "#lib/i18n/audit-messages.ts";
 import { emailMessages } from "#lib/i18n/email-messages.ts";
 import { messages } from "#lib/i18n/en.ts";
@@ -363,6 +364,19 @@ const settingNames: Record<string, string> = {
       `single_sign_on.${field}`,
       auditMessages.singleSignOnSetting(label),
     ]),
+  ),
+  // An event names the setting and never its value (AI-01.1).
+  ...Object.fromEntries(
+    Object.entries({
+      enabled: assistantSettingsMessages.enabledLabel,
+      kind: assistantSettingsMessages.kindLabel,
+      address: assistantSettingsMessages.addressLabel,
+      model: assistantSettingsMessages.modelLabel,
+      key: assistantSettingsMessages.keyLabel,
+      max_answer_tokens: assistantSettingsMessages.maxAnswerTokensLabel,
+      reasoning_effort: assistantSettingsMessages.reasoningEffortLabel,
+      messages_per_day: assistantSettingsMessages.messagesPerDayLabel,
+    }).map(([field, label]) => [`assistant.${field}`, auditMessages.assistantSetting(label)]),
   ),
 };
 

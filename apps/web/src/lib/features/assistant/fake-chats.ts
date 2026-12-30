@@ -1,0 +1,239 @@
+// Made-up chats that show every state of the assistant's panel, for the design preview. Nobody is asked:
+// host, model and answers are invented.
+import { attackTexts } from "#lib/features/discussions/message-text/attack-texts.ts";
+import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
+
+import type {
+  AssistantAnswer,
+  AssistantProvider,
+  AssistantSuggestion,
+  ChatMessage,
+  SuggestionCounts,
+} from "./assistant-chat.ts";
+
+export const fakeProvider: AssistantProvider = {
+  host: "api.example.com",
+  model: "example-model",
+};
+
+export type FakeChat = {
+  messages: ChatMessage[];
+  draft?: string;
+  consent?: "needed" | "provider_changed";
+  problem?: string;
+  messagesLeft?: number;
+  limitEndsAt?: Date;
+  closedReason?: string;
+  unseenMessageCount?: number;
+  isNotKept?: boolean;
+};
+
+const question: ChatMessage = {
+  id: "question",
+  author: "person",
+  text: "People ask for wishlists. What do we need for them?",
+};
+
+/** What the preview's own changes do (`preview-change-operations.ts`), which View changes shows. */
+export const fakeCounts: SuggestionCounts = {
+  changes: [
+    { kind: "table", mark: "added", count: 1 },
+    { kind: "column", mark: "added", count: 1 },
+    { kind: "relationship", mark: "added", count: 2 },
+    { kind: "enum", mark: "added", count: 1 },
+    { kind: "note", mark: "added", count: 1 },
+    { kind: "column", mark: "changed", count: 2 },
+    { kind: "relationship", mark: "changed", count: 1 },
+    { kind: "enum", mark: "changed", count: 1 },
+    { kind: "group", mark: "changed", count: 1 },
+    { kind: "table", mark: "removed", count: 2 },
+    { kind: "column", mark: "removed", count: 1 },
+    { kind: "relationship", mark: "removed", count: 1 },
+  ],
+  layoutChangeCount: 1,
+};
+
+const wishlistText = `A wishlist belongs to one person and holds **products**, so it needs a table between \`users\` and \`products\`:
+
+- \`wishlists\` with a foreign key to each of the two
+- an enum that says whether somebody else may see it
+
+I also made \`email\` longer and took out \`archived_orders\`, which nothing uses.`;
+
+const wordsText = `\`orders\` has one row for each order, and \`order_items\` one for each product in it. This lists the orders of one person:
+
+\`\`\`sql
+SELECT orders.id, orders.status, orders.placed_at FROM orders WHERE orders.user_id = $1 ORDER BY orders.placed_at DESC;
+\`\`\`
+
+1. \`users\` has the person
+2. \`shipments\` has where the order is now`;
+
+function openSuggestion(changes: Partial<AssistantSuggestion> = {}): AssistantSuggestion {
+  return {
+    counts: fakeCounts,
+    problem: null,
+    viewProblem: null,
+    state: "open",
+    undoProblem: null,
+    ...changes,
+  };
+}
+
+function answer(changes: Partial<AssistantAnswer> = {}): AssistantAnswer {
+  return {
+    id: "answer",
+    author: "assistant",
+    text: wishlistText,
+    status: "finished",
+    addedTableCount: 0,
+    suggestion: null,
+    leftOutReasons: [],
+    ...changes,
+  };
+}
+
+const beginning = wishlistText.slice(0, wishlistText.indexOf("\n\nI also"));
+
+const chats: Record<string, () => FakeChat> = {
+  assistant: () => ({ messages: [question, answer({ suggestion: openSuggestion() })] }),
+  "assistant-empty": () => ({ messages: [] }),
+  "assistant-consent": () => ({ messages: [], consent: "needed" }),
+  "assistant-provider-changed": () => ({
+    messages: [question, answer({ suggestion: openSuggestion() })],
+    draft: "Can a wishlist have a name?",
+    consent: "provider_changed",
+  }),
+  "assistant-words": () => ({
+    messages: [
+      { ...question, text: "How do I list the orders of one person?" },
+      answer({ text: wordsText }),
+    ],
+    messagesLeft: 3,
+  }),
+  "assistant-writing": () => ({
+    messages: [question, answer({ text: beginning.slice(0, 90), status: "writing" })],
+  }),
+  "assistant-counting": () => ({
+    messages: [
+      { ...question, text: "Make a schema for a whole hospital." },
+      answer({ text: "I begin with patients and staff.", status: "writing", addedTableCount: 24 }),
+    ],
+  }),
+  "assistant-left-out": () => ({
+    messages: [
+      question,
+      answer({
+        suggestion: openSuggestion(),
+        leftOutReasons: ["The table wishlists has a column named product_id already."],
+      }),
+    ],
+  }),
+  "assistant-cut-off": () => ({
+    messages: [
+      question,
+      answer({ text: beginning, status: "cut_off", suggestion: openSuggestion() }),
+    ],
+  }),
+  // What the answer goes on from cannot be applied meanwhile, since the new one has it too.
+  "assistant-continued": () => ({
+    messages: [
+      question,
+      answer({
+        text: beginning,
+        status: "cut_off",
+        suggestion: openSuggestion({ viewProblem: assistantMessages.isContinued }),
+      }),
+      { ...question, id: "continue", text: assistantMessages.continueAnswer },
+      answer({ id: "second-answer", text: "", status: "writing", addedTableCount: 2 }),
+    ],
+  }),
+  "assistant-does-not-fit": () => ({
+    messages: [
+      question,
+      answer({
+        suggestion: openSuggestion({
+          problem: "Change 2 cannot be made: Table wishlists does not exist",
+        }),
+      }),
+    ],
+  }),
+  "assistant-stopped": () => ({
+    messages: [question, answer({ text: beginning.slice(0, 90), status: "stopped" })],
+  }),
+  "assistant-applied": () => ({
+    messages: [
+      question,
+      answer({
+        suggestion: openSuggestion({
+          state: "applied",
+          undoProblem: assistantMessages.undoProblems.historyGone,
+        }),
+      }),
+    ],
+  }),
+  "assistant-undone": () => ({
+    messages: [question, answer({ suggestion: openSuggestion({ state: "undone" }) })],
+  }),
+  // The provider failed after one part was complete, which stays (AI-11.4).
+  "assistant-broke-off": () => ({
+    messages: [
+      question,
+      answer({ text: beginning, status: "failed", suggestion: openSuggestion() }),
+    ],
+    draft: question.text,
+    problem: assistantMessages.problems.assistant_unreachable,
+  }),
+  "assistant-limit": () => ({
+    messages: [question, answer({ suggestion: openSuggestion() })],
+    messagesLeft: 0,
+    limitEndsAt: new Date("2026-12-31T00:00:00Z"),
+  }),
+  // The first question and its answer are too long ago for the next question (AI-09.4).
+  "assistant-long-chat": () => ({
+    messages: [
+      question,
+      answer(),
+      { ...question, id: "later-question", text: "How do I list the orders of one person?" },
+      answer({ id: "later-answer", text: wordsText }),
+    ],
+    unseenMessageCount: 2,
+  }),
+  "assistant-not-kept": () => ({
+    messages: [question, answer({ suggestion: openSuggestion() })],
+    isNotKept: true,
+  }),
+  "assistant-read-only": () => ({
+    messages: [question, answer()],
+    closedReason: assistantMessages.readOnly,
+  }),
+  "assistant-not-saved": () => ({ messages: [], closedReason: assistantMessages.notSaved }),
+  // What somebody might get a model to write, and what they might write themselves (AI-01.8).
+  "assistant-attacks": () => ({
+    messages: attackTexts.flatMap((text, position): ChatMessage[] => [
+      { id: `question-${position}`, author: "person", text },
+      answer({ id: `answer-${position}`, text, leftOutReasons: [text] }),
+    ]),
+  }),
+  // Each failure of the provider before any text: the message is back in the field.
+  ...Object.fromEntries(
+    Object.entries(assistantMessages.problems).map(([code, problem]) => [
+      code.replaceAll("_", "-").replace(/^assistant-/, "assistant-failed-"),
+      (): FakeChat => ({ messages: [], draft: question.text, problem }),
+    ]),
+  ),
+};
+
+/** The chat of a `?show=` value; null for one that is not about the assistant. */
+export function fakeChat(viewName: string): FakeChat | null {
+  return Object.hasOwn(chats, viewName) ? (chats[viewName]?.() ?? null) : null;
+}
+
+/** What the preview answers to a message, in the pieces it is written in. */
+export const fakeAnswerPieces: readonly string[] = [
+  "This is the design preview, ",
+  "so no provider was asked. ",
+  "On a server the answer stands here, ",
+  "and a table it names, such as `orders`, ",
+  "is shown on the canvas with a click.",
+];

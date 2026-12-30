@@ -214,6 +214,38 @@ async fn a_text_is_there_before_the_provider_has_finished() {
     assert_eq!(rest, [text_event("seven."), ended_event()]);
 }
 
+// AC: AI-07.5
+#[tokio::test]
+async fn ai_07_5_a_complete_part_is_with_the_browser_before_the_answer_ends() {
+    let kind = ProviderKind::OpenaiCompatible;
+    let part = patch(json!([add_table("publishers")]));
+    let mut writer = AnswerWriter::new(kind).text("One table ");
+    let first_half = writer.take();
+    let second_half = writer.text("is new.").end(AnswerEnd::Finished).take();
+    let server = AskingServer::start(
+        "part-before-the-end",
+        [
+            calling_answer(kind, &[("suggest_changes", part.clone())]),
+            FakeAnswer::stream(&first_half)
+                .then_hold()
+                .then(&second_half),
+        ],
+    )
+    .await;
+
+    let mut open_answer = server.owner_asks().await;
+    let mut events = Vec::new();
+    for _ in 0..2 {
+        events.push(open_answer.next_event().await.expect("an event"));
+    }
+    assert_eq!(types_of(&events), ["part", "text"]);
+    // Who stops the answer here has everything the part does.
+    assert_eq!(events[0]["ops"], part["ops"]);
+    server.provider.release();
+    let rest = open_answer.rest().await;
+    assert_eq!(types_of(&rest), ["text", "suggestion", "ended"]);
+}
+
 // AC: AI-03.2
 #[tokio::test]
 async fn ai_03_2_the_parts_of_an_answer_are_shown_and_become_one_suggestion() {
@@ -221,6 +253,7 @@ async fn ai_03_2_the_parts_of_an_answer_are_shown_and_become_one_suggestion() {
         let first_part = patch(json!([add_table("publishers")]));
         let refused_part = patch(json!([{ "op": "table.delete", "id": "no-such-table" }]));
         let second_part = patch(json!([add_table("awards")]));
+        let (first_ops, second_ops) = (first_part["ops"].clone(), second_part["ops"].clone());
         let findings = json!({ "findings": [
             { "title": "No index", "reason": "Loans are searched by date.", "tables": ["loans"] },
         ] });
@@ -269,12 +302,17 @@ async fn ai_03_2_the_parts_of_an_answer_are_shown_and_become_one_suggestion() {
             ],
             "{kind:?}"
         );
-        let part = |part_count: usize| {
+        let part = |part_count: usize, ops: &Value| {
             json!({
-                "type": "part", "part_count": part_count, "added_table_count": part_count,
+                "type": "part", "ops": ops,
+                "part_count": part_count, "added_table_count": part_count,
             })
         };
-        assert_eq!(events[1..3], [part(1), part(2)]);
+        assert_eq!(
+            events[1..3],
+            [part(1, &first_ops), part(2, &second_ops)],
+            "each part alone, as the model wrote it"
+        );
         assert_eq!(events[3]["findings"][0]["table_ids"], json!(["loans"]));
         assert_eq!(events[4]["table_ids"], json!(["loans"]));
         // The texts of two turns do not run into each other.

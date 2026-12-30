@@ -3,7 +3,7 @@
   // server, Public sign-up (SV-05.5), accounts by invitation (TM-01.5), the playground (PG-01.5) with its table cap (PG-02.1) and the
   // expiry of its snapshot links (PG-05.1), the API for programs (AP-10.8) with its limit (AP-10.3) and its links without a token (MC-02.5), the update check mode (SV-08.1) and the days the audit
   // log keeps (SV-12.6), then Email
-  // (SV-11, email-section.svelte), Single sign-on (TM-08, single-sign-on-section.svelte) and the Updates
+  // (SV-11, email-section.svelte), Single sign-on (TM-08, single-sign-on-section.svelte), the Assistant (AI-01, assistant-section.svelte) and the Updates
   // section (SV-08.2, SV-08.6, SV-08.7): the running version, Check for updates and the last result.
   // Save sends only the changed settings and shows the values the server saved, or its error
   // under the refused setting (decision D6). Anyone but the admin is sent to /settings/account
@@ -17,6 +17,7 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
+  import { loadAssistantSection } from "#lib/features/assistant-settings/load-assistant-settings.ts";
   import EmailSection from "#lib/features/settings/email-section.svelte";
   import { EmailSettingsState } from "#lib/features/settings/email-settings-state.svelte.ts";
   import { loadSingleSignOnSection } from "#lib/features/settings/load-single-sign-on.ts";
@@ -489,6 +490,11 @@
       {#if loadSingleSignOnSection !== undefined}
         {#await loadSingleSignOnSection() then SingleSignOnSection}
           <SingleSignOnSection onForbidden={leaveToAccount} />
+        {/await}
+      {/if}
+      {#if loadAssistantSection !== undefined}
+        {#await loadAssistantSection() then AssistantSection}
+          <AssistantSection onForbidden={leaveToAccount} />
         {/await}
       {/if}
     {/if}

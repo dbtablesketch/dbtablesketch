@@ -2,29 +2,54 @@
 // anywhere, has the open diagram's core try it, and resolves once the person has applied or closed
 // it. While it is open it follows the diagram, so what is on the screen is what Apply does. Nothing
 // is changed, saved or sent before that.
-import type { Id, Operation } from "@dbtablesketch/core-protocol";
+import type { Id, Operation, RequestPayload } from "@dbtablesketch/core-protocol";
 import { tick, untrack } from "svelte";
 
 import { CoreRequestError } from "#lib/core";
 import { focusRegion } from "#lib/features/shell/region-cycle.ts";
 import { changeReviewStateMessages as labels } from "#lib/i18n/change-review-state-messages.ts";
+import { afterFrame } from "#lib/state/after-frame.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 import type { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
 import type { ViewportState } from "#lib/state/viewport-state.svelte.ts";
 
 import { loadChangeReview } from "./load-change-review.ts";
+import { namesIn } from "./object-names.ts";
 import type { PatchReview, ReviewedPatch } from "./reviewed-changes.ts";
 
 /** The diagram behind an open review is tried again at most this often. */
 const millisecondsBetweenReviews = 1000;
 
-export type ReviewRequest = {
+/** A patch from anywhere, and what is known of it. */
+export type ChangesToReview = {
+  operations: Operation[];
+  /**
+   * Whether what it adds has its ids for good, as the server gives them. Otherwise its writer chose
+   * them, and they get new ones here.
+   */
+  hasOwnIds?: boolean;
+  /** What an earlier review of the patch listed, for the answer's `edited_since` (PR-05.3). */
+  firstChanges?: RequestPayload<"patch.review">["first_changes"];
+  /** The name of an object the diagram may not have any more. */
+  nameOf?: (id: Id) => string | null;
+};
+
+export type ReviewRequest = ChangesToReview & {
   /** What the changes are, above the review. */
   title: string;
-  /** The patch, with ids its writer chose for what it adds: those get new ones here. */
-  operations: Operation[];
   /** The undo step's name. */
   undoLabel: string;
+  /** Changes that do not fit the diagram are shown with the reason too, and can fit later (PR-05.2). */
+  isShownWithoutFit?: boolean;
+  /** Closes the review when it ends, and nothing can be applied from it any more. */
+  signal?: AbortSignal;
+  /** Applies what was reviewed in place of the open diagram's core, such as at the server (PR-05.4). */
+  applyReviewed?: (reviewed: ReviewedPatch) => Promise<void>;
+  /**
+   * Called with what was applied, before `show` resolves, and the number of its undo step
+   * (`HistoryState.undoStep`); null when `applyReviewed` made no step here.
+   */
+  onApplied?: (reviewed: ReviewedPatch, undoStep: number | null) => void;
   /** Called just before the review covers the editor, to close what handed the changes over. */
   onShown?: () => void;
 };
@@ -34,6 +59,9 @@ export type ReviewOutcome =
   | { outcome: "closed" }
   /** Nothing was shown. The index, from 0, is that of the operation that does not run. */
   | { outcome: "refused"; reason: string; operationIndex: number | null };
+
+/** What the core says of changes, or why they do not fit the diagram, in words. */
+export type TriedChanges = { reviewed: ReviewedPatch } | { problem: string };
 
 /** Which diagram is open, and whether this tab edits it. */
 type OpenDiagram = { openCount: number; isEditingHere: boolean };
@@ -61,8 +89,9 @@ type ReviewScreen = {
 /** One review from `show` until it is applied or closed. */
 type Visit = {
   request: ReviewRequest;
-  /** Those of the first answer, with the ids and places the objects keep in every later one. */
-  operations: Operation[];
+  /** From the first answer on with its operations, so what they add keeps its ids and places. */
+  changes: ChangesToReview;
+  hasAnswer: boolean;
   snapStep: number | null;
   diagram: OpenDiagram;
   focusedBefore: Element | null;
@@ -109,18 +138,37 @@ export class ChangeReviewState {
     if (this.isOpen || diagram === null || this.#ports.isCanvasCovered()) {
       return refused(this.isOpen ? labels.alreadyOpen : labels.covered);
     }
+    if (request.signal?.aborted) {
+      return { outcome: "closed" };
+    }
     return new Promise((resolve) => this.#start(request, diagram, resolve));
   };
 
+  /** Tries changes on the open diagram as a review does, without showing anything. */
+  tryChanges = async (changes: ChangesToReview): Promise<TriedChanges> => {
+    try {
+      return { reviewed: await this.#tryOnDiagram(changes, this.#ports.gridStep()) };
+    } catch (error) {
+      return { problem: this.#wordsOf(error, changes) };
+    }
+  };
+
   #start(request: ReviewRequest, diagram: OpenDiagram, resolve: Visit["resolve"]): void {
+    const stopFollowing = this.#ports.session.onChange(() => this.#noteChange());
+    const closeAtEnd = () => this.#closeAtEnd(visit);
+    request.signal?.addEventListener("abort", closeAtEnd);
     const visit: Visit = {
       request,
-      operations: request.operations,
+      changes: request,
+      hasAnswer: false,
       snapStep: this.#ports.gridStep(),
       diagram,
       focusedBefore: document.activeElement,
       resolve,
-      stopListening: this.#ports.session.onChange(() => this.#noteChange()),
+      stopListening: () => {
+        stopFollowing();
+        request.signal?.removeEventListener("abort", closeAtEnd);
+      },
     };
     this.#visit = visit;
     this.#isOutdated = false;
@@ -134,13 +182,14 @@ export class ChangeReviewState {
     const loading = loadChangeReview();
     loading.catch(() => undefined);
     try {
-      const reviewed = await this.#tryOnDiagram(visit, true);
+      const reviewed = await this.#firstLook(visit);
       const { default: ChangeReview } = await loading;
       if (visit !== this.#visit) {
         return;
       }
-      visit.operations = reviewed.answer.ops;
-      this.reviewed = reviewed;
+      if (reviewed !== null) {
+        this.#take(reviewed, visit);
+      }
       if (visit.request.onShown) {
         visit.request.onShown();
         // A dialog that closes there keeps the focus to itself until then.
@@ -154,7 +203,7 @@ export class ChangeReviewState {
       if (visit === this.#visit) {
         this.#end(
           error instanceof CoreRequestError
-            ? refused(this.#wordsOf(error), operationIndexOf(error))
+            ? refused(this.#wordsOf(error, visit.changes), operationIndexOf(error))
             : refused(labels.loadFailed),
         );
       }
@@ -167,13 +216,44 @@ export class ChangeReviewState {
     this.#lookLater();
   }
 
+  /** Null for changes that do not fit and are shown all the same, with the reason. */
+  async #firstLook(visit: Visit): Promise<ReviewedPatch | null> {
+    try {
+      return await this.#tryOnDiagram(visit.changes, visit.snapStep);
+    } catch (error) {
+      if (!visit.request.isShownWithoutFit || operationIndexOf(error) === null) {
+        throw error;
+      }
+      if (visit === this.#visit) {
+        this.#problem = this.#wordsOf(error, visit.changes);
+      }
+      return null;
+    }
+  }
+
+  #take(reviewed: ReviewedPatch, visit: Visit): void {
+    if (!visit.hasAnswer) {
+      visit.hasAnswer = true;
+      visit.changes = { ...visit.changes, operations: reviewed.answer.ops, hasOwnIds: true };
+    }
+    this.reviewed = reviewed;
+  }
+
   /** The diagram as it is and what the changes do to it: asked together, so nothing comes between. */
-  async #tryOnDiagram({ operations, snapStep }: Visit, givesIds: boolean): Promise<ReviewedPatch> {
+  async #tryOnDiagram(
+    { operations, hasOwnIds = false, firstChanges }: ChangesToReview,
+    snapStep: number | null,
+  ): Promise<ReviewedPatch> {
     const { session } = this.#ports;
     await session.whenEditsSettle();
     const [base, answer] = await Promise.all([
       session.serialize({ markSaved: false }),
-      session.reviewPatch({ ops: operations, gives_ids: givesIds, snap_step: snapStep }),
+      session.reviewPatch({
+        ops: operations,
+        gives_ids: !hasOwnIds,
+        ...(firstChanges === undefined ? {} : { first_changes: firstChanges }),
+        snap_step: snapStep,
+      }),
     ]);
     return { base, answer };
   }
@@ -205,7 +285,7 @@ export class ChangeReviewState {
     this.#isOutdated = false;
     this.#lastLookAt = Date.now();
     try {
-      const reviewed = await this.#tryOnDiagram(visit, false);
+      const reviewed = await this.#tryOnDiagram(visit.changes, visit.snapStep);
       if (visit !== this.#visit) {
         return;
       }
@@ -213,11 +293,11 @@ export class ChangeReviewState {
         this.notice = labels.diagramChanged;
       }
       this.#problem = null;
-      this.reviewed = reviewed;
+      this.#take(reviewed, visit);
     } catch (error) {
       if (visit === this.#visit) {
         // The last review stays on the screen, and says why it cannot be applied.
-        this.#problem = this.#wordsOf(error);
+        this.#problem = this.#wordsOf(error, visit.changes);
       }
     } finally {
       if (visit === this.#visit) {
@@ -228,16 +308,20 @@ export class ChangeReviewState {
   }
 
   /** An error in words: an operation that does not run by its place, with names where there are any. */
-  #wordsOf(error: unknown): string {
+  #wordsOf(error: unknown, { nameOf }: ChangesToReview): string {
     const message = error instanceof Error ? error.message : String(error);
     const operationIndex = operationIndexOf(error);
     if (!(error instanceof CoreRequestError) || operationIndex === null) {
       return message;
     }
-    // The core names what the diagram has. What was deleted since is in the last review's diagram.
+    // The core names what the diagram has. What was deleted since is in the last review's diagram, or
+    // known to whoever handed the changes over.
     const { id } = error.details;
+    const lastBase = this.reviewed?.base;
     const name =
-      typeof id === "string" && this.reviewed !== null ? nameIn(this.reviewed.base, id) : null;
+      typeof id === "string"
+        ? ((lastBase && namesIn(lastBase, [id]).get(id)) ?? nameOf?.(id) ?? null)
+        : null;
     const reason = name === null ? message : message.replaceAll(id as string, () => name);
     return labels.doesNotFit(operationIndex + 1, reason);
   }
@@ -288,24 +372,33 @@ export class ChangeReviewState {
   // --- Apply and Close ---
 
   /** Applies what the person saw, or nothing: the core compares the digest (AI-07.3). */
-  apply = async ({ answer }: ReviewedPatch): Promise<void> => {
+  apply = async (reviewed: ReviewedPatch): Promise<void> => {
     const visit = this.#visit;
     if (visit === null || this.#isApplying || this.refusal !== null) {
       return;
     }
     this.#isApplying = true;
     clearTimeout(this.#timer);
+    let undoStep: number | null = null;
     try {
-      await this.#ports.session.applyReviewed(
-        visit.request.undoLabel,
-        { ops: visit.operations, digest: answer.digest },
-        visit.snapStep,
-      );
+      if (visit.request.applyReviewed) {
+        await visit.request.applyReviewed(reviewed);
+      } else {
+        undoStep = await this.#ports.session.applyReviewed(
+          visit.request.undoLabel,
+          { ops: visit.changes.operations, digest: reviewed.answer.digest },
+          visit.snapStep,
+        );
+      }
     } catch (error) {
       if (visit !== this.#visit) {
         return;
       }
       this.#isApplying = false;
+      if (visit.request.signal?.aborted) {
+        this.#end({ outcome: "closed" });
+        return;
+      }
       if (error instanceof CoreRequestError && error.code !== "unsupported") {
         // The diagram is another one by now: the new review says what the changes do to it.
         this.#isOutdated = true;
@@ -314,15 +407,16 @@ export class ChangeReviewState {
           this.notice = labels.diagramChanged;
         }
       } else {
-        this.#problem = this.#wordsOf(error);
+        this.#problem = this.#wordsOf(error, visit.changes);
         this.#lookLater();
       }
       return;
     }
     if (visit === this.#visit) {
+      visit.request.onApplied?.(reviewed, undoStep);
       this.#end({ outcome: "applied" });
       await tick();
-      this.#ports.showApplied(answer);
+      this.#ports.showApplied(reviewed.answer);
     }
   };
 
@@ -331,6 +425,13 @@ export class ChangeReviewState {
       this.#end({ outcome: "closed" });
     }
   };
+
+  /** What is being applied is waited for: the diagram may have it already. */
+  #closeAtEnd(visit: Visit): void {
+    if (visit === this.#visit && !this.#isApplying) {
+      this.#end({ outcome: "closed" });
+    }
+  }
 
   /** The editor goes away, and the review with it. */
   stop(): void {
@@ -369,6 +470,13 @@ export function operationIndexOf(error: unknown): number | null {
   return typeof index === "number" ? index : null;
 }
 
+/** How long what the review covered can take to be visible again. */
+const framesUntilVisible = 10;
+
+/** Whether nothing on the page has the focus, so that nobody loses it. */
+const hasNoFocus = () =>
+  document.activeElement === null || document.activeElement === document.body;
+
 /** Focuses what had the focus before the review, or the canvas when it is gone. */
 async function focusAgain(focusedBefore: Element | null): Promise<void> {
   // The editor cannot take the focus while the review covers it.
@@ -379,33 +487,19 @@ async function focusAgain(focusedBefore: Element | null): Promise<void> {
     focusedBefore.isConnected
   ) {
     focusedBefore.focus();
+    // A button whose style changes slowly is still hidden in the first frame, and takes no focus then.
+    for (let frame = 0; frame < framesUntilVisible && hasNoFocus(); frame += 1) {
+      await new Promise<void>((resolve) => afterFrame(() => resolve()));
+      if (hasNoFocus()) {
+        focusedBefore.focus();
+      }
+    }
     return;
   }
   const canvasRegion = document.querySelector<HTMLElement>("[data-editor-region=canvas]");
   if (canvasRegion) {
     focusRegion(canvasRegion);
   }
-}
-
-type NamedObject = { id: Id; name?: string; columns?: NamedObject[]; indexes?: NamedObject[] };
-
-/** An object's name in a diagram's file, with its table's for a column or an index. */
-function nameIn(file: ArrayBuffer, id: Id): string | null {
-  const { schema } = JSON.parse(new TextDecoder().decode(file)) as {
-    schema: Record<string, NamedObject[]>;
-  };
-  for (const object of Object.values(schema).flat()) {
-    if (object.id === id) {
-      return object.name || null;
-    }
-    const part = [...(object.columns ?? []), ...(object.indexes ?? [])].find(
-      (candidate) => candidate.id === id,
-    );
-    if (part !== undefined) {
-      return part.name ? `${object.name}.${part.name}` : null;
-    }
-  }
-  return null;
 }
 
 /**

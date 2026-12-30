@@ -4,13 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
+  assistantPanel,
   bundleProblems,
   bundleSizes,
-  discussionsPanelGzipBytes,
-  discussionsPanelSizeProblems,
-  discussionsPanelTraces,
+  discussionsPanel,
   liveCoreProblems,
   liveCoreSizeProblems,
+  serverPanelGzipBytes,
+  serverPanelSizeProblems,
+  serverPanelTraces,
   wasmProblems,
   wasmSizes,
 } from "./bundle-size";
@@ -176,52 +178,73 @@ test("PF-03.1 CM-01.4 performance-budgets.json has every bundle budget", () => {
   expect(budgets.bundle.codeEditorGzipBytes).toBeNumber();
   expect(budgets.bundle.totalGzipBytes).toBeNumber();
   expect(budgets.bundle.discussionsPanelGzipBytes).toBeNumber();
+  expect(budgets.bundle.assistantPanelGzipBytes).toBeNumber();
 });
 
-describe("the Discussions panel", () => {
-  const panelChunk =
-    'import{a}from"./shared.js";import{r}from"./requests.js";export const panel="data-discussions-panel thematicBreak"+a+r;';
-  const requestsChunk = "export const r=(id)=>`/api/diagrams/${id}/discussions`;";
-  const serverBuild = {
-    ...fakeBuild,
-    "_app/immutable/chunks/editor.js": 'import("./panel.js");export const editor=1;',
-    "_app/immutable/chunks/panel.js": panelChunk,
-    "_app/immutable/chunks/requests.js": requestsChunk,
-  };
+for (const { panel, sizeCriterion, staticCriterion, attribute, requestPath } of [
+  {
+    panel: discussionsPanel,
+    sizeCriterion: "DS-10.6",
+    staticCriterion: "DS-07.6",
+    attribute: "data-discussions-panel",
+    requestPath: "discussions",
+  },
+  {
+    panel: assistantPanel,
+    sizeCriterion: "AI-01.7",
+    staticCriterion: "AI-01.4",
+    attribute: "data-assistant-panel",
+    requestPath: "assistant/answers",
+  },
+]) {
+  describe(`the ${panel.name}`, () => {
+    const panelChunk = `import{a}from"./shared.js";import{r}from"./requests.js";export const panel="${attribute} thematicBreak"+a+r;`;
+    const requestsChunk = `export const r=(id)=>\`/api/diagrams/\${id}/${requestPath}\`;`;
+    const serverBuild = {
+      ...fakeBuild,
+      "_app/immutable/chunks/editor.js": 'import("./panel.js");export const editor=1;',
+      "_app/immutable/chunks/panel.js": panelChunk,
+      "_app/immutable/chunks/requests.js": requestsChunk,
+    };
+    const buildName = (name: string) => `${name}-${sizeCriterion}`;
 
-  test("DS-10.6 its size is its scripts without what a page has loaded", () => {
-    expect(discussionsPanelGzipBytes(writeBuild("with-panel", serverBuild))).toBe(
-      gzipBytesOf(panelChunk) + gzipBytesOf(requestsChunk),
-    );
-  });
-
-  test("DS-10.6 a build that loads a part of it with a page, or has none, fails loudly", () => {
-    const loadedWithPage = writeBuild("panel-with-page", {
-      ...serverBuild,
-      "_app/immutable/chunks/shared.js": `${sharedChunk}export const parser="thematicBreak";`,
+    test(`${sizeCriterion} its size is its scripts without what a page has loaded`, () => {
+      expect(serverPanelGzipBytes(writeBuild(buildName("with-panel"), serverBuild), panel)).toBe(
+        gzipBytesOf(panelChunk) + gzipBytesOf(requestsChunk),
+      );
     });
-    expect(() => discussionsPanelGzipBytes(loadedWithPage)).toThrow("is loaded with a page");
-    expect(() => discussionsPanelGzipBytes(writeBuild("no-panel", fakeBuild))).toThrow(
-      "No script of the build has the Discussions panel's panel",
-    );
-  });
 
-  test("DS-10.6 over its budget it is one problem", () => {
-    expect(discussionsPanelSizeProblems(500, 500)).toEqual([]);
-    expect(discussionsPanelSizeProblems(501, 500)).toEqual([
-      "Discussions panel: 501 bytes gzip, over its budget of 500 bytes",
-    ]);
-  });
+    test(`${sizeCriterion} a build that loads a part of it with a page, or has none, fails loudly`, () => {
+      const loadedWithPage = writeBuild(buildName("panel-with-page"), {
+        ...serverBuild,
+        "_app/immutable/chunks/shared.js": `${sharedChunk}export const parser="thematicBreak";`,
+      });
+      expect(() => serverPanelGzipBytes(loadedWithPage, panel)).toThrow("is loaded with a page");
+      const withoutPanel = writeBuild(buildName("no-panel"), fakeBuild);
+      expect(() => serverPanelGzipBytes(withoutPanel, panel)).toThrow(
+        `No script of the build has the ${panel.name}: panel`,
+      );
+    });
 
-  test("DS-07.6 a static build with any part of it is a problem for each file", () => {
-    expect(discussionsPanelTraces(writeBuild("static-without-panel", fakeBuild))).toEqual([]);
-    expect(discussionsPanelTraces(writeBuild("static-with-panel", serverBuild))).toEqual([
-      "_app/immutable/chunks/panel.js: the static build has the Discussions panel's panel",
-      "_app/immutable/chunks/requests.js: the static build has the Discussions panel's requests",
-      "_app/immutable/chunks/panel.js: the static build has the Discussions panel's parser",
-    ]);
+    test(`${sizeCriterion} over its budget it is one problem`, () => {
+      expect(serverPanelSizeProblems(panel, 500, 500)).toEqual([]);
+      expect(serverPanelSizeProblems(panel, 501, 500)).toEqual([
+        `${panel.name}: 501 bytes gzip, over its budget of 500 bytes`,
+      ]);
+    });
+
+    test(`${staticCriterion} a static build with any part of it is a problem for each file`, () => {
+      const without = writeBuild(buildName("static-without-panel"), fakeBuild);
+      expect(serverPanelTraces(without, panel)).toEqual([]);
+      const withPanel = writeBuild(buildName("static-with-panel"), serverBuild);
+      expect(serverPanelTraces(withPanel, panel)).toEqual([
+        `_app/immutable/chunks/panel.js: the static build has the ${panel.name}: panel`,
+        `_app/immutable/chunks/requests.js: the static build has the ${panel.name}: requests`,
+        `_app/immutable/chunks/panel.js: the static build has the ${panel.name}: parser`,
+      ]);
+    });
   });
-});
+}
 
 const coreModuleBytes = "core module " + "a".repeat(400);
 const importModuleBytes = "import module " + "b,".repeat(900);

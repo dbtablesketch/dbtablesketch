@@ -4,8 +4,9 @@
 mod common;
 
 use common::assistant_steps::{
-    ATTACK_DIAGRAM, KNOWN_MARK, LIBRARY_DIAGRAM, answer_to_call, asked, document_after, left_out,
-    marked_json, suggest, suggested_operations, tools_for, tools_within,
+    ATTACK_DIAGRAM, KNOWN_MARK, LIBRARY_DIAGRAM, answer_to_call, asked, document_after,
+    documents_applied_and_undone, left_out, marked_json, suggest, suggested_operations, tools_for,
+    tools_within,
 };
 use common::v1_diagrams::read_repository_json;
 use dbtablesketch_core::editing::{REFUSED_IN_PROPOSALS, REFUSED_OPERATIONS};
@@ -305,6 +306,39 @@ async fn ai_05_4_every_refused_operation_is_refused_and_nothing_is_kept() {
         );
         assert!(suggested_operations(&tools).await.is_none(), "{name}");
         assert_eq!(left_out(&tools), [(Some(1), reason)]);
+    }
+}
+
+// AC: AI-03.1
+#[tokio::test]
+async fn ai_03_1_a_whole_schema_is_one_suggestion_and_one_undo_step_in_each_dialect() {
+    for dialect in ["mysql", "mariadb", "postgresql", "sqlserver", "sqlite"] {
+        let mut empty = read_repository_json("packages/file-format/fixtures/valid/empty.dbts.json");
+        empty["dialect"] = json!(dialect);
+        let clinic = read_repository_json(&format!(
+            "packages/core-protocol/fixtures/assistant/clinic.{dialect}.json"
+        ));
+        let mut tools = tools_for(&empty);
+        let content = suggest(&mut tools, &clinic["ops"]).await;
+        assert!(content.starts_with(FITS), "{dialect}: {content}");
+        let given_operations = suggested_operations(&tools).await.expect("a suggestion");
+
+        let (applied, undone) = documents_applied_and_undone(&empty, &given_operations);
+
+        let mut given_ids = Vec::new();
+        let written_operations = clinic["ops"].as_array().expect("operations");
+        for (written, given) in written_operations.iter().zip(&given_operations) {
+            collect_given_ids(written, given, &mut given_ids);
+        }
+        let mut schema_text = applied["schema"].to_string();
+        for (given_id, written_id) in &given_ids {
+            assert!(written_id.starts_with("new_"), "{written_id} is a new one");
+            schema_text = schema_text.replace(given_id, written_id);
+        }
+        assert_eq!(schema_text, clinic["schema"].to_string(), "{dialect}");
+        for part in ["schema", "layout"] {
+            assert_eq!(undone[part], empty[part], "{dialect}: one undo");
+        }
     }
 }
 

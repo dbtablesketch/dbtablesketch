@@ -13,7 +13,7 @@ use futures_util::{Stream, StreamExt};
 use tokio::task::spawn_blocking;
 
 use super::answer_events::{AnswerMessage, AnswerSender, answer_channel};
-use super::dto::QuestionRequest;
+use super::dto::{QuestionRequest, ShownProviderBody};
 use super::failure::AssistantFailure;
 use super::open_answers::{AnswerPlace, OpenAnswers};
 use super::provider::{
@@ -123,6 +123,24 @@ impl AnsweringService {
                 messages_per_day: settings.messages_per_day,
             }),
         )
+    }
+
+    /// What this person is told about the assistant before they ask, `None` while it is off.
+    pub async fn shown_provider(
+        &self,
+        user_id: &str,
+    ) -> Result<Option<ShownProviderBody>, AppError> {
+        let Some(provider_now) = self.provider_now().await? else {
+            return Ok(None);
+        };
+        let messages_left = self
+            .usage
+            .messages_left(user_id, provider_now.messages_per_day)
+            .await?;
+        Ok(Some(ShownProviderBody::of(
+            &provider_now.provider,
+            messages_left,
+        )))
     }
 
     /// Whether the person may ask about this diagram: 404 without a level, 403 below edit.
@@ -442,15 +460,17 @@ impl Answer {
 
     /// Does what the call asks for, and shows what is new after it.
     async fn answer_call(&mut self, call: &ToolCall) -> Result<ToolResult, AppError> {
-        let part_count = self.tools.suggestion().part_count();
+        let operation_count = self.tools.suggestion().operations().len();
         let finding_count = self.tools.findings().len();
         let layout = self.tools.layout().cloned();
         let result = self.tools.answer(call).await?;
 
         let suggestion = self.tools.suggestion();
-        if suggestion.part_count() > part_count {
+        let part = &suggestion.operations()[operation_count..];
+        if !part.is_empty() {
             self.message.count().await?;
             self.sender.send(&AnswerMessage::Part {
+                ops: part,
                 part_count: suggestion.part_count(),
                 added_table_count: suggestion.added_table_count(),
             })?;

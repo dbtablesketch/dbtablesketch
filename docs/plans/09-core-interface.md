@@ -378,7 +378,11 @@ sent when the drag ends, so a drag is one undo step and costs one message.
 | `redo` | `{ revision, not_restored? }` as `undo` answers, or the same failure |
 
 The `history` event reports `{ can_undo, can_redo, undo_label, redo_label }`
-for the Edit menu and tooltips ("Undo Add column").
+for the Edit menu and tooltips ("Undo Add column"). A core with live editing
+adds `undo_step` and `redo_step` (2026-12-30, AI-07.4): the numbers of the two
+steps, left out when there is none. A step keeps its number through undo and
+redo, also when its batch runs again after somebody else's, and a later step
+has a larger one, so an editor can follow one step where labels are the same.
 
 ## Viewing: viewport subscription
 
@@ -471,7 +475,7 @@ Viewing details (settled 2026-11-30, while building the TypeScript core):
 | Event | Payload | Used for |
 | --- | --- | --- |
 | `changed` | `{ revision, ids: [every object the change touched, visible or not], upserted: [render data of changed objects in the view rectangle], index: [index entries that changed, in the order of `index.get`], removed: [ids], schema_changed: bool, counts?: { tables, columns, relationships } }` (`counts` when `schema_changed`) | redraw, minimap, side panel refresh (by `ids`), status bar counts |
-| `history` | `{ can_undo, can_redo, undo_label, redo_label }` | Edit menu, shortcuts |
+| `history` | `{ can_undo, can_redo, undo_label, redo_label, undo_step?, redo_step? }` | Edit menu, shortcuts |
 | `issues` | `{ errors: [...], warnings: [...] }`, each `{ code, message, object_ids, suggested_link? }` (`suggested_link`, `{ table_id, column_id }`, only on `id_column_without_relationship`, added 2026-12-12, EX-12.4; debounced; sent on `new` and `open`, then whenever they change) | issue list, badges on tables |
 | `dirty` | `{ dirty, since_revision }` | Save button state, autosave, leave-page warning |
 | `progress` | `{ job_id, label, done, total }` | import, auto layout, export of big diagrams |

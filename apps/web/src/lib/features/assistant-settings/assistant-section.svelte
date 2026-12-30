@@ -1,8 +1,7 @@
 <script lang="ts">
   // The Assistant section of /settings/instance (AI-01.1 to AI-01.3, AI-11.1 to AI-11.3, AI-11.8): the
   // provider, whether the assistant is on, the last failure, the numbers of 30 days and Send a test
-  // request. The key is never filled in, and what the environment sets can be read but not changed. Only
-  // the design preview shows it yet.
+  // request. The key is never filled in, and what the environment sets can be read but not changed.
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import { tick } from "svelte";
 

@@ -685,6 +685,18 @@ const outcome = await changeReview.show({
   a review is open or about to be
 - `onShown` is called just before the review covers the editor, never for
   refused changes. A dialog closes itself there
+- Changes that have their ids for good, as the server gives them, say
+  `hasOwnIds: true`, so they are never made a second time with others. With
+  `isShownWithoutFit` changes that do not fit open too, with the reason and
+  without Apply, and can be applied once they fit (AI-07.3, PR-05.2). `nameOf`
+  names what was deleted since
+- `signal` closes the review when it ends. `onApplied` gets what was applied
+- For proposals there are `firstChanges` (what was listed when it was sent, for
+  `edited_since`) and `applyReviewed`, which applies in place of the open
+  diagram's core and gets the reviewed answer with its `digest`. Nothing uses
+  them yet. Who sent a proposal has no place of its own in the review
+- `tryChanges` tries changes without showing anything, or says why they do not
+  fit
 - Whoever may not edit can still look: Apply is off and says why. A caller
   that must not offer that checks the level first, as Take to your AI does
 - While it is open it follows the diagram, at most once a second, and Apply
@@ -700,21 +712,93 @@ const outcome = await changeReview.show({
 ### The assistant (server mode)
 
 The server's half and the section of the settings page are built (2026-12-30,
-AI-01, AI-11). No page of the app shows them yet; the task `assistant-panel`
-does:
+AI-01, AI-11), and the panel is in the editor (task `assistant-panel`):
 
-- The section is `features/assistant-settings/assistant-section.svelte`, which
-  only the design preview draws, with sample answers. On
-  `/settings/instance` it gets `AssistantSettingsClient`
-  (`server-api/assistant-settings-client.ts`). Its text then no longer marks
-  the preview, so `previewOnlyText` leaves `scripts/design-preview-flag.ts`
+- The section is `features/assistant-settings/assistant-section.svelte`. On
+  `/settings/instance` `loadAssistantSection` (`load-assistant-settings.ts`)
+  loads it, undefined in the static build, and the design preview draws it with
+  sample answers. `scripts/design-preview-flag.ts` looks for its text
+  (`serverTexts`, with the panel's) in the static builds without the preview
+- Whether there is an assistant, its host and its model are in
+  `GET /api/auth/session`, as `assistant`, for everybody signed in and only
+  while it works. `ShownProviderClient` (`server-api/shown-provider-client.ts`)
+  reads them with the account's id, which the consent needs too (AI-01.6)
+- The panel is `features/assistant/assistant-panel.svelte`. It takes an
+  `AssistantChat` (`assistant-chat.ts`), whoever keeps it. The design preview
+  draws it on made-up chats (`fake-chats.ts`): `?show=assistant` and the names
+  that begin with it, in a build for a server only
+- In the editor `assistantInEditor` (`features/assistant/load-assistant-panel.ts`)
+  makes one `EditorAssistant`, undefined in the static build and not made for a
+  diagram kept in the browser. The tab, the AI menu's first item and the commands
+  all go by its `isOffered`: the server named a provider, and the person may edit
+  the open diagram. It asks once, when the diagram is open with edit; a level
+  that ends drops the answer that runs. Its code is loaded when the tab is first
+  shown (`open-assistant.ts`), with a budget of its own
+  (`assistantPanelGzipBytes`)
+- A command with `isOffered` is unknown to every menu, key and the palette while
+  that is false; one that is only not available shows disabled
 - The panel asks and reads the stream as `13-assistant-answers.md` says. It
   waits until the editor's own changes are confirmed and sends that revision
+- `AssistantChatState` (`features/assistant/assistant-chat-state.svelte.ts`) is
+  the editor's `AssistantChat`: one answer at a time over `AssistantClient`
+  (`server-api/assistant-client.ts`), which reads the stream with
+  `readEventData` (`server-api/event-stream.ts`). It knows the editor only
+  through its ports: the consent, the stored revision, the selected tables and
+  the core's review. After Stop or a lost connection it makes the suggestion of
+  the parts that came. No question is sent twice by itself
+- What an answer has beside its text (operations, findings, layout) is in
+  `contentsOf(answerId)`, outside of what the page draws, since it can have
+  megabytes
 - A `suggestion` goes into the review above:
   `changeReview.show({ operations: suggestion.ops, ... })`. The review runs the
   operations on the diagram as it is by then, so changes of others in the
-  meantime are no problem, and what does not fit any more is `refused` with a
-  reason. `AI-07.1`'s counts come from that review too, never from the model
+  meantime are no problem, and what does not fit any more opens with the reason
+  and without Apply. `AI-07.1`'s counts come from the core too, never from the
+  model: when the answer ended, each time the tab is shown and after Close
+- All of that is `features/assistant/suggestion-review.ts`. It takes the places
+  of what is new out of the operations, so each review finds them on the diagram
+  as it is by then (AI-08.1)
+- An answer that goes on from a cut off one has its changes too, with other
+  ids, so only one of the two can be viewed: the later one, and not while the
+  earlier one is applied (`#viewProblemOf` in the chat's state)
+- Whether a suggestion is applied is what the undo history says
+  (`features/assistant/applied-suggestions.ts`): `CoreSession.applyReviewed`
+  gives the number of the step, and `CoreSession.onHistory` tells every change
+  of the history with its cause. Undo all on the message, Undo and Redo go the
+  same way, so the message is right after each. Undo all runs the editor's own
+  Undo, with its message or refusal, and only while the step is the next one
+- The focus is never lost: after Apply it is on the message's line of counts, and
+  not on Undo all, so a key that is still held down undoes nothing; after a
+  refused Undo all it is there too. `viewChanges` is done when the review closes
+- Ask again takes the last answer out while the new one is written and puts it
+  back when nothing of the new one comes
+- The browser is the only place of a chat (`storage/assistant-chats.ts`, AI-09):
+  one for each account and diagram, in the database `dbtablesketch-assistant`
+  of its own. `ChatKeeper` (`features/assistant/chat-keeper.svelte.ts`) stores
+  it half a second after a change, also in the middle of an answer, and at once
+  when the page is hidden. The newest 200 messages stay, and of more than
+  40,000,000 characters of changes the oldest go first. Without storage the
+  chat goes on and the panel says that it will not be kept
+- Two tabs with one chat tell each other over a `BroadcastChannel`, ids only.
+  The newest whole chat wins, an idle tab shows it, and a busy one still takes
+  over what was applied. A new chat, signing out here (`forget-chats.ts`) and a
+  deleted diagram empty it in every tab; a session that only ended does not. A
+  diagram that answers 404 when it is opened takes the chat of who is signed in
+  with it, while there is an assistant (`forgetGoneDiagram`)
+- A question takes the newest whole messages up to 60,000 characters
+  (`chat-window.ts`), counted as the server counts them
+- A table's name in backticks in an answer, and a table that the core names in
+  the reason of what was left out, is a button that locates it
+  (`features/assistant/named-table.ts`, AI-06.6): the name as the diagram shows
+  it goes first, then the name alone when exactly one table has it. The panel
+  takes the diagram's tables, so a deleted one turns into text
+- A kept chat is drawn from its end up: the newest messages first, the others in
+  later frames (`earlier-messages.ts`), and a long answer its last sections
+  first. All that is added is above what was drawn, so the browser's scroll
+  anchoring keeps the place of who reads, and the panel does where there is
+  none. The list of messages has `aria-busy` until all are there
+- The browser neither lays out nor draws what is out of view of a long answer
+  and of a long chat (`skipped-out-of-view.ts`, `content-visibility`)
 - `findings` and `layout` are cards. A layout runs the app's own arranging,
   for the tables and groups it names or for the whole diagram
 
@@ -923,6 +1007,11 @@ it differs from the system.
   people who move all the time on 500 tables, and somebody else in the code of
   2,000 tables, make no main-thread task over 50 ms either. They are
   connections made outside the browser, against the optimized server binary
+- Long answers of the assistant (AI-03.4, AI-09.1, `assistant-speed.spec.ts` in
+  the same job): 200 tables in ten parts, two Continues, a text of 128,000
+  tokens and a kept chat of 200 long messages make no main-thread task over
+  50 ms. A test that waits for something in a long chat asks with a script:
+  `toHaveAttribute` and `getByRole` go through the whole chat at each check
 - Canvas adapter rules, proven by SPIKE-01 (`spike/svelte-flow-scale`):
   - every node gets `width`, `height` and `handles` from our own
     geometry (header 34 px, row 26 px). Without them Svelte Flow mounts

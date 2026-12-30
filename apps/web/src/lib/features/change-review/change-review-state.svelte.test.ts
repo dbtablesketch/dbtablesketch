@@ -53,7 +53,7 @@ function openEditor() {
     reviewPatch: vi.fn(() =>
       core.failure ? Promise.reject(core.failure) : Promise.resolve(answerWith(core.digest)),
     ),
-    applyReviewed: vi.fn(() => Promise.resolve()),
+    applyReviewed: vi.fn(() => Promise.resolve<number | null>(7)),
   };
   const showApplied = vi.fn();
   const tellClosed = vi.fn();
@@ -142,6 +142,35 @@ describe("the review over the editor", () => {
     expect(review.isOpen).toBe(false);
     expect(review.screen).toBeNull();
     expect(listeners.size).toBe(0);
+  });
+
+  test("AI-07.2 the focus goes back to a button that is still hidden in the first frames", async () => {
+    vi.stubGlobal("requestAnimationFrame", (work: (time: number) => void) =>
+      setTimeout(() => work(0), 16),
+    );
+    let isVisible = false;
+    class PageButton extends HTMLElement {
+      override isConnected = true;
+      override focus = vi.fn(() => {
+        if (isVisible) {
+          Object.assign(document, { activeElement: this });
+        }
+      });
+    }
+    const button = new PageButton();
+    Object.assign(document, { activeElement: button });
+    const { review } = openEditor();
+    const outcome = review.show(request);
+    await settle();
+    // The covered editor loses the focus.
+    Object.assign(document, { activeElement: null });
+    review.close();
+    await outcome;
+    await vi.advanceTimersByTimeAsync(40);
+    expect(document.activeElement).toBeNull();
+    isVisible = true;
+    await vi.advanceTimersByTimeAsync(40);
+    expect(document.activeElement).toBe(button);
   });
 
   test("PR-03.6 Close changes nothing", async () => {
@@ -281,6 +310,104 @@ describe("the review over the editor", () => {
       expect(await outcome).toEqual({ outcome: "closed" });
       expect(tellClosed).toHaveBeenCalledExactlyOnceWith(reason);
     }
+  });
+});
+
+describe("changes that have their ids", () => {
+  const withIds = { ...request, hasOwnIds: true, isShownWithoutFit: true };
+
+  test("AI-07.3 they keep their ids from the first look on, and the core hears what was listed before", async () => {
+    const { review, session } = openEditor();
+    const firstChanges = {
+      added: [],
+      changed: [],
+      removed: [],
+      schemas: { added: [], changed: [], removed: [] },
+    };
+    void review.show({ ...withIds, firstChanges });
+    await settle();
+    expect(session.reviewPatch).toHaveBeenCalledExactlyOnceWith({
+      ops: operations,
+      gives_ids: false,
+      first_changes: firstChanges,
+      snap_step: 12,
+    });
+  });
+
+  test("PR-05.2 AI-07.3 what does not fit opens with the reason in names, and can be applied once it fits", async () => {
+    const { review, core, session, changeDiagram } = openEditor();
+    core.failure = goneError();
+    const outcome = review.show({ ...withIds, nameOf: () => "posts" });
+    await settle();
+    expect(review.screen).not.toBeNull();
+    expect(review.reviewed).toBeNull();
+    expect(review.refusal).toBe("Change 1 cannot be made: Table posts does not exist");
+
+    core.failure = null;
+    changeDiagram();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(review.refusal).toBeNull();
+    await review.apply(review.reviewed!);
+    expect(session.applyReviewed).toHaveBeenCalledExactlyOnceWith(
+      request.undoLabel,
+      { ops: givenOperations, digest: "first" },
+      12,
+    );
+    expect(await outcome).toEqual({ outcome: "applied" });
+  });
+
+  test("AI-07.3 a review whose signal ends closes, and nothing is applied from it", async () => {
+    const { review, session } = openEditor();
+    const chat = new AbortController();
+    const outcome = review.show({ ...withIds, signal: chat.signal });
+    await settle();
+    const shown = review.reviewed!;
+    chat.abort();
+    expect(await outcome).toEqual({ outcome: "closed" });
+    await review.apply(shown);
+    expect(session.applyReviewed).not.toHaveBeenCalled();
+    expect(await review.show({ ...withIds, signal: chat.signal })).toEqual({ outcome: "closed" });
+  });
+
+  test("AI-07.3 what is being applied when the signal ends is told as applied", async () => {
+    const { review, session } = openEditor();
+    const chat = new AbortController();
+    const outcome = review.show({ ...withIds, signal: chat.signal });
+    await settle();
+    let finish = () => {};
+    session.applyReviewed.mockReturnValueOnce(
+      new Promise<number | null>((resolve) => (finish = () => resolve(7))),
+    );
+    const applying = review.apply(review.reviewed!);
+    chat.abort();
+    finish();
+    await applying;
+    expect(await outcome).toEqual({ outcome: "applied" });
+  });
+
+  test("PR-05.4 somebody else can apply them, with what was reviewed", async () => {
+    const { review, session } = openEditor();
+    const applyReviewed = vi.fn(() => Promise.resolve());
+    const onApplied = vi.fn();
+    void review.show({ ...withIds, applyReviewed, onApplied });
+    await settle();
+    const shown = review.reviewed!;
+    await review.apply(shown);
+    expect(applyReviewed).toHaveBeenCalledExactlyOnceWith(shown);
+    expect(onApplied).toHaveBeenCalledExactlyOnceWith(shown, null);
+    expect(session.applyReviewed).not.toHaveBeenCalled();
+  });
+
+  test("AI-07.1 trying changes shows nothing", async () => {
+    const { review, core } = openEditor();
+    expect(await review.tryChanges(withIds)).toEqual({
+      reviewed: { base, answer: answerWith("first") },
+    });
+    core.failure = goneError();
+    expect(await review.tryChanges({ ...withIds, nameOf: () => "posts" })).toEqual({
+      problem: "Change 1 cannot be made: Table posts does not exist",
+    });
+    expect(review.isOpen).toBe(false);
   });
 });
 

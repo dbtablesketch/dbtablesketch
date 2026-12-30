@@ -82,6 +82,8 @@ export type CommandId =
   | "view.discussions"
   | "view.discussionBadges"
   | "discussions.new"
+  | "view.assistant"
+  | "assistant.ask"
   | "view.nextRegion"
   | "view.previousRegion"
   | "view.present"
@@ -92,6 +94,8 @@ export type CommandId =
 export type EditorCommand = {
   id: CommandId;
   label: string;
+  /** What it does, in a line under the label where a menu has room for one. */
+  description?: string;
   /** Shown in menus and matched on key presses: `Mod+Enter`, `T`, `=`, `Shift+1`, `Alt+M`. */
   shortcut?: string;
   /** More keys for the same action, matched but not shown (`+` for zoom in, `Backspace`). */
@@ -111,6 +115,11 @@ export type EditorCommand = {
    * clipboard's text without asking for permission); the editor handles that event.
    */
   isBrowserClipboardKey?: boolean;
+  /**
+   * Whether the editor has this action now at all. While it does not, no menu, key or palette knows it,
+   * where one that is only not available shows disabled.
+   */
+  isOffered?: () => boolean;
   /** Whether the action can run now (a table is selected, the diagram can be saved). */
   isAvailable?: () => boolean;
   /** Why it cannot run now, told when its key is pressed; null when there is nothing to say. */
@@ -140,17 +149,18 @@ export class CommandRegistry {
   }
 
   find(commandId: CommandId): EditorCommand | undefined {
-    return this.#commands.get(commandId);
+    const command = this.#commands.get(commandId);
+    return (command?.isOffered?.() ?? true) ? command : undefined;
   }
 
   isAvailable(commandId: CommandId): boolean {
-    const command = this.#commands.get(commandId);
+    const command = this.find(commandId);
     return command !== undefined && (command.isAvailable?.() ?? true);
   }
 
   /** Runs a command when it exists, is available and is built. */
   run(commandId: CommandId): void {
-    const command = this.#commands.get(commandId);
+    const command = this.find(commandId);
     if (command?.run && (command.isAvailable?.() ?? true)) {
       command.run();
     }
@@ -198,6 +208,9 @@ export class CommandRegistry {
     const matchKinds: ShortcutMatch[] = ["key", "code"];
     for (const matchKind of matchKinds) {
       for (const command of this.#commands.values()) {
+        if (!(command.isOffered?.() ?? true)) {
+          continue;
+        }
         const shortcuts = [command.shortcut, ...(command.extraShortcuts ?? [])];
         if (
           shortcuts.some((shortcut) => shortcut && shortcutMatch(event, shortcut) === matchKind)

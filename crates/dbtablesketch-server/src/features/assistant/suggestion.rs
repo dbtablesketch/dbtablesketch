@@ -175,6 +175,11 @@ impl SuggestionSoFar {
         })
     }
 
+    /// The operations of the parts that were kept by now, in order, with the ids the model gave.
+    pub fn operations(&self) -> &[Value] {
+        &self.operations
+    }
+
     /// How many parts were kept by now.
     pub fn part_count(&self) -> usize {
         self.part_count

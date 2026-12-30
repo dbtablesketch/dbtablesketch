@@ -21,7 +21,7 @@ export function commandActions(
 ): PaletteAction[] {
   return commands
     .filter((command) => command.run && !skippedIds.has(command.id))
-    .filter((command) => command.isAvailable?.() ?? true)
+    .filter((command) => (command.isOffered?.() ?? true) && (command.isAvailable?.() ?? true))
     .map((command) => ({
       key: `command:${command.id}`,
       label: command.label,

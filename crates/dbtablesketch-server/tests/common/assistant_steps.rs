@@ -123,6 +123,11 @@ impl CoreEnvironment for CountingEnvironment {
 /// The document after a person applied the operations of a suggestion: reviewed, then applied with the
 /// digest of that review.
 pub fn document_after(document: &Value, operations: &[Value]) -> Value {
+    documents_applied_and_undone(document, operations).0
+}
+
+/// [`document_after`], and the document after one undo.
+pub fn documents_applied_and_undone(document: &Value, operations: &[Value]) -> (Value, Value) {
     let mut core = Core::new("0.0.0");
     let mut environment = CountingEnvironment { next_number: 0 };
     let mut send = |request_type: &str, payload: Value| {
@@ -146,7 +151,12 @@ pub fn document_after(document: &Value, operations: &[Value]) -> Value {
             "label": "Apply the assistant's changes",
         }),
     );
-    let written = send("serialize", json!({ "format": "dbtablesketch" }));
-    let Bytes(bytes) = Bytes::from_json(&written["bytes"]).expect("the bytes of a file");
-    serde_json::from_slice(&bytes).expect("the document is JSON")
+    let document_of = |written: &Value| -> Value {
+        let Bytes(bytes) = Bytes::from_json(&written["bytes"]).expect("the bytes of a file");
+        serde_json::from_slice(&bytes).expect("the document is JSON")
+    };
+    let applied = document_of(&send("serialize", json!({ "format": "dbtablesketch" })));
+    send("undo", json!({}));
+    let undone = document_of(&send("serialize", json!({ "format": "dbtablesketch" })));
+    (applied, undone)
 }

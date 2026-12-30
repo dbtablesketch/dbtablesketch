@@ -51,6 +51,7 @@ export const auditMessages = {
   emptyValue: "nothing",
   emailSetting: (fieldName: string) => `Email, ${fieldName}`,
   singleSignOnSetting: (fieldName: string) => `Single sign-on, ${fieldName}`,
+  assistantSetting: (fieldName: string) => `Assistant, ${fieldName}`,
 
   /** What the filter calls each kind of event. */
   kindNames: {

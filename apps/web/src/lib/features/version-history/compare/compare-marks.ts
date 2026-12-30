@@ -56,8 +56,15 @@ export function compareSides(
   other: ArrayBuffer,
   difference: Difference,
 ): Comparison {
-  const baseDocument = readSide(base);
-  const otherDocument = readSide(other);
+  return compareDocuments(readSide(base), readSide(other), difference);
+}
+
+/** The same for two documents that were read already. */
+export function compareDocuments(
+  baseDocument: BothSides["document"],
+  otherDocument: BothSides["document"],
+  difference: Difference,
+): Comparison {
   const { document, drawnIdOf } = documentOfBothSides(
     baseDocument,
     otherDocument,

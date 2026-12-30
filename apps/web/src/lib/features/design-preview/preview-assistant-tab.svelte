@@ -1,0 +1,30 @@
+<!-- The AI tab on the preview's diagram: `?show=assistant` and the other names in `fake-chats.ts`. -->
+<script lang="ts">
+  import type { AssistantOpening } from "#lib/features/assistant/assistant-opening.svelte.ts";
+  import AssistantPanel from "#lib/features/assistant/assistant-panel.svelte";
+  import { withCanvasShown } from "#lib/features/code-mode/show-canvas-beside-code.ts";
+
+  import { useEditorPreviewState } from "./editor-preview-state.svelte.ts";
+  import type { PreviewAssistantChat } from "./preview-assistant-chat.svelte.ts";
+  import { usePreviewDiagram } from "./preview-diagram.svelte.ts";
+
+  let { chat, opening }: { chat: PreviewAssistantChat; opening: AssistantOpening } = $props();
+
+  const editor = useEditorPreviewState();
+  const diagram = usePreviewDiagram();
+
+  const tables = $derived(
+    diagram.tables.map((table) => ({
+      id: table.id,
+      name: table.name,
+      schema_name: diagram.schemaNameOf(table),
+    })),
+  );
+</script>
+
+<AssistantPanel
+  {chat}
+  {tables}
+  {opening}
+  onLocateTable={(tableId) => void withCanvasShown(editor, () => editor.locateTable(tableId))}
+/>

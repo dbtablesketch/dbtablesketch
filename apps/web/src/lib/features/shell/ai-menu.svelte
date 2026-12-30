@@ -1,8 +1,8 @@
 <script lang="ts">
   // The AI button of the top bar (AI-10.8), shared by the real editor and the design preview: a menu
-  // with everything the app has for AI, each with a line on what it does. The assistant of a server
-  // becomes its first item (AI-01.7). On a phone there is no room for it: there Take to your AI is
-  // in the Edit menu.
+  // with everything the app has for AI, each with a line on what it does. Its first item is the
+  // assistant, where there is one and the person may ask it (AI-01.7). On a phone there is no room for
+  // the button: there Take to your AI is in the Edit menu and the assistant in the View menu.
   import SparklesIcon from "@lucide/svelte/icons/sparkles";
 
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
@@ -14,7 +14,19 @@
   import { aiMenuMessages as labels } from "#lib/i18n/ai-menu-messages.ts";
 
   const commands = useCommandRegistry();
+  const askAssistant = $derived(commands.find("assistant.ask"));
   const takeToAi = $derived(commands.find("edit.takeToAi"));
+
+  /** Whether the assistant was chosen: it opens once the menu is gone, and then has the focus. */
+  let isAssistantChosen = false;
+
+  function openChosenAssistant(event: Event) {
+    if (isAssistantChosen) {
+      isAssistantChosen = false;
+      event.preventDefault();
+      askAssistant?.run?.();
+    }
+  }
 </script>
 
 <DropdownMenu.Root>
@@ -24,7 +36,15 @@
   >
     <SparklesIcon aria-hidden="true" class="size-3.5" />{labels.button}
   </DropdownMenu.Trigger>
-  <DropdownMenu.Content class="w-80" align="end">
+  <DropdownMenu.Content class="w-80" align="end" onCloseAutoFocus={openChosenAssistant}>
+    {#if askAssistant}
+      <DropdownMenu.Item class="items-start" onSelect={() => (isAssistantChosen = true)}>
+        <span class="grid gap-0.5">
+          <span class="font-medium">{askAssistant.label}</span>
+          <span class="text-xs text-muted-foreground">{askAssistant.description}</span>
+        </span>
+      </DropdownMenu.Item>
+    {/if}
     {#if takeToAi}
       <DropdownMenu.Item
         class="items-start"

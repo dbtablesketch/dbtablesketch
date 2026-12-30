@@ -82,6 +82,9 @@ export type PreviewDiagramCopy = DiagramSnapshot;
 /** The diagram's own settings (DM-05): the Diagram settings dialog's values without autosave. */
 export type PreviewDiagramSettings = Omit<DiagramSettingsValues, "autosaveSeconds">;
 
+/** One undo step, which keeps its number through undo and redo. */
+type HistoryStep = { number: number; label: string; snapshot: DiagramSnapshot };
+
 export type ColumnEnd = { tableId: string; columnId: string };
 
 const contextKey = Symbol("preview-diagram");
@@ -163,8 +166,11 @@ export class PreviewDiagram {
   /** The last change, for the screen reader live region (TH-04.3). */
   announcement = $state("");
 
-  private undoStack = $state<{ label: string; snapshot: DiagramSnapshot }[]>([]);
-  private redoStack = $state<{ label: string; snapshot: DiagramSnapshot }[]>([]);
+  private undoStack = $state<HistoryStep[]>([]);
+  private redoStack = $state<HistoryStep[]>([]);
+  private lastStepNumber = 0;
+  /** The numbers of the steps that Undo takes back, the next one last. */
+  undoSteps = $derived(this.undoStack.map((step) => step.number));
 
   /** Columns that hold a foreign key: the many end of a relationship. */
   foreignKeyColumnIds: ReadonlySet<string> = $derived(foreignKeyColumnIdsOf(this.relationships));
@@ -191,7 +197,7 @@ export class PreviewDiagram {
       return;
     }
     this.undoStack = this.undoStack.slice(0, -1);
-    this.redoStack = [...this.redoStack, { label: step.label, snapshot: this.snapshot() }];
+    this.redoStack = [...this.redoStack, { ...step, snapshot: this.snapshot() }];
     this.restore(step.snapshot);
     this.announcement = `Undone: ${step.label}`;
     this.historyEvent = { kind: "undo", label: step.label, sequence: this.nextHistorySequence() };
@@ -204,7 +210,7 @@ export class PreviewDiagram {
       return;
     }
     this.redoStack = this.redoStack.slice(0, -1);
-    this.undoStack = [...this.undoStack, { label: step.label, snapshot: this.snapshot() }];
+    this.undoStack = [...this.undoStack, { ...step, snapshot: this.snapshot() }];
     this.restore(step.snapshot);
     this.announcement = `Redone: ${step.label}`;
     this.historyEvent = { kind: "redo", label: step.label, sequence: this.nextHistorySequence() };
@@ -270,7 +276,9 @@ export class PreviewDiagram {
 
   /** Records an undo step; a gesture such as a drag calls it once at its start. */
   recordStep(label: string) {
-    this.undoStack = [...this.undoStack, { label, snapshot: this.snapshot() }].slice(-historyLimit);
+    this.lastStepNumber += 1;
+    const step = { number: this.lastStepNumber, label, snapshot: this.snapshot() };
+    this.undoStack = [...this.undoStack, step].slice(-historyLimit);
     this.redoStack = [];
     this.changeCount += 1;
   }

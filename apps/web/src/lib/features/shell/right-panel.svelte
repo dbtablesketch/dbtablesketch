@@ -15,8 +15,8 @@
 </script>
 
 <script lang="ts">
-  // The right panel (NV-04): Issues, History and, where the editor gives it, Discussions, one shown
-  // at a time, opened and closed from the top bar. Its open state and tab are remembered by
+  // The right panel (NV-04): Issues, History and, where the editor gives them, Discussions and AI, one
+  // shown at a time, opened and closed from the top bar. Its open state and tab are remembered by
   // LayoutState; a remembered tab that is not given here shows the first one.
   import XIcon from "@lucide/svelte/icons/x";
   import type { Snippet } from "svelte";
@@ -33,6 +33,7 @@
   );
   /** Three tabs with their numbers have to fit in the panel's width. */
   const isTight = $derived(tabs.length > 2);
+  const isTightest = $derived(tabs.length > 3);
 
   function selectTabWithKeyboard(event: KeyboardEvent, index: number) {
     const nextTab = tabs[tabIndexAfterKey(event.key, index, tabs.length) ?? -1];
@@ -68,7 +69,7 @@
           onclick={() => editor.setRightPanelTab(tab.id)}
           onkeydown={(event) => selectTabWithKeyboard(event, index)}
           class="-mb-px flex min-w-0 items-center border-b-2 border-transparent pb-2 text-muted-foreground hover:text-foreground aria-selected:border-blueprint aria-selected:font-medium aria-selected:text-foreground {isTight
-            ? 'gap-1 px-1.5 text-[13px]'
+            ? `gap-1 text-[13px] ${isTightest ? 'px-1' : 'px-1.5'}`
             : 'gap-1.5 px-2.5 text-sm'}"
         >
           <span class="truncate">{tab.label}</span>

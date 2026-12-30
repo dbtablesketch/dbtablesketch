@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::failure::LastFailure;
+use super::provider::AskedProvider;
 use super::question::ChatMessage;
 use super::settings::{
     AssistantProblem, AssistantSettings, ProviderKey, ProviderKind, StoredAssistantSettings,
@@ -39,6 +40,30 @@ pub struct QuestionRequest {
     /// The operations of the suggestion to go on with, after an answer that was cut off (AI-03.5).
     #[serde(default)]
     pub suggested_ops: Vec<Value>,
+}
+
+/// What a person who may ask is told about the provider, whoever's it is: never its whole address, its
+/// key or another setting.
+#[derive(Debug, Serialize)]
+pub struct ShownProviderBody {
+    /// The host that questions go to, with its port when it has one, as a question names it.
+    pub host: String,
+    /// The model that answers.
+    pub model: String,
+    /// How many messages the person has left today (AI-11.6). Left out when there is no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub messages_left: Option<u32>,
+}
+
+impl ShownProviderBody {
+    /// What is told about this provider to somebody who has so many messages left today.
+    pub fn of(provider: &AskedProvider, messages_left: Option<u32>) -> Self {
+        Self {
+            host: provider.server.host().to_owned(),
+            model: provider.model.clone(),
+            messages_left,
+        }
+    }
 }
 
 /// The answer of `GET` and `PUT /api/instance/assistant`. It never holds the key (AI-01.2).

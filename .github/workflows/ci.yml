@@ -572,7 +572,7 @@ jobs:
         working-directory: apps/web
         run: bun run build:server
       - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
-        name: The Discussions panel against its budget (DS-10.6)
+        name: The panels of a server against their budgets (DS-10.6, AI-01.7)
         run: bun scripts/bundle-size.ts --server
       - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
         name: The server binary (debug build)

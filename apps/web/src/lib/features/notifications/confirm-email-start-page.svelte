@@ -6,6 +6,7 @@
 
   import LinkReader from "#lib/features/accounts/link-reader.svelte";
   import { LinkTokenKeeper } from "#lib/features/accounts/link-token.ts";
+  import { signOutHere } from "#lib/features/accounts/sign-out-here.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { AccountClient } from "#lib/server-api/account-client.ts";
   import { AuthClient } from "#lib/server-api/auth-client.ts";
@@ -21,9 +22,7 @@
   const confirmEmailState = new ConfirmEmailState({
     currentUser: () => authClient.currentUser(),
     confirmEmail: (token) => accountClient.confirmEmail(token),
-    signOut: async () => {
-      await accountClient.signOut();
-    },
+    signOut: () => signOutHere(authClient, accountClient),
     forgetToken: () => tokenKeeper.forget(),
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- the resolved sign-in page with its query
     onSignedOut: () => void goto(signInHref),

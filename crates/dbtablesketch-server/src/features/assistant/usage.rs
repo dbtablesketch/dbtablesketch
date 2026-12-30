@@ -102,6 +102,20 @@ impl UsageService {
         Ok(message)
     }
 
+    /// How many messages the person has left today, `None` without a limit.
+    pub async fn messages_left(
+        &self,
+        user_id: &str,
+        messages_per_day: Option<u32>,
+    ) -> Result<Option<u32>, AppError> {
+        let Some(messages_per_day) = messages_per_day else {
+            return Ok(None);
+        };
+        let today = self.clock.now().date();
+        let count_of_day = self.usage.count_of_day(user_id, today).await?;
+        Ok(Some(messages_per_day.saturating_sub(count_of_day)))
+    }
+
     /// What the instance used in the last [`DAYS_KEPT`] days.
     pub async fn recent_numbers(&self) -> Result<UsageNumbers, AppError> {
         self.usage.numbers_since(self.first_kept_day()).await

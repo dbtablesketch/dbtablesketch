@@ -350,8 +350,11 @@ async fn ai_03_5_continue_asks_for_the_rest_and_uses_what_was_kept() {
         let owner_token = server.live.server.owner_token.as_str();
         let response = server.ask_with(&question, Some(owner_token)).await;
         let events = OpenAnswer::of(response).rest().await;
-        let both_tables = json!({ "type": "part", "part_count": 2, "added_table_count": 2 });
-        assert_eq!(events[0], both_tables, "what came back is one part");
+        assert_eq!(events[0]["type"], "part", "{kind:?}");
+        assert_eq!(events[0]["part_count"], 2, "what came back is one part");
+        assert_eq!(events[0]["added_table_count"], 2);
+        let new_operations = events[0]["ops"].as_array().map(Vec::len);
+        assert_eq!(new_operations, Some(2), "what came back is not sent again");
         assert_eq!(events[1], text_event("Both are there."));
         assert_eq!(types_of(&events[2..]), ["suggestion", "ended"], "{kind:?}");
 
