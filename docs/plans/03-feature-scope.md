@@ -352,7 +352,7 @@ and ticked once the task named here has added the rest:
 | AP-05.2, AP-09.3 | `POST /v1/diagrams`, the first route that reads a body | `api-creating` |
 | AP-01.5, AP-10.8, PR-07.2 | `/mcp` | `mcp-server` |
 | MC-04.3 | the panel | `proposals-panel` |
-| AI-03.3, AI-03.5, AI-03.6, AI-11.4, AI-11.6 | the panel | `assistant-panel` |
+| AI-01.4 to AI-01.6, AI-03.3 to AI-03.6, AI-11.4, AI-11.6 | the panel | `assistant-panel` |
 | AI-06.2 | a proposal in the test's data | `proposals-server` |
 
 ## Phase 5: beyond the basics
