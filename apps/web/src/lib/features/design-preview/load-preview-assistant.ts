@@ -29,4 +29,4 @@ function createAccess(viewName: string, layout: AssistantLayout, ports: PreviewA
 }
 
 export const createPreviewAssistantAccess =
-  __APP_MODE__ === "server" || import.meta.env.DEV ? createAccess : undefined;
+  __APP_MODE__ === "server" || import.meta.env.MODE === "development" ? createAccess : undefined;

@@ -13,6 +13,7 @@ export const assistantInEditor =
     ? {
         label: assistantCommandMessages.tab,
         AssistantTab,
+        tabWords: assistantCommandMessages,
         create: (
           diagramId: string,
           ports: Omit<EditorAssistantPorts, "readShownProvider" | "open">,

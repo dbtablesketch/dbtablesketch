@@ -2757,6 +2757,7 @@
           {#if assistantInEditor && assistant}
             <assistantInEditor.AssistantTab
               {assistant}
+              words={assistantInEditor.tabWords}
               findTableId={(tableName) =>
                 index.tables.find(
                   (table) => shownNameOf(table) === tableName || table.name === tableName,

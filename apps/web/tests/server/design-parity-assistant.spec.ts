@@ -104,7 +104,11 @@ for (const theme of themes) {
     await assistantTab(real).click();
     await expect(assistantButton(real, "Continue")).toBeVisible();
     await compare("the consent", panel);
-    await compare("the tabs", '[data-editor-region="right-panel"] [role="tablist"]');
+    // Its own tab only: Issues counts what the core finds, and the preview's sample has a list of its own.
+    await compare(
+      "the tab",
+      '[data-editor-region="right-panel"] [role="tab"][aria-selected="true"]',
+    );
 
     for (const page of [preview, real]) {
       await page.bringToFront();
@@ -132,6 +136,18 @@ for (const theme of themes) {
     await expect(announcement(real)).toHaveText("The answer is finished.");
     await assistantField(real).blur();
     await expect(assistantPanel(real)).toContainText("3 messages left today");
+    // Where the dots of an underline begin differs with how the page came to draw it.
+    for (const page of [preview, real]) {
+      await expect(page.locator("[data-locates-table]").first()).toHaveCSS(
+        "text-decoration-style",
+        "dotted",
+      );
+      await page.locator("[data-locates-table]").evaluateAll((buttons) => {
+        for (const button of buttons as HTMLElement[]) {
+          button.style.textDecorationStyle = "solid";
+        }
+      });
+    }
     await compare("an answer", panel);
 
     expectNoDifferences(comparisons);

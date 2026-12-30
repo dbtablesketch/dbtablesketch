@@ -7,17 +7,17 @@
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
-  import { assistantCommandMessages } from "#lib/i18n/assistant-command-messages.ts";
-
   import type { EditorAssistant } from "./editor-assistant.svelte.ts";
 
   type Props = {
     assistant: EditorAssistant;
+    /** Handed over, since a development build keeps an unused component with all it imports (AI-01.4). */
+    words: { loading: string; notLoaded: string; tryAgain: string };
     findTableId: (tableName: string) => string | null;
     onLocateTable: (tableId: string) => void;
   };
 
-  let { assistant, findTableId, onLocateTable }: Props = $props();
+  let { assistant, words, findTableId, onLocateTable }: Props = $props();
 
   $effect(() => {
     if (assistant.opened === null && !assistant.isLoading && !assistant.hasFailed) {
@@ -32,12 +32,12 @@
 {:else}
   <div class="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm">
     {#if assistant.hasFailed}
-      <p role="alert">{assistantCommandMessages.notLoaded}</p>
+      <p role="alert">{words.notLoaded}</p>
       <Button variant="outline" size="sm" onclick={() => void assistant.load()}>
-        {assistantCommandMessages.tryAgain}
+        {words.tryAgain}
       </Button>
     {:else}
-      <p role="status" class="text-muted-foreground">{assistantCommandMessages.loading}</p>
+      <p role="status" class="text-muted-foreground">{words.loading}</p>
     {/if}
   </div>
 {/if}
