@@ -15,6 +15,10 @@ An answer can point at a table, and can do nothing else.
 - The attack texts are in `apps/web/src/lib/features/discussions/message-text/attack-texts.ts`; `read-message.ts` makes nodes and never HTML, and links have to be turned off there by an option and not afterwards.
 - A name in backticks is a table when exactly one has it, with or without its schema; two of the same name in two schemas stay text unless the schema is there.
 - Locating is the command the Issues panel uses. A table that was deleted meanwhile turns into text.
+- Not measured yet: opening the panel on a stored chat of 200 messages with long texts. `answer-text.svelte` draws two sections of every message in the first frame, so up to 800,000 characters are parsed at once. Add it to the measurements of `assistant-long-answers.spec.ts`; if a task gets longer than 50 ms, draw the newest messages first and the others in later frames, without moving what a person reads.
+- The numbers of part 8's longest tasks come from the `server e2e` jobs of the starting commit, so do not push before those have ended. They began at 12:18 and take about 40 minutes.
+- `develop` has only docs that are new since your last merge (`8219da0e`): merge it in with your first push.
+- Begin with the check runs of `14ed2c1a`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
