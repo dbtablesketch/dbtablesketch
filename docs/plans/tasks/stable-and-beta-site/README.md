@@ -111,13 +111,19 @@ None: the output is the code and its tests. Handoff carries what the next part n
   the landing page, the docs (scrolled) and the download page.
 - Local checks: format, lint and the type checks pass, but for the five errors about
   `core/wasm-modules/`, which is not built in this worktree.
+- CI of `c60b18bd` (part 2): `js` with the unit tests of parts 1 and 2, every e2e shard
+  and `website build` passed; nothing had failed when this part was pushed.
 - Not run yet: every test of this part (`versioned-site.spec.ts`, `stable-page.test.ts`,
   `site-channel.test.ts` and the ones added to `build-pages-site.test.ts`,
   `site-versions.test.ts`, `fetch-shown-release.test.ts` and
   `release-channels.test.ts`). CI on the commit is still open.
-- `website build` before this part: 8 min 7 s on `develop` (`d17948d5`), 3 min 42 s of it
-  the step that builds and tests the site. After: part 4 reads it from this part's run;
+- `website build` before this part: 8 min 7 s on `develop` (`d17948d5`) and 7 min 3 s on
+  part 2's `c60b18bd`, about 3 min 40 s of it the step that builds and tests the site. After: part 4 reads it from this part's run;
   more than 4 minutes longer means something has to go.
+- Not ours (adviser, 2026-12-30): when `server e2e (5/5)` fails on AI-03.4 "a text of
+  128,000 tokens is drawn while it comes" (`assistant-long-answers.spec.ts`), the test's
+  own waiting starves the page and #1422 mends it. Do not change that test and do not wait
+  for it. Every other failure is this task's to look at.
 - For part 4:
   - `otherDocsPages()` and `siteChannel()` give the docs' switch what it needs, in
     both builds; both are for the server side only, so hand them on as props, as the
