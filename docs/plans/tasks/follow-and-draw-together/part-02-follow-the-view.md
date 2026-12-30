@@ -21,6 +21,9 @@ Somebody follows a person's pans and zooms in the real editor until they stop it
 - The canvas reports every move through `update`, so one's own pan has to be told from the follower's at its source: the wheel, a drag, pinch, the zoom keys and buttons, the minimap, fit to view, locate. Look through who calls the viewport.
 - Escape has other uses first (a dialog, a menu, a field, the selection): follow the order in `diagram-editor.svelte`.
 - `diagram-editor.svelte` is large: what can be in a class of its own goes there.
+- Work locally: nothing is pushed (README, Local only for now). One `cargo` command at a time, `cargo clean` at the end: another session works beside this one on a laptop of 8 GB.
+- `profile-photo` part 3 adds `avatar_id` to the same live messages at this moment, in its own worktree (`crates/dbtablesketch-server/src/features/live/`, `packages/core-protocol/src/live.ts`, `docs/plans/09-core-interface.md`): keep the changes in these files small and beside what is there, the adviser brings both together.
+- No test of part 1 has run.
 
 ## Code
 

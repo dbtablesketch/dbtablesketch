@@ -18,6 +18,7 @@ A leader can present to followers, knows of them, and nobody follows in a circle
 - While presenting the top bar is not there: the frame with Stop is, and must not lie over the presentation bar.
 - Somebody with two tabs is one person: they count once, and their tabs may differ in what they follow. Take the tab heard of last, as for the view.
 - A circle can be longer than two, and can come from two clicks at once (D3).
+- D7: the presentation bar shows how many follow whoever presents, in the design preview and in the editor.
 
 ## Code
 

@@ -84,6 +84,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2026-12-31, adviser): drawings are messages of their own, `drawing`, with steps: put a stroke before another or last, add points to one, move one, remove some, the laser, and the toggle. The server keeps the result for each connection. Reason: a long stroke sent whole ten times a second grows with its square, and undo can bring a stroke back below others.
 - D5 (2026-12-31, adviser): what is new of the drawings is noted for each receiver and written when it is due, as presence is, and not queued. Reason: a slow editor must get the newest state, and must not lose its connection by it (RT-04.10).
 - D6 (2026-12-31, adviser): only connections whose `is_presenting` is true are told of drawings. Reason: RT-09.2, and nobody else pays for them.
+- D7 (2026-12-31, adviser, asked by part 1): whoever presents sees the number of their followers in the presentation bar, with the names in its tooltip, as in the top bar. Reason: a leader who presents is the one who most needs to know, and the top bar is not there then. Part 3 builds it, in the preview first.
 
 ## Handoff
 
@@ -99,6 +100,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   and `design-parity-*` cover the avatars, the bar and the layer this part changed. `bun run check`:
   prettier and eslint pass; `svelte-check` has 5 errors, all "Cannot find module './wasm-modules/...'",
   since the Rust core is not built in this worktree.
+- Checked by the adviser on the commit `5bebb900` read against RT-08.1, RT-08.3, RT-08.5, RT-09.1, RT-09.2 and RT-09.5, nothing found; no test of it has run.
 - Left: parts 2 to 6.
 - For part 2: `PeopleAvatars` follows once `onFollow` is given (`onStopFollowing`, `followedUserId`,
   `whyNotFollowed`, `followers`); `onShowPerson` stays for the old way. `FollowingFrame` takes
@@ -123,5 +125,4 @@ None: the output is the code and its tests. Handoff carries what the next part n
   `presence-messages.ts`), `apps/web/src/lib/features/canvas-ui/presentation/`,
   `apps/web/src/lib/features/design-preview/` (`preview-following.ts`, `preview-others-drawings.ts`,
   `preview-editor.svelte`, `canvas/preview-canvas.svelte`).
-- Open questions: should a leader who presents see the number of followers too, for example in the
-  presentation bar? RT-08.5 does not say, and nothing waits for it before part 3.
+- Open questions: none (D7).
