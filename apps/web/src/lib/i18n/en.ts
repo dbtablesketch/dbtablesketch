@@ -1339,6 +1339,9 @@ export const messages = {
     apiRequestsPerMinuteHint:
       "Keeps one program from taking the server for itself: the most requests a minute with one API token, from 1 to 100000. Requests without a working token are counted for the address they come from. Leave it empty for no limit.",
     apiRequestsPerMinuteInvalid: "Give a whole number from 1 to 100000, or nothing for no limit.",
+    mcpAnonymousLabel: "Diagram links without a token",
+    mcpAnonymousHint:
+      "Any program that can reach this server can send a schema to /mcp without an API token and gets a link that opens it as a diagram. Strangers can then use this server's time for that. Nothing they send is stored, and they can read and change nothing here.",
     auditDaysLabel: "Keep log for days",
     auditDaysHint:
       "How long the audit log of this server and those of its teams keep an event, from 30 to 3650 days. Older events are deleted once a day.",

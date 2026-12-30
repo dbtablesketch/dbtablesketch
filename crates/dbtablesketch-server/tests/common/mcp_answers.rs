@@ -4,12 +4,13 @@
 use axum::http::StatusCode;
 use dbtablesketch_core::export::LONGEST_AGENT_TEXT;
 use dbtablesketch_server::features::mcp::tool_list::{ToolDefinition, tool_definitions};
+use dbtablesketch_server::state::AppState;
 use jsonschema::Validator;
 use serde_json::{Value, json};
 
-use super::mcp_requests::{NEWEST_REVISION, send_mcp};
+use super::mcp_requests::{NEWEST_REVISION, assert_mcp_answer, mcp_message, mcp_request, send_mcp};
 use super::openapi_answers::append_new_lines;
-use super::sharing_server::{Answer, SharingServer};
+use super::sharing_server::{Answer, SharingServer, answer_of};
 
 /// The variable that names a file to which each tool a list has, and each error code a tool answers, is
 /// appended, so that CI can see that no listed code is never met (`scripts/ci/mcp-codes-met.ts`).
@@ -130,6 +131,22 @@ pub async fn call_tool(
 ) -> ToolAnswer {
     let call = json!({ "name": tool_name, "arguments": arguments });
     let answer = send_mcp(server, NEWEST_REVISION, "tools/call", call, Some(token)).await;
+    tool_answer_of(&answer)
+}
+
+/// Calls a tool of a server in this state in the newest revision, with a token or without one.
+pub async fn call_tool_in_state(
+    state: AppState,
+    tool_name: &str,
+    arguments: Value,
+    token: Option<&str>,
+) -> ToolAnswer {
+    let call = json!({ "name": tool_name, "arguments": arguments });
+    let message = mcp_message(NEWEST_REVISION, "tools/call", call);
+    let request = mcp_request(Some(NEWEST_REVISION), &message, token);
+    let answer = answer_of(state, request).await;
+    assert_mcp_answer(&answer, tool_name);
+    assert_tool_answer(&message, &answer);
     tool_answer_of(&answer)
 }
 

@@ -31,8 +31,7 @@ const TOOL_NAMES: [&str; 8] = [
 const WRITING_TOOL_NAMES: [&str; 2] = ["create_diagram", "propose_diagram_changes"];
 
 /// The tools that are described and not built yet. Each part of the plan takes its own out.
-const TOOLS_WITHOUT_A_FUNCTION_YET: [&str; 4] = [
-    "visualize_schema",
+const TOOLS_WITHOUT_A_FUNCTION_YET: [&str; 3] = [
     "get_proposal_status",
     "create_diagram",
     "propose_diagram_changes",

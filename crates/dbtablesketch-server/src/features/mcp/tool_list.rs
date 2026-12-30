@@ -1,6 +1,6 @@
 //! Which tools there are (MC-07.1): `mcp/tools.json` says what each one is, which the website's reference
 //! reads too, and a type in `tools/` does what it says. Who sees which is decided here, by the scope of
-//! the token alone (MC-07.2).
+//! the token alone (MC-07.2), and without a token by [`McpTool::for_anybody`] (MC-02.5).
 
 use std::sync::{Arc, LazyLock};
 
@@ -76,6 +76,15 @@ pub fn tool_definitions() -> &'static [ToolDefinition] {
     &DEFINITIONS
 }
 
+/// Whom a call comes from.
+#[derive(Clone, Debug)]
+pub enum Caller {
+    /// The person of a token.
+    Bearer(TokenBearer),
+    /// Somebody without a token, while the admin allows it.
+    Anybody,
+}
+
 /// What a tool does. What it is stands in the file under the same name.
 #[async_trait]
 pub trait McpTool: Send + Sync {
@@ -88,6 +97,18 @@ pub trait McpTool: Send + Sync {
         bearer: TokenBearer,
         arguments: Arguments,
     ) -> Result<String, ToolFailure>;
+
+    /// The tool for somebody without a token, `None` for one that needs to know whom it answers.
+    fn for_anybody(&self) -> Option<&dyn ToolForAnybody> {
+        None
+    }
+}
+
+/// What a tool does for somebody without a token. It has no person to read or store anything as.
+#[async_trait]
+pub trait ToolForAnybody: Send + Sync {
+    /// The Markdown it answers with.
+    async fn answer_anybody(&self, arguments: Arguments) -> Result<String, ToolFailure>;
 }
 
 /// A tool with its place in the file.
@@ -119,32 +140,43 @@ impl ToolList {
         Self { offered }
     }
 
-    /// What a token of this scope may call.
-    pub fn listed_for(&self, scope: ApiTokenScope) -> Vec<Tool> {
+    /// What this caller may call.
+    pub fn listed_for(&self, caller: &Caller) -> Vec<Tool> {
         self.offered
             .iter()
-            .filter(|offered| offered.definition.scope <= scope)
+            .filter(|offered| match caller {
+                Caller::Bearer(bearer) => offered.definition.scope <= bearer.scope,
+                Caller::Anybody => offered.tool.for_anybody().is_some(),
+            })
             .map(|offered| offered.definition.listed())
             .collect()
     }
 
     /// Calls the tool with this name, `None` when there is none. One that the token's list does not have
-    /// refuses before it looks at the arguments (MC-07.2).
+    /// refuses before it looks at the arguments (MC-07.2). Without a token every tool that needs one is an
+    /// unknown one (MC-02.5).
     pub async fn call(
         &self,
         name: &str,
-        bearer: TokenBearer,
+        caller: Caller,
         arguments: JsonObject,
     ) -> Option<Result<String, ToolFailure>> {
         let offered = self
             .offered
             .iter()
             .find(|offered| offered.definition.name == name)?;
+        let arguments = Arguments::new(arguments);
+        let bearer = match caller {
+            Caller::Bearer(bearer) => bearer,
+            Caller::Anybody => {
+                let tool = offered.tool.for_anybody()?;
+                return Some(tool.answer_anybody(arguments).await);
+            }
+        };
         let needed_scope = offered.definition.scope;
         if bearer.scope < needed_scope {
             return Some(Err(AppError::InsufficientScope { needed_scope }.into()));
         }
-        let arguments = Arguments::new(arguments);
         Some(offered.tool.answer(bearer, arguments).await)
     }
 }
@@ -156,6 +188,7 @@ mod tests {
     use super::*;
     use crate::features::accounts::repository::User;
 
+    /// Each answers with its name, and only `open` without a token too.
     struct NamedTool(&'static str);
 
     #[async_trait]
@@ -166,6 +199,17 @@ mod tests {
 
         async fn answer(&self, _: TokenBearer, _: Arguments) -> Result<String, ToolFailure> {
             Ok(format!("{} ran", self.0))
+        }
+
+        fn for_anybody(&self) -> Option<&dyn ToolForAnybody> {
+            (self.0 == "open").then_some(self)
+        }
+    }
+
+    #[async_trait]
+    impl ToolForAnybody for NamedTool {
+        async fn answer_anybody(&self, _: Arguments) -> Result<String, ToolFailure> {
+            Ok(format!("{} ran for anybody", self.0))
         }
     }
 
@@ -191,13 +235,13 @@ mod tests {
         ToolList::new(&definitions, &tools)
     }
 
-    fn names_for(tool_list: &ToolList, scope: ApiTokenScope) -> Vec<String> {
-        let listed = tool_list.listed_for(scope);
+    fn names_for(tool_list: &ToolList, caller: &Caller) -> Vec<String> {
+        let listed = tool_list.listed_for(caller);
         listed.iter().map(|tool| tool.name.to_string()).collect()
     }
 
-    fn bearer(scope: ApiTokenScope) -> TokenBearer {
-        TokenBearer {
+    fn bearer(scope: ApiTokenScope) -> Caller {
+        Caller::Bearer(TokenBearer {
             token_id: "token".to_owned(),
             scope,
             person: User {
@@ -207,7 +251,7 @@ mod tests {
                 role: "member".to_owned(),
             },
             team_id: None,
-        }
+        })
     }
 
     // AC: MC-07.1
@@ -216,7 +260,7 @@ mod tests {
         let definitions =
             ["second", "first", "without_a_type"].map(|name| definition(name, "read"));
         let tool_list = list_of(&definitions, &["first", "second", "without_a_definition"]);
-        let names = names_for(&tool_list, ApiTokenScope::Read);
+        let names = names_for(&tool_list, &bearer(ApiTokenScope::Read));
         assert_eq!(names, ["second", "first"]);
     }
 
@@ -244,9 +288,12 @@ mod tests {
             definition("writes", "read_write"),
         ];
         let tool_list = list_of(&definitions, &["reads", "writes"]);
-        assert_eq!(names_for(&tool_list, ApiTokenScope::Read), ["reads"]);
         assert_eq!(
-            names_for(&tool_list, ApiTokenScope::ReadWrite),
+            names_for(&tool_list, &bearer(ApiTokenScope::Read)),
+            ["reads"]
+        );
+        assert_eq!(
+            names_for(&tool_list, &bearer(ApiTokenScope::ReadWrite)),
             ["reads", "writes"]
         );
 
@@ -275,5 +322,18 @@ mod tests {
                 .await
                 .is_none()
         );
+    }
+
+    // AC: MC-02.5
+    #[tokio::test]
+    async fn mc_02_5_without_a_token_there_is_only_what_needs_none() {
+        let definitions = ["reads", "open"].map(|name| definition(name, "read"));
+        let tool_list = list_of(&definitions, &["reads", "open"]);
+        assert_eq!(names_for(&tool_list, &Caller::Anybody), ["open"]);
+        let call = |name| tool_list.call(name, Caller::Anybody, JsonObject::new());
+        let answer = call("open").await.expect("there is such a tool");
+        assert_eq!(answer.expect("it runs"), "open ran for anybody");
+        assert!(call("reads").await.is_none());
+        assert!(call("no_such_tool").await.is_none());
     }
 }

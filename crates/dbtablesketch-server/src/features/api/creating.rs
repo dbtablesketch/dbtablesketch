@@ -27,7 +27,7 @@ use crate::features::diagram_making::service::{DiagramMakingService, DiagramOrde
 use crate::features::diagram_making::{DiagramInput, MakingError, RefusalReason, RefusedInput};
 
 /// What a body without an input, or with more than one, answers with.
-const ONE_INPUT_REQUIRED: FieldError = FieldError {
+pub(crate) const ONE_INPUT_REQUIRED: FieldError = FieldError {
     field: Cow::Borrowed("body"),
     code: "one_input_required",
     message: "Give exactly one of ddl, dbml, document and patch.",
@@ -68,12 +68,12 @@ const DIALECT_NOT_ALLOWED: FieldError = FieldError {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct CreateDiagramFields {
-    ddl: Value,
-    dbml: Value,
-    document: Value,
-    patch: Value,
-    name: Value,
-    dialect: Value,
+    pub(crate) ddl: Value,
+    pub(crate) dbml: Value,
+    pub(crate) document: Value,
+    pub(crate) patch: Value,
+    pub(crate) name: Value,
+    pub(crate) dialect: Value,
 }
 
 impl RequestFields for CreateDiagramFields {
@@ -94,7 +94,7 @@ impl CreateDiagramFields {
 
     /// What to make; 422 `invalid_fields` with every field that is wrong, 413 `schema_too_large` for a
     /// patch over the import's limit.
-    fn read(self) -> Result<DiagramOrder, AppError> {
+    pub(crate) fn read(self) -> Result<DiagramOrder, AppError> {
         let mut field_errors = Vec::new();
         let dialect_rule = self.dialect_rule();
         let input = match read_input(self.ddl, self.dbml, self.document, self.patch) {
@@ -171,6 +171,8 @@ fn read_dialect(dialect: Value, rule: DialectRule) -> Result<Option<Dialect>, Fi
     match rule {
         DialectRule::NotAllowed if !dialect.is_null() => Err(DIALECT_NOT_ALLOWED),
         DialectRule::Required if dialect.is_null() => Err(DIALECT_REQUIRED),
+        // An object can stand for a dialect too, as serde reads one; a request has a text.
+        _ if !(dialect.is_null() || dialect.is_string()) => Err(DIALECT_INVALID),
         _ => serde_json::from_value(dialect).map_err(|_| DIALECT_INVALID),
     }
 }
@@ -254,7 +256,7 @@ pub async fn create_diagram(
 
 /// The answer to an input that makes no diagram, in words of its own: the core's can quote the input
 /// (AP-09.3).
-fn making_error(error: MakingError) -> AppError {
+pub(crate) fn making_error(error: MakingError) -> AppError {
     let RefusedInput {
         reason,
         line,

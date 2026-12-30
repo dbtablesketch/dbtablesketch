@@ -130,6 +130,11 @@ fn next_step(tool_name: &str, error: &AppError) -> String {
         AppError::SchemaTooLarge | AppError::DiagramTooLarge => {
             format!("Call {tool_name} again with a smaller input.")
         }
+        AppError::LinkTooLong => {
+            "Make a diagram on this server with create_diagram, if you have that tool. \
+             Else give the person the schema as a file, which opens with File > Import in the app."
+                .to_owned()
+        }
         _ => "Calling again does not help by itself. Tell the person what this says.".to_owned(),
     }
 }
@@ -176,6 +181,10 @@ mod tests {
                     retry_after_seconds: 5,
                 },
                 "busy: Too many imports are running. Try again later.\n\nCall a_tool again in 5 seconds.",
+            ),
+            (
+                AppError::LinkTooLong,
+                "link_too_long: This schema is too long for a link.\n\nMake a diagram on this server with create_diagram, if you have that tool. Else give the person the schema as a file, which opens with File > Import in the app.",
             ),
             (
                 AppError::InsufficientScope {

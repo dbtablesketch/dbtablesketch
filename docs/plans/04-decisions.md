@@ -1753,6 +1753,8 @@ use the other door. `api_open` closes both, for the same reason.
 - The prompts are a page of the app's tools, not of the website. Reason: the
   link has to open the app one is using, and only the app knows its address
 - 64,000 characters for a link that a program writes, as D22's snapshot links.
+  47,000 for one that `visualize_schema` answers: with what is said around it, it has
+  to fit in the 48,000 of an answer, and part of a link opens nothing (2026-12-30).
   8,000 for one a chat writes: a model makes mistakes in long encoded text, and
   chat apps cut long links at lengths they do not publish (verify)
 - Two prompts: SQL is what a model writes best, and a patch has what SQL cannot

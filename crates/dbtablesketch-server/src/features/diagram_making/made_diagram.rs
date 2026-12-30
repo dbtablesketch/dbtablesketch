@@ -44,7 +44,7 @@ pub enum DiagramInput {
 impl DiagramInput {
     /// Refuses a text over the import limit (IM-06.2) without reading any of it. A patch was looked at
     /// when it was read, and a document has the limit of a diagram.
-    pub(super) fn check_size(&self) -> Result<(), MakingError> {
+    pub fn check_size(&self) -> Result<(), MakingError> {
         match self {
             Self::Sql(text) | Self::Dbml(text) if text.len() > LARGEST_IMPORT_BYTES => {
                 Err(refused(

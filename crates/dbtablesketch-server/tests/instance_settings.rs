@@ -31,6 +31,7 @@ fn new_instance_settings() -> Value {
         "snapshot_expiry": false,
         "api_open": true,
         "api_requests_per_minute": null,
+        "mcp_anonymous": false,
         "update_check": "off",
         "audit_days": 365,
     })
@@ -311,6 +312,12 @@ async fn sv_05_3_an_unknown_key_or_a_bad_value_answers_422_and_saves_nothing() {
             "a text snapshot_expiry",
         ),
         (
+            json!({ "mcp_anonymous": "on" }),
+            "mcp_anonymous",
+            "setting_boolean_required",
+            "a text mcp_anonymous",
+        ),
+        (
             json!({ "api_open": "off" }),
             "api_open",
             "setting_boolean_required",
@@ -442,6 +449,7 @@ async fn sv_05_4_a_saved_setting_survives_a_restart() {
         "snapshot_expiry": false,
         "api_open": true,
         "api_requests_per_minute": null,
+        "mcp_anonymous": false,
         "update_check": "daily",
         "audit_days": 365,
     });
@@ -471,6 +479,7 @@ async fn sv_05_5_sign_up_is_off_on_a_new_instance_and_the_admin_turns_it_on() {
         "snapshot_expiry": false,
         "api_open": true,
         "api_requests_per_minute": null,
+        "mcp_anonymous": false,
         "update_check": "off",
         "audit_days": 365,
     });

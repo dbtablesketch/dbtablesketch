@@ -4,6 +4,7 @@
 use std::borrow::Cow;
 
 use axum::extract::{FromRequestParts, Request, State};
+use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
@@ -30,6 +31,15 @@ pub struct TokenBearer {
     pub team_id: Option<String>,
 }
 
+/// The setting `mcp_anonymous` as [`super::closed_api::refuse_while_closed`] read it, which leaves it in
+/// the request so that nothing reads the settings twice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AnonymousIsAllowed(pub bool);
+
+/// In the place of a [`TokenBearer`] in a request that came without a token and was let in (MC-02.5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WithoutToken;
+
 /// What [`require_token`] checks on one route.
 #[derive(Clone)]
 pub struct TokenCheck {
@@ -37,6 +47,9 @@ pub struct TokenCheck {
     pub api_tokens: ApiTokenService,
     /// The scope the route's row needs, the lowest on `/mcp`, where each tool has its own.
     pub needed_scope: ApiTokenScope,
+    /// Whether the route also takes requests without a token while the admin allows it: `/mcp` does, and
+    /// has one tool for them (MC-02.5). No route of `/v1` does.
+    pub can_allow_anonymous: bool,
     /// Counts the request when the admin has set a limit.
     pub request_limit: RequestLimitService,
 }
@@ -46,12 +59,23 @@ pub struct TokenCheck {
 /// admin's limit on it also counts the request, for the token when it works, wherever it comes
 /// from, and else for the client address: above the limit it answers 429 and nothing behind it
 /// runs, and every counted answer, whatever its status, says where the count stands (AP-10.4).
+///
+/// Where the route and the admin allow it, a request without `Authorization` goes on as
+/// [`WithoutToken`] and counts for its client address. One with a token that does not work never does, or
+/// a program with an expired token would find most of its tools gone and not know why.
 pub async fn require_token(
     State(token_check): State<TokenCheck>,
     mut request: Request,
     next: Next,
 ) -> Result<Response, AppError> {
     let counter = token_check.request_limit.counter_of(&request)?;
+    if token_check.can_allow_anonymous && is_allowed_without_token(&request) {
+        let count = counter
+            .map(|counter| counter.count_for_address())
+            .transpose()?;
+        request.extensions_mut().insert(WithoutToken);
+        return Ok(with_count(next.run(request).await, count));
+    }
     let found = match find_token(&token_check.api_tokens, bearer_text(request.headers())).await {
         Ok(found) => found,
         // Nobody's request is to blame for it.
@@ -76,6 +100,12 @@ pub async fn require_token(
         team_id: found.token.team_id,
     });
     Ok(with_count(next.run(request).await, count))
+}
+
+/// Whether the request has no `Authorization` at all, and the admin lets such requests in.
+fn is_allowed_without_token(request: &Request) -> bool {
+    let is_allowed = matches!(request.extensions().get(), Some(AnonymousIsAllowed(true)));
+    is_allowed && !request.headers().contains_key(AUTHORIZATION)
 }
 
 async fn find_token(

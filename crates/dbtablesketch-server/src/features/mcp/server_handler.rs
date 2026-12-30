@@ -14,9 +14,9 @@ use rmcp::{ErrorData, RoleServer, ServerHandler};
 
 use super::revisions::{INITIALIZE_METHOD, NEWEST_REVISION_WITH_INITIALIZE, SPOKEN_REVISIONS};
 use super::tool_answer::tool_answer;
-use super::tool_list::ToolList;
+use super::tool_list::{Caller, ToolList};
 use crate::error::INTERNAL_ERROR_MESSAGE;
-use crate::features::api::token_bearer::TokenBearer;
+use crate::features::api::token_bearer::{TokenBearer, WithoutToken};
 
 /// The name agents and their programs show (MC-01.1).
 pub const SERVER_NAME: &str = "DBTableSketch";
@@ -42,14 +42,19 @@ impl McpServerHandler {
 }
 
 /// Whom the request acts for, as the check in front of `rmcp` left it.
-fn bearer_of(context: &RequestContext<RoleServer>) -> Result<&TokenBearer, ErrorData> {
-    let request_parts = context.extensions.get::<Parts>();
-    request_parts
-        .and_then(|parts| parts.extensions.get::<TokenBearer>())
-        .ok_or_else(|| {
-            tracing::error!("a request to /mcp came in without a token check");
-            ErrorData::internal_error(INTERNAL_ERROR_MESSAGE, None)
-        })
+fn caller_of(context: &RequestContext<RoleServer>) -> Result<Caller, ErrorData> {
+    let extensions = context
+        .extensions
+        .get::<Parts>()
+        .map(|parts| &parts.extensions);
+    if let Some(bearer) = extensions.and_then(|extensions| extensions.get::<TokenBearer>()) {
+        return Ok(Caller::Bearer(bearer.clone()));
+    }
+    if extensions.is_some_and(|extensions| extensions.get::<WithoutToken>().is_some()) {
+        return Ok(Caller::Anybody);
+    }
+    tracing::error!("a request to /mcp came in without a token check");
+    Err(ErrorData::internal_error(INTERNAL_ERROR_MESSAGE, None))
 }
 
 /// What is not offered keeps the answer of `rmcp`, an unknown method: prompts, resources,
@@ -68,7 +73,7 @@ impl ServerHandler for McpServerHandler {
         Cow::Borrowed(SPOKEN_REVISIONS)
     }
 
-    /// The tools the token may call, on one page. Another token may get another list, so no cache may
+    /// The tools the caller may call, on one page. Another token may get another list, so no cache may
     /// share it (MC-07.2).
     async fn list_tools(
         &self,
@@ -76,7 +81,7 @@ impl ServerHandler for McpServerHandler {
         context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
         reject_cursor(page.as_ref())?;
-        let tools = self.tool_list.listed_for(bearer_of(&context)?.scope);
+        let tools = self.tool_list.listed_for(&caller_of(&context)?);
         Ok(ListToolsResult::with_all_items(tools)
             .with_ttl_ms(TOOL_LIST_FRESH_MILLISECONDS)
             .with_cache_scope(CacheScope::Private))
@@ -87,9 +92,9 @@ impl ServerHandler for McpServerHandler {
         call: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        let bearer = bearer_of(&context)?.clone();
+        let caller = caller_of(&context)?;
         let arguments = call.arguments.unwrap_or_default();
-        let Some(outcome) = self.tool_list.call(&call.name, bearer, arguments).await else {
+        let Some(outcome) = self.tool_list.call(&call.name, caller, arguments).await else {
             return Err(ErrorData::invalid_params(
                 "Unknown tool. Call tools/list for the names of the tools.",
                 None,

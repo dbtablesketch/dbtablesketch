@@ -34,7 +34,8 @@ pub const MCP_PATH: &str = "/mcp";
 /// read: the origin (MC-01.5), setup, the admin's switch (MC-01.6), the token (MC-05.1) and the limit,
 /// whose count is the one of `/v1` (MC-06.1). A token of any scope comes in, and each tool looks at the
 /// scope it needs, see [`ToolList`]. The person is in the request's extensions, as a
-/// [`TokenBearer`](crate::features::api::token_bearer::TokenBearer).
+/// [`TokenBearer`](crate::features::api::token_bearer::TokenBearer). While the admin allows it, a request
+/// without a token comes in too and finds the one tool for anybody (MC-02.5).
 pub fn mcp_routes(state: &AppState) -> Router {
     // `rmcp` would answer only `localhost` otherwise, and this server is reached under any name.
     let config = StreamableHttpServerConfig::default()
@@ -54,6 +55,7 @@ pub fn mcp_routes(state: &AppState) -> Router {
     let token_check = TokenCheck {
         api_tokens: ApiTokenService::from_ref(state),
         needed_scope: ApiTokenScope::Read,
+        can_allow_anonymous: true,
         request_limit: RequestLimitService::from_ref(state),
     };
     let instance_settings = InstanceSettingsService::from_ref(state);

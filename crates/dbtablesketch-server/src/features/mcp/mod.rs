@@ -5,6 +5,7 @@ pub mod arguments;
 pub mod marked_text;
 pub mod revisions;
 pub mod routes;
+pub mod schema_link;
 pub mod server_handler;
 pub mod tool_answer;
 pub mod tool_list;

@@ -5,6 +5,8 @@ pub mod diagram_list;
 pub mod dialect_rules;
 pub mod named_diagram;
 pub mod schema;
+pub mod schema_input;
+pub mod visualize_schema;
 
 use std::sync::Arc;
 
@@ -14,10 +16,12 @@ use diagram_link::DiagramLinkTool;
 use diagram_list::DiagramListTool;
 use dialect_rules::DialectRulesTool;
 use schema::SchemaTool;
+use visualize_schema::VisualizeSchemaTool;
 
 /// Every tool there is, with what it needs of the server. A new one is one more line here.
 pub fn registered_tools(state: &AppState) -> Vec<Arc<dyn McpTool>> {
     vec![
+        Arc::new(VisualizeSchemaTool::new(state)),
         Arc::new(DiagramListTool::new(state)),
         Arc::new(SchemaTool::new(state)),
         Arc::new(DiagramLinkTool::new(state)),

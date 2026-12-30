@@ -5,7 +5,7 @@
 mod common;
 
 use axum::body::Body;
-use axum::http::{HeaderName, HeaderValue, Request, StatusCode};
+use axum::http::{HeaderName, HeaderValue, Method, Request, StatusCode};
 use dbtablesketch_server::config::{LogFormat, LogLevel};
 use dbtablesketch_server::logging::{REQUEST_LOG_TARGET, log_subscriber};
 use serde_json::{Value, json};
@@ -32,6 +32,7 @@ fn marked_messages(revision: &str) -> Vec<(&'static str, Value)> {
         let call = json!({ "name": tool_name, "arguments": arguments });
         mcp_message(revision, "tools/call", call)
     };
+    let schema_call = |arguments: Value| call_of("visualize_schema", arguments);
     let running_call = |arguments: Value| call_of("get_dialect_rules", arguments);
     let changed = |change: &dyn Fn(&mut Value)| {
         let mut message = mcp_message(revision, "tools/call", call.clone());
@@ -70,6 +71,35 @@ fn marked_messages(revision: &str) -> Vec<(&'static str, Value)> {
         (
             "a link with the name",
             call_of("get_diagram_link", json!({ "diagram_id": LIBRARY_ID })),
+        ),
+        (
+            "SQL",
+            schema_call(json!({ "ddl": format!("CREATE TABLE {MARKER} (id int); {MARKER}") })),
+        ),
+        (
+            "SQL that cannot be read",
+            schema_call(json!({ "ddl": format!("CREATE TABLE \"{MARKER} (") })),
+        ),
+        (
+            "DBML",
+            schema_call(json!({ "dbml": format!("Table \"{MARKER}\" {{\n  id int\n}}") })),
+        ),
+        (
+            "DBML that cannot be read",
+            schema_call(json!({ "dbml": format!("Table \"{MARKER}\" {{") })),
+        ),
+        (
+            "a patch",
+            schema_call(json!({ "dialect": "mysql", "patch": { "ops": [
+                { "op": "table.add", "table": { "id": MARKER, "name": MARKER } },
+            ] } })),
+        ),
+        (
+            "a patch that cannot be made",
+            schema_call(json!({ "dialect": "mysql", "patch": { "ops": [
+                { "op": "table.delete", "id": MARKER },
+                { "op": MARKER },
+            ] } })),
         ),
         (
             "a cursor",
@@ -141,14 +171,27 @@ async fn mc_02_4_no_log_line_holds_anything_of_a_call() {
             &[MARKER, LIBRARY_ID],
         )
         .await;
+    let allow_anonymous = json!({ "mcp_anonymous": true }).to_string();
+    let saved = server
+        .send(
+            Method::PUT,
+            "/api/instance/settings",
+            Some(&allow_anonymous),
+            Some(&server.owner_token),
+        )
+        .await;
+    assert_eq!(saved.status, StatusCode::OK);
     let mut request_count = 0;
     for revision in SPOKEN_REVISIONS {
         for (case, message) in marked_messages(revision) {
-            let request = mcp_request(Some(revision), &message, token);
-            let answer = server.send_request(request).await;
-            request_count += 1;
-            assert_ne!(answer.status, StatusCode::UNAUTHORIZED, "{case}");
-            assert_ne!(answer.status, StatusCode::INTERNAL_SERVER_ERROR, "{case}");
+            // Without a token too, where one tool runs (MC-02.5).
+            for token in [token, None] {
+                let request = mcp_request(Some(revision), &message, token);
+                let answer = server.send_request(request).await;
+                request_count += 1;
+                assert_ne!(answer.status, StatusCode::UNAUTHORIZED, "{case}");
+                assert_ne!(answer.status, StatusCode::INTERNAL_SERVER_ERROR, "{case}");
+            }
         }
         let right = || {
             let message = mcp_message(revision, "tools/list", json!({}));
