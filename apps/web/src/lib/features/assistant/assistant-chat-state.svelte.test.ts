@@ -29,6 +29,7 @@ const openSuggestion = {
   undoProblem: null,
 };
 const rename = (id: string): Operation => ({ op: "table.update", id, set: { name: `new ${id}` } });
+const reviewMessage = { text: "Review this schema.", aboutTableIds: [], isReview: true };
 const ended: AnswerEvent = { type: "ended", messagesLeft: null };
 const text = (words: string): AnswerEvent => ({ type: "text", text: words });
 const part = (id: string, addedTableCount = 1): AnswerEvent => ({
@@ -189,6 +190,7 @@ test("AI-06.1 a question waits for the editor's changes and has the revision wit
     revision: 12,
     messages: [{ author: "person", text: "Explain it." }],
     selectedTableIds: ["posts"],
+    isReview: false,
     suggestedOperations: [],
   });
   chat.close();
@@ -198,7 +200,11 @@ test("AI-02.3 a message about certain tables names them whatever is selected lat
   let selectedTableIds = ["users", "orders"];
   const { answers, chat, send } = openChat({ selectedTableIds: () => selectedTableIds });
   chat.draft = "Half a sentence";
-  chat.sendText("Explain the 2 selected tables.", ["users", "orders"]);
+  chat.sendQuickMessage({
+    text: "Explain the 2 selected tables.",
+    aboutTableIds: ["users", "orders"],
+    isReview: false,
+  });
   selectedTableIds = ["posts"];
   await settle();
   expect(chat.draft).toBe("Half a sentence");
@@ -218,7 +224,7 @@ test("AI-02.3 a message about certain tables names them whatever is selected lat
 
 test("AI-02.3 a message that came back into the field is still about its tables", async () => {
   const { answers, chat } = openChat();
-  chat.sendText("Explain this schema.", []);
+  chat.sendQuickMessage({ text: "Explain this schema.", aboutTableIds: [], isReview: false });
   await settle();
   await answers[0]!.give(new Error("away"));
   expect(chat.draft).toBe("Explain this schema.");
@@ -228,9 +234,46 @@ test("AI-02.3 a message that came back into the field is still about its tables"
   chat.close();
 });
 
+test("AI-04.1 a review says that it is one, also when asked again or sent from the field", async () => {
+  const { answers, chat, send } = openChat();
+  chat.sendQuickMessage(reviewMessage);
+  await settle();
+  expect(answers[0]?.question.isReview).toBe(true);
+  // During an answer it waits in the field.
+  chat.prepareQuickMessage({ ...reviewMessage, aboutTableIds: ["users"] });
+  expect(chat.draft).toBe(reviewMessage.text);
+  await answers[0]!.give(text("It is fine."), ended, "end");
+
+  chat.askAgain();
+  await settle();
+  expect(answers[1]?.question.isReview).toBe(true);
+  await answers[1]!.give(text("It is fine."), ended, "end");
+
+  chat.send();
+  await settle();
+  expect(answers[2]?.question).toMatchObject({ isReview: true, selectedTableIds: ["users"] });
+  await answers[2]!.give(new Error("away"));
+  expect(chat.draft).toBe(reviewMessage.text);
+  chat.send();
+  await settle();
+  expect(answers[3]?.question).toMatchObject({ isReview: true, selectedTableIds: ["users"] });
+  await answers[3]!.give(text("It is fine."), ended, "end");
+
+  expect((await send("And why?")).question.isReview).toBe(false);
+  chat.close();
+});
+
+test("AI-02.1 a message that has to wait leaves what is typed in the field", () => {
+  const { chat } = openChat();
+  chat.draft = "Half a sentence";
+  chat.prepareQuickMessage(reviewMessage);
+  expect(chat.draft).toBe("Half a sentence");
+  chat.close();
+});
+
 test("AI-02.2 without the consent a message of a quick action is not sent", async () => {
   const { answers, chat } = openChat({ hasConsent: () => false });
-  chat.sendText("Review this schema.", []);
+  chat.sendQuickMessage(reviewMessage);
   await settle();
   expect(answers).toHaveLength(0);
   expect(chat.messages).toEqual([]);

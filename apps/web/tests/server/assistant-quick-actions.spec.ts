@@ -114,6 +114,10 @@ for (const side of ["preview", "editor"] as const) {
     await quickAction(page, "Review schema").click();
     await expect(chatMessages(page).first()).toContainText("Review this schema.");
     await expect(lastAnswer(page)).toBeVisible();
+    if (side === "editor") {
+      // AI-04.1: only a review has the counts and the issues.
+      await expect.poll(lastRequest).toContain("The person asks for a review.");
+    }
     await expect(assistantField(page)).toBeFocused();
     await expect(quickAction(page, "Review schema")).toHaveCount(0);
 
@@ -124,6 +128,7 @@ for (const side of ["preview", "editor"] as const) {
       await expect(lastAnswer(page)).toContainText("It sells.");
       expect(lastRequest()).toContain("Explain this schema.");
       expect(lastRequest()).not.toContain("The person has selected these tables");
+      expect(lastRequest()).not.toContain("The person asks for a review.");
     }
   });
 }
@@ -145,6 +150,14 @@ test("AI-02.1 on a diagram without tables only Generate schema can be chosen, in
     await expect(items.filter({ hasText: label })).toBeDisabled();
     await expect(items.filter({ hasText: label })).toContainText(noTables);
   }
+  // The arrow keys stop at those too, so the reason is read without a mouse, and Enter does nothing.
+  for (const label of ["Ask the assistant", ...actionLabels]) {
+    await page.keyboard.press("ArrowDown");
+    await expect(page.locator(":focus")).toContainText(label);
+  }
+  await expect(page.locator(":focus")).toContainText(noTables);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
 

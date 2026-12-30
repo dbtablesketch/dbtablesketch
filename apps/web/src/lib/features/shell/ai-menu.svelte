@@ -55,19 +55,26 @@
   </DropdownMenu.Trigger>
   <DropdownMenu.Content class="w-80" align="end" onCloseAutoFocus={openChosenAssistant}>
     {#each assistantCommands as command (command.id)}
-      {@const isAvailable = command.isAvailable?.() ?? true}
-      <DropdownMenu.Item
-        class="items-start"
-        disabled={!isAvailable}
-        onSelect={() => (chosenCommand = command)}
-      >
-        <span class="grid gap-0.5">
-          <span class="font-medium">{command.label}</span>
-          <span class="text-xs text-muted-foreground">
-            {isAvailable ? command.description : command.unavailableReason?.()}
+      {#if command.isAvailable?.() ?? true}
+        <DropdownMenu.Item class="items-start" onSelect={() => (chosenCommand = command)}>
+          <span class="grid gap-0.5">
+            <span class="font-medium">{command.label}</span>
+            <span class="text-xs text-muted-foreground">{command.description}</span>
           </span>
-        </span>
-      </DropdownMenu.Item>
+        </DropdownMenu.Item>
+      {:else}
+        <!-- Not `disabled`, which the arrow keys pass over: the reason is for everybody. -->
+        <DropdownMenu.Item class="items-start" onSelect={(event) => event.preventDefault()}>
+          {#snippet child({ props })}
+            <div {...props} aria-disabled="true">
+              <span class="grid gap-0.5">
+                <span class="font-medium opacity-60">{command.label}</span>
+                <span class="text-xs text-muted-foreground">{command.unavailableReason?.()}</span>
+              </span>
+            </div>
+          {/snippet}
+        </DropdownMenu.Item>
+      {/if}
     {/each}
     {#if takeToAi}
       <DropdownMenu.Item

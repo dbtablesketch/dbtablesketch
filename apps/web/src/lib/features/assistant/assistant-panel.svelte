@@ -166,7 +166,7 @@
 
   /** Kept until the person agreed to where messages go (AI-02.2). */
   const waitingMessage = $derived(
-    opening.waitingAction === null ? null : wholeMessageOf(opening.waitingAction),
+    opening.waitingAction === null ? null : (wholeMessageOf(opening.waitingAction)?.text ?? null),
   );
   $effect(() => {
     const action = opening.waitingAction;
@@ -183,10 +183,12 @@
     const message = wholeMessageOf(action);
     if (message !== null && canAsk) {
       followEnd();
-      chat.sendText(message, action.tableIds);
-    } else {
+      chat.sendQuickMessage(message);
+    } else if (message !== null) {
       // Where it cannot be sent now, as during an answer, it is there to send later.
-      chat.draft = draftWithQuickAction(chat.draft, action);
+      chat.prepareQuickMessage(message);
+    } else if (action.id === "generate" || action.id === "add") {
+      chat.draft = draftWithQuickAction(chat.draft, action.id);
     }
     await tick();
     field?.focusEnd();

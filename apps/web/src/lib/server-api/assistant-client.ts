@@ -21,6 +21,8 @@ export type AssistantQuestion = {
   /** The chat, oldest first. The last message is the question. */
   messages: readonly { author: "person" | "assistant"; text: string }[];
   selectedTableIds: readonly string[];
+  /** Whether it asks for a review, which the server adds its counts and the issues to (AI-04.1). */
+  isReview: boolean;
   /** The changes of an answer that was cut off, to go on with it (AI-03.5); empty otherwise. */
   suggestedOperations: readonly Operation[];
 };
@@ -74,6 +76,7 @@ export class AssistantClient {
         revision: question.revision,
         messages: question.messages,
         selected_table_ids: question.selectedTableIds,
+        ...(question.isReview ? { is_review: true } : {}),
         ...(question.suggestedOperations.length > 0
           ? { suggested_ops: question.suggestedOperations }
           : {}),

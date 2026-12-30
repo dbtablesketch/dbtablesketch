@@ -51,13 +51,19 @@ test("AI-02.3 Review and Explain say how many tables they are about", () => {
 });
 
 test("AI-02.1 AI-02.3 Review and Explain are whole messages, which say what they are about", () => {
-  expect(wholeMessageOf({ id: "review", tableIds: [] })).toMatch(/^Review this schema\./);
-  expect(wholeMessageOf({ id: "explain", tableIds: ["users"] })).toMatch(
+  expect(wholeMessageOf({ id: "review", tableIds: [] })).toEqual({
+    text: expect.stringMatching(/^Review this schema\./),
+    aboutTableIds: [],
+    isReview: true,
+  });
+  expect(wholeMessageOf({ id: "explain", tableIds: ["users"] })?.text).toMatch(
     /^Explain the selected table\./,
   );
-  expect(wholeMessageOf({ id: "explain", tableIds: ["users", "orders"] })).toMatch(
-    /^Explain the 2 selected tables\./,
-  );
+  expect(wholeMessageOf({ id: "explain", tableIds: ["users", "orders"] })).toEqual({
+    text: expect.stringMatching(/^Explain the 2 selected tables\./),
+    aboutTableIds: ["users", "orders"],
+    isReview: false,
+  });
   expect(wholeMessageOf({ id: "generate", tableIds: [] })).toBeNull();
   expect(wholeMessageOf({ id: "add", tableIds: ["users"] })).toBeNull();
 });
@@ -66,18 +72,15 @@ describe("AI-02.1 the text in the field", () => {
   const { generate, add } = assistantMessages.quickActions.beginnings;
 
   test("is the beginning of a sentence, once", () => {
-    const draft = draftWithQuickAction("", { id: "generate", tableIds: [] });
+    const draft = draftWithQuickAction("", "generate");
     expect(draft).toBe(generate);
-    expect(draftWithQuickAction(draft, { id: "generate", tableIds: [] })).toBe(generate);
-    expect(draftWithQuickAction(draft, { id: "add", tableIds: [] })).toBe(add);
+    expect(draftWithQuickAction(draft, "generate")).toBe(generate);
+    expect(draftWithQuickAction(draft, "add")).toBe(add);
   });
 
   test("keeps what the person typed", () => {
-    expect(draftWithQuickAction("wishlists", { id: "add", tableIds: [] })).toBe(`${add}wishlists`);
-    expect(draftWithQuickAction(`${generate}a clinic`, { id: "add", tableIds: [] })).toBe(
-      `${add}a clinic`,
-    );
-    expect(draftWithQuickAction("wishlists", { id: "review", tableIds: [] })).toBe("wishlists");
+    expect(draftWithQuickAction("wishlists", "add")).toBe(`${add}wishlists`);
+    expect(draftWithQuickAction(`${generate}a clinic`, "add")).toBe(`${add}a clinic`);
   });
 });
 

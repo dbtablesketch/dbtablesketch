@@ -28,6 +28,8 @@ import {
   type AssistantProvider,
   type AssistantSuggestion,
   type ChatMessage,
+  type PersonMessage,
+  type QuickMessage,
   type SuggestionCounts,
 } from "./assistant-chat.ts";
 import { ChatKeeper, type ChatPlace } from "./chat-keeper.svelte.ts";
@@ -103,6 +105,9 @@ export type AssistantChatPorts = {
 
 const noContents: AnswerContents = { changes: null, findings: [], layout: null };
 
+/** What a person sends, before it is a message of the chat. */
+type WrittenMessage = Omit<PersonMessage, "id" | "author">;
+
 /** The answer that another one goes on from, and its changes that the other one has too. */
 export type ContinuedAnswer = { answerId: string; changes: AnswerChanges | null };
 
@@ -154,8 +159,8 @@ export class AssistantChatState implements AssistantChat {
   #viewing: { answerId: string; controller: AbortController } | null = null;
   #isCountingAgain = false;
   #stopNoticedAt = 0;
-  /** The message that is back in the field, if it was about certain tables. */
-  #returnedMessage: { text: string; aboutTableIds: readonly string[] } | null = null;
+  /** The message of a quick action that is in the field. */
+  #messageInField: WrittenMessage | null = null;
   #limitTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(ports: AssistantChatPorts) {
@@ -228,26 +233,28 @@ export class AssistantChatState implements AssistantChat {
       this.startNewChat();
     } else if (this.#canAsk() && text.trim() !== "") {
       this.draft = "";
-      const returned = this.#returnedMessage;
-      this.#sendMessage(text, returned?.text === text ? returned.aboutTableIds : undefined);
+      const inField = this.#messageInField;
+      this.#messageInField = null;
+      this.#sendMessage(inField?.text === text ? inField : { text });
     }
   }
 
-  sendText(text: string, aboutTableIds: readonly string[]): void {
+  sendQuickMessage(message: QuickMessage): void {
     if (this.#canAsk()) {
-      this.#sendMessage(text, aboutTableIds);
+      this.#sendMessage(message);
     }
   }
 
-  #sendMessage(text: string, aboutTableIds: readonly string[] | undefined): void {
-    this.#returnedMessage = null;
-    this.#messages.push({
-      id: newObjectId(),
-      author: "person",
-      text,
-      ...(aboutTableIds === undefined ? {} : { aboutTableIds }),
-    });
-    void this.#ask({ sentDraft: text, continued: null, replaced: null });
+  prepareQuickMessage(message: QuickMessage): void {
+    if (this.draft.trim() === "") {
+      this.draft = message.text;
+      this.#messageInField = message;
+    }
+  }
+
+  #sendMessage(message: WrittenMessage): void {
+    this.#messages.push({ ...message, id: newObjectId(), author: "person" });
+    void this.#ask({ sentDraft: message.text, continued: null, replaced: null });
   }
 
   startNewChat(): void {
@@ -426,8 +433,8 @@ export class AssistantChatState implements AssistantChat {
     this.#asking = asking;
     this.#problem = null;
     const lastMessage = this.#messages.at(-1);
-    const aboutTableIds =
-      lastMessage?.author === "person" ? $state.snapshot(lastMessage.aboutTableIds) : undefined;
+    const { aboutTableIds, isReview = false } =
+      lastMessage?.author === "person" ? $state.snapshot(lastMessage) : {};
     const messages = this.#messages.slice(firstSentIndex(this.#messages)).map((message) => ({
       author: message.author,
       text: message.text,
@@ -467,6 +474,7 @@ export class AssistantChatState implements AssistantChat {
         revision,
         messages,
         selectedTableIds: aboutTableIds ?? this.#ports.selectedTableIds(),
+        isReview,
         suggestedOperations: asking.continued?.changes?.operations ?? [],
       };
       let readingSince = performance.now();
@@ -899,8 +907,8 @@ export class AssistantChatState implements AssistantChat {
     } else if (!this.#putReplacedBack(asking)) {
       const [question] = this.#messages.splice(-2);
       if (question?.author === "person" && question.aboutTableIds !== undefined) {
-        const { text, aboutTableIds } = $state.snapshot(question);
-        this.#returnedMessage = { text, aboutTableIds: aboutTableIds ?? [] };
+        const { text, aboutTableIds, isReview = false } = $state.snapshot(question);
+        this.#messageInField = { text, aboutTableIds: aboutTableIds ?? [], isReview };
       }
       this.#keeper.noteChange();
       this.#forgetAnswer(asking.answerId);

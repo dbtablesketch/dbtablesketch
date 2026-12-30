@@ -17,6 +17,7 @@ const question: AssistantQuestion = {
   revision: 7,
   messages: [{ author: "person", text: "Rename posts." }],
   selectedTableIds: ["posts-id"],
+  isReview: false,
   suggestedOperations: [],
 };
 
@@ -68,6 +69,14 @@ test("AI-06.1 a question goes out once, with the revision, the selected tables a
   };
   expect(firstBody).toEqual(sent);
   expect(secondBody).toEqual({ ...sent, suggested_ops: [renamePosts] });
+});
+
+test("AI-04.1 a question for a review says so", async () => {
+  const { client, requests } = clientAnswering(() =>
+    eventStream(streamOf({ type: "ended", messages_left: null })),
+  );
+  await readAnswer(client, { ...question, isReview: true });
+  expect(JSON.parse(String(requests[0]?.init?.body))).toMatchObject({ is_review: true });
 });
 
 test("every event comes in its order, and one that is not known is passed over", async () => {

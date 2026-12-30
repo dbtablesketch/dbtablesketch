@@ -32,7 +32,12 @@ export type PersonMessage = {
   text: string;
   /** The tables it was about when it was written, for one that says so (AI-02.3); else what is selected. */
   aboutTableIds?: readonly string[];
+  /** Whether it asks for a review (AI-04.1). */
+  isReview?: boolean;
 };
+
+/** A whole message of a quick action. */
+export type QuickMessage = Required<Omit<PersonMessage, "id" | "author">>;
 
 export type AssistantAnswer = {
   id: string;
@@ -71,8 +76,10 @@ export interface AssistantChat {
   giveConsent(): void;
   /** Sends the draft, or starts a new chat when it is `/new`. */
   send(): void;
-  /** Sends a message that is about these tables, and leaves the draft as it is (AI-02.3). */
-  sendText(text: string, aboutTableIds: readonly string[]): void;
+  /** Sends the message of a quick action, and leaves the draft as it is (AI-02.3). */
+  sendQuickMessage(message: QuickMessage): void;
+  /** Puts it into the field to send later, unless something is typed there. */
+  prepareQuickMessage(message: QuickMessage): void;
   /** Empties the chat and deletes what is stored of it (AI-09.3). An answer that runs ends. */
   startNewChat(): void;
   stop(): void;

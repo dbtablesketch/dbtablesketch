@@ -6,6 +6,7 @@ import {
   type AssistantAnswer,
   type AssistantChat,
   type ChatMessage,
+  type QuickMessage,
 } from "#lib/features/assistant/assistant-chat.ts";
 import { fakeAnswerPieces, fakeChat, fakeProvider } from "#lib/features/assistant/fake-chats.ts";
 import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
@@ -86,9 +87,15 @@ export class PreviewAssistantChat implements AssistantChat {
     }
   }
 
-  sendText(text: string): void {
+  sendQuickMessage({ text }: QuickMessage): void {
     this.problem = null;
     this.#ask(text);
+  }
+
+  prepareQuickMessage({ text }: QuickMessage): void {
+    if (this.draft.trim() === "") {
+      this.draft = text;
+    }
   }
 
   startNewChat(): void {

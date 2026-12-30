@@ -27,6 +27,7 @@ nothing for who is signed out.
 | `revision` | The last revision the editor has confirmed, after its own waiting changes are stored |
 | `messages` | The chat, oldest first, each with `author` (`person` or `assistant`) and `text`; the last one is the question |
 | `selected_table_ids` | The ids of the selected tables; may be left out |
+| `is_review` | `true` for Review schema: the request then has the counted naming styles and the current issues too (AI-04.1); may be left out |
 | `suggested_ops` | Only after `cut_off`, for Continue: the `ops` of the `suggestion` that came before it |
 
 Any other field is refused, so nobody who asks can name a model, an address
