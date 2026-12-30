@@ -16,6 +16,10 @@ Apply works where sockets are blocked, and the way back is always one click away
 - With autosave off there can be changes a person did not want saved: the confirmation says that they are saved first.
 - A server test through a proxy that refuses `Upgrade` exists for RT-07.7: use its helper.
 - `applied_version_id` is null once the version was deleted.
+- **Hold your first push until `js`, `performance` and every browser job of CI run 52804158719 have ended**, whatever else is ready: the tests of parts 4 and 5 have not run to their end once, since each push cancelled them. Build this part meanwhile, commit locally, then mend what failed there in commits of its own and push all of it together.
+- Look at the new pictures `proposal-review-*` of that run (artifacts `pictures-server-e2e-*`), in both themes, and say in Handoff what you saw.
+- `performance` can fail on AI-03.4 "a text of 128,000 tokens": #1438 mends it. Merge `origin/develop` before your push when it is in.
+- Begin with the check runs of `ab22db5b`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
