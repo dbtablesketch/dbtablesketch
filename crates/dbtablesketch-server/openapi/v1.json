@@ -1121,7 +1121,7 @@
                     "decline_reason": null,
                     "applied_revision": null,
                     "applied_version_id": null,
-                    "counts": { "added": 3, "changed": 2, "removed": 0, "layout": 0 },
+                    "counts": { "added": 6, "changed": 3, "removed": 0, "layout": 0 },
                     "url": "/d/0193c5d2-7a40-7000-8000-00000000a002?proposal=0193c5d2-7a40-7000-8000-00000000c001"
                   }
                 }
@@ -1339,7 +1339,7 @@
                     "decline_reason": "Another database has them already.",
                     "applied_revision": null,
                     "applied_version_id": null,
-                    "counts": { "added": 3, "changed": 2, "removed": 0, "layout": 0 },
+                    "counts": { "added": 6, "changed": 3, "removed": 0, "layout": 0 },
                     "url": "/d/0193c5d2-7a40-7000-8000-00000000a002?proposal=0193c5d2-7a40-7000-8000-00000000c001"
                   }
                 }
