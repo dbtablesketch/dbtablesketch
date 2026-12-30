@@ -90,6 +90,26 @@ test("PR-04.4 after a lost answer the same change is sent again, which the serve
   expect(server.find(proposal.id).state).toBe("applied");
 });
 
+test("PR-04.4 one that was opened again after a lost answer is applied as a new change", async () => {
+  const { server, proposal, requests, applyProposal, editor, applier, sentBatchIds } =
+    startApplier();
+  applyProposal.mockImplementationOnce(async (proposalId, application) => {
+    await requests.applyProposal(proposalId, application);
+    throw noConnection();
+  });
+  await expect(applier.apply(proposal, "seen")).rejects.toThrow("No connection.");
+  editor.bring(sentBatchIds()[0]!, 5);
+  // Undone and opened again, by whomever: nobody told this tab that it had been applied.
+  vi.setSystemTime(startTime.getTime() + 60_000);
+  await server.requestsOf(raihan).reopenProposal(proposal.id);
+  const applied = await applier.apply(server.find(proposal.id), "seen");
+  const [first, second] = sentBatchIds();
+  expect(second).not.toBe(first);
+  editor.bring(second!, 7);
+  await applied.hasCome;
+  expect(editor.steps.map(({ undoStep }) => undoStep)).toEqual([5, 7]);
+});
+
 test("PR-04.4 when somebody else was faster after a lost request, nothing is expected", async () => {
   const { server, proposal, applyProposal, editor, applier } = startApplier();
   applyProposal.mockRejectedValueOnce(noConnection());

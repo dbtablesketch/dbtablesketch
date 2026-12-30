@@ -45,11 +45,20 @@ export type ProposalApplierPorts = {
 export const longestWaitForChange = 5_000;
 
 /** One change that the server was asked for, until it is known that it made none. */
-type Attempt = { proposalId: string; batchId: string; hasCome: Promise<void> };
+type Attempt = {
+  proposalId: string;
+  /** Only opening it again changes when a proposal expires, so this tells whether that happened since. */
+  expiresAt: string;
+  batchId: string;
+  hasCome: Promise<void>;
+};
 
 export class ProposalApplier {
   readonly #ports: ProposalApplierPorts;
-  /** The last one whose answer was lost. Sent again with the same id, the change is made once. */
+  /**
+   * The last one whose answer was lost. Sent again with the same id, the change is made once. After the
+   * proposal was opened again it does not count: that one may be stored, and its id is taken then.
+   */
   #unanswered: Attempt | null = null;
 
   constructor(ports: ProposalApplierPorts) {
@@ -62,7 +71,10 @@ export class ProposalApplier {
    */
   async apply(proposal: Proposal, digest: string): Promise<{ hasCome: Promise<void> }> {
     const { applyProposal, editor } = this.#ports;
-    const earlier = this.#unanswered?.proposalId === proposal.id ? this.#unanswered : null;
+    const unanswered = this.#unanswered;
+    const isSameProposal =
+      unanswered?.proposalId === proposal.id && unanswered.expiresAt === proposal.expiresAt;
+    const earlier = isSameProposal ? unanswered : null;
     const attempt = earlier ?? (await this.#expect(proposal));
     this.#unanswered = attempt;
     try {
@@ -106,6 +118,7 @@ export class ProposalApplier {
     });
     return {
       proposalId: proposal.id,
+      expiresAt: proposal.expiresAt,
       batchId,
       hasCome: isExpected ? coming : Promise.resolve(),
     };

@@ -108,6 +108,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D21 (2026-12-30, part 5): what a step's undo says is kept by the number of the step (`StepNotes`), so `followStep` stays in the assistant's folder. Reason: whoever undoes knows the number just before, so nothing has to be followed.
 - D22 (2026-12-30, part 5): after a failed Apply at the server the reason stands where the notice is, and Apply stays on. Reason: a lost connection has to let the person try again, and what cannot be applied any more takes Apply away by itself.
 - D23 (2026-12-30, part 5): the review closes once the change is in the diagram here, or 5 seconds after the answer. Reason: the view goes to what is new, which has to be there.
+- D24 (2026-12-30, part 6, found by the adviser): an Apply whose answer was lost is sent again with its id only while the proposal still expires when it did then. Reason: opening it again, by anybody, is all that changes that time, and the id may be taken by then (`batch_id_taken`, which `pr_04_1_the_id_of_a_batch_applies_once` tests).
 
 ## Handoff
 
