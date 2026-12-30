@@ -26,6 +26,7 @@ pub mod keeping_sender;
 pub mod limit_steps;
 pub mod live_client;
 pub mod mailing_server;
+pub mod mcp_answers;
 pub mod mcp_requests;
 pub mod notification_steps;
 pub mod openapi_answers;

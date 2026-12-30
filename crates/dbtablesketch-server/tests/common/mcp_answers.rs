@@ -1,0 +1,119 @@
+//! What every answer of a tool at `/mcp` has (MC-07.4, MC-07.6), checked for each one that
+//! `mcp_requests::send_mcp` gets, so that no test has to ask for it.
+
+use axum::http::StatusCode;
+use dbtablesketch_core::export::LONGEST_AGENT_TEXT;
+use dbtablesketch_server::features::mcp::tool_list::{ToolDefinition, tool_definitions};
+use jsonschema::Validator;
+use serde_json::{Value, json};
+
+use super::mcp_requests::{NEWEST_REVISION, send_mcp};
+use super::openapi_answers::append_new_lines;
+use super::sharing_server::{Answer, SharingServer};
+
+/// The variable that names a file to which each tool a list has, and each error code a tool answers, is
+/// appended, so that CI can see that no listed code is never met (`scripts/ci/mcp-codes-met.ts`).
+const CODE_RECORD_VARIABLE: &str = "DBTABLESKETCH_MCP_CODE_RECORD";
+
+/// What a tool answered.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ToolAnswer {
+    pub is_error: bool,
+    pub text: String,
+}
+
+impl ToolAnswer {
+    /// Checks that the tool refused with this code, and gives what it says.
+    pub fn refusal(self, code: &str, case: &str) -> String {
+        assert!(self.is_error, "{case}: {}", self.text);
+        assert_eq!(code_of(&self.text), code, "{case}");
+        self.text
+    }
+
+    /// Checks that the tool did what it was asked, and gives its answer.
+    pub fn success(self, case: &str) -> String {
+        assert!(!self.is_error, "{case}: {}", self.text);
+        self.text
+    }
+}
+
+/// The code a refusal begins with.
+fn code_of(text: &str) -> &str {
+    text.split_once(": ").map_or(text, |(code, _)| code)
+}
+
+/// The tool as `mcp/tools.json` describes it.
+pub fn definition_of(tool_name: &str) -> &'static ToolDefinition {
+    tool_definitions()
+        .iter()
+        .find(|definition| definition.name == tool_name)
+        .unwrap_or_else(|| panic!("the file has no tool {tool_name}"))
+}
+
+/// What checks arguments against the input's schema of the tool.
+pub fn argument_validator(tool_name: &str) -> Validator {
+    jsonschema::draft202012::options()
+        .offline()
+        .build(&json!(definition_of(tool_name).input_schema))
+        .expect("the schema is valid")
+}
+
+/// Calls a tool in the newest revision.
+pub async fn call_tool(
+    server: &SharingServer,
+    tool_name: &str,
+    arguments: Value,
+    token: &str,
+) -> ToolAnswer {
+    let call = json!({ "name": tool_name, "arguments": arguments });
+    let answer = send_mcp(server, NEWEST_REVISION, "tools/call", call, Some(token)).await;
+    tool_answer_of(&answer)
+}
+
+/// The one text of a tool's answer. Panics when the answer has another form.
+pub fn tool_answer_of(answer: &Answer) -> ToolAnswer {
+    assert_eq!(answer.status, StatusCode::OK);
+    let result = answer.json()["result"].clone();
+    let content = result["content"].as_array().expect("a tool has content");
+    assert_eq!(content.len(), 1, "one text and nothing else");
+    assert_eq!(content[0]["type"], "text");
+    assert!(result.get("structuredContent").is_none());
+    ToolAnswer {
+        is_error: result["isError"].as_bool().expect("isError is there"),
+        text: content[0]["text"].as_str().expect("a text").to_owned(),
+    }
+}
+
+/// Checks the answer when the message lists or calls the tools, and writes down what it met. An error of
+/// the protocol is not looked at.
+pub fn assert_tool_answer(message: &Value, answer: &Answer) {
+    let result = &answer.json()["result"];
+    if !result.is_object() {
+        return;
+    }
+    match message["method"].as_str() {
+        Some("tools/list") => {
+            let tools = result["tools"].as_array().expect("a list of tools");
+            let names = tools.iter().filter_map(|tool| tool["name"].as_str());
+            let lines = names.map(|name| format!("tools/list {name}\n")).collect();
+            append_new_lines(CODE_RECORD_VARIABLE, lines);
+        }
+        Some("tools/call") => {
+            let tool_name = message["params"]["name"].as_str().expect("a name");
+            let ToolAnswer { is_error, text } = tool_answer_of(answer);
+            let length = text.chars().count();
+            assert!(length > 0, "{tool_name} says nothing");
+            assert!(length <= LONGEST_AGENT_TEXT, "{tool_name}: {length}");
+            if is_error {
+                let code = code_of(&text);
+                let listed_codes = &definition_of(tool_name).error_codes;
+                assert!(
+                    listed_codes.iter().any(|listed| listed == code),
+                    "{tool_name} does not list what it answered: {text}"
+                );
+                append_new_lines(CODE_RECORD_VARIABLE, vec![format!("{tool_name} {code}\n")]);
+            }
+        }
+        _ => {}
+    }
+}

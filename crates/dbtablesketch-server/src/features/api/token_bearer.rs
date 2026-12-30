@@ -22,6 +22,8 @@ use crate::features::bearer::bearer_text;
 pub struct TokenBearer {
     /// The token's id, which is no secret.
     pub token_id: String,
+    /// What the token may do. A route of `/v1` has checked it already, a tool of `/mcp` has not.
+    pub scope: ApiTokenScope,
     /// The person, whose rights each request reads anew.
     pub person: User,
     /// The team the token opens, `None` for the person's own diagrams.
@@ -69,6 +71,7 @@ pub async fn require_token(
     }
     request.extensions_mut().insert(TokenBearer {
         token_id: found.token.id,
+        scope: found.token.scope,
         person: found.person,
         team_id: found.token.team_id,
     });

@@ -10,6 +10,8 @@ use rmcp::transport::{StreamableHttpServerConfig, StreamableHttpService};
 
 use super::revisions::refuse_other_revisions;
 use super::server_handler::McpServerHandler;
+use super::tool_list::{ToolList, tool_definitions};
+use super::tools::registered_tools;
 use crate::error::AppError;
 use crate::features::api::closed_api::refuse_while_closed;
 use crate::features::api::request_limit::RequestLimitService;
@@ -31,7 +33,7 @@ pub const MCP_PATH: &str = "/mcp";
 /// In front of it stand the checks of `/v1`, for every method of HTTP and before anything of the body is
 /// read: the origin (MC-01.5), setup, the admin's switch (MC-01.6), the token (MC-05.1) and the limit,
 /// whose count is the one of `/v1` (MC-06.1). A token of any scope comes in, and each tool looks at the
-/// scope it needs. The person is in the request's extensions, as a
+/// scope it needs, see [`ToolList`]. The person is in the request's extensions, as a
 /// [`TokenBearer`](crate::features::api::token_bearer::TokenBearer).
 pub fn mcp_routes(state: &AppState) -> Router {
     // `rmcp` would answer only `localhost` otherwise, and this server is reached under any name.
@@ -40,7 +42,10 @@ pub fn mcp_routes(state: &AppState) -> Router {
         .with_json_response(true)
         .disable_allowed_hosts()
         .with_max_request_body_bytes(state.max_diagram_bytes);
-    let handler = McpServerHandler::new(state.running_build.version_text());
+    let handler = McpServerHandler::new(
+        state.running_build.version_text(),
+        ToolList::new(tool_definitions(), &registered_tools()),
+    );
     let protocol = StreamableHttpService::new(
         move || Ok(handler.clone()),
         Arc::new(NeverSessionManager::default()),

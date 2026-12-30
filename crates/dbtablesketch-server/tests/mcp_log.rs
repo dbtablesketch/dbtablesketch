@@ -28,6 +28,10 @@ fn with_header(mut request: Request<Body>, name: &'static str, value: &str) -> R
 /// Messages with the marker in one place each, with what they are.
 fn marked_messages(revision: &str) -> Vec<(&'static str, Value)> {
     let call = json!({ "name": "get_schema", "arguments": {} });
+    let running_call = |arguments: Value| {
+        let call = json!({ "name": "get_dialect_rules", "arguments": arguments });
+        mcp_message(revision, "tools/call", call)
+    };
     let changed = |change: &dyn Fn(&mut Value)| {
         let mut message = mcp_message(revision, "tools/call", call.clone());
         change(&mut message);
@@ -51,6 +55,14 @@ fn marked_messages(revision: &str) -> Vec<(&'static str, Value)> {
         (
             "an argument's name",
             changed(&|message| message["params"]["arguments"][MARKER] = json!(1)),
+        ),
+        (
+            "an argument of a tool that runs",
+            running_call(json!({ "dialect": MARKER, "part": MARKER })),
+        ),
+        (
+            "an argument's name of a tool that runs",
+            running_call(json!({ "dialect": "mysql", "part": "types", MARKER: MARKER })),
         ),
         (
             "arguments of another form",

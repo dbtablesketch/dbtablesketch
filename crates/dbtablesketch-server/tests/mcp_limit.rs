@@ -145,6 +145,26 @@ async fn mc_06_1_requests_without_a_working_token_share_the_count_of_their_addre
 
 // AC: MC-06.2
 #[tokio::test]
+async fn mc_06_2_above_the_limit_no_tool_runs() {
+    let server = SharingServer::start("mcp-limit-tool").await;
+    let made = make_api_token(&server, &server.owner_token, None, "read").await;
+    set_limit(&server, json!(1)).await;
+    let arguments = json!({ "dialect": "mysql", "part": "types" });
+    let call = json!({ "name": "get_dialect_rules", "arguments": arguments });
+    let message = mcp_message(NEWEST_REVISION, "tools/call", call);
+    let call = || mcp_request(Some(NEWEST_REVISION), &message, Some(&made.token));
+
+    let answered = server.send_request(call()).await;
+    assert_mcp_answer(&answered, "the one request");
+    assert_eq!(answered.json()["result"]["isError"], false);
+    let refused = server.send_request(call()).await;
+    assert_without_session(&refused, "none is left");
+    assert_refused(&refused, 60, "none is left");
+    assert!(refused.json().get("result").is_none());
+}
+
+// AC: MC-06.2
+#[tokio::test]
 async fn mc_06_2_every_counted_answer_has_the_headers_and_what_is_refused_before_counts_for_nobody()
 {
     let server = SharingServer::start("mcp-limit-answers").await;

@@ -38,7 +38,9 @@ fn with_header(mut request: Request<Body>, name: HeaderName, value: &str) -> Req
 
 /// One message of each kind an agent's program sends, in every revision, with its revision.
 fn messages() -> Vec<(&'static str, Value)> {
-    let call = json!({ "name": "get_schema", "arguments": {} });
+    // A call that is right, so that only the refusal keeps it from being answered.
+    let arguments = json!({ "dialect": "mysql", "part": "types" });
+    let call = json!({ "name": "get_dialect_rules", "arguments": arguments });
     let mut messages = Vec::new();
     for revision in SPOKEN_REVISIONS {
         messages.extend([

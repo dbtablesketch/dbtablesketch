@@ -7,6 +7,7 @@ use axum::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HOST, SET_COOKIE};
 use axum::http::{Request, StatusCode};
 use serde_json::{Value, json};
 
+use super::mcp_answers::assert_tool_answer;
 use super::sharing_server::{Answer, SharingServer};
 
 pub const MCP_PATH: &str = "/mcp";
@@ -88,7 +89,7 @@ pub fn tool_list_request(token: Option<&str>) -> Request<Body> {
     mcp_request(Some(NEWEST_REVISION), &message, token)
 }
 
-/// Sends a request of this method in this revision, and checks what every answer has.
+/// Sends a request of this method in this revision, and checks what every answer has, a tool's too.
 pub async fn send_mcp(
     server: &SharingServer,
     revision: &str,
@@ -100,6 +101,7 @@ pub async fn send_mcp(
     let request = mcp_request(Some(revision), &message, token);
     let answer = server.send_request(request).await;
     assert_mcp_answer(&answer, &format!("{method} in {revision}"));
+    assert_tool_answer(&message, &answer);
     answer
 }
 
