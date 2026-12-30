@@ -4,7 +4,7 @@
 // release. A release whose manifest disagrees with its assets or SHA256SUMS fails the build with
 // every problem listed. The same release's descriptions of the API and of the agent's tools go to
 // lib/reference/reference-files.generated.json (WS-08.1, D4 of
-// docs/plans/tasks/mcp-setup-and-reference/README.md), checked too; a release without them is fine.
+// docs/plans/archive/mcp-setup-and-reference/README.md), checked too; a release without them is fine.
 //
 //     bun scripts/fetch-shown-release.ts
 //

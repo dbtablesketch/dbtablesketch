@@ -196,9 +196,9 @@ Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 
 - [x] MC-05.1 `/mcp` takes the tokens `/v1` takes and nothing else: without one (MC-02.5 off), and with an unknown, malformed, expired or revoked one, every method answers AP-01.3's 401 with `WWW-Authenticate: Bearer`, and a session cookie counts as none. AP-01.6's endings and `sign_in_again` hold here too (a Rust test). (#1412)
 - [x] MC-05.2 The server offers no OAuth and says so clearly: no 401 names a `resource_metadata`, and every path at or below `/.well-known/` that begins with `oauth-` or `openid-configuration` answers 404 as JSON, never the app's page or a redirect to `/login`, so a client that looks for a sign-in stops there (a Rust test). (#1412)
-- [ ] MC-05.3 `/settings/tokens` has Connect an agent with a tab each for Claude Code, Codex, Grok Build (Cursor before) and VS Code: the settings to copy, with this instance's address in them and the token never, only the name of the environment variable `DBTABLESKETCH_TOKEN`; Copy puts exactly the shown text on the clipboard (Playwright).
-- [ ] MC-05.4 Each tab's text is checked against how that program reads it: it parses as JSON or TOML, and a test that puts the variable's value in, as the program does, connects with the address and header it finds and lists the tools.
-- [ ] MC-05.5 The section works by keyboard, axe finds no violations in it in both themes, and it is not there while `api_open` is off, nor in the static build (Playwright).
+- [x] MC-05.3 `/settings/tokens` has Connect an agent with a tab each for Claude Code, Codex, Grok Build (Cursor before) and VS Code: the settings to copy, with this instance's address in them and the token never, only the name of the environment variable `DBTABLESKETCH_TOKEN`; Copy puts exactly the shown text on the clipboard (Playwright). (#1420)
+- [x] MC-05.4 Each tab's text is checked against how that program reads it: it parses as JSON or TOML, and a test that puts the variable's value in, as the program does, connects with the address and header it finds and lists the tools. (#1420)
+- [x] MC-05.5 The section works by keyboard, axe finds no violations in it in both themes, and it is not there while `api_open` is off, nor in the static build (Playwright). (#1420)
 
 Later: signing in with OAuth, which chat apps that take no token of one's own need (Phase 5, MC-05 with AP-01).
 
@@ -256,8 +256,8 @@ Later: bringing a chat's answer into a diagram that is open (Phase 4, AI-10).
 Phase 4, website. Plan: [02-feature-inventory.md](../02-feature-inventory.md#24-ai-link-generation), decision: [D31](../04-decisions.md#d31-mcp-links-from-a-chat-and-the-reference-pages) (Files for agents). `/llms.txt` and `/llms-full.txt` exist (WS-05.1); what an agent needs to act, not to read, is one more file.
 
 - [x] AL-02.1 The website serves `/agents.md` as plain Markdown of at most 10,000 characters: how to write a link of each kind with an example, the 64,000 characters a link may have, the patch contract's address and the five dialects with their `driver` values. A test opens each example with the app's own reader and compares the values with the app's lists. (#1285)
-- [ ] AL-02.2 It has a part on the REST API and one on MCP only while the site has their reference pages (WS-08.3): each says that they exist on somebody's own server and never on this site, how a token is sent, and links the page. A test builds the site with and without them and finds both parts, or no mention of either word.
-- [ ] AL-02.3 `/llms.txt` links `/agents.md`, the contract and, while they exist, both reference pages; every link in the two files resolves (WS-10.1), and WS-05.1's rule for the docs pages stays as it is.
+- [x] AL-02.2 It has a part on the REST API and one on MCP only while the site has their reference pages (WS-08.3): each says that they exist on somebody's own server and never on this site, how a token is sent, and links the page. A test builds the site with and without them and finds both parts, or no mention of either word. (#1420)
+- [x] AL-02.3 `/llms.txt` links `/agents.md`, the contract and, while they exist, both reference pages; every link in the two files resolves (WS-10.1), and WS-05.1's rule for the docs pages stays as it is. (#1420)
 - [x] AL-02.4 The examples and values in it come from the source AL-01's prompts use, so a changed link format changes both. A test finds no shell command and no token in it, and no address but the site's, the repository's and `https://your-server.example`. (#1285)
 
 ## AL-03 The published patch format
