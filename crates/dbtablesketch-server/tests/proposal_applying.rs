@@ -553,12 +553,19 @@ async fn pr_04_1_a_failure_at_any_of_the_three_stores_nothing_and_the_next_chang
         assert_eq!(done.status, StatusCode::OK, "{what}: {}", done.json());
         assert_eq!(done.json()["revision"], 3, "{what}");
 
-        // Who has the diagram open is told each stored change once, in order.
+        // Who has the diagram open is told each stored change once, in order, and then of the proposal.
         let mut told = Vec::new();
+        let mut proposal_message_count = 0;
         while let Ok(event) = seat.events.try_recv() {
-            let LiveEvent::Batch(told_batch) = event else {
-                panic!("{what}: only batches are told");
+            let told_batch = match event {
+                LiveEvent::Batch(told_batch) => told_batch,
+                LiveEvent::BesideBatches(_) => {
+                    proposal_message_count += 1;
+                    continue;
+                }
+                _ => panic!("{what}: something else is told"),
             };
+            assert_eq!(proposal_message_count, 0, "{what}: the batches come first");
             let batch = told_batch.batch;
             told.push((
                 batch.revision,
@@ -577,6 +584,10 @@ async fn pr_04_1_a_failure_at_any_of_the_three_stores_nothing_and_the_next_chang
                 ),
             ],
             "{what}"
+        );
+        assert_eq!(
+            proposal_message_count, 1,
+            "{what}: the failure told nothing"
         );
     }
 }

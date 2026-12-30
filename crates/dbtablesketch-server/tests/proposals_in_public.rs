@@ -18,7 +18,7 @@ use common::sharing_server::{Answer, LIBRARY_ID, SharingServer};
 use common::v1_proposals::{
     add_open_proposal, proposal_body, proposal_count, proposal_of, send_proposal,
 };
-use common::v1_requests::{make_api_token, v1_get, v1_library_path};
+use common::v1_requests::{make_api_token, v1_library_path, v1_request};
 
 /// Three proposals, one of them declined.
 async fn propose_for_library(server: &SharingServer, api_token: &str) {
@@ -75,7 +75,9 @@ async fn answers_for_programs(
     let mut answers = Vec::new();
     for rest in ["", "/schema", "/schema?format=markdown", "/schema-full"] {
         let path = format!("{}{rest}", v1_library_path());
-        let answer = v1_get(server, &path, Some(api_token)).await;
+        // One of them is Markdown, so it is not looked at as JSON.
+        let request = v1_request(Method::GET, &path, Some(api_token));
+        let answer = server.send_request(request).await;
         assert_eq!(answer.status, StatusCode::OK, "{rest}");
         answers.push((rest, answer));
     }
