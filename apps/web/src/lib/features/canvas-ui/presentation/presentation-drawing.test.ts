@@ -94,6 +94,22 @@ describe("presentation drawing model", () => {
     expect(drawing.laserTrail).toHaveLength(0);
   });
 
+  test("CV-20.11 the laser starts thick and the other tools medium, and each keeps its own size", () => {
+    const drawing = new PresentationDrawing();
+    expect(drawing.size).toBe("thick");
+    drawing.tool = "pen";
+    expect(drawing.size).toBe("medium");
+    drawing.size = "thin";
+    drawing.tool = "highlighter";
+    expect(drawing.size).toBe("thin");
+    drawing.tool = "laser";
+    expect(drawing.size).toBe("thick");
+    drawing.size = "medium";
+    drawing.tool = "pen";
+    expect(drawing.size).toBe("thin");
+    expect(drawing.laserSize).toBe("medium");
+  });
+
   test("reset clears everything and picks the laser again", () => {
     const drawing = new PresentationDrawing();
     drawing.tool = "pen";
