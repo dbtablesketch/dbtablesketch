@@ -140,6 +140,7 @@ test("PR-02.2 the number is there before the panel, and follows the messages wit
 
 test("PR-02.2 a message during a slow reading is not lost, and one that fails is made up for", async () => {
   const { proposals, requests, server } = startEditor();
+  const listProposals = vi.mocked(requests.listProposals);
   const { letGo } = holdBack(requests, "listProposals");
   proposals.live.take(joined);
   await settle();
@@ -150,7 +151,7 @@ test("PR-02.2 a message during a slow reading is not lost, and one that fails is
   await settle();
   expect(proposals.openCount).toBe(1);
 
-  vi.mocked(requests.listProposals).mockRejectedValueOnce(noConnection());
+  listProposals.mockRejectedValueOnce(noConnection());
   server.send();
   proposals.live.take(told);
   await settle();

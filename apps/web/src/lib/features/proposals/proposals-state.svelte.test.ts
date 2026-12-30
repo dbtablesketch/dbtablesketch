@@ -1,6 +1,5 @@
 // The state behind the Proposals panel, on a pretend server that a second person uses too (PR-02.1,
 // PR-04.7).
-import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { ReviewOutdatedError } from "#lib/features/change-review/review-outdated-error.ts";
@@ -209,18 +208,17 @@ describe("the number of open proposals", () => {
     server.send({ expiresAt: timeAfter(5_000) });
     server.send();
     await panel.load();
-    const stopFollowing = $effect.root(() => panel.openCount.followTime());
-    // Else it begins to follow only once the clock was set forward.
-    flushSync();
+    // What the effect of `followTime` does in a browser; effects do not run here.
     await vi.advanceTimersByTimeAsync(4_000);
+    expect(panel.openCount.lookAtTime()).toBe(1_000);
     expect(panel.openCount.value).toBe(2);
     await vi.advanceTimersByTimeAsync(1_000);
+    panel.openCount.lookAtTime();
     expect(panel.openCount.value).toBe(1);
     // The server does not count it any more either.
     panel.showListOf("closed");
     await settle();
     expect(panel.openCount.value).toBe(1);
-    stopFollowing();
   });
 
   test("PR-02.1 a decision changes it before the list was read again", async () => {
@@ -522,11 +520,11 @@ describe("the review of the opened proposal", () => {
   });
 
   test("PR-04.4 one that was applied after a lost answer is told once its change is there", async () => {
-    const { panel, requests, showReview, editor } = await startWithOpened();
+    const { server, panel, requests, showReview, editor } = await startWithOpened();
     editor.comesAtOnce = false;
     void panel.review();
     await settle();
-    const send = vi.mocked(requests.applyProposal).getMockImplementation()!;
+    const send = server.requestsOf(shibbir).applyProposal;
     vi.mocked(requests.applyProposal).mockImplementationOnce(async (...sent) => {
       await send(...sent);
       throw noConnection();

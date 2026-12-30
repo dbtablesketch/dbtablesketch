@@ -79,5 +79,7 @@ test("VH-07.3 Preview, Compare with current and Restore work on it as on any ver
   await confirmRestore(page, versionBefore).click();
   await expect(versionNames(page)).toHaveText([`Before restoring ${versionBefore}`, versionBefore]);
   await expectStored(page, false);
+  // The view is still at the table that the proposal added.
+  await page.getByRole("button", { name: "Fit to view" }).click();
   await expect(card(page, "coupons")).toBeVisible();
 });

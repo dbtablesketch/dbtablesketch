@@ -120,7 +120,8 @@ test("PR-04.4 after somebody else's change of it the undo is refused whole, with
     id: "users.email",
     set: { name: "mail" },
   });
-  // Only what this tab knows of can keep its undo from being sent.
+  // Only what this tab knows of can keep its undo from being sent. The view is at the new table.
+  await page.getByRole("button", { name: "Fit to view" }).click();
   await expect(card(page, "users").getByText("mail", { exact: true })).toBeVisible();
   const { revision } = await storedDiagram(page);
   expect(revision).toBe(3);
@@ -239,7 +240,8 @@ test("PR-05.4 a diagram that is another one by now is shown anew, and nothing wa
   );
   expect(await readState(request, proposalId)).toBe("open");
   connection.releaseAnswers();
-  await expect(reviewRow(page, "mail renamed to email_address")).toBeVisible();
+  // The old row says "email renamed to email_address", which has the new one's words in it.
+  await expect(reviewRow(page, "Since it was sent, email renamed to mail")).toBeVisible();
   await applyReview(page);
   await expectStored(page, true);
   await adminPage.context().close();

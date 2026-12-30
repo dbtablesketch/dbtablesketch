@@ -45,11 +45,17 @@ export class OpenProposalCount {
     this.#known = this.#known.map((known) => (known.id === changed.id ? changed : known));
   }
 
+  /** Brings the number to this moment, and answers for how long it stays right. */
+  lookAtTime(): number {
+    this.#now = currentTime();
+    return millisecondsUntilNextLook(this.#known, this.#now);
+  }
+
   /** Follows the time. To be called while a component is made. */
   followTime(): void {
     $effect(() => {
       const timer = setTimeout(
-        () => (this.#now = currentTime()),
+        () => this.lookAtTime(),
         millisecondsUntilNextLook(this.#known, this.#now),
       );
       return () => clearTimeout(timer);
