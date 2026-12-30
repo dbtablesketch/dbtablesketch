@@ -101,6 +101,8 @@ export type LivePresentPerson = {
   user_id: Id;
   /** Their name, never their email; empty when they gave none. */
   name: string;
+  /** The id of their photo, null without one. */
+  avatar_id: string | null;
   access: LiveAccess;
   /** Whether they are neither the diagram's owner nor in its team. */
   is_guest: boolean;
@@ -197,7 +199,12 @@ export type LivePeopleMessage = {
 };
 
 /** Somebody in a discussion; null in their place when the account was deleted. */
-export type LiveDiscussionParticipant = { id: Id; name: string };
+export type LiveDiscussionParticipant = {
+  id: Id;
+  name: string;
+  /** The id of their photo, null without one. */
+  avatar_id: string | null;
+};
 
 /** A message of a discussion, as the REST answers have it. */
 export type LiveDiscussionMessageBody = {

@@ -452,7 +452,7 @@ pub enum AppError {
         /// When somebody decided, as RFC 3339 text, `None` for an expired one.
         closed_at: Option<String>,
         /// Who decided, `None` for an expired one and when the account is deleted.
-        closed_by: Option<ParticipantBody>,
+        closed_by: Option<Box<ParticipantBody>>,
     },
     /// Applying the proposal would do something else than the person saw: 409, code `review_outdated`
     /// (PR-05.4).

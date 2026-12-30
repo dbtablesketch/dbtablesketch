@@ -28,8 +28,8 @@ use common::team_server::{MEMBER_USER_ID, grant_path, level_body, role_body};
 use common::user_requests::suspension_path;
 use common::{instance_requests, valid_password};
 
-/// Whether what the event tells of can change what somebody with an open connection may do or see. A
-/// new kind has to be sorted in here.
+/// Whether what the event tells of can change what somebody with an open connection may do, or what the
+/// others there are told of them. A new kind has to be sorted in here.
 fn can_change_access(kind: AuditKind) -> bool {
     match kind {
         AuditKind::TeamDeleted
@@ -55,7 +55,9 @@ fn can_change_access(kind: AuditKind) -> bool {
         | AuditKind::PasswordChanged
         | AuditKind::PasswordReset
         // It ends the other sessions from the provider, and the memberships from there.
-        | AuditKind::ProviderDisconnected => true,
+        | AuditKind::ProviderDisconnected
+        // The others see the photo beside the name (AC-07.6).
+        | AuditKind::AccountPhotoRemoved => true,
         AuditKind::TeamRenamed
         | AuditKind::GroupCreated
         // A group's default level is for diagrams that come later (TM-05.4).
@@ -70,7 +72,6 @@ fn can_change_access(kind: AuditKind) -> bool {
         | AuditKind::AccountUnsuspended
         // An instance admin has no level on anybody's diagrams (TM-03.7).
         | AuditKind::AccountRoleChanged
-        | AuditKind::AccountPhotoRemoved
         | AuditKind::AccountInvitationCreated
         | AuditKind::AccountInvitationRevoked
         | AuditKind::SignedIn

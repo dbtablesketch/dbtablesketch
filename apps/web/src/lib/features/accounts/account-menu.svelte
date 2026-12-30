@@ -16,6 +16,7 @@
   import { messages } from "#lib/i18n/en.ts";
   import { AccountClient, type ProviderSignOut } from "#lib/server-api/account-client.ts";
   import { AuthClient, type AuthUser } from "#lib/server-api/auth-client.ts";
+  import { photoOf } from "#lib/server-api/person-photo.ts";
   import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
   import { signOutHere } from "./sign-out-here.ts";
@@ -23,7 +24,7 @@
   type Props = {
     /** The person when the page knows who it is; else the menu asks the server. */
     user?: AuthUser | null;
-    /** The person's photo (AC-07), null without one. */
+    /** Where the photo is when it is not on the server, as in the design preview (AC-07). */
     photoAddress?: string | null;
   };
 
@@ -69,7 +70,11 @@
     data-account-menu
   >
     {#if user}
-      <PersonAvatar name={user.name} {photoAddress} size="medium" />
+      <PersonAvatar
+        name={user.name}
+        photoAddress={photoAddress ?? photoOf(user.avatar_id).photoAddress ?? null}
+        size="medium"
+      />
     {:else}
       <UserRoundIcon aria-hidden="true" class="size-4" />
     {/if}

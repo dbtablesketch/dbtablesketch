@@ -77,6 +77,8 @@ pub struct UserResponse {
     pub email: String,
     /// `admin` or `member`.
     pub role: String,
+    /// The id of their photo for `GET /api/avatars/{avatar_id}`, `null` without one (AC-07.6).
+    pub avatar_id: Option<String>,
 }
 
 impl From<User> for UserResponse {
@@ -86,6 +88,7 @@ impl From<User> for UserResponse {
             name: user.name,
             email: user.email,
             role: user.role,
+            avatar_id: user.avatar_id,
         }
     }
 }

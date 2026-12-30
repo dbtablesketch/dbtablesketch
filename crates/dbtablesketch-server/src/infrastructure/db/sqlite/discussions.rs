@@ -21,7 +21,7 @@ use crate::features::discussions::service::{
 };
 use crate::infrastructure::db::discussion_sql::{
     self, AnchorNumbersRow, KnownMessageRow, KnownThreadRow, ListedThreadRow, MentionRow,
-    MessageRow, ThreadRow, anchor_numbers, check_mentions, insert_error, is_by,
+    MessageRow, PersonRow, ThreadRow, anchor_numbers, check_mentions, insert_error, is_by,
     is_message_sent_again, is_reply_mail_claimed, is_thread_sent_again, list_threads_statement,
     listed_thread, mention_error, new_mentions, people_by_name, places_with_mentions,
     stored_anchor, stored_message, stored_thread, with_first_mentions, with_mentions,
@@ -768,8 +768,8 @@ async fn read_mentionable_people(
     connection: &mut SqliteConnection,
     diagram_id: &str,
     user_id: &str,
-) -> Result<Vec<(String, String)>, AppError> {
-    sqlx::query_as::<_, (String, String)>(discussion_sql::SELECT_MENTIONABLE_PEOPLE)
+) -> Result<Vec<PersonRow>, AppError> {
+    sqlx::query_as::<_, PersonRow>(discussion_sql::SELECT_MENTIONABLE_PEOPLE)
         .bind(diagram_id)
         .bind(user_id)
         .fetch_all(connection)
@@ -825,7 +825,11 @@ async fn read_message(
         .map_err(AppError::internal)?;
     let mentions = mention_rows
         .into_iter()
-        .map(|(_, id, name)| Participant { id, name })
+        .map(|(_, id, name, avatar_id)| Participant {
+            id,
+            name,
+            avatar_id,
+        })
         .collect();
     Ok(StoredMessage {
         mentions,

@@ -10,6 +10,7 @@ import type { LiveEditorMessage, LiveServerMessage } from "./index";
 const batchId = (number: number) => `0193b8a0-0000-7000-8000-0000000000b${number}`;
 const objectId = (number: number) => `0193b8a0-0000-7000-8000-0000000000a${number}`;
 const userId = (number: number) => `0193b8a0-0000-7000-8000-0000000000d${number}`;
+const adaAvatarId = "5f0c2a9be1d4473f8a6b0c9d2e7f1a34";
 const connectionId = "0193b8a0-0000-7000-8000-0000000000c1";
 
 const fromEditor: LiveEditorMessage[] = [
@@ -74,6 +75,7 @@ const fromServer: LiveServerMessage[] = [
         connection_id: connectionId,
         user_id: userId(1),
         name: "Ada Lovelace",
+        avatar_id: adaAvatarId,
         access: "edit",
         is_guest: false,
         cursor: null,
@@ -138,6 +140,7 @@ const fromServer: LiveServerMessage[] = [
         connection_id: "0193b8a0-0000-7000-8000-0000000000c2",
         user_id: userId(2),
         name: "Grace Hopper",
+        avatar_id: null,
         access: "comment",
         is_guest: true,
         cursor: { x: 12.5, y: -40.5 },
@@ -164,7 +167,11 @@ const fromServer: LiveServerMessage[] = [
       anchor: { kind: "table", id: "0193b8a0-0000-7000-8000-0000000000a1" },
       last_anchor_name: null,
       status: "open",
-      started_by: { id: "0193b8a0-0000-7000-8000-0000000000d1", name: "Ada Lovelace" },
+      started_by: {
+        id: "0193b8a0-0000-7000-8000-0000000000d1",
+        name: "Ada Lovelace",
+        avatar_id: adaAvatarId,
+      },
       started_at: "2026-12-28T09:30:00Z",
       resolved_by: null,
       resolved_at: null,
@@ -172,7 +179,11 @@ const fromServer: LiveServerMessage[] = [
         {
           id: "0193b8a0-0000-7000-8000-0000000000f1",
           number: 1,
-          author: { id: "0193b8a0-0000-7000-8000-0000000000d1", name: "Ada Lovelace" },
+          author: {
+            id: "0193b8a0-0000-7000-8000-0000000000d1",
+            name: "Ada Lovelace",
+            avatar_id: adaAvatarId,
+          },
           text: "Is this complete?",
           created_at: "2026-12-28T09:30:00Z",
           edited_at: null,
@@ -191,7 +202,7 @@ const fromServer: LiveServerMessage[] = [
     message: {
       id: "0193b8a0-0000-7000-8000-0000000000f2",
       number: 2,
-      author: { id: "0193b8a0-0000-7000-8000-0000000000d2", name: "Grace Hopper" },
+      author: { id: "0193b8a0-0000-7000-8000-0000000000d2", name: "Grace Hopper", avatar_id: null },
       text: "Not yet.",
       created_at: "2026-12-28T09:30:00Z",
       edited_at: null,
@@ -208,11 +219,17 @@ const fromServer: LiveServerMessage[] = [
     message: {
       id: "0193b8a0-0000-7000-8000-0000000000f2",
       number: 2,
-      author: { id: "0193b8a0-0000-7000-8000-0000000000d2", name: "Grace Hopper" },
+      author: { id: "0193b8a0-0000-7000-8000-0000000000d2", name: "Grace Hopper", avatar_id: null },
       text: "Yes. @{0193b8a0-0000-7000-8000-0000000000d1}",
       created_at: "2026-12-28T09:30:00Z",
       edited_at: "2026-12-28T09:31:00Z",
-      mentions: [{ id: "0193b8a0-0000-7000-8000-0000000000d1", name: "Ada Lovelace" }],
+      mentions: [
+        {
+          id: "0193b8a0-0000-7000-8000-0000000000d1",
+          name: "Ada Lovelace",
+          avatar_id: adaAvatarId,
+        },
+      ],
     },
   },
   {
@@ -226,7 +243,11 @@ const fromServer: LiveServerMessage[] = [
     message: {
       id: "0193b8a0-0000-7000-8000-0000000000f1",
       number: 1,
-      author: { id: "0193b8a0-0000-7000-8000-0000000000d1", name: "Ada Lovelace" },
+      author: {
+        id: "0193b8a0-0000-7000-8000-0000000000d1",
+        name: "Ada Lovelace",
+        avatar_id: adaAvatarId,
+      },
       text: null,
       created_at: "2026-12-28T09:30:00Z",
       edited_at: null,
@@ -245,9 +266,17 @@ const fromServer: LiveServerMessage[] = [
       anchor: { kind: "table", id: "0193b8a0-0000-7000-8000-0000000000a1" },
       last_anchor_name: null,
       status: "resolved",
-      started_by: { id: "0193b8a0-0000-7000-8000-0000000000d1", name: "Ada Lovelace" },
+      started_by: {
+        id: "0193b8a0-0000-7000-8000-0000000000d1",
+        name: "Ada Lovelace",
+        avatar_id: adaAvatarId,
+      },
       started_at: "2026-12-28T09:30:00Z",
-      resolved_by: { id: "0193b8a0-0000-7000-8000-0000000000d2", name: "Grace Hopper" },
+      resolved_by: {
+        id: "0193b8a0-0000-7000-8000-0000000000d2",
+        name: "Grace Hopper",
+        avatar_id: null,
+      },
       resolved_at: "2026-12-28T09:31:00Z",
     },
   },
@@ -263,9 +292,17 @@ const fromServer: LiveServerMessage[] = [
       anchor: { kind: "diagram" },
       last_anchor_name: null,
       status: "resolved",
-      started_by: { id: "0193b8a0-0000-7000-8000-0000000000d1", name: "Ada Lovelace" },
+      started_by: {
+        id: "0193b8a0-0000-7000-8000-0000000000d1",
+        name: "Ada Lovelace",
+        avatar_id: adaAvatarId,
+      },
       started_at: "2026-12-28T09:30:00Z",
-      resolved_by: { id: "0193b8a0-0000-7000-8000-0000000000d2", name: "Grace Hopper" },
+      resolved_by: {
+        id: "0193b8a0-0000-7000-8000-0000000000d2",
+        name: "Grace Hopper",
+        avatar_id: null,
+      },
       resolved_at: "2026-12-28T09:31:00Z",
     },
   },

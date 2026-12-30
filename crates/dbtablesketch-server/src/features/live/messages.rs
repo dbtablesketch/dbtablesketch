@@ -241,8 +241,8 @@ impl TryFrom<PresenceMessage> for PersonPosition {
     }
 }
 
-/// Somebody who has the diagram open, as everybody else is told: never with their email or the name
-/// of a team (RT-02.6).
+/// Somebody who has the diagram open, as everybody else is told: their name, their photo's id and their
+/// level, and never their email or the name of a team (RT-02.6).
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct PresentPerson {
     /// The connection; somebody with two tabs has two.
@@ -251,6 +251,8 @@ pub struct PresentPerson {
     pub user_id: String,
     /// Their name.
     pub name: String,
+    /// The id of their photo for `GET /api/avatars/{avatar_id}`, `null` without one (AC-07.6).
+    pub avatar_id: Option<String>,
     /// What they may do.
     pub access: AccessLevel,
     /// Whether they are neither the diagram's owner nor in its team.
@@ -556,6 +558,7 @@ mod tests {
             connection_id: "0193b8a0-0000-7000-8000-0000000000c1".to_owned(),
             user_id: "0193b8a0-0000-7000-8000-0000000000d1".to_owned(),
             name: "Ada Lovelace".to_owned(),
+            avatar_id: Some(ADA_AVATAR_ID.to_owned()),
             access: AccessLevel::Edit,
             is_guest: false,
             position: PersonPosition::default(),
@@ -564,6 +567,7 @@ mod tests {
             connection_id: "0193b8a0-0000-7000-8000-0000000000c2".to_owned(),
             user_id: "0193b8a0-0000-7000-8000-0000000000d2".to_owned(),
             name: "Grace Hopper".to_owned(),
+            avatar_id: None,
             access: AccessLevel::Comment,
             is_guest: true,
             position: PersonPosition {
@@ -635,15 +639,21 @@ mod tests {
     }
 
     const THREAD_ID: &str = "0193b8a0-0000-7000-8000-0000000000e1";
+    const ADA_AVATAR_ID: &str = "5f0c2a9be1d4473f8a6b0c9d2e7f1a34";
 
     fn time_of(text: &str) -> OffsetDateTime {
         OffsetDateTime::parse(text, &Rfc3339).expect("a time")
     }
 
     fn ada_and_grace() -> [Participant; 2] {
-        [("d1", "Ada Lovelace"), ("d2", "Grace Hopper")].map(|(id_end, name)| Participant {
+        [
+            ("d1", "Ada Lovelace", Some(ADA_AVATAR_ID)),
+            ("d2", "Grace Hopper", None),
+        ]
+        .map(|(id_end, name, avatar_id)| Participant {
             id: format!("0193b8a0-0000-7000-8000-0000000000{id_end}"),
             name: name.to_owned(),
+            avatar_id: avatar_id.map(str::to_owned),
         })
     }
 

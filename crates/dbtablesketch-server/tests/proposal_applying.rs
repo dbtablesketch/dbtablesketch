@@ -140,7 +140,7 @@ async fn pr_04_1_applying_stores_the_version_the_batch_and_the_state() {
         ("closed_at", json!("2026-12-13T10:30:00Z")),
         (
             "closed_by",
-            json!({ "id": MEMBER_USER_ID, "name": "Grace Hopper" }),
+            json!({ "id": MEMBER_USER_ID, "name": "Grace Hopper", "avatar_id": null }),
         ),
         ("applied_revision", json!(2)),
         ("applied_version_id", json!(version_id)),
@@ -390,7 +390,8 @@ async fn pr_04_7_applying_a_closed_or_expired_proposal_answers_who_closed_it() {
     assert_eq!(first.status, StatusCode::OK);
 
     let contents_before = everything_but_sessions(&server).await;
-    let owner = json!({ "id": owner_user_id(&server).await, "name": OWNER_NAME });
+    let owner =
+        json!({ "id": owner_user_id(&server).await, "name": OWNER_NAME, "avatar_id": null });
     let now = json!("2026-12-13T09:30:00Z");
     for (number, state, closed_at, closed_by) in [
         (2, "declined", now.clone(), owner.clone()),

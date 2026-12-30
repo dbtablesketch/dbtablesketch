@@ -280,3 +280,15 @@ test("TM-10.4 a member from the provider is read as one, and nobody else", async
   expect(fromProvider?.isFromProvider).toBe(true);
   expect(byHand).not.toHaveProperty("isFromProvider");
 });
+
+test("AC-07.6 a member with a photo is read with its address, and nobody else", async () => {
+  const bea = { user_id: "bea", name: "Bea", email: "bea@example.com", role: "member" };
+  const { client } = clientAnswering(() =>
+    Response.json([{ ...bea, avatar_id: "a1" }, { ...bea, avatar_id: null }, bea]),
+  );
+  const [withPhoto, ...withoutPhoto] = await client.listMembers("shop");
+  expect(withPhoto?.photoAddress).toBe("/api/avatars/a1");
+  for (const member of withoutPhoto) {
+    expect(member).not.toHaveProperty("photoAddress");
+  }
+});

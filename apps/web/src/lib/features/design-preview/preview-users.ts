@@ -25,6 +25,7 @@ export type PreviewUsersView =
   | "remove-admin"
   | "suspend-self"
   | "remove-self"
+  | "remove-photo"
   | "refused"
   | "invite"
   | "invitation-link"
@@ -130,6 +131,8 @@ export function previewQuestionOf(
       return { user: bea, change: "make-admin" };
     case "remove-admin":
       return { user: cleo, change: "remove-admin" };
+    case "remove-photo":
+      return { user: bea, change: "remove-photo" };
     case "suspend-self":
       return { user: ada, change: "suspend" };
     case "remove-self":
@@ -201,6 +204,7 @@ export function previewUsersPorts(viewName: PreviewUsersView): PreviewUsersPorts
     },
     setSuspended: async (userId, isSuspended) => change(userId, { isSuspended }),
     setRole: async (userId, role) => change(userId, { role }),
+    removePhoto: async (userId) => change(userId, { photoAddress: null }),
     ...leavingPorts,
   };
   return {

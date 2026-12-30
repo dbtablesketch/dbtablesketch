@@ -27,6 +27,8 @@ pub struct ListedUser {
     pub created_at: OffsetDateTime,
     /// When its last session started, `None` for one that never had any since this is stored.
     pub last_sign_in_at: Option<OffsetDateTime>,
+    /// The id of their photo, `None` without one (AC-07.6).
+    pub avatar_id: Option<String>,
 }
 
 /// What deleting an account would do (SV-10.5): how much goes, and only the teams that need a new

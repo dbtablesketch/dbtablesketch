@@ -45,6 +45,15 @@ macro_rules! diagram_levels_sql {
     };
 }
 
+/// The query for a [`UserWithPasswordHashRow`] of each account, before its condition.
+macro_rules! select_user_with_password_hash_sql {
+    () => {
+        "SELECT users.id, users.name, users.email, users.role, users.password_hash, \
+         user_avatars.avatar_id FROM users \
+         LEFT JOIN user_avatars ON user_avatars.user_id = users.id "
+    };
+}
+
 /// The query for each diagram the person `$1` has a level on, as `diagram_id`, and the highest one as
 /// `level_rank`, from 1 for view to 4 for admin. The levels are worked out once for a whole list:
 /// every source of a level that `diagram_levels_sql` knows, for each diagram the person reaches by it.
@@ -139,7 +148,7 @@ use crate::error::AppError;
 use crate::features::access::grants::repository::GrantRepository;
 use crate::features::access::level::AccessLevel;
 use crate::features::access::repository::AccessRepository;
-use crate::features::accounts::repository::UserRepository;
+use crate::features::accounts::repository::{User, UserRepository, UserWithPasswordHash};
 use crate::features::api::idempotency::IdempotencyKeyRepository;
 use crate::features::api_tokens::repository::ApiTokenRepository;
 use crate::features::assistant::repository::AssistantSettingsRepository;
@@ -377,6 +386,33 @@ fn highest_level(levels: Vec<String>) -> Result<Option<AccessLevel>, AppError> {
 }
 
 /// A diagram's access from its `visibility` and `share_id` columns.
+/// A row of [`select_user_with_password_hash_sql`]: `id`, `name`, `email`, `role`, `password_hash` and the
+/// id of their photo.
+type UserWithPasswordHashRow = (
+    String,
+    String,
+    String,
+    String,
+    Option<String>,
+    Option<String>,
+);
+
+/// A user with their password's hash from their row.
+fn user_with_password_hash(
+    (id, name, email, role, password_hash, avatar_id): UserWithPasswordHashRow,
+) -> UserWithPasswordHash {
+    UserWithPasswordHash {
+        user: User {
+            id,
+            name,
+            email,
+            role,
+            avatar_id,
+        },
+        password_hash,
+    }
+}
+
 fn diagram_access(visibility: &str, share_id: Option<String>) -> Result<DiagramAccess, AppError> {
     Ok(DiagramAccess {
         visibility: Visibility::parse(visibility)

@@ -51,11 +51,15 @@ macro_rules! select_entries_sql {
              proposals.expires_at, proposals.state, proposals.closed_at, proposals.decline_reason, \
              proposals.applied_revision, proposals.applied_version_id, \
              senders.id AS sender_id, senders.name AS sender_name, \
-             closers.id AS closer_id, closers.name AS closer_name",
+             sender_avatars.avatar_id AS sender_avatar_id, \
+             closers.id AS closer_id, closers.name AS closer_name, \
+             closer_avatars.avatar_id AS closer_avatar_id",
             $more_columns,
             " FROM proposals \
              LEFT JOIN users AS senders ON senders.id = proposals.sent_by \
-             LEFT JOIN users AS closers ON closers.id = proposals.closed_by ",
+             LEFT JOIN user_avatars AS sender_avatars ON sender_avatars.user_id = senders.id \
+             LEFT JOIN users AS closers ON closers.id = proposals.closed_by \
+             LEFT JOIN user_avatars AS closer_avatars ON closer_avatars.user_id = closers.id ",
             $rest
         )
     };
@@ -116,8 +120,10 @@ pub(super) struct EntryRow {
     applied_version_id: Option<String>,
     sender_id: Option<String>,
     sender_name: Option<String>,
+    sender_avatar_id: Option<String>,
     closer_id: Option<String>,
     closer_name: Option<String>,
+    closer_avatar_id: Option<String>,
 }
 
 /// A proposal with its patch.
@@ -151,7 +157,7 @@ impl EntryRow {
             (Some(decision), Some(closed_at)) => Some(Closing {
                 decision,
                 closed_at: read_time(&closed_at)?,
-                closed_by: participant(self.closer_id, self.closer_name),
+                closed_by: participant(self.closer_id, self.closer_name, self.closer_avatar_id),
             }),
             (Some(_), None) => {
                 return Err(AppError::internal("a closed proposal has the time of it"));
@@ -168,7 +174,7 @@ impl EntryRow {
                 removed: self.removed_count,
                 layout: self.layout_count,
             },
-            sent_by: participant(self.sender_id, self.sender_name),
+            sent_by: participant(self.sender_id, self.sender_name, self.sender_avatar_id),
             sent_through: SentThrough::parse(&self.sent_through)
                 .ok_or_else(|| AppError::internal("a stored way is api or mcp"))?,
             created_at: read_time(&self.created_at)?,
@@ -189,9 +195,14 @@ impl ProposalRow {
 }
 
 /// The person of a joined row, `None` when the account is deleted.
-fn participant(id: Option<String>, name: Option<String>) -> Option<Participant> {
+fn participant(
+    id: Option<String>,
+    name: Option<String>,
+    avatar_id: Option<String>,
+) -> Option<Participant> {
     Some(Participant {
         id: id?,
         name: name?,
+        avatar_id,
     })
 }
