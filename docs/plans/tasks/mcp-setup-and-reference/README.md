@@ -51,6 +51,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - Product names of the four programs stand only in the setup tabs and on `/mcp/`, as names and without a logo.
 - The owner's own session may work on `website/` (the landing page): start only when its pull request is merged, and change nothing of the landing page.
 - Another task may run beside this one in the editor (the assistant's panel): leave `features/assistant/`, `features/proposals/` and `features/change-review/` alone.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
