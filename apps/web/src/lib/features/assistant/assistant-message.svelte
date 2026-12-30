@@ -1,12 +1,17 @@
 <!-- One message of the chat, of the person or of the assistant. Both texts show as DS-10.1's Markdown
   without links (AI-01.8). An answer goes on with its suggestion and with how it ended. -->
+<script lang="ts" module>
+  /** Made once: a long chat has thousands of these buttons. */
+  const copyCodeClass = buttonVariants({ variant: "ghost", size: "xs" });
+</script>
+
 <script lang="ts">
   import { onMount } from "svelte";
 
   import CopyIcon from "@lucide/svelte/icons/copy";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
 
-  import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
+  import { Button, buttonVariants } from "@dbtablesketch/ui/components/ui/button/index.js";
 
   import MessageText from "#lib/features/discussions/message-text/message-text.svelte";
   import { readMessageWithoutLinks } from "#lib/features/discussions/message-text/read-message.ts";
@@ -68,9 +73,14 @@
 </script>
 
 {#snippet copyCode(code: string)}
-  <Button variant="ghost" size="xs" onclick={() => void copyText(code, assistantMessages.codeCopy)}>
+  <button
+    type="button"
+    data-slot="button"
+    class={copyCodeClass}
+    onclick={() => void copyText(code, assistantMessages.codeCopy)}
+  >
     <CopyIcon aria-hidden="true" />{assistantMessages.copyCode}
-  </Button>
+  </button>
 {/snippet}
 
 {#snippet codeOrTable(code: string)}

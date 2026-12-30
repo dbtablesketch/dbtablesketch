@@ -77,6 +77,8 @@ async function expectNoLongTask(
     attempt += 1
   ) {
     await prepare(page);
+    // What the attempt before left behind is collected now, and not in the middle of this one.
+    await page.requestGC();
     await takeLongTasks(page);
     await measure(page);
     const longTasks = await takeLongTasks(page);

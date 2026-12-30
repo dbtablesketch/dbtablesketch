@@ -1,5 +1,5 @@
 <!-- The text of an answer, which can be very long and comes in many small pieces: it is drawn at most 20
-  times a second, only its last section is read again, and of a text that is there at once each frame draws one
+  times a second and only so much of it at once, only its last section is read again, and of a text that is there at once each frame draws one
   section more, so no text of any length makes the page wait. One that is there from the start, as in
   a kept chat, is drawn from its end up, where the person is. -->
 <script lang="ts">
@@ -7,7 +7,7 @@
 
   import MessageText from "#lib/features/discussions/message-text/message-text.svelte";
 
-  import { AnswerSectionReader } from "./answer-sections.ts";
+  import { AnswerSectionReader, textToDrawNext } from "./answer-sections.ts";
   import { likelyHeight, skippedOutOfView } from "./skipped-out-of-view.ts";
 
   type Props = {
@@ -47,7 +47,8 @@
       return;
     }
     const pauseLeft = piecesDrawnAt + drawingPauseMilliseconds - performance.now();
-    if (text !== drawnText && pauseLeft > 0) {
+    // What came at once, as after a slow connection, goes on in every frame until all of it is drawn.
+    if (text !== drawnText && textToDrawNext(drawnText, text) === text && pauseLeft > 0) {
       pause = setTimeout(() => {
         pause = null;
         drawInNextFrame();
@@ -66,7 +67,7 @@
         if (text !== drawnText) {
           piecesDrawnAt = performance.now();
         }
-        drawnText = text;
+        drawnText = textToDrawNext(drawnText, text);
         drawnSectionsEnd = Math.min(drawnSectionsEnd, sections.length) + sectionsPerFrame;
       }
     });

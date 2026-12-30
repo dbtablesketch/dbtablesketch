@@ -3,7 +3,13 @@ import { expect, test } from "vitest";
 
 import { readMessageWithoutLinks } from "#lib/features/discussions/message-text/read-message.ts";
 
-import { AnswerSectionReader, smallestSection, type AnswerSection } from "./answer-sections.ts";
+import {
+  AnswerSectionReader,
+  mostNewCharacters,
+  smallestSection,
+  textToDrawNext,
+  type AnswerSection,
+} from "./answer-sections.ts";
 
 const textOf = (sections: readonly AnswerSection[]) => sections.map(({ text }) => text).join("");
 const nodesOf = (sections: readonly AnswerSection[]) => sections.flatMap(({ nodes }) => nodes);
@@ -93,4 +99,24 @@ test("AI-07.6 another text in its place is read from its beginning", () => {
   const sections = reader.read("Another answer.");
   expect(textOf(sections)).toBe("Another answer.");
   expect(sections).toHaveLength(1);
+});
+
+test("AI-03.4 what comes at once is drawn in pieces, and none ends in the middle of a character", () => {
+  const text = "a".repeat(mostNewCharacters - 1) + "\u{1F600}" + "b".repeat(mostNewCharacters);
+  const drawnTexts = [""];
+  while (drawnTexts.at(-1) !== text) {
+    drawnTexts.push(textToDrawNext(drawnTexts.at(-1)!, text));
+  }
+  expect(drawnTexts.map(({ length }) => length)).toEqual([
+    0,
+    mostNewCharacters - 1,
+    2 * mostNewCharacters - 1,
+    text.length,
+  ]);
+  expect(drawnTexts.every((drawnText) => drawnText.isWellFormed())).toBe(true);
+});
+
+test("AI-07.6 another text in the place of the drawn one is there at once", () => {
+  const text = "b".repeat(3 * mostNewCharacters);
+  expect(textToDrawNext("aaa", text)).toBe(text);
 });

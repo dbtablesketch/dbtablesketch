@@ -13,6 +13,20 @@ export const smallestSection = 2_000;
 /** From this many on it ends at the next line that is not moved in. */
 const largestSection = 6_000;
 
+/** The most characters of a running answer that are new in one frame. */
+export const mostNewCharacters = 800;
+
+/** As much of the text as the next frame shows, when the last one had `drawnText` of it. */
+export function textToDrawNext(drawnText: string, text: string): string {
+  const end = drawnText.length + mostNewCharacters;
+  if (text.length <= end || !text.startsWith(drawnText)) {
+    return text;
+  }
+  // Never between the two halves of one character.
+  const isInCharacter = /[\uD800-\uDBFF]/.test(text[end - 1]!);
+  return text.slice(0, isInCharacter ? end - 1 : end);
+}
+
 /** The first line of a block of code: at least three marks, and no backtick after backticks. */
 const codeBeginning = /^( {0,3})(`{3,}(?=[^`]*$)|~{3,})/;
 const itemBeginning = /^(?:[-+*]|\d{1,9}[.)])[ \t]/;
