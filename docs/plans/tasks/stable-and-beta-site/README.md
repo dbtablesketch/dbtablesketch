@@ -69,7 +69,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-30.
-- [ ] Part 1 Which versions the site has
+- [x] Part 1 Which versions the site has (2026-12-30)
 - [ ] Part 2 The app of a tag
 - [ ] Part 3 Two sites in one folder
 - [ ] Part 4 From one to the other, and from the app
@@ -84,9 +84,44 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 5.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D4.
-- Files: none yet.
+- Done: part 1. `siteVersionsFrom(tags, checkoutChannel)` in
+  `scripts/site-versions.ts` gives one build without a stable tag, and with one
+  the newest stable tag at the root (`stable`) and the checkout at `/next`
+  (`beta`). `readVersionTags` reads the tags and refuses a shallow clone, which
+  could lack the stable tag and put `develop` at the root; `website build` in
+  `website.yml` now checks out with `fetch-depth: 0`. `buildPagesSite` takes the
+  list of versions: the ones under the root are built first and wait in
+  `website/out-versions` until the root is built. `SITE_CONTENT_ROOT`
+  (`website/lib/content-root.ts`) is read by the docs sync, `llms.txt`, the
+  changelog and the patch contract.
+- Checked by hand: one real website build with `SITE_CONTENT_ROOT` on another
+  checkout; its docs, `llms-full.txt` and patch contract came from there. No
+  build of a real tag has run.
+- Local checks: format, lint and the type checks pass, but for five errors in
+  `apps/web` about `core/wasm-modules/`, which is not built in this worktree.
+- Not run yet: every test of this part (`scripts/site-versions.test.ts`,
+  `scripts/build-pages-site.test.ts`, `scripts/ci/workflow-gates.test.ts`,
+  `website/lib/content-root.test.ts`,
+  `website/lib/docs/remark-component-tags.test.ts`). CI on the commit is still
+  open, and so was CI on the commit this part started from (`5690beca`, all
+  runs queued): part 2 reads the check runs first.
+- Left: parts 2 to 5.
+- For part 2: `withTagCheckout` in `scripts/site-versions.ts` already makes and
+  removes the tag's worktree (the content needs it too), and `buildSiteVersion`
+  runs `bun run build` of `apps/web` in it. What is missing is
+  `bun install --frozen-lockfile` and `build:wasm` there before it, and the
+  cache; until then a build with a stable tag fails at the app and names the tag.
+- For part 3: `/next/` still gets `/api/` and `/mcp/` when the shown release has
+  the files (D4 is not built yet), and both builds show the same release.
+  `repositoryFileLink` (`website/components/mdx.tsx`) links files at
+  `blob/develop` in the stable docs too.
+- Known difference: with the history there, About names the release when the
+  built commit itself has its tag (`apps/web/vite.config.ts`); without the tags
+  it never did on the site. Every other commit builds as before.
+- Found: a docs tag of a component the website does not have was dropped
+  without a word, not a failed build as Known facts said. `remarkComponentTags`
+  now fails and names it.
+- Decisions: D1 to D4, none new.
+- Files: the ones above, `scripts/ci/changes.ts` (the site's sources have
+  `site-versions.ts` and `version.ts`), `docs/plans/07-site.md`.
 - Open questions: none.

@@ -3,7 +3,8 @@
 # scripts/build-pages-site.ts and tested with Playwright under the base path.
 #
 # Pull requests build and test the site without deploying (WS-01.2). Pushes to develop and runs
-# by hand also deploy it, then test the live site (WS-01.1). Versioned builds come with WS-04.
+# by hand also deploy it, then test the live site (WS-01.1). Once a stable tag exists,
+# that release is at the root and develop at /dbtablesketch/next/ (WS-04).
 #
 # Set up once (done): Settings > Pages > Source: GitHub Actions, and the github-pages
 # environment allows deployments from develop.
@@ -72,6 +73,9 @@ jobs:
         run: echo "No changes to the site, nothing to build."
       - if: needs.changes.outputs.website == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The site's versions come from the git tags (scripts/site-versions.ts).
+          fetch-depth: 0
       - if: needs.changes.outputs.website == 'true'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:

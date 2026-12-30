@@ -224,8 +224,12 @@ As in SendMock:
 - WS-04 (Phase 4b, D33) builds `/` and, once a stable tag exists, `/next/`; the
   older minors at `/vX.Y/` come later. `/api/` and `/mcp/` exist only at the root
 - The version list comes from git tags through one unit-tested function
-- Each tag builds in a temporary `git worktree` with today's `website/`
-  code copied over it, so old versions get the current look and switcher
+- The website's code is always today's, so an older version gets the current
+  look and switcher; `SITE_CONTENT_ROOT` names the checkout its content comes
+  from (docs, changelog, patch contract), a temporary `git worktree` of the
+  tag. Only the app is built inside that worktree, with the tag's own packages.
+  Nothing of a tag is patched: when it cannot be built, the build fails and
+  names it, and the site that is up stays up
 - Each version has its own search index and its own `/app/` build
 - The site's root `404.html` is the only one Pages serves, so it redirects
   any path under a version's `/app/` to that app with the rest of the path

@@ -450,12 +450,24 @@ describe("ci.yml", () => {
       "docs/wiki/getting-started.md",
       "CHANGELOG.md",
       "scripts/build-pages-site.ts",
+      "scripts/site-versions.ts",
+      "scripts/version.ts",
       "scripts/acceptance.ts",
     ]) {
       expect(areasFor([file]).website, file).toBe(true);
     }
     expect(areasFor(["docs/plans/07-site.md"]).website).toBe(false);
     expect(areasFor(["crates/dbtablesketch-core-harness/src/main.rs"]).website).toBe(false);
+  });
+
+  test("WS-04.1 the job that builds the site has the history, since its versions are the tags", () => {
+    const websiteWorkflow = workflows.find(([file]) => file === "website.yml")?.[1] as Workflow & {
+      jobs: Record<string, { steps?: { uses?: string; with?: Record<string, unknown> }[] }>;
+    };
+    const checkoutStep = websiteWorkflow.jobs.build?.steps?.find((step) =>
+      step.uses?.startsWith("actions/checkout@"),
+    );
+    expect(checkoutStep?.with?.["fetch-depth"]).toBe(0);
   });
 
   test("WS-08.1 what the site reads of a release and the server's descriptions run its workflow", () => {
