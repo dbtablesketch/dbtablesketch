@@ -10,7 +10,7 @@ use axum::http::{HeaderMap, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use rmcp::ErrorData;
-use rmcp::model::{JsonRpcError, ProtocolVersion, RequestId};
+use rmcp::model::{ErrorCode, JsonRpcError, ProtocolVersion, RequestId};
 use rmcp::transport::common::http_header::HEADER_MCP_PROTOCOL_VERSION;
 use serde_json::Value;
 use serde_json::value::RawValue;
@@ -30,7 +30,7 @@ pub const SPOKEN_REVISIONS: &[ProtocolVersion] = &[
 /// then decides whether it goes on (decision D2 of the mcp-server plan).
 pub const NEWEST_REVISION_WITH_INITIALIZE: ProtocolVersion = ProtocolVersion::V_2025_11_25;
 
-/// The method that opens a connection in the revisions before 2026-07-28.
+/// The method that opens a connection in the revisions before 2026-07-28, which has none.
 pub const INITIALIZE_METHOD: &str = "initialize";
 
 /// The most bytes of a message without a token. The one tool there gives a link, and what fits in
@@ -40,6 +40,15 @@ pub const LARGEST_MESSAGE_WITHOUT_A_TOKEN: usize = 512 * 1024;
 
 /// The key of `_meta` that names the revision of a request.
 const REVISION_META_KEY: &str = "io.modelcontextprotocol/protocolVersion";
+
+/// The answer to a method nobody here knows.
+pub fn unknown_method() -> ErrorData {
+    ErrorData::new(
+        ErrorCode::METHOD_NOT_FOUND,
+        "Unknown method. This server has tools only: call tools/list or tools/call.",
+        None,
+    )
+}
 
 /// What the check reads of a message, each field by itself: one of another type hides no other. The rest
 /// is for `rmcp`, which also tells what is wrong with a message.
@@ -101,7 +110,8 @@ fn text_of(value: &RawValue) -> Option<String> {
 /// A layer in front of `rmcp`: a message in a revision the server does not speak answers 400 with
 /// `-32022` and the revisions it does, and a request that names none 400 with `-32020`, since only
 /// revisions before 2025-06-18 go without the header. `initialize` goes on whatever revision it names, as
-/// long as its header names the same one. A header that is there twice or is no text answers 400 with
+/// long as its header names the same one; as a request of 2026-07-28, with that revision in its header and in
+/// `_meta`, it is an unknown method and answers 404 with `-32601` (MC-01.4). A header that is there twice or is no text answers 400 with
 /// `-32020` (MC-01.4). A body over the route's limit answers 413 `diagram_too_large`, and
 /// one without a token over [`LARGEST_MESSAGE_WITHOUT_A_TOKEN`] too.
 pub async fn refuse_other_revisions(
@@ -121,8 +131,13 @@ pub async fn refuse_other_revisions(
     let message = MessageStart::read(&body);
     if let Some(refusal) = revision_refusal(&request_parts.headers, message.as_ref()) {
         let request_id = message.as_ref().and_then(MessageStart::request_id);
+        let status = if refusal.code == ErrorCode::METHOD_NOT_FOUND {
+            StatusCode::NOT_FOUND
+        } else {
+            StatusCode::BAD_REQUEST
+        };
         let error = JsonRpcError::new(request_id, refusal);
-        return Ok((StatusCode::BAD_REQUEST, Json(error)).into_response());
+        return Ok((status, Json(error)).into_response());
     }
     let request = Request::from_parts(request_parts, Body::from(body));
     Ok(next.run(request).await)
@@ -137,6 +152,13 @@ fn revision_refusal(headers: &HeaderMap, message: Option<&MessageStart<'_>>) -> 
         Err(problem) => return Some(ErrorData::header_mismatch(problem, None)),
     };
     if let Some(opening) = message.filter(|message| message.is_initialize()) {
+        // Only a request of the newest revision names it in `_meta` too, and there the method is gone.
+        let newest_revision = ProtocolVersion::V_2026_07_28;
+        if header == Some(newest_revision.as_str())
+            && opening.revision_in_meta().as_deref() == header
+        {
+            return Some(unknown_method());
+        }
         // `rmcp` would answer `-32600` here, and write both to the log.
         let differs = header
             .zip(opening.revision_to_open())

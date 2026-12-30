@@ -219,6 +219,16 @@ async fn mc_01_4_an_unknown_method_is_told_so_as_each_revision_does() {
             assert_mcp_error(&answer, status, METHOD_NOT_FOUND, &case);
         }
     }
+
+    // The newest revision has no `initialize`, whatever is sent with it.
+    let opening = initialize_message(NEWEST_REVISION)["params"].clone();
+    for parameters in [json!({}), opening] {
+        let case = format!("initialize with {parameters} in the newest revision");
+        let message = mcp_message(NEWEST_REVISION, "initialize", parameters);
+        let request = mcp_request(Some(NEWEST_REVISION), &message, Some(&token));
+        let answer = server.send_request(request).await;
+        assert_mcp_error(&answer, StatusCode::NOT_FOUND, METHOD_NOT_FOUND, &case);
+    }
 }
 
 // AC: MC-01.4

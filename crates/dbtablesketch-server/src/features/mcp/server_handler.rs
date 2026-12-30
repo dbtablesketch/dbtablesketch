@@ -5,14 +5,16 @@ use std::borrow::Cow;
 use axum::http::request::Parts;
 use rmcp::handler::server::common::reject_cursor;
 use rmcp::model::{
-    CacheScope, CallToolRequestParams, CallToolResponse, CustomRequest, CustomResult, ErrorCode,
+    CacheScope, CallToolRequestParams, CallToolResponse, CustomRequest, CustomResult,
     Implementation, ListToolsResult, PaginatedRequestParams, ProtocolVersion, ServerCapabilities,
     ServerConfig,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
 
-use super::revisions::{INITIALIZE_METHOD, NEWEST_REVISION_WITH_INITIALIZE, SPOKEN_REVISIONS};
+use super::revisions::{
+    INITIALIZE_METHOD, NEWEST_REVISION_WITH_INITIALIZE, SPOKEN_REVISIONS, unknown_method,
+};
 use super::tool_answer::tool_answer;
 use super::tool_list::{Caller, ToolList};
 use crate::error::INTERNAL_ERROR_MESSAGE;
@@ -116,10 +118,6 @@ impl ServerHandler for McpServerHandler {
                 None,
             ));
         }
-        Err(ErrorData::new(
-            ErrorCode::METHOD_NOT_FOUND,
-            "Unknown method. This server has tools only: call tools/list or tools/call.",
-            None,
-        ))
+        Err(unknown_method())
     }
 }

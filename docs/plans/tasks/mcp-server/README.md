@@ -123,12 +123,14 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D34 (2026-12-30, part 10): the clients and the suite are Playwright specs on Node in the `server e2e` jobs, not scripts on Bun as the part said. Reason: the server's fixture and the reports for `acceptance` are there, and Playwright runs on Node.
 - D35 (2026-12-30, part 10): the suite runs every scenario of a revision, also those that are left out. An entry that passes fails the test, and so does a scenario or a check the suite does not have. Reason: the file cannot go stale, and the form of each answer is checked everywhere.
 - D36 (2026-12-30, part 10): the changelog and the landing page's comparison say that agents list, read and make diagrams, and nothing of proposals. Reason: nobody can review one before `proposals-panel`, which adds that.
+- D37 (2026-12-30, part 10): `initialize` as a request of 2026-07-28, with that revision in its header and in `_meta`, is an unknown method, 404 with `-32601`. Without the `_meta` it is an older client that asks for that revision, and D2 stays. Reason: the conformance suite found it; that revision has no `initialize`, and only its requests have the `_meta`.
 
 
 ## Handoff
 
-- Done: part 10, the last. `apps/web/tests/server/mcp-clients.spec.ts` connects the official client of 2026-07-28 and the official SDK of 2025-11-25 (MC-01.3); `mcp-conformance.spec.ts` runs the conformance suite in all three revisions through `mcp-token-proxy.ts`, since the suite has no option for a token. What is left out stands in `scripts/ci/mcp-conformance-left-out.json`, one reason each. The packages are exact development dependencies of `apps/web`.
+- Done: part 10, the last. `apps/web/tests/server/mcp-clients.spec.ts` connects the official client of 2026-07-28 and the official SDK of 2025-11-25 (MC-01.3); `mcp-conformance.spec.ts` runs the conformance suite in all three revisions through `mcp-token-proxy.ts`, since the suite has no option for a token. What is left out stands in `scripts/ci/mcp-conformance-left-out.json`, one reason each. The suite found one mistake of the server, D37. The packages are exact development dependencies of `apps/web`.
 - CI on part 9's commit `9927d0f4`: all passed but `mc_06_3_no_deep_argument_ends_the_process`, on both databases. The test was wrong, not the server: without a token a message above 512 KiB is 413 (D28), and the test now expects that.
+- PF-04.1 (`pictures-speed.spec.ts`) failed once on `207494e4` with a task of 94 ms while typing, none of it of the pictures. This branch changes no code of the editor, and the test has failed so on a commit of docs before; the next commit runs it again, and no limit is widened.
 - The size of the image: 25,962,183 bytes of gzip on `9927d0f4`, after 25,858,608 in part 1, of a budget of 26,740,000.
 - The suite runs against a server with a public URL. Without one the server takes the request's own `Host` for its name (SV-04.13), so `dns-rebinding-protection` would fail there; a token is needed all the same.
 - For `mcp-setup-and-reference`: the tools are in `crates/dbtablesketch-server/mcp/tools.json`; the address is the server's with `/mcp`; a program sends `Authorization: Bearer <token>`, and its client adds `MCP-Protocol-Version` and, in the newest revision, `Mcp-Method` and `Mcp-Name`. No release carries `tools.json` or `openapi/v1.json` as an asset yet: D31 wants both, and that task adds them.
@@ -157,6 +159,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - `assistant-panel` (#1400) runs beside this task, in the editor and in the core's undo history.
 - Left: nothing in this plan; the adviser merges and folds. Every criterion of Base has a test that names it, but for the Playwright half of MC-04.3.
 - Local checks: format, lint and types of what changed, with the 5 known type errors for the WASM modules, which are not built in this worktree; `cargo check` of the changed test file and `cargo fmt --check`.
-- Decisions: D1 to D36; D34 to D36 are part 10's.
+- Decisions: D1 to D37; D34 to D37 are part 10's.
 - Files: the three new ones in `apps/web/tests/server/`, `api-token-steps.ts`, `scripts/ci/mcp-conformance-left-out.json`, `apps/web/package.json`, `bun.lock`, `tests/v1_deep_bodies.rs`, `CHANGELOG.md`, `website/lib/landing/feature-comparison.ts` and the docs 04, 08, 09 and 10.
 - Open questions: none.
