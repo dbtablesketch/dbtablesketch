@@ -104,6 +104,8 @@ test("AI-07.4 the other person sees what was applied, and Undo all, Undo and Red
   await applyWishlists(page);
   await expect(card(adminPage, "coupons")).toHaveCount(0);
 
+  // A click by a script does not move the focus, as one of a person does.
+  await undoAll(page).focus();
   await clickTwice(undoAll(page));
   await expect(lastAnswer(page)).toContainText("Undone:");
   await expect(page.getByText(`Undone: ${stepName}`).first()).toBeAttached();

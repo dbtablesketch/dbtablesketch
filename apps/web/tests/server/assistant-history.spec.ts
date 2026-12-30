@@ -154,6 +154,7 @@ for (const way of ["/new", "New chat"] as const) {
     const { bodyText } = provider.requests.at(-1)!;
     expect(bodyText).not.toContain(secret);
     expect(bodyText).not.toContain("/new");
+    await expect.poll(() => storedChats(page)).toContain("Eight tables.");
     await page.reload();
     await expect(chatMessages(page)).toHaveCount(2);
   });

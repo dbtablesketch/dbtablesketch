@@ -525,10 +525,10 @@ export class AssistantChatState implements AssistantChat {
   /** The chat as the storage gets it, also in the middle of an answer. */
   #chatToKeep(): KeptChat {
     const asking = this.#asking;
-    const messages = $state.snapshot(this.#messages);
+    let messages = $state.snapshot(this.#messages);
     if (asking !== null && asking.replaced !== null && !this.#hasAnything(asking.answerId)) {
       // After a reload nothing more comes of the new answer, so the old one is there again.
-      messages.splice(-1, 1, $state.snapshot(asking.replaced));
+      messages = [...messages.slice(0, -1), $state.snapshot(asking.replaced)];
     }
     const keptMessages = messages.slice(-mostKeptMessages);
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- never changed

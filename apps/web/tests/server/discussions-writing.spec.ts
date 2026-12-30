@@ -180,6 +180,7 @@ test("DS-02.1 a discussion about a table that was just drawn waits until the ser
     .getByRole("toolbar", { name: "Canvas tools" })
     .getByRole("button", { name: "Table", exact: true })
     .click();
+  await expect(page.getByTestId("status-bar")).toContainText("18 tables");
   await page.keyboard.press("Escape");
   await page.keyboard.press("ControlOrMeta+Shift+;");
   await expect(discussedObject(page)).toBeVisible();
