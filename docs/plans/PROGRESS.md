@@ -746,3 +746,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   Browser and Self-Hosted (#280, the owner's wish).
 - 2026-12-30: Merged the MCP server (#1412, ten parts):
   38 criteria ticked, 1274 / 1423; archived.
+- 2026-12-30: The speed of hostile messages (DS-10.5) is measured in the `performance`
+  job, and the AI tab is compared with gray text edges: both tests failed by chance.

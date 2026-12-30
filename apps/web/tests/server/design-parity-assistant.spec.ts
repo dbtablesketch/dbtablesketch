@@ -26,6 +26,10 @@ import { openOnlineShop, storeOnlineShop } from "./diagram-steps";
 import { rightPanel } from "./discussion-steps";
 import { expect, test } from "./server-fixture";
 
+// Letters with gray edges in both pages. The colored edges reach one pixel out of a letter's box, and the
+// browser cuts them off or not with how much of the page it paints anew: no difference of the two.
+test.use({ launchOptions: { args: ["--disable-lcd-text"] } });
+
 const viewNames = [
   "assistant",
   "assistant-empty",

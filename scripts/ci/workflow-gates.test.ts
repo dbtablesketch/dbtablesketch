@@ -429,6 +429,7 @@ describe("ci.yml", () => {
       "apps/web/src/lib/features/shell/diagram-editor.svelte",
       "apps/web/src/lib/features/shell/virtual-window.ts",
       "apps/web/src/lib/features/issues/issues-panel.svelte",
+      "apps/web/src/lib/features/discussions/message-text/message-text.svelte",
     ]) {
       expect(areasFor([file]).canvas, file).toBe(true);
     }
