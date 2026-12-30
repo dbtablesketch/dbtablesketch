@@ -71,7 +71,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-30.
 - [x] Part 1 Which versions the site has (2026-12-30)
 - [x] Part 2 The app of a tag (2026-12-30)
-- [ ] Part 3 Two sites in one folder
+- [x] Part 3 Two sites in one folder (2026-12-30)
 - [ ] Part 4 From one to the other, and from the app
 - [ ] Part 5 Deep links, robots, the live check, and ready
 
@@ -83,59 +83,61 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2026-12-30, adviser): `/api/` and `/mcp/` are built for the root alone, from the shown stable release, as WS-04.1 says.
 - D5 (2026-12-30, part 2): the beta has every stored name to itself, the last copy (`dbtablesketch.clipboard`), light or dark (`mode-watcher-mode`) and the folder window's id among them. Reason: a beta's copy may be in a newer `format_version`, and a copy still goes from one app to the other through the system clipboard, as from one computer to another.
 - D6 (2026-12-30, part 2): CI builds the tag's app in a step of its own before Playwright, whose web server has ten minutes for everything it builds. The cache key also has a hash of the origin trial's token, which is in the built page: a deploy takes only a build with its own token, a pull request (it has none) also the one `develop` built.
+- D7 (2026-12-30, part 3): what only the fixture's `develop` has in the app is a template on the start page, not a type of a column. Reason: the types come from the core, so another one needs a second build of the WebAssembly modules for each run, and the template goes the same way from the commit to the built app. WS-04.2 says "table type": the adviser rewords it at the fold or asks for the type.
+- D8 (2026-12-30, part 3): while no beta is newer than the stable release, `/next/download/` shows the stable one, with the page's own words that no beta is newer. Reason: the last beta before a stable release is older than it, and nobody should install it.
 
 ## Handoff
 
-- Done: parts 1 and 2. Part 2:
-  - `storageName(name)` (`apps/web/src/lib/storage/storage-names.ts`) gives the
-    name as it is, and `next-<name>` in a build whose base path ends in
-    `/next/app` (`__APP_BASE_PATH__`, set in `vite.config.ts`). Every stored
-    name goes through it: databases, local and session storage, locks,
-    channels, folder windows, and mode-watcher's two.
-  - An ESLint rule (`eslint.config.js`, WS-04.2) finds a name that does not and
-    says what to do. `storage-names.test.ts` holds the list of today's names: a
-    new name needs a line there.
-  - `buildTaggedApp` (`scripts/build-tagged-app.ts`) installs, builds the
-    modules and the app in the tag's checkout with the tools the tag pins, and
-    keeps the build in `TAGGED_APP_CACHE`. `website.yml` names the cache key,
-    restores and builds. Without a stable tag there is no key and none of it runs.
-- Names both builds share: none of the app's. SvelteKit's own `sveltekit:*` keys
-  in session storage (a tab's scroll positions and snapshots) are the same in
-  both; the app keeps nothing of a person's there.
-- Checked by hand: the lint rule on a sample file with four wrong names and two
-  right ones; a small Vite build at `/app`, `/next/app` and the root, whose
-  names came out right; `--cache-keys` with today's tags (betas only) gives
-  nothing.
-- Local checks: format, lint and the type checks pass, but for the five errors
-  about `core/wasm-modules/`, which is not built in this worktree.
-- Not run yet: every test of this part (`scripts/build-tagged-app.test.ts`,
-  `scripts/build-pages-site.test.ts`, `scripts/ci/workflow-gates.test.ts`,
-  `apps/web/src/lib/storage/storage-names.test.ts`). CI on the commit is still
-  open. No real tag has been built, neither here nor in CI, since no stable tag
-  exists: what it costs without the cache is not measured.
-- CI of `c00f30bc` (part 1): `website build` passed, with the website's
-  end-to-end tests on the site it builds today, and no other job had failed. `js`,
-  with part 1's own unit tests, had not started when this part was pushed, which
-  cancels that run: those tests run for the first time on this part's commit.
-  Part 3 reads its check runs first.
-- For part 3:
-  - `buildPagesSite` takes `builders` (`runStep`, `buildTaggedApp`) in place of
-    `runStep`; a fixture repository gives its own.
-  - The end-to-end steps of `apps/web/tests/e2e/` read the names of `/app/`. A
-    test of `/next/app/` needs `storageNameAt("/next/app", name)`, also for the
-    first-visit answer (`first-visit-answered.ts`).
-  - The tag's app is built with the Bun of the runner, not the one the tag
-    names in `packageManager`.
-  - `/next/` still gets `/api/` and `/mcp/` when the shown release has the files
-    (D4 is not built yet), and both builds show the same release.
-    `repositoryFileLink` (`website/components/mdx.tsx`) links files at
-    `blob/develop` in the stable docs too.
-- Known difference (part 1): with the history there, About names the release when
-  the built commit itself has its tag (`apps/web/vite.config.ts`).
-- Checked by the adviser on the commit, read line by line: the names of today, the lint rule, the build of a tag and its cache; its tests were still open in CI
-- Left: parts 3 to 5.
-- Decisions: D5 and D6.
-- Files: the ones above, every file with a stored name (its line and the
-  import), `scripts/site-versions.ts` (`normalizeBasePath` moved there),
-  `scripts/ci/changes.ts`, `docs/plans/07-site.md`.
-- Open questions: none.
+- Done: parts 1 to 3. Part 3:
+  - `buildPagesSite` tells each version's website its channel (`SITE_CHANNEL`),
+    the docs pages the other version has (`SITE_OTHER_DOCS_PAGES`, from
+    `docsPagesOf` in `scripts/site-versions.ts`, which reads git) and for a tag its
+    name (`SITE_CONTENT_TAG`). Without a stable tag it sets none of them.
+    `website/lib/site-channel.ts` and `contentReference` read them.
+  - `BetaBanner` (`website/components/beta-banner.tsx`) is on every page of
+    `/next/` and links the stable page of the same address, or the stable site's
+    first page (`website/lib/stable-page.ts`). It stays on top while scrolling and
+    cannot be closed.
+  - `/next/download/` shows the newest beta with the stable release beside it
+    (`betaShownFirst`, `newestStable`); `/next/api/` and `/next/mcp/` are gone, and
+    nothing in the beta links or names them.
+  - The stable docs link files at their tag (`repositoryFileLink`).
+  - The fixture: `website/scripts/fixtures/versioned-repository.ts` clones this
+    repository into a temporary folder, tags `v0.1.0` there and adds a commit with a
+    template and a docs page; `build-versioned-fixture-site.ts` builds the whole site
+    from it into `website/out-versioned-site`. The Playwright project
+    `versioned-site` tests it (`versioned-site.spec.ts`).
+- Looked at in the dev server: the banner in light and dark, at 1280 and 390 px, on
+  the landing page, the docs (scrolled) and the download page.
+- Local checks: format, lint and the type checks pass, but for the five errors about
+  `core/wasm-modules/`, which is not built in this worktree.
+- Not run yet: every test of this part (`versioned-site.spec.ts`, `stable-page.test.ts`,
+  `site-channel.test.ts` and the ones added to `build-pages-site.test.ts`,
+  `site-versions.test.ts`, `fetch-shown-release.test.ts` and
+  `release-channels.test.ts`). CI on the commit is still open.
+- `website build` before this part: 8 min 7 s on `develop` (`d17948d5`), 3 min 42 s of it
+  the step that builds and tests the site. After: part 4 reads it from this part's run;
+  more than 4 minutes longer means something has to go.
+- For part 4:
+  - `otherDocsPages()` and `siteChannel()` give the docs' switch what it needs, in
+    both builds; both are for the server side only, so hand them on as props, as the
+    root layout does for the banner.
+  - The fixture's own docs page (`betaOnlyDocsPage`) has a word no other page has,
+    `quillfeather`, for the search of each site.
+  - `createDiagramInApp(page, siteBasePath)` works in both apps.
+  - "Edit on GitHub" in the stable docs leads to the page at `develop`, where changes
+    are made; a page that `develop` no longer has would be missing there.
+- For part 5: `serve-pages-site.ts` already answers a missing page under `/next/` with
+  the root's `404.html`. The example link in `/agents.md` names a file at `develop` in
+  both versions.
+- Still true from parts 1 and 2: no real tag has been built, so what one costs without
+  the cache is not measured; a tag's app is built with the runner's Bun, not the one the
+  tag names; a new stored name goes through `storageName` and into the list of
+  `storage-names.test.ts`.
+- Left: parts 4 and 5.
+- Decisions: D7 and D8.
+- Files: the ones above, `scripts/build-pages-site.ts`, `website/playwright.config.ts`,
+  `website/app/layout.tsx`, `website/app/global.css` (the header below the banner),
+  `website/lib/download/`, `website/scripts/fetch-shown-release.ts`,
+  `docs/plans/07-site.md`.
+- Open questions: none (D7 asks the adviser for one word in WS-04.2).

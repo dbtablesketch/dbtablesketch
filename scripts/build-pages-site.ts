@@ -12,6 +12,7 @@ import { join } from "node:path";
 
 import { appBuildEnvironment, buildTaggedApp } from "./build-tagged-app";
 import {
+  docsPagesOf,
   normalizeBasePath,
   readVersionTags,
   type SiteVersion,
@@ -27,20 +28,17 @@ export type BuildStep = {
 
 /**
  * The two builds of a version and their settings: the website at the base path, the app under
- * /app. `contentRoot` is the checkout the website reads its content from, when it is not its own.
+ * /app. `websiteSettings` are the website's own beside its base path (`websiteSettingsOf`).
  */
 export function pagesBuildSteps(
   basePath: string,
   appChannel: string,
-  contentRoot?: string,
+  websiteSettings: Record<string, string> = {},
 ): BuildStep[] {
   return [
     {
       folder: "website",
-      environment: {
-        NEXT_PUBLIC_BASE_PATH: basePath,
-        ...(contentRoot === undefined ? {} : { SITE_CONTENT_ROOT: contentRoot }),
-      },
+      environment: { NEXT_PUBLIC_BASE_PATH: basePath, ...websiteSettings },
     },
     {
       folder: "apps/web",
@@ -49,10 +47,36 @@ export function pagesBuildSteps(
   ];
 }
 
+/**
+ * What the website of one version is told beside its base path: which version it is, the docs pages
+ * the other one has, and for a tag the checkout its content comes from with the tag's name, for the
+ * links to files on GitHub. Nothing while the site has one version alone (WS-04.1).
+ */
+function websiteSettingsOf(
+  repositoryRoot: string,
+  checkoutFolder: string,
+  version: SiteVersion,
+  versions: SiteVersion[],
+): Record<string, string> {
+  const otherVersion = versions.find((candidate) => candidate !== version);
+  if (otherVersion === undefined) {
+    return {};
+  }
+  const otherReference =
+    otherVersion.gitReference === null ? "HEAD" : `refs/tags/${otherVersion.gitReference}`;
+  return {
+    SITE_CHANNEL: version.channel,
+    SITE_OTHER_DOCS_PAGES: docsPagesOf(repositoryRoot, otherReference).join(" "),
+    ...(version.gitReference === null
+      ? {}
+      : { SITE_CONTENT_ROOT: checkoutFolder, SITE_CONTENT_TAG: version.gitReference }),
+  };
+}
+
 /** Runs one build; `repositoryRoot` is the checkout its folder is in. */
 export type RunBuildStep = (repositoryRoot: string, step: BuildStep) => void;
 
-function runBuildStep(repositoryRoot: string, step: BuildStep): void {
+export function runBuildStep(repositoryRoot: string, step: BuildStep): void {
   execFileSync("bun", ["run", "build"], {
     cwd: join(repositoryRoot, step.folder),
     stdio: "inherit",
@@ -90,11 +114,12 @@ function buildSiteVersion(
   checkoutFolder: string,
   basePath: string,
   channel: string,
+  websiteSettings: Record<string, string>,
   builders: SiteBuilders,
 ): void {
   const isTagged = checkoutFolder !== repositoryRoot;
   let builtAppFolder = join(repositoryRoot, "apps", "web", "build");
-  for (const step of pagesBuildSteps(basePath, channel, isTagged ? checkoutFolder : undefined)) {
+  for (const step of pagesBuildSteps(basePath, channel, websiteSettings)) {
     // The website's code is always this checkout's; only the app is built in the version's own.
     if (isTagged && step.folder === "apps/web") {
       builtAppFolder = builders.buildTaggedApp(checkoutFolder, step.environment);
@@ -138,6 +163,7 @@ export function buildPagesSite(
           checkoutFolder,
           versionBasePath,
           version.channel,
+          websiteSettingsOf(repositoryRoot, checkoutFolder, version, versions),
           builders,
         );
       };

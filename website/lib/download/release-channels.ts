@@ -11,7 +11,7 @@ export type ReleaseChannels = Record<ReleaseChannel, ShownRelease | null>;
 /** The newest stable and the newest beta, unless the stable is newer than every beta. */
 export function releaseChannelsOf(release: ShownRelease): ReleaseChannels {
   if (release.channel === "beta") {
-    return { stable: null, beta: release };
+    return { stable: release.newestStable ?? null, beta: release };
   }
   return { stable: release, beta: release.newerBeta ?? null };
 }

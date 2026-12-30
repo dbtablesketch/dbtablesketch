@@ -62,6 +62,31 @@ export function readVersionTags(repositoryRoot: string): string[] {
 }
 
 /**
+ * The docs pages a tag or a commit has (`/docs/getting-started/`), read from git, so one version's
+ * build knows which pages the other has without its checkout.
+ */
+export function docsPagesOf(repositoryRoot: string, gitReference: string): string[] {
+  const wikiFolder = "docs/wiki/";
+  // -z: git would put quotes around a name with other than plain letters.
+  return gitOutput(repositoryRoot, [
+    "ls-tree",
+    "-r",
+    "-z",
+    "--name-only",
+    gitReference,
+    "--",
+    wikiFolder,
+  ])
+    .split("\0")
+    .filter((path) => /\.mdx?$/.test(path))
+    .map((path) => {
+      const pageName = path.slice(wikiFolder.length).replace(/\.mdx?$/, "");
+      const pagePath = pageName.replace(/(^|\/)index$/, "");
+      return pagePath === "" ? "/docs/" : `/docs/${pagePath}/`;
+    });
+}
+
+/**
  * Checks a tag out in a worktree of its own, in a temporary folder, and removes the worktree when
  * `useCheckout` has ended, also after a failure. An error names the tag.
  */

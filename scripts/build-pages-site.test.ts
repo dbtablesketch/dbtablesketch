@@ -132,6 +132,45 @@ describe("the versions in one folder", () => {
     expect(readdirSync(join(repositoryFolder, "website"))).toEqual(["out"]);
   });
 
+  test("WS-04.1 each version's website knows its channel, its tag and the other's docs pages", () => {
+    const addDocsPage = (name: string): void => {
+      const wikiFolder = join(repositoryFolder, "docs", "wiki");
+      mkdirSync(wikiFolder, { recursive: true });
+      writeFileSync(join(wikiFolder, `${name}.md`), name);
+      git("add", "docs");
+      git("commit", "--quiet", "--no-gpg-sign", "-m", name);
+    };
+    addDocsPage("index");
+    git("tag", "--no-sign", "v1.1.0");
+    addDocsPage("newer");
+    const websiteSettings: Record<string, string>[] = [];
+    const recordingBuilders: SiteBuilders = {
+      ...fixtureBuilders,
+      runStep: (repositoryRoot, step) => {
+        if (step.folder === "website") {
+          websiteSettings.push(step.environment);
+        }
+        fixtureBuilders.runStep(repositoryRoot, step);
+      },
+    };
+    const versions = siteVersionsFrom(["v1.1.0"], "dev");
+    buildPagesSite(repositoryFolder, "/base", versions, recordingBuilders);
+    expect(websiteSettings).toEqual([
+      {
+        NEXT_PUBLIC_BASE_PATH: "/base/next",
+        SITE_CHANNEL: "beta",
+        SITE_OTHER_DOCS_PAGES: "/docs/",
+      },
+      {
+        NEXT_PUBLIC_BASE_PATH: "/base",
+        SITE_CHANNEL: "stable",
+        SITE_OTHER_DOCS_PAGES: "/docs/ /docs/newer/",
+        SITE_CONTENT_ROOT: expect.any(String),
+        SITE_CONTENT_TAG: "v1.1.0",
+      },
+    ]);
+  });
+
   test("WS-04.1 the website builds with today's code, and only the app in the tag's checkout", () => {
     const stepFolders: string[] = [];
     const versions = siteVersionsFrom(["v1.0.0"], "dev");

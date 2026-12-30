@@ -10,6 +10,11 @@ export function contentRoot(websiteFolder: string = process.cwd()): string {
   return namedFolder === "" ? join(websiteFolder, "..") : resolve(namedFolder);
 }
 
+/** The tag or branch on GitHub that holds the content: `SITE_CONTENT_TAG` beside the setting above. */
+export function contentReference(): string {
+  return process.env.SITE_CONTENT_TAG || "develop";
+}
+
 /** The folder of the user docs in the content's checkout. */
 export function wikiFolder(websiteFolder?: string): string {
   return join(contentRoot(websiteFolder), "docs", "wiki");

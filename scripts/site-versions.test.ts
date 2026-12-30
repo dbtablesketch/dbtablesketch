@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { readVersionTags, siteVersionsFrom, withTagCheckout } from "./site-versions";
+import { docsPagesOf, readVersionTags, siteVersionsFrom, withTagCheckout } from "./site-versions";
 
 describe("the versions of the site", () => {
   test("WS-04.1 without a tag the site is one build from the checkout with its own channel", () => {
@@ -108,5 +108,22 @@ describe("the tags and the checkout of one", () => {
     ).toThrow("The site of v1.0.0 could not be built: no such component");
     expect(() => withTagCheckout(repositoryFolder, "v9.0.0", () => "")).toThrow("v9.0.0");
     expect(git(repositoryFolder, "worktree", "list").trim().split("\n")).toHaveLength(1);
+  });
+
+  test("WS-04.1 the docs pages of a tag are read from git, a folder's index as the folder", () => {
+    const editorFolder = join(repositoryFolder, "docs", "wiki", "editor");
+    mkdirSync(editorFolder, { recursive: true });
+    for (const fileName of ["../index.md", "index.md", "canvas.mdx", "meta.json"]) {
+      writeFileSync(join(editorFolder, fileName), fileName);
+    }
+    git(repositoryFolder, "add", "docs");
+    git(repositoryFolder, "commit", "--quiet", "--no-gpg-sign", "-m", "docs");
+    git(repositoryFolder, "tag", "--no-sign", "v9.0.0");
+    rmSync(join(repositoryFolder, "docs"), { recursive: true });
+    expect(docsPagesOf(repositoryFolder, "refs/tags/v9.0.0").sort()).toEqual([
+      "/docs/",
+      "/docs/editor/",
+      "/docs/editor/canvas/",
+    ]);
   });
 });

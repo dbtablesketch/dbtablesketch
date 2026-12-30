@@ -26,7 +26,10 @@ const releaseSpecs =
   /(download-page|install-with-ai|landing-self-host|reference-absent)\.spec\.ts$/;
 const referenceSpecs = /reference-pages\.spec\.ts$/;
 const oneReferenceSpecs = /reference-one-file\.spec\.ts$/;
-const fixtureSpecs = [releaseSpecs, referenceSpecs, oneReferenceSpecs];
+// The whole site with a stable release at the root and the beta at /next/ (WS-04), apps included
+// (scripts/build-versioned-fixture-site.ts).
+const versionedSiteSpecs = /versioned-site\.spec\.ts$/;
+const fixtureSpecs = [releaseSpecs, referenceSpecs, oneReferenceSpecs, versionedSiteSpecs];
 const fixtureSites = [
   {
     name: "with-release",
@@ -48,6 +51,14 @@ const fixtureSites = [
     folder: "out-with-one-reference",
     port: port + 4,
     specs: oneReferenceSpecs,
+  },
+  {
+    name: "versioned-site",
+    folder: "out-versioned-site",
+    port: port + 5,
+    specs: versionedSiteSpecs,
+    // Built by its own server's command, whose time limit it then has to itself.
+    buildCommand: "bun scripts/build-versioned-fixture-site.ts",
   },
 ];
 
@@ -102,7 +113,8 @@ export default defineConfig({
           timeout: 600_000,
         },
         ...fixtureSites.map((fixtureSite) => ({
-          command: `bun scripts/serve-pages-site.ts ${fixtureSite.folder} ${fixtureSite.port} ${basePath}`,
+          command: `${"buildCommand" in fixtureSite ? `${fixtureSite.buildCommand} && ` : ""}bun scripts/serve-pages-site.ts ${fixtureSite.folder} ${fixtureSite.port} ${basePath}`,
+          env: { PAGES_BASE_PATH: basePath },
           url: `http://127.0.0.1:${fixtureSite.port}${basePath}/`,
           reuseExistingServer: false,
           timeout: 600_000,

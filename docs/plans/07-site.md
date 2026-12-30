@@ -217,12 +217,19 @@ As in SendMock:
 | Path | Built from | Banner |
 | --- | --- | --- |
 | `/` | newest stable tag | none |
-| `/next/` | `develop` | "Beta docs" with a link to stable |
+| `/next/` | `develop` | "Beta", with a link to the same page of the stable site |
 | `/vX.Y/` | newest tag of each older minor | "Older release" with a link to latest |
 | `/` before the first stable tag | `develop` | "Preview" |
 
 - WS-04 (Phase 4b, D33) builds `/` and, once a stable tag exists, `/next/`; the
   older minors at `/vX.Y/` come later. `/api/` and `/mcp/` exist only at the root
+- Each version's website build is told its channel (`SITE_CHANNEL`), the docs
+  pages the other version has (`SITE_OTHER_DOCS_PAGES`) and, for a tag, its name
+  (`SITE_CONTENT_TAG`), which the docs' links to files on GitHub use. The Beta
+  banner leads to the stable site's first page when that site lacks the page.
+  Without a stable tag none of them is set
+- `/next/download/` shows the newest beta with the stable release beside it, and
+  the stable release while no beta is newer
 - The version list comes from git tags through one unit-tested function
 - The website's code is always today's, so an older version gets the current
   look and switcher; `SITE_CONTENT_ROOT` names the checkout its content comes
@@ -243,7 +250,9 @@ As in SendMock:
   in `?route=` (deep links into the app, `11-ui-architecture.md`)
 - Version switcher at the top of the docs sidebar keeps the same page
 - Every deploy rebuilds every version; Playwright tests the versioned output
-  under the Pages base path before upload
+  under the Pages base path before upload. A second site from a fixture
+  repository with a stable tag (`website/scripts/build-versioned-fixture-site.ts`)
+  shows both versions before a real stable release exists
 
 ## Deploys
 

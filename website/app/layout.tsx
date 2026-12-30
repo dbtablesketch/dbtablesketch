@@ -5,9 +5,11 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 
+import { BetaBanner } from "@/components/beta-banner";
 import { basePath } from "@/lib/base-path";
 import { siteDescription, siteTitle } from "@/lib/page-metadata";
 import { siteOrigin } from "@/lib/site-address";
+import { otherDocsPages, siteChannel } from "@/lib/site-channel";
 import { cn } from "@/lib/utils";
 
 // Fonts are downloaded at build time and served from this site: no requests to Google.
@@ -44,6 +46,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             options: { type: "static", api: `${basePath}/api/search` },
           }}
         >
+          {siteChannel() === "beta" && <BetaBanner stableDocsPages={otherDocsPages()} />}
           {children}
         </RootProvider>
       </body>
