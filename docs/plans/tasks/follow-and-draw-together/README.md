@@ -108,6 +108,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   message `drawing`, which a page only sends, so it could not fail. It looks for `drawings` now.
 - Local checks on part 6: prettier and eslint pass on every changed file, the typecheck of every package too, but
   for the 5 errors "Cannot find module './wasm-modules/...'" of the unbuilt core in `svelte-check`. No Rust changed.
+- Checked by the adviser on the commit `b85d5d9b` read against RT-09.3 and RT-09.6 to RT-09.8, and the description; nothing found. No test of the plan has run.
 - Left: for the adviser, once there are runners: push, open the pull request with
   `~/prefetch/dbtablesketch/follow-and-draw-together/body.md`, read every check, `gh pr ready`. To look at first:
   `firstLoadGzipBytes` (the build was not made), RT-08.7 and RT-09.8, and `design-preview-flag.test.ts`.
