@@ -106,6 +106,14 @@ class FakeHistory implements UndoHistory {
   }
 }
 
+/** Keeps nothing; how a chat is kept is in `chat-keeping.svelte.test.ts`. */
+const noChatPlace: AssistantChatPorts["chatPlace"] = {
+  read: async () => null,
+  write: async () => {},
+  remove: async () => {},
+  follow: () => () => {},
+};
+
 function openChat(changedPorts: Partial<AssistantChatPorts> = {}) {
   const answers: FakeAnswer[] = [];
   const reviewed: AnswerChanges[] = [];
@@ -131,6 +139,7 @@ function openChat(changedPorts: Partial<AssistantChatPorts> = {}) {
     },
     showChanges: async () => null,
     undoHistory: history,
+    chatPlace: noChatPlace,
     ...changedPorts,
   });
   const send = async (words: string) => {

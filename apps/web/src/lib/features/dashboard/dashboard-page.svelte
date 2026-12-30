@@ -19,6 +19,7 @@
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
   import * as Tooltip from "@dbtablesketch/ui/components/ui/tooltip/index.js";
 
+  import { forgetAssistantChats } from "#lib/features/assistant/forget-chats.ts";
   import { allowedActionsOf } from "#lib/features/diagrams/access-level-rules.ts";
   import DeleteDiagramDialog from "#lib/features/diagrams/delete-diagram-dialog.svelte";
   import { forgetUnchangedTemplateDiagram } from "#lib/features/diagrams/unchanged-templates.ts";
@@ -378,6 +379,7 @@
   async function deleteDiagram(diagram: DashboardDiagram) {
     try {
       await dashboard.remove(diagram.id);
+      await forgetAssistantChats?.ofDiagram(diagram.id);
       forgetUnchangedTemplateDiagram(diagram.id, place);
       diagramToDelete = null;
       toast.success(messages.diagramDeleted(diagram.name));

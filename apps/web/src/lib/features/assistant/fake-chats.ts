@@ -24,6 +24,8 @@ export type FakeChat = {
   messagesLeft?: number;
   limitEndsAt?: Date;
   closedReason?: string;
+  unseenMessageCount?: number;
+  isNotKept?: boolean;
 };
 
 const question: ChatMessage = {
@@ -186,6 +188,20 @@ const chats: Record<string, () => FakeChat> = {
     messages: [question, answer({ suggestion: openSuggestion() })],
     messagesLeft: 0,
     limitEndsAt: new Date("2026-12-31T00:00:00Z"),
+  }),
+  // The first question and its answer are too long ago for the next question (AI-09.4).
+  "assistant-long-chat": () => ({
+    messages: [
+      question,
+      answer(),
+      { ...question, id: "later-question", text: "How do I list the orders of one person?" },
+      answer({ id: "later-answer", text: wordsText }),
+    ],
+    unseenMessageCount: 2,
+  }),
+  "assistant-not-kept": () => ({
+    messages: [question, answer({ suggestion: openSuggestion() })],
+    isNotKept: true,
   }),
   "assistant-read-only": () => ({
     messages: [question, answer()],

@@ -12,6 +12,8 @@
   } from "#lib/features/discussions/message-length.ts";
   import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
 
+  import { isNewChatCommand } from "./assistant-chat.ts";
+
   type Props = {
     text: string;
     isAnswering: boolean;
@@ -29,7 +31,9 @@
   let field = $state<HTMLTextAreaElement | null>(null);
   const characterCount = $derived(shownCharacterCount(text));
   const isTooLong = $derived(characterCount !== null && characterCount > longestMessage);
-  const isSendable = $derived(!isAnswering && limitReason === null && canBeSent(text));
+  const isSendable = $derived(
+    !isAnswering && canBeSent(text) && (limitReason === null || isNewChatCommand(text)),
+  );
   const descriptionIds = $derived(
     [
       `${fieldId}-hint`,

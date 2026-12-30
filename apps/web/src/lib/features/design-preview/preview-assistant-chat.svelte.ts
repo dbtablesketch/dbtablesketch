@@ -1,6 +1,7 @@
 // The chat of the design preview's AI tab: it begins as one of the made-up chats and answers by itself,
 // a piece at a time. Nothing leaves the page and nothing outlives a reload.
 import {
+  isNewChatCommand,
   writtenAnswer,
   type AssistantAnswer,
   type AssistantChat,
@@ -23,6 +24,8 @@ export class PreviewAssistantChat implements AssistantChat {
   readonly provider = fakeProvider;
   readonly closedReason: string | null;
   readonly limitEndsAt: Date | null;
+  readonly isNotKept: boolean;
+  unseenMessageCount = $state(0);
   draft = $state("");
   consent = $state<AssistantChat["consent"]>("given");
   problem = $state<string | null>(null);
@@ -63,6 +66,8 @@ export class PreviewAssistantChat implements AssistantChat {
     this.problem = chat.problem ?? null;
     this.messagesLeft = chat.messagesLeft ?? null;
     this.limitEndsAt = chat.limitEndsAt ?? null;
+    this.unseenMessageCount = chat.unseenMessageCount ?? 0;
+    this.isNotKept = chat.isNotKept ?? false;
     this.closedReason = chat.closedReason ?? null;
   }
 
@@ -74,7 +79,19 @@ export class PreviewAssistantChat implements AssistantChat {
     const text = this.draft;
     this.draft = "";
     this.problem = null;
-    this.#ask(text);
+    if (isNewChatCommand(text)) {
+      this.startNewChat();
+    } else {
+      this.#ask(text);
+    }
+  }
+
+  startNewChat(): void {
+    this.#endAnswer("stopped");
+    this.#messages = [];
+    this.#applied = null;
+    this.unseenMessageCount = 0;
+    this.problem = null;
   }
 
   continueAnswer(): void {

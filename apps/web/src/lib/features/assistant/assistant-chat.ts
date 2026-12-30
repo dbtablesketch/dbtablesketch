@@ -58,9 +58,15 @@ export interface AssistantChat {
   readonly limitEndsAt: Date | null;
   /** Why nothing can be asked here, such as a diagram that is not saved yet (AI-01.5). */
   readonly closedReason: string | null;
+  /** How many of the oldest messages the assistant does not get any more (AI-09.4). */
+  readonly unseenMessageCount: number;
+  /** Whether the browser cannot store the chat, which is gone once the tab is closed (AI-09.5). */
+  readonly isNotKept: boolean;
   giveConsent(): void;
-  /** Sends the draft. */
+  /** Sends the draft, or starts a new chat when it is `/new`. */
   send(): void;
+  /** Empties the chat and deletes what is stored of it (AI-09.3). An answer that runs ends. */
+  startNewChat(): void;
   stop(): void;
   /** Asks for the rest of an answer that was cut off (AI-03.5). */
   continueAnswer(): void;
@@ -72,6 +78,11 @@ export interface AssistantChat {
   viewChanges(answerId: string): void;
   /** Takes the applied changes back, all of them or none, and is done once that is known (AI-07.4). */
   undoChanges(answerId: string): void | Promise<void>;
+}
+
+/** Whether a draft is the command that starts a new chat, which is never sent (AI-09.3). */
+export function isNewChatCommand(draft: string): boolean {
+  return draft.trim().toLowerCase() === "/new";
 }
 
 /** The answer that is being written, null when there is none. */

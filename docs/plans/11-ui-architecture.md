@@ -769,6 +769,19 @@ AI-01, AI-11), and the panel is in the editor (task `assistant-panel`):
   Undo, with its message or refusal, and only while the step is the next one
 - Ask again takes the last answer out while the new one is written and puts it
   back when nothing of the new one comes
+- The browser is the only place of a chat (`storage/assistant-chats.ts`, AI-09):
+  one for each account and diagram, in the database `dbtablesketch-assistant`
+  of its own. `ChatKeeper` (`features/assistant/chat-keeper.svelte.ts`) stores
+  it half a second after a change, also in the middle of an answer, and at once
+  when the page is hidden. The newest 200 messages stay, and of more than
+  40,000,000 characters of changes the oldest go first. Without storage the
+  chat goes on and the panel says that it will not be kept
+- Two tabs with one chat tell each other over a `BroadcastChannel`, ids only.
+  The newest whole chat wins, an idle tab shows it, and a busy one still takes
+  over what was applied. A new chat, signing out here (`forget-chats.ts`) and a
+  deleted diagram empty it in every tab; a session that only ended does not
+- A question takes the newest whole messages up to 60,000 characters
+  (`chat-window.ts`), counted as the server counts them
 - `findings` and `layout` are cards. A layout runs the app's own arranging,
   for the tables and groups it names or for the whole diagram
 

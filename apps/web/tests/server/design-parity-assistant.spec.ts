@@ -38,6 +38,8 @@ const viewNames = [
   "assistant-applied",
   "assistant-broke-off",
   "assistant-limit",
+  "assistant-long-chat",
+  "assistant-not-kept",
   "assistant-read-only",
   "assistant-not-saved",
 ];

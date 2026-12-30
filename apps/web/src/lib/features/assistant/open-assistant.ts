@@ -3,6 +3,7 @@
 import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
 import { messages } from "#lib/i18n/en.ts";
 import { AssistantClient } from "#lib/server-api/assistant-client.ts";
+import { AssistantChats } from "#lib/storage/assistant-chats.ts";
 import type { ShownProvider } from "#lib/server-api/shown-provider-client.ts";
 
 import { AssistantChatState, type AssistantChatPorts } from "./assistant-chat-state.svelte.ts";
@@ -27,23 +28,30 @@ export type AssistantChatSurroundings = Pick<
     isSaved: () => boolean;
   };
 
-export function openAssistant(
+/** Opens the panel's chat as this browser has it for the account and the diagram (AI-09.1). */
+export async function openAssistant(
   diagramId: string,
   { accountId, provider }: ShownProvider,
   { isSaved, changeReview, readDiagram, ...surroundings }: AssistantChatSurroundings,
-): OpenedAssistant {
+): Promise<OpenedAssistant> {
   const client = new AssistantClient(diagramId, messages.accountPages);
-  return {
-    AssistantPanel,
-    chat: new AssistantChatState({
-      ...surroundings,
-      provider,
-      hasConsent: (host) => hasAssistantConsent(accountId, host),
-      keepConsent: (host) => keepAssistantConsent(accountId, host),
-      closedReason: () => (isSaved() ? null : assistantMessages.notSaved),
-      ask: (question, signal) => client.ask(question, signal),
-      ...createSuggestionReview({ changeReview, readDiagram }),
-    }),
-    accountId,
-  };
+  const chats = new AssistantChats();
+  const owner = { accountId, diagramId };
+  const chat = new AssistantChatState({
+    ...surroundings,
+    provider,
+    hasConsent: (host) => hasAssistantConsent(accountId, host),
+    keepConsent: (host) => keepAssistantConsent(accountId, host),
+    closedReason: () => (isSaved() ? null : assistantMessages.notSaved),
+    ask: (question, signal) => client.ask(question, signal),
+    ...createSuggestionReview({ changeReview, readDiagram }),
+    chatPlace: {
+      read: () => chats.read(owner),
+      write: (keptChat, options) => chats.write(owner, keptChat, options),
+      remove: (options) => chats.remove(owner, options),
+      follow: (listener) => chats.follow(owner, listener),
+    },
+  });
+  await chat.open();
+  return { AssistantPanel, chat, accountId };
 }

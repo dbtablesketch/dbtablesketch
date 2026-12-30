@@ -43,6 +43,8 @@ const states = [
   { name: "assistant-undone", text: "Undone:" },
   { name: "assistant-broke-off", text: "This answer is not complete." },
   { name: "assistant-limit", text: "You have no messages left today." },
+  { name: "assistant-long-chat", text: "The assistant no longer sees the messages above." },
+  { name: "assistant-not-kept", text: "This browser cannot store the chat" },
   { name: "assistant-read-only", text: "You can no longer change this diagram" },
   { name: "assistant-not-saved", text: "Save the diagram to use the assistant." },
   { name: "assistant-failed-key-refused", text: "refused the key of this instance." },

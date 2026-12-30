@@ -105,6 +105,11 @@ export class AppliedSuggestions {
     }
   }
 
+  /** Whether the history of this tab has the step of this answer. */
+  has(answerId: string): boolean {
+    return this.#steps.has(answerId);
+  }
+
   forget(answerId: string): void {
     this.#steps.delete(answerId);
   }

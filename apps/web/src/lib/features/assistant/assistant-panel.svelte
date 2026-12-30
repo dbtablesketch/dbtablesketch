@@ -4,9 +4,11 @@
 <script lang="ts">
   import { tick } from "svelte";
 
+  import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
+
   import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
 
-  import { writtenAnswer, type AssistantChat } from "./assistant-chat.ts";
+  import { isNewChatCommand, writtenAnswer, type AssistantChat } from "./assistant-chat.ts";
   import AssistantConsent from "./assistant-consent.svelte";
   import AssistantField from "./assistant-field.svelte";
   import AssistantMessage from "./assistant-message.svelte";
@@ -94,7 +96,25 @@
 
   function send() {
     isEndInView = true;
+    const isNewChat = isNewChatCommand(chat.draft);
     chat.send();
+    if (isNewChat) {
+      tellNewChat();
+    }
+  }
+
+  function startNewChat() {
+    // Its button goes away.
+    field?.focus();
+    isEndInView = true;
+    chat.startNewChat();
+    tellNewChat();
+  }
+
+  function tellNewChat() {
+    // An answer that ran is gone with the chat, and did not fail.
+    announcedAnswerId = null;
+    announcement = assistantMessages.newChatStarted;
   }
 
   function continueAnswer() {
@@ -121,6 +141,12 @@
   }
 </script>
 
+{#snippet noLongerSeen()}
+  <li class="border-t pt-2 text-center text-xs text-muted-foreground" data-no-longer-seen>
+    {assistantMessages.noLongerSeen}
+  </li>
+{/snippet}
+
 <!-- The key ends an answer from anywhere in the panel (AI-07.5). -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="flex h-full min-h-0 flex-col" onkeydown={stopWithEscape} data-assistant-panel>
@@ -142,6 +168,9 @@
     {:else}
       <ol class="flex flex-col gap-4">
         {#each chat.messages as message, index (message.id)}
+          {#if index > 0 && index === chat.unseenMessageCount}
+            {@render noLongerSeen()}
+          {/if}
           <AssistantMessage
             {message}
             {findTableId}
@@ -152,12 +181,18 @@
             onAskAgain={canAsk && index === chat.messages.length - 1 ? askAgain : undefined}
           />
         {/each}
+        {#if chat.unseenMessageCount === chat.messages.length}
+          {@render noLongerSeen()}
+        {/if}
       </ol>
     {/if}
   </div>
   <!-- On the page from the start, since only a change of it is read out. -->
   <p class="sr-only" role="status" data-assistant-announcement>{announcement}</p>
   <div class="flex max-h-2/3 shrink-0 flex-col gap-2 overflow-y-auto border-t p-3">
+    {#if chat.isNotKept}
+      <p class="text-xs text-muted-foreground" data-chat-not-kept>{assistantMessages.notKept}</p>
+    {/if}
     {#if chat.closedReason !== null}
       <p class="text-xs text-muted-foreground" data-assistant-closed>{chat.closedReason}</p>
     {:else if chat.consent !== "given"}
@@ -177,12 +212,24 @@
         onSend={send}
         onStop={() => chat.stop()}
       />
-      <p class="text-xs wrap-anywhere text-muted-foreground" data-assistant-provider>
-        {assistantMessages.provider(chat.provider.host, chat.provider.model)}
-        {#if chat.messagesLeft !== null && chat.messagesLeft > 0}
-          · {assistantMessages.messagesLeft(chat.messagesLeft)}
+      <div class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <p class="min-w-0 wrap-anywhere" data-assistant-provider>
+          {assistantMessages.provider(chat.provider.host, chat.provider.model)}
+          {#if chat.messagesLeft !== null && chat.messagesLeft > 0}
+            · {assistantMessages.messagesLeft(chat.messagesLeft)}
+          {/if}
+        </p>
+        {#if chat.messages.length > 0}
+          <Button
+            variant="ghost"
+            size="xs"
+            title={assistantMessages.newChatHint}
+            onclick={startNewChat}
+          >
+            {assistantMessages.newChat}
+          </Button>
         {/if}
-      </p>
+      </div>
     {/if}
   </div>
 </div>

@@ -90,6 +90,8 @@ export const assistantMessages = {
   viewChanges: "View changes",
   isContinued: "The answer is being continued, and these changes will be part of it.",
   isInLaterAnswer: "The answer that goes on from this one has these changes too.",
+  /** Of a large chat only the newest changes are stored. */
+  isNotStored: "These changes were too large to keep in this browser. Ask for them again.",
   isAppliedInPart: "You applied some of these changes already. Undo those first.",
   /** Above the review of changes. */
   reviewTitle: "Changes the assistant suggests",
@@ -104,6 +106,7 @@ export const assistantMessages = {
   undoProblems: {
     changedSince: "You made other changes since. Undo those first.",
     historyGone: "The undo history ended when the diagram was opened again.",
+    otherTab: "You applied these in another tab, and only that tab can undo them as a whole.",
     refused: "Somebody else has changed some of this since, so it cannot be undone as a whole.",
   },
 
@@ -115,6 +118,14 @@ export const assistantMessages = {
     cut_off: "The answer was cut off.",
     failed: "The answer failed.",
   },
+
+  newChat: "New chat",
+  newChatHint: "Deletes this chat. /new in the message field does the same.",
+  newChatStarted: "A new chat began.",
+  /** Between the messages that a question no longer has and those it has (AI-09.4). */
+  noLongerSeen: "The assistant no longer sees the messages above.",
+  notKept:
+    "This browser cannot store the chat, since its storage is full or not allowed. The chat is gone once you close this tab.",
 
   notSaved: "Save the diagram to use the assistant.",
   readOnly: "You can no longer change this diagram, so you cannot ask the assistant about it.",

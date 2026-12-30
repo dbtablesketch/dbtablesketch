@@ -5,6 +5,7 @@ import type { Operation } from "@dbtablesketch/core-protocol";
 
 import { newObjectId } from "#lib/core";
 import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
+import type { ChatEvent, KeptChat, KeptContents } from "#lib/storage/assistant-chats.ts";
 import type {
   AnswerEvent,
   AnswerFinding,
@@ -19,6 +20,7 @@ import {
   type UndoHistory,
 } from "./applied-suggestions.ts";
 import {
+  isNewChatCommand,
   writtenAnswer,
   type AssistantAnswer,
   type AssistantChat,
@@ -27,6 +29,8 @@ import {
   type ChatMessage,
   type SuggestionCounts,
 } from "./assistant-chat.ts";
+import { ChatKeeper, type ChatPlace } from "./chat-keeper.svelte.ts";
+import { firstSentIndex, mostKeptMessages } from "./chat-window.ts";
 
 /** How long the server takes at most to notice that an answer was stopped (AI-07.5). */
 const stopNoticedMilliseconds = 1000;
@@ -88,10 +92,14 @@ export type AssistantChatPorts = {
    */
   showChanges: (changes: AnswerChanges, signal: AbortSignal) => Promise<AppliedChanges | null>;
   undoHistory: UndoHistory;
+  /** Where the browser keeps this chat (AI-09.1). */
+  chatPlace: ChatPlace;
 };
 
+const noContents: AnswerContents = { changes: null, findings: [], layout: null };
+
 /** The answer that another one goes on from, and its changes that the other one has too. */
-type ContinuedAnswer = { answerId: string; changes: AnswerChanges | null };
+export type ContinuedAnswer = { answerId: string; changes: AnswerChanges | null };
 
 /** One question from when it is sent until its answer ends. */
 type Asking = {
@@ -107,6 +115,8 @@ type Asking = {
   isSent: boolean;
   /** The operations of the parts so far, for an answer that never gets to its suggestion. */
   partOperations: Operation[];
+  /** What the storage has of them, made anew only when more came. */
+  storedParts: { count: number; contents: AnswerContents } | null;
   isCutOff: boolean;
   failureCode: string | null;
 };
@@ -121,6 +131,10 @@ export class AssistantChatState implements AssistantChat {
   #limitEndsAt = $state.raw<Date | null>(null);
   draft = $state("");
   readonly closedReason = $derived.by(() => this.#ports.closedReason());
+  readonly unseenMessageCount = $derived.by(() => {
+    const isWriting = writtenAnswer(this.#messages) !== null;
+    return firstSentIndex(isWriting ? this.#messages.slice(0, -1) : this.#messages);
+  });
 
   /** By the answer's id; only answers that have any of it. */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing on the page is drawn from it
@@ -129,9 +143,10 @@ export class AssistantChatState implements AssistantChat {
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing on the page is drawn from it
   readonly #continued = new Map<string, ContinuedAnswer>();
   readonly #applied: AppliedSuggestions;
+  readonly #keeper: ChatKeeper;
   #asking: Asking | null = null;
   /** The review that is open for one of the answers, or about to be. */
-  #viewing: AbortController | null = null;
+  #viewing: { answerId: string; controller: AbortController } | null = null;
   #isCountingAgain = false;
   #stopNoticedAt = 0;
   #limitTimer: ReturnType<typeof setTimeout> | undefined;
@@ -148,8 +163,22 @@ export class AssistantChatState implements AssistantChat {
           Object.assign(suggestion, { counts, problem: null });
         }
         this.#settleViewProblems();
+        this.#keeper.noteChange();
       }
     });
+    this.#keeper = new ChatKeeper(
+      ports.chatPlace,
+      () => ({ chat: this.#chatToKeep(), isAnswering: this.#asking !== null }),
+      (event) => void this.#followOtherTab(event),
+    );
+  }
+
+  /** Takes up the chat that the browser has. To be called once, before anything is asked. */
+  async open(): Promise<void> {
+    const kept = await this.#keeper.read();
+    if (kept !== null) {
+      this.#takeUp(kept, assistantMessages.undoProblems.historyGone);
+    }
   }
 
   get provider(): AssistantProvider {
@@ -170,6 +199,9 @@ export class AssistantChatState implements AssistantChat {
   get limitEndsAt(): Date | null {
     return this.#limitEndsAt;
   }
+  get isNotKept(): boolean {
+    return this.#keeper.hasFailed;
+  }
 
   /** The changes, findings and layout of an answer; null when it has none of them. */
   contentsOf(answerId: string): AnswerContents | null {
@@ -183,11 +215,19 @@ export class AssistantChatState implements AssistantChat {
 
   send(): void {
     const text = this.draft;
-    if (this.#canAsk() && text.trim() !== "") {
+    if (isNewChatCommand(text)) {
+      this.draft = "";
+      this.startNewChat();
+    } else if (this.#canAsk() && text.trim() !== "") {
       this.draft = "";
       this.#messages.push({ id: newObjectId(), author: "person", text });
       void this.#ask({ sentDraft: text, continued: null, replaced: null });
     }
+  }
+
+  startNewChat(): void {
+    this.#empty();
+    this.#keeper.remove();
   }
 
   continueAnswer(): void {
@@ -252,7 +292,7 @@ export class AssistantChatState implements AssistantChat {
    * review that is open closes.
    */
   dropAnswer(): void {
-    this.#viewing?.abort();
+    this.#viewing?.controller.abort();
     const asking = this.#breakOff();
     if (asking !== null) {
       if (this.#contents.has(asking.answerId)) {
@@ -267,6 +307,7 @@ export class AssistantChatState implements AssistantChat {
   /** The editor leaves the diagram, or closes. */
   close(): void {
     this.dropAnswer();
+    this.#keeper.close();
     this.#applied.close();
     clearTimeout(this.#limitTimer);
   }
@@ -309,7 +350,7 @@ export class AssistantChatState implements AssistantChat {
 
   async #view(answerId: string, changes: AnswerChanges): Promise<void> {
     const viewing = new AbortController();
-    this.#viewing = viewing;
+    this.#viewing = { answerId, controller: viewing };
     const applied = await this.#ports
       .showChanges(changes, viewing.signal)
       .catch(() => null)
@@ -353,12 +394,13 @@ export class AssistantChatState implements AssistantChat {
       readingNames: Promise.resolve(null),
       isSent: false,
       partOperations: [],
+      storedParts: null,
       isCutOff: false,
       failureCode: null,
     };
     this.#asking = asking;
     this.#problem = null;
-    const messages = this.#messages.map((message) => ({
+    const messages = this.#messages.slice(firstSentIndex(this.#messages)).map((message) => ({
       author: message.author,
       text: message.text,
     }));
@@ -375,6 +417,7 @@ export class AssistantChatState implements AssistantChat {
       this.#continued.set(asking.answerId, asking.continued);
     }
     this.#settleViewProblems();
+    this.#keeper.noteChange();
     const isCurrent = () => this.#asking === asking;
     try {
       const revision = await this.#ports.whenStored();
@@ -426,6 +469,7 @@ export class AssistantChatState implements AssistantChat {
       return;
     }
     const { answerId } = asking;
+    this.#keeper.noteChange();
     switch (event.type) {
       case "text":
         answer.text += event.text;
@@ -467,22 +511,160 @@ export class AssistantChatState implements AssistantChat {
   }
 
   #keep(answerId: string, contents: Partial<AnswerContents>): void {
-    const kept = this.contentsOf(answerId) ?? { changes: null, findings: [], layout: null };
+    const kept = this.contentsOf(answerId) ?? noContents;
     this.#contents.set(answerId, { ...kept, ...contents });
   }
 
   /** Makes the suggestion of an answer that ended before the server could: of its whole parts only. */
-  #keepWholeParts({ answerId, partOperations, continued }: Asking): void {
-    if (partOperations.length > 0 && !this.contentsOf(answerId)?.changes) {
-      const operations = [...(continued?.changes?.operations ?? []), ...partOperations];
-      this.#keep(answerId, { changes: { operations, needsIds: true, names: {} } });
+  #keepWholeParts(asking: Asking): void {
+    if (asking.partOperations.length > 0 && !this.contentsOf(asking.answerId)?.changes) {
+      this.#keep(asking.answerId, { changes: changesOfWholeParts(asking) });
     }
+  }
+
+  /** The chat as the storage gets it, also in the middle of an answer. */
+  #chatToKeep(): KeptChat {
+    const asking = this.#asking;
+    const messages = $state.snapshot(this.#messages);
+    if (asking !== null && asking.replaced !== null && !this.#hasAnything(asking.answerId)) {
+      // After a reload nothing more comes of the new answer, so the old one is there again.
+      messages.splice(-1, 1, $state.snapshot(asking.replaced));
+    }
+    const keptMessages = messages.slice(-mostKeptMessages);
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- never changed
+    const contents = new Map<string, KeptContents>();
+    for (const { id } of keptMessages) {
+      const answerContents =
+        asking?.answerId === id ? this.#contentsSoFar(asking) : this.contentsOf(id);
+      const continued = this.#continued.get(id) ?? null;
+      if (answerContents !== null || continued !== null) {
+        contents.set(id, { contents: answerContents ?? noContents, continued });
+      }
+    }
+    return { messages: keptMessages, contents };
+  }
+
+  /** With the whole parts, which are offered when the page is loaded again meanwhile (AI-07.5). */
+  #contentsSoFar(asking: Asking): AnswerContents | null {
+    const contents = this.contentsOf(asking.answerId);
+    const count = asking.partOperations.length;
+    if (count === 0 || contents?.changes) {
+      return contents;
+    }
+    if (asking.storedParts?.count !== count) {
+      const changes = changesOfWholeParts(asking);
+      asking.storedParts = { count, contents: { ...(contents ?? noContents), changes } };
+    }
+    return asking.storedParts.contents;
+  }
+
+  /**
+   * Shows a chat from the storage in place of this one. An answer that was being written is a stopped
+   * one, and only what this tab applied itself can be undone here.
+   */
+  #takeUp({ messages, contents }: KeptChat, undoProblem: string): void {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- gone at the end of this call
+    const ownSuggestions = new Map<string, AssistantSuggestion | null>();
+    for (const message of this.#messages) {
+      if (message.author === "assistant" && this.#applied.has(message.id)) {
+        ownSuggestions.set(message.id, $state.snapshot(message.suggestion));
+      }
+    }
+    this.#contents.clear();
+    this.#continued.clear();
+    for (const [answerId, kept] of contents) {
+      this.#contents.set(answerId, kept.contents);
+      if (kept.continued !== null) {
+        this.#continued.set(answerId, kept.continued);
+      }
+    }
+    this.#messages = messages.map((message) => {
+      if (message.author === "person") {
+        return message;
+      }
+      const { suggestion } = message;
+      return {
+        ...message,
+        status: message.status === "writing" ? "stopped" : message.status,
+        suggestion:
+          ownSuggestions.get(message.id) ??
+          (suggestion?.state === "applied" ? { ...suggestion, undoProblem } : suggestion),
+      };
+    });
+    for (const answerId of ownSuggestions.keys()) {
+      if (this.#answerWithId(answerId) === null) {
+        this.#applied.forget(answerId);
+      }
+    }
+    this.#settleViewProblems();
+    for (const message of [...this.#messages]) {
+      // The page was closed before the core had counted them.
+      if (message.author === "assistant" && message.suggestion === null) {
+        void this.#count(message.id).then(() => {
+          this.#takePlaceOfContinued(message.id);
+          this.#settleViewProblems();
+        });
+      }
+    }
+  }
+
+  /** Another tab stored this chat, or somebody deleted it: by a new chat, by signing out. */
+  async #followOtherTab(event: ChatEvent): Promise<void> {
+    if (event === "removed") {
+      this.#empty();
+      this.#keeper.dropWrites();
+      return;
+    }
+    const kept = await this.#keeper.read();
+    if (kept === null) {
+      return;
+    }
+    if (this.#asking === null && this.#viewing === null && !this.#keeper.isPending) {
+      this.#takeUp(kept, assistantMessages.undoProblems.otherTab);
+    } else {
+      // This tab stores its own chat in a moment, which is then the newest.
+      this.#followStates(kept);
+    }
+  }
+
+  /** Takes over what another tab applied or undid, so that nothing is applied twice. */
+  #followStates({ messages }: KeptChat): void {
+    for (const message of messages) {
+      const theirs = message.author === "assistant" ? message.suggestion : null;
+      const own = this.#answerWithId(message.id)?.suggestion;
+      if (theirs && own && theirs.state !== "open" && !this.#applied.has(message.id)) {
+        const { otherTab } = assistantMessages.undoProblems;
+        own.state = theirs.state;
+        own.undoProblem = theirs.state === "applied" ? otherTab : null;
+      }
+    }
+    this.#settleViewProblems();
+    if (this.#viewing !== null) {
+      const { answerId, controller } = this.#viewing;
+      const isApplied = this.#answerWithId(answerId)?.suggestion?.state === "applied";
+      if (isApplied || this.#viewProblemOf(answerId) !== null) {
+        controller.abort();
+      }
+    }
+  }
+
+  /** Takes everything of the chat away here. What was applied stays in the diagram. */
+  #empty(): void {
+    this.dropAnswer();
+    for (const { id } of this.#messages) {
+      this.#applied.forget(id);
+    }
+    this.#messages = [];
+    this.#contents.clear();
+    this.#continued.clear();
+    this.#problem = null;
   }
 
   #endAnswer(asking: Asking, status: Exclude<AssistantAnswer["status"], "writing">): void {
     const answer = writtenAnswer(this.#messages);
     if (answer !== null) {
       answer.status = status;
+      this.#keeper.noteChange();
       if (asking.replaced !== null) {
         this.#forgetAnswer(asking.replaced.id);
       }
@@ -508,6 +690,7 @@ export class AssistantChatState implements AssistantChat {
     }
     this.#forgetAnswer(answerId);
     this.#messages.splice(-1, 1, replaced);
+    this.#keeper.noteChange();
     if (this.contentsOf(replaced.id)?.changes) {
       this.#takePlaceOfContinued(replaced.id);
     }
@@ -534,12 +717,20 @@ export class AssistantChatState implements AssistantChat {
     const changes = this.contentsOf(answerId)?.changes;
     if (changes) {
       const namesIn = await asking.readingNames;
+      if (this.contentsOf(answerId)?.changes !== changes) {
+        // The chat was emptied meanwhile.
+        return;
+      }
       const names = { ...continued?.changes?.names, ...namesIn?.(changes.operations) };
       this.#keep(answerId, { changes: { ...changes, names } });
       await this.#count(answerId);
+      if (this.#answerWithId(answerId) === null) {
+        return;
+      }
       this.#takePlaceOfContinued(answerId);
     }
     this.#settleViewProblems();
+    this.#keeper.noteChange();
   }
 
   /**
@@ -571,6 +762,10 @@ export class AssistantChatState implements AssistantChat {
    * applied, as after a Redo.
    */
   #viewProblemOf(answerId: string): string | null {
+    const suggestion = this.#answerWithId(answerId)?.suggestion;
+    if (suggestion && suggestion.state !== "applied" && !this.contentsOf(answerId)?.changes) {
+      return assistantMessages.isNotStored;
+    }
     let earlier = this.#continued.get(answerId);
     while (earlier && earlier.changes !== null) {
       if (this.#answerWithId(earlier.answerId)?.suggestion?.state === "applied") {
@@ -611,6 +806,9 @@ export class AssistantChatState implements AssistantChat {
       this.contentsOf(answerId)?.changes === changes && answer?.suggestion?.state !== "applied";
     if (answer === null || !isStillOffered) {
       return;
+    }
+    if (answer.suggestion === null || changes.needsIds) {
+      this.#keeper.noteChange();
     }
     // It can come while the answer is gone on with already.
     const viewProblem = this.#viewProblemOf(answerId);
@@ -666,6 +864,7 @@ export class AssistantChatState implements AssistantChat {
       this.#endAnswer(asking, "failed");
     } else if (!this.#putReplacedBack(asking)) {
       this.#messages.splice(-2);
+      this.#keeper.noteChange();
       this.#forgetAnswer(asking.answerId);
       this.#settleViewProblems();
     }
@@ -709,6 +908,12 @@ export class AssistantChatState implements AssistantChat {
       }, limitEndsAt.getTime() - Date.now());
     }
   }
+}
+
+/** The changes of an answer that ended before the server could make its suggestion. */
+function changesOfWholeParts({ partOperations, continued }: Asking): AnswerChanges {
+  const operations = [...(continued?.changes?.operations ?? []), ...partOperations];
+  return { operations, needsIds: true, names: {} };
 }
 
 /** When a new day of messages begins (AI-11.6). */

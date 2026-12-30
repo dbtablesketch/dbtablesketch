@@ -74,22 +74,29 @@ export function abortQuietly(transaction: IDBTransaction): void {
   }
 }
 
+/** A database of this site: its name, its version and what makes or upgrades its stores. */
+export type DatabasePlan = {
+  name: string;
+  version: number;
+  upgrade: (database: IDBDatabase, oldVersion: number) => void;
+};
+
 /**
- * Opens the database, creating or upgrading its stores. Fails with the `blocked` problem when
- * the browser gives this site no IndexedDB (or refuses to open it), and `full` when there is no
- * room to create it.
+ * Opens a database, creating or upgrading its stores. Fails with the `blocked` problem when the
+ * browser gives this site no IndexedDB (or refuses to open it), and `full` when there is no room to
+ * create it.
  */
-export async function openBrowserDatabase(
+export async function openPlannedDatabase(
+  { name, version, upgrade }: DatabasePlan,
   databaseFactory: IDBFactory | undefined = globalThis.indexedDB,
-  databaseName = browserDatabaseName,
 ): Promise<IDBDatabase> {
   if (!databaseFactory) {
     throw new StorageError("blocked", "This browser gives the page no IndexedDB storage.");
   }
   try {
-    const request = databaseFactory.open(databaseName, browserDatabaseVersion);
+    const request = databaseFactory.open(name, version);
     request.onupgradeneeded = (event) => {
-      upgradeBrowserDatabase(request.result, event.oldVersion);
+      upgrade(request.result, event.oldVersion);
     };
     const database = await requestResult(request);
     // A newer app in another tab needs a newer version: let it upgrade instead of blocking it.
@@ -102,6 +109,17 @@ export async function openBrowserDatabase(
     }
     throw new StorageError("blocked", storageError.message, { cause: error });
   }
+}
+
+/** Opens the database of the diagrams kept in this browser (`openPlannedDatabase`). */
+export function openBrowserDatabase(
+  databaseFactory?: IDBFactory,
+  databaseName = browserDatabaseName,
+): Promise<IDBDatabase> {
+  return openPlannedDatabase(
+    { name: databaseName, version: browserDatabaseVersion, upgrade: upgradeBrowserDatabase },
+    databaseFactory,
+  );
 }
 
 /**
