@@ -2,6 +2,7 @@
 // requests come in as functions, so the page on the server and the design preview share it.
 import { isSignedOut, problemMessageOf } from "#lib/features/teams/request-problem.ts";
 import { apiTokenMessages } from "#lib/i18n/api-token-messages.ts";
+import type { ApiAccess } from "#lib/server-api/account-client.ts";
 import type { ApiToken } from "#lib/server-api/api-tokens-client.ts";
 import type { Team } from "#lib/server-api/teams-client.ts";
 
@@ -10,14 +11,14 @@ import { ApiTokenRevocation } from "./api-token-revocation.svelte.ts";
 export type ApiTokensView =
   | { kind: "loading" }
   | { kind: "failed"; reason: string }
-  | { kind: "ready"; tokens: ApiToken[]; teams: Team[]; isApiOpen: boolean };
+  | { kind: "ready"; tokens: ApiToken[]; teams: Team[]; apiAccess: ApiAccess };
 
 export type ApiTokensPorts = {
   listTokens(): Promise<ApiToken[]>;
   /** The person's teams, each a place a token can open. */
   listTeams(): Promise<Team[]>;
-  /** Whether the admin has the API for programs on (AP-10.8). */
-  readIsApiOpen(): Promise<boolean>;
+  /** Whether the admin has the API for programs on (AP-10.8), and the server's public address. */
+  readApiAccess(): Promise<ApiAccess>;
   revokeToken(tokenId: string): Promise<void>;
   /** The session ended while the page was open. */
   onSignedOut(): void;
@@ -50,12 +51,12 @@ export class ApiTokensState {
   async load(): Promise<void> {
     this.view = { kind: "loading" };
     try {
-      const [tokens, teams, isApiOpen] = await Promise.all([
+      const [tokens, teams, apiAccess] = await Promise.all([
         this.#ports.listTokens(),
         this.#ports.listTeams(),
-        this.#ports.readIsApiOpen(),
+        this.#ports.readApiAccess(),
       ]);
-      this.view = { kind: "ready", tokens, teams, isApiOpen };
+      this.view = { kind: "ready", tokens, teams, apiAccess };
     } catch (error) {
       if (!this.#endPage(error)) {
         this.view = { kind: "failed", reason: problemMessageOf(error, this.#unexpectedAnswer) };

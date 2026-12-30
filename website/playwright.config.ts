@@ -20,20 +20,34 @@ export const siteOrigin = siteUrl.origin;
 // D2 of the download-page plan: website-only builds from fixture releases, each served on its own
 // port and tested by its own project (scripts/build-fixture-sites.ts). A test tagged
 // `@with-release` or `@without-release` runs only on that build; an untagged one runs on both.
-// The live site has no fixture builds, so with SITE_URL these projects are left out.
-const fixtureSpecs = /(download-page|install-with-ai|landing-self-host)\.spec\.ts$/;
+// The live site has no fixture builds, so with SITE_URL these projects are left out. The builds
+// with the descriptions of the API and the tools (WS-08) have spec files of their own.
+const releaseSpecs =
+  /(download-page|install-with-ai|landing-self-host|reference-absent)\.spec\.ts$/;
+const referenceSpecs = /reference-pages\.spec\.ts$/;
+const oneReferenceSpecs = /reference-one-file\.spec\.ts$/;
+const fixtureSpecs = [releaseSpecs, referenceSpecs, oneReferenceSpecs];
 const fixtureSites = [
   {
     name: "with-release",
     folder: "out-with-release",
     port: port + 1,
+    specs: releaseSpecs,
     skippedTag: /@without-release/,
   },
   {
     name: "without-release",
     folder: "out-without-release",
     port: port + 2,
+    specs: releaseSpecs,
     skippedTag: /@with-release/,
+  },
+  { name: "with-reference", folder: "out-with-reference", port: port + 3, specs: referenceSpecs },
+  {
+    name: "with-one-reference",
+    folder: "out-with-one-reference",
+    port: port + 4,
+    specs: oneReferenceSpecs,
   },
 ];
 
@@ -58,7 +72,7 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
-      testIgnore: [/lighthouse\.spec\.ts$/, fixtureSpecs],
+      testIgnore: [/lighthouse\.spec\.ts$/, ...fixtureSpecs],
     },
     // WS-10.3 runs alone after every other test, so no other browser shares the CPU (D3).
     {
@@ -70,8 +84,8 @@ export default defineConfig({
       ? []
       : fixtureSites.map((fixtureSite) => ({
           name: fixtureSite.name,
-          testMatch: fixtureSpecs,
-          grepInvert: fixtureSite.skippedTag,
+          testMatch: fixtureSite.specs,
+          grepInvert: "skippedTag" in fixtureSite ? fixtureSite.skippedTag : undefined,
           use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${fixtureSite.port}` },
         }))),
   ],
@@ -85,13 +99,13 @@ export default defineConfig({
           env: { PAGES_BASE_PATH: basePath },
           // Never reuse a server already on the port: it may be another worktree's build.
           reuseExistingServer: false,
-          timeout: 420_000,
+          timeout: 600_000,
         },
         ...fixtureSites.map((fixtureSite) => ({
           command: `bun scripts/serve-pages-site.ts ${fixtureSite.folder} ${fixtureSite.port} ${basePath}`,
           url: `http://127.0.0.1:${fixtureSite.port}${basePath}/`,
           reuseExistingServer: false,
-          timeout: 420_000,
+          timeout: 600_000,
         })),
       ],
 });

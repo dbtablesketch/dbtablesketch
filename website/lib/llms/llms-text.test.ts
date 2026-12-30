@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { referencePagesOf } from "../reference/reference-pages";
 import {
   buildLlmsFullText,
   buildLlmsText,
@@ -28,6 +29,7 @@ const site: LlmsSite = {
   ],
   installWithAiPrompt: null,
   shownRelease: null,
+  referencePages: [],
 };
 
 const prompt = "Install DBTableSketch 0.1.0-beta.1 on this computer.\n\n  $ docker run image\n";
@@ -47,6 +49,20 @@ describe("llms.txt", () => {
     const llmsText = buildLlmsText(site);
     expect(llmsText).toContain("](/dbtablesketch/agents.md): ");
     expect(llmsText).toContain("](/dbtablesketch/schema-patch-contract.json): ");
+  });
+
+  test("AL-02.3 WS-08.3 llms.txt links each reference page while the site has it", () => {
+    const textWith = (openApiText: string | null, mcpToolsText: string | null) =>
+      buildLlmsText({
+        ...site,
+        referencePages: referencePagesOf({ version: "0.5.0", openApiText, mcpToolsText }),
+      });
+    expect(textWith("{}", "{}")).toContain("- [REST API](/dbtablesketch/api/): ");
+    expect(textWith("{}", "{}")).toContain("- [MCP server](/dbtablesketch/mcp/): ");
+    expect(textWith(null, "{}")).not.toMatch(/\bapi\b/i);
+    expect(textWith("{}", null)).not.toMatch(/\bmcp\b/i);
+    expect(textWith(null, null)).toBe(buildLlmsText(site));
+    expect(buildLlmsText(site)).not.toMatch(/\b(api|mcp)\b/i);
   });
 
   test("WS-05.1 llms-full.txt holds every page's full text in order, without front matter", () => {

@@ -14,6 +14,7 @@ website/out-*/
 website/.source/
 website/next-env.d.ts
 website/lib/download/shown-release.generated.json
+website/lib/reference/reference-files.generated.json
 website/lib/community/star-count.generated.json
 website/lib/changelog/release-notes.generated.json
 coverage/

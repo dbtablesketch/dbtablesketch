@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { pageMetadata, siteDescription, siteTitle } from "./page-metadata";
+import { referencePagesOf } from "./reference/reference-pages";
 import { pageAddress, siteAddress } from "./site-address";
 import { sitemapPages } from "./sitemap-pages";
 import { appStructuredData, structuredDataText } from "./structured-data";
@@ -29,6 +30,7 @@ test("the sitemap has every page once, and Download only while there is one", ()
     docsPaths,
     newestReleaseDate: "2026-12-29",
     hasDownloadPage: true,
+    referencePages: [],
   });
   expect(withRelease.map((page) => page.url)).toEqual(
     ["/", "/download/", "/changelog/", "/docs/", "/docs/getting-started/"].map(pageAddress),
@@ -39,9 +41,26 @@ test("the sitemap has every page once, and Download only while there is one", ()
     docsPaths,
     newestReleaseDate: null,
     hasDownloadPage: false,
+    referencePages: [],
   });
   expect(withoutRelease.some((page) => page.url.includes("download"))).toBe(false);
   expect(withoutRelease.every((page) => page.lastModified === undefined)).toBe(true);
+});
+
+test("WS-08.3 the sitemap has the reference pages the site has", () => {
+  const referencePages = referencePagesOf({
+    version: "0.5.0",
+    openApiText: null,
+    mcpToolsText: "{}",
+  });
+  const pages = sitemapPages({
+    docsPaths: [],
+    newestReleaseDate: "2026-12-29",
+    hasDownloadPage: true,
+    referencePages,
+  });
+  expect(pages).toContainEqual({ url: pageAddress("/mcp/"), lastModified: "2026-12-29" });
+  expect(pages.map((page) => page.url)).not.toContain(pageAddress("/api/"));
 });
 
 test("the structured data names the shown release, and cannot end its script element", () => {
