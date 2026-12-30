@@ -76,7 +76,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-30.
 - [x] Part 1 The endpoint, and what it weighs (2026-12-30; the size is read from CI by part 2, see Handoff)
 - [x] Part 2 The door (2026-12-30; its tests run in CI after the push, see Handoff)
-- [ ] Part 3 Requests that are wrong, and the log
+- [x] Part 3 Requests that are wrong, and the log (2026-12-30; its tests run in CI after the push, see Handoff)
 - [ ] Part 4 The tool list, and the first tool
 - [ ] Part 5 Diagrams and their schema
 - [ ] Part 6 A link without an account
@@ -96,32 +96,33 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D7 (2026-12-30, part 1): a request without `MCP-Protocol-Version` is refused with 400 and `-32020`, whether its `_meta` names a spoken revision or nothing does; `initialize` and a notification may go without it. When only `_meta` names a revision and it is not spoken, the answer is `-32022`. Reason: only clients before 2025-06-18 go without the header, and the specification 2026-07-28 says a server that does not support them must refuse so; `rmcp` would take such a request for 2025-03-26.
 - D8 (2026-12-30, part 2): the token, the switch and the limit stand in front of the endpoint only, so a path below `/mcp` answers 404 without a token, as an unknown path of `/v1` does; the origin and setup stand in front of both. Reason: clients look for a sign-in at `/mcp/.well-known/openid-configuration` too, and a 401 there would not tell them that there is none.
 - D9 (2026-12-30, part 2): `GET /mcp` from another site is told what it is told from anywhere, 401 without a token and 405 with one, since SV-04.13 looks only at methods that change something. Reason: one check for `/api` and `/mcp`, and nothing runs or can be read there.
+- D10 (2026-12-30, part 3): in the revisions with `initialize`, an unknown method stays 200 with `-32601` inside; MC-01.4 is reworded so. Reason: they ask for one JSON object as the answer to a request, and give 404 the meaning that a session has ended.
+- D11 (2026-12-30, part 3): of the target `rmcp` only errors are logged, not `warn` as the part said. Reason: at `warn` it writes the `Host`, the id of a request and its refusal, and the revision that `initialize` names.
+- D12 (2026-12-30, part 3): `initialize` whose header names another revision than its body answers `-32020` and not the `-32600` of `rmcp`, and `initialize` with wrong parameters `-32602` and not `-32601`. Reason: MC-01.4 has one code for a header that does not fit, and an unknown method would say that the server has no `initialize`.
 
 ## Handoff
 
-- Done: part 2. In front of `/mcp` stand, in this order, the origin, setup, the switch `api_open`, the token (any scope) and the limit: the layers of `/v1` and `/api`, added in `mcp_routes` (`features/mcp/routes.rs`). Paths that begin with `/.well-known/oauth-` or `/.well-known/openid-configuration` answer 404 as JSON (`serve_app_path` in `routes.rs`, `GET` and `HEAD`; another method is 405 there, as on every page path).
-- Also done: the check of the revision reads each field of a message by itself (`MessageStart` in `features/mcp/revisions.rs`), so a request without the header is refused with `-32020` whatever type its other fields have, and so is a list of messages. A body that is no JSON goes on to `rmcp`.
-- CI on part 1's commit `654b77d3`, read by part 2: seven of the ten tests of `tests/mcp_revisions.rs` failed on both databases, since their requests had no `Host`, which `rmcp` refuses with 400 in plain text. Every client sends one, so `mcp_request` of the tests does now (`2406a70d`). Everything else that had ended passed; the e2e and performance jobs still ran. The image has 25,858,608 bytes, 836,150 more than before and within the budget of 26,740,000; D31 has the number.
-- Part 3 has read CI on `3198ff8e`: one test failed on both databases, `mc_01_2_a_field_of_another_type_does_not_hide_that_the_header_is_missing`. A request without the header whose `_meta` names a spoken revision went on to `rmcp`, which looks at the form of the message first; it is refused with `-32020` in front of it now.
-- **Part 3 first**: read the check runs of part 2's commit; CI on it was still open when the part ended. Not run yet: `tests/mcp_door.rs`, `tests/mcp_limit.rs`, `tests/no_oauth.rs`, the new tests in `tests/v1_closed.rs` and `tests/mcp_revisions.rs`, the `/mcp` half of `tests/api_tokens_ending.rs`, and what follows the first request in the seven tests that failed.
-- Which test holds what: MC-01.5, MC-01.6 (setup) and MC-05.1 in `mcp_door.rs`, the endings of AP-01.6 and `sign_in_again` for both doors in `api_tokens_ending.rs`, MC-01.6 (the switch) and AP-10.8's half in `v1_closed.rs`, MC-06.1 and MC-06.2 in `mcp_limit.rs`, MC-05.2 in `no_oauth.rs` and `mcp_door.rs`.
-- Checked by the adviser on the commits, by reading the layers and their order, the check of the revisions, the paths of a sign-in and what each test names; D8 and D9 are accepted; its tests have not run yet.
-- Left: parts 3 to 10.
-- For part 3:
-  - A refusal of a layer has the JSON of `/v1`, and nothing of the body is read before it. A wrong request needs a working token in its test, else it gets 401. `tool_list_request` (`tests/common/mcp_requests.rs`) makes a right request to change.
-  - `rmcp` answers a missing or broken `Host` with 400 in plain text and writes the host to the log at `warn`.
-  - Without the header, a JSON value that is no object gets `-32020` and not `-32600`; with a spoken one it reaches `rmcp`. A message without `method` reaches `rmcp` either way.
-  - A body over `max_diagram_bytes` answers 413 `diagram_too_large` in `refuse_other_revisions`. A header that is no text, or is there twice, is left to `rmcp`.
+- Done: part 3. A header `MCP-Protocol-Version` that is there twice, is no text or differs from what `initialize` names answers 400 with `-32020` (`revision_refusal` in `features/mcp/revisions.rs`). The handler answers unknown methods itself, and `initialize` with wrong parameters (`on_custom_request` in `server_handler.rs`). The log shows only errors of `rmcp`, whatever level is set (`log_subscriber` in `logging.rs`). `wrong_requests.rs` was not needed: everything else `rmcp` answers as MC-01.4 asks.
+- MC-01.4 and MC-01.5 are reworded (D9, D10), and D31 names Apache-2.0.
+- CI on part 2's commit `3198ff8e`, read by part 3: one test failed, on both databases (2,634 others passed on SQLite, 1,608 on PostgreSQL), `mc_01_2_a_field_of_another_type_does_not_hide_that_the_header_is_missing`. A request without the header whose `_meta` names a spoken revision went on to `rmcp`, which looks at the form of the message first; it is refused with `-32020` in front of it now, in a commit of its own. Everything else passed, the e2e and performance jobs too; `acceptance` was skipped, since the Rust jobs failed.
+- **Part 4 first**: read the check runs of part 3's commit; CI on it was still open when the part ended. Not run yet: `tests/mcp_wrong_requests.rs`, `tests/mcp_log.rs`, and every other test that reads the log through the changed `log_subscriber` (`router.rs`, the `*_secrets.rs` files).
+- Which test holds what: MC-01.4 in `mcp_wrong_requests.rs`, the log's half of MC-02.4 in `mcp_log.rs` (the tables' half comes with part 6), MC-01.5, MC-01.6 (setup) and MC-05.1 in `mcp_door.rs`, the endings of AP-01.6 and `sign_in_again` for both doors in `api_tokens_ending.rs`, MC-01.6 (the switch) and AP-10.8's half in `v1_closed.rs`, MC-06.1 and MC-06.2 in `mcp_limit.rs`, MC-05.2 in `no_oauth.rs` and `mcp_door.rs`.
+- Left: parts 4 to 10.
+- What `rmcp` answers in plain text, and keeps: 405, 406 (an `Accept` without both types), 415, and 400 for a missing or broken `Host` and for two `Mcp-Session-Id` or `Last-Event-ID`.
 - For part 4:
+  - Every call in `mcp_wrong_requests.rs` names `no_such_tool`, whose `-32602` with 200 shows that a right request arrives. If an unknown tool gets another answer, change it there and in `mcp_revisions.rs`.
+  - `rmcp` drops the parameters of `tools/list` when they have another form (`"cursor": 5`) and hands over none, by reading its source; a cursor that is a text arrives. The list has one page, so any cursor that arrives can be refused with `-32602`.
+  - `tools/call` without a name, or with `arguments` that are no object, never reaches `call_tool`: `rmcp` answers `-32602` with a `detail`.
+  - `mcp_log.rs` calls `get_schema`, which is still unknown. Once a tool runs, its call with a marker belongs there too, and `rmcp` must stay at errors.
   - The person is a `TokenBearer` in the extensions of the request's `Parts`, which `rmcp` puts into the `RequestContext`. A token with `read` gets in, so a tool that needs `read_write` checks the scope itself.
   - Left for the first tool: send each refusal (origin, setup, switch, token, limit) with a call that would run it, and see that it did not run (MC-01.5, MC-06.2). `messages()` in `mcp_door.rs` already calls `get_schema`.
   - `McpServerHandler` (`features/mcp/server_handler.rs`) holds only the version; it is cloned for each request, so what it gets has to be cheap to clone.
 - For part 6: a request without a token ends in `require_token`, which counts it for its address and answers 401. `mcp_anonymous` has to change that for `/mcp` alone, and keep the count.
 - Known of `rmcp` 3.17.1: it brings five crates (`futures`, `futures-macro`, `pastey`, `rmcp`, `sse-stream`), all with licenses on the allow list, and does not turn on `preserve_order` of `serde_json`. What this server does not offer (`subscriptions/listen` too) is an unknown method by its defaults, 404 in the newest revision.
-- Local checks: `cargo check` and `clippy` (the server and the changed test files), `cargo fmt --check`, and prettier and eslint on the changed script pass. `bun run typecheck` ends with the five known errors in `apps/web`, since this worktree has no built WebAssembly modules (`src/lib/core/wasm-modules/`).
+- Local checks: `cargo check` and `clippy` (the server and the changed test files), `cargo fmt --check`, prettier on the changed files, and eslint and the type check on the scripts pass. `bun run typecheck` as a whole was not run in part 3; in part 2 it ended with the five known errors in `apps/web`, since this worktree has no built WebAssembly modules (`src/lib/core/wasm-modules/`).
 - The next free migration number is 0028. The plan of `proposals-server` is in `docs/plans/tasks/proposals-server/` until its fold (#1413) is on develop, then in `docs/plans/archive/proposals-server/`.
 - A test in a file of `databaseTestFiles` that opens no database stands in `TESTS_WITHOUT_A_DATABASE` (`crates/dbtablesketch-server/tests/common/test_database.rs`), else the `acceptance` job fails.
 - `assistant-panel` (#1400) runs beside this task, in the editor and in the core's undo history.
-- Decisions: D1 to D9.
-- Files: `crates/dbtablesketch-server/src/features/mcp/`, `src/routes.rs`, `tests/mcp_door.rs`, `tests/mcp_limit.rs`, `tests/no_oauth.rs`, `tests/common/limit_steps.rs`.
+- Decisions: D1 to D12.
+- Files: `crates/dbtablesketch-server/src/features/mcp/`, `src/logging.rs`, `tests/mcp_wrong_requests.rs`, `tests/mcp_log.rs`, `docs/plans/acceptance/06-ai-api.md`, `docs/plans/04-decisions.md`.
 - Open questions: none.

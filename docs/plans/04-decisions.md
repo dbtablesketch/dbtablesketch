@@ -1688,7 +1688,7 @@ prompts are in both. Rights: the rows T1 to T6 of D24.
 - The two revisions before it are spoken too, without sessions, since clients
   move slowly. The older transport with a stream of its own (HTTP+SSE) is
   deprecated and left out
-- **`rmcp`**, the official Rust SDK (3.17.0, Apache-2.0, which fits AGPL-3.0),
+- **`rmcp`**, the official Rust SDK (3.17.1, Apache-2.0, as this project is, D38),
   as a service in the Axum router. It serves both eras and checks the headers.
   Writing it by hand was turned down: the protocol had a large change this year
   and will have more. What it adds to the image (budget: SV-02.9): 836,150

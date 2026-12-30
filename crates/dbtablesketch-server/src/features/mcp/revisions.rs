@@ -30,7 +30,7 @@ pub const SPOKEN_REVISIONS: &[ProtocolVersion] = &[
 pub const NEWEST_REVISION_WITH_INITIALIZE: ProtocolVersion = ProtocolVersion::V_2025_11_25;
 
 /// The method that opens a connection in the revisions before 2026-07-28.
-const INITIALIZE_METHOD: &str = "initialize";
+pub const INITIALIZE_METHOD: &str = "initialize";
 
 /// The key of `_meta` that names the revision of a request.
 const REVISION_META_KEY: &str = "io.modelcontextprotocol/protocolVersion";
@@ -57,6 +57,12 @@ impl<'body> MessageStart<'body> {
     fn is_initialize(&self) -> bool {
         let method = self.fields.get("method").copied().and_then(text_of);
         method.as_deref() == Some(INITIALIZE_METHOD)
+    }
+
+    /// The revision `initialize` asks for.
+    fn revision_to_open(&self) -> Option<String> {
+        let parameters = fields_of(self.fields.get("params")?)?;
+        text_of(parameters.get("protocolVersion")?)
     }
 
     fn revision_in_meta(&self) -> Option<String> {
@@ -88,8 +94,9 @@ fn text_of(value: &RawValue) -> Option<String> {
 
 /// A layer in front of `rmcp`: a message in a revision the server does not speak answers 400 with
 /// `-32022` and the revisions it does, and a request that names none 400 with `-32020`, since only
-/// revisions before 2025-06-18 go without the header. `initialize` goes on whatever it names. A body over
-/// the route's limit answers 413 `diagram_too_large`.
+/// revisions before 2025-06-18 go without the header. `initialize` goes on whatever revision it names, as
+/// long as its header names the same one. A header that is there twice or is no text answers 400 with
+/// `-32020` (MC-01.4). A body over the route's limit answers 413 `diagram_too_large`.
 pub async fn refuse_other_revisions(request: Request, next: Next) -> Result<Response, AppError> {
     if request.method() != Method::POST {
         return Ok(next.run(request).await);
@@ -109,15 +116,27 @@ pub async fn refuse_other_revisions(request: Request, next: Next) -> Result<Resp
 }
 
 /// Why the message is refused for its revision, `None` when it is not. The header counts before `_meta`,
-/// and `rmcp` refuses the two when they differ. It also refuses a header that is no text, and a body that
-/// is no JSON, which has no message here.
+/// and `rmcp` refuses the two when they differ. It also refuses a body that is no JSON, which has no
+/// message here. No text here repeats what was sent.
 fn revision_refusal(headers: &HeaderMap, message: Option<&MessageStart<'_>>) -> Option<ErrorData> {
-    if message.is_some_and(MessageStart::is_initialize) {
-        return None;
+    let header = match revision_in_header(headers) {
+        Ok(header) => header,
+        Err(problem) => return Some(ErrorData::header_mismatch(problem, None)),
+    };
+    if let Some(opening) = message.filter(|message| message.is_initialize()) {
+        // `rmcp` would answer `-32600` here, and write both to the log.
+        let differs = header
+            .zip(opening.revision_to_open())
+            .is_some_and(|(in_header, in_body)| in_header != in_body);
+        return differs.then(|| {
+            ErrorData::header_mismatch(
+                "The header MCP-Protocol-Version and params.protocolVersion differ. Send the same revision in both.",
+                None,
+            )
+        });
     }
-    let header = headers.get(HEADER_MCP_PROTOCOL_VERSION);
     let named_revision = match header {
-        Some(value) => value.to_str().ok().map(str::to_owned),
+        Some(revision) => Some(revision.to_owned()),
         None => message.and_then(MessageStart::revision_in_meta),
     };
     let is_request = message.is_some_and(MessageStart::is_request);
@@ -135,6 +154,20 @@ fn revision_refusal(headers: &HeaderMap, message: Option<&MessageStart<'_>>) -> 
         )),
         _ => None,
     }
+}
+
+/// The revision in the header, `None` without one, or what is wrong with the header.
+fn revision_in_header(headers: &HeaderMap) -> Result<Option<&str>, &'static str> {
+    let mut values = headers.get_all(HEADER_MCP_PROTOCOL_VERSION).iter();
+    let Some(value) = values.next() else {
+        return Ok(None);
+    };
+    if values.next().is_some() {
+        return Err("The header MCP-Protocol-Version is there more than once. Send it once.");
+    }
+    value.to_str().map(Some).map_err(
+        |_| "The header MCP-Protocol-Version is no text. Send the revision of the protocol in it.",
+    )
 }
 
 fn is_spoken(revision: &str) -> bool {

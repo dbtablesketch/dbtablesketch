@@ -3,13 +3,13 @@
 use std::borrow::Cow;
 
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, Implementation, ProtocolVersion, ServerCapabilities,
-    ServerConfig,
+    CallToolRequestParams, CallToolResponse, CustomRequest, CustomResult, ErrorCode,
+    Implementation, ProtocolVersion, ServerCapabilities, ServerConfig,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
 
-use super::revisions::{NEWEST_REVISION_WITH_INITIALIZE, SPOKEN_REVISIONS};
+use super::revisions::{INITIALIZE_METHOD, NEWEST_REVISION_WITH_INITIALIZE, SPOKEN_REVISIONS};
 
 /// The name agents and their programs show (MC-01.1).
 pub const SERVER_NAME: &str = "DBTableSketch";
@@ -50,6 +50,26 @@ impl ServerHandler for McpServerHandler {
     ) -> Result<CallToolResponse, ErrorData> {
         Err(ErrorData::invalid_params(
             "Unknown tool. Call tools/list for the names of the tools.",
+            None,
+        ))
+    }
+
+    /// A method nobody here knows. `rmcp` also hands over `initialize` with parameters of another form,
+    /// which is told so: a client would take an unknown method for a server without it (MC-01.4).
+    async fn on_custom_request(
+        &self,
+        request: CustomRequest,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<CustomResult, ErrorData> {
+        if request.method == INITIALIZE_METHOD {
+            return Err(ErrorData::invalid_params(
+                "The parameters are wrong. Send protocolVersion, capabilities and clientInfo with initialize.",
+                None,
+            ));
+        }
+        Err(ErrorData::new(
+            ErrorCode::METHOD_NOT_FOUND,
+            "Unknown method. This server has tools only: call tools/list or tools/call.",
             None,
         ))
     }

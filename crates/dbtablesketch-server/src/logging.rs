@@ -7,7 +7,9 @@ use axum::extract::Request;
 use axum::middleware::Next;
 use axum::response::Response;
 use tracing::{Level, Subscriber};
+use tracing_subscriber::filter::Targets;
 use tracing_subscriber::fmt::MakeWriter;
+use tracing_subscriber::layer::SubscriberExt;
 
 use crate::config::{LogFormat, LogLevel};
 use crate::features::notifications::mail_at_its_turn::ONE_CLICK_PATH_PREFIX;
@@ -16,6 +18,10 @@ use crate::features::snapshots::routes::SNAPSHOT_ID_PATH_PREFIXES;
 
 /// The target of the line logged for each request.
 pub const REQUEST_LOG_TARGET: &str = "dbtablesketch::request";
+
+/// The target of the SDK of the Model Context Protocol, whose lines hold what agents send and get: whole
+/// messages at `trace`, a request's headers, id and refusal at `warn`.
+const PROTOCOL_SDK_LOG_TARGET: &str = "rmcp";
 
 /// What stands for a share id, a snapshot id or an unsubscribe token in the log.
 const HIDDEN_ID: &str = "***";
@@ -34,7 +40,8 @@ impl From<LogLevel> for Level {
 
 /// A subscriber that writes events at `level` and above to `writer`: text lines, or one JSON
 /// object per line with the event's fields at the top level. Text has no colours, since the logs
-/// usually go to a container's log or a file.
+/// usually go to a container's log or a file. Of the protocol's SDK only errors are written, whatever
+/// the level, so that nothing of a call is in the log (MC-02.4).
 pub fn log_subscriber<W>(
     format: LogFormat,
     level: LogLevel,
@@ -43,18 +50,23 @@ pub fn log_subscriber<W>(
 where
     W: for<'writer> MakeWriter<'writer> + Send + Sync + 'static,
 {
+    let level = Level::from(level);
+    let shown_targets = Targets::new()
+        .with_default(level)
+        .with_target(PROTOCOL_SDK_LOG_TARGET, Level::ERROR);
     let builder = tracing_subscriber::fmt()
-        .with_max_level(Level::from(level))
+        .with_max_level(level)
         .with_writer(writer);
     match format {
-        LogFormat::Text => Box::new(builder.finish()),
+        LogFormat::Text => Box::new(builder.finish().with(shown_targets)),
         LogFormat::Json => Box::new(
             builder
                 .json()
                 .flatten_event(true)
                 .with_current_span(false)
                 .with_span_list(false)
-                .finish(),
+                .finish()
+                .with(shown_targets),
         ),
     }
 }
