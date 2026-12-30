@@ -22,6 +22,10 @@ An agent suggests a change to a diagram and can ask later what was decided.
 - A decline reason is a person's text: between marks. No name of a person is in an answer.
 - The state `expired` is worked out from the time, and an open one says that a person has yet to decide.
 - MC-03.3 is proven here: a patch written from the answer of `get_schema` with ids alone.
+- No Rust test of parts 5, 6 and 7 has run to its end yet, so read first what `rust (ubuntu-latest)`, `rust tests (SQLite)`, `server tests (PostgreSQL ...)`, the step `mcp-codes-met` and `acceptance` say on the head commit, and fix what failed in a commit of its own, before the tools of this part. Hold your first push until those jobs have ended there.
+- An equal call of `propose_diagram_changes` may be sent after the first proposal was applied, declined or expired: the answer says what became of it, as `get_proposal_status` does, and never that it waits for a person when it does not.
+- `propose_diagram_changes` keeps the diagram's id in its arguments, so the key made of them tells two diagrams apart; a test sends one patch to two diagrams.
+- Begin with the check runs of `820c944c`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

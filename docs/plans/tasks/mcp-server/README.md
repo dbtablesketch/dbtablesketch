@@ -143,6 +143,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - The next free migration number is 0028. The plan of `proposals-server` is in `docs/plans/archive/proposals-server/`.
 - A test in a file of `databaseTestFiles` that opens no database stands in `TESTS_WITHOUT_A_DATABASE` (`crates/dbtablesketch-server/tests/common/test_database.rs`), else the `acceptance` job fails.
 - `assistant-panel` (#1400) runs beside this task, in the editor and in the core's undo history.
+- Checked by the adviser on the code of both commits, by reading how a call gets its key, the waiting for the first equal call, what is told when the first diagram is gone, and the limit of a message without a token; D25 to D28 are accepted; no Rust test of parts 5 to 7 has run to its end yet
 - Left: parts 8 to 10.
 - Local checks: `clippy` (the server, its unit tests and the 13 test files that use what changed), `cargo fmt --check`, prettier on the changed files and eslint on the changed script pass. `bun run check` was not run as a whole: nothing in `apps/web` changed.
 - Decisions: D1 to D28; D25 to D28 are part 7's. The adviser accepted D20 to D24.
