@@ -38,6 +38,31 @@ export function indexColumnIds(index: Index): Id[] {
   return index.parts.flatMap((part) => ("column_id" in part ? [part.column_id] : []));
 }
 
+/** What the index is made of, in order: the names of its columns and the text of its expressions. */
+export function indexPartTexts(table: Table, index: Index): string[] {
+  return index.parts.map((part) =>
+    "column_id" in part
+      ? (table.columns.find((column) => column.id === part.column_id)?.name ?? "")
+      : part.expression,
+  );
+}
+
+/**
+ * The parts of an index once it has these columns: a column it had keeps its place, its order and
+ * its prefix length, an expression stays, since only columns are picked, and a new column comes last.
+ */
+export function indexPartsWithColumns(index: Index, columnIds: Id[]): Index["parts"] {
+  const keptParts = index.parts.filter(
+    (part) => !("column_id" in part) || columnIds.includes(part.column_id),
+  );
+  const knownColumnIds = indexColumnIds(index);
+  const newColumnIds = columnIds.filter((columnId) => !knownColumnIds.includes(columnId));
+  return [
+    ...keptParts,
+    ...newColumnIds.map((columnId) => ({ column_id: columnId, order: "asc" as const })),
+  ];
+}
+
 /**
  * The place in `table.indexes` for a listed index moved to `listedTarget` in the section: the
  * place of the listed index it lands next to.

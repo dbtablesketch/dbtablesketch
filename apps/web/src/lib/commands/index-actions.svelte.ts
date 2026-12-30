@@ -9,7 +9,11 @@ import type { IndexKind } from "#lib/features/tables-panel/index-section.ts";
 import { getContext, setContext } from "svelte";
 
 import { newObjectId } from "#lib/core";
-import { indexColumnIds, indexMoveTarget } from "#lib/features/tables-panel/index-section.ts";
+import {
+  indexColumnIds,
+  indexMoveTarget,
+  indexPartsWithColumns,
+} from "#lib/features/tables-panel/index-section.ts";
 import { messages } from "#lib/i18n/en.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 import type { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
@@ -124,8 +128,10 @@ export class IndexActions {
     }
   }
 
+  /** The index on these columns; its expressions and what it says of a kept column stay. */
   async setColumns(table: Table, index: Index, columnIds: Id[]): Promise<void> {
-    if (columnIds.length === 0 || columnIds.join() === indexColumnIds(index).join()) {
+    const parts = indexPartsWithColumns(index, columnIds);
+    if (parts.length === 0 || columnIds.join() === indexColumnIds(index).join()) {
       return;
     }
     await this.#apply(
@@ -134,9 +140,7 @@ export class IndexActions {
         {
           op: "index.update",
           id: index.id,
-          set: {
-            parts: columnIds.map((columnId) => ({ column_id: columnId, order: "asc" as const })),
-          },
+          set: { parts },
         },
       ],
       table.id,
