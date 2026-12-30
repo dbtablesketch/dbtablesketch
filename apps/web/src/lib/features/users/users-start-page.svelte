@@ -44,6 +44,7 @@
       readPage: (searchedText, cursor) => usersClient.readPage(searchedText, cursor),
       setSuspended: (userId, isSuspended) => usersClient.setSuspended(userId, isSuspended),
       setRole: (userId, role) => usersClient.setRole(userId, role),
+      removePhoto: (userId) => usersClient.removePhoto(userId),
       ...leavingPorts,
     },
     unexpectedAnswer,

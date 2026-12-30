@@ -5,7 +5,7 @@
 
 <script lang="ts">
   // One account of /settings/users (SV-10.1) with the menu of what an admin can do to it (SV-10.3,
-  // SV-10.4, SV-10.5). What the last admin may not do to themself stays in the menu and says why. One's
+  // SV-10.4, SV-10.5, AC-07.7). What the last admin may not do to themself stays in the menu and says why. One's
   // own account is deleted on /settings/account, with the password.
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
 
@@ -74,7 +74,7 @@
       {/snippet}
     </DropdownMenu.Trigger>
     <DropdownMenu.Content align="end" class="w-56">
-      {#each changesOf(user) as change (change)}
+      {#each changesOf(user, usersState.ownUserId) as change (change)}
         {#if usersState.isForbidden(user, change)}
           <!-- Not `disabled`, which the arrow keys pass over: the reason is for everybody. -->
           <DropdownMenu.Item onSelect={(event) => event.preventDefault()}>
@@ -89,7 +89,7 @@
           </DropdownMenu.Item>
         {:else}
           <DropdownMenu.Item
-            variant={change === "suspend" ? "destructive" : "default"}
+            variant={change === "suspend" || change === "remove-photo" ? "destructive" : "default"}
             onSelect={() => usersState.ask(user, change)}
           >
             {labels.changes[change].action}

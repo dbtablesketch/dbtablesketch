@@ -106,6 +106,11 @@ export class UsersClient {
     await this.#requester.sendWithoutAnswer("PUT", `${userPath(userId)}/role`, { role });
   }
 
+  /** `DELETE .../avatar` (AC-07.7): also without a photo; 404 `not_found`. */
+  async removePhoto(userId: string): Promise<void> {
+    await this.#requester.sendWithoutAnswer("DELETE", `${userPath(userId)}/avatar`);
+  }
+
   /** `GET .../deletion`: 404 `not_found`. */
   async readDeletionOutlook(userId: string): Promise<DeletionOutlook> {
     const answer = await this.#requester.send<Partial<DeletionOutlookBody> | null>(

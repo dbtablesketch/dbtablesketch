@@ -65,15 +65,17 @@ test("SV-10.1 an answer without accounts is refused", async () => {
   expect((error as AuthRequestError).code).toBe(unexpectedAnswerCode);
 });
 
-test("SV-10.3 SV-10.4 each change goes to its own address", async () => {
+test("SV-10.3 SV-10.4 AC-07.7 each change goes to its own address", async () => {
   const { client, requests } = clientAnswering(() => new Response(null, { status: 204 }));
   await client.setSuspended("a/b", true);
   await client.setSuspended("bea", false);
   await client.setRole("bea", "admin");
+  await client.removePhoto("a/b");
   expect(requests).toEqual([
     { method: "PUT", path: "/api/instance/users/a%2Fb/suspension", body: undefined },
     { method: "DELETE", path: "/api/instance/users/bea/suspension", body: undefined },
     { method: "PUT", path: "/api/instance/users/bea/role", body: '{"role":"admin"}' },
+    { method: "DELETE", path: "/api/instance/users/a%2Fb/avatar", body: undefined },
   ]);
 });
 
