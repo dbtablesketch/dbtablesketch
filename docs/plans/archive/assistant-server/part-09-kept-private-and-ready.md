@@ -9,7 +9,7 @@ What a person asked is on no disk of the server, and a person can try a real pro
 1. This plan's README and part 8's Handoff.
 2. AI-06.2 and AI-09.2 in `docs/plans/acceptance/06-ai-api.md` (`grep -n`).
 3. D32 in `docs/plans/04-decisions.md`, What the tests prove, and what they do not.
-4. The Handoffs of parts 1 to 8 (`git log -p docs/plans/tasks/assistant-server/README.md`).
+4. The Handoffs of parts 1 to 8 (`git log -p docs/plans/archive/assistant-server/README.md`).
 5. The files the Code section names.
 
 ## Known facts
