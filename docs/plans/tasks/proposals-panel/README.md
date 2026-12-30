@@ -53,6 +53,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - The assistant's panel is merged (`docs/plans/archive/assistant-panel/README.md`, Handoff, has a line for this task). Its code in `features/assistant/` stays as it is.
 - Speed is measured in the `performance` job alone (`docs/plans/11-ui-architecture.md`), and a test that waits in a long list asks with a script.
 - Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
+- **Local only for now** (owner, 2026-12-31): GitHub gives the account no runners, so nothing is pushed and no workflow is started or restarted until the adviser writes that it is over. This goes before every other line about pushing, pulling, CI and `gh pr ready` in this plan and its parts. Part 8 writes everything, runs the local checks, commits locally, ticks itself with "(written; CI is still to run)", names in Handoff each test of parts 6 to 8 that has not run, and ends. Its tab stays open: once there are runners the adviser writes there, and it pushes, mends what CI finds, writes the pull request description and marks the pull request ready.
 
 ## Shared result files
 
