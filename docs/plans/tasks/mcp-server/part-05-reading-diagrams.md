@@ -20,6 +20,10 @@ An agent finds a diagram and reads it, and knows what in it was typed by people.
 - A list of 100 diagrams with long names has to stay under the bound too.
 - `PublicAddresses` makes the addresses for AP-03.2, `null` without a public address.
 - Making the text of 2,000 tables takes many milliseconds: not on a thread of the runtime.
+- `not_found` says "Check the id ... list_diagrams has the diagrams you can open", which part 8 has to change for a proposal's id: let the tool say it, not a list of names in `next_step`.
+- For part 10: optional arguments have a list of types (`["string", "null"]`) and `null` among their choices (D14). Some programs hand a tool's schema on to a model whose API takes one type only. Try it with the real clients and look at what the official ones do; if it is a trouble, leave `null` out of the schema and go on taking it.
+- Hold your first push until the Rust jobs of `788b033c` have ended: the tests of the tool list have never run, and the new step `mcp-codes-met` neither.
+- Begin with the check runs of `788b033c`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
