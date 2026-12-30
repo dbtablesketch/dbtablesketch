@@ -579,7 +579,8 @@ export class AssistantChatState implements AssistantChat {
       earlier = this.#continued.get(earlier.answerId);
     }
     for (const [laterId, { answerId: earlierId, changes }] of this.#continued) {
-      if (earlierId !== answerId || changes === null) {
+      const isReplaced = this.#asking?.replaced?.id === laterId;
+      if (earlierId !== answerId || changes === null || isReplaced) {
         continue;
       }
       if (this.#asking?.answerId === laterId) {

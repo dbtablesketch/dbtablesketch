@@ -279,7 +279,7 @@ async function openChatWithSuggestion(changedPorts: Partial<AssistantChatPorts> 
 }
 
 test("AI-07.2 View changes opens one review, and what was not applied is counted again", async () => {
-  const { chat, reviewed, views, answerId, lastAnswer } = await openChatWithSuggestion();
+  const { chat, history, reviewed, views, answerId, lastAnswer } = await openChatWithSuggestion();
   chat.viewChanges(answerId);
   chat.viewChanges(answerId);
   expect(views).toHaveLength(1);
@@ -291,6 +291,7 @@ test("AI-07.2 View changes opens one review, and what was not applied is counted
 
   chat.viewChanges(answerId);
   const appliedCounts: SuggestionCounts = { changes: [], layoutChangeCount: 2 };
+  history.set(1);
   views[1]!.end({ counts: appliedCounts, undoStep: 1 });
   await settle();
   expect(lastAnswer().suggestion).toMatchObject({ state: "applied", counts: appliedCounts });
@@ -514,7 +515,7 @@ test("AI-07.6 asking again for the rest sends the changes so far once more, and 
 
 test("AI-07.1 the panel counts again when it is shown, but not what was applied", async () => {
   let layoutChangeCount = 0;
-  const { chat, views, answerId, lastAnswer } = await openChatWithSuggestion({
+  const { chat, history, views, answerId, lastAnswer } = await openChatWithSuggestion({
     reviewChanges: async ({ operations }) => ({
       operations,
       counts: { changes: [], layoutChangeCount },
@@ -524,6 +525,7 @@ test("AI-07.1 the panel counts again when it is shown, but not what was applied"
   await chat.countAgain();
   expect(lastAnswer().suggestion?.counts).toEqual({ changes: [], layoutChangeCount: 3 });
   chat.viewChanges(answerId);
+  history.set(1);
   views[0]!.end({ counts, undoStep: 1 });
   await settle();
   await chat.countAgain();
