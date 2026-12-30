@@ -59,6 +59,15 @@ describe("coming and going", () => {
     expect(userIds()).toEqual([]);
   });
 
+  test("RT-09.5 a connection has its person, but not one's own or one that nobody told of", () => {
+    const { here } = peopleWith(tabOf("sara-1", "sara"));
+    expect(here.personOf("sara-1")?.userId).toBe("sara");
+    expect(here.personOf("own-1")).toBeNull();
+    expect(here.personOf("omar-1")).toBeNull();
+    here.take({ type: "presence", people: [], left: ["sara-1"] });
+    expect(here.personOf("sara-1")).toBeNull();
+  });
+
   test("a connection in both lists has joined again and is there", () => {
     const { here, userIds } = peopleWith(tabOf("sara-1", "sara"));
     here.take({ type: "presence", people: [tabOf("sara-1", "sara")], left: ["sara-1"] });

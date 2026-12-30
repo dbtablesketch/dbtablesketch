@@ -45,8 +45,12 @@ function laserTrail(milliseconds: number): LaserPoint[] {
 }
 
 function drawingsOfSara(milliseconds: number): Omit<PersonDrawings, "connectionId" | "person"> {
-  const drawnPart = Math.min(1, (milliseconds % (strokeMilliseconds * 1.5)) / strokeMilliseconds);
+  const strokeTime = milliseconds % (strokeMilliseconds * 1.5);
+  const drawnPart = Math.min(1, strokeTime / strokeMilliseconds);
   const pointCount = Math.max(1, Math.round(drawnPart * 60));
+  /** When the newest point came. */
+  const strokeStartedAt = milliseconds - strokeTime;
+  const startedAt = strokeStartedAt + (pointCount - 0.5) * sendingMilliseconds;
   return {
     strokes: [
       {
@@ -85,6 +89,10 @@ function drawingsOfSara(milliseconds: number): Omit<PersonDrawings, "connectionI
       width: 4,
       points: Array.from({ length: pointCount }, (_nothing, index) => penPoint(index / 60)),
     },
+    glides:
+      pointCount > 1
+        ? new Map([["sara-pen", { kind: "grow", startedAt, fromIndex: pointCount - 2 }]])
+        : new Map(),
     laserTrail: [],
     laserColor: "red",
     laserSize: "thick",

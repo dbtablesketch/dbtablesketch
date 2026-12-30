@@ -2,8 +2,12 @@
   // What the others draw while presenting (RT-09.2), in diagram coordinates under one's own drawings:
   // the same strokes, arrows, boxes and texts in the colors chosen for them, and each laser with its
   // person's name. Nothing here takes the pointer, so nobody changes the drawings of others (RT-09.4).
+  // What moves glides from one place to the next, or jumps with reduced motion.
+  import { prefersReducedMotion } from "svelte/motion";
+
   import { personSurfaceStyle } from "#lib/features/presence/person-colors.ts";
 
+  import { glidingDrawings } from "./drawing-glide.ts";
   import type { PersonDrawings } from "./drawing-sharing.ts";
   import DrawnStrokes from "./drawn-strokes.svelte";
   import LaserTrail from "./laser-trail.svelte";
@@ -11,14 +15,20 @@
   type Props = {
     drawings: readonly PersonDrawings[];
     zoom: number;
-    /** The time the lasers' trails fade by. */
+    /** The time the lasers' trails fade and the strokes glide by. */
     now: number;
   };
 
   let { drawings, zoom, now }: Props = $props();
+
+  const shownDrawings = $derived(
+    prefersReducedMotion.current
+      ? drawings
+      : drawings.map((personDrawings) => glidingDrawings(personDrawings, now)),
+  );
 </script>
 
-{#each drawings as { connectionId, person, strokes, draftStroke, laserTrail, laserColor, laserSize } (connectionId)}
+{#each shownDrawings as { connectionId, person, strokes, draftStroke, laserTrail, laserColor, laserSize } (connectionId)}
   {@const laserDot = laserTrail.at(-1)}
   <svg
     data-others-drawings={person.userId}

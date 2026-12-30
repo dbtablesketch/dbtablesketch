@@ -12,6 +12,9 @@ import type {
   LiveDiscussionCountMessage,
   LiveDiscussionMessage,
   LiveDiscussionReadMessage,
+  LiveDrawingMessage,
+  LiveDrawingRefusedMessage,
+  LiveDrawingsMessage,
   LiveJoinedMessage,
   LiveNotApplied,
   LivePeopleMessage,
@@ -98,6 +101,11 @@ export type LiveSessionOptions = {
    * needs nothing of the document, so it does not wait for the core.
    */
   onPeople?: (message: LiveJoinedMessage | LivePeopleMessage | null) => void;
+  /**
+   * Called when the server says what the others draw while presenting, or that it did not take what the
+   * person drew (RT-09). It does not wait for the core either.
+   */
+  onDrawings?: (message: LiveDrawingsMessage | LiveDrawingRefusedMessage) => void;
   /**
    * Called when the server says what happened in the discussions, or up to where with `joined`, and
    * with null when the connection is gone (RT-03). It does not wait for the core either.
@@ -331,6 +339,18 @@ export class LiveSession {
     }
   }
 
+  /**
+   * Tells the others what the person draws (RT-09). False when it was not sent: without a connection
+   * that has joined, and while the network has not taken what was sent before.
+   */
+  sendDrawing(steps: LiveDrawingMessage["steps"]): boolean {
+    if (!this.#hasJoined || this.#connection.isBehind) {
+      return false;
+    }
+    this.#connection.send({ type: "drawing", steps });
+    return true;
+  }
+
   /** Does something with the core after everything before it. */
   #inOrder(task: () => Promise<void>): void {
     this.#work = this.#work
@@ -416,6 +436,12 @@ export class LiveSession {
         if (message.type === "presence") {
           if (hasJoined) {
             this.#options.onPeople?.(message);
+          }
+          return;
+        }
+        if (message.type === "drawings" || message.type === "drawing_refused") {
+          if (hasJoined) {
+            this.#options.onDrawings?.(message);
           }
           return;
         }

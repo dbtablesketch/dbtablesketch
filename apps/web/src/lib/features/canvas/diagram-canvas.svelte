@@ -240,6 +240,7 @@
     <PresentationBar
       drawing={layout.presentation}
       onStop={stopPresenting}
+      sharing={presence?.sharing}
       followersCount={followersInBar}
     />
   {:else}

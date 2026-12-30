@@ -92,6 +92,12 @@ export class PeopleHere {
     return this.#ownUserId;
   }
 
+  /** Who has the connection; null when it is nobody else's, or not known. */
+  personOf(connectionId: Id): PresentPerson | null {
+    const userId = this.#tabs.get(connectionId)?.person.user_id;
+    return this.people.find((person) => person.userId === userId) ?? null;
+  }
+
   /** There is no connection any more, so nobody knows who is here. */
   clear(): void {
     this.#forgetTabs([...this.#tabs.keys()]);

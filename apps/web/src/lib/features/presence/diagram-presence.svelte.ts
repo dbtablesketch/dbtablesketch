@@ -4,6 +4,9 @@
 import type {
   LiveBatchMessage,
   LiveCodeEdits,
+  LiveDrawingMessage,
+  LiveDrawingRefusedMessage,
+  LiveDrawingsMessage,
   LiveJoinedMessage,
   LivePeopleMessage,
   LivePlace,
@@ -12,6 +15,9 @@ import type {
 
 import { untrack } from "svelte";
 
+import { DrawingTogether } from "#lib/features/canvas-ui/presentation/drawing-together.svelte.ts";
+import type { DrawingSharing } from "#lib/features/canvas-ui/presentation/drawing-sharing.ts";
+import type { PresentationDrawing } from "#lib/features/canvas-ui/presentation/presentation-drawing.svelte.ts";
 import type { CodeSync } from "#lib/features/code-mode/code-sync.svelte.ts";
 import type { SelectionState } from "#lib/state/selection-state.svelte.ts";
 import type { ViewportState } from "#lib/state/viewport-state.svelte.ts";
@@ -30,6 +36,10 @@ export type PointOnCanvas = (pointer: ScreenPoint) => { x: number; y: number } |
 
 export type DiagramPresenceOptions = {
   send: (position: LivePosition) => void;
+  /** Sends what the person draws; false when it could not go out now. */
+  sendDrawing: (steps: LiveDrawingMessage["steps"]) => boolean;
+  /** What the person draws while presenting. */
+  drawing: PresentationDrawing;
   selection: SelectionState;
   viewport: ViewportState;
   /** What this person has in front of them. */
@@ -56,6 +66,10 @@ export class DiagramPresence {
   readonly code: CodePresence;
   /** Whose view the canvas stays with (RT-08). */
   readonly following: FollowedPerson;
+  /** Drawing together while presenting (RT-09). */
+  readonly drawings: DrawingTogether;
+  /** Whether a connection has joined. */
+  #isConnected = $state(false);
   readonly #options: DiagramPresenceOptions;
   readonly #sender: PresenceSender;
   /** Set while a canvas is on the page. */
@@ -66,7 +80,17 @@ export class DiagramPresence {
     this.#options = options;
     this.#sender = new PresenceSender({
       readPosition: (pointer) => this.#readPosition(pointer),
-      send: options.send,
+      send: (position) => {
+        options.send(position);
+        // The server takes and tells drawings only after this.
+        this.drawings.setKnownToPresent(position.is_presenting);
+      },
+    });
+    this.drawings = new DrawingTogether({
+      drawing: options.drawing,
+      isPresenting: options.presentation.isPresenting,
+      send: options.sendDrawing,
+      personOf: (connectionId) => this.others.personOf(connectionId),
     });
     this.code = new CodePresence({
       sync: options.codeSync,
@@ -104,6 +128,11 @@ export class DiagramPresence {
 
   /** What the server says of who is here; null when the connection is gone. */
   take(message: LiveJoinedMessage | LivePeopleMessage | null): void {
+    this.#isConnected = message !== null;
+    if (message?.type !== "presence") {
+      // A new connection has nothing of what was drawn over the one before, and neither has a lost one.
+      this.drawings.setKnownToPresent(false);
+    }
     if (message === null) {
       this.others.clear();
     } else {
@@ -118,7 +147,19 @@ export class DiagramPresence {
     this.following.takePeople(message !== null);
     const isSomebodyHere = this.others.people.length > 0;
     this.#sender.setSomebodyHere(isSomebodyHere);
+    this.drawings.setSomebodyHere(isSomebodyHere);
+    this.drawings.others.show();
     this.code.takeOthers(this.others.codeSelections, isSomebodyHere);
+  }
+
+  /** What the server says of what is drawn while presenting. */
+  takeDrawings(message: LiveDrawingsMessage | LiveDrawingRefusedMessage): void {
+    this.drawings.take(message);
+  }
+
+  /** The presentation bar's toggle and who shares; undefined without a live connection (RT-09.1). */
+  get sharing(): DrawingSharing | undefined {
+    return this.#isConnected ? this.drawings : undefined;
   }
 
   /** The document has this batch now. */
@@ -169,6 +210,7 @@ export class DiagramPresence {
   close(): void {
     this.#stopReactions();
     this.following.close();
+    this.drawings.close();
     this.code.close();
     document.removeEventListener("visibilitychange", this.#leaveWhenHidden);
     this.#sender.stop();

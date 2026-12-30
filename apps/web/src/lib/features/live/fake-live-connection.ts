@@ -12,6 +12,7 @@ export class FakeLiveConnection implements LiveConnection {
   readonly openedDiagrams: string[] = [];
   /** Every message that was sent, over all connections. */
   readonly sentMessages: LiveEditorMessage[] = [];
+  isBehind = false;
   #listeners: LiveConnectionListeners | null = null;
   #isOpen = false;
 

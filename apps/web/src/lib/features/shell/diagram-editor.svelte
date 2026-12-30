@@ -405,6 +405,8 @@
                 const { DiagramPresence } = presenceModule;
                 presence = new DiagramPresence({
                   send: (position) => liveSaving?.sendPosition(position),
+                  sendDrawing: (steps) => liveSaving?.sendDrawing(steps) ?? false,
+                  drawing: layout.presentation,
                   selection,
                   viewport,
                   readPlace: () =>
@@ -440,6 +442,7 @@
                   appVersion,
                   onAdopted: readCodeAgain,
                   onPeople: (message) => presence?.take(message),
+                  onDrawings: (message) => presence?.takeDrawings(message),
                   onDiscussions: (message) => discussions?.live.take(message),
                   onBatch: (message, isOwn) => presence?.takeBatch(message, isOwn),
                   editor,
