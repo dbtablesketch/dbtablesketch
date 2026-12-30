@@ -8,7 +8,7 @@ Who reads the site, person or agent, finds the pages when they exist and no trac
 
 1. This plan's README and part 4's Handoff.
 2. WS-08.3 and WS-08.7 in `docs/plans/acceptance/08-distribution-website.md` (`grep -n`), AL-02 in `docs/plans/acceptance/06-ai-api.md` (`grep -n`).
-3. The Handoffs of parts 1 to 4 (`git log -p docs/plans/tasks/mcp-setup-and-reference/README.md`).
+3. The Handoffs of parts 1 to 4 (`git log -p docs/plans/archive/mcp-setup-and-reference/README.md`).
 4. The files the Code section names.
 
 ## Known facts

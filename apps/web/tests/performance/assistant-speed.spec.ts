@@ -31,6 +31,7 @@ import {
   longChat,
   longText,
   openPanelAgain,
+  waitForEndOfLongText,
   waitInPage,
 } from "../server/long-answer-steps";
 import { describeLongFrames, recordLongTasks, takeLongTasks } from "../server/long-task-steps";
@@ -113,6 +114,8 @@ async function readLongText(page: Page): Promise<void> {
     selector: "[data-assistant-announcement]",
     value: "The answer is finished.",
   });
+  // What is still drawn then is a part of it.
+  await waitForEndOfLongText(page);
 }
 
 test(`AI-03.4 200 tables in ten parts make no main-thread task over ${budget.longestTaskMilliseconds} ms`, async ({
