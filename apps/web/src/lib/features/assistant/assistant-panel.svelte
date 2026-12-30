@@ -104,6 +104,13 @@
     chat.continueAnswer();
   }
 
+  function askAgain() {
+    // Its button goes away too.
+    field?.focus();
+    isEndInView = true;
+    chat.askAgain();
+  }
+
   function stopWithEscape(event: KeyboardEvent) {
     if (event.key === "Escape" && !event.isComposing && isAnswering) {
       event.preventDefault();
@@ -142,6 +149,7 @@
             onViewChanges={() => chat.viewChanges(message.id)}
             onUndoAll={() => chat.undoChanges(message.id)}
             onContinue={canAsk && index === chat.messages.length - 1 ? continueAnswer : undefined}
+            onAskAgain={canAsk && index === chat.messages.length - 1 ? askAgain : undefined}
           />
         {/each}
       </ol>

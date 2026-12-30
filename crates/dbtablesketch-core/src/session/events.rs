@@ -54,6 +54,17 @@ pub struct HistoryStatus {
     pub undo_label: Option<String>,
     /// The label of the step redo would apply again.
     pub redo_label: Option<String>,
+    /// Which step undo would revert: a step keeps its number through undo and redo, and each later
+    /// one has a larger number. Only from a core with live editing.
+    #[cfg(feature = "live")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional, type = "number"))]
+    pub undo_step: Option<u64>,
+    /// Which step redo would apply again, likewise.
+    #[cfg(feature = "live")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional, type = "number"))]
+    pub redo_step: Option<u64>,
 }
 
 impl HistoryStatus {
@@ -64,6 +75,10 @@ impl HistoryStatus {
             can_redo: false,
             undo_label: None,
             redo_label: None,
+            #[cfg(feature = "live")]
+            undo_step: None,
+            #[cfg(feature = "live")]
+            redo_step: None,
         }
     }
 }

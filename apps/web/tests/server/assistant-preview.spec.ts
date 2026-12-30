@@ -225,6 +225,20 @@ test("AI-07.1 AI-07.4 the line of counts leads to the review, and Undo all takes
   await assistantButton(page, "Undo all").click();
   await expect(lastAnswer(page)).toContainText("Undone:");
   await expect(assistantButton(page, "View changes")).toBeFocused();
+
+  // The keys do the same.
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(lastAnswer(page)).toContainText("Applied:");
+  await expect(assistantButton(page, "Ask again")).toBeDisabled();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(lastAnswer(page)).toContainText("Undone:");
+});
+
+test("AI-07.6 Ask again replaces the answer", async ({ page }) => {
+  await openAssistantPreview(page);
+  await assistantButton(page, "Ask again").click();
+  await expect(lastAnswer(page)).toContainText(pretendAnswer);
+  await expect(chatMessages(page)).toHaveCount(2);
 });
 
 test("AI-06.6 a table's name in backticks locates the table, and other code is plain", async ({

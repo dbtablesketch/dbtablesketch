@@ -2,6 +2,7 @@
   without links (AI-01.8). An answer goes on with its suggestion and with how it ended. -->
 <script lang="ts">
   import CopyIcon from "@lucide/svelte/icons/copy";
+  import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
@@ -19,13 +20,22 @@
     findTableId: (tableName: string) => string | null;
     onLocateTable: (tableId: string) => void;
     onViewChanges: () => void;
-    onUndoAll: () => void;
+    onUndoAll: () => void | Promise<void>;
     /** Left out where the rest cannot be asked for. */
     onContinue?: () => void;
+    /** Left out for every answer but the last, and while nothing can be asked (AI-07.6). */
+    onAskAgain?: () => void;
   };
 
-  let { message, findTableId, onLocateTable, onViewChanges, onUndoAll, onContinue }: Props =
-    $props();
+  let {
+    message,
+    findTableId,
+    onLocateTable,
+    onViewChanges,
+    onUndoAll,
+    onContinue,
+    onAskAgain,
+  }: Props = $props();
 
   const nodes = $derived(readMessageWithoutLinks(message.text));
 </script>
@@ -97,6 +107,24 @@
           <Button variant="outline" size="xs" onclick={onContinue}>
             {assistantMessages.continueAnswer}
           </Button>
+        {/if}
+      </div>
+    {/if}
+    {#if onAskAgain}
+      {@const isApplied = message.suggestion?.state === "applied"}
+      {@const reasonId = `assistant-ask-again-${message.id}`}
+      <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <Button
+          variant="ghost"
+          size="xs"
+          disabled={isApplied}
+          aria-describedby={isApplied ? reasonId : undefined}
+          onclick={onAskAgain}
+        >
+          <RotateCcwIcon aria-hidden="true" />{assistantMessages.askAgain}
+        </Button>
+        {#if isApplied}
+          <p id={reasonId}>{assistantMessages.undoBeforeAskingAgain}</p>
         {/if}
       </div>
     {/if}

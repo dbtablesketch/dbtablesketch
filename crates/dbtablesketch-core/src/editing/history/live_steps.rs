@@ -40,7 +40,7 @@ fn opposite(direction: StepDirection) -> StepDirection {
 }
 
 impl History {
-    fn next_number(&mut self) -> u64 {
+    pub(super) fn next_number(&mut self) -> u64 {
         self.last_number += 1;
         self.last_number
     }
@@ -48,13 +48,9 @@ impl History {
     /// [`History::record`] that tells where the changes are.
     pub(crate) fn record_own(&mut self, entry: HistoryEntry) -> OwnPart {
         let change_count = entry.changes.len();
-        let number = self.next_number();
         self.record(entry);
-        let last = self.undo_entries.last_mut();
+        let last = self.undo_entries.last();
         let last = last.expect("the entry was recorded just now");
-        if last.number == 0 {
-            last.number = number;
-        }
         OwnPart {
             number: last.number,
             start: last.changes.len() - change_count,
@@ -112,9 +108,6 @@ impl History {
         direction: StepDirection,
         changes: Vec<Change>,
     ) -> OwnTurn {
-        if entry.number == 0 {
-            entry.number = self.next_number();
-        }
         let turn = OwnTurn {
             number: entry.number,
             direction,

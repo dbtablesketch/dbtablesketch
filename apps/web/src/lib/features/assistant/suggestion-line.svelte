@@ -14,7 +14,7 @@
     /** The answer's id, for the ids on the page. */
     answerId: string;
     onViewChanges: () => void;
-    onUndoAll: () => void;
+    onUndoAll: () => void | Promise<void>;
   };
 
   let { suggestion, answerId, onViewChanges, onUndoAll }: Props = $props();
@@ -23,9 +23,9 @@
   const undoProblem = $derived(suggestion.state === "applied" ? suggestion.undoProblem : null);
   let line = $state<HTMLElement | null>(null);
 
-  /** Undo all goes away with the click, so the focus moves to what stands there then. */
+  /** Undo all goes away once that is done, so the focus moves to what stands there then. */
   async function undoAll() {
-    onUndoAll();
+    await onUndoAll();
     await tick();
     if (document.activeElement === document.body) {
       line?.querySelector("button")?.focus();

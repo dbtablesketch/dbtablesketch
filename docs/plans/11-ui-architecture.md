@@ -758,8 +758,17 @@ AI-01, AI-11), and the panel is in the editor (task `assistant-panel`):
 - All of that is `features/assistant/suggestion-review.ts`. It takes the places
   of what is new out of the operations, so each review finds them on the diagram
   as it is by then (AI-08.1)
-- While an answer goes on from a cut off one, that one's changes cannot be
-  viewed: the new answer has them too, with other ids
+- An answer that goes on from a cut off one has its changes too, with other
+  ids, so only one of the two can be viewed: the later one, and not while the
+  earlier one is applied (`#viewProblemOf` in the chat's state)
+- Whether a suggestion is applied is what the undo history says
+  (`features/assistant/applied-suggestions.ts`): `CoreSession.applyReviewed`
+  gives the number of the step, and `CoreSession.onHistory` tells every change
+  of the history with its cause. Undo all on the message, Undo and Redo go the
+  same way, so the message is right after each. Undo all runs the editor's own
+  Undo, with its message or refusal, and only while the step is the next one
+- Ask again takes the last answer out while the new one is written and puts it
+  back when nothing of the new one comes
 - `findings` and `layout` are cards. A layout runs the app's own arranging,
   for the tables and groups it names or for the whole diagram
 

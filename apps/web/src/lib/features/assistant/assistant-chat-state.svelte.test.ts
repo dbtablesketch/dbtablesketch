@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
 import type { AnswerEvent, AssistantQuestion } from "#lib/server-api/assistant-client.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
+import type { HistoryCause } from "#lib/state/core-session.svelte.ts";
 
 import {
   AssistantChatState,
@@ -12,6 +13,7 @@ import {
   type AnswerChanges,
   type AssistantChatPorts,
 } from "./assistant-chat-state.svelte.ts";
+import type { AppliedChanges, NextSteps, UndoHistory } from "./applied-suggestions.ts";
 import type { AssistantAnswer, AssistantProvider, SuggestionCounts } from "./assistant-chat.ts";
 
 const provider: AssistantProvider = { host: "api.example.com", model: "example-model" };
@@ -88,9 +90,26 @@ class FakeAnswer {
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
+/** The undo history of an editor, whose steps the test makes. */
+class FakeHistory implements UndoHistory {
+  #listener: Parameters<UndoHistory["follow"]>[0] = () => {};
+  #steps: NextSteps = { undoStep: null, redoStep: null };
+  readonly undo = vi.fn(async (step: number) => this.set(step - 1, step, "turned"));
+  nextSteps = () => this.#steps;
+  follow(listener: Parameters<UndoHistory["follow"]>[0]) {
+    this.#listener = listener;
+    return () => (this.#listener = () => {});
+  }
+  set(undoStep: number | null, redoStep: number | null = null, cause: HistoryCause = "changed") {
+    this.#steps = { undoStep, redoStep };
+    this.#listener(this.#steps, cause);
+  }
+}
+
 function openChat(changedPorts: Partial<AssistantChatPorts> = {}) {
   const answers: FakeAnswer[] = [];
   const reviewed: AnswerChanges[] = [];
+  const history = new FakeHistory();
   const keepConsent = vi.fn();
   const chat = new AssistantChatState({
     provider,
@@ -111,6 +130,7 @@ function openChat(changedPorts: Partial<AssistantChatPorts> = {}) {
       return { operations: changes.operations, counts };
     },
     showChanges: async () => null,
+    undoHistory: history,
     ...changedPorts,
   });
   const send = async (words: string) => {
@@ -120,7 +140,7 @@ function openChat(changedPorts: Partial<AssistantChatPorts> = {}) {
     return answers.at(-1)!;
   };
   const lastAnswer = () => chat.messages.at(-1) as AssistantAnswer;
-  return { chat, answers, reviewed, keepConsent, send, lastAnswer };
+  return { chat, answers, history, reviewed, keepConsent, send, lastAnswer };
 }
 
 beforeEach(() => {
@@ -229,8 +249,7 @@ test("AI-03.3 AI-03.6 an answer in words, or whose parts were all left out, offe
 
 /** A chat whose suggestion was asked for and is there, and whose review the test ends. */
 async function openChatWithSuggestion(changedPorts: Partial<AssistantChatPorts> = {}) {
-  const views: { signal: AbortSignal; end: (appliedCounts: SuggestionCounts | null) => void }[] =
-    [];
+  const views: { signal: AbortSignal; end: (applied: AppliedChanges | null) => void }[] = [];
   const opened = openChat({
     showChanges: (_changes, signal) =>
       new Promise((end) => {
@@ -241,7 +260,22 @@ async function openChatWithSuggestion(changedPorts: Partial<AssistantChatPorts> 
   });
   const answer = await opened.send("A shop");
   await answer.give(suggestion("a"), { type: "cut_off" }, ended, "end");
-  return { ...opened, views, answerId: opened.lastAnswer().id };
+  const answerId = opened.lastAnswer().id;
+  const answerWithId = () => opened.chat.messages.find(({ id }) => id === answerId);
+  /** Applies it in its review, as the step with this number. */
+  const apply = async (undoStep: number) => {
+    opened.chat.viewChanges(answerId);
+    opened.history.set(undoStep);
+    views.at(-1)!.end({ counts, undoStep });
+    await settle();
+  };
+  return {
+    ...opened,
+    views,
+    answerId,
+    apply,
+    suggestionOfAnswer: () => (answerWithId() as AssistantAnswer | undefined)?.suggestion,
+  };
 }
 
 test("AI-07.2 View changes opens one review, and what was not applied is counted again", async () => {
@@ -257,7 +291,7 @@ test("AI-07.2 View changes opens one review, and what was not applied is counted
 
   chat.viewChanges(answerId);
   const appliedCounts: SuggestionCounts = { changes: [], layoutChangeCount: 2 };
-  views[1]!.end(appliedCounts);
+  views[1]!.end({ counts: appliedCounts, undoStep: 1 });
   await settle();
   expect(lastAnswer().suggestion).toMatchObject({ state: "applied", counts: appliedCounts });
   chat.viewChanges(answerId);
@@ -297,6 +331,187 @@ test("AI-07.3 what an answer goes on from cannot be viewed until the answer ende
   expect(cutAnswer().suggestion).toEqual(openSuggestion);
 });
 
+test("AI-07.3 Continue while the changes are still counted keeps them from being viewed too", async () => {
+  let tellCounts = () => {};
+  const { chat, answers, send, lastAnswer } = openChat({
+    reviewChanges: ({ operations }) =>
+      new Promise((resolve) => {
+        tellCounts = () => resolve({ operations, counts });
+      }),
+  });
+  const first = await send("A shop");
+  await first.give(suggestion("a"), { type: "cut_off" }, ended, "end");
+  const cutAnswer = lastAnswer();
+  expect(cutAnswer.suggestion).toBeNull();
+  chat.continueAnswer();
+  await settle();
+  expect(answers[1]!.question.suggestedOperations).toEqual([rename("a")]);
+  tellCounts();
+  await settle();
+  expect(cutAnswer.suggestion?.viewProblem).toBe(assistantMessages.isContinued);
+  await answers[1]!.give(suggestion("a", "b"), ended, "end");
+  tellCounts();
+  await settle();
+  expect(cutAnswer.suggestion).toBeNull();
+  expect(lastAnswer().suggestion?.viewProblem).toBeNull();
+});
+
+test("AI-07.4 the message says what the undo history says, whoever turned the step", async () => {
+  const { apply, history, suggestionOfAnswer } = await openChatWithSuggestion();
+  await apply(5);
+  expect(suggestionOfAnswer()).toMatchObject({ state: "applied", undoProblem: null });
+  history.set(6);
+  expect(suggestionOfAnswer()).toMatchObject({
+    state: "applied",
+    undoProblem: assistantMessages.undoProblems.changedSince,
+  });
+  history.set(5, 6, "turned");
+  expect(suggestionOfAnswer()?.undoProblem).toBeNull();
+  history.set(4, 5, "turned");
+  expect(suggestionOfAnswer()?.state).toBe("undone");
+  history.set(5, 6, "turned");
+  expect(suggestionOfAnswer()?.state).toBe("applied");
+  history.set(4, 5, "turned");
+  // A new step ends Redo, so the changes do not come back.
+  history.set(7);
+  history.set(8);
+  expect(suggestionOfAnswer()?.state).toBe("undone");
+});
+
+test("AI-07.4 two clicks on Undo all take back one step, and only while it is the newest", async () => {
+  const { answerId, apply, chat, history, suggestionOfAnswer } = await openChatWithSuggestion();
+  await apply(5);
+  await Promise.all([chat.undoChanges(answerId), chat.undoChanges(answerId)]);
+  expect(history.undo).toHaveBeenCalledExactlyOnceWith(5);
+  expect(suggestionOfAnswer()?.state).toBe("undone");
+  await chat.undoChanges(answerId);
+  expect(history.undo).toHaveBeenCalledTimes(1);
+});
+
+test("AI-07.4 what cannot be taken back stays applied and says why", async () => {
+  const { refused, historyGone } = assistantMessages.undoProblems;
+  const refusal = await openChatWithSuggestion();
+  await refusal.apply(5);
+  refusal.history.set(4, null, "turned");
+  expect(refusal.suggestionOfAnswer()).toMatchObject({ state: "applied", undoProblem: refused });
+
+  const reopened = await openChatWithSuggestion();
+  await reopened.apply(5);
+  reopened.history.set(null, null, "opened");
+  // Another core counts from 1 again.
+  reopened.history.set(5);
+  expect(reopened.suggestionOfAnswer()).toMatchObject({
+    state: "applied",
+    undoProblem: historyGone,
+  });
+  await reopened.chat.undoChanges(reopened.answerId);
+  expect(reopened.history.undo).not.toHaveBeenCalled();
+});
+
+test("AI-07.4 changes that the server refuses are offered again, and a refused undo leaves them applied", async () => {
+  const applying = await openChatWithSuggestion();
+  await applying.apply(5);
+  applying.history.set(null);
+  expect(applying.suggestionOfAnswer()?.state).toBe("open");
+
+  const undoing = await openChatWithSuggestion();
+  await undoing.apply(5);
+  undoing.history.set(4, 5, "turned");
+  undoing.history.set(4);
+  expect(undoing.suggestionOfAnswer()).toMatchObject({
+    state: "applied",
+    undoProblem: assistantMessages.undoProblems.refused,
+  });
+});
+
+test("AI-07.3 a Redo of what an answer went on from keeps the new answer from being applied too", async () => {
+  const { apply, answers, chat, history, lastAnswer, suggestionOfAnswer } =
+    await openChatWithSuggestion();
+  await apply(5);
+  history.set(4, 5, "turned");
+  chat.continueAnswer();
+  await settle();
+  await answers[1]!.give(suggestion("a", "b"), ended, "end");
+  expect(suggestionOfAnswer()).toMatchObject({
+    state: "undone",
+    viewProblem: assistantMessages.isInLaterAnswer,
+  });
+  expect(lastAnswer().suggestion?.viewProblem).toBeNull();
+  history.set(5, null, "turned");
+  expect(lastAnswer().suggestion?.viewProblem).toBe(assistantMessages.isAppliedInPart);
+  history.set(4, 5, "turned");
+  expect(lastAnswer().suggestion?.viewProblem).toBeNull();
+});
+
+test("AI-07.6 Ask again replaces the last answer by a new one to the same message", async () => {
+  const { chat, answers, send, lastAnswer } = openChat();
+  const first = await send("A shop");
+  await first.give(text("Old"), suggestion("a"), ended, "end");
+  const oldId = lastAnswer().id;
+  chat.draft = "Next";
+  chat.askAgain();
+  chat.askAgain();
+  await settle();
+  expect(answers).toHaveLength(2);
+  expect(answers[1]!.question.messages).toEqual([{ author: "person", text: "A shop" }]);
+  await answers[1]!.give(text("New"), ended, "end");
+  expect(chat.messages).toHaveLength(2);
+  expect(lastAnswer()).toMatchObject({ text: "New", status: "finished", suggestion: null });
+  expect(chat.contentsOf(oldId)).toBeNull();
+  expect(chat.draft).toBe("Next");
+});
+
+test("AI-07.6 Ask again waits while the changes are applied or their review is open", async () => {
+  const { apply, answerId, answers, chat, history, views } = await openChatWithSuggestion();
+  chat.viewChanges(answerId);
+  chat.askAgain();
+  views[0]!.end(null);
+  await settle();
+  await apply(5);
+  chat.askAgain();
+  await settle();
+  expect(answers).toHaveLength(1);
+  history.set(4, 5, "turned");
+  chat.askAgain();
+  await settle();
+  expect(answers).toHaveLength(2);
+});
+
+test("AI-07.6 when nothing of the new answer comes the old one is there again", async () => {
+  const { chat, answers, answerId, suggestionOfAnswer } = await openChatWithSuggestion();
+  chat.askAgain();
+  await settle();
+  await answers[1]!.give({ type: "failed", code: "assistant_busy" }, ended, "end");
+  expect(chat.messages.map(({ id }) => id)).toContain(answerId);
+  expect(chat.messages).toHaveLength(2);
+  expect(suggestionOfAnswer()).toEqual(openSuggestion);
+  expect(chat.problem).toBe(assistantMessages.problems.assistant_busy);
+  expect(chat.draft).toBe("");
+
+  chat.askAgain();
+  await settle();
+  chat.stop();
+  await settle();
+  expect(chat.messages.at(-1)?.id).toBe(answerId);
+});
+
+test("AI-07.6 asking again for the rest sends the changes so far once more, and gives them back", async () => {
+  const { chat, answers, lastAnswer, suggestionOfAnswer } = await openChatWithSuggestion();
+  chat.continueAnswer();
+  await settle();
+  await answers[1]!.give(suggestion("a", "b"), ended, "end");
+  expect(suggestionOfAnswer()).toBeNull();
+  chat.askAgain();
+  await settle();
+  expect(answers[2]!.question.suggestedOperations).toEqual([rename("a")]);
+  expect(answers[2]!.question.messages.at(-1)?.text).toBe(assistantMessages.continueAnswer);
+  expect(suggestionOfAnswer()?.viewProblem).toBe(assistantMessages.isContinued);
+  // It has no more changes, so those from before are offered again.
+  await answers[2]!.give(text("That was all."), ended, "end");
+  expect(lastAnswer().suggestion).toBeNull();
+  expect(suggestionOfAnswer()).toEqual(openSuggestion);
+});
+
 test("AI-07.1 the panel counts again when it is shown, but not what was applied", async () => {
   let layoutChangeCount = 0;
   const { chat, views, answerId, lastAnswer } = await openChatWithSuggestion({
@@ -309,7 +524,7 @@ test("AI-07.1 the panel counts again when it is shown, but not what was applied"
   await chat.countAgain();
   expect(lastAnswer().suggestion?.counts).toEqual({ changes: [], layoutChangeCount: 3 });
   chat.viewChanges(answerId);
-  views[0]!.end(counts);
+  views[0]!.end({ counts, undoStep: 1 });
   await settle();
   await chat.countAgain();
   expect(lastAnswer().suggestion).toMatchObject({ state: "applied", counts });

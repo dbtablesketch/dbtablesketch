@@ -45,8 +45,11 @@ export type ReviewRequest = ChangesToReview & {
   signal?: AbortSignal;
   /** Applies what was reviewed in place of the open diagram's core, such as at the server (PR-05.4). */
   applyReviewed?: (reviewed: ReviewedPatch) => Promise<void>;
-  /** Called with what was applied, before `show` resolves. */
-  onApplied?: (reviewed: ReviewedPatch) => void;
+  /**
+   * Called with what was applied, before `show` resolves, and the number of its undo step
+   * (`HistoryState.undoStep`); null when `applyReviewed` made no step here.
+   */
+  onApplied?: (reviewed: ReviewedPatch, undoStep: number | null) => void;
   /** Called just before the review covers the editor, to close what handed the changes over. */
   onShown?: () => void;
 };
@@ -376,11 +379,12 @@ export class ChangeReviewState {
     }
     this.#isApplying = true;
     clearTimeout(this.#timer);
+    let undoStep: number | null = null;
     try {
       if (visit.request.applyReviewed) {
         await visit.request.applyReviewed(reviewed);
       } else {
-        await this.#ports.session.applyReviewed(
+        undoStep = await this.#ports.session.applyReviewed(
           visit.request.undoLabel,
           { ops: visit.changes.operations, digest: reviewed.answer.digest },
           visit.snapStep,
@@ -409,7 +413,7 @@ export class ChangeReviewState {
       return;
     }
     if (visit === this.#visit) {
-      visit.request.onApplied?.(reviewed);
+      visit.request.onApplied?.(reviewed, undoStep);
       this.#end({ outcome: "applied" });
       await tick();
       this.#ports.showApplied(reviewed.answer);

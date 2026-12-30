@@ -81,6 +81,33 @@ fn a_patch_whose_listed_changes_are_others_by_now_is_not_sent() {
     assert_eq!(table_names(&room), ["users", "articles", "tags"]);
 }
 
+// AC: AI-07.4
+#[test]
+fn an_applied_patch_is_the_same_step_after_others_came_before_it_and_through_undo_and_redo() {
+    let mut room = Room::new();
+    let seen = review(&mut room.sara);
+    // The server has Omar's change first, so Sara's core runs hers again.
+    room.omar.step(rename("users", "people"));
+    apply(&mut room.sara, &seen).expect("the patch runs");
+    let step = room.sara.history().undo_step;
+    assert!(step.is_some());
+    room.settle();
+    assert_eq!(room.sara.history().undo_step, step);
+    room.sara.send("undo", json!({})).expect("an undo");
+    assert_eq!(room.sara.history().redo_step, step);
+    room.settle();
+    room.sara.send("redo", json!({})).expect("a redo");
+    room.settle();
+    assert_eq!(room.sara.history().undo_step, step);
+
+    // Undo that somebody else's change refuses takes it out of the history.
+    room.omar.step(rename("posts", "texts"));
+    room.settle();
+    room.sara.send("undo", json!({})).expect_err("it stays");
+    let history = room.sara.history();
+    assert_eq!((history.undo_step, history.redo_step), (None, None));
+}
+
 // AC: RT-05.5
 #[test]
 fn a_reviewed_patch_stays_whole_once_somebody_changed_part_of_it() {

@@ -614,6 +614,19 @@
             await session.whenEditsSettle();
             return session.serialize({ markSaved: false });
           },
+          undoHistory: {
+            nextSteps: () => session.history,
+            follow: (listener) => session.onHistory(listener),
+            undo: async (step) => {
+              // Typed code that goes out now is a later step, and an undo can be on its way already.
+              await session.whenEditsSettle();
+              const { history } = diagramCommands;
+              const isNext = session.history.undoStep === step && !session.isOwnChangePending;
+              if (isNext && history?.canUndo()) {
+                await history.undo();
+              }
+            },
+          },
         })
       : null;
   if (assistantInEditor) {

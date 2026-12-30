@@ -64,8 +64,14 @@ export interface AssistantChat {
   stop(): void;
   /** Asks for the rest of an answer that was cut off (AI-03.5). */
   continueAnswer(): void;
+  /**
+   * Replaces the last answer by a new one to the same message, on the diagram as it is now; not while
+   * its changes are applied (AI-07.6).
+   */
+  askAgain(): void;
   viewChanges(answerId: string): void;
-  undoChanges(answerId: string): void;
+  /** Takes the applied changes back, all of them or none, and is done once that is known (AI-07.4). */
+  undoChanges(answerId: string): void | Promise<void>;
 }
 
 /** The answer that is being written, null when there is none. */

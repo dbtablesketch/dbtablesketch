@@ -1,0 +1,797 @@
+{
+  "ops": [
+    {
+      "op": "enum.add",
+      "enum": {
+        "id": "new_visit_status",
+        "schema_id": null,
+        "name": "visit_status",
+        "values": [
+          {
+            "name": "planned",
+            "comment": ""
+          },
+          {
+            "name": "done",
+            "comment": ""
+          },
+          {
+            "name": "cancelled",
+            "comment": ""
+          }
+        ],
+        "comment": "Where a visit is"
+      }
+    },
+    {
+      "op": "table.add",
+      "table": {
+        "id": "new_patients",
+        "schema_id": null,
+        "name": "patients",
+        "alias": null,
+        "comment": "Who comes to the clinic",
+        "color": null,
+        "group_id": null,
+        "columns": [
+          {
+            "id": "new_patients_id",
+            "name": "id",
+            "type": {
+              "name": "uuid",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "new_patients_name",
+            "name": "full_name",
+            "type": {
+              "name": "varchar",
+              "params": [120],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [],
+        "checks": [],
+        "records": null
+      }
+    },
+    {
+      "op": "table.add",
+      "table": {
+        "id": "new_visits",
+        "schema_id": null,
+        "name": "visits",
+        "alias": null,
+        "comment": "",
+        "color": null,
+        "group_id": null,
+        "columns": [
+          {
+            "id": "new_visits_id",
+            "name": "id",
+            "type": {
+              "name": "uuid",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "new_visits_patient",
+            "name": "patient_id",
+            "type": {
+              "name": "uuid",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "new_visits_status",
+            "name": "status",
+            "type": {
+              "enum_id": "new_visit_status",
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "string",
+              "value": "planned"
+            },
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "new_visits_starts",
+            "name": "starts_at",
+            "type": {
+              "name": "timestamptz",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": "In the clinic's time"
+          }
+        ],
+        "indexes": [
+          {
+            "id": "new_visits_by_patient",
+            "name": "visits_patient_starts",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "new_visits_patient",
+                "order": "asc"
+              },
+              {
+                "column_id": "new_visits_starts",
+                "order": "desc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": null
+      }
+    },
+    {
+      "op": "table.add",
+      "table": {
+        "id": "new_treatments",
+        "schema_id": null,
+        "name": "treatments",
+        "alias": null,
+        "comment": "",
+        "color": null,
+        "group_id": null,
+        "columns": [
+          {
+            "id": "new_treatments_id",
+            "name": "id",
+            "type": {
+              "name": "uuid",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "new_treatments_name",
+            "name": "name",
+            "type": {
+              "name": "varchar",
+              "params": [120],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [],
+        "checks": [],
+        "records": null
+      }
+    },
+    {
+      "op": "table.add",
+      "table": {
+        "id": "new_visit_treatments",
+        "schema_id": null,
+        "name": "visit_treatments",
+        "alias": null,
+        "comment": "What was done in a visit",
+        "color": null,
+        "group_id": null,
+        "columns": [
+          {
+            "id": "new_link_visit",
+            "name": "visit_id",
+            "type": {
+              "name": "uuid",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "new_link_treatment",
+            "name": "treatment_id",
+            "type": {
+              "name": "uuid",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "new_link_key",
+            "name": null,
+            "kind": "primary",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "new_link_visit",
+                "order": "asc"
+              },
+              {
+                "column_id": "new_link_treatment",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": null
+      }
+    },
+    {
+      "op": "relationship.add",
+      "relationship": {
+        "id": "new_visits_to_patients",
+        "name": "visits_patient",
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "new_visits",
+          "column_ids": ["new_visits_patient"]
+        },
+        "to": {
+          "table_id": "new_patients",
+          "column_ids": ["new_patients_id"]
+        },
+        "from_optional": false,
+        "to_optional": false,
+        "on_delete": "restrict",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      }
+    },
+    {
+      "op": "relationship.add",
+      "relationship": {
+        "id": "new_links_to_visits",
+        "name": "link_visit",
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "new_visit_treatments",
+          "column_ids": ["new_link_visit"]
+        },
+        "to": {
+          "table_id": "new_visits",
+          "column_ids": ["new_visits_id"]
+        },
+        "from_optional": false,
+        "to_optional": false,
+        "on_delete": "cascade",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      }
+    },
+    {
+      "op": "relationship.add",
+      "relationship": {
+        "id": "new_links_to_treatments",
+        "name": "link_treatment",
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "new_visit_treatments",
+          "column_ids": ["new_link_treatment"]
+        },
+        "to": {
+          "table_id": "new_treatments",
+          "column_ids": ["new_treatments_id"]
+        },
+        "from_optional": false,
+        "to_optional": false,
+        "on_delete": "restrict",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      }
+    },
+    {
+      "op": "note.add",
+      "note": {
+        "id": "new_question_rooms",
+        "name": null,
+        "content": "Does a visit need a room?",
+        "color": "yellow",
+        "font_size": "m",
+        "group_id": null
+      }
+    },
+    {
+      "op": "note.add",
+      "note": {
+        "id": "new_question_prices",
+        "name": null,
+        "content": "Do treatments have prices that change?",
+        "color": "yellow",
+        "font_size": "m",
+        "group_id": null
+      }
+    },
+    {
+      "op": "group.add",
+      "group": {
+        "id": "new_care",
+        "name": "Care",
+        "color": null,
+        "comment": "Visits and what is done in them"
+      },
+      "member_ids": ["new_visits", "new_visit_treatments", "new_question_rooms"]
+    }
+  ],
+  "schema": {
+    "schemas": [],
+    "enums": [
+      {
+        "id": "new_visit_status",
+        "schema_id": null,
+        "name": "visit_status",
+        "values": [
+          {
+            "name": "planned",
+            "comment": ""
+          },
+          {
+            "name": "done",
+            "comment": ""
+          },
+          {
+            "name": "cancelled",
+            "comment": ""
+          }
+        ],
+        "comment": "Where a visit is"
+      }
+    ],
+    "tables": [
+      {
+        "id": "new_patients",
+        "schema_id": null,
+        "name": "patients",
+        "alias": null,
+        "comment": "Who comes to the clinic",
+        "color": null,
+        "group_id": null,
+        "columns": [
+          {
+            "id": "new_patients_id",
+            "name": "id",
+            "type": {
+              "name": "uuid",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "new_patients_name",
+            "name": "full_name",
+            "type": {
+              "name": "varchar",
+              "params": [120],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [],
+        "checks": [],
+        "records": null
+      },
+      {
+        "id": "new_visits",
+        "schema_id": null,
+        "name": "visits",
+        "alias": null,
+        "comment": "",
+        "color": null,
+        "group_id": "new_care",
+        "columns": [
+          {
+            "id": "new_visits_id",
+            "name": "id",
+            "type": {
+              "name": "uuid",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "new_visits_patient",
+            "name": "patient_id",
+            "type": {
+              "name": "uuid",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "new_visits_status",
+            "name": "status",
+            "type": {
+              "enum_id": "new_visit_status",
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "string",
+              "value": "planned"
+            },
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "new_visits_starts",
+            "name": "starts_at",
+            "type": {
+              "name": "timestamptz",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": "In the clinic's time"
+          }
+        ],
+        "indexes": [
+          {
+            "id": "new_visits_by_patient",
+            "name": "visits_patient_starts",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "new_visits_patient",
+                "order": "asc"
+              },
+              {
+                "column_id": "new_visits_starts",
+                "order": "desc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": null
+      },
+      {
+        "id": "new_treatments",
+        "schema_id": null,
+        "name": "treatments",
+        "alias": null,
+        "comment": "",
+        "color": null,
+        "group_id": null,
+        "columns": [
+          {
+            "id": "new_treatments_id",
+            "name": "id",
+            "type": {
+              "name": "uuid",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "new_treatments_name",
+            "name": "name",
+            "type": {
+              "name": "varchar",
+              "params": [120],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [],
+        "checks": [],
+        "records": null
+      },
+      {
+        "id": "new_visit_treatments",
+        "schema_id": null,
+        "name": "visit_treatments",
+        "alias": null,
+        "comment": "What was done in a visit",
+        "color": null,
+        "group_id": "new_care",
+        "columns": [
+          {
+            "id": "new_link_visit",
+            "name": "visit_id",
+            "type": {
+              "name": "uuid",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "new_link_treatment",
+            "name": "treatment_id",
+            "type": {
+              "name": "uuid",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "new_link_key",
+            "name": null,
+            "kind": "primary",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "new_link_visit",
+                "order": "asc"
+              },
+              {
+                "column_id": "new_link_treatment",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": null
+      }
+    ],
+    "relationships": [
+      {
+        "id": "new_visits_to_patients",
+        "name": "visits_patient",
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "new_visits",
+          "column_ids": ["new_visits_patient"]
+        },
+        "to": {
+          "table_id": "new_patients",
+          "column_ids": ["new_patients_id"]
+        },
+        "from_optional": false,
+        "to_optional": false,
+        "on_delete": "restrict",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "new_links_to_visits",
+        "name": "link_visit",
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "new_visit_treatments",
+          "column_ids": ["new_link_visit"]
+        },
+        "to": {
+          "table_id": "new_visits",
+          "column_ids": ["new_visits_id"]
+        },
+        "from_optional": false,
+        "to_optional": false,
+        "on_delete": "cascade",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "new_links_to_treatments",
+        "name": "link_treatment",
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "new_visit_treatments",
+          "column_ids": ["new_link_treatment"]
+        },
+        "to": {
+          "table_id": "new_treatments",
+          "column_ids": ["new_treatments_id"]
+        },
+        "from_optional": false,
+        "to_optional": false,
+        "on_delete": "restrict",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      }
+    ],
+    "groups": [
+      {
+        "id": "new_care",
+        "name": "Care",
+        "color": null,
+        "comment": "Visits and what is done in them"
+      }
+    ],
+    "notes": [
+      {
+        "id": "new_question_rooms",
+        "name": null,
+        "content": "Does a visit need a room?",
+        "color": "yellow",
+        "font_size": "m",
+        "group_id": "new_care"
+      },
+      {
+        "id": "new_question_prices",
+        "name": null,
+        "content": "Do treatments have prices that change?",
+        "color": "yellow",
+        "font_size": "m",
+        "group_id": null
+      }
+    ]
+  }
+}

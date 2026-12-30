@@ -1,7 +1,6 @@
 // What the assistant suggests, seen on the diagram before anything changes (AI-07.1 to AI-07.3, AI-03.3,
 // AI-03.6), against the real binary and a provider inside the test. The page is a member of the shop's
 // team with edit; `request` is the admin, who changes the diagram meanwhile.
-import type { Operation } from "@dbtablesketch/core-protocol";
 import type { Page } from "@playwright/test";
 
 import { card, clickHeader } from "../e2e/canvas-behavior-pages";
@@ -24,6 +23,10 @@ import {
   lastAnswer,
   openAgreedAssistant,
   setAssistant,
+  suggest,
+  suggestionReviewTitle as reviewTitle,
+  viewChanges,
+  wishlistOperations,
 } from "./assistant-steps";
 import { openOnlineShop, storedDiagram, storedDocument } from "./diagram-steps";
 import {
@@ -35,33 +38,6 @@ import { openShopForAdmin } from "./live-steps";
 import { expect, test } from "./server-fixture";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
-
-const reviewTitle = "Changes the assistant suggests";
-const suggest = (ops: unknown[]): ModelTurn => ({
-  tool: "suggest_changes",
-  arguments: { version: 1, ops },
-});
-
-/** Adds a table, renames a column of users and deletes the coupons. */
-const wishlistOperations: Operation[] = [
-  {
-    op: "table.add",
-    table: {
-      id: "new_wishlists",
-      name: "wishlists",
-      columns: [
-        {
-          id: "new_wishlists_id",
-          name: "id",
-          type: { name: "uuid", params: [], array_dims: 0 },
-          primary_key: true,
-        },
-      ],
-    },
-  },
-  { op: "column.update", id: "users.email", set: { name: "email_address" } },
-  { op: "table.delete", id: "coupons" },
-];
 
 /** What the model does, a turn for each request; the test fills it before it asks. */
 let turns: ModelTurn[] = [];
@@ -83,8 +59,6 @@ test.beforeEach(async ({ page, request }) => {
 test.afterEach(() => provider.close());
 
 const suggestionCounts = (page: Page) => lastAnswer(page).locator("[data-suggestion-counts]");
-const viewChanges = (page: Page) =>
-  lastAnswer(page).getByRole("button", { name: "View changes", exact: true });
 
 const selectedTable = (page: Page, tableId: string) =>
   page.locator(".svelte-flow__node.selected", { has: card(page, tableId) });

@@ -39,7 +39,7 @@ pub struct HistoryEntry {
     pub texts: Vec<StepText>,
     /// How many batches of others the document had when `changes` were made. The history sets it.
     pub other_batch_count: usize,
-    /// Tells the entry from the others on a live document; 0 until the history numbers it.
+    /// Tells the entry from the others; 0 until the history numbers it.
     #[cfg(feature = "live")]
     pub number: u64,
 }
@@ -91,6 +91,10 @@ impl History {
             }
             last.schema_changed |= entry.schema_changed;
             return;
+        }
+        #[cfg(feature = "live")]
+        {
+            entry.number = self.next_number();
         }
         self.undo_entries.push(entry);
         if self.undo_entries.len() > LARGEST_UNDO_DEPTH {
@@ -182,6 +186,10 @@ impl History {
             can_redo: next_redo.is_some(),
             undo_label: next_undo.map(|entry| entry.label.clone()),
             redo_label: next_redo.map(|entry| entry.label.clone()),
+            #[cfg(feature = "live")]
+            undo_step: next_undo.map(|entry| entry.number),
+            #[cfg(feature = "live")]
+            redo_step: next_redo.map(|entry| entry.number),
         }
     }
 }
@@ -267,6 +275,36 @@ mod tests {
         history.record(entry("Move", Some("move"), &[]));
         let merged = history.take_next(StepDirection::Undo).expect("an entry");
         assert!(history.has_others_since(&merged), "he came in between");
+    }
+
+    #[cfg(feature = "live")]
+    #[test]
+    fn a_step_keeps_its_number_and_no_later_one_gets_it() {
+        let mut history = History::new();
+        let steps = |history: &History| {
+            let status = history.status();
+            (status.undo_step, status.redo_step)
+        };
+        // Both have the same label, as two suggestions of the assistant do.
+        history.record(entry("Apply", None, &[]));
+        history.record(entry("Apply", None, &[]));
+        assert_eq!(steps(&history), (Some(2), None));
+        let undone = history.take_next(StepDirection::Undo).expect("an entry");
+        history.turned(undone, StepDirection::Undo);
+        assert_eq!(steps(&history), (Some(1), Some(2)));
+        let redone = history.take_next(StepDirection::Redo).expect("an entry");
+        history.turned(redone, StepDirection::Redo);
+        assert_eq!(steps(&history), (Some(2), None));
+
+        history.take_next(StepDirection::Undo);
+        history.record(entry("Nudge", Some("nudge"), &[]));
+        history.record(entry("Nudge", Some("nudge"), &[]));
+        assert_eq!(steps(&history), (Some(3), None), "one step, never used");
+        // Another document does not begin at 1 again.
+        history.clear();
+        assert_eq!(steps(&history), (None, None));
+        history.record(entry("First", None, &[]));
+        assert_eq!(steps(&history), (Some(4), None));
     }
 
     #[test]

@@ -14,7 +14,7 @@ import type { PreviewDiagram } from "./preview-diagram.svelte.ts";
 const pieceMilliseconds = 250;
 
 export type PreviewAssistantPorts = {
-  diagram: Pick<PreviewDiagram, "changeCount" | "undo">;
+  diagram: Pick<PreviewDiagram, "undoSteps" | "undo">;
   /** Opens the review of the preview's own changes, and tells whether they were applied. */
   reviewChanges: (onEnd: (outcome: "applied" | "closed") => void) => void;
 };
@@ -30,24 +30,27 @@ export class PreviewAssistantChat implements AssistantChat {
 
   readonly #ports: PreviewAssistantPorts;
   #messages = $state<ChatMessage[]>([]);
-  /** The answer whose changes were applied here, and the diagram's count of changes right after. */
-  #applied = $state.raw<{ answerId: string; changeCount: number } | null>(null);
+  /** The answer whose changes were applied here, and the undo step they are. */
+  #applied = $state.raw<{ answerId: string; step: number } | null>(null);
   #nextNumber = 1;
   #timer: ReturnType<typeof setInterval> | null = null;
 
-  /** What Undo all can do depends on what was changed since. */
+  /** Whether its changes are there, and what Undo all can do, is what the diagram's history says. */
   readonly messages: readonly ChatMessage[] = $derived.by(() =>
     this.#messages.map((message) => {
       if (
         message.author !== "assistant" ||
-        message.suggestion?.state !== "applied" ||
+        message.suggestion === null ||
         message.id !== this.#applied?.answerId
       ) {
         return message;
       }
-      const isNewestChange = this.#ports.diagram.changeCount === this.#applied.changeCount;
-      const undoProblem = isNewestChange ? null : assistantMessages.undoProblems.changedSince;
-      return { ...message, suggestion: { ...message.suggestion, undoProblem } };
+      const { undoSteps } = this.#ports.diagram;
+      const { step } = this.#applied;
+      const state = undoSteps.includes(step) ? "applied" : "undone";
+      const undoProblem =
+        undoSteps.at(-1) === step ? null : assistantMessages.undoProblems.changedSince;
+      return { ...message, suggestion: { ...message.suggestion, state, undoProblem } };
     }),
   );
 
@@ -78,42 +81,50 @@ export class PreviewAssistantChat implements AssistantChat {
     this.#ask(assistantMessages.continueAnswer);
   }
 
+  askAgain(): void {
+    this.#messages.pop();
+    this.#answer();
+  }
+
   stop(): void {
     this.#endAnswer("stopped");
   }
 
   viewChanges(answerId: string): void {
     this.#ports.reviewChanges((outcome) => {
-      if (outcome === "applied") {
-        this.#applied = { answerId, changeCount: this.#ports.diagram.changeCount };
-        this.#setSuggestionState(answerId, "applied");
+      const step = this.#ports.diagram.undoSteps.at(-1);
+      if (outcome === "applied" && step !== undefined) {
+        this.#applied = { answerId, step };
       }
     });
   }
 
   undoChanges(answerId: string): void {
-    this.#ports.diagram.undo();
-    this.#applied = null;
-    this.#setSuggestionState(answerId, "undone");
+    const { diagram } = this.#ports;
+    if (this.#applied?.answerId === answerId && diagram.undoSteps.at(-1) === this.#applied.step) {
+      diagram.undo();
+    }
   }
 
   #ask(text: string): void {
+    this.#messages.push({ id: `asked-${this.#nextNumber}`, author: "person", text });
+    this.#answer();
+  }
+
+  #answer(): void {
     if (this.messagesLeft !== null) {
       this.messagesLeft -= 1;
     }
     const number = this.#nextNumber++;
-    this.#messages.push(
-      { id: `asked-${number}`, author: "person", text },
-      {
-        id: `answered-${number}`,
-        author: "assistant",
-        text: "",
-        status: "writing",
-        addedTableCount: 0,
-        suggestion: null,
-        leftOutReasons: [],
-      },
-    );
+    this.#messages.push({
+      id: `answered-${number}`,
+      author: "assistant",
+      text: "",
+      status: "writing",
+      addedTableCount: 0,
+      suggestion: null,
+      leftOutReasons: [],
+    });
     const pieces = [...fakeAnswerPieces];
     this.#timer = setInterval(() => {
       const piece = pieces.shift();
@@ -134,13 +145,6 @@ export class PreviewAssistantChat implements AssistantChat {
     const answer = writtenAnswer(this.#messages);
     if (answer !== null) {
       answer.status = status;
-    }
-  }
-
-  #setSuggestionState(answerId: string, state: "applied" | "undone"): void {
-    const answer = this.#messages.find((message) => message.id === answerId);
-    if (answer?.author === "assistant" && answer.suggestion !== null) {
-      answer.suggestion.state = state;
     }
   }
 }

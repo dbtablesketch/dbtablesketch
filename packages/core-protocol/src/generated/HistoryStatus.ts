@@ -19,4 +19,13 @@ undo_label: string | null,
 /**
  * The label of the step redo would apply again.
  */
-redo_label: string | null, };
+redo_label: string | null, 
+/**
+ * Which step undo would revert: a step keeps its number through undo and redo, and each later
+ * one has a larger number. Only from a core with live editing.
+ */
+undo_step?: number, 
+/**
+ * Which step redo would apply again, likewise.
+ */
+redo_step?: number, };

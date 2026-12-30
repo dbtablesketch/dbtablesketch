@@ -12,6 +12,7 @@ import { namesIn } from "#lib/features/change-review/object-names.ts";
 import type { ReviewedPatch } from "#lib/features/change-review/reviewed-changes.ts";
 import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
 
+import type { AppliedChanges } from "./applied-suggestions.ts";
 import type { AnswerChanges, AssistantChatPorts } from "./assistant-chat-state.svelte.ts";
 import type { ChangedKind, SuggestionCounts } from "./assistant-chat.ts";
 
@@ -53,21 +54,28 @@ export function createSuggestionReview({
       return { operations, counts };
     },
     showChanges: async (changes, signal) => {
-      let applied: ReviewedPatch | null = null;
+      let applied: { reviewed: ReviewedPatch; undoStep: number | null } | null = null;
       const outcome = await changeReview().show({
         ...changesToReview(changes),
         title: assistantMessages.reviewTitle,
         undoLabel: assistantMessages.undoLabel,
         isShownWithoutFit: true,
         signal,
-        onApplied: (reviewed) => (applied = reviewed),
+        onApplied: (reviewed, undoStep) => (applied = { reviewed, undoStep }),
       });
       if (outcome.outcome === "refused") {
         toast.error(outcome.reason);
       }
-      return applied === null ? null : suggestionCounts(applied);
+      return applied === null ? null : appliedChanges(applied);
     },
   };
+}
+
+async function appliedChanges(applied: {
+  reviewed: ReviewedPatch;
+  undoStep: number | null;
+}): Promise<AppliedChanges> {
+  return { counts: await suggestionCounts(applied.reviewed), undoStep: applied.undoStep };
 }
 
 function changesToReview({ operations, needsIds, names }: AnswerChanges): ChangesToReview {

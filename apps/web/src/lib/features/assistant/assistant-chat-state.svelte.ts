@@ -14,10 +14,16 @@ import type {
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
 import {
+  AppliedSuggestions,
+  type AppliedChanges,
+  type UndoHistory,
+} from "./applied-suggestions.ts";
+import {
   writtenAnswer,
   type AssistantAnswer,
   type AssistantChat,
   type AssistantProvider,
+  type AssistantSuggestion,
   type ChatMessage,
   type SuggestionCounts,
 } from "./assistant-chat.ts";
@@ -78,19 +84,24 @@ export type AssistantChatPorts = {
   reviewChanges: (changes: AnswerChanges) => Promise<ReviewedChanges>;
   /**
    * Shows the changes on the diagram as it is now, where the person applies them or not (AI-07.2). Gives
-   * the counts of what was applied, null when nothing was. The review closes when the signal ends.
+   * what was applied, null when nothing was. The review closes when the signal ends.
    */
-  showChanges: (changes: AnswerChanges, signal: AbortSignal) => Promise<SuggestionCounts | null>;
+  showChanges: (changes: AnswerChanges, signal: AbortSignal) => Promise<AppliedChanges | null>;
+  undoHistory: UndoHistory;
 };
+
+/** The answer that another one goes on from, and its changes that the other one has too. */
+type ContinuedAnswer = { answerId: string; changes: AnswerChanges | null };
 
 /** One question from when it is sent until its answer ends. */
 type Asking = {
   controller: AbortController;
   answerId: string;
-  /** The message to put back into the field; null for Continue, whose button is there again. */
+  /** The message to put back into the field; null for Continue and Ask again, which are there again. */
   sentDraft: string | null;
-  /** The answer that is gone on with, and its changes. */
-  continued: { answerId: string; changes: AnswerChanges | null } | null;
+  continued: ContinuedAnswer | null;
+  /** The answer that this one takes the place of; it is back when nothing of this one comes (AI-07.6). */
+  replaced: AssistantAnswer | null;
   /** The names of the diagram that the question is about; null when they could not be read. */
   readingNames: Promise<NamesInChanges | null>;
   isSent: boolean;
@@ -114,6 +125,10 @@ export class AssistantChatState implements AssistantChat {
   /** By the answer's id; only answers that have any of it. */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing on the page is drawn from it
   readonly #contents = new Map<string, AnswerContents>();
+  /** What each answer goes on from, by the id of the later one. */
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing on the page is drawn from it
+  readonly #continued = new Map<string, ContinuedAnswer>();
+  readonly #applied: AppliedSuggestions;
   #asking: Asking | null = null;
   /** The review that is open for one of the answers, or about to be. */
   #viewing: AbortController | null = null;
@@ -125,6 +140,16 @@ export class AssistantChatState implements AssistantChat {
     this.#ports = ports;
     this.#provider = ports.provider;
     this.#consent = ports.hasConsent(ports.provider.host) ? "given" : "needed";
+    this.#applied = new AppliedSuggestions(ports.undoHistory, (answerId, stepState, counts) => {
+      const suggestion = this.#answerWithId(answerId)?.suggestion;
+      if (suggestion) {
+        Object.assign(suggestion, stepState);
+        if (stepState.state === "applied") {
+          Object.assign(suggestion, { counts, problem: null });
+        }
+        this.#settleViewProblems();
+      }
+    });
   }
 
   get provider(): AssistantProvider {
@@ -160,7 +185,8 @@ export class AssistantChatState implements AssistantChat {
     const text = this.draft;
     if (this.#canAsk() && text.trim() !== "") {
       this.draft = "";
-      void this.#ask(text, { sentDraft: text, continued: null });
+      this.#messages.push({ id: newObjectId(), author: "person", text });
+      void this.#ask({ sentDraft: text, continued: null, replaced: null });
     }
   }
 
@@ -176,15 +202,38 @@ export class AssistantChatState implements AssistantChat {
     // The diagram has them once they are applied.
     const isApplied = answer.suggestion?.state === "applied";
     const changes = isApplied ? null : (this.contentsOf(answer.id)?.changes ?? null);
-    if (!isApplied && answer.suggestion !== null) {
-      // The new answer has these changes too, with other ids: with both applied each table would be
-      // there twice.
-      answer.suggestion.viewProblem = assistantMessages.isContinued;
-    }
-    void this.#ask(assistantMessages.continueAnswer, {
+    const text = assistantMessages.continueAnswer;
+    this.#messages.push({ id: newObjectId(), author: "person", text });
+    void this.#ask({
       sentDraft: null,
       continued: { answerId: answer.id, changes },
+      replaced: null,
     });
+  }
+
+  askAgain(): void {
+    const [question, answer] = this.#messages.slice(-2);
+    if (
+      !this.#canAsk() ||
+      this.#viewing !== null ||
+      question?.author !== "person" ||
+      answer?.author !== "assistant" ||
+      answer.suggestion?.state === "applied"
+    ) {
+      return;
+    }
+    const earlier = this.#continued.get(answer.id) ?? null;
+    const isEarlierApplied =
+      earlier !== null && this.#answerWithId(earlier.answerId)?.suggestion?.state === "applied";
+    const continued =
+      earlier !== null && isEarlierApplied ? { ...earlier, changes: null } : earlier;
+    this.#messages.pop();
+    void this.#ask({ sentDraft: null, continued, replaced: answer });
+    if (continued !== null && continued.changes !== null) {
+      // It is offered again if the new answer brings nothing in its place.
+      this.#keep(continued.answerId, { changes: continued.changes });
+      void this.#count(continued.answerId);
+    }
   }
 
   /** Ends the answer here at once. What still comes of it is dropped. */
@@ -192,7 +241,9 @@ export class AssistantChatState implements AssistantChat {
     const asking = this.#breakOff();
     if (asking !== null) {
       this.#keepWholeParts(asking);
-      this.#endAnswer(asking, "stopped");
+      if (!this.#putReplacedBack(asking)) {
+        this.#endAnswer(asking, "stopped");
+      }
     }
   }
 
@@ -207,13 +258,16 @@ export class AssistantChatState implements AssistantChat {
       if (this.#contents.has(asking.answerId)) {
         this.#keep(asking.answerId, { changes: null });
       }
-      this.#endAnswer(asking, "failed");
+      if (!this.#putReplacedBack(asking)) {
+        this.#endAnswer(asking, "failed");
+      }
     }
   }
 
   /** The editor leaves the diagram, or closes. */
   close(): void {
     this.dropAnswer();
+    this.#applied.close();
     clearTimeout(this.#limitTimer);
   }
 
@@ -225,14 +279,15 @@ export class AssistantChatState implements AssistantChat {
       changes &&
       suggestion &&
       suggestion.state !== "applied" &&
-      suggestion.viewProblem === null
+      this.#viewProblemOf(answerId) === null
     ) {
       void this.#view(answerId, changes);
     }
   }
 
-  // Taking applied changes back is not built yet (AI-07.4).
-  undoChanges(): void {}
+  undoChanges(answerId: string): Promise<void> {
+    return this.#applied.undo(answerId);
+  }
 
   /** Counts what is offered again, since the diagram may be another one by now. */
   async countAgain(): Promise<void> {
@@ -255,21 +310,15 @@ export class AssistantChatState implements AssistantChat {
   async #view(answerId: string, changes: AnswerChanges): Promise<void> {
     const viewing = new AbortController();
     this.#viewing = viewing;
-    const appliedCounts = await this.#ports
+    const applied = await this.#ports
       .showChanges(changes, viewing.signal)
       .catch(() => null)
       .finally(() => (this.#viewing = null));
-    const suggestion = this.#answerWithId(answerId)?.suggestion;
-    if (!suggestion) {
-      return;
-    }
-    if (appliedCounts === null) {
+    if (applied === null) {
       // The line says what the review said last.
       await this.#count(answerId);
     } else {
-      suggestion.counts = appliedCounts;
-      suggestion.problem = null;
-      suggestion.state = "applied";
+      this.#applied.add(answerId, applied);
     }
   }
 
@@ -295,7 +344,8 @@ export class AssistantChatState implements AssistantChat {
     );
   }
 
-  async #ask(text: string, asked: Pick<Asking, "sentDraft" | "continued">): Promise<void> {
+  /** Asks for an answer to the last message. */
+  async #ask(asked: Pick<Asking, "sentDraft" | "continued" | "replaced">): Promise<void> {
     const asking: Asking = {
       ...asked,
       controller: new AbortController(),
@@ -308,7 +358,6 @@ export class AssistantChatState implements AssistantChat {
     };
     this.#asking = asking;
     this.#problem = null;
-    this.#messages.push({ id: newObjectId(), author: "person", text });
     const messages = this.#messages.map((message) => ({
       author: message.author,
       text: message.text,
@@ -322,6 +371,10 @@ export class AssistantChatState implements AssistantChat {
       suggestion: null,
       leftOutReasons: [],
     });
+    if (asking.continued !== null) {
+      this.#continued.set(asking.answerId, asking.continued);
+    }
+    this.#settleViewProblems();
     const isCurrent = () => this.#asking === asking;
     try {
       const revision = await this.#ports.whenStored();
@@ -430,8 +483,46 @@ export class AssistantChatState implements AssistantChat {
     const answer = writtenAnswer(this.#messages);
     if (answer !== null) {
       answer.status = status;
+      if (asking.replaced !== null) {
+        this.#forgetAnswer(asking.replaced.id);
+      }
       void this.#offerChanges(asking);
     }
+  }
+
+  /** Whether anything of an answer came: a text, changes, findings, a layout or a reason. */
+  #hasAnything(answerId: string): boolean {
+    const answer = this.#answerWithId(answerId);
+    const contents = this.contentsOf(answerId);
+    return (
+      (answer !== null && (answer.text !== "" || answer.leftOutReasons.length > 0)) ||
+      (contents !== null &&
+        (contents.changes !== null || contents.findings.length > 0 || contents.layout !== null))
+    );
+  }
+
+  /** After Ask again brought nothing the answer from before is there again. False when it did. */
+  #putReplacedBack({ answerId, replaced }: Asking): boolean {
+    if (replaced === null || this.#hasAnything(answerId)) {
+      return false;
+    }
+    this.#forgetAnswer(answerId);
+    this.#messages.splice(-1, 1, replaced);
+    if (this.contentsOf(replaced.id)?.changes) {
+      this.#takePlaceOfContinued(replaced.id);
+    }
+    this.#settleViewProblems();
+    if (replaced.suggestion?.state !== "applied") {
+      void this.#count(replaced.id);
+    }
+    return true;
+  }
+
+  /** The answer is not in the chat any more. */
+  #forgetAnswer(answerId: string): void {
+    this.#contents.delete(answerId);
+    this.#continued.delete(answerId);
+    this.#applied.forget(answerId);
   }
 
   /**
@@ -446,21 +537,63 @@ export class AssistantChatState implements AssistantChat {
       const names = { ...continued?.changes?.names, ...namesIn?.(changes.operations) };
       this.#keep(answerId, { changes: { ...changes, names } });
       await this.#count(answerId);
-      const earlierAnswer = continued === null ? null : this.#answerWithId(continued.answerId);
-      if (earlierAnswer !== null && earlierAnswer.suggestion?.state !== "applied") {
-        earlierAnswer.suggestion = null;
-        this.#keep(earlierAnswer.id, { changes: null });
-      }
+      this.#takePlaceOfContinued(answerId);
     }
-    this.#offerContinuedAgain(asking);
+    this.#settleViewProblems();
   }
 
-  /** What an answer went on from can be viewed again when the answer brought nothing in its place. */
-  #offerContinuedAgain({ continued }: Asking): void {
-    const suggestion = continued && this.#answerWithId(continued.answerId)?.suggestion;
-    if (suggestion) {
-      suggestion.viewProblem = null;
+  /**
+   * Ends the offer of what the answer goes on from. What was applied or undone keeps its line, since Undo
+   * and Redo still change it.
+   */
+  #takePlaceOfContinued(answerId: string): void {
+    const continued = this.#continued.get(answerId);
+    const earlierAnswer = continued ? this.#answerWithId(continued.answerId) : null;
+    const state = earlierAnswer?.suggestion?.state ?? "open";
+    if (earlierAnswer !== null && state === "open") {
+      earlierAnswer.suggestion = null;
+      this.#keep(earlierAnswer.id, { changes: null });
     }
+  }
+
+  /** Says at each suggestion whether it can be viewed now, after anything that can change that. */
+  #settleViewProblems(): void {
+    for (const message of this.#messages) {
+      if (message.author === "assistant" && message.suggestion !== null) {
+        message.suggestion.viewProblem = this.#viewProblemOf(message.id);
+      }
+    }
+  }
+
+  /**
+   * An answer that goes on from another one has its changes too, with other ids: with both applied each
+   * table would be there twice. So only the later one can be viewed, and not while the earlier one is
+   * applied, as after a Redo.
+   */
+  #viewProblemOf(answerId: string): string | null {
+    let earlier = this.#continued.get(answerId);
+    while (earlier && earlier.changes !== null) {
+      if (this.#answerWithId(earlier.answerId)?.suggestion?.state === "applied") {
+        return assistantMessages.isAppliedInPart;
+      }
+      earlier = this.#continued.get(earlier.answerId);
+    }
+    for (const [laterId, { answerId: earlierId, changes }] of this.#continued) {
+      if (earlierId !== answerId || changes === null) {
+        continue;
+      }
+      if (this.#asking?.answerId === laterId) {
+        return assistantMessages.isContinued;
+      }
+      if (this.contentsOf(laterId)?.changes) {
+        return assistantMessages.isInLaterAnswer;
+      }
+      const laterProblem = this.#viewProblemOf(laterId);
+      if (laterProblem !== null) {
+        return laterProblem;
+      }
+    }
+    return null;
   }
 
   /** Has the core count what the answer would change on the diagram as it is now (AI-07.1). */
@@ -478,11 +611,14 @@ export class AssistantChatState implements AssistantChat {
     if (answer === null || !isStillOffered) {
       return;
     }
-    const earlier = answer.suggestion ?? {
+    // It can come while the answer is gone on with already.
+    const viewProblem = this.#viewProblemOf(answerId);
+    const earlier: Omit<AssistantSuggestion, "problem"> = {
       counts: null,
       state: "open",
-      viewProblem: null,
       undoProblem: null,
+      ...answer.suggestion,
+      viewProblem,
     };
     if ("problem" in reviewed) {
       answer.suggestion = { ...earlier, problem: reviewed.problem };
@@ -496,6 +632,11 @@ export class AssistantChatState implements AssistantChat {
   }
 
   #answerWithId(answerId: string): AssistantAnswer | null {
+    const replaced = this.#asking?.replaced;
+    if (replaced?.id === answerId) {
+      // It can come back, so it has to know what became of its changes.
+      return replaced;
+    }
     const answer = this.#messages.find((message) => message.id === answerId);
     return answer?.author === "assistant" ? answer : null;
   }
@@ -520,13 +661,12 @@ export class AssistantChatState implements AssistantChat {
   /** Puts the message back into the field (AI-11.4). An answer of which something came stays. */
   #fail(asking: Asking, code: string): void {
     this.#asking = null;
-    const answer = writtenAnswer(this.#messages);
-    const hasContents = this.#contents.has(asking.answerId);
-    if (hasContents || (answer !== null && (answer.text || answer.leftOutReasons.length > 0))) {
+    if (this.#hasAnything(asking.answerId)) {
       this.#endAnswer(asking, "failed");
-    } else {
+    } else if (!this.#putReplacedBack(asking)) {
       this.#messages.splice(-2);
-      this.#offerContinuedAgain(asking);
+      this.#forgetAnswer(asking.answerId);
+      this.#settleViewProblems();
     }
     if (asking.sentDraft !== null) {
       // The person can have typed the next message meanwhile.

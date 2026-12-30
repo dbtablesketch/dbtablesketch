@@ -37,7 +37,17 @@ export type HistoryState = {
   canRedo: boolean;
   undoLabel: string | null;
   redoLabel: string | null;
+  /** The numbers of the two steps, which they keep; null without one, and without live editing in the core. */
+  undoStep: number | null;
+  redoStep: number | null;
 };
+
+/**
+ * Why the history changed: a document was opened, which begins a new one, the person's undo or redo is
+ * on its way, or anything else, such as a new step or a change that the server refused.
+ */
+export type HistoryCause = "opened" | "turned" | "changed";
+type HistoryListener = (history: HistoryState, cause: HistoryCause) => void;
 
 /** What was typed in the code editor and is not in the core yet (CodeSync). */
 export type CodeWriter = {
@@ -62,6 +72,8 @@ const emptyHistory: HistoryState = {
   canRedo: false,
   undoLabel: null,
   redoLabel: null,
+  undoStep: null,
+  redoStep: null,
 };
 /** How many objects `renderInParts` asks for at once. */
 const renderPartSize = 250;
@@ -122,12 +134,15 @@ export class CoreSession {
   #joinedColumns: JoinedColumns | null = null;
   readonly #codeListeners = new Set<CodeEventListeners>();
   readonly #changeListeners = new Set<(change: EventPayload<"changed">) => void>();
+  readonly #historyListeners = new Set<HistoryListener>();
   /** Edits sent and not answered yet: undo and redo wait for them, so they undo the latest. */
   readonly #pendingEdits = new Set<Promise<unknown>>();
   /** Whether there are any, for what shows it: Undo is offered while an edit is on its way. */
   #isEditPending = $state(false);
   /** Undos and redos that the core has not answered. */
   #turnsOnTheirWay = 0;
+  /** Documents that the core is opening. */
+  #openingsOnTheirWay = 0;
   /** Says every change, undo and redo to screen readers (TH-04.3). */
   readonly announcer: Announcer;
   /** The merge key of the run said last: a run of merged changes (a nudge) is said once. */
@@ -213,20 +228,33 @@ export class CoreSession {
     format?: RequestPayload<"open">["format"],
     diagramName?: string,
   ): Promise<RequestResult<"open">> {
-    const opened = await this.#client.request("open", {
-      bytes: bytes.slice(0),
-      format,
-      ...(diagramName === undefined ? {} : { name: diagramName }),
-    });
+    const opened = await this.#whileOpening(
+      this.#client.request("open", {
+        bytes: bytes.slice(0),
+        format,
+        ...(diagramName === undefined ? {} : { name: diagramName }),
+      }),
+    );
     await this.#adopt(opened.document_id, opened.read_only, opened.warnings);
     return opened;
   }
 
   /** Starts a new, empty document. */
   async create(diagramName: string, dialect: Dialect): Promise<string> {
-    const created = await this.#client.request("new", { name: diagramName, dialect });
+    const created = await this.#whileOpening(
+      this.#client.request("new", { name: diagramName, dialect }),
+    );
     await this.#adopt(created.document_id, false, []);
     return created.document_id;
+  }
+
+  async #whileOpening<Opened>(opening: Promise<Opened>): Promise<Opened> {
+    this.#openingsOnTheirWay += 1;
+    try {
+      return await opening;
+    } finally {
+      this.#openingsOnTheirWay -= 1;
+    }
   }
 
   /**
@@ -280,15 +308,22 @@ export class CoreSession {
    * Applies the operations a review gave as one undo step that goes back only whole. Throws a
    * CoreRequestError, `conflict` when they would do anything else by now than the review with this
    * `digest` listed, and a TableCapError as `apply` does; the diagram then stays as it is.
+   * Gives the number of the step (`HistoryState.undoStep`).
    */
   async applyReviewed(
     label: string,
     { ops, digest }: Pick<RequestResult<"patch.review">, "ops" | "digest">,
     snapStep: number | null,
-  ): Promise<void> {
-    await this.#applyWithinTableCap(label, ops, null, () =>
-      this.#client.request("patch.apply", { label, ops, digest, snap_step: snapStep }),
-    );
+  ): Promise<number | null> {
+    let step: number | null = null;
+    await this.#applyWithinTableCap(label, ops, null, async () => {
+      const payload = { label, ops, digest, snap_step: snapStep };
+      const applied = await this.#client.request("patch.apply", payload);
+      // Its history event came just before the answer.
+      step = this.history.undoStep;
+      return applied;
+    });
+    return step;
   }
 
   /**
@@ -470,6 +505,15 @@ export class CoreSession {
   onChange(listener: (change: EventPayload<"changed">) => void): () => void {
     this.#changeListeners.add(listener);
     return () => this.#changeListeners.delete(listener);
+  }
+
+  /**
+   * Calls `listener` after every change of the undo history, one by one, so that a step can be followed.
+   * Returns a function that stops listening.
+   */
+  onHistory(listener: HistoryListener): () => void {
+    this.#historyListeners.add(listener);
+    return () => this.#historyListeners.delete(listener);
   }
 
   /** The core's size and memory for the memory panel (PF-02.2). */
@@ -805,7 +849,13 @@ export class CoreSession {
           canRedo: payload.can_redo,
           undoLabel: payload.undo_label,
           redoLabel: payload.redo_label,
+          undoStep: payload.undo_step ?? null,
+          redoStep: payload.redo_step ?? null,
         };
+        const cause = this.#historyCause();
+        for (const listener of this.#historyListeners) {
+          listener(this.history, cause);
+        }
       }),
       client.on("dirty", (payload) => {
         this.#isCoreDirty = payload.dirty;
@@ -829,6 +879,13 @@ export class CoreSession {
         this.issues = payload;
       }),
     ];
+  }
+
+  #historyCause(): HistoryCause {
+    if (this.#openingsOnTheirWay > 0) {
+      return "opened";
+    }
+    return this.#turnsOnTheirWay > 0 ? "turned" : "changed";
   }
 
   async #adopt(documentId: string, isReadOnly: boolean, warnings: string[]): Promise<void> {

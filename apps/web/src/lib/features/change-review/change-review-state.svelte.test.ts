@@ -53,7 +53,7 @@ function openEditor() {
     reviewPatch: vi.fn(() =>
       core.failure ? Promise.reject(core.failure) : Promise.resolve(answerWith(core.digest)),
     ),
-    applyReviewed: vi.fn(() => Promise.resolve()),
+    applyReviewed: vi.fn(() => Promise.resolve<number | null>(7)),
   };
   const showApplied = vi.fn();
   const tellClosed = vi.fn();
@@ -375,7 +375,9 @@ describe("changes that have their ids", () => {
     const outcome = review.show({ ...withIds, signal: chat.signal });
     await settle();
     let finish = () => {};
-    session.applyReviewed.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+    session.applyReviewed.mockReturnValueOnce(
+      new Promise<number | null>((resolve) => (finish = () => resolve(7))),
+    );
     const applying = review.apply(review.reviewed!);
     chat.abort();
     finish();
@@ -392,7 +394,7 @@ describe("changes that have their ids", () => {
     const shown = review.reviewed!;
     await review.apply(shown);
     expect(applyReviewed).toHaveBeenCalledExactlyOnceWith(shown);
-    expect(onApplied).toHaveBeenCalledExactlyOnceWith(shown);
+    expect(onApplied).toHaveBeenCalledExactlyOnceWith(shown, null);
     expect(session.applyReviewed).not.toHaveBeenCalled();
   });
 

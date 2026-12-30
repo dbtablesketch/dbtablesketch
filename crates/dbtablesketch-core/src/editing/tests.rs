@@ -278,10 +278,13 @@ fn undo_and_redo_restore_the_revision_events_and_labels() {
     let events: Vec<&Value> = undone.iter().map(|message| &message["event"]).collect();
     // The diagram was dirty before and stays dirty, so no `dirty` event.
     assert_eq!(events, [&json!("changed"), &json!("history"), &Value::Null]);
-    assert_eq!(
-        undone[1]["payload"],
-        json!({ "can_undo": true, "can_redo": true, "undo_label": "Edit", "redo_label": "Rename" })
-    );
+    let mut expected_history =
+        json!({ "can_undo": true, "can_redo": true, "undo_label": "Edit", "redo_label": "Rename" });
+    if cfg!(feature = "live") {
+        expected_history["undo_step"] = json!(1);
+        expected_history["redo_step"] = json!(2);
+    }
+    assert_eq!(undone[1]["payload"], expected_history);
     let redone = session.send("redo", json!({}));
     assert_eq!(
         redone.last().expect("a response")["result"],

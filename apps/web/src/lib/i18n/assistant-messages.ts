@@ -89,6 +89,8 @@ export const assistantMessages = {
   notCounted: "The changes could not be counted. Open them to try again.",
   viewChanges: "View changes",
   isContinued: "The answer is being continued, and these changes will be part of it.",
+  isInLaterAnswer: "The answer that goes on from this one has these changes too.",
+  isAppliedInPart: "You applied some of these changes already. Undo those first.",
   /** Above the review of changes. */
   reviewTitle: "Changes the assistant suggests",
   /** The undo step's name (AI-07.4). */
@@ -96,9 +98,13 @@ export const assistantMessages = {
   undoAll: "Undo all",
   applied: "Applied",
   undone: "Undone",
+  /** Replaces the last answer by a new one (AI-07.6). */
+  askAgain: "Ask again",
+  undoBeforeAskingAgain: "Undo the changes before you ask again.",
   undoProblems: {
     changedSince: "You made other changes since. Undo those first.",
-    historyGone: "The undo history ended when the page was loaded again.",
+    historyGone: "The undo history ended when the diagram was opened again.",
+    refused: "Somebody else has changed some of this since, so it cannot be undone as a whole.",
   },
 
   /** What a screen reader hears: that an answer began and how it ended, not its words (AI-01.7). */

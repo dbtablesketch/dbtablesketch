@@ -1,9 +1,10 @@
 // Steps in the AI tab of the right panel, for the design preview and the real editor.
+import type { Operation } from "@dbtablesketch/core-protocol";
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
 import { paletteOptions, searchInPalette } from "../e2e/switch-diagram-pages";
 import { rightPanel } from "./discussion-steps";
-import type { ProviderKind } from "./fake-assistant-provider";
+import type { ModelTurn, ProviderKind } from "./fake-assistant-provider";
 
 export const assistantTab = (page: Page): Locator =>
   rightPanel(page).getByRole("tab", { name: "AI", exact: true });
@@ -105,3 +106,36 @@ export async function expectNoAssistant(page: Page): Promise<void> {
   await expect(paletteOptions(page)).toHaveCount(0);
   await page.keyboard.press("Escape");
 }
+
+/** Above the review of what the assistant suggests. */
+export const suggestionReviewTitle = "Changes the assistant suggests";
+
+export const viewChanges = (page: Page) =>
+  lastAnswer(page).getByRole("button", { name: "View changes", exact: true });
+
+/** The turn of a model that suggests these operations. */
+export const suggest = (ops: readonly unknown[]): ModelTurn => ({
+  tool: "suggest_changes",
+  arguments: { version: 1, ops },
+});
+
+/** For the online shop: adds a table, renames a column of users and deletes the coupons. */
+export const wishlistOperations: Operation[] = [
+  {
+    op: "table.add",
+    table: {
+      id: "new_wishlists",
+      name: "wishlists",
+      columns: [
+        {
+          id: "new_wishlists_id",
+          name: "id",
+          type: { name: "uuid", params: [], array_dims: 0 },
+          primary_key: true,
+        },
+      ],
+    },
+  },
+  { op: "column.update", id: "users.email", set: { name: "email_address" } },
+  { op: "table.delete", id: "coupons" },
+];
