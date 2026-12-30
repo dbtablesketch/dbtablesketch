@@ -1,6 +1,8 @@
 <!-- One message of the chat, of the person or of the assistant. Both texts show as DS-10.1's Markdown
   without links (AI-01.8). An answer goes on with its suggestion and with how it ended. -->
 <script lang="ts">
+  import { onMount } from "svelte";
+
   import CopyIcon from "@lucide/svelte/icons/copy";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
 
@@ -13,12 +15,14 @@
 
   import AnswerText from "./answer-text.svelte";
   import type { ChatMessage } from "./assistant-chat.ts";
+  import type { TableNames } from "./named-table.ts";
   import SuggestionLine from "./suggestion-line.svelte";
+  import TableNameButton from "./table-name-button.svelte";
 
   type Props = {
     message: ChatMessage;
-    /** The id of the table with this name, null when the diagram has none (AI-06.6). */
-    findTableId: (tableName: string) => string | null;
+    /** The diagram's tables, which an answer can name (AI-06.6). */
+    tableNames: TableNames;
     onLocateTable: (tableId: string) => void;
     onViewChanges: () => void;
     onUndoAll: () => void | Promise<void>;
@@ -26,19 +30,32 @@
     onContinue?: () => void;
     /** Left out for every answer but the last, and while nothing can be asked (AI-07.6). */
     onAskAgain?: () => void;
+    /** Changes what is above everything that was drawn, without moving that. */
+    growAbove: (change: () => void) => void;
+    /** Called once all of the message is on the page. */
+    onDrawn: () => void;
   };
 
   let {
     message,
-    findTableId,
+    tableNames,
     onLocateTable,
     onViewChanges,
     onUndoAll,
     onContinue,
     onAskAgain,
+    growAbove,
+    onDrawn,
   }: Props = $props();
 
   const personNodes = $derived(readMessageWithoutLinks(message.text));
+
+  onMount(() => {
+    // The text of an answer tells this itself.
+    if (message.author === "person" || message.text === "") {
+      onDrawn();
+    }
+  });
 </script>
 
 {#snippet copyCode(code: string)}
@@ -48,15 +65,9 @@
 {/snippet}
 
 {#snippet codeOrTable(code: string)}
-  {@const tableId = findTableId(code)}
+  {@const tableId = tableNames.find(code)}
   {#if tableId === null}<code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs">{code}</code
-    >{:else}<button
-      type="button"
-      title={assistantMessages.showOnCanvas}
-      class="rounded-sm bg-blueprint-soft px-1 py-0.5 text-start font-mono text-xs wrap-anywhere text-blueprint underline decoration-dotted underline-offset-2 hover:decoration-solid focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-      data-locates-table={tableId}
-      onclick={() => onLocateTable(tableId)}>{code}</button
-    >{/if}
+    >{:else}<TableNameButton name={code} {tableId} {onLocateTable} />{/if}
 {/snippet}
 
 {#if message.author === "person"}
@@ -69,7 +80,13 @@
     <p class="text-xs font-medium text-muted-foreground">{assistantMessages.assistant}</p>
     {#if message.text !== ""}
       <div data-chat-text>
-        <AnswerText text={message.text} codeBlockActions={copyCode} inlineCode={codeOrTable} />
+        <AnswerText
+          text={message.text}
+          codeBlockActions={copyCode}
+          inlineCode={codeOrTable}
+          {growAbove}
+          {onDrawn}
+        />
       </div>
     {/if}
     {#if message.status === "writing"}
@@ -92,7 +109,13 @@
         <p>{assistantMessages.leftOut}</p>
         <ul class="list-disc ps-5 wrap-anywhere">
           {#each message.leftOutReasons as reason, index (index)}
-            <li dir="auto">{reason}</li>
+            <li dir="auto">
+              {#each tableNames.piecesOf(reason) as { text, tableId }, position (position)}{#if tableId === null}{text}{:else}<TableNameButton
+                    name={text}
+                    {tableId}
+                    {onLocateTable}
+                  />{/if}{/each}
+            </li>
           {/each}
         </ul>
       </div>

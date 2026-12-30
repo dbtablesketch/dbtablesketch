@@ -782,6 +782,16 @@ AI-01, AI-11), and the panel is in the editor (task `assistant-panel`):
   deleted diagram empty it in every tab; a session that only ended does not
 - A question takes the newest whole messages up to 60,000 characters
   (`chat-window.ts`), counted as the server counts them
+- A table's name in backticks in an answer, and a table that the core names in
+  the reason of what was left out, is a button that locates it
+  (`features/assistant/named-table.ts`, AI-06.6): the name as the diagram shows
+  it goes first, then the name alone when exactly one table has it. The panel
+  takes the diagram's tables, so a deleted one turns into text
+- A kept chat is drawn from its end up: the newest messages first, the others in
+  later frames (`earlier-messages.ts`), and a long answer its last sections
+  first. All that is added is above what was drawn, and the panel takes its
+  height out of the scrolling, so nobody loses their place. The list of messages
+  has `aria-busy` until all are there
 - `findings` and `layout` are cards. A layout runs the app's own arranging,
   for the tables and groups it names or for the whole diagram
 

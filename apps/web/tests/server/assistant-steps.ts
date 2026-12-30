@@ -2,6 +2,7 @@
 import type { Operation } from "@dbtablesketch/core-protocol";
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
+import type { ChatMessage } from "../../src/lib/features/assistant/assistant-chat";
 import { paletteOptions, searchInPalette } from "../e2e/switch-diagram-pages";
 import { rightPanel } from "./discussion-steps";
 import type { ModelTurn, ProviderKind } from "./fake-assistant-provider";
@@ -70,6 +71,51 @@ export async function openAgreedAssistant(page: Page): Promise<void> {
 export async function askAssistant(page: Page, message: string): Promise<void> {
   await assistantField(page).fill(message);
   await assistantField(page).press("Enter");
+}
+
+/** The chat's messages, which scroll. It is busy while a kept chat is still being drawn. */
+export const messageArea = (page: Page): Locator =>
+  assistantPanel(page).getByRole("group", { name: "Chat with the assistant" });
+
+/**
+ * Puts these messages in the place of the chat that this browser keeps, which there has to be. The page
+ * shows them once it is loaded again.
+ */
+export async function replaceKeptChat(page: Page, messages: readonly ChatMessage[]): Promise<void> {
+  await page.evaluate(async (newMessages) => {
+    const answerOf = <Answer>(request: IDBRequest<Answer>) =>
+      new Promise<Answer>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const database = await answerOf(indexedDB.open("dbtablesketch-assistant"));
+    const chats = database.transaction("chats", "readwrite").objectStore("chats");
+    const [chat] = await answerOf(chats.getAll());
+    await answerOf(chats.put({ ...chat, messages: newMessages }));
+    database.close();
+  }, messages);
+}
+
+/** Waits until the browser keeps a chat with this text. */
+export async function expectKeptChat(page: Page, text: string): Promise<void> {
+  const readChats = () =>
+    page.evaluate(
+      () =>
+        new Promise<string>((resolve, reject) => {
+          const opening = indexedDB.open("dbtablesketch-assistant");
+          opening.onerror = () => reject(opening.error);
+          opening.onsuccess = () => {
+            const database = opening.result;
+            const reading = database.transaction("chats").objectStore("chats").getAll();
+            reading.onerror = () => reject(reading.error);
+            reading.onsuccess = () => {
+              database.close();
+              resolve(JSON.stringify(reading.result));
+            };
+          };
+        }),
+    );
+  await expect.poll(readChats).toContain(text);
 }
 
 /** Follows whether a script with the panel's code came to the page. Call it before the page opens. */

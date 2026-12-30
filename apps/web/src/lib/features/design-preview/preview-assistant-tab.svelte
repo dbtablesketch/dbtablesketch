@@ -13,13 +13,18 @@
   const editor = useEditorPreviewState();
   const diagram = usePreviewDiagram();
 
-  const findTableId = (tableName: string) =>
-    diagram.tables.find((table) => table.name === tableName)?.id ?? null;
+  const tables = $derived(
+    diagram.tables.map((table) => ({
+      id: table.id,
+      name: table.name,
+      schema_name: diagram.schemaNameOf(table),
+    })),
+  );
 </script>
 
 <AssistantPanel
   {chat}
-  {findTableId}
+  {tables}
   {opening}
   onLocateTable={(tableId) => void withCanvasShown(editor, () => editor.locateTable(tableId))}
 />

@@ -2776,10 +2776,7 @@
             <assistantInEditor.AssistantTab
               {assistant}
               words={assistantInEditor.tabWords}
-              findTableId={(tableName) =>
-                index.tables.find(
-                  (table) => shownNameOf(table) === tableName || table.name === tableName,
-                )?.id ?? null}
+              tables={index.tables}
               onLocateTable={(tableId) => void withCanvasShown(layout, () => locateTable(tableId))}
             />
           {/if}

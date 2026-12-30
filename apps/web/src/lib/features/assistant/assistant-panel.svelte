@@ -2,7 +2,8 @@
   can be asked. It takes the chat and what only the editor around it knows, so the design preview and the
   real editor share it. -->
 <script lang="ts">
-  import { tick } from "svelte";
+  import { flushSync, tick, untrack } from "svelte";
+  import { SvelteSet } from "svelte/reactivity";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
@@ -13,20 +14,24 @@
   import AssistantField from "./assistant-field.svelte";
   import AssistantMessage from "./assistant-message.svelte";
   import type { AssistantOpening } from "./assistant-opening.svelte.ts";
+  import { nextWaitingCount } from "./earlier-messages.ts";
+  import { TableNames, type NamedTable } from "./named-table.ts";
 
   type Props = {
     chat: AssistantChat;
-    findTableId: (tableName: string) => string | null;
+    /** The diagram's tables, which an answer can name (AI-06.6). */
+    tables: readonly NamedTable[];
     onLocateTable: (tableId: string) => void;
     /** What opened the panel, which can want the focus in it. */
     opening?: AssistantOpening;
   };
 
-  let { chat, findTableId, onLocateTable, opening }: Props = $props();
+  let { chat, tables, onLocateTable, opening }: Props = $props();
 
   /** This near to the end the list follows the answer that is written. */
   const nearEndPixels = 24;
 
+  const tableNames = $derived(new TableNames(tables));
   const isAnswering = $derived(writtenAnswer(chat.messages) !== null);
   const limitReason = $derived(
     chat.messagesLeft === 0 ? assistantMessages.limitReached(chat.limitEndsAt) : null,
@@ -62,6 +67,38 @@
     }
   }
 
+  /** The oldest messages that are not drawn yet. */
+  let waitingCount = $state(untrack(() => nextWaitingCount(chat.messages, chat.messages.length)));
+  /** The newest one always shows, also when the chat became another one meanwhile. */
+  const hiddenCount = $derived(Math.min(waitingCount, Math.max(0, chat.messages.length - 1)));
+  const drawnMessageIds = new SvelteSet<string>();
+  const isOldestDrawn = $derived(
+    chat.messages.length === 0 || drawnMessageIds.has(chat.messages[hiddenCount]!.id),
+  );
+  const isDrawingEarlier = $derived(hiddenCount > 0 || !isOldestDrawn);
+
+  $effect(() => {
+    if (hiddenCount === 0 || !isOldestDrawn) {
+      return;
+    }
+    const nextFrame = requestAnimationFrame(() =>
+      growAbove(() => (waitingCount = nextWaitingCount(chat.messages, hiddenCount))),
+    );
+    return () => cancelAnimationFrame(nextFrame);
+  });
+
+  /** What is drawn later is above all that was drawn, so what the person reads keeps its place. */
+  function growAbove(change: () => void) {
+    const contentsBottom = () => messageContents?.getBoundingClientRect().bottom ?? 0;
+    const bottomBefore = contentsBottom();
+    change();
+    flushSync();
+    if (messageArea !== null && !isFollowingEnd) {
+      messageArea.scrollTop += contentsBottom() - bottomBefore;
+      lastScrollTop = messageArea.scrollTop;
+    }
+  }
+
   function noticeScrolling() {
     if (messageArea !== null) {
       const { scrollHeight, scrollTop, clientHeight } = messageArea;
@@ -71,7 +108,7 @@
       } else if (scrollTop < lastScrollTop) {
         // However little: whoever begins to read further up is not taken back to the end.
         isFollowingEnd = false;
-      } else if (pixelsToEnd <= nearEndPixels) {
+      } else if (scrollTop > lastScrollTop && pixelsToEnd <= nearEndPixels) {
         isFollowingEnd = true;
       }
       lastScrollTop = scrollTop;
@@ -179,8 +216,11 @@
     bind:this={messageArea}
     role="group"
     aria-label={assistantMessages.chat}
+    aria-busy={isDrawingEarlier}
     tabindex="0"
-    class="min-h-0 flex-1 overflow-y-auto p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+    class="min-h-0 flex-1 overflow-y-auto p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring {isDrawingEarlier
+      ? '[overflow-anchor:none]'
+      : ''}"
     onscroll={noticeScrolling}
   >
     <div bind:this={messageContents}>
@@ -191,18 +231,21 @@
         </div>
       {:else}
         <ol class="flex flex-col gap-4">
-          {#each chat.messages as message, index (message.id)}
+          {#each chat.messages.slice(hiddenCount) as message, drawnIndex (message.id)}
+            {@const index = hiddenCount + drawnIndex}
             {#if index > 0 && index === chat.unseenMessageCount}
               {@render noLongerSeen()}
             {/if}
             <AssistantMessage
               {message}
-              {findTableId}
+              {tableNames}
               {onLocateTable}
               onViewChanges={() => chat.viewChanges(message.id)}
               onUndoAll={() => chat.undoChanges(message.id)}
               onContinue={canAsk && index === chat.messages.length - 1 ? continueAnswer : undefined}
               onAskAgain={canAsk && index === chat.messages.length - 1 ? askAgain : undefined}
+              {growAbove}
+              onDrawn={() => drawnMessageIds.add(message.id)}
             />
           {/each}
           {#if chat.unseenMessageCount === chat.messages.length}
