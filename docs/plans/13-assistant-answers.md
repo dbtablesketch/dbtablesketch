@@ -69,8 +69,10 @@ one that holds is the answer:
 | 422 | `invalid_fields` | The last message is empty, not the person's, or longer than 10,000 characters; or `suggested_ops` do not fit the diagram (any more), with the field's code `suggestion_does_not_fit` |
 
 After Stop the place of the old answer is free as soon as the server notices
-that the connection is gone. A question sent at that moment can still get
-`assistant_answering`, so the panel tries it once more after a short wait.
+that the connection is gone, which takes less than a second (AI-07.5). The
+panel sends the next question no sooner than one second after Stop, and never
+sends one twice by itself. When the server still says `assistant_answering`, the
+message is back in the field with the reason and Try again.
 
 ## The stream
 
@@ -81,7 +83,7 @@ with `:` is a sign of life, sent every 15 seconds, and is passed over.
 | `type` | Fields | Meaning |
 | --- | --- | --- |
 | `text` | `text` | The next characters of the text, put right behind the ones before |
-| `part` | `part_count`, `added_table_count` | One more part of the suggestion fits; the counts are of all parts so far |
+| `part` | `ops`, `part_count`, `added_table_count` | One more part of the suggestion fits: its own operations with the ids the model gave; the counts are of all parts so far |
 | `findings` | `findings`: `title`, `reason`, `table_ids`, `unknown_tables` | More findings, beside the earlier ones |
 | `layout` | `table_ids`, `group_ids` | What to arrange, in place of an earlier one; both empty is the whole diagram |
 | `suggestion` | `ops`, `added_table_count`, `revision` | All parts as one patch, once, at the end; none when nothing changes |
@@ -94,6 +96,11 @@ with `:` is a sign of life, sent every 15 seconds, and is passed over.
   complete stays after a failure. The browser reviews `ops` with
   `patch.review` on the document it has by then and applies them with that
   `digest`.
+- The `ops` of the parts are for an answer without its last events, which the
+  person stopped or whose stream broke off: together, after `suggested_ops` when
+  there were any, they are its suggestion. Their new objects have no ids of
+  their own yet, so `patch.review` with `gives_ids` gives them once. After
+  `failed` only a `suggestion` counts, since who lost their level gets none.
 - `failed` has one of the provider's codes (AI-11.3), or `busy`, `internal`,
   `unauthenticated`, `forbidden`, `not_found` or `assistant_limit_reached`.
   When the person lost their session or their level while the answer ran, or

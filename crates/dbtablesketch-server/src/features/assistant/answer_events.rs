@@ -32,8 +32,11 @@ pub enum AnswerMessage<'answer> {
         /// They follow the ones before without anything between.
         text: &'answer str,
     },
-    /// One more part of the suggestion fits.
+    /// One more part of the suggestion fits. The browser keeps it for an answer that never comes to its
+    /// end, as when the person stops it.
     Part {
+        /// The operations of this part alone, with the ids that the model gave.
+        ops: &'answer [Value],
         /// How many parts there are by now.
         part_count: usize,
         /// How many tables they add together.

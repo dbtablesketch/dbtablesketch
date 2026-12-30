@@ -95,15 +95,38 @@ export class ServerApiRequester {
     return answerBody === undefined ? null : (answerBody as Answer);
   }
 
+  /** Posts JSON and returns the successful answer unread, for one that comes in pieces. */
+  async openAnswer(path: string, body: RequestBody, signal: AbortSignal): Promise<Response> {
+    const response = await this.#fetch("POST", path, body, signal);
+    if (!response.ok) {
+      throw this.#errorOf(response, await readJson(response));
+    }
+    return response;
+  }
+
   /** The successful answer and its JSON body (undefined when it has none). */
   async #request(
     method: ApiMethod,
     path: string,
     body: RequestBody | undefined,
   ): Promise<{ response: Response; answerBody: unknown }> {
-    let response: Response;
+    const response = await this.#fetch(method, path, body);
+    const answerBody = await readJson(response);
+    if (!response.ok) {
+      throw this.#errorOf(response, answerBody);
+    }
+    return { response, answerBody };
+  }
+
+  /** Whatever the server answers; throws when nothing came. */
+  async #fetch(
+    method: ApiMethod,
+    path: string,
+    body: RequestBody | undefined,
+    signal?: AbortSignal,
+  ): Promise<Response> {
     try {
-      response = await this.#fetchFunction(path, {
+      return await this.#fetchFunction(path, {
         method,
         credentials: "same-origin",
         headers:
@@ -111,6 +134,7 @@ export class ServerApiRequester {
             ? { Accept: "application/json" }
             : { Accept: "application/json", "Content-Type": "application/json" },
         body: body === undefined || body instanceof ArrayBuffer ? body : JSON.stringify(body),
+        signal,
       });
     } catch {
       throw new AuthRequestError({
@@ -119,11 +143,6 @@ export class ServerApiRequester {
         status: 0,
       });
     }
-    const answerBody = await readJson(response);
-    if (!response.ok) {
-      throw this.#errorOf(response, answerBody);
-    }
-    return { response, answerBody };
   }
 
   #errorOf(response: Response, answerBody: unknown): AuthRequestError {

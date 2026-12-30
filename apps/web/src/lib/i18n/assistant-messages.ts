@@ -122,4 +122,29 @@ export const assistantMessages = {
     assistant_unreachable:
       "This server got no answer from the assistant's provider. Try again later. If that does not help, tell the admin of this instance.",
   },
+
+  /** The same for what this server refuses or cannot do, by its code. */
+  refusals: {
+    unauthenticated: "You are signed out. Sign in again to ask the assistant.",
+    forbidden: "You can no longer change this diagram, so you cannot ask the assistant about it.",
+    not_found:
+      "The assistant is turned off, or you can no longer open this diagram. Load the page again to see which.",
+    body_too_large: "This chat is too large to send. Start a new chat and ask for less at once.",
+    assistant_answering:
+      "Your last message is still being answered, maybe in another tab. Wait for that answer or stop it, then try again.",
+    busy: "The assistant is answering too many people right now. Try again in a minute.",
+    revision_conflict: "The server has an older version of this diagram. Try again in a moment.",
+    suggestion_does_not_fit:
+      "The diagram has changed, so the answer cannot go on from its changes. Ask for the rest in a new message.",
+    message_too_long: "This message is too long. Make it shorter and try again.",
+    internal:
+      "Something went wrong on this server. Try again. If that does not help, tell its admin.",
+    unreachable: "The server could not be reached. Check your connection and try again.",
+    answer_broke_off: "The connection was lost before the answer was complete. Try again.",
+    changes_not_stored:
+      "Your last changes are not on the server yet, so the assistant would not see them. Try again once they are saved.",
+  },
+  /** For a code this version of the app does not know. */
+  unknownProblem:
+    "The assistant could not answer. Load the page again. If that does not help, tell the admin of this instance.",
 };

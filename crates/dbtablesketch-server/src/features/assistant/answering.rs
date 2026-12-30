@@ -434,15 +434,17 @@ impl Answer {
 
     /// Does what the call asks for, and shows what is new after it.
     async fn answer_call(&mut self, call: &ToolCall) -> Result<ToolResult, AppError> {
-        let part_count = self.tools.suggestion().part_count();
+        let operation_count = self.tools.suggestion().operations().len();
         let finding_count = self.tools.findings().len();
         let layout = self.tools.layout().cloned();
         let result = self.tools.answer(call).await?;
 
         let suggestion = self.tools.suggestion();
-        if suggestion.part_count() > part_count {
+        let part = &suggestion.operations()[operation_count..];
+        if !part.is_empty() {
             self.message.count().await?;
             self.sender.send(&AnswerMessage::Part {
+                ops: part,
                 part_count: suggestion.part_count(),
                 added_table_count: suggestion.added_table_count(),
             })?;

@@ -717,6 +717,16 @@ AI-01, AI-11). The panel comes with the task `assistant-panel`:
   that begin with it, in a build for a server only
 - The panel asks and reads the stream as `13-assistant-answers.md` says. It
   waits until the editor's own changes are confirmed and sends that revision
+- `AssistantChatState` (`features/assistant/assistant-chat-state.svelte.ts`) is
+  the editor's `AssistantChat`: one answer at a time over `AssistantClient`
+  (`server-api/assistant-client.ts`), which reads the stream with
+  `readEventData` (`server-api/event-stream.ts`). It knows the editor only
+  through its ports: the consent, the stored revision, the selected tables and
+  the core's review. After Stop or a lost connection it makes the suggestion of
+  the parts that came. No question is sent twice by itself
+- What an answer has beside its text (operations, findings, layout) is in
+  `contentsOf(answerId)`, outside of what the page draws, since it can have
+  megabytes
 - A `suggestion` goes into the review above:
   `changeReview.show({ operations: suggestion.ops, ... })`. The review runs the
   operations on the diagram as it is by then, so changes of others in the

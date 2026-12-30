@@ -1,0 +1,445 @@
+// One chat with the assistant over a server that answers as each test says.
+import type { Operation } from "@dbtablesketch/core-protocol";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
+import type { AnswerEvent, AssistantQuestion } from "#lib/server-api/assistant-client.ts";
+import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
+
+import {
+  AssistantChatState,
+  problemText,
+  type AnswerChanges,
+  type AssistantChatPorts,
+} from "./assistant-chat-state.svelte.ts";
+import type { AssistantAnswer, AssistantProvider, SuggestionCounts } from "./assistant-chat.ts";
+
+const provider: AssistantProvider = { host: "api.example.com", model: "example-model" };
+const counts: SuggestionCounts = {
+  changes: [{ kind: "table", mark: "added", count: 1 }],
+  layoutChangeCount: 0,
+};
+const rename = (id: string): Operation => ({ op: "table.update", id, set: { name: `new ${id}` } });
+const ended: AnswerEvent = { type: "ended", messagesLeft: null };
+const text = (words: string): AnswerEvent => ({ type: "text", text: words });
+const part = (id: string, addedTableCount = 1): AnswerEvent => ({
+  type: "part",
+  operations: [rename(id)],
+  addedTableCount,
+});
+const suggestion = (...ids: string[]): AnswerEvent => ({
+  type: "suggestion",
+  operations: ids.map(rename),
+  addedTableCount: ids.length,
+});
+const refusal = (code: string, more: { retryAfterSeconds?: number; fieldCode?: string } = {}) =>
+  new AuthRequestError({
+    code,
+    message: "Not shown.",
+    status: 409,
+    retryAfterSeconds: more.retryAfterSeconds ?? null,
+    fields: more.fieldCode
+      ? { suggested_ops: { code: more.fieldCode, message: "Not shown." } }
+      : {},
+  });
+
+/** The server's end of one question: the test sends its events, and ends it well or with a failure. */
+class FakeAnswer {
+  readonly #waiting: (AnswerEvent | Error | "end")[] = [];
+  #wake = () => {};
+
+  constructor(
+    readonly question: AssistantQuestion,
+    readonly signal: AbortSignal,
+  ) {}
+
+  async give(...given: (AnswerEvent | Error | "end")[]): Promise<void> {
+    this.#waiting.push(...given);
+    this.#wake();
+    await settle();
+  }
+
+  async *events(): AsyncGenerator<AnswerEvent> {
+    for (;;) {
+      const next = this.#waiting.shift();
+      if (next === undefined) {
+        await new Promise<void>((resolve) => {
+          this.#wake = resolve;
+        });
+      } else if (next === "end") {
+        return;
+      } else if (next instanceof Error) {
+        throw next;
+      } else {
+        yield next;
+      }
+    }
+  }
+}
+
+const settle = () => vi.advanceTimersByTimeAsync(0);
+
+function openChat(changedPorts: Partial<AssistantChatPorts> = {}) {
+  const answers: FakeAnswer[] = [];
+  const reviewed: AnswerChanges[] = [];
+  const keepConsent = vi.fn();
+  const chat = new AssistantChatState({
+    provider,
+    readProvider: async () => provider,
+    hasConsent: () => true,
+    keepConsent,
+    closedReason: () => null,
+    whenStored: async () => 7,
+    selectedTableIds: () => ["posts"],
+    ask: (question, signal) => {
+      const answer = new FakeAnswer(question, signal);
+      answers.push(answer);
+      return answer.events();
+    },
+    reviewChanges: async (changes) => {
+      reviewed.push(changes);
+      return { operations: changes.operations, counts };
+    },
+    ...changedPorts,
+  });
+  const send = async (words: string) => {
+    chat.draft = words;
+    chat.send();
+    await settle();
+    return answers.at(-1)!;
+  };
+  const lastAnswer = () => chat.messages.at(-1) as AssistantAnswer;
+  return { chat, answers, reviewed, keepConsent, send, lastAnswer };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date("2026-12-30T22:00:00Z") });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+test("AI-01.7 an answer is there while it is written, and is finished with its last event", async () => {
+  const { chat, send, lastAnswer } = openChat();
+  const answer = await send("What is missing?");
+  expect(chat.draft).toBe("");
+  expect(lastAnswer()).toMatchObject({ status: "writing", text: "" });
+  await answer.give(text("An "));
+  expect(lastAnswer()).toMatchObject({ status: "writing", text: "An " });
+  await answer.give(text("index."), { type: "ended", messagesLeft: 4 }, "end");
+  expect(lastAnswer()).toMatchObject({ status: "finished", text: "An index.", suggestion: null });
+  expect(chat.messagesLeft).toBe(4);
+  expect(chat.problem).toBeNull();
+});
+
+test("AI-06.1 a question waits for the editor's changes and has the revision with them", async () => {
+  let tellStored: (revision: number | null) => void = () => {};
+  const whenStored = () =>
+    new Promise<number | null>((resolve) => {
+      tellStored = resolve;
+    });
+  const { answers, chat, send } = openChat({ whenStored });
+  await send("Explain it.");
+  expect(answers).toHaveLength(0);
+  tellStored(12);
+  await settle();
+  expect(answers[0]?.question).toEqual({
+    providerHost: provider.host,
+    revision: 12,
+    messages: [{ author: "person", text: "Explain it." }],
+    selectedTableIds: ["posts"],
+    suggestedOperations: [],
+  });
+  chat.close();
+});
+
+test("AI-06.1 without the editor's changes on the server nothing is asked", async () => {
+  const { chat, answers, send } = openChat({ whenStored: async () => null });
+  await send("Explain it.");
+  expect(answers).toHaveLength(0);
+  expect(chat.messages).toEqual([]);
+  expect(chat.draft).toBe("Explain it.");
+  expect(chat.problem).toBe(assistantMessages.refusals.changes_not_stored);
+});
+
+test("a question has the messages before it, and one is asked at a time", async () => {
+  const { chat, answers, send } = openChat();
+  const first = await send("One");
+  await send("Two");
+  expect(answers).toHaveLength(1);
+  expect(chat.draft).toBe("Two");
+  await first.give(text("Yes."), ended, "end");
+  const second = await send("Two");
+  expect(second.question.messages).toEqual([
+    { author: "person", text: "One" },
+    { author: "assistant", text: "Yes." },
+    { author: "person", text: "Two" },
+  ]);
+});
+
+test("AI-03.4 the tables are counted while the parts come, and all parts are one suggestion", async () => {
+  const { chat, reviewed, send, lastAnswer } = openChat();
+  const answer = await send("A shop");
+  await answer.give(part("a", 20));
+  expect(lastAnswer()).toMatchObject({ addedTableCount: 20, suggestion: null });
+  await answer.give(part("b", 40));
+  expect(lastAnswer().addedTableCount).toBe(40);
+  expect(reviewed).toHaveLength(0);
+  await answer.give(suggestion("a", "b"), ended, "end");
+  expect(lastAnswer().suggestion).toEqual({ counts, state: "open", undoProblem: null });
+  // The server gave the ids already.
+  expect(reviewed).toEqual([{ operations: [rename("a"), rename("b")], needsIds: false }]);
+  expect(chat.contentsOf(lastAnswer().id)?.changes?.operations).toHaveLength(2);
+});
+
+test("AI-03.3 what was left out is told, and changes that do not fit any more are not offered", async () => {
+  const { send, lastAnswer } = openChat({ reviewChanges: async () => null });
+  const answer = await send("A shop");
+  const leftOut: AnswerEvent = { type: "left_out", reasons: ["No such table."] };
+  await answer.give(suggestion("a"), leftOut, ended, "end");
+  expect(lastAnswer()).toMatchObject({
+    status: "finished",
+    leftOutReasons: ["No such table."],
+    suggestion: null,
+  });
+});
+
+test("AI-03.5 Continue sends the changes so far, and their place is taken by the new suggestion", async () => {
+  const { chat, send, lastAnswer, answers } = openChat();
+  const first = await send("A shop");
+  await first.give(text("First half"), suggestion("a"), { type: "cut_off" }, ended, "end");
+  const cutAnswerId = lastAnswer().id;
+  expect(lastAnswer().status).toBe("cut_off");
+
+  chat.continueAnswer();
+  await settle();
+  const second = answers[1]!;
+  expect(second.question.suggestedOperations).toEqual([rename("a")]);
+  expect(second.question.messages.at(-1)).toEqual({ author: "person", text: "Continue" });
+  await second.give(part("b", 2));
+  const cutAnswer = () => chat.messages.find(({ id }) => id === cutAnswerId) as AssistantAnswer;
+  expect(cutAnswer().suggestion).not.toBeNull();
+  await second.give(suggestion("a", "b"), ended, "end");
+  expect(cutAnswer().suggestion).toBeNull();
+  expect(lastAnswer().suggestion).not.toBeNull();
+});
+
+test("AI-03.5 a Continue that fails leaves the cut answer with its changes, and the field as it was", async () => {
+  const { chat, send, lastAnswer, answers } = openChat();
+  const first = await send("A shop");
+  await first.give(suggestion("a"), { type: "cut_off" }, ended, "end");
+  chat.draft = "And then?";
+  chat.continueAnswer();
+  await settle();
+  await answers[1]!.give(refusal("invalid_fields", { fieldCode: "suggestion_does_not_fit" }));
+  expect(lastAnswer()).toMatchObject({ status: "cut_off", suggestion: { state: "open" } });
+  expect(chat.messages).toHaveLength(2);
+  expect(chat.draft).toBe("And then?");
+  expect(chat.problem).toBe(assistantMessages.refusals.suggestion_does_not_fit);
+});
+
+test("AI-07.5 Stop keeps the text, offers the whole parts and drops what still comes", async () => {
+  const { chat, reviewed, send, lastAnswer } = openChat();
+  const answer = await send("A shop");
+  await answer.give(text("I begin"), part("a"), part("b", 2));
+  chat.stop();
+  expect(answer.signal.aborted).toBe(true);
+  expect(lastAnswer()).toMatchObject({ status: "stopped", text: "I begin" });
+  await answer.give(text(" with more"), suggestion("c"), ended, "end");
+  expect(lastAnswer()).toMatchObject({ status: "stopped", text: "I begin" });
+  // Nobody gave what these make its ids.
+  expect(reviewed).toEqual([{ operations: [rename("a"), rename("b")], needsIds: true }]);
+  expect(lastAnswer().suggestion).toEqual({ counts, state: "open", undoProblem: null });
+  expect(chat.contentsOf(lastAnswer().id)?.changes?.needsIds).toBe(false);
+  expect(chat.draft).toBe("");
+  expect(chat.problem).toBeNull();
+});
+
+test("AI-07.5 Stop after Continue offers the changes from before with the new parts", async () => {
+  const { chat, reviewed, send, answers } = openChat();
+  const first = await send("A shop");
+  await first.give(suggestion("a"), { type: "cut_off" }, ended, "end");
+  chat.continueAnswer();
+  await settle();
+  await answers[1]!.give(part("b", 2));
+  chat.stop();
+  await settle();
+  expect(reviewed.at(-1)).toEqual({ operations: [rename("a"), rename("b")], needsIds: true });
+});
+
+test("AI-07.5 Stop before the question went out asks nothing", async () => {
+  let tellStored: (revision: number | null) => void = () => {};
+  const whenStored = () =>
+    new Promise<number | null>((resolve) => {
+      tellStored = resolve;
+    });
+  const { chat, answers, send, lastAnswer } = openChat({ whenStored });
+  await send("A shop");
+  chat.stop();
+  tellStored(7);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(answers).toHaveLength(0);
+  expect(lastAnswer().status).toBe("stopped");
+});
+
+test("AI-07.5 a question right after Stop waits until the server has noticed, and goes out once", async () => {
+  const { chat, answers, send, lastAnswer } = openChat();
+  await send("One");
+  chat.stop();
+  await send("Two");
+  expect(lastAnswer().status).toBe("writing");
+  await vi.advanceTimersByTimeAsync(900);
+  expect(answers).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(answers).toHaveLength(2);
+  await answers[1]!.give(refusal("assistant_answering"));
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(answers).toHaveLength(2);
+  expect(chat.draft).toBe("Two");
+  expect(chat.problem).toBe(assistantMessages.refusals.assistant_answering);
+});
+
+test("AI-11.4 a failure before any text puts the message back, before what was typed since", async () => {
+  const { chat, answers, send } = openChat();
+  const answer = await send("A shop");
+  chat.draft = "With invoices";
+  await answer.give({ type: "failed", code: "assistant_busy" }, ended, "end");
+  expect(chat.messages).toEqual([]);
+  expect(chat.draft).toBe("A shop\n\nWith invoices");
+  expect(chat.problem).toBe(assistantMessages.problems.assistant_busy);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(answers).toHaveLength(1);
+  chat.send();
+  await settle();
+  expect(chat.problem).toBeNull();
+  expect(answers).toHaveLength(2);
+});
+
+test("AI-11.4 complete parts stay after a failure and after a lost connection", async () => {
+  const { chat, reviewed, send, lastAnswer } = openChat();
+  const failing = await send("A shop");
+  await failing.give(
+    text("I begin"),
+    part("a"),
+    suggestion("a"),
+    { type: "failed", code: "assistant_unreachable" },
+    ended,
+    "end",
+  );
+  expect(lastAnswer()).toMatchObject({
+    status: "failed",
+    text: "I begin",
+    suggestion: { state: "open" },
+  });
+  expect(chat.draft).toBe("A shop");
+
+  const broken = await send("A shop");
+  await broken.give(part("b"), refusal("answer_broke_off"));
+  expect(lastAnswer()).toMatchObject({ status: "failed", suggestion: { state: "open" } });
+  expect(reviewed.at(-1)).toEqual({ operations: [rename("b")], needsIds: true });
+  expect(chat.problem).toBe(assistantMessages.refusals.answer_broke_off);
+});
+
+test("AI-11.4 who lost their level gets no changes of the parts that came", async () => {
+  const { chat, reviewed, send, lastAnswer } = openChat();
+  const answer = await send("A shop");
+  await answer.give(
+    text("I begin"),
+    part("a"),
+    { type: "failed", code: "forbidden" },
+    ended,
+    "end",
+  );
+  expect(lastAnswer()).toMatchObject({ status: "failed", suggestion: null });
+  expect(reviewed).toEqual([]);
+  expect(chat.problem).toBe(assistantMessages.refusals.forbidden);
+});
+
+test("AI-01.6 nothing is sent before the person agrees, and a changed provider asks again", async () => {
+  const newProvider = { host: "models.example.com", model: "other-model" };
+  const { chat, answers, keepConsent, send } = openChat({
+    hasConsent: () => false,
+    readProvider: async () => newProvider,
+  });
+  await send("A shop");
+  expect(chat.consent).toBe("needed");
+  expect(answers).toHaveLength(0);
+  chat.giveConsent();
+  expect(keepConsent).toHaveBeenLastCalledWith(provider.host);
+
+  const answer = await send("A shop");
+  await answer.give(refusal("provider_changed"));
+  expect(chat.consent).toBe("provider_changed");
+  expect(chat.provider).toEqual(newProvider);
+  expect(chat.draft).toBe("A shop");
+  expect(chat.problem).toBeNull();
+  chat.send();
+  await settle();
+  expect(answers).toHaveLength(1);
+  chat.giveConsent();
+  expect(keepConsent).toHaveBeenLastCalledWith(newProvider.host);
+  expect((await send("A shop")).question.providerHost).toBe(newProvider.host);
+});
+
+test("AI-01.6 no agreement is asked for while the new host is not known", async () => {
+  const { chat, send } = openChat({ readProvider: async () => null });
+  const answer = await send("A shop");
+  await answer.give(refusal("provider_changed"));
+  expect(chat.consent).toBe("given");
+  expect(chat.problem).toBe(assistantMessages.refusals.not_found);
+});
+
+test("AI-11.6 without a message left nothing is sent until the day ends", async () => {
+  const { chat, answers, send } = openChat();
+  const answer = await send("A shop");
+  await answer.give(refusal("assistant_limit_reached", { retryAfterSeconds: 7200 }));
+  expect(chat.messagesLeft).toBe(0);
+  expect(chat.limitEndsAt).toEqual(new Date("2026-12-31T00:00:00Z"));
+  expect(chat.draft).toBe("A shop");
+  expect(chat.problem).toBeNull();
+  chat.send();
+  await settle();
+  expect(answers).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(7_200_000);
+  expect(chat.messagesLeft).toBeNull();
+  expect(chat.limitEndsAt).toBeNull();
+  await send("A shop");
+  expect(answers).toHaveLength(2);
+});
+
+test("AI-01.5 a diagram that nothing can be asked about sends nothing", async () => {
+  const { chat, answers, send } = openChat({ closedReason: () => assistantMessages.notSaved });
+  await send("A shop");
+  expect(chat.closedReason).toBe(assistantMessages.notSaved);
+  expect(answers).toHaveLength(0);
+});
+
+test("AI-11.3 every code has a sentence of its own, and an unknown one has one too", () => {
+  const codes = [
+    "assistant_key_refused",
+    "assistant_out_of_credit",
+    "assistant_busy",
+    "assistant_model_missing",
+    "assistant_request_refused",
+    "assistant_declined",
+    "assistant_timeout",
+    "assistant_unreachable",
+    "unauthenticated",
+    "forbidden",
+    "not_found",
+    "body_too_large",
+    "assistant_answering",
+    "busy",
+    "revision_conflict",
+    "suggestion_does_not_fit",
+    "message_too_long",
+    "internal",
+    "unreachable",
+    "answer_broke_off",
+  ];
+  const sentences = codes.map(problemText);
+  expect(new Set(sentences).size).toBe(codes.length);
+  expect(sentences).not.toContain(assistantMessages.unknownProblem);
+  expect(problemText("of_a_newer_server")).toBe(assistantMessages.unknownProblem);
+  expect(problemText("toString")).toBe(assistantMessages.unknownProblem);
+});

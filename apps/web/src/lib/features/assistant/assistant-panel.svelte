@@ -56,13 +56,16 @@
 
   // Only that an answer began and how it ended is read out, and nothing of a chat that was there.
   let announcement = $state("");
-  let wasAnswering = false;
+  let announcedAnswerId: string | null = null;
   $effect(() => {
-    const lastMessage = chat.messages.at(-1);
-    const status = lastMessage?.author === "assistant" ? lastMessage.status : null;
-    if (isAnswering !== wasAnswering) {
-      wasAnswering = isAnswering;
-      announcement = assistantMessages.announcements[status ?? "failed"];
+    const answerId = writtenAnswer(chat.messages)?.id ?? null;
+    if (answerId !== announcedAnswerId) {
+      const announcedId = answerId ?? announcedAnswerId;
+      const answer = chat.messages.find((message) => message.id === announcedId);
+      // One that failed before anything of it came is not in the chat any more.
+      const status = answer?.author === "assistant" ? answer.status : "failed";
+      announcement = assistantMessages.announcements[status];
+      announcedAnswerId = answerId;
     }
   });
 
