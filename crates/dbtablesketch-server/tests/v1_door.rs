@@ -158,6 +158,7 @@ async fn ap_01_4_the_check_names_the_scope_a_token_lacks() {
     let token_check = TokenCheck {
         api_tokens: ApiTokenService::from_ref(&state),
         needed_scope: ApiTokenScope::ReadWrite,
+        can_allow_anonymous: false,
         request_limit: RequestLimitService::from_ref(&state),
     };
     let instance_settings = InstanceSettingsService::from_ref(&state);
