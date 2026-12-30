@@ -30,6 +30,8 @@
 
   /** This near to the end the list follows the answer that is written. */
   const nearEndPixels = 24;
+  /** The newest messages are always laid out; those before them only in view (`skipped-out-of-view.ts`). */
+  const newestMessageCount = 10;
 
   const tableNames = $derived(new TableNames(tables));
   const isAnswering = $derived(writtenAnswer(chat.messages) !== null);
@@ -47,6 +49,7 @@
   /** Whether the end was in view, so that it stays there while the messages grow. */
   let isFollowingEnd = true;
   let lastScrollTop = 0;
+  let lastPixelsToEnd = 0;
 
   $effect(() => {
     if (messageArea === null || messageContents === null) {
@@ -60,12 +63,19 @@
   });
 
   function keepEndInView() {
-    if (messageArea !== null && isFollowingEnd) {
+    if (messageArea === null) {
+      return;
+    }
+    if (isFollowingEnd) {
       messageArea.scrollTop = messageArea.scrollHeight;
       // Its own event can come together with a step up by the person, who is compared with this place.
       lastScrollTop = messageArea.scrollTop;
     }
+    lastPixelsToEnd = pixelsToEndOf(messageArea);
   }
+
+  const pixelsToEndOf = ({ scrollHeight, scrollTop, clientHeight }: HTMLElement) =>
+    scrollHeight - scrollTop - clientHeight;
 
   /** The oldest messages that are not drawn yet. */
   let waitingCount = $state(untrack(() => nextWaitingCount(chat.messages, chat.messages.length)));
@@ -89,29 +99,34 @@
 
   /** What is drawn later is above all that was drawn, so what the person reads keeps its place. */
   function growAbove(change: () => void) {
-    const contentsBottom = () => messageContents?.getBoundingClientRect().bottom ?? 0;
-    const bottomBefore = contentsBottom();
+    // The browser keeps it by itself, but for the very top, and not every browser does.
+    const isKeptByBrowser =
+      CSS.supports("overflow-anchor", "auto") && (messageArea?.scrollTop ?? 0) > 0;
+    if (messageArea === null || messageContents === null || isFollowingEnd || isKeptByBrowser) {
+      change();
+      return;
+    }
+    const bottomBefore = messageContents.getBoundingClientRect().bottom;
     change();
     flushSync();
-    if (messageArea !== null && !isFollowingEnd) {
-      messageArea.scrollTop += contentsBottom() - bottomBefore;
-      lastScrollTop = messageArea.scrollTop;
-    }
+    messageArea.scrollTop += messageContents.getBoundingClientRect().bottom - bottomBefore;
   }
 
   function noticeScrolling() {
     if (messageArea !== null) {
-      const { scrollHeight, scrollTop, clientHeight } = messageArea;
-      const pixelsToEnd = scrollHeight - scrollTop - clientHeight;
+      const { scrollTop } = messageArea;
+      const pixelsToEnd = pixelsToEndOf(messageArea);
       if (pixelsToEnd <= 1) {
         isFollowingEnd = true;
       } else if (scrollTop < lastScrollTop) {
         // However little: whoever begins to read further up is not taken back to the end.
         isFollowingEnd = false;
-      } else if (scrollTop > lastScrollTop && pixelsToEnd <= nearEndPixels) {
+      } else if (pixelsToEnd < lastPixelsToEnd && pixelsToEnd <= nearEndPixels) {
+        // Nearer, and not only moved down by what came above.
         isFollowingEnd = true;
       }
       lastScrollTop = scrollTop;
+      lastPixelsToEnd = pixelsToEnd;
     }
   }
 
@@ -218,9 +233,7 @@
     aria-label={assistantMessages.chat}
     aria-busy={isDrawingEarlier}
     tabindex="0"
-    class="min-h-0 flex-1 overflow-y-auto p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring {isDrawingEarlier
-      ? '[overflow-anchor:none]'
-      : ''}"
+    class="min-h-0 flex-1 overflow-y-auto p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     onscroll={noticeScrolling}
   >
     <div bind:this={messageContents}>
@@ -244,6 +257,7 @@
               onUndoAll={() => chat.undoChanges(message.id)}
               onContinue={canAsk && index === chat.messages.length - 1 ? continueAnswer : undefined}
               onAskAgain={canAsk && index === chat.messages.length - 1 ? askAgain : undefined}
+              isSkippedOutOfView={index < chat.messages.length - newestMessageCount}
               {growAbove}
               onDrawn={() => drawnMessageIds.add(message.id)}
             />

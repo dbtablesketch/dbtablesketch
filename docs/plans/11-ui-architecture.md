@@ -789,9 +789,11 @@ AI-01, AI-11), and the panel is in the editor (task `assistant-panel`):
   takes the diagram's tables, so a deleted one turns into text
 - A kept chat is drawn from its end up: the newest messages first, the others in
   later frames (`earlier-messages.ts`), and a long answer its last sections
-  first. All that is added is above what was drawn, and the panel takes its
-  height out of the scrolling, so nobody loses their place. The list of messages
-  has `aria-busy` until all are there
+  first. All that is added is above what was drawn, so the browser's scroll
+  anchoring keeps the place of who reads, and the panel does where there is
+  none. The list of messages has `aria-busy` until all are there
+- The browser neither lays out nor draws what is out of view of a long answer
+  and of a long chat (`skipped-out-of-view.ts`, `content-visibility`)
 - `findings` and `layout` are cards. A layout runs the app's own arranging,
   for the tables and groups it names or for the whole diagram
 

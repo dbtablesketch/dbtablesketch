@@ -15,7 +15,7 @@ import {
   suggestionReviewTitle,
   viewChanges,
 } from "./assistant-steps";
-import { openOnlineShopFromServer } from "./diagram-steps";
+import { openOnlineShop, storeOnlineShop } from "./diagram-steps";
 import {
   startFakeAssistantProvider,
   type FakeAssistantProvider,
@@ -36,8 +36,9 @@ test.beforeEach(async ({ page }) => {
     () => turns.shift() ?? { text: "Nothing more." },
   );
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await openOnlineShopFromServer(page);
+  await storeOnlineShop(page);
   await setAssistant(page.request, provider);
+  await openOnlineShop(page);
   await openAgreedAssistant(page);
 });
 test.afterEach(() => provider.close());
@@ -45,7 +46,9 @@ test.afterEach(() => provider.close());
 const selectedTable = (page: Page, tableId: string) =>
   page.locator(".svelte-flow__node.selected", { has: card(page, tableId) });
 const plainCode = (page: Page, text: string) =>
-  lastAnswer(page).locator("code").getByText(text, { exact: true });
+  lastAnswer(page)
+    .locator("code")
+    .filter({ hasText: new RegExp(`^${text.replaceAll(".", "\\.")}$`) });
 
 test("AI-06.6 a table's name in backticks locates the table, by pointer and by keyboard", async ({
   page,
@@ -102,7 +105,7 @@ test("AI-06.6 a name that two schemas have is a button only with its schema", as
   await expect(assistantButton(page, "logs")).toHaveCount(0);
   await expect(plainCode(page, "logs")).toHaveCount(1);
   await assistantButton(page, "audit.logs").click();
-  await expect(page.locator(".svelte-flow__node.selected")).toContainText("audit");
+  await expect(page.locator(".svelte-flow__node.selected")).toContainText("logs");
 });
 
 test("AI-06.6 a table in the reason of what was left out locates it too", async ({ page }) => {

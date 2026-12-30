@@ -2,7 +2,7 @@
 // core's `patch.review` answer: the document to draw with its marks, the counts, and the rows of the
 // list. It is compare mode's comparison (VH-05, VH-08) with what only a review has: named schemas,
 // layout changes and issues. Pure. A row holds no words: those are made for the drawn rows only.
-import type { RequestResult } from "@dbtablesketch/core-protocol";
+import type { Diagram, RequestResult } from "@dbtablesketch/core-protocol";
 
 import type { ChangeMark } from "#lib/features/canvas-ui/change-marks.ts";
 import type { CanvasPlace } from "#lib/features/shell/read-only-canvas.svelte";
@@ -13,7 +13,7 @@ import {
 } from "#lib/features/version-history/compare/change-list-rows.ts";
 import { createChangeWords } from "#lib/features/version-history/compare/change-words.ts";
 import {
-  compareSides,
+  compareDocuments,
   type Comparison,
   type DifferentObject,
 } from "#lib/features/version-history/compare/compare-marks.ts";
@@ -86,8 +86,16 @@ export type ReviewedChanges = {
 const marks = ["added", "changed", "removed"] as const satisfies readonly ChangeMark[];
 const nowhere: CanvasPlace = { objectIds: [] };
 
+/**
+ * A document that the core of this page wrote just now. It is not checked as a file is, whose check alone
+ * takes some 50 ms the first time.
+ */
+function readOwnDocument(bytes: ArrayBuffer): Diagram {
+  return JSON.parse(new TextDecoder().decode(bytes)) as Diagram;
+}
+
 export function reviewedChanges({ base, answer }: ReviewedPatch): ReviewedChanges {
-  const comparison = compareSides(base, answer.bytes, answer);
+  const comparison = compareDocuments(readOwnDocument(base), readOwnDocument(answer.bytes), answer);
   const { schemas, layout_changes: layoutChanges } = answer;
   const words = createChangeWords(comparison);
   const { document } = comparison;

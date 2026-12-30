@@ -16,6 +16,7 @@
   import AnswerText from "./answer-text.svelte";
   import type { ChatMessage } from "./assistant-chat.ts";
   import type { TableNames } from "./named-table.ts";
+  import { likelyHeight, skippedOutOfView } from "./skipped-out-of-view.ts";
   import SuggestionLine from "./suggestion-line.svelte";
   import TableNameButton from "./table-name-button.svelte";
 
@@ -30,6 +31,8 @@
     onContinue?: () => void;
     /** Left out for every answer but the last, and while nothing can be asked (AI-07.6). */
     onAskAgain?: () => void;
+    /** Whether it is far enough from the newest message to be skipped while it is out of view. */
+    isSkippedOutOfView: boolean;
     /** Changes what is above everything that was drawn, without moving that. */
     growAbove: (change: () => void) => void;
     /** Called once all of the message is on the page. */
@@ -44,11 +47,14 @@
     onUndoAll,
     onContinue,
     onAskAgain,
+    isSkippedOutOfView,
     growAbove,
     onDrawn,
   }: Props = $props();
 
   const personNodes = $derived(readMessageWithoutLinks(message.text));
+
+  const skippedClass = $derived(isSkippedOutOfView ? skippedOutOfView : "");
 
   onMount(() => {
     // The text of an answer tells this itself.
@@ -71,12 +77,20 @@
 {/snippet}
 
 {#if message.author === "person"}
-  <li class="ms-6 flex flex-col gap-1 rounded-md bg-muted px-3 py-2" data-chat-message="person">
+  <li
+    class="ms-6 flex flex-col gap-1 rounded-md bg-muted px-3 py-2 {skippedClass}"
+    style:contain-intrinsic-block-size={likelyHeight(message.text.length)}
+    data-chat-message="person"
+  >
     <p class="text-xs font-medium text-muted-foreground">{assistantMessages.you}</p>
     <div data-chat-text><MessageText nodes={personNodes} codeBlockActions={copyCode} /></div>
   </li>
 {:else}
-  <li class="flex flex-col gap-2" data-chat-message="assistant">
+  <li
+    class="flex flex-col gap-2 {skippedClass}"
+    style:contain-intrinsic-block-size={likelyHeight(message.text.length)}
+    data-chat-message="assistant"
+  >
     <p class="text-xs font-medium text-muted-foreground">{assistantMessages.assistant}</p>
     {#if message.text !== ""}
       <div data-chat-text>

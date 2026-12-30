@@ -25,7 +25,7 @@ import {
   viewChanges,
 } from "./assistant-steps";
 import { followAttacks, readTracesOfAttacks } from "./attack-steps";
-import { openOnlineShopFromServer, storedDocument } from "./diagram-steps";
+import { openOnlineShop, storedDocument, storeOnlineShop } from "./diagram-steps";
 import {
   startFakeAssistantProvider,
   type FakeAssistantProvider,
@@ -46,8 +46,9 @@ test.beforeEach(async ({ page }) => {
     () => turns.shift() ?? { text: "Nothing more." },
   );
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await openOnlineShopFromServer(page);
+  await storeOnlineShop(page);
   await setAssistant(page.request, provider);
+  await openOnlineShop(page);
 });
 test.afterEach(() => provider.close());
 

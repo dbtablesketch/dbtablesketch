@@ -8,6 +8,7 @@
   import MessageText from "#lib/features/discussions/message-text/message-text.svelte";
 
   import { AnswerSectionReader } from "./answer-sections.ts";
+  import { likelyHeight, skippedOutOfView } from "./skipped-out-of-view.ts";
 
   type Props = {
     text: string;
@@ -64,6 +65,12 @@
 
 <div class="flex min-w-0 flex-col gap-2">
   {#each sections.slice(firstShownSection, drawnSectionsEnd) as section, index (firstShownSection + index)}
-    <MessageText nodes={section.nodes} {codeBlockActions} {inlineCode} />
+    <!-- Without this each new piece has the browser lay out all of a long text again. -->
+    <div
+      class={sections.length > 1 ? skippedOutOfView : ""}
+      style:contain-intrinsic-block-size={likelyHeight(section.text.length)}
+    >
+      <MessageText nodes={section.nodes} {codeBlockActions} {inlineCode} />
+    </div>
   {/each}
 </div>
