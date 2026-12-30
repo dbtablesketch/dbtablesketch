@@ -35,9 +35,12 @@ const nothing: ReadonlySet<string> = new Set();
 
 type MeantChange = { object: DifferentObject; mark: ChangeMark };
 
-export function meantChanges({ base, listed }: ChangesThatDoNotFit): ReviewedChanges {
+export async function meantChanges({
+  base,
+  listed,
+}: ChangesThatDoNotFit): Promise<ReviewedChanges> {
   // The diagram against itself, with the rows of named schemas, which hold their own names.
-  const asItIs = reviewedChanges({
+  const asItIs = await reviewedChanges({
     base,
     answer: {
       bytes: base,

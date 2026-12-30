@@ -114,8 +114,12 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D27 (2026-12-30, part 6): while the server applies, the review does not close when its diagram is opened again; it looks at the editor after a failure. Reason: loading again is part of applying here, and the view goes to what is new only once that is there (D23).
 - D28 (2026-12-30, part 6): changes from an earlier visit that are still offered (PG-08.3) have to be answered before Apply without a live connection. Reason: saving and loading again both drop that offer.
 - D29 (2026-12-31, part 6): `proposalsPanelGzipBytes` is 18,000: 16,183 measured with CI's WASM modules, plus about 10%, rounded up to the next kB. Reason: parts 5 and 6 brought applying, its question and what is said when it fails; nothing of it is loaded before the tab is shown.
+- D30 (2026-12-31, part 7): the document that a review draws is the core's answer read a second time, in place of a checked copy. Reason: looking for a newer format's parts in both files and copying one was about 55 of 70 ms, and the core writes nothing that this version does not know. A file of another format version still takes the old way, as compare mode always does.
+- D31 (2026-12-31, part 7): PR-03.7 is measured with a real proposal, opened from the panel, in `review-speed.spec.ts`, with the limit and the second attempt that `live` in `performance-budgets.json` has for RT-01.9. Reason: that is the way a person takes, and a slow runner is dealt with as everywhere else.
 
 ## Handoff
+
+- Part 7 is under way: the change and its test are written, not pushed yet, since run 52812178985 (part 6) has to end first.
 
 - Done: parts 1 to 6. Apply works where sockets are blocked, and an applied proposal leads to the version from before it.
 - Without a live connection (`ProposalsState`, `applying-in-editor.ts`): Apply asks (`applyQuestion`, `apply-without-live-dialog.svelte`, drawn by the review's head), saves as before a version is tagged, sends the request and loads the diagram again (`loadAgain`), which waits until the canvas has it. A conflict at the save opens the save's own question and applies nothing. After a save, a failure begins with "Your changes were saved.". A connection that is given up while the change is awaited has the diagram loaded again too.

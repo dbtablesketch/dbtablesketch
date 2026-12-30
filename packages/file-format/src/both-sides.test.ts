@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import type { Diagram, RequestResult } from "@dbtablesketch/core-protocol";
 import { describe, expect, test } from "vitest";
 
-import { documentOfBothSides } from "./both-sides";
+import { documentOfBothSides, putBackRemoved } from "./both-sides";
 import { currentFormatVersion } from "./format";
 import { readDiagramFile } from "./read";
 import { schemaProblems } from "./schema";
@@ -60,6 +60,15 @@ test("CM-03.7 the drawn document has neither side's code mode text", () => {
 });
 
 describe.each(pairNames)("both sides of %s", (pairName) => {
+  test("VH-05.2 putting what was removed back in the newer document makes the same one", () => {
+    const { base, other, removed, document, drawnIdOf } = bothSidesOf(pairName);
+    const olderBefore = structuredClone(base);
+    const made = putBackRemoved(base, structuredClone(other), removed);
+    expect(made.document).toEqual(document);
+    expect(removed.map(made.drawnIdOf)).toEqual(removed.map(drawnIdOf));
+    expect(base).toEqual(olderBefore);
+  });
+
   test("VH-05.2 it is a valid document that has every removed object once", () => {
     const { document, removed, drawnIdOf, other } = bothSidesOf(pairName);
     expect(document.format_version).toBe(currentFormatVersion);

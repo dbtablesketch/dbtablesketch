@@ -69,14 +69,15 @@ const newColumn: Operation[] = [
   { op: "column.add", table_id: "users", column: { id: "born_on", name: "born_on" } },
 ];
 
-/** A program with this token proposes a column, or other changes, for the online shop. Returns its id. */
+/** A program with this token proposes a column, or other changes, for the online shop or another diagram. Returns its id. */
 export async function sendProposal(
   origin: string,
   tokenText: string,
   title: string,
   operations: Operation[] = newColumn,
+  diagramId = onlineShopId,
 ): Promise<string> {
-  const answer = await fetch(`${origin}/v1/diagrams/${onlineShopId}/proposals`, {
+  const answer = await fetch(`${origin}/v1/diagrams/${diagramId}/proposals`, {
     method: "POST",
     headers: { Authorization: `Bearer ${tokenText}`, "Content-Type": "application/json" },
     body: JSON.stringify({

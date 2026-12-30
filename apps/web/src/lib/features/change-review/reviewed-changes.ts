@@ -3,6 +3,8 @@
 // list. It is compare mode's comparison (VH-05, VH-08) with what only a review has: named schemas,
 // layout changes and issues. Pure. A row holds no words: those are made for the drawn rows only.
 import type { Diagram, RequestResult } from "@dbtablesketch/core-protocol";
+import { putBackRemoved } from "@dbtablesketch/file-format/both-sides";
+import { currentFormatVersion } from "@dbtablesketch/file-format/format";
 
 import type { ChangeMark } from "#lib/features/canvas-ui/change-marks.ts";
 import type { CanvasPlace } from "#lib/features/shell/read-only-canvas.svelte";
@@ -114,18 +116,33 @@ function readOwnDocument(bytes: ArrayBuffer): Diagram {
 
 /**
  * The comparison alone, for who only counts: the review's rows are not made. In several tasks, so that
- * hundreds of tables never make the page wait.
+ * thousands of tables never make the page wait (PR-03.7).
  */
 export async function compareReviewedPatch({ base, answer }: ReviewedPatch): Promise<Comparison> {
   const baseDocument = readOwnDocument(base);
   await nextTask();
   const otherDocument = readOwnDocument(answer.bytes);
   await nextTask();
-  return compareDocuments(baseDocument, otherDocument, answer);
+  if ([baseDocument, otherDocument].some((side) => side.format_version !== currentFormatVersion)) {
+    return compareDocuments(baseDocument, otherDocument, answer);
+  }
+  // The core writes nothing that this version does not know, so the document to draw is the newer side
+  // read once more. Looking for unknown parts in both and copying one takes several times as long.
+  const drawnDocument = readOwnDocument(answer.bytes);
+  await nextTask();
+  const bothSides = putBackRemoved(baseDocument, drawnDocument, answer.removed);
+  await nextTask();
+  return compareDocuments(baseDocument, otherDocument, answer, bothSides);
 }
 
-export function reviewedChanges({ base, answer }: ReviewedPatch): ReviewedChanges {
-  const comparison = compareDocuments(readOwnDocument(base), readOwnDocument(answer.bytes), answer);
+/** In several tasks, as `compareReviewedPatch`. */
+export async function reviewedChanges(reviewed: ReviewedPatch): Promise<ReviewedChanges> {
+  const comparison = await compareReviewedPatch(reviewed);
+  await nextTask();
+  return changesOf(comparison, reviewed.answer);
+}
+
+function changesOf(comparison: Comparison, answer: PatchReview): ReviewedChanges {
   const { schemas, layout_changes: layoutChanges } = answer;
   const words = createChangeWords(comparison);
   const { document } = comparison;

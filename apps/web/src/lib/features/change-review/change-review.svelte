@@ -14,6 +14,7 @@
   import ReadOnlyCanvas, { type CanvasPlace } from "#lib/features/shell/read-only-canvas.svelte";
   import { changeReviewMessages as labels } from "#lib/i18n/change-review-messages.ts";
   import { CoreSession } from "#lib/state/core-session.svelte.ts";
+  import { nextTask } from "#lib/state/next-task.ts";
   import type { Viewport } from "#lib/state/viewport-state.svelte.ts";
 
   import ChangeReviewBar from "./change-review-bar.svelte";
@@ -45,6 +46,12 @@
     /** Close and Escape. The caller puts the focus back to where it was. */
     onClose: () => void;
     class?: string;
+  };
+
+  type Drawing = {
+    /** Null for changes that do not run. */
+    reviewed: ReviewedPatch | null;
+    readChanges: () => Promise<ReviewedChanges>;
   };
 
   let {
@@ -81,7 +88,9 @@
   let isUnchangedHidden = $state(false);
   let currentKey = $state<string | null>(null);
   let isApplying = $state(false);
-  let lastDrawing = 0;
+  let isDrawing = false;
+  /** The newest review, while an earlier one is still being drawn. */
+  let waitingDrawing: Drawing | null = null;
   let isClosed = false;
 
   onMount(() => {
@@ -96,29 +105,55 @@
     const newest = reviewed;
     const newestUnfitting = unfitting;
     if (newest) {
-      untrack(() => void draw(newest, () => reviewedChanges(newest)));
+      untrack(
+        () => void drawNext({ reviewed: newest, readChanges: () => reviewedChanges(newest) }),
+      );
     } else if (newestUnfitting) {
-      untrack(() => void draw(null, () => meantChanges(newestUnfitting)));
+      untrack(
+        () =>
+          void drawNext({
+            reviewed: null,
+            readChanges: () => meantChanges(newestUnfitting),
+          }),
+      );
     }
   });
 
-  async function draw(
-    newest: ReviewedPatch | null,
-    readChanges: () => ReviewedChanges,
-  ): Promise<void> {
-    lastDrawing += 1;
-    const drawing = lastDrawing;
-    const isDropped = () => isClosed || drawing !== lastDrawing;
+  /** One after the other, so an earlier review never takes the place of a later one. */
+  async function drawNext(drawing: Drawing): Promise<void> {
+    waitingDrawing = drawing;
     problem = null;
+    if (isDrawing) {
+      return;
+    }
+    isDrawing = true;
+    while (waitingDrawing !== null && !isClosed) {
+      const next: Drawing = waitingDrawing;
+      waitingDrawing = null;
+      await draw(next);
+    }
+    isDrawing = false;
+  }
+
+  /** In several tasks, so that a large diagram never makes the page wait (PR-03.7). */
+  async function draw({ reviewed: newest, readChanges }: Drawing): Promise<void> {
+    const isDropped = () => isClosed || waitingDrawing !== null;
     try {
       await started;
       if (isDropped()) {
         return;
       }
-      const changes = readChanges();
-      await session.open(
-        new TextEncoder().encode(JSON.stringify(changes.comparison.document)).buffer as ArrayBuffer,
-      );
+      const changes = await readChanges();
+      await nextTask();
+      if (isClosed) {
+        return;
+      }
+      const text = JSON.stringify(changes.comparison.document);
+      await nextTask();
+      if (isClosed) {
+        return;
+      }
+      await session.open(new TextEncoder().encode(text).buffer as ArrayBuffer);
       // Shown even when a newer one came meanwhile: it is what the session has open now.
       if (!isClosed) {
         canvasView = canvas?.currentView() ?? canvasView;

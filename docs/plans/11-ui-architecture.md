@@ -743,6 +743,10 @@ const outcome = await changeReview.show({
   that takes over close it (`closed`), and a toast says so
 - It is drawn by compare mode's canvas and list (`version-history/compare/`).
   The design preview draws the same component (`?show=changes`)
+- A large diagram never makes the page wait (PR-03.7): `reviewedChanges` reads
+  the core's files and compares them in tasks of their own, and nobody looks for
+  parts of a newer format in what this page's core wrote. Reviews are drawn one
+  after the other, the newest next. `review-speed.spec.ts` holds 50 ms
 - `window.reviewChanges` is `show` for the browser tests, only in builds with
   the design preview (`review-hook.ts`)
 

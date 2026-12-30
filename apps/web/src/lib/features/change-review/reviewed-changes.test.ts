@@ -5,7 +5,11 @@ import { readFileSync } from "node:fs";
 import { render } from "svelte/server";
 import { describe, expect, test } from "vitest";
 
-import { readPairSide } from "#lib/features/version-history/compare/compare-fixtures.ts";
+import {
+  comparePair,
+  pairNames,
+  readPairSide,
+} from "#lib/features/version-history/compare/compare-fixtures.ts";
 
 import ChangeReviewBar from "./change-review-bar.svelte";
 import ChangeReviewList from "./change-review-list.svelte";
@@ -31,7 +35,7 @@ function readDifference(pairName: string): Pick<PatchReview, "added" | "changed"
   );
 }
 
-function reviewPair(pairName: string, others: Partial<PatchReview> = {}): ReviewedChanges {
+function reviewPair(pairName: string, others: Partial<PatchReview> = {}): Promise<ReviewedChanges> {
   return reviewedChanges({
     base: readPairSide(pairName, "base"),
     answer: {
@@ -59,8 +63,8 @@ const auditEventsMoved: PatchReview["layout_changes"] = [
   { kind: "table", id: "audit_events", name: "audit_events", change: "position" },
 ];
 
-describe("the review of the online shop pair", () => {
-  const changes = reviewPair("online-shop", { layout_changes: auditEventsMoved });
+describe("the review of the online shop pair", async () => {
+  const changes = await reviewPair("online-shop", { layout_changes: auditEventsMoved });
 
   test("PR-03.2 the counts are those of the answer, and each change is a step once", () => {
     expect(changes.counts).toEqual({ added: 9, changed: 9, removed: 6 });
@@ -98,9 +102,20 @@ describe("the review of the online shop pair", () => {
   });
 });
 
+test("VH-05.2 the drawn document is the one compare mode draws, and both sides stay as they are", async () => {
+  for (const pairName of pairNames) {
+    const { comparison } = await reviewPair(pairName);
+    const compared = comparePair(pairName);
+    expect(comparison.document, pairName).toEqual(compared.document);
+    expect(comparison.base, pairName).toEqual(compared.base);
+    expect(comparison.other, pairName).toEqual(compared.other);
+    expect(comparison.changes, pairName).toEqual(compared.changes);
+  }
+});
+
 describe("what only a review has", () => {
-  test("PR-03.5 named schemas are listed and counted, a renamed one with both names", () => {
-    const changes = reviewPair("same", {
+  test("PR-03.5 named schemas are listed and counted, a renamed one with both names", async () => {
+    const changes = await reviewPair("same", {
       schemas: {
         added: [{ kind: "schema", id: "billing", name: "billing" }],
         changed: [
@@ -124,9 +139,9 @@ describe("what only a review has", () => {
     expect(changes.textOf(entriesOf(changes)[1]!).lines).toEqual(["archive renamed to old"]);
   });
 
-  test("PR-03.4 a review of layout changes alone is not empty, and one of nothing is", () => {
-    expect(reviewPair("same").isEmpty).toBe(true);
-    const moved = reviewPair("online-shop", {
+  test("PR-03.4 a review of layout changes alone is not empty, and one of nothing is", async () => {
+    expect((await reviewPair("same")).isEmpty).toBe(true);
+    const moved = await reviewPair("online-shop", {
       bytes: readPairSide("online-shop", "base"),
       added: [],
       changed: [],
@@ -138,8 +153,8 @@ describe("what only a review has", () => {
     expect(entriesOf(moved, true)).toHaveLength(1);
   });
 
-  test("AI-08.1 the issues that come and go are listed with their place, and are no steps", () => {
-    const changes = reviewPair("online-shop", {
+  test("AI-08.1 the issues that come and go are listed with their place, and are no steps", async () => {
+    const changes = await reviewPair("online-shop", {
       new_issues: {
         errors: [],
         warnings: [
@@ -178,9 +193,9 @@ describe("what only a review has", () => {
   });
 });
 
-describe("what somebody else changed since", () => {
+describe("what somebody else changed since", async () => {
   const typeOf = (name: string) => ({ name, params: [], array_dims: 0 });
-  const changes = reviewPair("online-shop", {
+  const changes = await reviewPair("online-shop", {
     edited_since: [
       {
         kind: "column",
@@ -215,18 +230,18 @@ describe("what somebody else changed since", () => {
     expect(textOf("last_seen_at")?.sinceLines).toEqual([]);
   });
 
-  test("PR-05.3 the list has the label at these changes alone", () => {
+  test("PR-05.3 the list has the label at these changes alone", async () => {
     const { body } = render(ChangeReviewList, {
       props: { changes, rows: changes.rows(false), currentKey: null, onChoose: doNothing },
     });
     expect(body.match(/data-edited-since/g)).toHaveLength(2);
-    expect(reviewPair("online-shop").isEditedSince).toBe(false);
+    expect((await reviewPair("online-shop")).isEditedSince).toBe(false);
   });
 });
 
 describe("Hide unchanged", () => {
-  test("PR-03.3 what changes stays, with the tables that its lines end at and what a row leads to", () => {
-    const changes = reviewPair("online-shop", { layout_changes: auditEventsMoved });
+  test("PR-03.3 what changes stays, with the tables that its lines end at and what a row leads to", async () => {
+    const changes = await reviewPair("online-shop", { layout_changes: auditEventsMoved });
     const hiddenIds = changes.unchangedIds();
     const { marks, document } = changes.comparison;
     for (const mark of [marks.table, marks.relationship, marks.group, marks.note]) {
@@ -242,25 +257,25 @@ describe("Hide unchanged", () => {
       expect([id, from.table_id, to.table_id].filter((shown) => hiddenIds.has(shown))).toEqual([]);
     }
     expect(hiddenIds.has("audit_events")).toBe(false);
-    expect(reviewPair("online-shop").unchangedIds().has("audit_events")).toBe(true);
+    expect((await reviewPair("online-shop")).unchangedIds().has("audit_events")).toBe(true);
   });
 });
 
-test("PR-03.2 a new table says how many sample rows it has", () => {
+test("PR-03.2 a new table says how many sample rows it has", async () => {
   const other = JSON.parse(new TextDecoder().decode(readPairSide("online-shop", "other"))) as {
     schema: { tables: { id: string; columns: { id: string }[]; records: unknown }[] };
   };
   const wishlists = other.schema.tables.find(({ id }) => id === "wishlists")!;
   wishlists.records = { columns: [wishlists.columns[0]!.id], rows: [["1"], ["2"]] };
-  const changes = reviewPair("online-shop", {
+  const changes = await reviewPair("online-shop", {
     bytes: new TextEncoder().encode(JSON.stringify(other)).buffer as ArrayBuffer,
   });
   const row = entriesOf(changes).find((entry) => changes.textOf(entry).name === "wishlists")!;
   expect(changes.textOf(row).detail).toMatch(/^\d+ columns, 2 sample rows$/);
 });
 
-describe("changes that do not run", () => {
-  const changes = meantChanges({
+describe("changes that do not run", async () => {
+  const changes = await meantChanges({
     base: readPairSide("online-shop", "base"),
     listed: {
       added: [
@@ -313,8 +328,8 @@ describe("changes that do not run", () => {
   });
 });
 
-describe("the list and the bar", () => {
-  const changes = reviewPair("online-shop", { layout_changes: auditEventsMoved });
+describe("the list and the bar", async () => {
+  const changes = await reviewPair("online-shop", { layout_changes: auditEventsMoved });
 
   test("PR-03.1 a row says in words what its color and sign say", () => {
     const { body } = render(ChangeReviewList, {
