@@ -85,6 +85,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D5 (2026-12-31, adviser): what is new of the drawings is noted for each receiver and written when it is due, as presence is, and not queued. Reason: a slow editor must get the newest state, and must not lose its connection by it (RT-04.10).
 - D6 (2026-12-31, adviser): only connections whose `is_presenting` is true are told of drawings. Reason: RT-09.2, and nobody else pays for them.
 - D7 (2026-12-31, adviser, asked by part 1): whoever presents sees the number of their followers in the presentation bar, with the names in its tooltip, as in the top bar. Reason: a leader who presents is the one who most needs to know, and the top bar is not there then. Part 3 builds it, in the preview first.
+- D8 (2026-12-31, adviser, after the owner asked whether drawing together is slow): what the others draw, move and point at with the laser glides from one place to the next, as their pointers do on the canvas (RT-02.9), and jumps with reduced motion. Reason: places come ten times a second and would look jerky; measured in the preview, the page itself is not slower (10 to 13% busy, no task over 50 ms). Part 5 builds it, in the preview first.
 
 ## Handoff
 
@@ -103,6 +104,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   cover what it changed. Nobody has looked at part 2 in a browser: the Rust core is not built here.
 - Local checks: prettier, eslint, `cargo fmt --check`, `cargo check` and `cargo clippy` of the server crate
   pass; `svelte-check` has only the 5 errors "Cannot find module './wasm-modules/...'" of the unbuilt core.
+- Checked by the adviser on the commit `f88855d8` read against RT-08.1 to RT-08.3 and RT-08.7, nothing found; no test of it has run.
 - Left: parts 3 to 6.
 - How following works: `ViewportState` knows of it. `startFollowing` saves one's own view, `followArea` moves
   without saving, and `noteOwnMove` ends it: the public ways to move call it themselves (zoom, fit, center,

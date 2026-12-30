@@ -19,6 +19,10 @@ A leader can present to followers, knows of them, and nobody follows in a circle
 - Somebody with two tabs is one person: they count once, and their tabs may differ in what they follow. Take the tab heard of last, as for the view.
 - A circle can be longer than two, and can come from two clicks at once (D3).
 - D7: the presentation bar shows how many follow whoever presents, in the design preview and in the editor.
+- Work locally: nothing is pushed (README, Local only for now).
+- A circle that is there already must not only be refused at a click: until this part two people who follow each other zoom each other out.
+- `RT-08.4` asks where a person is: `whereTheyAre` is a guess so far. If the message has to say it, add the field on both sides as part 2 did for `is_presenting`, in this part and not later.
+- No test of parts 1 and 2 has run, and the changed Rust tests were not compiled: `cargo check --tests -p dbtablesketch-server` once, near the end of the part, with `cargo clean` after it.
 
 ## Code
 

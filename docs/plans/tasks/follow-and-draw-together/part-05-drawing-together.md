@@ -19,6 +19,7 @@ People who present the same diagram see each other's drawings as they are made.
 - `reset()` runs when presenting ends, and the toggle is off after it (RT-09.1). `PresenceSender` is the pattern for sending at most 10 a second.
 - The laser's trail is made here from the places that arrive, ten a second: `moveLaser` keeps points for 600 ms.
 - A text is drawn by Svelte as text (RT-09.6). Never build markup from it.
+- D8: a laser and the end of a stroke of somebody else glide between the places that arrive, with no more messages. `other-pointers.svelte` has the way pointers do it. Look at `~/prefetch/dbtablesketch/drawing-speed/measure.mjs`, which compares how busy the page is with and without others.
 
 ## Code
 
