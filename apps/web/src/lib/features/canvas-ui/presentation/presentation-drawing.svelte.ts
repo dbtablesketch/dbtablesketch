@@ -9,6 +9,8 @@ export type DrawingColorName = "red" | "blue" | "green" | "amber" | "ink";
 export type StrokeSize = "thin" | "medium" | "thick";
 
 export type Point = { x: number; y: number };
+/** A place of the laser and when it was there, in milliseconds. */
+export type LaserPoint = Point & { time: number };
 
 export type DrawingStroke = {
   id: string;
@@ -155,7 +157,7 @@ export class PresentationDrawing {
   /** The stroke being drawn, shown before it is added. */
   draftStroke = $state<DrawingStroke | null>(null);
   /** The laser's recent points with the time they were reached. */
-  laserTrail = $state<(Point & { time: number })[]>([]);
+  laserTrail = $state<LaserPoint[]>([]);
 
   /** Whether the pointer is over a drawing that Move would take. */
   isOverStroke = $state(false);

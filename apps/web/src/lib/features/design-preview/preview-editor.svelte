@@ -182,6 +182,17 @@
     previewOwnUserId,
     previewPeopleElsewhere,
   } from "./preview-people-here.ts";
+  import {
+    previewFollowersOf,
+    previewPlaceAway,
+    previewViewOf,
+    whyNotFollowedInPreview,
+  } from "./preview-following.ts";
+  import {
+    previewMostSharedDrawings,
+    previewOthersDrawings,
+    previewStillMilliseconds,
+  } from "./preview-others-drawings.ts";
   import { choosePreviewFolder } from "./preview-folder.ts";
   import { previewPhotoOf } from "./preview-photos.ts";
   import { PreviewSaving } from "./preview-saving.svelte.ts";
@@ -320,6 +331,9 @@
    * `?show=conflicts` those about changes made at the same moment (RT-01.4, RT-01.5), and
    * `?show=live-unavailable` the one that there is no live editing (RT-07.7), and `?show=people` has
    * three others at work, also in the code, and `?show=many-people` eight, whose pointers `&still` stops (RT-02).
+   * `?show=following` follows one of the eight, two of whom follow this person (RT-08), and
+   * `?show=drawing-together` presents while others share their drawings (RT-09), with `&following` also
+   * inside the frame of following; `&still` stops both.
    * `?show=discussions` opens the Discussions tab (DS-02), in a build for a server, and
    * `?show=discussion-badges` has more discussions and their badges on the canvas (DS-03), with
    * `&people` beside the three others, and `?show=live-discussions` has others who answer the open
@@ -330,9 +344,15 @@
   const shownOnOpen = page.url.searchParams.get("show");
 
   /** Who else is here (RT-02): only the pointers move. */
-  const hasManyPeople = shownOnOpen === "many-people";
+  const isDrawingTogether = shownOnOpen === "drawing-together";
+  const isFollowingShown =
+    shownOnOpen === "following" || (isDrawingTogether && page.url.searchParams.has("following"));
+  const hasManyPeople = shownOnOpen === "many-people" || shownOnOpen === "following";
   const arePeopleShown =
-    shownOnOpen === "people" || hasManyPeople || page.url.searchParams.has("people");
+    shownOnOpen === "people" ||
+    hasManyPeople ||
+    isDrawingTogether ||
+    page.url.searchParams.has("people");
   const everybodyAtFirst = arePeopleShown ? previewEverybodyHere(0, hasManyPeople) : [];
   const otherPeople = listPresentPeople(everybodyAtFirst, previewOwnUserId).map((person) => ({
     ...person,
@@ -343,6 +363,8 @@
   /** Their cursors in the code (RT-02.4). */
   const codeCursors = arePeopleShown ? new PreviewCodeCursors(otherPeople) : null;
   $effect(() => codeCursors?.setShown(editor.areOtherCursorsShown));
+  /** How long the others have been at it; what they look at and draw comes from it. */
+  let elapsedMilliseconds = $state(previewStillMilliseconds);
   onMount(() => {
     if (!arePeopleShown || page.url.searchParams.has("still")) {
       return;
@@ -350,7 +372,8 @@
     const startedAt = performance.now();
     // As often as an editor sends where its pointer is (RT-02.7).
     const pointerTimer = setInterval(() => {
-      const everybody = previewEverybodyHere(performance.now() - startedAt, hasManyPeople);
+      elapsedMilliseconds = performance.now() - startedAt;
+      const everybody = previewEverybodyHere(elapsedMilliseconds, hasManyPeople);
       otherPointers = listOtherPointers(everybody, otherPeople);
     }, 100);
     return () => clearInterval(pointerTimer);
@@ -366,6 +389,55 @@
       editor.panToTable(selection.objectId);
     }
   }
+
+  /** Following (RT-08), at first the first of them. */
+  let followedPerson = $state.raw<PresentPerson | null>(
+    isFollowingShown ? (otherPeople[0] ?? null) : null,
+  );
+  const followers = isFollowingShown ? previewFollowersOf(otherPeople) : [];
+  const followedView = $derived(
+    followedPerson ? previewViewOf(followedPerson.userId, elapsedMilliseconds) : null,
+  );
+
+  function stopFollowing() {
+    followedPerson = null;
+  }
+
+  /** Drawing together (RT-09): the page opens presenting, and one's own drawings go nowhere. */
+  if (isDrawingTogether) {
+    editor.isPresenting = true;
+  }
+  let areOwnDrawingsShared = $state(false);
+  // Off whenever presenting starts (RT-09.1).
+  $effect(() => {
+    if (!editor.isPresenting) {
+      areOwnDrawingsShared = false;
+    }
+  });
+  const othersDrawings = $derived(
+    isDrawingTogether ? previewOthersDrawings(elapsedMilliseconds, otherPeople) : [],
+  );
+  const drawingSharing = $derived(
+    isDrawingTogether
+      ? {
+          isOn: areOwnDrawingsShared,
+          onToggle: () => (areOwnDrawingsShared = !areOwnDrawingsShared),
+          sharerNames: othersDrawings.map(({ person }) => person.name),
+          tooManyDrawings:
+            areOwnDrawingsShared && editor.presentation.strokes.length > previewMostSharedDrawings,
+        }
+      : undefined,
+  );
+  /** Whose drawings show has no pointer besides: their pen or laser is where they are. */
+  const shownPointers = $derived(
+    !editor.areOtherCursorsShown
+      ? []
+      : editor.isPresenting && othersDrawings.length > 0
+        ? otherPointers.filter(({ connectionId }) =>
+            othersDrawings.every((drawings) => drawings.connectionId !== connectionId),
+          )
+        : otherPointers,
+  );
 
   /** Save to account (PG-03.1): on /draw, and where `?show=playground` asks for it. */
   const canSaveToAccount =
@@ -1156,6 +1228,7 @@
     const hasModifier = event.metaKey || event.ctrlKey;
     if (event.key === "Escape") {
       event.preventDefault();
+      stopFollowing();
       editor.stopPresenting();
     } else if (hasModifier && event.key.toLowerCase() === "z") {
       event.preventDefault();
@@ -1409,6 +1482,8 @@
       Escape: () => {
         if (editor.selection?.kind === "relationship") {
           editor.closeRelationship();
+        } else if (followedPerson && editor.selection === null) {
+          stopFollowing();
         } else {
           editor.select(null);
         }
@@ -1527,6 +1602,11 @@
               onShowPerson={showPerson}
               whyNotShown={({ userId }) =>
                 previewPeopleElsewhere.includes(userId) ? presenceMessages.notAtCanvas : null}
+              onFollow={isFollowingShown ? (person) => (followedPerson = person) : undefined}
+              onStopFollowing={stopFollowing}
+              followedUserId={followedPerson?.userId}
+              whyNotFollowed={(person) => whyNotFollowedInPreview(person, otherPeople)}
+              {followers}
             />
           {/await}
         {/if}
@@ -1659,11 +1739,32 @@
               {/if}
             {/await}
           {/snippet}
+          {#snippet followingFrame()}
+            {#if followedPerson && loadPresenceViews}
+              {@const { userId, name, colorNumber } = followedPerson}
+              {#await loadPresenceViews() then { FollowingFrame }}
+                <FollowingFrame
+                  {name}
+                  {colorNumber}
+                  whereTheyAre={previewPlaceAway(userId)}
+                  onStop={stopFollowing}
+                  isBelowToolbar={!editor.isPresenting}
+                />
+              {/await}
+            {/if}
+          {/snippet}
           <PreviewCanvas
             isOptimizedViewOn={viewPreferences.isOptimizedViewOn}
             onShowInCode={(tableId) => codeJump.showInCode(tableId)}
             findDiscussMenuItem={discussions?.findMenuItem}
-            otherPointers={editor.areOtherCursorsShown ? otherPointers : []}
+            otherPointers={shownPointers}
+            {followedView}
+            onOwnMove={stopFollowing}
+            frameAroundCanvas={isFollowingShown ? followingFrame : undefined}
+            othersDrawings={isDrawingTogether
+              ? { drawings: othersDrawings, now: elapsedMilliseconds }
+              : undefined}
+            sharing={drawingSharing}
             {otherSelections}
             layerOverObjects={areBadgesShown ? discussionBadges : undefined}
             lineOverCanvas={attachMode?.thread && !editor.isPresenting && !comparedVersion

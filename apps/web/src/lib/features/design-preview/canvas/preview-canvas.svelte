@@ -68,6 +68,11 @@
     presentationCursorOf,
     presentationCursors,
   } from "../../canvas-ui/presentation/presentation-cursors.ts";
+  import type {
+    DrawingSharing,
+    PersonDrawings,
+  } from "../../canvas-ui/presentation/drawing-sharing.ts";
+  import { loadSharingViews } from "../../canvas-ui/presentation/load-sharing-views.ts";
   import PresentationLayer from "../../canvas-ui/presentation/presentation-layer.svelte";
   import PresentationTextField from "../../canvas-ui/presentation/presentation-text-field.svelte";
   import type {
@@ -209,6 +214,16 @@
     /** Where the others point and what they have selected (RT-02.2, RT-02.3). */
     otherPointers?: readonly OtherPointer[];
     otherSelections?: readonly OtherSelection[];
+    /** What somebody who is followed sees, wholly in view while it is given (RT-08.2). */
+    followedView?: Rectangle | null;
+    /** Called when this person pans or zooms by themselves, which ends following (RT-08.3). */
+    onOwnMove?: () => void;
+    /** Around the canvas, over everything on it (RT-08.3). */
+    frameAroundCanvas?: Snippet;
+    /** What the others draw while presenting, and the time their lasers fade by (RT-09.2). */
+    othersDrawings?: { drawings: readonly PersonDrawings[]; now: number };
+    /** The presentation bar's toggle and who shares (RT-09.1, RT-09.5). */
+    sharing?: DrawingSharing;
     /** Drawn over the objects, in diagram units (the discussion badges, DS-03). */
     layerOverObjects?: Snippet<[PreviewCanvasView]>;
     /** A line at the top of the canvas, while an object is chosen for a discussion (DS-05.3). */
@@ -221,6 +236,11 @@
     findDiscussMenuItem,
     otherPointers = [],
     otherSelections = [],
+    followedView = null,
+    onOwnMove,
+    frameAroundCanvas,
+    othersDrawings,
+    sharing,
     layerOverObjects,
     lineOverCanvas,
   }: Props = $props();
@@ -1054,6 +1074,8 @@
       if (Math.abs(targetZoom - renderZoom) < 0.0001) {
         return;
       }
+      // The buttons and keys: every other zoom is drawn at once.
+      onOwnMove?.();
       cancelAnimationFrame(zoomAnimationFrame);
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         applyZoom(targetZoom);
@@ -1074,8 +1096,49 @@
     });
   });
 
+  // Following a person (RT-08.2): what they see is wholly in view and centered, whatever the shape of
+  // this canvas. Each new view of theirs is glided to from where the canvas is by then.
+  $effect(() => {
+    const { width, height } = viewportSize;
+    const view = followedView;
+    if (!view || width === 0 || height === 0) {
+      return;
+    }
+    const isReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const glideMilliseconds = isReducedMotion ? 0 : 180;
+    const targetX = view.x + view.width / 2;
+    const targetY = view.y + view.height / 2;
+    const targetZoom = Math.min(
+      2,
+      Math.max(0.1, Math.min(width / view.width, height / view.height)),
+    );
+    let frame = 0;
+    let start: { x: number; y: number; zoom: number; time: number } | null = null;
+    const step = (now: number) => {
+      start ??= { ...editor.viewCenter, zoom: renderZoom, time: now };
+      const progress =
+        glideMilliseconds === 0 ? 1 : Math.min(1, (now - start.time) / glideMilliseconds);
+      cancelAnimationFrame(zoomAnimationFrame);
+      editor.setZoom(start.zoom * (targetZoom / start.zoom) ** progress);
+      renderZoom = editor.zoom;
+      flushSync();
+      centerOn(
+        start.x + (targetX - start.x) * progress,
+        start.y + (targetY - start.y) * progress,
+        false,
+      );
+      updateViewRectangle();
+      if (progress < 1) {
+        frame = requestAnimationFrame(step);
+      }
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  });
+
   /** Zooms to `zoom` at once around a point: pinch, Ctrl/Cmd + wheel and mouse wheel steps. */
   function zoomAroundPointer(zoom: number, clientX: number, clientY: number) {
+    onOwnMove?.();
     cancelAnimationFrame(zoomAnimationFrame);
     editor.setZoom(zoom);
     applyZoom(editor.zoom, { clientX, clientY });
@@ -1106,6 +1169,8 @@
     const handleWheel = (event: WheelEvent) => {
       const isPinchOrZoomKey = event.ctrlKey || event.metaKey;
       if (!isPinchOrZoomKey && !isMouseWheel(event)) {
+        // The browser pans.
+        onOwnMove?.();
         return;
       }
       event.preventDefault();
@@ -1158,13 +1223,14 @@
     if (!table) {
       return;
     }
-    untrack(() =>
+    untrack(() => {
+      onOwnMove?.();
       centerOn(
         table.x + table.width / 2,
         table.y + tableHeight(table, editor.areCommentsShown) / 2,
         true,
-      ),
-    );
+      );
+    });
   });
 
   // Locate a group from the Tables list: its region in the middle of the view.
@@ -1177,7 +1243,10 @@
     if (!region) {
       return;
     }
-    untrack(() => centerOn(region.x + region.width / 2, region.y + region.height / 2, true));
+    untrack(() => {
+      onOwnMove?.();
+      centerOn(region.x + region.width / 2, region.y + region.height / 2, true);
+    });
   });
 
   // Fit to view (CV-17): the zoom that shows everything with a margin, then the diagram in the
@@ -1186,7 +1255,13 @@
     if (editor.fitToViewRequest === requestsBefore.fitToView || !viewport) {
       return;
     }
-    untrack(() => void fitBounds(contentBounds));
+    untrack(() => {
+      // The first one is the editor's own, at its opening.
+      if (editor.fitToViewRequest > 1) {
+        onOwnMove?.();
+      }
+      void fitBounds(contentBounds);
+    });
   });
 
   // Zoom to selection (feature 22, Shift+2): the selected tables, group, note or line fill the
@@ -1198,6 +1273,7 @@
     untrack(() => {
       const bounds = selectionBounds();
       if (bounds) {
+        onOwnMove?.();
         void fitBounds(bounds);
       } else {
         toast(messages.selectSomethingToZoom);
@@ -1804,6 +1880,9 @@
       pointerToCaptureOnDrag = null;
     }
     if (gesture.kind === "pan") {
+      if (!gesture.hasMoved) {
+        onOwnMove?.();
+      }
       gesture.hasMoved = true;
       viewport.scrollLeft = gesture.scrollLeft - screenDeltaX;
       viewport.scrollTop = gesture.scrollTop - screenDeltaY;
@@ -2105,6 +2184,7 @@
       table.x + table.width <= viewRectangle.x + viewRectangle.width &&
       table.y + height <= viewRectangle.y + viewRectangle.height;
     if (!isInView) {
+      onOwnMove?.();
       centerOn(table.x + table.width / 2, table.y + height / 2, true);
     }
     tableCard.focus({ preventScroll: true });
@@ -2131,7 +2211,10 @@
       placedSelections,
       tableStops,
       focusTable: focusTableCard,
-      centerOn: (diagramX, diagramY) => centerOn(diagramX, diagramY, true),
+      centerOn: (diagramX, diagramY) => {
+        onOwnMove?.();
+        centerOn(diagramX, diagramY, true);
+      },
     };
   });
 
@@ -2409,6 +2492,15 @@
 
           {@render layerOverObjects?.(viewForLayer)}
 
+          {#if editor.isPresenting && othersDrawings && loadSharingViews}
+            {#await loadSharingViews() then { OthersDrawings }}
+              <OthersDrawings
+                drawings={othersDrawings.drawings}
+                now={othersDrawings.now}
+                zoom={renderZoom}
+              />
+            {/await}
+          {/if}
           {#if editor.isPresenting}
             <PresentationLayer
               strokes={editor.presentation.strokes}
@@ -2510,7 +2602,11 @@
   {/if}
 
   {#if editor.isPresenting}
-    <PresentationBar drawing={editor.presentation} onStop={() => editor.stopPresenting()} />
+    <PresentationBar
+      drawing={editor.presentation}
+      onStop={() => editor.stopPresenting()}
+      {sharing}
+    />
   {:else}
     <div
       data-canvas-control
@@ -2561,7 +2657,10 @@
             tables={minimapTables}
             notes={minimapNotes}
             viewRectangle={minimapFrame}
-            onNavigate={(diagramX, diagramY) => centerOn(diagramX, diagramY, false)}
+            onNavigate={(diagramX, diagramY) => {
+              onOwnMove?.();
+              centerOn(diagramX, diagramY, false);
+            }}
           />
         </div>
       {/if}
@@ -2584,4 +2683,5 @@
       onTidyLine={tidySelectedLine}
     />
   {/if}
+  {@render frameAroundCanvas?.()}
 </section>

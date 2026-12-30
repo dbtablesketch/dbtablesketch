@@ -69,7 +69,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-31.
-- [ ] Part 1 In the design preview
+- [x] Part 1 In the design preview (2026-12-31, committed locally; its tests have not run)
 - [ ] Part 2 Follow the view
 - [ ] Part 3 Presenting, and who follows whom
 - [ ] Part 4 Drawings on the server
@@ -87,9 +87,41 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 6.
-- For part 1: start from this README and the part's Code section.
+- Done: part 1, committed locally, not pushed. `/d/online-shop?show=following` follows Sara, one of eight,
+  and moves the canvas with her; Lina and Bea follow you, Gus follows Lina, Finn is in the code and Cleo in
+  the docs. `?show=drawing-together` presents while Sara draws, Omar has the laser and Lina comes and goes;
+  `&following` puts the frame around it; `&still` stops both. Looked at in a local browser in light and
+  dark, wide and on a phone (pictures in `~/prefetch/dbtablesketch/follow-and-draw-together/pictures/`),
+  and Stop, Escape, a click, Enter, the zoom button, the toggle, Clear all and the eleventh drawing tried
+  there by hand.
+- Not run, no CI: `apps/web/tests/e2e/follow-and-draw-preview.spec.ts` (with axe and the pictures),
+  `drawing-sharing-messages.test.ts`, and the tests that were there: `presence-preview`, `presentation-*`
+  and `design-parity-*` cover the avatars, the bar and the layer this part changed. `bun run check`:
+  prettier and eslint pass; `svelte-check` has 5 errors, all "Cannot find module './wasm-modules/...'",
+  since the Rust core is not built in this worktree.
+- Left: parts 2 to 6.
+- For part 2: `PeopleAvatars` follows once `onFollow` is given (`onStopFollowing`, `followedUserId`,
+  `whyNotFollowed`, `followers`); `onShowPerson` stays for the old way. `FollowingFrame` takes
+  `whereTheyAre: "code" | "docs" | null` and `isBelowToolbar`; it comes from `loadPresenceViews`. In
+  `preview-canvas.svelte` `onOwnMove` is called wherever a person moves the canvas themselves, a list to
+  compare the editor with. "Follow <name>" in the command palette and the message when the person leaves
+  are in neither the preview nor the editor yet.
+- For part 3: `followsYouThrough(name)` is the reason around a third person. The number of followers is in
+  the top bar, which is not there while presenting, so a leader who presents does not see it (question below).
+- For part 5: the bar's `sharing` and the types `DrawingSharing` and `PersonDrawings` are in
+  `drawing-sharing.ts`; the toggle, `DrawingSharers` and `OthersDrawings` come from `loadSharingViews`, so
+  they are not in the first load. `drawn-strokes.svelte` and `laser-trail.svelte` were taken out of
+  `presentation-layer.svelte` and draw for both. Hide the pointer of whoever shares, as the preview does:
+  their pen or laser is where they are. `now` has to run on while a laser of the others fades.
+- Choices for the owner's look: the frame's name and Stop stand under the canvas toolbar, and at the top
+  while presenting; the followed avatar has a ring in its color; an eye with the number of followers
+  stands beside the avatars, and not on a phone, where the menu says "Follows you"; Escape clears a
+  selection first and ends following second; who shares is a line of its own under the bar's buttons; the
+  toggle has the cast icon.
 - Decisions: D1 to D6.
-- Files: none yet.
-- Open questions: none.
+- Files: `apps/web/src/lib/features/presence/` (`following-frame.svelte`, `people-avatars.svelte`,
+  `presence-messages.ts`), `apps/web/src/lib/features/canvas-ui/presentation/`,
+  `apps/web/src/lib/features/design-preview/` (`preview-following.ts`, `preview-others-drawings.ts`,
+  `preview-editor.svelte`, `canvas/preview-canvas.svelte`).
+- Open questions: should a leader who presents see the number of followers too, for example in the
+  presentation bar? RT-08.5 does not say, and nothing waits for it before part 3.
