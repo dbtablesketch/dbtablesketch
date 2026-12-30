@@ -18,6 +18,12 @@ Who may edit finds the assistant and asks; for everybody else nothing says that 
 - `EditorDiscussions` (`apps/web/src/lib/features/discussions/editor-discussions.svelte.ts`) is the pattern for a tab that comes with a level and goes with it, `load-discussions-panel.ts` for the loader, `message-announcer.ts` for the screen reader.
 - The first load of the editor has a budget; the panel gets one of its own (`discussionsPanelGzipBytes` is the pattern).
 - A diagram that is not saved yet says "Save the diagram to use the assistant."
+- **Hold the first push** until `rust tests (SQLite)`, `server tests (PostgreSQL 15)`, `js` and every `server e2e` shard on the commit this part begins with have ended: parts 2 and 3 have never had a whole run, since each push ended the one before. Fix what failed there in a commit of its own, and look at `assistant-consent-*.png` in both themes and on the phone.
+- To repair here, small: `asking.partOperations.push(...event.operations)` in `assistant-chat-state.svelte.ts` puts every operation on the call stack, and a part can have 10 MB of them; append them without spreading, with a test of 200,000 operations.
+- For parts 5 and 6, keep it in Handoff until it is built and tested: while a Continue runs, the person can still open and apply the suggestion that was cut off. The new suggestion then has these changes once more, with other ids, and applying it makes the tables twice. The server was given `suggested_ops` before, so only the browser can know. The old suggestion cannot be applied while the answer that goes on from it is written (say why beside it), or what comes back is offered without what is applied already: decide, with two quick clicks and two tabs in mind.
+- The panel's tab and the menu's first item come from one answer: there is an assistant, and this person may edit the open diagram. A level that ends while an answer runs ends the answer on this side too (`close()`), and nothing of it is offered.
+- `proposals-server` is not on develop yet; when it is, merge it in, since both change the live connection's messages.
+- Begin with the check runs of `9b1b3471`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
