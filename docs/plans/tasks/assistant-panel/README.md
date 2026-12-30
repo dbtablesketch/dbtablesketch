@@ -52,6 +52,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - The route, its events and the settings are `assistant-server`'s: `docs/plans/archive/assistant-server/README.md`, Handoff. What is wrong there is fixed there, with a Rust test. Browser tests on a server use its fake provider; no test needs the network or a key.
 - Later each person can use a key of their own (D37, AI-13, the task `own-ai-key`). Build nothing of it, but keep whose provider answers, its host and its model in one place that the panel reads, and the consent under account and host in one function.
 - Another task may run beside this one on the server (`/mcp`): leave `features/api/` and `features/mcp/` of the server alone.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
@@ -99,6 +100,10 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Done: nothing yet; the plan is written.
 - Left: parts 1 to 10.
 - For part 1: start from this README and the part's Code section.
+- `assistant-server` merged on 2026-12-30 (#1366). Its plan moves to `docs/plans/archive/assistant-server/` with a docs pull request that is open now; until that is on develop it is in `docs/plans/tasks/assistant-server/`. Its Handoff lists what this task has to add, `docs/plans/13-assistant-answers.md` has the question, the events and Continue.
+- `proposals-panel` has not started, so this task goes first: where a part extends `ChangeReviewState` for operations that have their ids, make it so that a proposal can use it as well.
+- Another part session runs in `worktrees/proposals-server` (the server, and the sentence of the move dialog on the dashboard). Leave both alone.
+- The project is under Apache-2.0 since 2026-12-30: no code and no dependency under the GPL or AGPL.
 - Decisions: D1 to D5.
 - Files: none yet.
 - Open questions: none.
