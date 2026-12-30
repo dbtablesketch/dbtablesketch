@@ -61,6 +61,39 @@ export function longChat(): ChatMessage[] {
   ]).flat();
 }
 
+/**
+ * Waits for this text in an element of the page, or for this value of its attribute, without looking
+ * again and again as `expect` does: each look is a task of the page that is measured.
+ */
+export function waitInPage(
+  page: Page,
+  { selector, attribute, value }: { selector: string; attribute?: string; value: string },
+): Promise<void> {
+  return page.evaluate(
+    ([elementSelector, attributeName, wantedValue]) =>
+      new Promise<void>((resolve) => {
+        const element = document.querySelector(elementSelector)!;
+        const observer = new MutationObserver(finishWhenThere);
+        function finishWhenThere() {
+          const found =
+            attributeName === null ? element.textContent : element.getAttribute(attributeName);
+          if (found === wantedValue) {
+            observer.disconnect();
+            resolve();
+          }
+        }
+        observer.observe(
+          element,
+          attributeName === null
+            ? { childList: true, characterData: true, subtree: true }
+            : { attributes: true },
+        );
+        finishWhenThere();
+      }),
+    [selector, attribute ?? null, value] as const,
+  );
+}
+
 /** Loads the diagram again, now that there is an assistant, and opens the panel. */
 export async function openPanelAgain(page: Page): Promise<void> {
   await page.reload();

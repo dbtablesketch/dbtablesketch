@@ -8,12 +8,11 @@ import { readFileSync } from "node:fs";
 import type { Page, TestInfo } from "@playwright/test";
 
 import {
-  announcement,
   askAssistant,
   assistantButton,
+  assistantField,
   assistantPanel,
   assistantTab,
-  expectChatDrawn,
   expectKeptChat,
   lastAnswer,
   replaceKeptChat,
@@ -27,7 +26,13 @@ import {
   type FakeAssistantProvider,
   type ModelTurn,
 } from "../server/fake-assistant-provider";
-import { addTables, longChat, longText, openPanelAgain } from "../server/long-answer-steps";
+import {
+  addTables,
+  longChat,
+  longText,
+  openPanelAgain,
+  waitInPage,
+} from "../server/long-answer-steps";
 import { describeLongFrames, recordLongTasks, takeLongTasks } from "../server/long-task-steps";
 import { expect, test } from "../server/server-fixture";
 
@@ -53,12 +58,16 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(() => provider.close());
 
-/** Measures until an attempt has no task that is too long, or no attempt is left. */
+/**
+ * Measures until an attempt has no task that is too long, or no attempt is left. Each attempt has the page
+ * loaded anew by `prepare`, so that none pays for the garbage of the one before.
+ */
 async function expectNoLongTask(
   page: Page,
   testInfo: TestInfo,
   what: string,
-  measure: () => Promise<void>,
+  prepare: (page: Page) => Promise<void>,
+  measure: (page: Page) => Promise<void>,
 ): Promise<void> {
   const lines: string[] = [];
   let longest = Infinity;
@@ -67,8 +76,9 @@ async function expectNoLongTask(
     attempt <= budget.attempts && longest > budget.longestTaskMilliseconds;
     attempt += 1
   ) {
+    await prepare(page);
     await takeLongTasks(page);
-    await measure();
+    await measure(page);
     const longTasks = await takeLongTasks(page);
     const longFrames = await describeLongFrames(page);
     longest = Math.max(0, ...longTasks);
@@ -85,26 +95,29 @@ async function expectNoLongTask(
 
 const suggestionCounts = (page: Page) => lastAnswer(page).locator("[data-suggestion-counts]");
 
-/** An empty chat for the next attempt, on the diagram as it was. */
+/** An empty chat on a page that was just loaded. */
 async function startNewChat(page: Page): Promise<void> {
   await askAssistant(page, "/new");
   await expect(assistantPanel(page).locator("[data-chat-empty]")).toBeVisible();
+  await page.reload();
+  await expect(assistantField(page)).toBeVisible();
+  await page.waitForLoadState("networkidle");
 }
 
 async function readLongText(page: Page): Promise<void> {
-  await startNewChat(page);
   turns = [{ pieces: longText().match(/[^]{1,16}/g)! }];
   await askAssistant(page, "Explain every table.");
-  await expect(announcement(page)).toHaveText("The assistant is answering.");
-  await expect(announcement(page)).toHaveText("The answer is finished.", { timeout: 120_000 });
+  await waitInPage(page, {
+    selector: "[data-assistant-announcement]",
+    value: "The answer is finished.",
+  });
 }
 
 test(`AI-03.4 200 tables in ten parts make no main-thread task over ${budget.longestTaskMilliseconds} ms`, async ({
   page,
 }, testInfo) => {
   test.setTimeout(180_000);
-  await expectNoLongTask(page, testInfo, "200 tables in ten parts", async () => {
-    await startNewChat(page);
+  await expectNoLongTask(page, testInfo, "200 tables in ten parts", startNewChat, async () => {
     turns = [
       ...Array.from({ length: 10 }, (_, part) => suggest(addTables(part * 20, 20))),
       { text: "That is the hospital." },
@@ -118,41 +131,47 @@ test(`AI-03.5 two Continues after 300 tables make no main-thread task over ${bud
   page,
 }, testInfo) => {
   test.setTimeout(180_000);
-  await expectNoLongTask(page, testInfo, "Two Continues after 300 tables", async () => {
-    await startNewChat(page);
-    turns = [
-      { ...suggest(addTables(0, 300)), isCutOff: true },
-      { ...suggest(addTables(300, 50)), isCutOff: true },
-      suggest(addTables(350, 1)),
-      { text: "That is the hospital." },
-    ];
-    await askAssistant(page, "Make a schema for a whole hospital.");
-    for (const tableCount of [300, 350]) {
-      await expect(suggestionCounts(page)).toHaveText(new RegExp(`^${tableCount} tables added`), {
-        timeout: 60_000,
-      });
-      await assistantButton(page, "Continue").click();
-    }
-    await expect(suggestionCounts(page)).toHaveText(/^351 tables added/, { timeout: 60_000 });
-  });
+  await expectNoLongTask(
+    page,
+    testInfo,
+    "Two Continues after 300 tables",
+    startNewChat,
+    async () => {
+      turns = [
+        { ...suggest(addTables(0, 300)), isCutOff: true },
+        { ...suggest(addTables(300, 50)), isCutOff: true },
+        suggest(addTables(350, 1)),
+        { text: "That is the hospital." },
+      ];
+      await askAssistant(page, "Make a schema for a whole hospital.");
+      for (const tableCount of [300, 350]) {
+        await expect(suggestionCounts(page)).toHaveText(new RegExp(`^${tableCount} tables added`), {
+          timeout: 60_000,
+        });
+        await assistantButton(page, "Continue").click();
+      }
+      await expect(suggestionCounts(page)).toHaveText(/^351 tables added/, { timeout: 60_000 });
+    },
+  );
 });
 
 test(`AI-03.4 a text of 128,000 tokens makes no main-thread task over ${budget.longestTaskMilliseconds} ms`, async ({
   page,
 }, testInfo) => {
   test.setTimeout(300_000);
-  await expectNoLongTask(page, testInfo, "A text of 128,000 tokens", () => readLongText(page));
+  await expectNoLongTask(page, testInfo, "A text of 128,000 tokens", startNewChat, readLongText);
 });
 
-/** Puts the long chat into the browser, with the panel closed and nothing else going on. */
+/** Has the long chat kept, on a page that was just loaded, with the panel closed. */
 async function keepLongChat(page: Page): Promise<void> {
-  await askAssistant(page, "How many tables are there?");
-  await expectKeptChat(page, "Nothing more.");
-  await replaceKeptChat(page, longChat());
+  if ((await assistantPanel(page).locator('[data-chat-message="person"]').count()) < 100) {
+    await askAssistant(page, "How many tables are there?");
+    await expectKeptChat(page, "Nothing more.");
+    await replaceKeptChat(page, longChat());
+  }
   await issuesTab(page).click();
   await page.reload();
   await expect(page.getByTestId("saved-state")).toHaveText(/^saved /);
-  await issuesTab(page).click();
   await expect(assistantPanel(page)).toHaveCount(0);
   await page.waitForLoadState("networkidle");
 }
@@ -160,21 +179,20 @@ async function keepLongChat(page: Page): Promise<void> {
 const issuesTab = (page: Page) => rightPanel(page).getByRole("tab", { name: /^Issues/ });
 
 async function openLongChat(page: Page): Promise<void> {
-  if ((await assistantPanel(page).count()) > 0) {
-    await issuesTab(page).click();
-    await expect(assistantPanel(page)).toHaveCount(0);
-    await takeLongTasks(page);
-  }
   await assistantTab(page).click();
-  await expectChatDrawn(page);
+  await assistantPanel(page).waitFor();
+  await waitInPage(page, {
+    selector: '[data-assistant-panel] > [role="group"]',
+    attribute: "aria-busy",
+    value: "false",
+  });
 }
 
 test(`AI-09.1 a kept chat of 200 long messages opens without a main-thread task over ${budget.longestTaskMilliseconds} ms`, async ({
   page,
 }, testInfo) => {
   test.setTimeout(300_000);
-  await keepLongChat(page);
-  await expectNoLongTask(page, testInfo, "A kept chat of 200 messages", () => openLongChat(page));
+  await expectNoLongTask(page, testInfo, "A kept chat of 200 messages", keepLongChat, openLongChat);
 });
 
 // Fails nothing: a trace slows the page, so it is made apart, and says what the longest tasks are made of.
@@ -189,15 +207,20 @@ test("what the longest tasks of a long text and of a kept chat do, for the log",
   ] as const) {
     await prepare(page);
     await browser.startTracing(page, {
-      categories: ["toplevel", "devtools.timeline", "blink.gc", "disabled-by-default-v8.gc"],
+      categories: [
+        "toplevel",
+        "devtools.timeline",
+        "blink.gc",
+        "disabled-by-default-v8.gc",
+        "disabled-by-default-devtools.timeline.invalidationTracking",
+      ],
     });
     await run(page);
     const { traceEvents } = JSON.parse((await browser.stopTracing()).toString("utf8")) as {
       traceEvents: TraceEvent[];
     };
-    console.log(
-      `${what}, traced, its longest tasks:\n  ${longestTasksOf(traceEvents).join("\n  ")}`,
-    );
+    const lines = [...longestTasksOf(traceEvents), ...describeRestyling(traceEvents)];
+    console.log(`${what}, traced, its longest tasks:\n  ${lines.join("\n  ")}`);
   }
 });
 
@@ -207,8 +230,36 @@ type TraceEvent = {
   dur?: number;
   pid: number;
   tid: number;
-  args?: { name?: string };
+  args?: {
+    name?: string;
+    elementCount?: number;
+    data?: { reason?: string; extraData?: string; nodeName?: string };
+  };
 };
+
+/** How many elements get their style again each time, and what for, the most frequent first. */
+function describeRestyling(events: readonly TraceEvent[]): string[] {
+  const elementCounts = events
+    .filter(({ name, args }) => name === "UpdateLayoutTree" && args?.elementCount !== undefined)
+    .map(({ args }) => args!.elementCount!)
+    .toSorted((first, second) => first - second);
+  const reasons = new Map<string, number>();
+  for (const { name, args } of events) {
+    if (/^(?:StyleRecalcInvalidationTracking|StyleInvalidatorInvalidationTracking)$/.test(name)) {
+      const { reason = "", extraData = "", nodeName = "" } = args?.data ?? {};
+      const key = `${reason} ${extraData} on ${nodeName.slice(0, 60)}`;
+      reasons.set(key, (reasons.get(key) ?? 0) + 1);
+    }
+  }
+  const middle = elementCounts[Math.floor(elementCounts.length / 2)] ?? 0;
+  return [
+    `restyled ${elementCounts.length} times, ${middle} elements in the middle, ${elementCounts.at(-1) ?? 0} at most`,
+    ...[...reasons]
+      .toSorted((first, second) => second[1] - first[1])
+      .slice(0, 14)
+      .map(([reason, count]) => `${count} times ${reason}`),
+  ];
+}
 
 /** The eight longest tasks of the page's main thread, each with the longest kinds of work in it. */
 function longestTasksOf(events: readonly TraceEvent[]): string[] {
