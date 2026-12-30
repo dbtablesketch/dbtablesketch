@@ -1,5 +1,5 @@
-//! The admin's limit on the requests to `/v1` (AP-10.3, AP-10.4), off until the setting
-//! `api_requests_per_minute` has a number. Each working token has its own count, and a request without
+//! The admin's limit on the requests to `/v1` and `/mcp` together (AP-10.3, AP-10.4, MC-06.1), off until
+//! the setting `api_requests_per_minute` has a number. Each working token has its own count, and a request without
 //! one counts for its client address. A window of one minute begins with a key's first request. The
 //! counts are only in memory, and no key is logged.
 

@@ -37,6 +37,11 @@ As in SendMock:
   request title. `develop` into `main` is a merge commit too
   (`12-phase-0.md`, W10)
 - A test keeps workflows following these rules
+- The official MCP clients and the conformance suite are pinned development
+  dependencies of `apps/web` and run in the `server e2e` jobs (MC-01.3). A new
+  version of the suite fails there for each scenario the server does not pass,
+  until it is fixed or stands with its reason in
+  `scripts/ci/mcp-conformance-left-out.json`
 
 ## Versioning
 

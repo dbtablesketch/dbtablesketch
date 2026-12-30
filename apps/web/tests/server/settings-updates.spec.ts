@@ -104,6 +104,7 @@ test("SV-08.1 a new instance has the update check off and the admin picks daily"
     snapshot_expiry: false,
     api_open: true,
     api_requests_per_minute: null,
+    mcp_anonymous: false,
     update_check: "daily",
     audit_days: 365,
   });

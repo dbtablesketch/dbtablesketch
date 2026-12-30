@@ -9,6 +9,8 @@ use dbtablesketch_server::features::access::level::AccessLevel;
 use dbtablesketch_server::features::api::route_rules::{
     DIAGRAM_PROPOSALS_PATH, PROPOSAL_PATH, V1_ROUTE_RULES,
 };
+use dbtablesketch_server::features::api_tokens::api_token::ApiTokenScope;
+use dbtablesketch_server::features::mcp::tool_list::tool_definitions;
 use serde_json::{Value, json};
 
 use common::diagram_requests::RouteServer;
@@ -93,16 +95,41 @@ fn pr_07_2_the_table_of_v1_only_sends_and_reads_proposals() {
     );
 }
 
+// AC: PR-07.2, MC-04.6
+#[test]
+fn pr_07_2_the_tools_of_mcp_only_send_and_read_proposals() {
+    let proposal_tools: Vec<_> = tool_definitions()
+        .iter()
+        .filter(|definition| definition.name.contains("propos"))
+        .map(|definition| (definition.name.as_str(), definition.scope))
+        .collect();
+    assert_eq!(
+        proposal_tools,
+        [
+            ("get_proposal_status", ApiTokenScope::Read),
+            ("propose_diagram_changes", ApiTokenScope::ReadWrite),
+        ],
+        "an agent sends proposals and reads them, and a person decides"
+    );
+    let writing_tools: Vec<_> = tool_definitions()
+        .iter()
+        .filter(|definition| definition.scope == ApiTokenScope::ReadWrite)
+        .map(|definition| definition.name.as_str())
+        .collect();
+    assert_eq!(writing_tools, ["create_diagram", "propose_diagram_changes"]);
+}
+
 // AC: PR-07.2
 #[tokio::test]
-async fn pr_07_2_v1_has_no_such_route_for_the_token_that_sent_it() {
+async fn pr_07_2_v1_and_mcp_have_no_such_route_for_the_token_that_sent_it() {
     let server = SharingServer::start("proposals-v1-decisions").await;
     add_example_proposal(&server).await;
     let made = make_api_token(&server, &server.owner_token, None, "read_write").await;
     let before = diagram_and_proposals(&server).await;
     let one_proposal = proposal_path(EXAMPLE_PROPOSAL_ID);
     let below_the_diagram = format!("/v1/diagrams/{LIBRARY_ID}/proposals/{EXAMPLE_PROPOSAL_ID}");
-    for path in [one_proposal, below_the_diagram] {
+    let below_mcp = format!("/mcp/proposals/{EXAMPLE_PROPOSAL_ID}");
+    for path in [one_proposal, below_the_diagram, below_mcp] {
         for (method, rest) in [
             (Method::POST, "/apply"),
             (Method::POST, "/decline"),

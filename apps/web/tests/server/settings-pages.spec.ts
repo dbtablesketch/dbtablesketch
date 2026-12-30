@@ -76,6 +76,7 @@ test("SV-05.1 the admin sees Instance, saves public sign-up and sees it after a 
     snapshot_expiry: false,
     api_open: true,
     api_requests_per_minute: null,
+    mcp_anonymous: false,
     update_check: "off",
     audit_days: 365,
   });

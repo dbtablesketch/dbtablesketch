@@ -26,6 +26,22 @@ pub struct ImportPlaces {
     waiting_count: AtomicUsize,
 }
 
+/// One that waits, counted until it has a place or stops waiting, also because its request is gone.
+struct Waiting<'places>(&'places AtomicUsize);
+
+impl<'places> Waiting<'places> {
+    fn begin(waiting_count: &'places AtomicUsize) -> Self {
+        waiting_count.fetch_add(1, Ordering::Relaxed);
+        Self(waiting_count)
+    }
+}
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 impl Default for ImportPlaces {
     fn default() -> Self {
         let processors = available_parallelism().map_or(1, usize::from);
@@ -52,10 +68,9 @@ impl ImportPlaces {
     /// free again once the answer is dropped, so whoever imports keeps it until the import is over, in
     /// a task that does not end with its request.
     pub async fn take(&self) -> Result<OwnedSemaphorePermit, AppError> {
-        self.waiting_count.fetch_add(1, Ordering::Relaxed);
-        let place = timeout(self.patience, Arc::clone(&self.places).acquire_owned()).await;
-        self.waiting_count.fetch_sub(1, Ordering::Relaxed);
-        place
+        let _waiting = Waiting::begin(&self.waiting_count);
+        timeout(self.patience, Arc::clone(&self.places).acquire_owned())
+            .await
             .map_err(|_| AppError::ImportsBusy {
                 retry_after_seconds: RETRY_AFTER_SECONDS,
             })?
@@ -91,6 +106,10 @@ mod tests {
         let second = places.take().await;
         assert!(matches!(second, Err(AppError::ImportsBusy { .. })));
         assert_eq!(places.waiting_count(), 0);
+        let patient = ImportPlaces::new(0, IMPORT_PATIENCE);
+        let given_up = timeout(Duration::from_millis(20), patient.take()).await;
+        assert!(given_up.is_err());
+        assert_eq!(patient.waiting_count(), 0, "who hangs up leaves too");
         drop(first);
         assert!(places.take().await.is_ok());
     }

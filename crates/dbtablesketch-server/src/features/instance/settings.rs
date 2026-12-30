@@ -39,6 +39,9 @@ pub const API_REQUESTS_PER_MINUTE_KEY: &str = "api_requests_per_minute";
 /// The highest limit an admin may set (AP-10.3).
 const HIGHEST_API_REQUESTS_PER_MINUTE: u32 = 100_000;
 
+/// Whether `/mcp` makes links of schemas for programs without an API token (MC-02.5).
+pub const MCP_ANONYMOUS_KEY: &str = "mcp_anonymous";
+
 /// How the server checks for a newer release (SV-08.1): `off`, `manual` or `daily`.
 pub const UPDATE_CHECK_KEY: &str = "update_check";
 
@@ -110,6 +113,12 @@ pub const INSTANCE_SETTINGS: &[SettingDefinition] = &[
         key: API_REQUESTS_PER_MINUTE_KEY,
         default_value: api_requests_per_minute_default,
         check: check_api_requests_per_minute,
+        shows_value_in_log: true,
+    },
+    SettingDefinition {
+        key: MCP_ANONYMOUS_KEY,
+        default_value: mcp_anonymous_default,
+        check: check_mcp_anonymous,
         shows_value_in_log: true,
     },
     SettingDefinition {
@@ -190,6 +199,8 @@ pub struct InstanceSettings {
     /// The most requests to `/v1` within a minute for one token or one client address, `None` for no
     /// limit (AP-10.3).
     pub api_requests_per_minute: Option<u32>,
+    /// Whether `/mcp` makes links of schemas for programs without an API token (MC-02.5).
+    pub mcp_anonymous: bool,
     /// How the server checks for a newer release (SV-08).
     pub update_check: UpdateCheckMode,
     /// How many days the audit log keeps an event (SV-12.6).
@@ -229,6 +240,10 @@ impl InstanceSettings {
             api_requests_per_minute: values
                 .get(API_REQUESTS_PER_MINUTE_KEY)
                 .and_then(requests_per_minute_of),
+            mcp_anonymous: values
+                .get(MCP_ANONYMOUS_KEY)
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
             update_check: values
                 .get(UPDATE_CHECK_KEY)
                 .and_then(Value::as_str)
@@ -374,6 +389,14 @@ fn requests_per_minute_of(value: &Value) -> Option<u32> {
         .filter(|request_count| (1..=HIGHEST_API_REQUESTS_PER_MINUTE).contains(request_count))
 }
 
+fn mcp_anonymous_default() -> Value {
+    Value::Bool(false)
+}
+
+fn check_mcp_anonymous(value: &Value) -> Result<(), FieldError> {
+    check_boolean(MCP_ANONYMOUS_KEY, value)
+}
+
 fn check_boolean(key: &'static str, value: &Value) -> Result<(), FieldError> {
     if value.is_boolean() {
         return Ok(());
@@ -446,6 +469,7 @@ mod tests {
                 "snapshot_expiry": false,
                 "api_open": true,
                 "api_requests_per_minute": null,
+                "mcp_anonymous": false,
                 "update_check": "off",
                 "audit_days": 365,
             })
@@ -460,6 +484,7 @@ mod tests {
                 snapshot_expiry: false,
                 api_open: true,
                 api_requests_per_minute: None,
+                mcp_anonymous: false,
                 update_check: UpdateCheckMode::Off,
                 audit_days: 365,
             }
@@ -486,6 +511,7 @@ mod tests {
                 "snapshot_expiry": false,
                 "api_open": true,
                 "api_requests_per_minute": null,
+                "mcp_anonymous": false,
                 "update_check": "off",
                 "audit_days": 365,
             })

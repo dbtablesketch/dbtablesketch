@@ -1,7 +1,7 @@
 // The admin's instance settings (SV-05.1 to SV-05.5) for the server build's /settings/instance:
 // `GET` and `PUT /api/instance/settings`. The wire keys are the server's (`sign_up_open`,
 // `invitations_create_accounts`, `playground_open`, `playground_table_cap`, `snapshot_expiry`,
-// `api_open`, `api_requests_per_minute`, `update_check`, `audit_days`; decision D2 of the instance-settings-and-accounts plan); the page works with the names below. A member gets 403
+// `api_open`, `api_requests_per_minute`, `mcp_anonymous`, `update_check`, `audit_days`; decision D2 of the instance-settings-and-accounts plan); the page works with the names below. A member gets 403
 // `forbidden` and a refused value 422 `invalid_fields` with the error under the setting's wire key
 // (decision D6), both as `AuthRequestError`.
 import { ServerApiRequester, type AuthClientMessages } from "#lib/server-api/server-api-request.ts";
@@ -27,6 +27,8 @@ export type InstanceSettings = {
   isApiOpen: boolean;
   /** The most requests a minute to `/v1` for one token (AP-10.3); null is no limit. */
   apiRequestsPerMinute: number | null;
+  /** Whether `/mcp` makes links of schemas without an API token (MC-02.5); off on a new instance. */
+  isMcpAnonymous: boolean;
   updateCheck: UpdateCheckMode;
   /** How many days the audit logs keep an event (SV-12.6); 365 on a new instance. */
   auditDays: number;
@@ -41,6 +43,7 @@ export const instanceSettingWireKeys = {
   isSnapshotExpiryOn: "snapshot_expiry",
   isApiOpen: "api_open",
   apiRequestsPerMinute: "api_requests_per_minute",
+  isMcpAnonymous: "mcp_anonymous",
   updateCheck: "update_check",
   auditDays: "audit_days",
 } as const satisfies Record<keyof InstanceSettings, string>;
@@ -98,6 +101,7 @@ function instanceSettingsOf(answer: Record<string, unknown>): InstanceSettings {
     isSnapshotExpiryOn: answer[instanceSettingWireKeys.isSnapshotExpiryOn] === true,
     isApiOpen: answer[instanceSettingWireKeys.isApiOpen] !== false,
     apiRequestsPerMinute: typeof apiRequestsPerMinute === "number" ? apiRequestsPerMinute : null,
+    isMcpAnonymous: answer[instanceSettingWireKeys.isMcpAnonymous] === true,
     updateCheck: updateCheckModes.find((mode) => mode === updateCheck) ?? "off",
     auditDays: typeof auditDays === "number" ? auditDays : 365,
   };

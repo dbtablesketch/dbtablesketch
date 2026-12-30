@@ -21,6 +21,7 @@ pub mod health;
 pub mod instance;
 pub mod invitations;
 pub mod live;
+pub mod mcp;
 pub mod notifications;
 pub mod password_reset;
 pub mod playground;

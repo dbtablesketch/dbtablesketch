@@ -13,7 +13,7 @@ use axum::http::header::{LOCATION, RETRY_AFTER};
 use axum::http::{HeaderValue, Method, StatusCode};
 use dbtablesketch_server::error::AppError;
 use dbtablesketch_server::features::api::idempotency::{
-    IDEMPOTENCY_KEY_HEADER, IdempotencyService, KeyState, KeyedRequest,
+    IDEMPOTENCY_KEY_HEADER, IdempotencyService, KeyState, KeyedRequest, WhileFirstRuns,
 };
 use dbtablesketch_server::features::api_tokens::daily_clean_up::run_daily_token_clean_ups;
 use dbtablesketch_server::features::api_tokens::service::ApiTokenService;
@@ -411,6 +411,7 @@ async fn ap_06_6_keys_go_with_their_token_and_with_the_daily_clean_up() {
         token_id: revoked.id,
         key: KEY.to_owned(),
         body_hash: String::new(),
+        while_first_runs: WhileFirstRuns::Refuse,
     };
     let keys = server.state().idempotency_keys;
     let refused = keys.take_idempotency_key(&late, fixed_now()).await;

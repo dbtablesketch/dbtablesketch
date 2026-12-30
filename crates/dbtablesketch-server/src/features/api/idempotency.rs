@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 use time::{Duration, OffsetDateTime};
 
 use crate::error::{AppError, FieldError};
-use crate::features::auth::clock::Clock;
+use crate::features::auth::clock::{Clock, Timer};
 use crate::state::AppState;
 
 /// The header a program sends its key in.
@@ -24,6 +24,13 @@ pub const KEYS_KEPT_FOR: Duration = Duration::hours(24);
 
 /// When a program is told to ask again while the first request with its key still runs.
 pub const STILL_CREATING_RETRY_SECONDS: u64 = 5;
+
+/// How long a call at `/mcp` waits for the first one like it, as long as an import waits for its place
+/// (AP-10.6).
+const PATIENCE_WITH_THE_FIRST: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// How often it looks whether the first one is done.
+const LOOK_AGAIN_AFTER: std::time::Duration = std::time::Duration::from_millis(250);
 
 /// The most characters of a key.
 const LONGEST_KEY: usize = 255;
@@ -63,7 +70,18 @@ fn read_key(headers: &HeaderMap) -> Result<Option<String>, FieldError> {
     Ok(Some(key.iter().copied().map(char::from).collect()))
 }
 
-/// A request that came with a key. Not `Debug`, so the key stays out of every log line.
+/// What a request does while the first one with its key still runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WhileFirstRuns {
+    /// It is refused with 409 `still_creating` at once, and the program asks again (AP-06.6).
+    Refuse,
+    /// It waits for the first one, and is refused so only after [`PATIENCE_WITH_THE_FIRST`]: a model would
+    /// not ask again (MC-04.5).
+    Wait,
+}
+
+/// A request that came with a key, or that got one from [`crate::features::mcp::equal_calls`]. Not
+/// `Debug`, so the key stays out of every log line.
 #[derive(Clone)]
 pub struct KeyedRequest {
     /// The token it came with: another token's key is another key.
@@ -73,6 +91,8 @@ pub struct KeyedRequest {
     /// What tells whether the same request is sent again, as lowercase hex: the SHA-256 of the body as it
     /// was sent, and [`hash_of_request`] where the path says a part of what is asked for.
     pub body_hash: String,
+    /// What it does while the first one with the key runs.
+    pub while_first_runs: WhileFirstRuns,
 }
 
 /// The SHA-256, as lowercase hex, of a request's path and the hash of its body: the same body sent to
@@ -174,6 +194,7 @@ pub trait IdempotencyKeyRepository: Send + Sync {
 pub struct IdempotencyService {
     keys: Arc<dyn IdempotencyKeyRepository>,
     clock: Arc<dyn Clock>,
+    timer: Arc<dyn Timer>,
 }
 
 impl FromRef<AppState> for IdempotencyService {
@@ -181,21 +202,33 @@ impl FromRef<AppState> for IdempotencyService {
         Self {
             keys: state.idempotency_keys.clone(),
             clock: state.clock.clone(),
+            timer: state.timer.clone(),
         }
     }
 }
 
 impl IdempotencyService {
     /// Takes the key for this request: `None` when it is the first and has to do its work, and else what
-    /// the first one made. 409 `still_creating` while that runs, 422
-    /// `idempotency_key_reused` when it had another body.
+    /// the first one made. 409 `still_creating` while that runs, for one that waits only when it runs too
+    /// long, and 422 `idempotency_key_reused` when it had another body. One that waits takes the key when
+    /// the first one fails, and then does the work itself.
     pub async fn take(&self, request: &KeyedRequest) -> Result<Option<MadeByKey>, AppError> {
-        let now = self.clock.now();
-        match self.keys.take_idempotency_key(request, now).await? {
-            KeyState::Taken => Ok(None),
-            KeyState::Made(made) => Ok(Some(made)),
-            KeyState::Running => Err(AppError::still_creating()),
-            KeyState::OtherBody => Err(AppError::IdempotencyKeyReused),
+        let mut patience = match request.while_first_runs {
+            WhileFirstRuns::Refuse => std::time::Duration::ZERO,
+            WhileFirstRuns::Wait => PATIENCE_WITH_THE_FIRST,
+        };
+        loop {
+            let now = self.clock.now();
+            match self.keys.take_idempotency_key(request, now).await? {
+                KeyState::Taken => return Ok(None),
+                KeyState::Made(made) => return Ok(Some(made)),
+                KeyState::OtherBody => return Err(AppError::IdempotencyKeyReused),
+                KeyState::Running if patience.is_zero() => return Err(AppError::still_creating()),
+                KeyState::Running => {
+                    self.timer.wait(LOOK_AGAIN_AFTER).await;
+                    patience = patience.saturating_sub(LOOK_AGAIN_AFTER);
+                }
+            }
         }
     }
 

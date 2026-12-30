@@ -55,6 +55,7 @@ describe("the instance settings client", () => {
       isSnapshotExpiryOn: false,
       isApiOpen: true,
       apiRequestsPerMinute: null,
+      isMcpAnonymous: false,
       updateCheck: "off",
       auditDays: 365,
     });
@@ -75,6 +76,7 @@ describe("the instance settings client", () => {
       isSnapshotExpiryOn: false,
       isApiOpen: true,
       apiRequestsPerMinute: null,
+      isMcpAnonymous: false,
       updateCheck: "off",
       auditDays: 365,
     });
@@ -95,6 +97,7 @@ describe("the instance settings client", () => {
       isSnapshotExpiryOn: false,
       isApiOpen: true,
       apiRequestsPerMinute: null,
+      isMcpAnonymous: false,
       updateCheck: "daily",
       auditDays: 365,
     });
@@ -146,6 +149,13 @@ describe("the instance settings client", () => {
 
     expect((await client.saveSettings({ isApiOpen: false })).isApiOpen).toBe(false);
     expect(JSON.parse(String(requests[0]?.init.body))).toEqual({ api_open: false });
+  });
+
+  test("MC-02.5 whether links are made without a token is read and saved under its API key", async () => {
+    const { client, requests } = fakeFetch([jsonResponse(200, { mcp_anonymous: true })]);
+
+    expect((await client.saveSettings({ isMcpAnonymous: true })).isMcpAnonymous).toBe(true);
+    expect(JSON.parse(String(requests[0]?.init.body))).toEqual({ mcp_anonymous: true });
   });
 
   test("AP-10.3 the limit of the API is read and saved as a number, or null for none", async () => {

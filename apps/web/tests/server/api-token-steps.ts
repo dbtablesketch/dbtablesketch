@@ -67,13 +67,13 @@ export async function makeToken(
   return issuedToken(page).inputValue();
 }
 
-/** Makes a token for a team with the cookie of the person it acts for. */
-export async function makeTeamTokenThroughApi(
+/** Makes a token for a team, or without one for Personal, with the cookie of the person it acts for. */
+async function makeTokenThroughApi(
   request: APIRequestContext,
-  teamId: string,
+  teamId: string | null,
   name: string,
   password: string,
-  scope: "read" | "read_write" = "read",
+  scope: "read" | "read_write",
 ): Promise<string> {
   const made = await request.post("/api/account/tokens", {
     data: {
@@ -86,6 +86,27 @@ export async function makeTeamTokenThroughApi(
   });
   expect(made.status()).toBe(201);
   return ((await made.json()) as { token: string }).token;
+}
+
+/** Makes a token for a team with the cookie of the person it acts for. */
+export function makeTeamTokenThroughApi(
+  request: APIRequestContext,
+  teamId: string,
+  name: string,
+  password: string,
+  scope: "read" | "read_write" = "read",
+): Promise<string> {
+  return makeTokenThroughApi(request, teamId, name, password, scope);
+}
+
+/** Makes a token for a person's own diagrams with their cookie. */
+export function makePersonalTokenThroughApi(
+  request: APIRequestContext,
+  name: string,
+  password: string,
+  scope: "read" | "read_write" = "read",
+): Promise<string> {
+  return makeTokenThroughApi(request, null, name, password, scope);
 }
 
 /** Waits until nothing fades any more, which has too little contrast until then. */

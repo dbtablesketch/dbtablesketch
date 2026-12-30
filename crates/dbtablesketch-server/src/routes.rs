@@ -1,4 +1,5 @@
-//! The router's paths: the app's API under `/api/`, the one for programs under `/v1`, then everything else (the app's pages and files).
+//! The router's paths: the app's API under `/api/`, the one for programs under `/v1`, the one for agents
+//! at `/mcp`, then everything else (the app's pages and files).
 
 use axum::Router;
 use axum::extract::{FromRef, FromRequestParts, OriginalUri, Request, State};
@@ -36,6 +37,7 @@ use crate::features::instance::routes::instance_routes;
 use crate::features::instance::service::InstanceSettingsService;
 use crate::features::invitations::routes::invitation_routes;
 use crate::features::live::routes::live_routes;
+use crate::features::mcp::routes::{MCP_PATH, mcp_routes};
 use crate::features::notifications::mail_at_its_turn::UNSUBSCRIBE_PAGE_PATH;
 use crate::features::notifications::routes::notification_routes;
 use crate::features::password_reset::routes::password_reset_routes;
@@ -80,6 +82,10 @@ pub const TOOLS_PAGE_PATH: &str = "/tools";
 /// instance setting `playground_open` is on; their diagrams stay in the visitor's browser.
 pub const PLAYGROUND_PAGE_PATH: &str = "/draw";
 
+/// What a client looks for below `/.well-known/` to sign in with OAuth, which this server does not offer.
+const SIGN_IN_METADATA_PATH_PREFIXES: [&str; 2] =
+    ["/.well-known/oauth-", "/.well-known/openid-configuration"];
+
 /// The start page a signed-in visitor to `/setup` is sent to (SV-03.4).
 pub const START_PAGE_PATH: &str = "/";
 
@@ -94,7 +100,7 @@ pub const APP_NOT_BUILT_MESSAGE: &str =
     "This server was built without the app: build apps/web first.";
 
 /// Every path the server answers, before the common layers. Feature routers are merged into
-/// [`api_routes`]; every path outside `/api/` and `/v1` is the app's (`GET` and `HEAD`, 405 otherwise).
+/// [`api_routes`]; every path outside `/api/`, `/v1` and `/mcp` is the app's (`GET` and `HEAD`, 405 otherwise).
 /// A renewed session's cookie goes out with any answer (SV-04.8), and the framing and robots
 /// headers with every answer they cover, refusals and redirects too. The guards' layers read
 /// `state`.
@@ -103,6 +109,7 @@ pub fn app_routes(state: &AppState) -> Router<AppState> {
         .nest(API_PATH, api_routes(state))
         // As a service it gets `/v1/` too, which the fallback of a nested router does not.
         .nest_service(V1_PATH, v1_routes(state))
+        .nest_service(MCP_PATH, mcp_routes(state))
         .fallback(get(serve_app_path))
         .layer(middleware::from_fn(send_renewed_session_cookie))
         .layer(middleware::from_fn(send_framing_and_robots_headers))
@@ -208,7 +215,8 @@ pub(crate) fn no_endpoint(original_uri: &Uri) -> AppError {
 }
 
 /// A path outside `/api/` (SV-01.2): the app's file at that path when there is one, a 404 for a
-/// missing file under `/_app/`, and the app's page for any other path.
+/// missing file under `/_app/`, a 404 as JSON where a client looks for a sign-in with OAuth (MC-05.2),
+/// and the app's page for any other path.
 async fn serve_app_path(State(state): State<AppState>, request: Request) -> Response {
     let (mut request_parts, _body) = request.into_parts();
     let path = request_parts.uri.path().trim_start_matches('/');
@@ -217,6 +225,14 @@ async fn serve_app_path(State(state): State<AppState>, request: Request) -> Resp
     }
     if path.starts_with(APP_FILES_FOLDER) {
         return (StatusCode::NOT_FOUND, "Not found").into_response();
+    }
+    if is_sign_in_metadata(request_parts.uri.path()) {
+        return AppError::NotFound {
+            message:
+                "This server offers no sign-in with OAuth. Send an API token as a Bearer token."
+                    .to_owned(),
+        }
+        .into_response();
     }
     match page_redirect(&state, &mut request_parts).await {
         Ok(Some(location)) => Redirect::to(&location).into_response(),
@@ -280,6 +296,14 @@ async fn page_redirect(
         .path_and_query()
         .map_or(path.as_str(), |path_and_query| path_and_query.as_str());
     Ok(Some(sign_in_page_location(path_and_query)))
+}
+
+/// Whether a client asks at this path how to sign in with OAuth. A web page in place of a 404 would be an
+/// error to it that nobody understands (decision D31).
+fn is_sign_in_metadata(path: &str) -> bool {
+    SIGN_IN_METADATA_PATH_PREFIXES
+        .iter()
+        .any(|prefix| path.starts_with(prefix))
 }
 
 /// Whether the path is the given page or one below it, not one that only starts alike.
