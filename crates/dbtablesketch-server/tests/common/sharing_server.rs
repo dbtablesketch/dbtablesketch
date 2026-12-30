@@ -12,6 +12,7 @@ use dbtablesketch_server::build_router;
 use dbtablesketch_server::features::after_answer::AfterAnswerTasks;
 use dbtablesketch_server::features::api::request_limit::RequestLimiter;
 use dbtablesketch_server::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
+use dbtablesketch_server::features::assistant::settings::GivenAssistantSettings;
 use dbtablesketch_server::features::auth::password::PasswordHasher;
 use dbtablesketch_server::features::auth::session_service::FAILED_SIGN_IN_EVENT_CAPACITY;
 use dbtablesketch_server::features::auth::sign_in_limit::SignInLimiter;
@@ -23,6 +24,7 @@ use tower::ServiceExt;
 use super::audit_log::clear_audit_events;
 use super::openapi_answers::assert_described;
 use super::recorded_access_changes::RecordedAccessChanges;
+use super::word_reading_provider::WordReadingProvider;
 use super::{
     CountingPasswordHasher, FixedClock, TestDatabase, fixture_assets, test_database, valid_password,
 };
@@ -152,6 +154,9 @@ pub struct SharingServer {
     pub api_request_limiter: Arc<RequestLimiter>,
     /// What the requests told the open connections, of which this server has none.
     pub access_changes: Arc<RecordedAccessChanges>,
+    /// The assistant's settings of the environment, which leave it off at first. Its provider needs no
+    /// network.
+    pub given_assistant_settings: GivenAssistantSettings,
     pub owner_token: String,
     pub member_token: String,
 }
@@ -167,6 +172,7 @@ impl SharingServer {
             api_token_uses: Arc::new(AfterAnswerTasks::new(API_TOKEN_USE_CAPACITY)),
             api_request_limiter: Arc::new(RequestLimiter::default()),
             access_changes: Arc::new(RecordedAccessChanges::default()),
+            given_assistant_settings: GivenAssistantSettings::default(),
             owner_token: String::new(),
             member_token: String::new(),
         };
@@ -197,6 +203,8 @@ impl SharingServer {
             api_token_uses: self.api_token_uses.clone(),
             api_request_limiter: self.api_request_limiter.clone(),
             access_changes: self.access_changes.clone(),
+            assistant_provider: Arc::new(WordReadingProvider),
+            given_assistant_settings: Arc::new(self.given_assistant_settings.clone()),
             ..self.database.state()
         }
     }

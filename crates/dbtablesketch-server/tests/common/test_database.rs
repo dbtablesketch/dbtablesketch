@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use dbtablesketch_server::config::{LogFormat, LogLevel, SecretSetting, Settings};
+use dbtablesketch_server::features::assistant::settings::GivenAssistantSettings;
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
 use dbtablesketch_server::features::single_sign_on::settings::GivenSingleSignOnSettings;
 use dbtablesketch_server::infrastructure::db::{
@@ -89,6 +90,24 @@ pub const TESTS_WITHOUT_A_DATABASE: &[&str] = &[
     // The golden answers and the API's description, read as files.
     "v1_schema::ap_04_2_no_golden_answer_has_a_field_of_the_drawing",
     "v1_schema_markdown::ap_04_3_the_description_has_both_forms",
+    // Requests made of diagrams that are files, and a provider inside the test.
+    "assistant_requests::ai_06_1_the_request_for_each_kind_of_provider_is_the_golden_one",
+    "assistant_requests::ai_06_1_the_instructions_end_with_the_contract_for_a_diagram_that_is_there",
+    "assistant_requests::ai_06_3_a_schema_that_is_too_long_gives_the_names_and_the_selected_tables_in_full",
+    "assistant_requests::ai_06_3_no_schema_is_cut_when_the_selection_is_too_long_too",
+    "assistant_requests::ai_06_4_no_text_of_the_diagram_stands_outside_the_marks",
+    "assistant_requests::ai_06_4_each_request_has_marks_of_its_own",
+    "assistant_requests::ai_06_1_a_chat_is_sent_in_turns_and_whole_messages_up_to_its_bound",
+    "assistant_requests::ai_06_1_the_last_message_is_the_persons_and_not_too_long",
+    // Long answers of a provider inside the test, and the tools over diagrams that are files.
+    "assistant_long_answers::ai_03_5_an_answer_cut_at_every_1000th_character_gives_its_whole_parts_only",
+    "assistant_long_answers::ai_03_6_parts_that_came_back_count_for_the_bounds",
+    "assistant_long_answers::ai_03_5_the_model_reads_the_tables_it_made_before",
+    // The tools of a model over diagrams that are files.
+    "assistant_tools::ai_06_5_there_are_four_tools_and_none_takes_an_address_or_a_diagram",
+    "assistant_tools::ai_06_5_an_address_a_diagrams_id_or_another_tool_is_an_error_for_the_model",
+    "assistant_tools::ai_06_3_read_tables_gives_tables_of_this_diagram_within_the_bound",
+    "assistant_tools::ai_06_5_findings_and_layouts_have_the_tables_the_diagram_has",
     // The password hasher alone.
     "sessions::the_argon2id_dummy_hash_is_made_once_and_matches_no_password",
 ];
@@ -325,6 +344,7 @@ pub fn sqlite_settings(data_dir: PathBuf) -> Settings {
         secret_key: None,
         email: GivenEmailSettings::default(),
         single_sign_on: GivenSingleSignOnSettings::default(),
+        assistant: GivenAssistantSettings::default(),
         log_format: LogFormat::Text,
         log_level: LogLevel::Info,
     }

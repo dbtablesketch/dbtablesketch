@@ -697,6 +697,27 @@ const outcome = await changeReview.show({
 - `window.reviewChanges` is `show` for the browser tests, only in builds with
   the design preview (`review-hook.ts`)
 
+### The assistant (server mode)
+
+The server's half and the section of the settings page are built (2026-12-30,
+AI-01, AI-11). No page of the app shows them yet; the task `assistant-panel`
+does:
+
+- The section is `features/assistant-settings/assistant-section.svelte`, which
+  only the design preview draws, with sample answers. On
+  `/settings/instance` it gets `AssistantSettingsClient`
+  (`server-api/assistant-settings-client.ts`). Its text then no longer marks
+  the preview, so `previewOnlyText` leaves `scripts/design-preview-flag.ts`
+- The panel asks and reads the stream as `13-assistant-answers.md` says. It
+  waits until the editor's own changes are confirmed and sends that revision
+- A `suggestion` goes into the review above:
+  `changeReview.show({ operations: suggestion.ops, ... })`. The review runs the
+  operations on the diagram as it is by then, so changes of others in the
+  meantime are no problem, and what does not fit any more is `refused` with a
+  reason. `AI-07.1`'s counts come from that review too, never from the model
+- `findings` and `layout` are cards. A layout runs the app's own arranging,
+  for the tables and groups it names or for the whole diagram
+
 ### Tools for an agent in the browser
 
 A page offers an agent in the person's browser tools (MC-08, decision D35;

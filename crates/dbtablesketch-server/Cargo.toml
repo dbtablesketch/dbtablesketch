@@ -66,6 +66,10 @@ sqlx = { version = "=0.9.1", default-features = false, features = ["runtime-toki
 thiserror = "=2.0.21"
 time = { version = "=0.3.55", default-features = false, features = ["std", "formatting", "parsing"] }
 tokio = { version = "=1.54.2", default-features = false, features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+# The assistant's connections (AI-11): with the two, a failure to connect and a refused certificate are
+# told apart. Already here with `hyper-rustls` and `hyper-util`.
+tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }
+tower-service = "=0.3.3"
 toml = { version = "=1.2.3", default-features = false, features = ["std", "serde", "parse"] }
 tower-http = { version = "=0.7.1", default-features = false, features = ["compression-br", "compression-gzip", "set-header"] }
 # Tells a message that is too large from a lost connection; the version axum has.
@@ -80,7 +84,6 @@ uuid = { version = "=1.29.3", default-features = false, features = ["std", "v7"]
 jsonschema = { version = "=0.68.0", default-features = false }
 # The fake mail server of the email tests makes a certificate for each run.
 rcgen = { version = "=0.14.12", default-features = false, features = ["ring"] }
-tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }
 # The editor's end of a live connection, in the version axum has.
 tokio-tungstenite = { version = "=0.29.0", default-features = false, features = ["handshake"] }
 tower = { version = "=0.5.3", default-features = false, features = ["util"] }

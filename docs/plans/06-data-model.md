@@ -529,8 +529,13 @@ The assistant (Phase 4, D32):
 | `assistant_own_keys` | planned (D37): `user_id` (unique), `provider` (one of the two public ones) or `address_id`, `model`, `encrypted_key`, `is_used`, `last_failure_at`, `last_failure_code` | the user |
 | `assistant_usage` | `user_id` and `day` (UTC, unique together), `messages`, `input_tokens`, `output_tokens` (as the provider tells them); rows are kept 30 days | the user |
 
+- Migration `0026_assistant.sql` makes `assistant_settings` and
+  `assistant_usage` (built 2026-12-30)
+- A failure is stored as its code and the provider's status, never as the
+  provider's words, which can quote a request or a key
 - No table holds a message, an answer or a suggestion: a chat is in the
-  browser's IndexedDB under the account's and the diagram's id (AI-09)
+  browser's IndexedDB under the account's and the diagram's id (AI-09). The
+  test `ai_09_2` reads every table and the log after a chat
 
 Static mode keeps versions in IndexedDB the same way, beside the diagram
 and without an author; a `.dbts.json` file never holds versions.

@@ -11,6 +11,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::path::{Path, PathBuf};
 
 use dbtablesketch_server::config::{LogFormat, LogLevel, Settings};
+use dbtablesketch_server::features::assistant::settings::GivenAssistantSettings;
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
 use dbtablesketch_server::features::single_sign_on::settings::GivenSingleSignOnSettings;
 use dbtablesketch_server::infrastructure::db::{
@@ -29,7 +30,7 @@ const NEWER_MIGRATION_VERSION: i64 = 9999;
 const LAST_MIGRATION_BEFORE_VERSIONS: i64 = 7;
 
 /// The last migration of a server without proposals.
-const LAST_MIGRATION_BEFORE_PROPOSALS: i64 = 25;
+const LAST_MIGRATION_BEFORE_PROPOSALS: i64 = 26;
 
 fn settings_for(data_dir: PathBuf) -> Settings {
     Settings {
@@ -46,6 +47,7 @@ fn settings_for(data_dir: PathBuf) -> Settings {
         secret_key: None,
         email: GivenEmailSettings::default(),
         single_sign_on: GivenSingleSignOnSettings::default(),
+        assistant: GivenAssistantSettings::default(),
         log_format: LogFormat::Text,
         log_level: LogLevel::Info,
     }

@@ -80,6 +80,11 @@ impl LiveServer {
         }
     }
 
+    /// The state of this server, whose shared parts are the running ones.
+    pub fn state(&self) -> AppState {
+        self.state.clone()
+    }
+
     /// Sends a request to this server, whose open diagrams it meets. One sent through `server` goes to
     /// another server on the same database.
     pub async fn send(

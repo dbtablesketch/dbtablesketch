@@ -1,0 +1,227 @@
+{
+  "format": "dbtablesketch",
+  "format_version": 8,
+  "id": "01a2291d-7571-7999-9fe5-38a9bf9a4000",
+  "name": "Library",
+  "description": "Books and who wrote them.",
+  "dialect": "postgresql",
+  "settings": {
+    "default_table_color": "auto",
+    "default_column_type": {
+      "name": "bigint",
+      "params": [],
+      "array_dims": 0
+    },
+    "comments_collapsed": false,
+    "autosave_seconds": 20,
+    "relationship_style": "labels",
+    "code_relationships": "separate"
+  },
+  "schema": {
+    "schemas": [],
+    "enums": [],
+    "tables": [
+      {
+        "id": "table-authors",
+        "schema_id": null,
+        "name": "authors",
+        "alias": null,
+        "comment": "",
+        "color": null,
+        "group_id": null,
+        "columns": [
+          {
+            "id": "authors-id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "authors-full_name",
+            "name": "full_name",
+            "type": {
+              "name": "varchar",
+              "params": [120],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [],
+        "checks": [],
+        "records": null
+      },
+      {
+        "id": "table-books",
+        "schema_id": null,
+        "name": "books",
+        "alias": null,
+        "comment": "One line for each book",
+        "color": null,
+        "group_id": null,
+        "columns": [
+          {
+            "id": "books-id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "books-author_id",
+            "name": "author_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "books-title",
+            "name": "title",
+            "type": {
+              "name": "varchar",
+              "params": [200],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": "As it is printed on the cover"
+          }
+        ],
+        "indexes": [
+          {
+            "id": "index-books-author",
+            "name": "books_author_index",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "books-author_id",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": {
+          "columns": ["books-id", "books-title"],
+          "rows": [[1, "A title in a sample row"]]
+        }
+      }
+    ],
+    "relationships": [
+      {
+        "id": "relationship-author",
+        "name": "books_author",
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "table-books",
+          "column_ids": ["books-author_id"]
+        },
+        "to": {
+          "table_id": "table-authors",
+          "column_ids": ["authors-id"]
+        },
+        "from_optional": true,
+        "to_optional": false,
+        "on_delete": "cascade",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      }
+    ],
+    "groups": [],
+    "notes": [
+      {
+        "id": "note-question",
+        "name": "To decide",
+        "content": "Can a book have several authors?",
+        "color": "yellow",
+        "group_id": null,
+        "font_size": "m"
+      }
+    ]
+  },
+  "layout": {
+    "tables": {
+      "table-authors": {
+        "x": 4321,
+        "y": 0,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      },
+      "table-books": {
+        "x": 0,
+        "y": 0,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      }
+    },
+    "groups": {},
+    "notes": {
+      "note-question": {
+        "x": 0,
+        "y": 400,
+        "width": 220,
+        "height": 140
+      }
+    },
+    "relationships": {}
+  },
+  "dbml_text": null,
+  "meta": {
+    "created_at": "2026-12-30T10:00:00Z",
+    "updated_at": "2026-12-30T10:00:00Z",
+    "app_version": "0.1.0"
+  }
+}

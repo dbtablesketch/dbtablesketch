@@ -704,6 +704,8 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   Playwright tests run on five runners from one build, as the owner asked (#1384).
 - 2026-12-30: A README with a banner, the features that work today, Self-Hosted, a
   quick start and links to the docs, as the owner asked (#1371).
+- 2026-12-30: The README's banner shows a table open in the left panel, as the owner
+  asked (#1371).
 - 2026-12-30: The README and the contributing guide ask people for issues, features
   and security reports, as the owner decided (#1371).
 - 2026-12-30: Merged making a diagram through `/v1` (#1347, six parts):

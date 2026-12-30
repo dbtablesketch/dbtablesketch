@@ -18,6 +18,10 @@ use common::{
     fresh_data_folder, path_text, server_command, test_database, test_setup_token, valid_password,
 };
 use dbtablesketch_server::assets::{AppAssets, EmbeddedApp, INDEX_FILE};
+#[cfg(unix)]
+use dbtablesketch_server::features::assistant::provider::AnswerEnd;
+#[cfg(unix)]
+use dbtablesketch_server::features::assistant::settings::ProviderKind;
 use dbtablesketch_server::infrastructure::db::{POSTGRES_MIGRATOR, SQLITE_MIGRATOR};
 use dbtablesketch_server::routes::APP_NOT_BUILT_MESSAGE;
 use serde_json::Value;
@@ -26,7 +30,13 @@ use serde_json::json;
 use tokio_tungstenite::tungstenite::Message;
 
 #[cfg(unix)]
+use common::assistant_answers::{answers_path, host_of, wait_until};
+#[cfg(unix)]
+use common::fake_assistant_provider::{FakeAnswer, FakeAssistantProvider};
+#[cfg(unix)]
 use common::live_client::{LiveClient, batch_id, batch_message, join_message};
+#[cfg(unix)]
+use common::provider_answers::AnswerWriter;
 #[cfg(unix)]
 use common::sharing_server::{LIBRARY_DOCUMENT, LIBRARY_ID};
 
@@ -745,4 +755,53 @@ async fn on_sigterm_every_connection_closes_with_1001_and_the_binary_exits_in_ti
         confirmed_count,
         "each batch it took was answered"
     );
+}
+
+// AC: AI-11.7
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn ai_11_7_on_sigterm_an_open_answer_ends_and_the_binary_exits_in_time() {
+    let mut begun = AnswerWriter::new(ProviderKind::OpenaiCompatible).text("One moment.");
+    let held = FakeAnswer::stream(&begun.take())
+        .then_hold()
+        .then(&begun.end(AnswerEnd::Finished).take());
+    let provider = FakeAssistantProvider::start([held]).await;
+    let database = test_database("binary-stopped-while-answering").await;
+    database.database.close().await;
+    let mut server = RunningServer::start(|port| {
+        let mut command = server_command();
+        command
+            .args(["--host", "127.0.0.1", "--port", &port.to_string()])
+            .envs(database.binary_environment())
+            .env(
+                "DBTABLESKETCH_ASSISTANT_ADDRESS",
+                format!("{}/v1", provider.address),
+            )
+            .env("DBTABLESKETCH_ASSISTANT_MODEL", "example-model");
+        command
+    });
+    let address = server.address;
+    let session_token = set_up_with_library(address);
+    let question = json!({
+        "provider_host": host_of(&provider),
+        "revision": 1,
+        "messages": [{ "author": "person", "text": "Which tables are there?" }],
+    })
+    .to_string();
+    let asking = tokio::task::spawn_blocking(move || {
+        http_send_signed_in(address, "POST", &answers_path(), &session_token, &question)
+    });
+    wait_until("the provider is asked", || !provider.questions().is_empty()).await;
+
+    let signal_sent = Instant::now();
+    server.send_signal("TERM");
+    let answer = asking.await.expect("the request ends");
+    assert_eq!(answer.status, 200, "body: {}", answer.body);
+    assert!(!answer.body.contains("\"ended\""), "body: {}", answer.body);
+    let remaining = Duration::from_secs(10).saturating_sub(signal_sent.elapsed());
+    let status = server
+        .wait_for_exit(remaining)
+        .expect("the binary exits within 10 seconds of the signal");
+    assert_eq!(status.code(), Some(0));
+    provider.hang_up().await;
 }

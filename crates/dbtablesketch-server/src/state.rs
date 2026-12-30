@@ -12,8 +12,13 @@ use crate::features::api::idempotency::IdempotencyKeyRepository;
 use crate::features::api::request_limit::RequestLimiter;
 use crate::features::api_tokens::repository::ApiTokenRepository;
 use crate::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
+use crate::features::assistant::open_answers::OpenAnswers;
+use crate::features::assistant::provider::AssistantProvider;
+use crate::features::assistant::repository::AssistantSettingsRepository;
+use crate::features::assistant::settings::GivenAssistantSettings;
+use crate::features::assistant::usage::AssistantUsageRepository;
 use crate::features::audit::repository::AuditRepository;
-use crate::features::auth::clock::Clock;
+use crate::features::auth::clock::{Clock, Timer};
 use crate::features::auth::guards::RememberedSetupState;
 use crate::features::auth::password::PasswordHasher;
 use crate::features::auth::repository::{SessionRepository, SetupState};
@@ -55,12 +60,14 @@ use crate::features::update_check::source::{ReleaseSource, user_agent};
 use crate::features::users::repository::InstanceUserRepository;
 use crate::features::versions::repository::VersionRepository;
 use crate::infrastructure::argon2_hasher::Argon2PasswordHasher;
+use crate::infrastructure::assistant_providers::ProviderOfEachKind;
+use crate::infrastructure::assistant_providers::http_client::ProviderHttpClient;
 use crate::infrastructure::db::AppDatabase;
 use crate::infrastructure::github_releases::{GITHUB_API_URL, GithubReleases};
 use crate::infrastructure::instance_key::InstanceKey;
 use crate::infrastructure::openid_provider::HttpOpenIdProvider;
 use crate::infrastructure::smtp_sender::SmtpSender;
-use crate::infrastructure::system_clock::SystemClock;
+use crate::infrastructure::system_clock::{SystemClock, TokioTimer};
 
 /// What the handlers share, cloned into each request. The ports are `Arc<dyn Trait + Send + Sync>`
 /// fields, read through `FromRef` sub-states once a feature needs only one of them.
@@ -80,6 +87,8 @@ pub struct AppState {
     pub password_hasher: Arc<dyn PasswordHasher>,
     /// Where the current time comes from.
     pub clock: Arc<dyn Clock>,
+    /// How an answer that takes long waits (AI-11.5).
+    pub timer: Arc<dyn Timer>,
     /// Where sign-in sessions are stored.
     pub sessions: Arc<dyn SessionRepository>,
     /// Where the sign-ins at the provider and the connected identities are stored (TM-08).
@@ -140,6 +149,10 @@ pub struct AppState {
     pub snapshots: Arc<dyn SnapshotRepository>,
     /// Where the instance settings are stored (SV-05).
     pub instance_settings: Arc<dyn InstanceSettingsRepository>,
+    /// Where the assistant's settings are stored (AI-01).
+    pub assistant_settings: Arc<dyn AssistantSettingsRepository>,
+    /// Where the numbers of the assistant's use are stored (AI-11.8).
+    pub assistant_usage: Arc<dyn AssistantUsageRepository>,
     /// Where the audit log is read, and old events are deleted (SV-12).
     pub audit: Arc<dyn AuditRepository>,
     /// The key the instance's secrets are encrypted with (`DBTABLESKETCH_SECRET_KEY` or `secret.key`,
@@ -155,6 +168,13 @@ pub struct AppState {
     /// The single sign-on settings the environment gives (`DBTABLESKETCH_SSO_*`), which win over the
     /// stored ones (TM-08.1).
     pub given_single_sign_on_settings: Arc<GivenSingleSignOnSettings>,
+    /// The assistant's settings the environment gives (`DBTABLESKETCH_ASSISTANT_*`), which win over the
+    /// stored ones (AI-01.3).
+    pub given_assistant_settings: Arc<GivenAssistantSettings>,
+    /// How the assistant's provider is asked (AI-11).
+    pub assistant_provider: Arc<dyn AssistantProvider>,
+    /// The assistant's answers that are open now, shared by every request (AI-11.7).
+    pub open_answers: Arc<OpenAnswers>,
     /// The provider people sign in at, shared by every request, since it keeps what it read.
     pub openid_provider: Arc<dyn OpenIdProvider>,
     /// The address people open the server at (`DBTABLESKETCH_PUBLIC_URL`), when it is set.
@@ -209,6 +229,7 @@ impl AppState {
             instance_users: database.instance_users,
             password_hasher: Arc::new(Argon2PasswordHasher::default()),
             clock: Arc::new(SystemClock),
+            timer: Arc::new(TokioTimer),
             sessions: database.sessions,
             single_sign_on: database.single_sign_on,
             access: database.access,
@@ -239,12 +260,19 @@ impl AppState {
             import_places: Arc::new(ImportPlaces::default()),
             snapshots: database.snapshots,
             instance_settings: database.instance_settings,
+            assistant_settings: database.assistant_settings,
+            assistant_usage: database.assistant_usage,
             audit: database.audit,
             instance_key: InstanceKey::of_this_process(),
             given_email_settings: Arc::new(GivenEmailSettings::default()),
             mail_sender: Arc::new(SmtpSender::default()),
             mail_queue: Arc::new(MailQueue::default()),
             given_single_sign_on_settings: Arc::new(GivenSingleSignOnSettings::default()),
+            given_assistant_settings: Arc::new(GivenAssistantSettings::default()),
+            assistant_provider: Arc::new(ProviderOfEachKind::new(ProviderHttpClient::new(
+                user_agent(&running_build()),
+            ))),
+            open_answers: Arc::new(OpenAnswers::default()),
             openid_provider: Arc::new(HttpOpenIdProvider::default()),
             public_url: None,
             source_url: None,
@@ -284,6 +312,17 @@ impl AppState {
     ) -> Self {
         Self {
             given_single_sign_on_settings: Arc::new(given_single_sign_on_settings),
+            ..self
+        }
+    }
+
+    /// The same state with the assistant's settings of the environment (`DBTABLESKETCH_ASSISTANT_*`).
+    pub fn with_given_assistant_settings(
+        self,
+        given_assistant_settings: GivenAssistantSettings,
+    ) -> Self {
+        Self {
+            given_assistant_settings: Arc::new(given_assistant_settings),
             ..self
         }
     }

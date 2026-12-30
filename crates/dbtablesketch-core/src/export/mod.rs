@@ -55,7 +55,7 @@ use crate::protocol::CoreFailure;
 #[cfg(feature = "file-exports")]
 pub use adonisjs::AdonisJsExporter;
 #[cfg(feature = "file-exports")]
-pub use agent_text::LONGEST_AGENT_TEXT;
+pub use agent_text::{LONGEST_AGENT_TEXT, is_table_names_answer, text_between_marks};
 #[cfg(feature = "file-exports")]
 pub use blueprint::BlueprintExporter;
 pub use dbml_exporter::DbmlExporter;
@@ -73,6 +73,8 @@ pub use markdown_ai_exporter::MarkdownAiExporter;
 pub use schema_level::{SchemaLevel, simple_diagram};
 #[cfg(feature = "file-exports")]
 pub use sql::SqlExporter;
+#[cfg(feature = "file-exports")]
+pub use tables_by_name::{distinct_table_names, table_ids_by_name};
 
 /// What every exporter takes: the diagram cut to the export scope (EX-01.2), the request's
 /// options and the time.

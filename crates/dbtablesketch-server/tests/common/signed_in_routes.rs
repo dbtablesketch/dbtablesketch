@@ -12,7 +12,7 @@ use super::team_server::MEMBER_USER_ID;
 
 /// The API routes that need a signed-in user (SV-04.14). A new route that takes `CurrentUser`
 /// joins this list.
-pub const SIGNED_IN_API_ROUTES: [(&str, &str); 85] = [
+pub const SIGNED_IN_API_ROUTES: [(&str, &str); 86] = [
     ("GET", "/api/auth/session"),
     ("POST", "/api/auth/sign-out-everywhere"),
     ("POST", "/api/account/email-confirmation"),
@@ -86,6 +86,7 @@ pub const SIGNED_IN_API_ROUTES: [(&str, &str); 85] = [
         "POST",
         "/api/diagrams/some-diagram/proposals/some-proposal/reopen",
     ),
+    ("POST", "/api/diagrams/some-diagram/assistant/answers"),
     ("POST", "/api/diagrams/some-diagram/versions"),
     ("GET", "/api/diagrams/some-diagram/versions"),
     ("GET", "/api/diagrams/some-diagram/versions/some-version"),

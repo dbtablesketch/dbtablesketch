@@ -23,6 +23,15 @@ export const designPreviewMarkers = [
 ];
 
 /**
+ * Text of a page that only the design preview shows until its feature is done, and the file it is
+ * written in: the assistant's settings (AI-01). It leaves this list with the feature's own page.
+ */
+export const previewOnlyText = {
+  text: "The AI provider that answers questions about a diagram",
+  source: "src/lib/i18n/assistant-settings-messages.ts",
+};
+
+/**
  * An entry of the list of samples in a built file, whatever quotes the build writes: the database
  * comes right after the name, where a template has its line.
  */
@@ -40,6 +49,11 @@ export const flagBuilds: { name: string; settings: Record<string, string>; hasPr
     {
       name: "PUBLIC_DESIGN_PREVIEW=false",
       settings: { PUBLIC_DESIGN_PREVIEW: "false" },
+      hasPreview: false,
+    },
+    {
+      name: "PUBLIC_APP_MODE=server and PUBLIC_DESIGN_PREVIEW=false",
+      settings: { PUBLIC_APP_MODE: "server", PUBLIC_DESIGN_PREVIEW: "false" },
       hasPreview: false,
     },
     // Last, so the app's build folder ends up as a normal build.
@@ -66,7 +80,7 @@ export function designPreviewTraces(buildFolder: string, clientManifestPath: str
       traces.push(`${builtPath}: a design preview file`);
     }
     const text = readFileSync(file, "utf8");
-    for (const marker of designPreviewMarkers) {
+    for (const marker of [...designPreviewMarkers, previewOnlyText.text]) {
       if (text.includes(marker)) {
         traces.push(`${builtPath}: has "${marker}"`);
       }
@@ -89,13 +103,14 @@ export function designPreviewTraces(buildFolder: string, clientManifestPath: str
 }
 
 /**
- * Builds the app with these settings on top of a default build (the channel and the flag unset)
- * and returns what it has of the design preview.
+ * Builds the app with these settings on top of a default build (the mode, the channel and the flag
+ * unset) and returns what it has of the design preview.
  */
 export function buildAppAndFindDesignPreview(settings: Record<string, string>): string[] {
   const environment = { ...process.env };
   delete environment.PUBLIC_APP_CHANNEL;
   delete environment.PUBLIC_DESIGN_PREVIEW;
+  delete environment.PUBLIC_APP_MODE;
   // Only the build's warnings and errors: its list of written files would fill the test log.
   execFileSync("bun", ["run", "build"], {
     cwd: appFolder,

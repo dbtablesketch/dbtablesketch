@@ -6,7 +6,7 @@ use axum::http::header::{
     CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, HeaderName, X_FRAME_OPTIONS,
 };
 use axum::http::request::Parts;
-use axum::http::{HeaderValue, StatusCode};
+use axum::http::{HeaderValue, StatusCode, Uri};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
@@ -17,6 +17,7 @@ use crate::features::access::grants::routes::grant_routes;
 use crate::features::accounts::account_routes;
 use crate::features::api::routes::{V1_PATH, v1_routes};
 use crate::features::api_tokens::routes::api_token_routes;
+use crate::features::assistant::routes::assistant_routes;
 use crate::features::audit::routes::audit_routes;
 use crate::features::auth::auth_routes;
 use crate::features::auth::current_user::{CurrentUser, send_renewed_session_cookie};
@@ -167,6 +168,7 @@ pub fn api_routes(state: &AppState) -> Router<AppState> {
         .merge(audit_routes())
         .merge(email_routes())
         .merge(single_sign_on_routes())
+        .merge(assistant_routes())
         .merge(playground_routes())
         .merge(update_check_routes());
     #[cfg(debug_assertions)]
@@ -195,6 +197,11 @@ async fn slow_test_answer(
 }
 
 async fn unknown_api_path(OriginalUri(original_uri): OriginalUri) -> AppError {
+    no_endpoint(&original_uri)
+}
+
+/// The answer to a path of the API that nobody has, also for one that is turned off.
+pub(crate) fn no_endpoint(original_uri: &Uri) -> AppError {
     AppError::NotFound {
         message: format!("No API endpoint at {}", original_uri.path()),
     }
