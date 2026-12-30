@@ -18,14 +18,16 @@ use crate::features::auth::cookie::{SessionCookies, cleared_cookie_answer};
 use crate::features::auth::current_user::CurrentUser;
 use crate::features::instance::service::InstanceSettingsService;
 use crate::features::single_sign_on::connecting::ProviderConnectionService;
+use crate::state::AppState;
 
 /// `GET /api/account` (AC-01.5, AC-06.1, TM-08.6): 200 with the signed-in user, whether their address
-/// is confirmed, whether they have a password and whether they are connected to the provider, and whether
-/// the API for programs is on (AP-10.8).
+/// is confirmed, whether they have a password and whether they are connected to the provider, whether the
+/// API for programs is on (AP-10.8) and the server's public address (MC-05.3).
 pub async fn read_account(
     State(account_service): State<AccountService>,
     State(connection_service): State<ProviderConnectionService>,
     State(instance_settings): State<InstanceSettingsService>,
+    State(app_state): State<AppState>,
     current_user: CurrentUser,
 ) -> Result<Json<AccountBody>, AppError> {
     let user = current_user.user;
@@ -33,6 +35,7 @@ pub async fn read_account(
         &account_service,
         &connection_service,
         &instance_settings,
+        app_state.public_url,
         user,
     )
     .await
@@ -44,6 +47,7 @@ pub async fn update_account(
     State(account_service): State<AccountService>,
     State(connection_service): State<ProviderConnectionService>,
     State(instance_settings): State<InstanceSettingsService>,
+    State(app_state): State<AppState>,
     ClientAddress(client_address): ClientAddress,
     current_user: CurrentUser,
     request: Result<Json<UpdateAccountRequest>, JsonRejection>,
@@ -64,6 +68,7 @@ pub async fn update_account(
         &account_service,
         &connection_service,
         &instance_settings,
+        app_state.public_url,
         updated_user,
     )
     .await
@@ -73,6 +78,7 @@ async fn account_body(
     account_service: &AccountService,
     connection_service: &ProviderConnectionService,
     instance_settings: &InstanceSettingsService,
+    public_url: Option<String>,
     user: User,
 ) -> Result<Json<AccountBody>, AppError> {
     let facts = AccountFacts {
@@ -82,7 +88,7 @@ async fn account_body(
         teams_from_provider: connection_service.list_team_names(&user.id).await?,
     };
     let api_open = instance_settings.read().await?.api_open;
-    Ok(Json(AccountBody::new(user, facts, api_open)))
+    Ok(Json(AccountBody::new(user, facts, api_open, public_url)))
 }
 
 /// `POST /api/account/password` (AC-01.6, AC-01.7): 204, this session kept and every other one

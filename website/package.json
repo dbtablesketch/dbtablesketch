@@ -8,7 +8,7 @@
   "scripts": {
     "sync-docs": "bun scripts/sync-docs.ts",
     "dev": "bun scripts/sync-docs.ts && bun scripts/fetch-shown-release.ts && bun scripts/fetch-star-count.ts && bun scripts/fetch-release-notes.ts && bun --bun next dev --port 5190",
-    "build": "bun scripts/sync-docs.ts && bun scripts/fetch-shown-release.ts && bun scripts/fetch-star-count.ts && bun scripts/fetch-release-notes.ts && bun --bun next build && bun scripts/remove-download-page.ts",
+    "build": "bun scripts/sync-docs.ts && bun scripts/fetch-shown-release.ts && bun scripts/fetch-star-count.ts && bun scripts/fetch-release-notes.ts && bun --bun next build && bun scripts/remove-download-page.ts && bun scripts/remove-reference-pages.ts",
     "preview": "bun scripts/serve-pages-site.ts out 4174 /dbtablesketch",
     "typecheck": "bun scripts/sync-docs.ts && bun scripts/fetch-shown-release.ts && bun scripts/fetch-star-count.ts && bun scripts/fetch-release-notes.ts && bun --bun next typegen && bun --bun tsc --noEmit",
     "test": "bun test ./scripts ./lib",

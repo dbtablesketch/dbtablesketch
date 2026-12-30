@@ -3,6 +3,8 @@
 // way; `/llms-full.txt` holds the full text of every page. Both are built at export time from the
 // same pages and order as the docs sidebar.
 
+import type { ReferencePage } from "../reference/reference-pages";
+
 export type LlmsDocsPage = {
   title: string;
   description: string;
@@ -20,6 +22,8 @@ export type LlmsSite = {
   installWithAiPrompt: string | null;
   /** The release `/download/` shows (WS-07.2), null without one. */
   shownRelease: LlmsRelease | null;
+  /** The reference pages the site has (WS-08.3). */
+  referencePages: readonly ReferencePage[];
 };
 
 /** The shown release, as the notice names it. */
@@ -88,6 +92,9 @@ export function buildLlmsText(site: LlmsSite): string {
     "",
     `- [Links that open a diagram](${site.basePath}/agents.md): how to write one from SQL, DBML, a file on GitHub or a patch`,
     `- [Patch format](${site.basePath}/schema-patch-contract.json): every operation and field of a patch, as a JSON Schema`,
+    ...site.referencePages.map(
+      ({ name, path, description }) => `- [${name}](${site.basePath}${path}): ${description}`,
+    ),
     "",
     "## Optional",
     "",

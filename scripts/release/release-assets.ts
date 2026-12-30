@@ -29,9 +29,11 @@
 // SHA256SUMS for every other file in the folder, so the workflow writes the manifest first.
 // `manifest` writes release-manifest.json for the archives in the folder, checked against
 // `schemas/release-manifest.schema.json` before it is written; its channel is the version's own on a
-// dry run (`--channel dev`, D9). `verify` reads a folder of assets downloaded from a release and
-// exits 1 listing every archive the manifest names that is missing, resized or changed, and every
-// asset SHA256SUMS does not name.
+// dry run (`--channel dev`, D9). It also puts the descriptions of the API and of the agent's tools
+// there (WS-08.1, reference-files.ts), in the same command, since a rebuild of an older tag runs that
+// tag's scripts, which know no other. `verify` reads a folder of assets downloaded from a release and
+// exits 1 listing every archive the manifest names that is missing, resized or changed, every
+// asset SHA256SUMS does not name, and a description that is not the checkout's.
 import { spawnSync } from "node:child_process";
 import {
   appendFileSync,
@@ -55,6 +57,7 @@ import addFormats from "ajv-formats";
 
 import { formatVersion, parseVersion, workspaceVersion } from "../version";
 import { imageName, type ReleaseChannel, releaseChannelOf } from "./docker-tags";
+import { copyReferenceFiles, referenceFiles, referenceFolderProblems } from "./reference-files";
 
 const repositoryRoot = join(import.meta.dir, "..", "..");
 
@@ -616,7 +619,8 @@ export function parseSha256Sums(sha256Sums: string): {
  * Everything that differs between the manifest, SHA256SUMS and the assets a release holds (DR-05.4,
  * DR-05.6): every archive the manifest names is in the release with the manifest's size and the
  * hash SHA256SUMS gives, SHA256SUMS names every other asset with its hash, and nothing is missing
- * or extra. An empty list means the release matches.
+ * or extra. The descriptions of the API and the tools may be there or not, since older releases have
+ * none (WS-08.3). An empty list means the release matches.
  */
 export function releaseAssetProblems({
   manifest,
@@ -659,6 +663,7 @@ export function releaseAssetProblems({
     ...checked.archives.map((record) => record.file_name),
     manifestFileName,
     sumsFileName,
+    ...referenceFiles.map((file) => file.fileName),
   ]);
   for (const name of [manifestFileName, sumsFileName]) {
     if (!filesByName.has(name)) {
@@ -861,9 +866,11 @@ if (import.meta.main) {
       console.log(writeSha256Sums(rest[0] ?? ""));
     } else if (command === "manifest" && rest.length === 1) {
       const version = requiredOption(values.version, "version");
+      const folder = rest[0] ?? "";
+      copyReferenceFiles(folder);
       console.log(
         writeReleaseManifest({
-          folder: rest[0] ?? "",
+          folder,
           version,
           channel: manifestChannelFor(values.channel, version),
           releaseDate: requiredOption(values.date, "date"),
@@ -871,7 +878,7 @@ if (import.meta.main) {
       );
     } else if (command === "verify" && rest.length === 1) {
       const folder = rest[0] ?? "";
-      const problems = releaseFolderProblems(folder);
+      const problems = [...releaseFolderProblems(folder), ...referenceFolderProblems(folder)];
       if (problems.length > 0) {
         throw new Error(
           `The release does not match its manifest and ${sumsFileName}:\n${problems.join("\n")}`,

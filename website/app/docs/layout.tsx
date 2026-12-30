@@ -6,7 +6,8 @@ import type { ReactNode } from "react";
 
 import { bugReportUrl, featureRequestUrl, repositoryUrl } from "@/lib/community-links";
 import { loadStarCount } from "@/lib/community/star-count";
-import { baseOptions } from "@/lib/layout.shared";
+import { baseOptions, basePath } from "@/lib/layout.shared";
+import { loadReferencePages } from "@/lib/reference/reference-pages";
 import { source } from "@/lib/source";
 
 /** Small sidebar icons; `!` beats the link's own `[&_svg]:size-4.5`. */
@@ -50,6 +51,24 @@ const linksTheSidebarAlreadyHas = new Set<string | undefined>([
   "/changelog",
 ]);
 
+/**
+ * The reference pages the site has (WS-08.3), looking like the sidebar's other links. They are plain
+ * links, since a Next link would load the whole of such a page, which is large, from every docs page.
+ */
+function referenceLinks(): LinkItemType[] {
+  return loadReferencePages().map(({ name, path }) => ({
+    type: "custom",
+    children: (
+      <a
+        href={`${basePath}${path}`}
+        className="flex items-center rounded-lg p-2 text-fd-muted-foreground transition-colors hover:bg-fd-accent/50 hover:text-fd-accent-foreground/80"
+      >
+        {name}
+      </a>
+    ),
+  }));
+}
+
 export default function Layout({ children }: { children: ReactNode }) {
   const sharedOptions = baseOptions(loadStarCount());
 
@@ -61,6 +80,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         ...(sharedOptions.links ?? []).filter(
           (linkItem) => !("url" in linkItem && linksTheSidebarAlreadyHas.has(linkItem.url)),
         ),
+        ...referenceLinks(),
         ...sidebarIconLinks,
       ]}
     >

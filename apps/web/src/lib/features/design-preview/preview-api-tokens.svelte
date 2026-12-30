@@ -72,7 +72,10 @@
         { id: "online-shop", name: "Online shop", role: "owner" },
         { id: "support-tools", name: "Support tools", role: "member" },
       ],
-      readIsApiOpen: async () => openedView !== "closed",
+      readApiAccess: async () => ({
+        isOpen: openedView !== "closed",
+        publicUrl: "https://diagrams.example.com",
+      }),
       revokeToken: async () => undefined,
       onSignedOut: () => undefined,
     },
@@ -171,6 +174,7 @@
     {tokensState}
     {newTokenState}
     {providerState}
+    openedAddress="https://diagrams.example.com"
     onSignInAgain={() => void providerState.signInAgain(() => undefined)}
   />
 </SettingsFrame>

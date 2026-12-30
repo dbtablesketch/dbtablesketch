@@ -34,7 +34,7 @@ function stateWith(changes: Partial<ApiTokensPorts> = {}) {
   const ports = {
     listTokens: vi.fn(async () => [report, backup]),
     listTeams: vi.fn(async () => [shop]),
-    readIsApiOpen: vi.fn(async () => true),
+    readApiAccess: vi.fn(async () => ({ isOpen: true, publicUrl: null })),
     revokeToken: vi.fn(async () => undefined),
     onSignedOut: vi.fn(),
     ...changes,
@@ -63,9 +63,11 @@ test("AP-01.8 a token is expired from its last moment on", () => {
 });
 
 test("AP-10.8 the list says whether the API is on", async () => {
-  const { state } = stateWith({ readIsApiOpen: async () => false });
+  const { state } = stateWith({
+    readApiAccess: async () => ({ isOpen: false, publicUrl: null }),
+  });
   await state.load();
-  expect(state.view).toMatchObject({ kind: "ready", isApiOpen: false });
+  expect(state.view).toMatchObject({ kind: "ready", apiAccess: { isOpen: false } });
 });
 
 test("AP-01.8 nothing is revoked before the question is answered", async () => {
