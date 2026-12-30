@@ -19,6 +19,9 @@ The first stable release needs no change by hand.
 - `website/tests/e2e/site-crawl.ts` walks the links of the built site; the job `website live` runs the same tests on the deployed one.
 - The workflow starts on a push to `develop`, by hand, and by `release.yml` once a release has its files (WS-07.6): a stable release then builds the root again. The `github-pages` environment lets `develop` deploy, which is enough.
 - The two texts that say what a channel publishes are `docs/plans/08-releases.md` and `docs/plans/07-site.md`. `docs/wiki/` stays; the changelog says nothing before there is a stable release, unless a person can notice something today.
+- The changelog: say only what a person can notice today, which may be nothing before the first stable tag. Part 4 asked for a decision: no line, unless Help's address changed for somebody.
+- #1422 is about to merge. Merge `origin/develop` before your push when it is in. This last part waits for every check of its head commit.
+- Begin with the check runs of `54f31567`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

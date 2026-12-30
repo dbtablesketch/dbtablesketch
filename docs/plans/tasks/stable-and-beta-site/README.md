@@ -137,6 +137,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   `storage-names.test.ts`; "Edit on GitHub" in the stable docs leads to the page at
   `develop`, where a page that was removed since is missing.
 - For the adviser: D7 is accepted, so WS-04.2 is reworded at the fold.
+- Checked by the adviser on the commit, Status, Handoff and code of part 4 (`54f31567`), 2026-12-30: nothing to change; its CI was still open.
 - Left: part 5.
 - Decisions: D9.
 - Files: the ones above, `website/app/docs/layout.tsx`, `website/lib/stable-page.ts`,
