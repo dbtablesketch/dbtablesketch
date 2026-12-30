@@ -120,6 +120,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Not run yet, CI runs them for the first time: `tests/proposal_applying.rs`, `tests/proposal_moment.rs`, the unit tests in `applying.rs`, the changed tests in `proposal_rights.rs` and `proposals_api.rs`, and every test over the table of routes with the new line.
 - CI: open on this part's commit. On `a84d524f`, which the part began with, `rust (ubuntu-latest)`, `rust tests (SQLite)` and `server tests (PostgreSQL 15)` passed, so the tests of parts 3 and 4 hold on both databases. `server e2e`, `performance` and most e2e shards had not run there when this part pushed: read them on this part's commit.
 - For every part: push nothing until `rust tests (SQLite)` and `server tests (PostgreSQL 15)` on the commit the part began with have ended, so that each part's tests run to their end once.
+- Checked by the adviser on the commit, the transaction on both databases, the review on the open diagram and the order of the refusals; CI on its head commit was still open
 - Left: parts 6 to 8.
 - Decisions: D1 to D20, D18 to D20 new.
 - Files: `features/proposals/applying.rs`, `service.rs`, `handlers.rs`, `routes.rs`, `dto.rs`, `tried_patch.rs`, `features/live/live_diagram.rs`, `service.rs`, `repository.rs`, `infrastructure/db/document_sql.rs`, `proposal_sql.rs`, both `batches.rs`, `documents.rs` and `proposals.rs`.
