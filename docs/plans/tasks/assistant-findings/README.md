@@ -72,7 +72,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-30.
-- [ ] Part 1 Quick actions
+- [x] Part 1 Quick actions (2026-12-31, local only: its tests have not run)
 - [ ] Part 2 What can be counted
 - [ ] Part 3 Findings as cards
 - [ ] Part 4 Apply one, or several together
@@ -86,12 +86,17 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D3 (2026-12-30, adviser): the badge of a finding is drawn by the layer of the discussion badges, with a mark of its own beside the number. Reason: a table has one place for badges, and image export and presentation leave that layer out already.
 - D4 (2026-12-30, adviser): what gets lost is worked out by the core from the operations and the diagram as it is, as a list of its own in the answer of `patch.review`. Reason: a removed table takes its columns and relationships along, which no operation names.
 - D5 (2026-12-30, adviser): "Already there" means that the change's `patch.review` lists nothing. Reason: it needs no comparison of its own.
+- D6 (2026-12-31, part 1): the four are items of the AI button's menu too, after Ask the assistant. Reason: the owner wants every new AI feature to be found there (2026-12-30, AI-10.8).
+- D7 (2026-12-31, part 1): the message of a quick action keeps the ids of the tables selected at the click (`aboutTableIds`), and the request names those, also after Ask again or when it came back into the field. Reason: it says "the 2 selected tables", whatever is selected later.
+- D8 (2026-12-31, part 1): an action that waits for Continue is shown in the notice and dropped when the tab is left. Reason: nobody sends something they chose long ago.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 6.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D5.
-- Files: none yet.
+- Done: part 1. The four quick actions in an empty chat (`quick-actions.svelte`), in the AI menu and as commands (`assistant.generateSchema`, `.reviewSchema`, `.explainSchema`, `.addTables`), in the preview too (`?show=assistant-empty`, and `assistant-no-tables` for an empty diagram). All go through `AssistantOpening.choose`; the panel does the waiting action once the consent is given. Without tables three are disabled with the reason, in the palette through the new `isListedWhileUnavailable` of a command. Where a message cannot be sent now (an answer runs, no messages left) it goes into the empty field instead.
+- Checks: format, lint and types pass, but for the five imports of `src/lib/core/wasm-modules/`, which is ignored by git and was not built in this worktree. Nothing was looked at in a browser. No Rust changed.
+- Not run yet (no CI): new `quick-actions.test.ts` and `tests/server/assistant-quick-actions.spec.ts` (AI-02.1 to AI-02.3); changed `assistant-chat-state.svelte.test.ts`, `editor-assistant.svelte.test.ts`, `command-palette-entries.test.ts`, `assistant-panel.spec.ts` (the AI menu has 7 items now), `assistant-preview.spec.ts` and `design-parity-assistant.spec.ts`. The size of the panel (`assistantPanelGzipBytes`, 45,000) was not measured either.
+- Left: parts 2 to 6.
+- For part 2: Review sends "Review this schema. What is wrong, missing or risky?", or "Review the 2 selected tables. ..." (`assistantMessages.quickActions.wholeMessages`). It is an ordinary message: the request has no field that says it is a review.
+- Decisions: D1 to D8.
+- Files: `apps/web/src/lib/features/assistant/` (`quick-actions.ts`, `quick-action-texts.ts`, `quick-actions.svelte`, `assistant-opening.svelte.ts`, `assistant-commands.ts`, `assistant-panel.svelte`, `assistant-chat-state.svelte.ts`), `features/shell/ai-menu.svelte`, `features/canvas-ui/command-palette.svelte`.
 - Open questions: none.

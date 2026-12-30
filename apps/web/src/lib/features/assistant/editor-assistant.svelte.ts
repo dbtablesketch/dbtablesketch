@@ -13,6 +13,7 @@ import type { AssistantChatSurroundings, OpenedAssistant } from "./open-assistan
 
 export type EditorAssistantPorts = Omit<AssistantChatSurroundings, "readProvider"> & {
   layout: AssistantLayout;
+  tableCount: () => number;
   /** Whether the person may change the open diagram; false until that is known (AI-01.5). */
   mayEdit: () => boolean;
   /** Null while the assistant is off (AI-01.4). */
@@ -45,7 +46,7 @@ export class EditorAssistant {
 
   constructor(ports: EditorAssistantPorts) {
     this.#ports = ports;
-    this.opening = new AssistantOpening(ports.layout);
+    this.opening = new AssistantOpening(ports.layout, ports);
     this.commands = createAssistantCommands(this.opening, () => this.isOffered);
   }
 

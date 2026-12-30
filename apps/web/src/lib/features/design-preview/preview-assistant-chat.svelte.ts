@@ -86,6 +86,11 @@ export class PreviewAssistantChat implements AssistantChat {
     }
   }
 
+  sendText(text: string): void {
+    this.problem = null;
+    this.#ask(text);
+  }
+
   startNewChat(): void {
     this.#endAnswer("stopped");
     this.#messages = [];

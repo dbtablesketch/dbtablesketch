@@ -161,7 +161,7 @@ test("AI-01.7 the panel's code comes only when the panel is opened, by the first
   try {
     expect(await hasPanelCode()).toBe(false);
     const items = await openAiMenu(page);
-    await expect(items).toHaveCount(3);
+    await expect(items).toHaveCount(7);
     await expect(items.first()).toContainText(/^Ask the assistant/);
     await items.first().click();
     // The heading and not Continue, so no key agrees by accident.

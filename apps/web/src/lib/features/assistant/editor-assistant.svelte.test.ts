@@ -35,6 +35,7 @@ function startEditor(changedPorts: Partial<EditorAssistantPorts> = {}) {
   };
   const assistant = new EditorAssistant({
     layout,
+    tableCount: () => 3,
     mayEdit: () => access.mayEdit,
     isSaved: () => true,
     whenStored: async () => 1,
@@ -78,7 +79,14 @@ test("AI-01.4 without an answer from the server there is none either", async () 
 test("AI-01.5 it is there only while the person may edit", async () => {
   const { access, assistant, offeredCommands } = startEditor();
   await assistant.findProvider();
-  expect(offeredCommands()).toEqual(["assistant.ask", "view.assistant"]);
+  expect(offeredCommands()).toEqual([
+    "assistant.ask",
+    "view.assistant",
+    "assistant.generateSchema",
+    "assistant.reviewSchema",
+    "assistant.explainSchema",
+    "assistant.addTables",
+  ]);
   access.mayEdit = false;
   expect(assistant.isOffered).toBe(false);
   expect(offeredCommands()).toEqual([]);

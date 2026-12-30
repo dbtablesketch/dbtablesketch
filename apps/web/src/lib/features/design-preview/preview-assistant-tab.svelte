@@ -1,5 +1,7 @@
 <!-- The AI tab on the preview's diagram: `?show=assistant` and the other names in `fake-chats.ts`. -->
 <script lang="ts">
+  import { onDestroy } from "svelte";
+
   import type { AssistantOpening } from "#lib/features/assistant/assistant-opening.svelte.ts";
   import AssistantPanel from "#lib/features/assistant/assistant-panel.svelte";
   import { withCanvasShown } from "#lib/features/code-mode/show-canvas-beside-code.ts";
@@ -12,6 +14,8 @@
 
   const editor = useEditorPreviewState();
   const diagram = usePreviewDiagram();
+
+  onDestroy(() => opening.noteTabGone());
 
   const tables = $derived(
     diagram.tables.map((table) => ({

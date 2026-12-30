@@ -67,6 +67,12 @@ export async function openAgreedAssistant(page: Page): Promise<void> {
   await expect(assistantField(page)).toBeFocused();
 }
 
+/** One of the four in a chat without messages (AI-02), by the beginning of its name. */
+export const quickAction = (page: Page, label: string): Locator =>
+  assistantPanel(page)
+    .locator("[data-quick-actions]")
+    .getByRole("button", { name: new RegExp(`^${label}`) });
+
 /** Sends a message with Enter. */
 export async function askAssistant(page: Page, message: string): Promise<void> {
   await assistantField(page).fill(message);

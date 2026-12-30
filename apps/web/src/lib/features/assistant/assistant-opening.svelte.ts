@@ -1,5 +1,8 @@
-// What opens the AI tab of the right panel (AI-01.7), for the editor and the design preview.
+// What opens the AI tab of the right panel (AI-01.7), also with one of the quick actions (AI-02), for the
+// editor and the design preview.
 import type { LayoutState } from "#lib/state/layout-state.svelte.ts";
+
+import type { ChosenQuickAction, QuickActionDiagram, QuickActionId } from "./quick-actions.ts";
 
 export type AssistantLayout = Pick<
   LayoutState,
@@ -10,10 +13,15 @@ export class AssistantOpening {
   /** Whether the panel takes the focus as soon as it is there. */
   isFocusWanted = $state(false);
 
+  /** The quick action that waits for the panel, and for the consent (AI-02.2). */
+  waitingAction = $state.raw<ChosenQuickAction | null>(null);
+
+  readonly diagram: QuickActionDiagram;
   readonly #layout: AssistantLayout;
 
-  constructor(layout: AssistantLayout) {
+  constructor(layout: AssistantLayout, diagram: QuickActionDiagram) {
     this.#layout = layout;
+    this.diagram = diagram;
   }
 
   get isTabShown(): boolean {
@@ -22,8 +30,21 @@ export class AssistantOpening {
 
   /** Opens the tab to ask something at once. */
   ask(): void {
+    this.waitingAction = null;
     this.isFocusWanted = true;
     this.#layout.showRightPanelTab("assistant");
+  }
+
+  /** Opens the tab, which then does this once, about the tables that are selected now. */
+  choose(id: QuickActionId): void {
+    const tableIds = [...this.diagram.selectedTableIds()];
+    this.ask();
+    this.waitingAction = { id, tableIds };
+  }
+
+  /** The tab is gone: whoever opens it again did not choose what waited in it. */
+  noteTabGone(): void {
+    this.waitingAction = null;
   }
 
   toggleTab(): void {

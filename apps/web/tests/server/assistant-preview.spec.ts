@@ -29,6 +29,7 @@ const pretendAnswer = "is shown on the canvas with a click.";
 const states = [
   { name: "assistant", text: "1 layout change" },
   { name: "assistant-empty", text: "You see every change before it is applied." },
+  { name: "assistant-no-tables", text: "The diagram has no tables yet." },
   { name: "assistant-consent", text: "Your messages go to api.example.com" },
   { name: "assistant-provider-changed", text: "Your messages now go to api.example.com" },
   { name: "assistant-words", text: "3 messages left today" },

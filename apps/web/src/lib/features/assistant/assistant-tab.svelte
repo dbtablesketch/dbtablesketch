@@ -3,7 +3,7 @@
   offers to try again when it did not come.
 -->
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
@@ -25,6 +25,8 @@
       untrack(() => void assistant.load());
     }
   });
+
+  onDestroy(() => assistant.opening.noteTabGone());
 
   // The tab is made anew each time it is shown, and the diagram may have changed since (AI-07.1).
   $effect(() => {

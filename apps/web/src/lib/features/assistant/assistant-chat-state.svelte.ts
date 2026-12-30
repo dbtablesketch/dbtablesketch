@@ -154,6 +154,8 @@ export class AssistantChatState implements AssistantChat {
   #viewing: { answerId: string; controller: AbortController } | null = null;
   #isCountingAgain = false;
   #stopNoticedAt = 0;
+  /** The message that is back in the field, if it was about certain tables. */
+  #returnedMessage: { text: string; aboutTableIds: readonly string[] } | null = null;
   #limitTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(ports: AssistantChatPorts) {
@@ -226,9 +228,26 @@ export class AssistantChatState implements AssistantChat {
       this.startNewChat();
     } else if (this.#canAsk() && text.trim() !== "") {
       this.draft = "";
-      this.#messages.push({ id: newObjectId(), author: "person", text });
-      void this.#ask({ sentDraft: text, continued: null, replaced: null });
+      const returned = this.#returnedMessage;
+      this.#sendMessage(text, returned?.text === text ? returned.aboutTableIds : undefined);
     }
+  }
+
+  sendText(text: string, aboutTableIds: readonly string[]): void {
+    if (this.#canAsk()) {
+      this.#sendMessage(text, aboutTableIds);
+    }
+  }
+
+  #sendMessage(text: string, aboutTableIds: readonly string[] | undefined): void {
+    this.#returnedMessage = null;
+    this.#messages.push({
+      id: newObjectId(),
+      author: "person",
+      text,
+      ...(aboutTableIds === undefined ? {} : { aboutTableIds }),
+    });
+    void this.#ask({ sentDraft: text, continued: null, replaced: null });
   }
 
   startNewChat(): void {
@@ -406,6 +425,9 @@ export class AssistantChatState implements AssistantChat {
     };
     this.#asking = asking;
     this.#problem = null;
+    const lastMessage = this.#messages.at(-1);
+    const aboutTableIds =
+      lastMessage?.author === "person" ? $state.snapshot(lastMessage.aboutTableIds) : undefined;
     const messages = this.#messages.slice(firstSentIndex(this.#messages)).map((message) => ({
       author: message.author,
       text: message.text,
@@ -444,7 +466,7 @@ export class AssistantChatState implements AssistantChat {
         providerHost: this.#provider.host,
         revision,
         messages,
-        selectedTableIds: this.#ports.selectedTableIds(),
+        selectedTableIds: aboutTableIds ?? this.#ports.selectedTableIds(),
         suggestedOperations: asking.continued?.changes?.operations ?? [],
       };
       let readingSince = performance.now();
@@ -875,7 +897,11 @@ export class AssistantChatState implements AssistantChat {
     if (this.#hasAnything(asking.answerId)) {
       this.#endAnswer(asking, "failed");
     } else if (!this.#putReplacedBack(asking)) {
-      this.#messages.splice(-2);
+      const [question] = this.#messages.splice(-2);
+      if (question?.author === "person" && question.aboutTableIds !== undefined) {
+        const { text, aboutTableIds } = $state.snapshot(question);
+        this.#returnedMessage = { text, aboutTableIds: aboutTableIds ?? [] };
+      }
       this.#keeper.noteChange();
       this.#forgetAnswer(asking.answerId);
       this.#settleViewProblems();

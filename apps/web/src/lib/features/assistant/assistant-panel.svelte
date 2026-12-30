@@ -16,14 +16,17 @@
   import type { AssistantOpening } from "./assistant-opening.svelte.ts";
   import { nextWaitingCount } from "./earlier-messages.ts";
   import { TableNames, type NamedTable } from "./named-table.ts";
+  import { draftWithQuickAction, wholeMessageOf } from "./quick-action-texts.ts";
+  import type { ChosenQuickAction } from "./quick-actions.ts";
+  import QuickActions from "./quick-actions.svelte";
 
   type Props = {
     chat: AssistantChat;
     /** The diagram's tables, which an answer can name (AI-06.6). */
     tables: readonly NamedTable[];
     onLocateTable: (tableId: string) => void;
-    /** What opened the panel, which can want the focus in it. */
-    opening?: AssistantOpening;
+    /** What opened the panel, which can want the focus in it, or a quick action done. */
+    opening: AssistantOpening;
   };
 
   let { chat, tables, onLocateTable, opening }: Props = $props();
@@ -155,11 +158,39 @@
   });
 
   $effect(() => {
-    if (opening?.isFocusWanted) {
+    if (opening.isFocusWanted) {
       opening.isFocusWanted = false;
       void focusNextStep();
     }
   });
+
+  /** Kept until the person agreed to where messages go (AI-02.2). */
+  const waitingMessage = $derived(
+    opening.waitingAction === null ? null : wholeMessageOf(opening.waitingAction),
+  );
+  $effect(() => {
+    const action = opening.waitingAction;
+    if (action !== null && (chat.consent === "given" || chat.closedReason !== null)) {
+      opening.waitingAction = null;
+      untrack(() => void startQuickAction(action));
+    }
+  });
+
+  async function startQuickAction(action: ChosenQuickAction) {
+    if (chat.closedReason !== null) {
+      return;
+    }
+    const message = wholeMessageOf(action);
+    if (message !== null && canAsk) {
+      followEnd();
+      chat.sendText(message, action.tableIds);
+    } else {
+      // Where it cannot be sent now, as during an answer, it is there to send later.
+      chat.draft = draftWithQuickAction(chat.draft, action);
+    }
+    await tick();
+    field?.focusEnd();
+  }
 
   /** The field, or what stands in its place. */
   async function focusNextStep() {
@@ -247,9 +278,12 @@
   >
     <div bind:this={messageContents}>
       {#if chat.messages.length === 0}
-        <div class="flex flex-col gap-1" data-chat-empty>
-          <h2 class="text-sm font-medium">{assistantMessages.emptyHeading}</h2>
-          <p class="text-xs text-muted-foreground">{assistantMessages.emptyText}</p>
+        <div class="flex flex-col gap-3" data-chat-empty>
+          <div class="flex flex-col gap-1">
+            <h2 class="text-sm font-medium">{assistantMessages.emptyHeading}</h2>
+            <p class="text-xs text-muted-foreground">{assistantMessages.emptyText}</p>
+          </div>
+          <QuickActions {opening} isClosed={chat.closedReason !== null} />
         </div>
       {:else}
         <ol class="flex flex-col gap-4">
@@ -294,6 +328,7 @@
         bind:this={consent}
         provider={chat.provider}
         hasProviderChanged={chat.consent === "provider_changed"}
+        {waitingMessage}
         onAgree={() => void giveConsent()}
       />
     {:else}

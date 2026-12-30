@@ -26,7 +26,13 @@ export type AssistantSuggestion = {
   undoProblem: string | null;
 };
 
-export type PersonMessage = { id: string; author: "person"; text: string };
+export type PersonMessage = {
+  id: string;
+  author: "person";
+  text: string;
+  /** The tables it was about when it was written, for one that says so (AI-02.3); else what is selected. */
+  aboutTableIds?: readonly string[];
+};
 
 export type AssistantAnswer = {
   id: string;
@@ -65,6 +71,8 @@ export interface AssistantChat {
   giveConsent(): void;
   /** Sends the draft, or starts a new chat when it is `/new`. */
   send(): void;
+  /** Sends a message that is about these tables, and leaves the draft as it is (AI-02.3). */
+  sendText(text: string, aboutTableIds: readonly string[]): void;
   /** Empties the chat and deletes what is stored of it (AI-09.3). An answer that runs ends. */
   startNewChat(): void;
   stop(): void;

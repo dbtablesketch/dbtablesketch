@@ -194,6 +194,48 @@ test("AI-06.1 a question waits for the editor's changes and has the revision wit
   chat.close();
 });
 
+test("AI-02.3 a message about certain tables names them whatever is selected later, also when asked again", async () => {
+  let selectedTableIds = ["users", "orders"];
+  const { answers, chat, send } = openChat({ selectedTableIds: () => selectedTableIds });
+  chat.draft = "Half a sentence";
+  chat.sendText("Explain the 2 selected tables.", ["users", "orders"]);
+  selectedTableIds = ["posts"];
+  await settle();
+  expect(chat.draft).toBe("Half a sentence");
+  expect(answers[0]?.question.selectedTableIds).toEqual(["users", "orders"]);
+  expect(answers[0]?.question.messages).toEqual([
+    { author: "person", text: "Explain the 2 selected tables." },
+  ]);
+  await answers[0]!.give(text("They are."), ended, "end");
+
+  chat.askAgain();
+  await settle();
+  expect(answers[1]?.question.selectedTableIds).toEqual(["users", "orders"]);
+  await answers[1]!.give(text("They are."), ended, "end");
+  expect((await send("And this one?")).question.selectedTableIds).toEqual(["posts"]);
+  chat.close();
+});
+
+test("AI-02.3 a message that came back into the field is still about its tables", async () => {
+  const { answers, chat } = openChat();
+  chat.sendText("Explain this schema.", []);
+  await settle();
+  await answers[0]!.give(new Error("away"));
+  expect(chat.draft).toBe("Explain this schema.");
+  chat.send();
+  await settle();
+  expect(answers[1]?.question.selectedTableIds).toEqual([]);
+  chat.close();
+});
+
+test("AI-02.2 without the consent a message of a quick action is not sent", async () => {
+  const { answers, chat } = openChat({ hasConsent: () => false });
+  chat.sendText("Review this schema.", []);
+  await settle();
+  expect(answers).toHaveLength(0);
+  expect(chat.messages).toEqual([]);
+});
+
 test("AI-06.1 without the editor's changes on the server nothing is asked", async () => {
   const { chat, answers, send } = openChat({ whenStored: async () => null });
   await send("Explain it.");

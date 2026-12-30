@@ -632,6 +632,7 @@
           // The level is known once the document is open.
           mayEdit: () => documentVersion > 0 && isChangeAllowed(),
           isSaved: () => (access?.level ?? null) !== null,
+          tableCount: () => index.tables.length,
           selectedTableIds: () => exportSelectedTableIds,
           whenStored: async () => {
             // With autosave off only Save saves, and there is no revision until then.

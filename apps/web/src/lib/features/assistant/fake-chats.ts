@@ -98,6 +98,8 @@ const beginning = wishlistText.slice(0, wishlistText.indexOf("\n\nI also"));
 const chats: Record<string, () => FakeChat> = {
   assistant: () => ({ messages: [question, answer({ suggestion: openSuggestion() })] }),
   "assistant-empty": () => ({ messages: [] }),
+  // The quick actions as on a diagram without tables (`load-preview-assistant.ts`).
+  "assistant-no-tables": () => ({ messages: [] }),
   "assistant-consent": () => ({ messages: [], consent: "needed" }),
   "assistant-provider-changed": () => ({
     messages: [question, answer({ suggestion: openSuggestion() })],

@@ -18,6 +18,13 @@ const markOrder: readonly ChangeMark[] = ["added", "changed", "removed"];
 const counted = (count: number, [one, several]: [string, string]) =>
   `${count.toLocaleString("en")} ${count === 1 ? one : several}`;
 
+const schemaOrSelected = (selectedCount: number) =>
+  selectedCount === 0
+    ? "this schema"
+    : selectedCount === 1
+      ? "the selected table"
+      : `the ${selectedCount.toLocaleString("en")} selected tables`;
+
 export const assistantMessages = {
   panel: "Assistant",
   chat: "Chat with the assistant",
@@ -40,6 +47,23 @@ export const assistantMessages = {
       "the changes suggested so far, when you continue an answer",
     ] as readonly string[],
     agree: "Continue",
+    /** Under a quick action that waits for Continue (AI-02.2). */
+    alsoSends: (message: string) => `Continue also sends your message: ${message}`,
+  },
+
+  /** What the quick actions send, or begin in the field (AI-02.1). They are the person's messages. */
+  quickActions: {
+    beginnings: { generate: "Make a schema for ", add: "Add tables for " },
+    wholeMessages: {
+      review: (selectedCount: number) =>
+        `Review ${schemaOrSelected(selectedCount)}. What is wrong, missing or risky?`,
+      explain: (selectedCount: number) =>
+        `Explain ${schemaOrSelected(selectedCount)}. ${
+          selectedCount > 1
+            ? "What are they for, and how do they fit into the rest?"
+            : "What is it for, and how does it fit together?"
+        }`,
+    },
   },
 
   field: "Message",

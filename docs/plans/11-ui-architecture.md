@@ -784,6 +784,12 @@ AI-01, AI-11), and the panel is in the editor (task `assistant-panel`):
   that ends drops the answer that runs. Its code is loaded when the tab is first
   shown (`open-assistant.ts`), with a budget of its own
   (`assistantPanelGzipBytes`)
+- The quick actions (AI-02, `features/assistant/quick-actions.ts`) are commands, items
+  of the AI menu and buttons of an empty chat. All of them go through
+  `AssistantOpening.choose`, which keeps the action and the tables selected at that
+  moment until the panel is there and the person agreed to where messages go; closing
+  the tab drops it. A command with `isListedWhileUnavailable` stands in the palette
+  with its reason while it cannot run
 - A command with `isOffered` is unknown to every menu, key and the palette while
   that is false; one that is only not available shows disabled
 - The panel asks and reads the stream as `13-assistant-answers.md` says. It

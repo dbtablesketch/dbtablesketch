@@ -33,6 +33,7 @@ test.use({ launchOptions: { args: ["--disable-lcd-text"] } });
 const viewNames = [
   "assistant",
   "assistant-empty",
+  "assistant-no-tables",
   "assistant-consent",
   "assistant-words",
   "assistant-counting",
