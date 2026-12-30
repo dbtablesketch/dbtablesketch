@@ -160,6 +160,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Changed
 
+- On a server, the dashboard and the settings pages have your avatar in the top right corner, with a menu that leads to your profile settings and signs you out. Before, Sign out was only at the end of Settings > Account.
 - DBTableSketch is now under the Apache License 2.0 instead of the AGPL-3.0. You can use, change and share it freely. When you share it or something made from it, keep the NOTICE file, which credits this project, and say in the files you changed that you changed them. The releases before this one stay under the AGPL-3.0.
 - Until 1.0.0 the server comes with Docker alone. New betas have no single files for Linux, macOS and Windows to download; those of the betas before stay on their release pages, and the files come back with 1.0.0.
 - Opening the app shows your diagrams, not the diagram you had open last. A link to a diagram still opens it, and on a server the same holds for the dashboard.

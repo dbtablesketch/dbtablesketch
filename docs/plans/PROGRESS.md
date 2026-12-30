@@ -775,4 +775,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2026-12-30: Merged Connect an agent and the reference pages (#1420, five parts):
   12 criteria ticked, 1306 / 1423; archived.
 - 2026-12-31: The pointer of each tool and the laser's size while presenting (#1443):
-  2 criteria ticked, 1308 / 1440. Planned RT-08 and RT-09 (D39).
+  2 criteria ticked. Planned RT-08 and RT-09 (D39). An avatar with a menu in the
+  corner of the dashboard and the settings (#1445, AC-01.9): 1309 / 1441.

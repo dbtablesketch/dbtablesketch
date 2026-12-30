@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 278 / 338 features, 1308 / 1440 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 278 / 338 features, 1309 / 1441 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release with threads pinned on the canvas, a person's own AI key, and following and drawing together (Phase 4b); later phases get theirs before they start.
 
@@ -267,7 +267,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [VH-06](02-diagrams-and-storage.md#vh-06-version-history-of-a-public-diagram) | Version history of a public diagram | Phase 2 | 3 | Accepted 2026-12-26 |
 | [VH-07](02-diagrams-and-storage.md#vh-07-a-version-before-a-proposal-is-applied) | A version before a proposal is applied | Phase 4 | 3 | In progress |
 | [VH-08](02-diagrams-and-storage.md#vh-08-compare-two-versions-side-by-side) | Compare two versions side by side | Phase 2 | 3 | Accepted 2026-12-26 |
-| [AC-01](02-diagrams-and-storage.md#ac-01-sign-up-log-in-profile-manage-account) | Sign up, log in, profile, manage account | Phase 1b | 8 | Accepted 2026-12-24 |
+| [AC-01](02-diagrams-and-storage.md#ac-01-sign-up-log-in-profile-manage-account) | Sign up, log in, profile, manage account | Phase 1b | 9 | Accepted 2026-12-24 |
 | [AC-02](02-diagrams-and-storage.md#ac-02-delete-account) | Delete account | Phase 1b | 5 | Accepted 2026-12-24 |
 | [AC-05](02-diagrams-and-storage.md#ac-05-password-reset-by-email) | Password reset by email | Phase 3 | 6 | Accepted 2026-12-29 |
 | [AC-06](02-diagrams-and-storage.md#ac-06-email-notifications) | Email notifications | Phase 3 | 7 | Accepted 2026-12-29 |
