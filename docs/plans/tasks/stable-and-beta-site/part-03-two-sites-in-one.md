@@ -18,6 +18,12 @@ What only `develop` has is at `/next/` and nowhere else.
 - `website/lib/download/shown-release.ts` picks one release for the whole site. The root wants the newest stable one, `/next/` the newest beta: its picker needs the channel.
 - `remove-download-page.ts` takes the page away when no release is shown, for each build on its own.
 - Fumadocs has a banner component; the site's own look and both themes count, and the banner is read by a screen reader once.
+- Begin with the check runs of `c60b18bd`: the unit tests of parts 1 and 2 run there for the first time. This handover commit is only local, so that the run goes on. The queue is long (three branches and `develop`): build this part first, look then, fix what failed in a commit of its own, and push once, after the jobs `js`, `e2e` and `website build` of that run have ended.
+- `/next/api/` and `/next/mcp/` go away here (D4), and each build shows the release of its channel.
+- `repositoryFileLink` of the stable docs links files at the stable tag, not at `blob/develop`: mend it here, with the tag in the setting that names the content.
+- The time counts: one more site with two builds of the website and two of the app. Write the minutes of `website build` before and after into Handoff, and when it is more than 4 minutes longer, say what could go.
+- Look at the banner in light and dark and at 390 px in the dev server or a local build, which is no test.
+- Begin with the check runs of `c60b18bd`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

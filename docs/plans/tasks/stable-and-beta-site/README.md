@@ -132,6 +132,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
     `blob/develop` in the stable docs too.
 - Known difference (part 1): with the history there, About names the release when
   the built commit itself has its tag (`apps/web/vite.config.ts`).
+- Checked by the adviser on the commit, read line by line: the names of today, the lint rule, the build of a tag and its cache; its tests were still open in CI
 - Left: parts 3 to 5.
 - Decisions: D5 and D6.
 - Files: the ones above, every file with a stored name (its line and the
