@@ -112,6 +112,7 @@ export const databaseTestFiles = [
   "proposal_rights",
   "proposal_store",
   "proposals_api",
+  "proposals_on_newer_diagrams",
   "reset_password",
   "secrets",
   "sessions",

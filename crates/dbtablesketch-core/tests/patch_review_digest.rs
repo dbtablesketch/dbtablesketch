@@ -160,6 +160,7 @@ fn every_listed_value_counts() {
     assert_eq!(digests.len(), patch_count, "two patches have one digest");
 }
 
+// AC: PR-05.4
 #[test]
 fn the_looks_do_not_count() {
     let mut session = shop();
@@ -177,6 +178,7 @@ fn the_looks_do_not_count() {
     assert_eq!(session.digest(json!(with_looks)), before);
 }
 
+// AC: PR-05.4
 #[test]
 fn somebody_elses_change_counts_only_where_it_is_listed() {
     let operations =
@@ -213,4 +215,30 @@ fn somebody_elses_change_counts_only_where_it_is_listed() {
         before,
         "the old value is another"
     );
+}
+
+// AC: PR-05.4
+#[test]
+fn what_is_new_in_a_table_that_goes_away_counts() {
+    let operations = json!([{ "op": "table.delete", "id": "users" }]);
+    let before = shop().digest(operations.clone());
+    for new_content in [
+        json!({ "op": "column.add", "table_id": "users",
+            "column": { "id": "users-age", "name": "age" } }),
+        json!({ "op": "index.add", "table_id": "users", "index": { "id": "by-email",
+            "name": "by_email", "kind": "index", "method": null,
+            "parts": [{ "column_id": "users-email", "order": "asc" }], "comment": "" } }),
+        // A line to the table goes with it.
+        json!({ "op": "relationship.add", "relationship": { "id": "paid-by", "kind": "many_to_one",
+            "from": { "table_id": "orders", "column_ids": ["orders-id"] },
+            "to": { "table_id": "users", "column_ids": ["users-id"] } } }),
+    ] {
+        let mut session = shop();
+        session.apply(json!([new_content]));
+        assert_ne!(
+            session.digest(operations.clone()),
+            before,
+            "{new_content} is lost unseen"
+        );
+    }
 }

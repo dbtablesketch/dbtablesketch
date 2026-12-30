@@ -6,7 +6,7 @@ mod common;
 
 use axum::extract::FromRef;
 use axum::http::{Method, StatusCode};
-use dbtablesketch_core::protocol::{Bytes, TextChange};
+use dbtablesketch_core::protocol::TextChange;
 use dbtablesketch_server::features::access::level::AccessLevel;
 use dbtablesketch_server::features::live::live_diagram::{BatchAnswer, JoinAnswer, LiveEvent};
 use dbtablesketch_server::features::live::sent_batch::{SentBatch, SentChange, SentCode};
@@ -19,9 +19,9 @@ use time::Duration;
 
 use common::discussion_steps::{change_library, grant_member, numbered_id, owner_user_id};
 use common::proposal_steps::{
-    add_proposal_with_patch, apply_body, declined, digest_on, everything_but_sessions,
-    library_proposals_path, read_proposals, review_on, send_apply, send_decline, send_reopen,
-    stored_library,
+    add_proposal_with_patch, apply_body, declined, digest_on, document_of_review,
+    everything_but_sessions, library_proposals_path, read_proposals, review_on, send_apply,
+    send_decline, send_reopen, stored_library,
 };
 use common::sharing_server::{
     Answer, LIBRARY_DOCUMENT, LIBRARY_ID, OWNER_NAME, SharingServer, request_for, respaced_library,
@@ -94,8 +94,7 @@ fn compared(document: &str) -> Value {
 }
 
 fn reviewed_document(review: &Value) -> Value {
-    let Bytes(bytes) = Bytes::from_json(&review["bytes"]).expect("the document of the review");
-    compared(&String::from_utf8(bytes).expect("the document is a text"))
+    compared(&document_of_review(review))
 }
 
 // AC: PR-04.1, VH-07.1

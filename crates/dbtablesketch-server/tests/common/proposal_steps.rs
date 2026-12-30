@@ -50,6 +50,11 @@ impl CoreEnvironment for ReviewEnvironment {
 
 /// The review of a stored patch on this document, as a browser's own core makes it.
 pub fn review_on(document: &str, patch: &str) -> Value {
+    review_since(document, patch, &Value::Null)
+}
+
+/// As [`review_on`], with what was edited since the review that listed `first_changes`.
+pub fn review_since(document: &str, patch: &str, first_changes: &Value) -> Value {
     let mut core = Core::new("0.0.0");
     let mut call = |request_type: &str, payload: Value| {
         let request = json!({ "v": 1, "id": 1, "type": request_type, "payload": payload });
@@ -64,8 +69,14 @@ pub fn review_on(document: &str, patch: &str) -> Value {
     let bytes = Bytes::marker_of(document.as_bytes());
     call("open", json!({ "bytes": bytes }));
     let operations: Value = serde_json::from_str(patch).expect("the patch is JSON");
-    let payload = json!({ "ops": operations, "snap_step": 12 });
+    let payload = json!({ "ops": operations, "first_changes": first_changes, "snap_step": 12 });
     call("patch.review", payload)
+}
+
+/// The document with the patch, as the review shows it.
+pub fn document_of_review(review: &Value) -> String {
+    let Bytes(bytes) = Bytes::from_json(&review["bytes"]).expect("the document of the review");
+    String::from_utf8(bytes).expect("the document is a text")
 }
 
 /// The digest of [`review_on`], which an apply sends.
