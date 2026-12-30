@@ -993,7 +993,7 @@
       "post": {
         "operationId": "sendProposal",
         "summary": "Propose a change to a diagram",
-        "description": "Stores a change for a person to decide about. The diagram stays as it is until somebody who may edit it applies the proposal. The server runs the patch on a copy of the diagram first, so one that does not fit is refused at once with the operation that fails. A diagram takes 100 open proposals. An answer that is an error has stored nothing. A program that lost the answer can send the same request again with the same `Idempotency-Key` and gets the first proposal instead of a second one. Needs the scope `read_write`, and that the token's person may comment on the diagram.",
+        "description": "Stores a change for a person to decide about. The diagram stays as it is until somebody who may edit it applies the proposal. The server runs the patch on a copy of the diagram first, so one that does not fit is refused at once with the operation that fails. The example adds a column, renames another one and adds a table with a relationship to the diagram that the example of `/v1/diagrams/{diagram_id}/schema` shows. A diagram takes 100 open proposals. An answer that is an error has stored nothing. A program that lost the answer can send the same request again with the same `Idempotency-Key` and gets the first proposal instead of a second one. Needs the scope `read_write`, and that the token's person may comment on the diagram.",
         "security": [{ "apiToken": ["read_write"] }],
         "parameters": [
           {
@@ -1023,18 +1023,67 @@
             "application/json": {
               "schema": { "$ref": "#/components/schemas/NewProposal" },
               "example": {
-                "title": "Add the day a bicycle comes back",
-                "message": "The rental form asks for it.",
+                "title": "Keep the rentals",
+                "message": "The rental form asks who has a bicycle and until when.",
                 "patch": {
                   "version": 1,
                   "ops": [
                     {
                       "op": "column.add",
-                      "table_id": "0193c5d2-7a40-7000-8000-00000000d001",
+                      "table_id": "0193c5d2-7a40-7000-8000-00000000b002",
                       "column": {
-                        "id": "returned_on",
-                        "name": "returned_on",
-                        "type": { "name": "date", "params": [], "array_dims": 0 }
+                        "id": "serviced_on",
+                        "name": "serviced_on",
+                        "type": { "name": "date", "params": [], "array_dims": 0 },
+                        "nullable": true
+                      }
+                    },
+                    {
+                      "op": "column.update",
+                      "id": "0193c5d2-7a40-7000-8000-00000000c002",
+                      "set": { "name": "title" }
+                    },
+                    {
+                      "op": "table.add",
+                      "table": {
+                        "id": "rentals",
+                        "name": "rentals",
+                        "columns": [
+                          {
+                            "id": "rentals_id",
+                            "name": "id",
+                            "type": { "name": "int", "params": [], "array_dims": 0 },
+                            "unsigned": true,
+                            "nullable": false,
+                            "primary_key": true,
+                            "auto_increment": true
+                          },
+                          {
+                            "id": "rentals_bicycle_id",
+                            "name": "bicycle_id",
+                            "type": { "name": "int", "params": [], "array_dims": 0 },
+                            "unsigned": true,
+                            "nullable": false
+                          },
+                          {
+                            "id": "rentals_returned_on",
+                            "name": "returned_on",
+                            "type": { "name": "date", "params": [], "array_dims": 0 },
+                            "nullable": true
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "op": "relationship.add",
+                      "relationship": {
+                        "id": "rentals_to_bicycles",
+                        "kind": "many_to_one",
+                        "from": { "table_id": "rentals", "column_ids": ["rentals_bicycle_id"] },
+                        "to": {
+                          "table_id": "0193c5d2-7a40-7000-8000-00000000b002",
+                          "column_ids": ["0193c5d2-7a40-7000-8000-00000000c003"]
+                        }
                       }
                     }
                   ]
@@ -1063,8 +1112,8 @@
                   "data": {
                     "id": "0193c5d2-7a40-7000-8000-00000000c001",
                     "diagram_id": "0193c5d2-7a40-7000-8000-00000000a002",
-                    "title": "Add the day a bicycle comes back",
-                    "message": "The rental form asks for it.",
+                    "title": "Keep the rentals",
+                    "message": "The rental form asks who has a bicycle and until when.",
                     "state": "open",
                     "created_at": "2026-12-10T09:00:00Z",
                     "expires_at": "2027-01-09T09:00:00Z",
@@ -1072,7 +1121,7 @@
                     "decline_reason": null,
                     "applied_revision": null,
                     "applied_version_id": null,
-                    "counts": { "added": 1, "changed": 1, "removed": 0, "layout": 0 },
+                    "counts": { "added": 3, "changed": 2, "removed": 0, "layout": 0 },
                     "url": "/d/0193c5d2-7a40-7000-8000-00000000a002?proposal=0193c5d2-7a40-7000-8000-00000000c001"
                   }
                 }
@@ -1281,16 +1330,16 @@
                   "data": {
                     "id": "0193c5d2-7a40-7000-8000-00000000c001",
                     "diagram_id": "0193c5d2-7a40-7000-8000-00000000a002",
-                    "title": "Add the day a bicycle comes back",
-                    "message": "The rental form asks for it.",
+                    "title": "Keep the rentals",
+                    "message": "The rental form asks who has a bicycle and until when.",
                     "state": "declined",
                     "created_at": "2026-12-10T09:00:00Z",
                     "expires_at": "2027-01-09T09:00:00Z",
                     "closed_at": "2026-12-11T14:20:00Z",
-                    "decline_reason": "The invoice has it already.",
+                    "decline_reason": "Another database has them already.",
                     "applied_revision": null,
                     "applied_version_id": null,
-                    "counts": { "added": 1, "changed": 1, "removed": 0, "layout": 0 },
+                    "counts": { "added": 3, "changed": 2, "removed": 0, "layout": 0 },
                     "url": "/d/0193c5d2-7a40-7000-8000-00000000a002?proposal=0193c5d2-7a40-7000-8000-00000000c001"
                   }
                 }

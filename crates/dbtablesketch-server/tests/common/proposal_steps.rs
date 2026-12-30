@@ -118,6 +118,41 @@ pub async fn send_apply(
         .await
 }
 
+/// Applies a proposal for any diagram as the app does: reads both, makes the review and sends its digest.
+pub async fn apply_as_reviewed(
+    server: &SharingServer,
+    session_token: &str,
+    diagram_id: &str,
+    proposal_id: &str,
+    batch_id: &str,
+) -> Answer {
+    let diagram_path = format!("/api/diagrams/{diagram_id}");
+    let proposal_path = format!("{diagram_path}/proposals/{proposal_id}");
+    let read = async |path: &str| {
+        let answer = server
+            .send(Method::GET, path, None, Some(session_token))
+            .await;
+        assert_eq!(answer.status, StatusCode::OK, "{path}");
+        answer.json()
+    };
+    let document = read(&diagram_path).await["document"].to_string();
+    let proposal = read(&proposal_path).await;
+    let review = review_since(
+        &document,
+        &proposal["ops"].to_string(),
+        &proposal["first_changes"],
+    );
+    let digest = review["digest"].as_str().expect("a digest");
+    server
+        .send(
+            Method::POST,
+            &format!("{proposal_path}/apply"),
+            Some(&apply_body(batch_id, digest).to_string()),
+            Some(session_token),
+        )
+        .await
+}
+
 /// Stores an open proposal of nobody for the library, with this title and patch.
 pub async fn add_proposal_with_patch(
     server: &SharingServer,

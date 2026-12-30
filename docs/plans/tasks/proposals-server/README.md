@@ -107,6 +107,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D22 (2026-12-30, part 7): the open proposals are counted for a `proposal` message after the write, one message after the other, so the last number told is the newest; two writes at the same moment may both be told with the number after both. Reason: it needs no lock around the writes, and the badge is right in the end.
 - D23 (2026-12-30, part 7): what stores nothing is told to nobody: a refusal, a request sent again with its key, reopening an open one. A write that another server on the same database took is not told either. Reason: `09-core-interface.md` has no count to compare with, as discussions have, and says that the list is read again after `joined`.
 - D24 (2026-12-30, part 7): the move dialog counts open and closed proposals, as it counts open and resolved discussions, and says only "Its 2 proposals go with it.". Reason: all of them move, and no text may say yet where they are seen.
+- D25 (2026-12-30, part 8): the example in `openapi/v1.json` is a proposal for the diagram its `/schema` example shows, with the three changes of AP-07.6, and a test stores that diagram and sends the body as it stands. Reason: a reader can follow each id from one example to the other, and neither can go stale alone.
+- D26 (2026-12-30, part 8): the changelog says nothing of the two routes of `/v1` yet; `proposals-panel` writes one entry for all of it. Reason: a line about sending has to say that a person applies the proposal, and no page offers that before the panel.
+- D27 (2026-12-30, part 8): the times of sending and applying on 2,000 tables are printed by `tests/proposal_speed.rs` in CI's optimized run, and not judged. Reason: no criterion has a limit for them.
 
 ## Handoff
 

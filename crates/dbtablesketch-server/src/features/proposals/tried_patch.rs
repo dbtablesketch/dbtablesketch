@@ -6,12 +6,13 @@ use std::sync::Arc;
 
 use dbtablesketch_core::file_format::{read_document, write_compact_json};
 use dbtablesketch_core::protocol::{Bytes, CoreFailure, ErrorCode};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::proposal::ChangeCounts;
 use crate::error::AppError;
 use crate::features::auth::clock::Clock;
-use crate::features::diagram_making::{CoreSession, SNAP_STEP, run_on_import_thread};
+use crate::features::diagram_making::patch_review::review_on_this_thread;
+use crate::features::diagram_making::run_on_import_thread;
 
 /// The lists of a review that are kept with the proposal, to tell later what was edited since (PR-05.2).
 const KEPT_LISTS: [&str; 4] = ["added", "changed", "removed", "schemas"];
@@ -96,18 +97,7 @@ pub(super) fn review_operations(
     clock: Arc<dyn Clock>,
     max_diagram_bytes: usize,
 ) -> Result<(Value, ChangeCounts), AppError> {
-    let mut session = CoreSession::new(clock, max_diagram_bytes);
-    session
-        .request(
-            "open",
-            json!({ "bytes": Bytes::marker_of(document.as_bytes()) }),
-        )
-        .map_err(|_| AppError::internal("the document of a stored diagram is not readable"))?;
-    let review = session
-        .request(
-            "patch.review",
-            json!({ "ops": operations, "gives_ids": gives_ids, "snap_step": SNAP_STEP }),
-        )
+    let review = review_on_this_thread(document, operations, gives_ids, clock, max_diagram_bytes)?
         .map_err(refusal)?;
     let counts = counts_of(&review);
     if [counts.added, counts.changed, counts.removed, counts.layout] == [0; 4] {
@@ -139,17 +129,13 @@ fn counts_of(review: &Value) -> ChangeCounts {
 }
 
 /// The answer to a patch the core does not run. The core's words go along, since whoever sends the patch
-/// may read the diagram they name. A failure of the core itself is told without them: its cause is
-/// written to the log, where nothing of a patch belongs.
+/// may read the diagram they name.
 fn refusal(failure: CoreFailure) -> AppError {
     let operation_index = failure
         .details
         .as_ref()
         .and_then(|details| details.get("op_index")?.as_u64());
     match failure.code {
-        ErrorCode::Internal | ErrorCode::NoDocument | ErrorCode::Cancelled => {
-            AppError::internal("the core failed while it tried a patch")
-        }
         ErrorCode::TooLarge => AppError::SchemaTooLarge,
         // No operation is at fault: the stored diagram is of a newer version.
         ErrorCode::Unsupported if operation_index.is_none() => AppError::FormatTooNew,
@@ -200,15 +186,5 @@ mod tests {
         let message = shortened(&"many words ".repeat(1_000));
         assert_eq!(message.chars().count(), LONGEST_MESSAGE + 1);
         assert!(message.ends_with(LEFT_OUT));
-    }
-
-    // AC: PR-01.2
-    #[test]
-    fn pr_01_2_a_failure_of_the_core_is_told_without_its_words() {
-        let failure = CoreFailure::new(ErrorCode::Internal, "stopped at marmalade");
-        let AppError::Internal(cause) = refusal(failure) else {
-            panic!("a failure of the core is the server's");
-        };
-        assert!(!cause.to_string().contains("marmalade"));
     }
 }

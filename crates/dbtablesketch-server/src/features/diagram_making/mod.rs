@@ -9,7 +9,6 @@ pub mod patch_input;
 pub mod patch_review;
 pub mod service;
 
-pub(crate) use core_session::{CoreSession, SNAP_STEP};
 pub(crate) use import_thread::run_on_import_thread;
 pub use import_thread::without_quoted_inputs;
 pub use made_diagram::{

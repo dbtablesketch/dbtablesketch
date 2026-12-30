@@ -23,20 +23,22 @@ pub async fn review_patch(
     max_diagram_bytes: usize,
 ) -> Result<Result<Value, CoreFailure>, AppError> {
     run_on_import_thread(move || {
-        let session = CoreSession::new(clock, max_diagram_bytes);
-        review(&document, operations, gives_ids, session)
+        let operations = Value::Array(operations);
+        review_on_this_thread(&document, operations, gives_ids, clock, max_diagram_bytes)
     })
     .await?
 }
 
-/// As [`review_patch`], on the thread it is called on. A failure of the core itself says nothing of the
-/// patch, whose words its message could hold.
-fn review(
+/// As [`review_patch`], on the thread it is called on, for a caller that is on an import's thread already.
+/// A failure of the core itself says nothing of the patch, whose words its message could hold.
+pub(crate) fn review_on_this_thread(
     document: &str,
-    operations: Vec<Value>,
+    operations: Value,
     gives_ids: bool,
-    mut session: CoreSession,
+    clock: Arc<dyn Clock>,
+    max_diagram_bytes: usize,
 ) -> Result<Result<Value, CoreFailure>, AppError> {
+    let mut session = CoreSession::new(clock, max_diagram_bytes);
     let opening = json!({
         "bytes": Bytes::marker_of(document.as_bytes()),
         "format": "dbtablesketch",
@@ -45,7 +47,15 @@ fn review(
         .request("open", opening)
         .map_err(|_| AppError::internal("the core did not open a stored document"))?;
     let patch = json!({ "ops": operations, "gives_ids": gives_ids, "snap_step": SNAP_STEP });
-    match session.request("patch.review", patch) {
+    refusal_or_own_failure(session.request("patch.review", patch))
+}
+
+/// The review, or why the patch is refused. When the core failed for another reason than the patch, that is
+/// the server's failure, told without the core's words.
+fn refusal_or_own_failure(
+    reviewed: Result<Value, CoreFailure>,
+) -> Result<Result<Value, CoreFailure>, AppError> {
+    match reviewed {
         Err(failure)
             if matches!(
                 failure.code,
@@ -55,5 +65,20 @@ fn review(
             Err(AppError::internal("the core did not review a patch"))
         }
         reviewed => Ok(reviewed),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // AC: PR-01.2
+    #[test]
+    fn pr_01_2_a_failure_of_the_core_is_told_without_its_words() {
+        let failure = CoreFailure::new(ErrorCode::Internal, "stopped at marmalade");
+        let Err(AppError::Internal(cause)) = refusal_or_own_failure(Err(failure)) else {
+            panic!("a failure of the core is the server's");
+        };
+        assert!(!cause.to_string().contains("marmalade"));
     }
 }
