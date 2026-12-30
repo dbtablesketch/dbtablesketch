@@ -17,6 +17,9 @@ A ninth tool without its cases fails.
 - One text for not found: an unknown id, the level none and another place are compared as text, without the mark's random value.
 - The nested inputs of AP-10.7 are in `tests/deep_inputs.rs`; as an argument, `ddl` and `dbml` are a text of any depth, while a `patch` is cut at `serde_json`'s depth and is an error of the body.
 - The queue of AP-10.6 is one for both doors: ten waiting imports of `/v1` make a tool wait.
+- When the first proposal of an equal call was deleted by a person meanwhile, `send_once` answers `proposal_not_found`, and `finding_failure` in `propose_changes.rs` then says that `list_diagrams` has the diagrams, which does not help. Say what `create_diagram` says when its first diagram is gone: the same call made a proposal that is not there any more, and another title makes a new one. With a test.
+- All eight tools have a function now, so the walk over `tools.json` has no exception: a tool without an example call fails.
+- Begin with the check runs of `f6e0e329`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

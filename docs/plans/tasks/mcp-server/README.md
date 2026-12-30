@@ -147,6 +147,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - The next free migration number is 0028. The plan of `proposals-server` is in `docs/plans/archive/proposals-server/`.
 - A test in a file of `databaseTestFiles` that opens no database stands in `TESTS_WITHOUT_A_DATABASE` (`crates/dbtablesketch-server/tests/common/test_database.rs`), else the `acceptance` job fails.
 - `assistant-panel` (#1400) runs beside this task, in the editor and in the core's undo history.
+- Checked by the adviser on the code of both commits, by reading what is said of a proposal in each state, the refusals between marks, the equal call of a proposal that was decided, and the service that the two doors share; D29 to D31 are accepted; its own Rust tests have not run yet
 - Left: parts 9 and 10. The Playwright half of MC-04.3 ("Sara, through MCP" in the panel) comes with `proposals-panel`.
 - Local checks: `cargo check`, `clippy` (the server, and the 5 test files that changed or are new), `cargo fmt --check` and prettier on the changed script and doc pass. `bun run check` passes its format and lint; its types have 5 errors, all for the WASM modules, which are not built in this worktree.
 - Decisions: D1 to D31; D29 to D31 are part 8's.
