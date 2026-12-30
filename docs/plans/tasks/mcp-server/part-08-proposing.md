@@ -14,6 +14,9 @@ An agent suggests a change to a diagram and can ask later what was decided.
 
 ## Known facts
 
+- From `proposals-server` (its README's Handoff, For `mcp-server`, has the calls one by one): `find_open_to_proposals`, then `ProposalService::send` with `SentThrough::Mcp`; the patch is read with `read_patch`, not with `read_patch_field`, which is `/v1`'s alone.
+- `send` takes the import place itself. A tool that takes one around it waits for itself when there is only one place.
+- `send` gives the first proposal for a key that made one before, but does not say that it was there already, which MC-04.5 asks for: `send_once` knows it from `MadeOnce`, so its answer has to carry it.
 - The service of proposals (`crates/dbtablesketch-server/src/features/proposals/service.rs`) sends one with `sent_through`; here it is `mcp`. Its Handoff in `archive/proposals-server/` says how it is called and what it answers.
 - The answer says that nothing changes until a person applies it: an agent must not tell its person that it is done.
 - A decline reason is a person's text: between marks. No name of a person is in an answer.

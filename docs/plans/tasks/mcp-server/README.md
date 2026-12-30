@@ -50,6 +50,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - Text that an agent reads is short, says what to do next, and holds nothing typed by a person outside of the marks.
 - A new Rust test file is named in `scripts/ci/server-tests-on-both-databases.ts`. `docs/wiki/` stays as it is; the changelog gets its line in the last part.
 - Another task may run beside this one in the editor or in the assistant: leave `apps/web/src/lib/` and `features/assistant/` alone. What both need of the core is there already (`agent_text.rs`).
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
@@ -98,6 +99,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Done: nothing yet; the plan is written.
 - Left: parts 1 to 10.
 - For part 1: start from this README and the part's Code section.
+- `proposals-server` merged on 2026-12-30 (#1381, `941a5ea2`), which this branch begins with. Its plan is in `docs/plans/tasks/proposals-server/` until its fold is on develop, and in `docs/plans/archive/proposals-server/` after that. The last size of the image is 25,022,458 bytes of 26,740,000, and the next free migration number is 0028.
+- A test in a file of `databaseTestFiles` that opens no database stands in `TESTS_WITHOUT_A_DATABASE` (`crates/dbtablesketch-server/tests/common/test_database.rs`), else the `acceptance` job fails.
+- `assistant-panel` (#1400) runs beside this task, in the editor and in the core's undo history.
 - Decisions: D1 to D6.
 - Files: none yet.
 - Open questions: none.
