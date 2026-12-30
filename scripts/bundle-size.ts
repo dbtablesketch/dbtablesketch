@@ -15,14 +15,14 @@
 // and the first two together. `live-core.wasm` is in the build for a server alone, so it is measured
 // where `bun run build:wasm` wrote it, and a static build with any trace of it fails.
 //
-// The build for a server has the Discussions panel (DS-10.6), which has a budget of its own: its
-// scripts with the Markdown parser and the requests, loaded when its tab is first shown. A static
-// build with any trace of it fails (DS-07.6).
+// The build for a server has the Discussions panel (DS-10.6) and the assistant's (AI-01.7), each with a
+// budget of its own: its scripts with the Markdown parser and the requests, loaded when its tab is
+// first shown. A static build with any trace of them fails (DS-07.6, AI-01.4).
 //
 //     (cd apps/web && bunx --bun vite build)
 //     bun scripts/bundle-size.ts   # measures apps/web/build, exits 1 over any budget
 //     (cd apps/web && bun run build:server)
-//     bun scripts/bundle-size.ts --server   # measures the Discussions panel
+//     bun scripts/bundle-size.ts --server   # measures the panels of a server
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
@@ -171,11 +171,27 @@ export function bundleSizes(buildFolder: string): BundleSizes {
   };
 }
 
-/** What only the Discussions panel, its requests and its Markdown parser have in their scripts. */
-const discussionsPanelMarks = {
-  panel: "data-discussions-panel",
-  requests: "/discussions`",
-  parser: "thematicBreak",
+/** A panel that only the build for a server has, loaded when it is first shown. */
+export type ServerPanel = {
+  name: string;
+  /** What only the panel, its requests and the Markdown parser have in their scripts. */
+  marks: Record<string, string>;
+  /** The criterion that keeps it out of what the pages load. */
+  loadingCriterion: string;
+};
+
+const parserMark = "thematicBreak";
+
+export const discussionsPanel: ServerPanel = {
+  name: "Discussions panel",
+  marks: { panel: "data-discussions-panel", requests: "/discussions`", parser: parserMark },
+  loadingCriterion: "DS-10.6",
+};
+
+export const assistantPanel: ServerPanel = {
+  name: "assistant's panel",
+  marks: { panel: "data-assistant-panel", requests: "/assistant/answers`", parser: parserMark },
+  loadingCriterion: "AI-01.7",
 };
 
 function scriptsWith(buildFolder: string, allScripts: string[], mark: string): string[] {
@@ -185,22 +201,22 @@ function scriptsWith(buildFolder: string, allScripts: string[], mark: string): s
 }
 
 /**
- * The Discussions panel of a build for a server, gzip: its scripts and what they import, without what
- * a page loads anyway. Fails for a build that has no panel or loads a part of it with a page.
+ * A panel of a build for a server, gzip: its scripts and what they import, without what a page loads
+ * anyway. Fails for a build that has no such panel or loads a part of it with a page.
  */
-export function discussionsPanelGzipBytes(buildFolder: string): number {
+export function serverPanelGzipBytes(buildFolder: string, panel: ServerPanel): number {
   const allScripts = allScriptsOf(buildFolder);
   const pageScripts = pageScriptsOf(buildFolder, allScripts);
   const panelScripts: string[] = [];
-  for (const [partName, mark] of Object.entries(discussionsPanelMarks)) {
+  for (const [partName, mark] of Object.entries(panel.marks)) {
     const markedScripts = scriptsWith(buildFolder, allScripts, mark);
     if (markedScripts.length === 0) {
-      throw new Error(`No script of the build has the Discussions panel's ${partName} (${mark})`);
+      throw new Error(`No script of the build has the ${panel.name}: ${partName} (${mark})`);
     }
     const loadedByPage = markedScripts.find((scriptPath) => pageScripts.has(scriptPath));
     if (loadedByPage !== undefined) {
       throw new Error(
-        `${loadedByPage} has the Discussions panel's ${partName} and is loaded with a page (DS-10.6)`,
+        `${loadedByPage} has the ${panel.name}: ${partName}, and is loaded with a page (${panel.loadingCriterion})`,
       );
     }
     panelScripts.push(...markedScripts);
@@ -210,22 +226,23 @@ export function discussionsPanelGzipBytes(buildFolder: string): number {
     .reduce((bytes, scriptPath) => bytes + gzipBytes(buildFolder, scriptPath), 0);
 }
 
-/** The Discussions panel over its budget as one line; empty within it. */
-export function discussionsPanelSizeProblems(
+/** A panel over its budget as one line; empty within it. */
+export function serverPanelSizeProblems(
+  panel: ServerPanel,
   panelGzipBytes: number,
   budgetBytes: number,
 ): string[] {
   return panelGzipBytes > budgetBytes
-    ? [`Discussions panel: ${panelGzipBytes} bytes gzip, over its budget of ${budgetBytes} bytes`]
+    ? [`${panel.name}: ${panelGzipBytes} bytes gzip, over its budget of ${budgetBytes} bytes`]
     : [];
 }
 
-/** One line per script of a static build that has a part of the panel; empty when none has (DS-07.6). */
-export function discussionsPanelTraces(buildFolder: string): string[] {
+/** One line per script of a static build that has a part of a panel; empty when none has (DS-07.6, AI-01.4). */
+export function serverPanelTraces(buildFolder: string, panel: ServerPanel): string[] {
   const allScripts = allScriptsOf(buildFolder);
-  return Object.entries(discussionsPanelMarks).flatMap(([partName, mark]) =>
+  return Object.entries(panel.marks).flatMap(([partName, mark]) =>
     scriptsWith(buildFolder, allScripts, mark).map(
-      (scriptPath) => `${scriptPath}: the static build has the Discussions panel's ${partName}`,
+      (scriptPath) => `${scriptPath}: the static build has the ${panel.name}: ${partName}`,
     ),
   );
 }
@@ -344,7 +361,10 @@ if (import.meta.main) {
   const budgets = JSON.parse(
     readFileSync(join(repositoryFolder, "performance-budgets.json"), "utf8"),
   ) as {
-    bundle: BundleBudget & { discussionsPanelGzipBytes: number };
+    bundle: BundleBudget & {
+      discussionsPanelGzipBytes: number;
+      assistantPanelGzipBytes: number;
+    };
     wasm: WasmBudget & { liveCoreGzipBytes: number };
   };
   const buildFolder = join(repositoryFolder, "apps", "web", "build");
@@ -355,10 +375,15 @@ if (import.meta.main) {
     process.exit(1);
   }
   if (process.argv.includes("--server")) {
-    const panelGzipBytes = discussionsPanelGzipBytes(buildFolder);
-    const budgetBytes = budgets.bundle.discussionsPanelGzipBytes;
-    console.log(`Discussions panel: ${panelGzipBytes} bytes gzip (budget ${budgetBytes})`);
-    const panelProblems = discussionsPanelSizeProblems(panelGzipBytes, budgetBytes);
+    const panelBudgets: [ServerPanel, number][] = [
+      [discussionsPanel, budgets.bundle.discussionsPanelGzipBytes],
+      [assistantPanel, budgets.bundle.assistantPanelGzipBytes],
+    ];
+    const panelProblems = panelBudgets.flatMap(([panel, budgetBytes]) => {
+      const panelGzipBytes = serverPanelGzipBytes(buildFolder, panel);
+      console.log(`${panel.name}: ${panelGzipBytes} bytes gzip (budget ${budgetBytes})`);
+      return serverPanelSizeProblems(panel, panelGzipBytes, budgetBytes);
+    });
     if (panelProblems.length > 0) {
       console.error(panelProblems.join("\n"));
       process.exit(1);
@@ -402,7 +427,8 @@ if (import.meta.main) {
     ...wasmProblems(modules, budgets.wasm),
     ...liveCoreSizeProblems(liveCoreGzipBytes, budgets.wasm.liveCoreGzipBytes),
     ...liveCoreProblems(buildFolder),
-    ...discussionsPanelTraces(buildFolder),
+    ...serverPanelTraces(buildFolder, discussionsPanel),
+    ...serverPanelTraces(buildFolder, assistantPanel),
   ];
   if (problems.length > 0) {
     console.error(problems.join("\n"));

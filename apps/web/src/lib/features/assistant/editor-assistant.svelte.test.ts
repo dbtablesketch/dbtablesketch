@@ -1,0 +1,156 @@
+// Whether the editor has an assistant, for whom, and what loads its panel (AI-01.4, AI-01.5, AI-01.7).
+import { expect, test, vi } from "vitest";
+
+import type { RightPanelTab } from "#lib/state/layout-state.svelte.ts";
+import type { ShownProvider } from "#lib/server-api/shown-provider-client.ts";
+
+import { EditorAssistant, type EditorAssistantPorts } from "./editor-assistant.svelte.ts";
+import type { OpenedAssistant } from "./open-assistant.ts";
+
+const adasProvider: ShownProvider = {
+  accountId: "ada",
+  provider: { host: "api.example.com", model: "example-model" },
+};
+
+function startEditor(changedPorts: Partial<EditorAssistantPorts> = {}) {
+  const access = { mayEdit: true };
+  const server = { shownProvider: adasProvider as ShownProvider | null };
+  const chats: { close: () => void; dropAnswer: () => void }[] = [];
+  const open = vi.fn<EditorAssistantPorts["open"]>(async ({ accountId }) => {
+    const chat = { close: vi.fn(), dropAnswer: vi.fn() };
+    chats.push(chat);
+    return { chat, accountId } as unknown as OpenedAssistant;
+  });
+  const layout = {
+    isRightPanelOpen: false,
+    rightPanelTab: "issues" as RightPanelTab,
+    setRightPanelOpen(isOpen: boolean) {
+      this.isRightPanelOpen = isOpen;
+    },
+    showRightPanelTab(tab: RightPanelTab) {
+      this.rightPanelTab = tab;
+      this.isRightPanelOpen = true;
+    },
+  };
+  const assistant = new EditorAssistant({
+    layout,
+    mayEdit: () => access.mayEdit,
+    isSaved: () => true,
+    whenStored: async () => 1,
+    selectedTableIds: () => [],
+    readShownProvider: async () => server.shownProvider,
+    open,
+    ...changedPorts,
+  });
+  const offeredCommands = () =>
+    assistant.commands.filter((command) => command.isOffered?.()).map(({ id }) => id);
+  return { access, assistant, chats, layout, offeredCommands, open, server };
+}
+
+test("AI-01.4 without an assistant there is no command, and nothing is loaded", async () => {
+  const { assistant, offeredCommands, open, server } = startEditor();
+  expect(offeredCommands()).toEqual([]);
+  server.shownProvider = null;
+  await assistant.findProvider();
+  await assistant.load();
+  expect(assistant.isOffered).toBe(false);
+  expect(offeredCommands()).toEqual([]);
+  expect(open).not.toHaveBeenCalled();
+});
+
+test("AI-01.4 without an answer from the server there is none either", async () => {
+  const { assistant } = startEditor({ readShownProvider: () => Promise.reject(new Error("away")) });
+  await assistant.findProvider();
+  expect(assistant.isOffered).toBe(false);
+});
+
+test("AI-01.5 it is there only while the person may edit", async () => {
+  const { access, assistant, offeredCommands } = startEditor();
+  await assistant.findProvider();
+  expect(offeredCommands()).toEqual(["assistant.ask", "view.assistant"]);
+  access.mayEdit = false;
+  expect(assistant.isOffered).toBe(false);
+  expect(offeredCommands()).toEqual([]);
+});
+
+test("AI-01.7 the commands open the tab, and the one of the AI menu wants the focus in it", async () => {
+  const { assistant, layout } = startEditor();
+  await assistant.findProvider();
+  const [ask, view] = assistant.commands;
+  view?.run?.();
+  expect(layout).toMatchObject({ isRightPanelOpen: true, rightPanelTab: "assistant" });
+  expect(view?.isChecked?.()).toBe(true);
+  expect(assistant.opening.isFocusWanted).toBe(false);
+  view?.run?.();
+  expect(layout.isRightPanelOpen).toBe(false);
+  for (let count = 0; count < 2; count += 1) {
+    ask?.run?.();
+    expect(layout.isRightPanelOpen).toBe(true);
+    expect(assistant.opening.isFocusWanted).toBe(true);
+  }
+});
+
+test("AI-01.7 the panel is loaded when it is asked for, and once", async () => {
+  const { assistant, open } = startEditor();
+  await assistant.findProvider();
+  expect(open).not.toHaveBeenCalled();
+  await Promise.all([assistant.load(), assistant.load()]);
+  await assistant.load();
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(assistant.opened).not.toBeNull();
+});
+
+test("AI-01.7 after a failure the next try loads it", async () => {
+  const { assistant, open } = startEditor();
+  await assistant.findProvider();
+  open.mockRejectedValueOnce(new Error("no network"));
+  await assistant.load();
+  expect(assistant.hasFailed).toBe(true);
+  await assistant.load();
+  expect(assistant.hasFailed).toBe(false);
+  expect(assistant.opened).not.toBeNull();
+});
+
+test("AI-01.6 while another account is signed in there is no assistant, and only the same person gets the chat back", async () => {
+  const { assistant, chats, server } = startEditor();
+  await assistant.findProvider();
+  await assistant.load();
+  const opened = assistant.opened;
+
+  assistant.followAccount(true);
+  expect(assistant.isOffered).toBe(false);
+  assistant.followAccount(false);
+  await vi.waitFor(() => expect(assistant.isOffered).toBe(true));
+  expect(assistant.opened).toBe(opened);
+
+  assistant.followAccount(true);
+  server.shownProvider = { ...adasProvider, accountId: "omar" };
+  assistant.followAccount(false);
+  await vi.waitFor(() => expect(assistant.isOffered).toBe(true));
+  expect(assistant.opened).toBeNull();
+  expect(chats[0]?.close).toHaveBeenCalledTimes(1);
+});
+
+test("AI-01.6 a changed provider is read again for the same account only", async () => {
+  const { assistant, open, server } = startEditor();
+  await assistant.findProvider();
+  await assistant.load();
+  const { readProvider } = open.mock.calls[0]![1];
+  const provider = { host: "models.example.com", model: "other-model" };
+  server.shownProvider = { accountId: "ada", provider };
+  expect(await readProvider()).toEqual(provider);
+  server.shownProvider = { accountId: "omar", provider };
+  expect(await readProvider()).toBeNull();
+  server.shownProvider = null;
+  expect(await readProvider()).toBeNull();
+});
+
+test("a panel that comes after the editor was left is closed at once", async () => {
+  const { assistant, chats } = startEditor();
+  await assistant.findProvider();
+  const loading = assistant.load();
+  assistant.close();
+  await loading;
+  expect(assistant.opened).toBeNull();
+  expect(chats[0]?.close).toHaveBeenCalledTimes(1);
+});

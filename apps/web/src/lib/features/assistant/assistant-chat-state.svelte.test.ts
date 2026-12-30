@@ -355,6 +355,33 @@ test("AI-11.4 who lost their level gets no changes of the parts that came", asyn
   expect(chat.problem).toBe(assistantMessages.refusals.forbidden);
 });
 
+test("AI-03.4 a part with 200,000 operations is taken as any other", async () => {
+  const { chat, reviewed, send } = openChat();
+  const answer = await send("A schema for a whole hospital");
+  const operation = rename("a");
+  const operations = Array.from({ length: 200_000 }, () => operation);
+  await answer.give({ type: "part", operations, addedTableCount: 0 });
+  expect(chat.messages.at(-1)).toMatchObject({ status: "writing" });
+  chat.stop();
+  await settle();
+  expect(reviewed[0]?.operations).toHaveLength(200_000);
+});
+
+test("AI-01.5 an answer that is dropped ends here and at the server, and offers nothing", async () => {
+  const { chat, reviewed, send, lastAnswer } = openChat();
+  const answer = await send("A shop");
+  await answer.give(text("I begin"), part("a"), suggestion("a"));
+  chat.dropAnswer();
+  await settle();
+  expect(answer.signal.aborted).toBe(true);
+  expect(lastAnswer()).toMatchObject({ text: "I begin", status: "failed", suggestion: null });
+  expect(chat.contentsOf(lastAnswer().id)?.changes).toBeNull();
+  expect(reviewed).toEqual([]);
+  // Nothing runs any more, so the next question can be asked.
+  chat.dropAnswer();
+  expect(chat.messages).toHaveLength(2);
+});
+
 test("AI-01.6 nothing is sent before the person agrees, and a changed provider asks again", async () => {
   const newProvider = { host: "models.example.com", model: "other-model" };
   const { chat, answers, keepConsent, send } = openChat({

@@ -700,13 +700,13 @@ const outcome = await changeReview.show({
 ### The assistant (server mode)
 
 The server's half and the section of the settings page are built (2026-12-30,
-AI-01, AI-11). The panel comes with the task `assistant-panel`:
+AI-01, AI-11), and the panel is in the editor (task `assistant-panel`):
 
 - The section is `features/assistant-settings/assistant-section.svelte`. On
   `/settings/instance` `loadAssistantSection` (`load-assistant-settings.ts`)
   loads it, undefined in the static build, and the design preview draws it with
   sample answers. `scripts/design-preview-flag.ts` looks for its text
-  (`serverPageText`) in the static builds without the preview
+  (`serverTexts`, with the panel's) in the static builds without the preview
 - Whether there is an assistant, its host and its model are in
   `GET /api/auth/session`, as `assistant`, for everybody signed in and only
   while it works. `ShownProviderClient` (`server-api/shown-provider-client.ts`)
@@ -715,6 +715,16 @@ AI-01, AI-11). The panel comes with the task `assistant-panel`:
   `AssistantChat` (`assistant-chat.ts`), whoever keeps it. The design preview
   draws it on made-up chats (`fake-chats.ts`): `?show=assistant` and the names
   that begin with it, in a build for a server only
+- In the editor `assistantInEditor` (`features/assistant/load-assistant-panel.ts`)
+  makes one `EditorAssistant`, undefined in the static build and not made for a
+  diagram kept in the browser. The tab, the AI menu's first item and the commands
+  all go by its `isOffered`: the server named a provider, and the person may edit
+  the open diagram. It asks once, when the diagram is open with edit; a level
+  that ends drops the answer that runs. Its code is loaded when the tab is first
+  shown (`open-assistant.ts`), with a budget of its own
+  (`assistantPanelGzipBytes`)
+- A command with `isOffered` is unknown to every menu, key and the palette while
+  that is false; one that is only not available shows disabled
 - The panel asks and reads the stream as `13-assistant-answers.md` says. It
   waits until the editor's own changes are confirmed and sends that revision
 - `AssistantChatState` (`features/assistant/assistant-chat-state.svelte.ts`) is

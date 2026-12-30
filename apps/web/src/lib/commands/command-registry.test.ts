@@ -37,6 +37,31 @@ function keyPress(press: KeyPress): KeyboardEvent {
   } as unknown as KeyboardEvent;
 }
 
+test("AI-01.4 a command that is not offered is unknown to menus, keys and calls, until it is", () => {
+  const run = vi.fn();
+  const editor = { hasIt: false };
+  const registry = new CommandRegistry();
+  registry.register({
+    id: "edit.group",
+    label: "Group",
+    shortcut: "Mod+G",
+    isOffered: () => editor.hasIt,
+    run,
+  });
+  expect(registry.find("edit.group")).toBeUndefined();
+  expect(registry.isAvailable("edit.group")).toBe(false);
+  registry.run("edit.group");
+  expect(registry.runShortcut(controlG())).toBe(false);
+  expect(run).not.toHaveBeenCalled();
+
+  editor.hasIt = true;
+  expect(registry.find("edit.group")?.label).toBe("Group");
+  expect(registry.isAvailable("edit.group")).toBe(true);
+  registry.run("edit.group");
+  expect(registry.runShortcut(controlG())).toBe(true);
+  expect(run).toHaveBeenCalledTimes(2);
+});
+
 /** The commands whose shortcuts share keys on some layouts, in the real page's order. */
 function layoutCommands() {
   const runUndo = vi.fn();

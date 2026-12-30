@@ -79,7 +79,7 @@ type Asking = {
   failureCode: string | null;
 };
 
-export class AssistantChatState implements Omit<AssistantChat, "viewChanges" | "undoChanges"> {
+export class AssistantChatState implements AssistantChat {
   readonly #ports: AssistantChatPorts;
   #provider = $state.raw() as AssistantProvider;
   #consent = $state<AssistantChat["consent"]>("needed");
@@ -156,23 +156,45 @@ export class AssistantChatState implements Omit<AssistantChat, "viewChanges" | "
 
   /** Ends the answer here at once. What still comes of it is dropped. */
   stop(): void {
-    const asking = this.#asking;
-    if (asking === null) {
-      return;
+    const asking = this.#breakOff();
+    if (asking !== null) {
+      this.#keepWholeParts(asking);
+      this.#endAnswer(asking, "stopped");
     }
-    this.#asking = null;
-    asking.controller.abort();
-    if (asking.isSent) {
-      this.#stopNoticedAt = Date.now() + stopNoticedMilliseconds;
+  }
+
+  /** The person may not ask any more: the answer ends here too, and none of its changes is offered. */
+  dropAnswer(): void {
+    const asking = this.#breakOff();
+    if (asking !== null) {
+      if (this.#contents.has(asking.answerId)) {
+        this.#keep(asking.answerId, { changes: null });
+      }
+      this.#endAnswer(asking, "failed");
     }
-    this.#keepWholeParts(asking);
-    this.#endAnswer(asking, "stopped");
   }
 
   /** The editor leaves the diagram, or closes. */
   close(): void {
-    this.stop();
+    this.dropAnswer();
     clearTimeout(this.#limitTimer);
+  }
+
+  // No answer has a suggestion while `reviewChanges` gives none, so nothing calls these two yet.
+  viewChanges(): void {}
+  undoChanges(): void {}
+
+  /** Ends the question that runs, here and at the server; null when there is none. */
+  #breakOff(): Asking | null {
+    const asking = this.#asking;
+    if (asking !== null) {
+      this.#asking = null;
+      asking.controller.abort();
+      if (asking.isSent) {
+        this.#stopNoticedAt = Date.now() + stopNoticedMilliseconds;
+      }
+    }
+    return asking;
   }
 
   #canAsk(): boolean {
@@ -265,7 +287,10 @@ export class AssistantChatState implements Omit<AssistantChat, "viewChanges" | "
         answer.text += event.text;
         break;
       case "part":
-        asking.partOperations.push(...event.operations);
+        // One by one: a part can have more than a call takes as its arguments.
+        for (const operation of event.operations) {
+          asking.partOperations.push(operation);
+        }
         answer.addedTableCount = event.addedTableCount;
         break;
       case "findings": {

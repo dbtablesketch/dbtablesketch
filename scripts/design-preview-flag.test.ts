@@ -9,7 +9,7 @@ import {
   designPreviewMarkers,
   designPreviewTraces,
   flagBuilds,
-  serverPageText,
+  serverTexts,
 } from "./design-preview-flag";
 
 const repositoryFolder = join(import.meta.dir, "..");
@@ -82,23 +82,21 @@ describe("design preview flag", () => {
     }
   });
 
-  test("AI-01.4 the text of the assistant's settings is in their source, so the check can find it", () => {
-    const source = readFileSync(
-      join(repositoryFolder, "apps", "web", serverPageText.source),
-      "utf8",
-    );
-    expect(source).toContain(serverPageText.text);
-    const build = writeBuild(
-      "with-assistant-settings",
-      { "_app/immutable/chunks/d.js": `const description="${serverPageText.text} and more";` },
-      [],
-    );
-    expect(designPreviewTraces(build.buildFolder, build.clientManifestPath)).toEqual([
-      `_app/immutable/chunks/d.js: has "${serverPageText.text}"`,
-    ]);
-    // A server has the page itself.
-    expect(designPreviewTraces(build.buildFolder, build.clientManifestPath, true)).toEqual([]);
-  });
+  for (const { text, source } of serverTexts) {
+    test(`AI-01.4 the assistant's text "${text}" is in its source, so the check can find it`, () => {
+      expect(readFileSync(join(repositoryFolder, "apps", "web", source), "utf8")).toContain(text);
+      const build = writeBuild(
+        "with-the-assistant",
+        { "_app/immutable/chunks/d.js": `const description="${text} and more";` },
+        [],
+      );
+      expect(designPreviewTraces(build.buildFolder, build.clientManifestPath)).toEqual([
+        `_app/immutable/chunks/d.js: has "${text}"`,
+      ]);
+      // A server has it by itself.
+      expect(designPreviewTraces(build.buildFolder, build.clientManifestPath, true)).toEqual([]);
+    });
+  }
 
   for (const build of flagBuilds) {
     test(
@@ -109,7 +107,9 @@ describe("design preview flag", () => {
           expect(traces.length).toBeGreaterThan(0);
           // The check knows the list of samples as this build writes it.
           expect(traces.some((trace) => trace.endsWith("has the list of samples"))).toBe(true);
-          expect(traces.some((trace) => trace.includes(serverPageText.text))).toBe(true);
+          for (const { text, isInStaticPreview } of serverTexts) {
+            expect(traces.some((trace) => trace.includes(text))).toBe(isInStaticPreview);
+          }
         } else {
           expect(traces).toEqual([]);
         }

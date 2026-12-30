@@ -5,8 +5,15 @@ import type { AddressInfo } from "node:net";
 
 export type ProviderKind = "openai_compatible" | "anthropic";
 
+/** The end of what the model says, which the provider holds back until it is released. */
+export type HeldBackText = { text: string; whenReleased: Promise<void> };
+
 /** What the model does in a turn: calls a tool, or says something and is done. */
-export type ModelTurn = { tool: string; arguments: unknown } | { text: string };
+export type ModelTurn =
+  { tool: string; arguments: unknown } | { text: string; heldBack?: HeldBackText };
+
+/** The events of a turn, and how many of them are sent before what is held back. */
+type TurnEvents = { events: string[]; countBeforeHeldBack: number };
 
 /** A request as it came, and how many turns of the model were in it already. */
 export type ProviderRequest = { bodyText: string; key: string | null; earlierTurnCount: number };
@@ -21,11 +28,16 @@ export type FakeAssistantProvider = {
   host: string;
   /** Every request, the latest last. */
   requests: ProviderRequest[];
+  /** How many requests the server ended before they had their whole answer. */
+  brokenOffCount: () => number;
   close: () => Promise<void>;
 };
 
+const textsOf = ({ text, heldBack }: { text: string; heldBack?: HeldBackText }): string[] =>
+  heldBack === undefined ? [text] : [text, heldBack.text];
+
 /** The events of Chat Completions, as `tests/common/provider_answers.rs` of the server has them. */
-function chatCompletion(turn: ModelTurn, callId: string): string {
+function chatCompletion(turn: ModelTurn, callId: string): TurnEvents {
   const chunk = (delta: unknown, finishReason: string | null) =>
     `data: ${JSON.stringify({
       object: "chat.completion.chunk",
@@ -33,7 +45,7 @@ function chatCompletion(turn: ModelTurn, callId: string): string {
     })}\n\n`;
   const events =
     "text" in turn
-      ? [chunk({ content: turn.text }, null), chunk({}, "stop")]
+      ? [...textsOf(turn).map((text) => chunk({ content: text }, null)), chunk({}, "stop")]
       : [
           chunk(
             {
@@ -50,23 +62,23 @@ function chatCompletion(turn: ModelTurn, callId: string): string {
           ),
           chunk({}, "tool_calls"),
         ];
-  return `${events.join("")}data: [DONE]\n\n`;
+  return { events: [...events, "data: [DONE]\n\n"], countBeforeHeldBack: 1 };
 }
 
 /** The events of the Messages API, likewise. */
-function messageStream(turn: ModelTurn, callId: string): string {
+function messageStream(turn: ModelTurn, callId: string): TurnEvents {
   const block =
     "text" in turn
       ? { type: "text", text: "" }
       : { type: "tool_use", id: callId, name: turn.tool, input: {} };
-  const delta =
+  const deltas =
     "text" in turn
-      ? { type: "text_delta", text: turn.text }
-      : { type: "input_json_delta", partial_json: JSON.stringify(turn.arguments) };
+      ? textsOf(turn).map((text) => ({ type: "text_delta", text }))
+      : [{ type: "input_json_delta", partial_json: JSON.stringify(turn.arguments) }];
   const events = [
     { type: "message_start", message: { usage: { input_tokens: 10, output_tokens: 1 } } },
     { type: "content_block_start", index: 0, content_block: block },
-    { type: "content_block_delta", index: 0, delta },
+    ...deltas.map((delta) => ({ type: "content_block_delta", index: 0, delta })),
     { type: "content_block_stop", index: 0 },
     {
       type: "message_delta",
@@ -75,7 +87,10 @@ function messageStream(turn: ModelTurn, callId: string): string {
     },
     { type: "message_stop" },
   ];
-  return events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join("");
+  return {
+    events: events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`),
+    countBeforeHeldBack: 3,
+  };
 }
 
 /** The turn of a model that passes the admin's test request: it has read the word at the beginning. */
@@ -90,6 +105,7 @@ export async function startFakeAssistantProvider(
   answerTo: (request: ProviderRequest) => ModelTurn | ProviderRefusal,
 ): Promise<FakeAssistantProvider> {
   const requests: ProviderRequest[] = [];
+  let brokenOffCount = 0;
   const server = createServer((request, response) => {
     let bodyText = "";
     request.setEncoding("utf8");
@@ -111,7 +127,23 @@ export async function startFakeAssistantProvider(
       }
       const write = kind === "anthropic" ? messageStream : chatCompletion;
       response.writeHead(200, { "content-type": "text/event-stream" });
-      response.end(write(answer, `call_${providerRequest.earlierTurnCount}`));
+      const { events, countBeforeHeldBack } = write(
+        answer,
+        `call_${providerRequest.earlierTurnCount}`,
+      );
+      if (!("text" in answer) || answer.heldBack === undefined) {
+        response.end(events.join(""));
+        return;
+      }
+      response.on("close", () => {
+        brokenOffCount += response.writableFinished ? 0 : 1;
+      });
+      response.write(events.slice(0, countBeforeHeldBack).join(""));
+      void answer.heldBack.whenReleased.then(() => {
+        if (!response.destroyed) {
+          response.end(events.slice(countBeforeHeldBack).join(""));
+        }
+      });
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -120,6 +152,7 @@ export async function startFakeAssistantProvider(
     address: `http://${host}/v1`,
     host,
     requests,
+    brokenOffCount: () => brokenOffCount,
     close: () =>
       new Promise((resolve) => {
         server.close(() => resolve());

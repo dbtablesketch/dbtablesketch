@@ -10,14 +10,17 @@
   import AssistantConsent from "./assistant-consent.svelte";
   import AssistantField from "./assistant-field.svelte";
   import AssistantMessage from "./assistant-message.svelte";
+  import type { AssistantOpening } from "./assistant-opening.svelte.ts";
 
   type Props = {
     chat: AssistantChat;
     findTableId: (tableName: string) => string | null;
     onLocateTable: (tableId: string) => void;
+    /** What opened the panel, which can want the focus in it. */
+    opening?: AssistantOpening;
   };
 
-  let { chat, findTableId, onLocateTable }: Props = $props();
+  let { chat, findTableId, onLocateTable, opening }: Props = $props();
 
   /** This near to the end the list follows the answer that is written. */
   const nearEndPixels = 24;
@@ -31,6 +34,7 @@
   );
 
   let field = $state<ReturnType<typeof AssistantField> | null>(null);
+  let consent = $state<ReturnType<typeof AssistantConsent> | null>(null);
   let messageArea = $state<HTMLElement | null>(null);
   let isEndInView = true;
 
@@ -68,6 +72,19 @@
       announcedAnswerId = answerId;
     }
   });
+
+  $effect(() => {
+    if (opening?.isFocusWanted) {
+      opening.isFocusWanted = false;
+      void focusNextStep();
+    }
+  });
+
+  /** The field, or what stands in its place. */
+  async function focusNextStep() {
+    await tick();
+    (field ?? consent ?? messageArea)?.focus();
+  }
 
   async function giveConsent() {
     chat.giveConsent();
@@ -137,6 +154,7 @@
       <p class="text-xs text-muted-foreground" data-assistant-closed>{chat.closedReason}</p>
     {:else if chat.consent !== "given"}
       <AssistantConsent
+        bind:this={consent}
         provider={chat.provider}
         hasProviderChanged={chat.consent === "provider_changed"}
         onAgree={() => void giveConsent()}

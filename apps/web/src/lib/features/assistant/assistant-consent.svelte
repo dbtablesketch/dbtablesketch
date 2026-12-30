@@ -17,6 +17,12 @@
   let { provider, hasProviderChanged, onAgree }: Props = $props();
 
   const labels = assistantMessages.consent;
+  let heading = $state<HTMLElement | null>(null);
+
+  /** The heading and not the button, so that no key pressed before agrees to anything. */
+  export function focus() {
+    heading?.focus();
+  }
 </script>
 
 <section
@@ -24,7 +30,12 @@
   class="flex flex-col items-start gap-2 text-sm wrap-anywhere"
   data-assistant-consent
 >
-  <h2 id="assistant-consent-heading" class="font-medium">
+  <h2
+    bind:this={heading}
+    id="assistant-consent-heading"
+    tabindex="-1"
+    class="font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+  >
     {hasProviderChanged ? labels.changedHeading(provider.host) : labels.heading(provider.host)}
   </h2>
   <p class="text-xs text-muted-foreground">{labels.provider(provider.model)}</p>

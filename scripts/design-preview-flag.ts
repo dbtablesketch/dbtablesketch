@@ -23,13 +23,27 @@ export const designPreviewMarkers = [
 ];
 
 /**
- * Text of a page that only a server and the design preview have, and the file it is written in: the
- * assistant's settings (AI-01). A static build without the preview has none of it (AI-01.4).
+ * Text that only a server has, and the file it is written in: the assistant's settings, its panel and
+ * what opens that (AI-01). A static build without the preview has none of it (AI-01.4); the settings are
+ * in the preview of a static build too.
  */
-export const serverPageText = {
-  text: "The AI provider that answers questions about a diagram",
-  source: "src/lib/i18n/assistant-settings-messages.ts",
-};
+export const serverTexts = [
+  {
+    text: "The AI provider that answers questions about a diagram",
+    source: "src/lib/i18n/assistant-settings-messages.ts",
+    isInStaticPreview: true,
+  },
+  {
+    text: "Ask a question, or say what to add or change.",
+    source: "src/lib/i18n/assistant-messages.ts",
+    isInStaticPreview: false,
+  },
+  {
+    text: "Loading the assistant...",
+    source: "src/lib/i18n/assistant-command-messages.ts",
+    isInStaticPreview: false,
+  },
+];
 
 /**
  * An entry of the list of samples in a built file, whatever quotes the build writes: the database
@@ -80,7 +94,7 @@ export function designPreviewTraces(
   const traces: string[] = [];
   const markers = isServerBuild
     ? designPreviewMarkers
-    : [...designPreviewMarkers, serverPageText.text];
+    : [...designPreviewMarkers, ...serverTexts.map(({ text }) => text)];
   for (const file of filesIn(buildFolder)) {
     const builtPath = relative(buildFolder, file);
     if (/design-preview|preview-editor/.test(builtPath)) {

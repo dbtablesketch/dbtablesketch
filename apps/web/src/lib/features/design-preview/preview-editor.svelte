@@ -415,7 +415,7 @@
   /** The AI tab, only where it is asked for, in a build that has it. */
   const assistant =
     shownOnOpen !== null && /^assistant(-|$)/.test(shownOnOpen)
-      ? createPreviewAssistantAccess?.(shownOnOpen, {
+      ? createPreviewAssistantAccess?.(shownOnOpen, editor, {
           diagram,
           reviewChanges: (onEnd) => {
             onAssistantReviewEnd = onEnd;
@@ -1090,6 +1090,7 @@
     },
     { id: "help.about", label: labels.about, run: () => (editor.isAboutDialogOpen = true) },
     ...(discussions?.commands ?? []),
+    ...(assistant?.commands ?? []),
   ];
   /** The commands that change the diagram, or save it, where the level allows only looking (TM-03.4). */
   const changingCommandIds: ReadonlySet<CommandId> = new Set<CommandId>([
@@ -1703,7 +1704,7 @@
       {#snippet assistantContent()}
         {#await assistant?.loadTab() then loadedTab}
           {#if loadedTab}
-            <loadedTab.PreviewAssistantTab chat={loadedTab.chat} />
+            <loadedTab.PreviewAssistantTab chat={loadedTab.chat} opening={loadedTab.opening} />
           {/if}
         {/await}
       {/snippet}
