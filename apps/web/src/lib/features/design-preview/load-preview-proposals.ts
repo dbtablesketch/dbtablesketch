@@ -19,4 +19,4 @@ function createAccess(viewName: string) {
 }
 
 export const createPreviewProposalsAccess =
-  __APP_MODE__ === "server" || import.meta.env.DEV ? createAccess : undefined;
+  __APP_MODE__ === "server" || import.meta.env.MODE === "development" ? createAccess : undefined;

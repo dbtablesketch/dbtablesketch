@@ -4,6 +4,7 @@
 import { expect, test } from "@playwright/test";
 
 import { openSample, sides } from "./canvas-behavior-pages";
+import { saveInBrowser } from "./diagram-files";
 import { paletteOptions, searchInPalette } from "./switch-diagram-pages";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
@@ -11,6 +12,10 @@ test.use({ viewport: { width: 1600, height: 1000 } });
 for (const side of sides) {
   test(`PR-02.5 the static build does not mention proposals (${side})`, async ({ page }) => {
     await openSample(page, side);
+    if (side === "real") {
+      // Only what is saved is still there after the address was changed.
+      await saveInBrowser(page);
+    }
     const address = new URL(page.url());
     address.searchParams.set("proposal", "01a2291d-7571-7137-9195-a41b879f8eca");
     await page.goto(address.href);
