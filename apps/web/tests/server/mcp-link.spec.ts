@@ -3,7 +3,7 @@
 // for one without a token (MC-02.5). No assertion prints a token.
 import type { Page } from "@playwright/test";
 
-import { codeRegion, showView } from "../e2e/code-mode-pages";
+import { showView, wholeCode } from "../e2e/code-mode-pages";
 import { linkChanges, linkDbml, linkMarker, linkSql } from "../e2e/diagram-links-pages";
 import {
   expectRelationshipsInStatusBar,
@@ -96,7 +96,8 @@ for (const { kind, schema, dialectName, columnNames } of [
     ).toBeVisible();
     await showView(page, "Code");
     for (const columnName of columnNames) {
-      await expect(codeRegion(page)).toContainText(columnName);
+      // The editor draws only the lines that are in view.
+      await expect.poll(() => wholeCode(page)).toContain(columnName);
     }
     const stored = await page.request.get("/api/diagrams");
     expect(await stored.json()).toEqual([]);
