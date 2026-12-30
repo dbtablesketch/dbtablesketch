@@ -1,0 +1,104 @@
+# assistant-panel The assistant's panel (#191)
+
+Task B5 of the building order (`docs/plans/03-feature-scope.md`, Building order of Phase 4 and Phase 4b), milestone 0.5.0, server mode only (decision D32). After it a person who may edit a diagram asks the assistant in a panel beside it, sees what it suggests on the canvas, and applies it as one undo step. The quick actions, the cards of findings and what gets lost are the task `assistant-findings`.
+
+The work is ten parts. Run each one in its own new session so the context stays small.
+
+## How to start a part
+
+The advisor (the adviser session in the main folder) starts each part in a new session by itself, checks it from these files and moves on until the plan is done.
+
+To start a part by hand, start a new session with one line:
+
+```
+Continue assistant-panel part N from docs/plans/tasks/assistant-panel/README.md.
+```
+
+The session then:
+
+1. Reads this README (rules, formats, Status, Handoff).
+2. Reads `part-NN-*.md` and only the files that part lists under "Read first".
+3. Does the steps in order, writes results into the shared files, ticks the part in Status and rewrites Handoff.
+4. Stops. It does not start the next part. Its last message starts with `Part N done: <one fact>` or `Part N blocked: <reason>`.
+
+From split-plan-skill a part session needs only its runner checklist, `.claude/skills/split-plan-skill/references/running-a-part.md`.
+
+This plan runs in delivery mode: every session also follows `.claude/skills/split-plan-skill/references/delivery-mode.md`, the section for its role.
+
+## Base
+
+| What | Value | Checked |
+|---|---|---|
+| Worktree | `worktrees/assistant-panel` | 2026-12-30 |
+| Branch | `feat/assistant-panel` from `origin/develop` at `1ad0b832`; each part pulls it first | 2026-12-30 |
+| Commits | `<type>:[#191] summary` | 2026-12-30 |
+| Pull request | PULL_REQUEST (draft; part 10 marks it ready) | 2026-12-30 |
+| CI | every part | 2026-12-30 |
+| Issues | #191 (AI-01), with #193 (AI-03), #196 (AI-06), #197 (AI-07) and #199 (AI-09); part sub-issues #1390 to #1399 (label `part`) | 2026-12-30 |
+| Criteria | AI-01.1's page, AI-01.4 to AI-01.8, AI-03.1, AI-03.4, AI-06.6, AI-07.1 to AI-07.6, AI-09.1, AI-09.3 to AI-09.5; the panel's half of AI-03.3, AI-03.5, AI-03.6, AI-11.4 and AI-11.6, which are ticked with this task (tests name them; the adviser ticks them at the fold) | 2026-12-30 |
+
+## Rules for every part
+
+- Follow `docs/plans/tasks/README.md`, Every part session (local checks, tests, commits, CI, end report line).
+- Commit only to `feat/assistant-panel`, push only to it, after every commit. Never merge into another branch, never rewrite history. After each push wait for CI on that commit and read its own check runs (`gh api "repos/shibbirweb/dbtablesketch/commits/<sha>/check-runs?per_page=100&filter=latest"`) before writing that CI is green. When a push gets only a few checks, look at `gh pr view <n> --json mergeable`: on a conflict merge develop in yourself (`git merge origin/develop -m "chore:[#191] merge develop into feat/assistant-panel"`), keeping both sides. Known flakes, re-run once (`gh run rerun <run> --failed`, newest commit only): SE-04.1, CV-25.4, PF-01.5 on a slow runner, an apt 403 while installing Playwright.
+- Never close or edit the part issues; the adviser closes each once it has checked the part.
+- The laptop has 8 GB of memory: one `cargo` command at a time. Run no tests on it (owner, 2026-12-27): no `cargo test`, `vitest`, `bun test` or Playwright; write them, push, and CI runs them. `cargo check`, `clippy` (without `--all-targets`, CI lints the tests; once near the end of the part, never beside another check), `cargo fmt --check` and `bun run check` stay. Human-readable names, no em-dash characters, temp files in `~/prefetch/dbtablesketch/assistant-panel/`.
+- A size budget may be raised only when the feature needs it, after making it small, with the numbers in Handoff (owner, 2026-12-24). Speed budgets stay.
+- The review is `ChangeReviewState` (`docs/plans/11-ui-architecture.md`, Review of changes). It is used as it is or extended, and never copied; Take to your AI, the browser's agent tools and proposals keep their tests as they are.
+- The static build, `/draw`, shared views and embeds hold no file, no text and no entry of it: it comes in through a loader that is undefined there, as `discussionsInEditor` in `features/discussions/load-discussions-panel.ts` does.
+- Whatever the provider or a person wrote is text: DS-10.1's Markdown without links, no `{@html}`, and nothing of it is a command.
+- Nothing applies by itself. Apply stands in the review and nowhere else in this task.
+- The preview (`/d/online-shop?show=assistant`) gets the panel first, and the editor renders the same components (CV-19). Nothing waits for the owner's look.
+- The route, its events and the settings are `assistant-server`'s: `docs/plans/archive/assistant-server/README.md`, Handoff. What is wrong there is fixed there, with a Rust test. Browser tests on a server use its fake provider; no test needs the network or a key.
+- Later each person can use a key of their own (D37, AI-13, the task `own-ai-key`). Build nothing of it, but keep whose provider answers, its host and its model in one place that the panel reads, and the consent under account and host in one function.
+- Another task may run beside this one on the server (`/mcp`): leave `features/api/` and `features/mcp/` of the server alone.
+
+## Shared result files
+
+None: the output is the code and its tests. Handoff carries what the next part needs.
+
+## Parts
+
+| Part | File | Model | Issue | Output |
+|---|---|---|---|---|
+| 1 | `part-01-panel-in-the-preview.md` | opus | #1390 | The messages, the field, the consent and every state of an answer, from made-up chats (AI-01.6's and AI-01.7's look) |
+| 2 | `part-02-settings-section.md` | opus | #1391 | Assistant on `/settings/instance`, and whether it is on told to the editor (AI-01.1's page, AI-01.4's switch) |
+| 3 | `part-03-chat-state-and-stream.md` | opus | #1392 | The client of the route, its events, one chat with its answers (AI-07.5's and AI-11.4's half in the browser) |
+| 4 | `part-04-in-the-editor.md` | opus | #1393 | The tab, the AI button's first item, the command, the consent, the rights (AI-01.4 to AI-01.7) |
+| 5 | `part-05-suggestion-in-the-review.md` | opus | #1394 | The line of counts, View changes, Apply only what was seen (AI-07.1 to AI-07.3, AI-03.3's and AI-03.6's half) |
+| 6 | `part-06-apply-undo-ask-again.md` | opus | #1395 | One undo step with the assistant's name, taken back from the message (AI-07.4, AI-07.6, AI-03.1) |
+| 7 | `part-07-kept-in-the-browser.md` | opus | #1396 | Storage under account and diagram, `/new`, signing out, what is sent of a long chat (AI-09.1, AI-09.3 to AI-09.5) |
+| 8 | `part-08-long-answers.md` | opus | #1397 | Counting while it runs, Continue, what is left today (AI-03.4, AI-03.5's and AI-11.6's half) |
+| 9 | `part-09-names-and-attacks.md` | opus | #1398 | Names that locate a table, DS-10.2's texts in every place (AI-06.6, AI-01.8) |
+| 10 | `part-10-whole-and-ready.md` | opus | #1399 | The panel without a mouse, a question that becomes tables, the texts, the pull request ready |
+
+## Status
+
+- [x] Plan drafted 2026-12-30.
+- [ ] Part 1 The panel in the design preview
+- [ ] Part 2 The admin's section in the app
+- [ ] Part 3 The stream and the chat's state
+- [ ] Part 4 In the editor
+- [ ] Part 5 A suggestion on the canvas
+- [ ] Part 6 Apply, Undo all, Ask again
+- [ ] Part 7 The chat is kept, and forgotten
+- [ ] Part 8 Long answers and the day's limit
+- [ ] Part 9 Table names, and texts that attack
+- [ ] Part 10 Keyboard, the whole way, and ready
+
+## Decisions
+
+- D1 (2026-12-30, adviser): standing approvals apply (owner, 2026-12-03, 2026-12-05): parts commit and push to `feat/assistant-panel`, CI on every part, a draft pull request and part issues; the adviser merges on green. Reason: delivery mode.
+- D2 (2026-12-30, adviser): the panel is a tab of the right panel, opened by the first item of the AI button's menu, a command and View. Reason: AI-01.7, and the owner wants AI to be easy to find (2026-12-30).
+- D3 (2026-12-30, adviser): a suggestion is kept as the server gave it, with its ids, and the review reads it with `gives_ids: false`. Reason: the server gave the ids once (AI-03.2), and a second set would let one suggestion be applied twice as other tables.
+- D4 (2026-12-30, adviser): the browser is the only place of a chat: the state writes it to the browser's database under account and diagram, and what is sent is made from that. Reason: D32, The chat.
+- D5 (2026-12-30, adviser): the sentence about an answer's changes is counted by the core of the tab when the answer ended, and again when the panel is opened. Reason: AI-07.1 trusts no word of the model, and the diagram may have changed.
+
+## Handoff
+
+- Done: nothing yet; the plan is written.
+- Left: parts 1 to 10.
+- For part 1: start from this README and the part's Code section.
+- Decisions: D1 to D5.
+- Files: none yet.
+- Open questions: none.
