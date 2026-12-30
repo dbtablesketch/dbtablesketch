@@ -18,6 +18,10 @@ function controlG(): KeyboardEvent {
   } as unknown as KeyboardEvent;
 }
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 type KeyPress = Partial<
   Pick<KeyboardEvent, "key" | "code" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey">
 >;
@@ -38,6 +42,7 @@ function keyPress(press: KeyPress): KeyboardEvent {
 }
 
 test("AI-01.4 a command that is not offered is unknown to menus, keys and calls, until it is", () => {
+  vi.stubGlobal("HTMLElement", class {});
   const run = vi.fn();
   const editor = { hasIt: false };
   const registry = new CommandRegistry();

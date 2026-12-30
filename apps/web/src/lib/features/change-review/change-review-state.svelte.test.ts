@@ -144,6 +144,35 @@ describe("the review over the editor", () => {
     expect(listeners.size).toBe(0);
   });
 
+  test("AI-07.2 the focus goes back to a button that is still hidden in the first frames", async () => {
+    vi.stubGlobal("requestAnimationFrame", (work: (time: number) => void) =>
+      setTimeout(() => work(0), 16),
+    );
+    let isVisible = false;
+    class PageButton extends HTMLElement {
+      override isConnected = true;
+      override focus = vi.fn(() => {
+        if (isVisible) {
+          Object.assign(document, { activeElement: this });
+        }
+      });
+    }
+    const button = new PageButton();
+    Object.assign(document, { activeElement: button });
+    const { review } = openEditor();
+    const outcome = review.show(request);
+    await settle();
+    // The covered editor loses the focus.
+    Object.assign(document, { activeElement: null });
+    review.close();
+    await outcome;
+    await vi.advanceTimersByTimeAsync(40);
+    expect(document.activeElement).toBeNull();
+    isVisible = true;
+    await vi.advanceTimersByTimeAsync(40);
+    expect(document.activeElement).toBe(button);
+  });
+
   test("PR-03.6 Close changes nothing", async () => {
     const { review, session } = openEditor();
     const outcome = review.show(request);

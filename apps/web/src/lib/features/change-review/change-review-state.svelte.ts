@@ -8,6 +8,7 @@ import { tick, untrack } from "svelte";
 import { CoreRequestError } from "#lib/core";
 import { focusRegion } from "#lib/features/shell/region-cycle.ts";
 import { changeReviewStateMessages as labels } from "#lib/i18n/change-review-state-messages.ts";
+import { afterFrame } from "#lib/state/after-frame.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 import type { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
 import type { ViewportState } from "#lib/state/viewport-state.svelte.ts";
@@ -465,6 +466,13 @@ export function operationIndexOf(error: unknown): number | null {
   return typeof index === "number" ? index : null;
 }
 
+/** How long what the review covered can take to be visible again. */
+const framesUntilVisible = 10;
+
+/** Whether nothing on the page has the focus, so that nobody loses it. */
+const hasNoFocus = () =>
+  document.activeElement === null || document.activeElement === document.body;
+
 /** Focuses what had the focus before the review, or the canvas when it is gone. */
 async function focusAgain(focusedBefore: Element | null): Promise<void> {
   // The editor cannot take the focus while the review covers it.
@@ -475,6 +483,13 @@ async function focusAgain(focusedBefore: Element | null): Promise<void> {
     focusedBefore.isConnected
   ) {
     focusedBefore.focus();
+    // A button whose style changes slowly is still hidden in the first frame, and takes no focus then.
+    for (let frame = 0; frame < framesUntilVisible && hasNoFocus(); frame += 1) {
+      await new Promise<void>((resolve) => afterFrame(() => resolve()));
+      if (hasNoFocus()) {
+        focusedBefore.focus();
+      }
+    }
     return;
   }
   const canvasRegion = document.querySelector<HTMLElement>("[data-editor-region=canvas]");
