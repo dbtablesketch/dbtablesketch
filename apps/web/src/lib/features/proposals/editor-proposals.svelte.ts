@@ -27,6 +27,8 @@ export type EditorProposalsPorts = {
   changeReview: ProposalsSurroundings["changeReview"];
   /** What applying needs of the editor (PR-04.4). */
   applyingEditor: ProposalsSurroundings["applyingEditor"];
+  /** The address of a version's preview (VH-07.3). */
+  versionAddress: ProposalsSurroundings["versionAddress"];
   /** Tells that a proposal was applied, unless it was this person (PR-04.3). */
   tellApplied: (message: LiveProposalMessage, ownUserId: string) => void;
   /** The first page of the open proposals, for the number before the panel is there. */
@@ -165,6 +167,7 @@ export class EditorProposals {
         canDecide: () => canDecide(this),
         changeReview: this.#ports.changeReview,
         applyingEditor: this.#ports.applyingEditor,
+        versionAddress: this.#ports.versionAddress,
       });
       if (this.#askedText !== null) {
         opened.proposals.openAsked(this.#askedText);

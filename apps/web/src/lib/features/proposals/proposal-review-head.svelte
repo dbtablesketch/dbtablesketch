@@ -3,6 +3,7 @@
   the list of its changes (PR-03, PR-07.4). Apply is the review's own.
 -->
 <script lang="ts">
+  import ApplyWithoutLiveDialog from "./apply-without-live-dialog.svelte";
   import type { ProposalsPanelState } from "./proposal.ts";
   import ProposalDecisions from "./proposal-decisions.svelte";
   import { millisecondsUntilNextLook } from "./proposal-expiry.ts";
@@ -35,6 +36,7 @@
         {now}
         {isReopening}
         problem={reopenProblem}
+        versionAddress={(versionId) => proposals.versionAddress(versionId)}
         {onDecline}
         {onReopen}
         {onDelete}
@@ -42,3 +44,5 @@
     {/if}
   {/snippet}
 </ProposalDecisions>
+
+<ApplyWithoutLiveDialog question={proposals.applyQuestion} />

@@ -33,12 +33,16 @@ export type ProposalsSurroundings = {
   /** The editor's review of changes, which shows a proposal on the diagram (PR-03). */
   changeReview: () => Pick<ChangeReviewState, "show">;
   applyingEditor: ApplyingEditor;
+  /** The address of a version's preview (VH-07.3). */
+  versionAddress: (versionId: string) => string;
 };
 
 export async function openProposals(
   diagramId: string,
-  { openCount, canRead, canDecide, changeReview, applyingEditor }: ProposalsSurroundings,
+  surroundings: ProposalsSurroundings,
 ): Promise<OpenedProposals> {
+  const { openCount, canRead, canDecide, changeReview, applyingEditor, versionAddress } =
+    surroundings;
   const user = await new AuthClient(messages.accountPages).currentUser();
   if (user === null) {
     // `scripts/bundle-size.ts` finds the panel's state by this text.
@@ -53,6 +57,7 @@ export async function openProposals(
       canRead,
       canDecide,
       applyingEditor,
+      versionAddress,
       tell: (text) => toast(text),
       showReview: (proposalToReview) => reviewProposal(changeReview(), proposalToReview),
       unexpectedAnswer: proposalRequestMessages.unexpectedAnswer,

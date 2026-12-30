@@ -79,6 +79,7 @@ function startEditor() {
     isAccessEnded: () => access.isEnded,
     changeReview: () => ({ show }),
     applyingEditor: new PretendEditor(),
+    versionAddress: (versionId) => `/versions/${versionId}`,
     tellApplied: () => {},
     readOpenProposals: () => requests.listProposals("open", null),
     open,

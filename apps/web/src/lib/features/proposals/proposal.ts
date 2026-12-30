@@ -24,6 +24,11 @@ export type Proposal = {
   closedBy: ProposalParticipant | null;
   /** Null without a reason, and for one that is not declined. */
   declineReason: string | null;
+  /**
+   * The version from just before it was applied (VH-07); null for one that is not applied and once that
+   * version was deleted, undefined while nobody has asked.
+   */
+  appliedVersionId: string | null | undefined;
 };
 
 /** The most characters of a decline reason, in code points as the server counts them (PR-04.5). */
@@ -49,6 +54,14 @@ export type DecisionProblem = string | null;
 /** What is asked before it is done. */
 export type ProposalQuestion = "decline" | "delete";
 
+/** Asked before a proposal is applied without a live connection (PR-04.8). */
+export type ApplyQuestion = {
+  title: string;
+  /** Whether there are changes that the server does not have, which are saved first. */
+  hasUnsavedChanges: boolean;
+  answer: (isYes: boolean) => void;
+};
+
 export interface ProposalsPanelState {
   readonly listName: ProposalListName;
   /** The chosen list, the newest first. */
@@ -71,6 +84,10 @@ export interface ProposalsPanelState {
   goToList(): void;
   /** Why the opened proposal could not be shown on the diagram, null while nothing is wrong. */
   readonly reviewProblem: string | null;
+  /** What the person is asked before the reviewed proposal is applied, null while nothing is. */
+  readonly applyQuestion: ApplyQuestion | null;
+  /** The address of a version's preview (VH-07.3). */
+  versionAddress(versionId: string): string;
   /** Shows the opened proposal on the diagram (PR-03), until the person closes the review. */
   review(): Promise<void>;
   /** Each of these is about the opened proposal. */

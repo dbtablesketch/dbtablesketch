@@ -62,6 +62,7 @@ const openProposal = {
   closedAt: null,
   closedBy: null,
   declineReason: null,
+  appliedVersionId: null,
 };
 const declinedBody = {
   ...openBody,
@@ -105,6 +106,13 @@ describe("each request and its answer", () => {
     const { client, requests } = clientAnswering({ ...openBody, ...patch });
     expect(await client.readProposal("a/b")).toEqual({ proposal: openProposal, patch });
     expect(requests).toEqual([{ method: "GET", path: `${proposalsPath}/a%2Fb`, body: undefined }]);
+  });
+
+  test("VH-07.3 an applied one names the version from before it", async () => {
+    const appliedBody = { ...openBody, state: "applied", applied_version_id: "before" };
+    const { client } = clientAnswering({ ...appliedBody, ...patch });
+    const { proposal } = await client.readProposal("wishlists");
+    expect(proposal).toMatchObject({ state: "applied", appliedVersionId: "before" });
   });
 
   test("PR-04.5 PR-04.6 one is declined with a reason or none, and reopened", async () => {

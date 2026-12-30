@@ -58,6 +58,7 @@ export class PretendServer {
       closedAt: null,
       closedBy: null,
       declineReason: null,
+      appliedVersionId: null,
       ...changes,
     });
     return `proposal-${number}`;
@@ -88,7 +89,14 @@ export class PretendServer {
         });
         throw new ProposalClosedError(refusal, { state: closedState, closedAt, closedBy });
       }
-      const closing = { state, closedAt: timeAfter(0), closedBy: person, declineReason };
+      const appliedVersionId = state === "applied" ? "before" : null;
+      const closing = {
+        state,
+        closedAt: timeAfter(0),
+        closedBy: person,
+        declineReason,
+        appliedVersionId,
+      };
       return this.#change({ ...proposal, ...closing });
     };
     return {
@@ -116,6 +124,7 @@ export class PretendServer {
           closedAt: null,
           closedBy: null,
           declineReason: null,
+          appliedVersionId: null,
         }),
       deleteProposal: async (proposalId) => {
         this.find(proposalId);
@@ -142,18 +151,45 @@ export class PretendServer {
 export class PretendEditor implements ApplyingEditor {
   isStored = true;
   /** Whether there is a live connection. */
-  isLive = true;
+  isConnected = true;
+  /** Whether a change is here as soon as it is expected, for tests that are not about its way. */
+  comesAtOnce = false;
+  isUnsaved = false;
+  /** Why it is not saved, for a save that fails. */
+  saveProblem: string | null = null;
+  isLoadable = true;
+  /** What it was asked for without a live connection, in order. */
+  readonly calls: ("save" | "loadAgain")[] = [];
   /** The expected changes, by the ids of their batches. */
   readonly expected = new Map<string, { label: string; onCome: (undoStep: number) => void }>();
   readonly steps: { undoStep: number; label: string; note: StepNote }[] = [];
 
+  isLive = () => this.isConnected;
+  hasUnsavedChanges = () => this.isUnsaved;
+
+  save = async () => {
+    this.calls.push("save");
+    if (this.saveProblem === null) {
+      this.isUnsaved = false;
+    }
+    return this.saveProblem;
+  };
+
+  loadAgain = async () => {
+    this.calls.push("loadAgain");
+    return this.isLoadable;
+  };
+
   whenStored = async () => this.isStored;
 
   expectOwn = async (batchId: string, label: string, onCome: (undoStep: number) => void) => {
-    if (this.isLive) {
+    if (this.isConnected) {
       this.expected.set(batchId, { label, onCome });
     }
-    return this.isLive;
+    if (this.comesAtOnce) {
+      this.bring(batchId, 1);
+    }
+    return this.isConnected;
   };
 
   expectNoLonger = async (batchId: string) => {

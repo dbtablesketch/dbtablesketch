@@ -2,6 +2,7 @@
 // the static build has none of it. The panel itself is loaded when its tab is first shown (PR-02.5).
 import { proposalCommandMessages } from "#lib/i18n/proposal-command-messages.ts";
 
+import { applyingInEditor } from "./applying-in-editor.ts";
 import { EditorProposals, type EditorProposalsPorts } from "./editor-proposals.svelte.ts";
 import { takeAskedProposal } from "./proposal-address.ts";
 import ProposalsTab from "./proposals-tab.svelte";
@@ -15,6 +16,7 @@ export const proposalsInEditor =
         tabWords: proposalCommandMessages,
         /** Reads the link to a proposal (PR-02.3). */
         takeAsked: takeAskedProposal,
+        applyingInEditor,
         create: (
           diagramId: string,
           ports: Omit<EditorProposalsPorts, "open" | "readOpenProposals" | "tellApplied">,

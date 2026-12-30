@@ -604,16 +604,16 @@
           level: () => (access?.isEnded ? "view" : (access?.level ?? null)),
           isAccessEnded: () => access?.isEnded ?? false,
           changeReview: () => changeReview,
-          applyingEditor: {
-            whenStored: async () => !liveSaving?.isInUse || (await liveSaving.whenConfirmed()),
-            expectOwn: async (batchId, label, onCome) =>
-              (await liveSaving?.expectOwn(batchId, label, onCome)) ?? false,
-            expectNoLonger: async (batchId) => liveSaving?.expectNoLonger(batchId),
-            noteStep: (undoStep, label, note) => {
-              stepNotes.add(undoStep, note);
-              session.announcer.say(label);
-            },
-          },
+          versionAddress: (versionId) => place.versionPath(diagramId, versionId),
+          applyingEditor: proposalsInEditor.applyingInEditor({
+            liveSaving: () => liveSaving,
+            controller,
+            saveDiagram: async () =>
+              saveForVersion((await loadVersionHistoryState()).saveBeforeTagging),
+            isIndexLoaded: () => documentVersion === session.openCount,
+            stepNotes: { add: (undoStep, note) => stepNotes.add(undoStep, note) },
+            say: (text) => session.announcer.say(text),
+          }),
         })
       : null;
   if (proposalsInEditor) {
@@ -963,19 +963,24 @@
     );
   }
 
+  type SaveBeforeTagging = Awaited<ReturnType<typeof loadVersionHistoryState>>["saveBeforeTagging"];
+
+  /** Saves what is unsaved, for a version of it: null once saved, otherwise why not, in words. */
+  const saveForVersion = (saveBeforeTagging: SaveBeforeTagging) =>
+    saveBeforeTagging({
+      controller,
+      askSaveAs,
+      reportSaveResult: diagramCommands.reportSaveResult,
+      isOnServer,
+    });
+
   function openVersionHistory(): Promise<VersionHistoryState> {
     versionHistoryLoading ??= loadVersionHistoryState()
       .then(({ VersionHistoryState, saveBeforeTagging, replaceWithVersion }) => {
         const state = new VersionHistoryState({
           diagramId,
           openStorage: storage.versions,
-          saveDiagram: () =>
-            saveBeforeTagging({
-              controller,
-              askSaveAs,
-              reportSaveResult: diagramCommands.reportSaveResult,
-              isOnServer,
-            }),
+          saveDiagram: () => saveForVersion(saveBeforeTagging),
           readOnlyReason: versionsReadOnlyReason,
           reportConflict: (error) => controller.reportVersionConflict(error),
           replaceDocument: (documentText, { versionName, versionBefore }) =>

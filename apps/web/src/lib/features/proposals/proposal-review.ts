@@ -18,6 +18,8 @@ export type ProposalToReview = {
   patch: ProposalPatch;
   /** Whether this person may apply it now; asked again when what it reads changes. */
   isApplyOffered: () => boolean;
+  /** Asks what has to be asked before; nothing is applied after a no. */
+  askBeforeApplying: () => Promise<boolean>;
   /** Applies what was seen, by the digest of its list, and throws with the reason when it did not. */
   apply: (digest: string) => Promise<void>;
   /** Closes the review when it ends. */
@@ -37,6 +39,7 @@ export function reviewRequestOf({
   proposal: { title },
   patch: { ops: operations, first_changes: firstChanges },
   isApplyOffered,
+  askBeforeApplying,
   apply,
   signal,
 }: ProposalToReview): ReviewRequest {
@@ -51,6 +54,7 @@ export function reviewRequestOf({
     undoLabel: labels.undoLabel(title),
     isShownWithoutFit: true,
     isApplyOffered,
+    askBeforeApplying,
     applyReviewed: ({ answer }) => apply(answer.digest),
     signal,
   };

@@ -15,7 +15,15 @@ import type { Proposal } from "./proposal.ts";
 
 /** What applying needs of the editor. */
 export type ApplyingEditor = {
-  /** Resolves once the server has every change made here so far; false when it cannot have them now. */
+  /** Whether changes go to the server as they are made, and its changes come in here (RT-07.7). */
+  isLive: () => boolean;
+  /** Without a live connection: whether the server does not have every change made here. */
+  hasUnsavedChanges: () => boolean;
+  /** Without a live connection: saves them, and answers why they are not saved, or null. */
+  save: () => Promise<string | null>;
+  /** Loads the diagram as the server has it. False when it does not show here then. */
+  loadAgain: () => Promise<boolean>;
+  /** Live: resolves once the server has every change made here so far; false when it cannot have them now. */
   whenStored: () => Promise<boolean>;
   /**
    * Makes the change with this id an own undo step with the label once it comes, which `onCome` is told.
@@ -50,8 +58,12 @@ type Attempt = {
   /** Only opening it again changes when a proposal expires, so this tells whether that happened since. */
   expiresAt: string;
   batchId: string;
-  hasCome: Promise<void>;
+  /** Whether it came in; false at once when nothing brings it. */
+  hasCome: Promise<boolean>;
 };
+
+/** What the server applied. */
+export type Applied = Pick<Attempt, "hasCome">;
 
 export class ProposalApplier {
   readonly #ports: ProposalApplierPorts;
@@ -69,7 +81,7 @@ export class ProposalApplier {
    * Has the server apply the proposal with the digest of what the person saw. Throws what the request
    * throws. Resolves once it is applied, with what waits until the change is in the diagram here.
    */
-  async apply(proposal: Proposal, digest: string): Promise<{ hasCome: Promise<void> }> {
+  async apply(proposal: Proposal, digest: string): Promise<Applied> {
     const { applyProposal, editor } = this.#ports;
     const unanswered = this.#unanswered;
     const isSameProposal =
@@ -95,7 +107,7 @@ export class ProposalApplier {
   }
 
   /** A proposal that was read after a lost answer turned out to be applied from here. */
-  takeAppliedAfterAll(proposalId: string): { hasCome: Promise<void> } | null {
+  takeAppliedAfterAll(proposalId: string): Applied | null {
     const attempt = this.#unanswered?.proposalId === proposalId ? this.#unanswered : null;
     if (attempt !== null) {
       this.#unanswered = null;
@@ -108,7 +120,7 @@ export class ProposalApplier {
     const batchId = newObjectId();
     const label = proposalMessages.undoLabel(proposal.title);
     let tellCome = () => {};
-    const coming = new Promise<void>((resolve) => (tellCome = resolve));
+    const coming = new Promise<boolean>((resolve) => (tellCome = () => resolve(true)));
     const isExpected = await editor.expectOwn(batchId, label, (undoStep) => {
       editor.noteStep(undoStep, label, {
         versionBefore: proposalMessages.versionBefore(proposal.title),
@@ -120,7 +132,7 @@ export class ProposalApplier {
       proposalId: proposal.id,
       expiresAt: proposal.expiresAt,
       batchId,
-      hasCome: isExpected ? coming : Promise.resolve(),
+      hasCome: isExpected ? coming : Promise.resolve(false),
     };
   }
 
@@ -133,14 +145,18 @@ export class ProposalApplier {
   }
 }
 
-/** Waits until the change is in the diagram, but not for ever: a connection can be lost just then. */
-export async function whenCome({ hasCome }: { hasCome: Promise<void> }): Promise<void> {
+/**
+ * Waits until the change is in the diagram, but not for ever: a connection can be lost just then.
+ * Answers whether it is.
+ */
+export async function whenCome({ hasCome }: Applied): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const isLongEnough = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, longestWaitForChange);
+  const isLongEnough = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), longestWaitForChange);
   });
-  await Promise.race([hasCome, isLongEnough]);
+  const isHere = await Promise.race([hasCome, isLongEnough]);
   clearTimeout(timer);
+  return isHere;
 }
 
 /** Whether the server may have stored a decision although it seems to have failed. */

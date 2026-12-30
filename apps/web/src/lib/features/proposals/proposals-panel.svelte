@@ -109,6 +109,7 @@
                 {now}
                 isReopening={decisions.isReopening}
                 problem={decisions.reopenProblem ?? proposals.reviewProblem}
+                versionAddress={(versionId) => proposals.versionAddress(versionId)}
                 onReview={() => void proposals.review()}
                 onDecline={decisions.onDecline}
                 onReopen={decisions.onReopen}

@@ -478,6 +478,47 @@ describe("changes that have their ids", () => {
     expect(await outcome).toEqual({ outcome: "applied" });
   });
 
+  test("PR-04.8 what is asked before Apply applies nothing after a no, and the review goes on", async () => {
+    const { review, editor, noteEditor, tellClosed } = openEditor();
+    const applyReviewed = vi.fn(() => Promise.resolve());
+    const askBeforeApplying = vi.fn(() => Promise.resolve(false));
+    const outcome = review.show({ ...withIds, applyReviewed, askBeforeApplying });
+    await settle();
+    await review.apply(review.reviewed!);
+    expect(applyReviewed).not.toHaveBeenCalled();
+    expect(review.notice).toBeNull();
+    expect(review.isOpen).toBe(true);
+
+    // The diagram is opened again while the question is there: that counts after the answer.
+    askBeforeApplying.mockImplementationOnce(async () => {
+      editor.openCount += 1;
+      noteEditor();
+      expect(review.isOpen).toBe(true);
+      return false;
+    });
+    await review.apply(review.reviewed!);
+    expect(await outcome).toEqual({ outcome: "closed" });
+    expect(tellClosed).toHaveBeenCalledOnce();
+  });
+
+  test("PR-04.8 a diagram that is opened again to apply them does not close the review before it is done", async () => {
+    const { review, editor, noteEditor, showApplied, tellClosed } = openEditor();
+    const applyReviewed = vi.fn(async () => {
+      editor.openCount += 1;
+      noteEditor();
+    });
+    const outcome = review.show({
+      ...withIds,
+      applyReviewed,
+      askBeforeApplying: () => Promise.resolve(true),
+    });
+    await settle();
+    await review.apply(review.reviewed!);
+    expect(await outcome).toEqual({ outcome: "applied" });
+    expect(showApplied).toHaveBeenCalledOnce();
+    expect(tellClosed).not.toHaveBeenCalled();
+  });
+
   test("AI-07.1 trying changes shows nothing", async () => {
     const { review, core } = openEditor();
     expect(await review.tryChanges(withIds)).toEqual({

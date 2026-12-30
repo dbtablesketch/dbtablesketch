@@ -7,6 +7,7 @@ import { ReviewOutdatedError } from "#lib/features/change-review/review-outdated
 import type { ProposalRequests } from "#lib/server-api/proposals-client.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
+import { longestWaitForChange } from "./apply-proposal.ts";
 import type { Proposal } from "./proposal.ts";
 import { ProposalsState, type ProposalsPorts } from "./proposals-state.svelte.ts";
 import {
@@ -41,7 +42,7 @@ function startPanel() {
     ({ signal }) => new Promise((resolve) => signal.addEventListener("abort", () => resolve(null))),
   );
   const editor = new PretendEditor();
-  editor.isLive = false;
+  editor.comesAtOnce = true;
   const tell = vi.fn<(text: string) => void>();
   const panel = new ProposalsState({
     requests,
@@ -50,6 +51,7 @@ function startPanel() {
     canDecide: () => reach.canDecide,
     showReview,
     applyingEditor: editor,
+    versionAddress: (versionId) => `/versions/${versionId}`,
     tell,
     unexpectedAnswer: "Odd answer.",
   });
@@ -521,7 +523,7 @@ describe("the review of the opened proposal", () => {
 
   test("PR-04.4 one that was applied after a lost answer is told once its change is there", async () => {
     const { panel, requests, showReview, editor } = await startWithOpened();
-    editor.isLive = true;
+    editor.comesAtOnce = false;
     void panel.review();
     await settle();
     const send = vi.mocked(requests.applyProposal).getMockImplementation()!;
@@ -544,7 +546,7 @@ describe("the review of the opened proposal", () => {
   test("PR-04.4 the undo offers to reopen it, also while another one is open", async () => {
     const { server, panel, requests, showReview, editor, tell, proposalId } =
       await startWithOpened();
-    editor.isLive = true;
+    editor.comesAtOnce = false;
     void panel.review();
     await settle();
     const applying = showReview.mock.lastCall![0].apply("seen");
@@ -568,5 +570,139 @@ describe("the review of the opened proposal", () => {
     expect(tell).toHaveBeenLastCalledWith(
       "The proposal was not reopened. This proposal does not exist anymore.",
     );
+  });
+});
+
+describe("Apply without a live connection", () => {
+  /** The review of an open proposal, where nothing brings the change. */
+  async function startWithoutLive() {
+    const started = await startWithOpened();
+    started.editor.isConnected = false;
+    started.editor.comesAtOnce = false;
+    void started.panel.review();
+    await settle();
+    const { askBeforeApplying, apply } = started.showReview.mock.lastCall![0];
+    /** Apply, and the answer to its question. */
+    const applyAfter = async (isYes: boolean) => {
+      const asking = askBeforeApplying();
+      started.panel.applyQuestion?.answer(isYes);
+      return (await asking) ? apply("seen") : null;
+    };
+    return { ...started, askBeforeApplying, applyAfter };
+  }
+
+  test("PR-04.8 it asks first, and a no changes nothing", async () => {
+    const { panel, editor, requests, askBeforeApplying } = await startWithoutLive();
+    editor.isUnsaved = true;
+    const asking = askBeforeApplying();
+    expect(panel.applyQuestion).toMatchObject({
+      title: openedProposal(panel).title,
+      hasUnsavedChanges: true,
+    });
+    panel.applyQuestion?.answer(false);
+    expect(await asking).toBe(false);
+    expect(panel.applyQuestion).toBeNull();
+    expect(editor.calls).toEqual([]);
+    expect(requests.applyProposal).not.toHaveBeenCalled();
+  });
+
+  test("PR-04.8 it saves, applies and loads the diagram again, in this order", async () => {
+    const { panel, editor, requests, tell, applyAfter } = await startWithoutLive();
+    editor.isUnsaved = true;
+    vi.mocked(requests.applyProposal).mockImplementationOnce(async () => {
+      expect(editor.calls).toEqual(["save"]);
+      return { revision: 3, versionId: "before" };
+    });
+    await applyAfter(true);
+    expect(requests.applyProposal).toHaveBeenCalledTimes(1);
+    expect(editor.calls).toEqual(["save", "loadAgain"]);
+    expect(editor.steps).toEqual([]);
+    expect(tell).not.toHaveBeenCalled();
+    expect(panel.applyQuestion).toBeNull();
+  });
+
+  test("PR-04.8 a save that fails applies nothing", async () => {
+    const { editor, requests, applyAfter } = await startWithoutLive();
+    editor.isUnsaved = true;
+    editor.saveProblem = "It was saved somewhere else.";
+    await expect(applyAfter(true)).rejects.toThrow(/^It was saved somewhere else\.$/);
+    expect(requests.applyProposal).not.toHaveBeenCalled();
+    expect(editor.calls).toEqual(["save"]);
+  });
+
+  test("PR-04.8 a failure after the save says that the changes were saved", async () => {
+    const { server, proposalId, editor, requests, tell, applyAfter } = await startWithoutLive();
+    editor.isUnsaved = true;
+    vi.mocked(requests.applyProposal).mockRejectedValueOnce(noConnection());
+    await expect(applyAfter(true)).rejects.toThrow("Your changes were saved. No connection.");
+    expect(server.find(proposalId).state).toBe("open");
+
+    editor.isUnsaved = true;
+    const outdated = { code: "review_outdated", message: "Look at it again.", status: 409 };
+    vi.mocked(requests.applyProposal).mockRejectedValueOnce(new AuthRequestError(outdated));
+    await expect(applyAfter(true)).rejects.toBeInstanceOf(ReviewOutdatedError);
+    expect(tell).toHaveBeenLastCalledWith("Your changes were saved.");
+
+    // Nothing was unsaved, so there is nothing to say of it.
+    vi.mocked(requests.applyProposal).mockRejectedValueOnce(noConnection());
+    await expect(applyAfter(true)).rejects.toThrow(/^No connection\.$/);
+    expect(editor.calls).toEqual(["save", "save", "save"]);
+  });
+
+  test("PR-04.8 when the diagram cannot be loaded again it says that the proposal was applied", async () => {
+    const { server, proposalId, editor, tell, applyAfter } = await startWithoutLive();
+    editor.isLoadable = false;
+    await applyAfter(true);
+    expect(server.find(proposalId).state).toBe("applied");
+    expect(tell).toHaveBeenCalledExactlyOnceWith(
+      "The proposal was applied. Reload the page to see the diagram with it.",
+    );
+  });
+
+  test("PR-04.8 a connection that ends just then has nothing saved unasked", async () => {
+    const { panel, editor, requests, showReview } = await startWithOpened();
+    void panel.review();
+    await settle();
+    const { askBeforeApplying, apply } = showReview.mock.lastCall![0];
+    expect(await askBeforeApplying()).toBe(true);
+    editor.isConnected = false;
+    editor.isStored = false;
+    await expect(apply("seen")).rejects.toThrow("have not reached the server yet");
+    expect(editor.calls).toEqual([]);
+    expect(requests.applyProposal).not.toHaveBeenCalled();
+  });
+
+  test("PR-04.8 a change that no connection brings any more is loaded", async () => {
+    const { panel, editor, showReview } = await startWithOpened();
+    editor.comesAtOnce = false;
+    void panel.review();
+    await settle();
+    const applying = showReview.mock.lastCall![0].apply("seen");
+    await settle();
+    editor.isConnected = false;
+    await vi.advanceTimersByTimeAsync(longestWaitForChange);
+    await applying;
+    expect(editor.calls).toEqual(["loadAgain"]);
+  });
+
+  test("PR-04.8 a proposal that is deleted meanwhile takes the question with it", async () => {
+    const { panel, raihansRequests, proposalId, askBeforeApplying } = await startWithoutLive();
+    const asking = askBeforeApplying();
+    await raihansRequests.deleteProposal(proposalId);
+    await panel.load();
+    expect(await asking).toBe(false);
+    expect(panel.applyQuestion).toBeNull();
+  });
+
+  test("VH-07.3 the version is not said to be deleted before it was asked for", async () => {
+    const { panel, requests, raihansRequests, proposalId } = await startWithOpened();
+    await raihansRequests.applyProposal(proposalId, { batchId: "", digest: "" });
+    const reading = holdBack(requests, "readProposal");
+    await panel.decline(null);
+    expect(openedProposal(panel)).toMatchObject({ state: "applied", appliedVersionId: undefined });
+    reading.letGo();
+    await settle();
+    expect(openedProposal(panel).appliedVersionId).toBe("before");
+    expect(panel.versionAddress("before")).toBe("/versions/before");
   });
 });

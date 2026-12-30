@@ -19,10 +19,12 @@ import {
   isReviewOutdated,
   ProposalApplier,
   whenCome,
+  type Applied,
   type ApplyingEditor,
 } from "./apply-proposal.ts";
 import { OpenProposalCount } from "./open-proposal-count.svelte.ts";
 import type {
+  ApplyQuestion,
   DecisionProblem,
   OpenedProposal,
   Proposal,
@@ -52,6 +54,8 @@ export type ProposalsPorts = {
   /** Shows a proposal on the diagram until it is applied or closed; answers why it was not, or null. */
   showReview: (proposalToReview: ProposalToReview) => Promise<string | null>;
   applyingEditor: ApplyingEditor;
+  /** The address of a version's preview. */
+  versionAddress: (versionId: string) => string;
   /** Says something that is about no place in the panel. */
   tell: (text: string) => void;
 };
@@ -67,6 +71,7 @@ export class ProposalsState implements ProposalsPanelState {
   isFocusWanted = $state(false);
   /** The proposal whose review is open, null while there is none. */
   reviewedId = $state<string | null>(null);
+  applyQuestion = $state.raw<ApplyQuestion | null>(null);
   #reviewFailure = $state.raw<{ id: string; problem: string } | null>(null);
   readonly reviewProblem: string | null = $derived.by(() =>
     this.#reviewFailure !== null && this.#reviewFailure.id === this.opened?.id
@@ -106,6 +111,8 @@ export class ProposalsState implements ProposalsPanelState {
   #isDeciding = false;
   /** The changes of the proposal that was read last; the server never changes them. */
   #lastPatch: { id: string; patch: ProposalPatch } | null = null;
+  /** Whether the person agreed that the diagram is saved, and loaded again after it (PR-04.8). */
+  #isLoadingAgainAgreed = false;
   /** The review that is open or about to be; its end closes it. */
   #review: { id: string; ending: AbortController } | null = null;
 
@@ -119,6 +126,10 @@ export class ProposalsState implements ProposalsPanelState {
       editor: ports.applyingEditor,
       reopen: (proposal) => void this.#reopenAfterUndo(proposal),
     });
+  }
+
+  versionAddress(versionId: string): string {
+    return this.#ports.versionAddress(versionId);
   }
 
   /**
@@ -238,12 +249,14 @@ export class ProposalsState implements ProposalsPanelState {
         proposal: opened.proposal,
         patch,
         isApplyOffered: () => this.#isApplyOffered(id),
+        askBeforeApplying: () => this.#askBeforeApplying(),
         apply: (digest) => this.#apply(digest),
         signal: review.ending.signal,
       });
       this.#reviewFailure = problem === null ? null : { id, problem };
     } finally {
       if (this.#review === review) {
+        this.applyQuestion?.answer(false);
         this.#review = null;
         this.reviewedId = null;
       }
@@ -252,6 +265,7 @@ export class ProposalsState implements ProposalsPanelState {
 
   /** Closes the review, such as when its proposal is gone. */
   endReview(): void {
+    this.applyQuestion?.answer(false);
     const review = this.#review;
     this.#review = null;
     this.reviewedId = null;
@@ -286,17 +300,78 @@ export class ProposalsState implements ProposalsPanelState {
     );
   }
 
-  /** Applies the opened proposal as its review showed it; throws with the reason when it did not. */
-  async #apply(digest: string): Promise<void> {
-    const proposalId = this.opened?.id ?? null;
-    // The digest is of the diagram with the changes made here.
-    if (!(await this.#ports.applyingEditor.whenStored())) {
-      throw new Error(proposalMessages.changesNotStored);
+  /**
+   * Without a live connection the diagram is saved first and loaded again after it, which ends its undo
+   * steps, so the person is asked (PR-04.8).
+   */
+  #askBeforeApplying(): Promise<boolean> {
+    const { applyingEditor: editor } = this.#ports;
+    const { opened } = this;
+    this.#isLoadingAgainAgreed = false;
+    if (editor.isLive() || opened?.kind !== "ready") {
+      return Promise.resolve(true);
     }
+    return new Promise((resolve) => {
+      this.applyQuestion = {
+        title: opened.proposal.title,
+        hasUnsavedChanges: editor.hasUnsavedChanges(),
+        answer: (isYes) => {
+          this.applyQuestion = null;
+          this.#isLoadingAgainAgreed = isYes;
+          resolve(isYes);
+        },
+      };
+    });
+  }
+
+  /**
+   * Applies the opened proposal as its review showed it; throws with the reason when it did not, and
+   * says when the changes made here were saved for it all the same.
+   */
+  async #apply(digest: string): Promise<void> {
+    if (!(await this.#storeChanges())) {
+      await this.#applyStored(digest);
+      return;
+    }
+    try {
+      await this.#applyStored(digest);
+    } catch (error) {
+      if (error instanceof ReviewOutdatedError) {
+        // The review says in its own words that the diagram is another one.
+        this.#ports.tell(proposalMessages.changesSaved);
+        throw error;
+      }
+      const problem = error instanceof Error ? error.message : String(error);
+      throw new Error(`${proposalMessages.changesSaved} ${problem}`, { cause: error });
+    }
+  }
+
+  /**
+   * The server gets the changes made here, since the digest is of the diagram with them. Answers whether
+   * they were saved just for this, and throws when the server does not have them.
+   */
+  async #storeChanges(): Promise<boolean> {
+    const { applyingEditor: editor } = this.#ports;
+    if (editor.isLive() || !this.#isLoadingAgainAgreed) {
+      if (!(await editor.whenStored())) {
+        throw new Error(proposalMessages.changesNotStored);
+      }
+      return false;
+    }
+    const hadUnsavedChanges = editor.hasUnsavedChanges();
+    const problem = await editor.save();
+    if (problem !== null) {
+      throw new Error(problem);
+    }
+    return hadUnsavedChanges;
+  }
+
+  async #applyStored(digest: string): Promise<void> {
+    const proposalId = this.#review?.id ?? null;
     if (this.opened?.id !== proposalId) {
       throw new Error(proposalMessages.notLoadedYet);
     }
-    const outcome = { applied: null as { hasCome: Promise<void> } | null, isOutdated: false };
+    const outcome = { applied: null as Applied | null, isOutdated: false };
     const problem = await this.#decide(async (proposal) => {
       try {
         outcome.applied = await this.#applier.apply(proposal, digest);
@@ -314,9 +389,13 @@ export class ProposalsState implements ProposalsPanelState {
     const applied =
       outcome.applied ??
       (proposalId === null ? null : this.#applier.takeAppliedAfterAll(proposalId));
-    if (applied !== null) {
-      // The review closes on a diagram that has the changes.
-      await whenCome(applied);
+    // The review closes on a diagram that has the changes.
+    if (applied === null || (await whenCome(applied))) {
+      return;
+    }
+    const { applyingEditor: editor } = this.#ports;
+    if (!editor.isLive() && !(await editor.loadAgain())) {
+      this.#ports.tell(proposalMessages.appliedNotShown);
     }
   }
 
@@ -428,8 +507,13 @@ export class ProposalsState implements ProposalsPanelState {
       return proposalMessages.gone;
     }
     if (error instanceof ProposalClosedError) {
-      this.#take({ ...proposal, ...error.closing, declineReason: null });
-      // The refusal does not say why somebody declined it.
+      this.#take({
+        ...proposal,
+        ...error.closing,
+        declineReason: null,
+        appliedVersionId: undefined,
+      });
+      // The refusal does not say why somebody declined it, or which version is from before it.
       void this.#readOpened();
       return wordsOfClosing(error.closing);
     }

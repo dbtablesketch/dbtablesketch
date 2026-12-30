@@ -109,6 +109,10 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D22 (2026-12-30, part 5): after a failed Apply at the server the reason stands where the notice is, and Apply stays on. Reason: a lost connection has to let the person try again, and what cannot be applied any more takes Apply away by itself.
 - D23 (2026-12-30, part 5): the review closes once the change is in the diagram here, or 5 seconds after the answer. Reason: the view goes to what is new, which has to be there.
 - D24 (2026-12-30, part 6, found by the adviser): an Apply whose answer was lost is sent again with its id only while the proposal still expires when it did then. Reason: opening it again, by anybody, is all that changes that time, and the id may be taken by then (`batch_id_taken`, which `pr_04_1_the_id_of_a_batch_applies_once` tests).
+- D25 (2026-12-30, part 6): without a live connection Apply always asks, also with nothing unsaved. Reason: the diagram is loaded again, so every undo step ends, and the version is the only way back (PR-04.8).
+- D26 (2026-12-30, part 6): the digest that is sent is the one of what the person saw, and the server compares it with what was just saved; when they differ the review looks again. No look of its own comes between the save and Apply. Reason: the server judges it anyway, and a digest taken after the save would apply something nobody saw.
+- D27 (2026-12-30, part 6): while the server applies, the review does not close when its diagram is opened again; it looks at the editor after a failure. Reason: loading again is part of applying here, and the view goes to what is new only once that is there (D23).
+- D28 (2026-12-30, part 6): changes from an earlier visit that are still offered (PG-08.3) have to be answered before Apply without a live connection. Reason: saving and loading again both drop that offer.
 
 ## Handoff
 

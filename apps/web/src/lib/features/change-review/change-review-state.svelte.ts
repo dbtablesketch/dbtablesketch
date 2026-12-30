@@ -62,10 +62,12 @@ export type ReviewRequest = ChangesToReview & {
   isShownWithoutFit?: boolean;
   /** Closes the review when it ends, and nothing can be applied from it any more. */
   signal?: AbortSignal;
+  /** Asks the person what has to be asked before Apply. After a no all stays as it is. */
+  askBeforeApplying?: () => Promise<boolean>;
   /**
    * Applies what was reviewed in place of the open diagram's core, such as at the server (PR-05.4).
    * After a `ReviewOutdatedError` the diagram is looked at again; any other failure is said, and the
-   * person can try once more.
+   * person can try once more. It may open the diagram again, which the review waits for.
    */
   applyReviewed?: (reviewed: ReviewedPatch) => Promise<void>;
   /**
@@ -407,6 +409,11 @@ export class ChangeReviewState {
       this.#wasHeldBack = false;
       return;
     }
+    if (this.#isApplying && this.#visit.request.applyReviewed) {
+      // Without a live connection the diagram is loaded again for it (PR-04.8). When nothing was applied,
+      // `#goOn` looks at the editor.
+      return;
+    }
     const before = this.#visit.diagram;
     if (diagram?.openCount !== before.openCount) {
       this.#closeWith(labels.closedByReopening);
@@ -441,6 +448,12 @@ export class ChangeReviewState {
     clearTimeout(this.#timer);
     let undoStep: number | null = null;
     try {
+      if (visit.request.askBeforeApplying && !(await visit.request.askBeforeApplying())) {
+        if (visit === this.#visit && this.#goOn(visit)) {
+          this.#lookLater();
+        }
+        return;
+      }
       if (visit.request.applyReviewed) {
         this.notice = null;
         await visit.request.applyReviewed(reviewed);
@@ -455,9 +468,7 @@ export class ChangeReviewState {
       if (visit !== this.#visit) {
         return;
       }
-      this.#isApplying = false;
-      if (visit.request.signal?.aborted) {
-        this.#end({ outcome: "closed" });
+      if (!this.#goOn(visit)) {
         return;
       }
       const isOutdated = error instanceof ReviewOutdatedError;
@@ -484,6 +495,17 @@ export class ChangeReviewState {
       this.#ports.showApplied(reviewed.answer);
     }
   };
+
+  /** Nothing was applied: does what waited for it, and answers whether the review is still open. */
+  #goOn(visit: Visit): boolean {
+    this.#isApplying = false;
+    if (visit.request.signal?.aborted) {
+      this.#end({ outcome: "closed" });
+      return false;
+    }
+    this.noteEditor(this.#ports.openDiagram(), this.#ports.changeRefusal() !== null);
+    return visit === this.#visit;
+  }
 
   close = (): void => {
     if (!this.#isApplying) {

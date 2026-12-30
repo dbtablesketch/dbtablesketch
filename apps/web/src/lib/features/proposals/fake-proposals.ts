@@ -57,6 +57,7 @@ const sent = (now: Date, { sentAgo, closedAgo, ...told }: SentProposal): Proposa
   sentThrough: "api",
   closedBy: null,
   declineReason: null,
+  appliedVersionId: null,
   ...told,
   createdAt: timeBefore(now, sentAgo),
   expiresAt: timeBefore(now, sentAgo - proposalLifetime),
@@ -99,6 +100,8 @@ The two unused tables go away.`,
     sentAgo: 4 * day,
     closedAgo: 3 * day,
     closedBy: shibbir,
+    // One that the preview starts with (`preview-version-pages.ts`), so its page is there.
+    appliedVersionId: "first-draft",
   }),
   sent(now, {
     id: "drop-reviews",

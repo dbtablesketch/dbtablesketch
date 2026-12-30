@@ -118,6 +118,17 @@ test("PR-02.1 the head says who closed a proposal, when and why", async ({ page 
   }
 });
 
+test("VH-07.3 an applied proposal leads to the preview of the version before it", async ({
+  page,
+}) => {
+  await openProposalsPreview(page);
+  await proposalListTab(page, "Closed").click();
+  await openProposal(page, "Keep the price at the time of the order");
+  const link = proposalHead(page).getByRole("link", { name: "Preview the version before it" });
+  await expect(link).toHaveAttribute("href", /\/versions\/first-draft$/);
+  await expect(link).toHaveAttribute("target", "_blank");
+});
+
 test("PR-02.1 the list comes 50 at a time, and the focus goes to the first that came", async ({
   page,
 }) => {

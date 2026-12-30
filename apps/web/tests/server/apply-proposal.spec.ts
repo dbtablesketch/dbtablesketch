@@ -7,7 +7,6 @@ import type { APIRequestContext, Browser, Locator, Page } from "@playwright/test
 import { card } from "../e2e/canvas-behavior-pages";
 import {
   applyChanges,
-  changeReview,
   expectReview,
   handOverChanges,
   reviewNotice,
@@ -16,91 +15,33 @@ import {
 } from "../e2e/change-review-pages";
 import { shareShopWithMember } from "./access-steps";
 import { admin, member } from "./account-steps";
+import {
+  applyAddress,
+  applyReview,
+  expectStored,
+  openReview,
+  proposeWishlists,
+  readState,
+  title,
+  versionBefore,
+} from "./applied-proposal-steps";
 import { onlineShopId, openOnlineShop, storedDiagram, storedDocument } from "./diagram-steps";
 import { followLiveConnection, openFollowedShopForAdmin, openShopForAdmin } from "./live-steps";
-import {
-  expectOpenCount,
-  makeProposingToken,
-  openProposal,
-  openProposalsTab,
-  proposalHead,
-  proposalsAddress,
-  reviewOpenedProposal,
-  sendProposal,
-} from "./proposal-steps";
+import { expectOpenCount, proposalHead, proposalsAddress } from "./proposal-steps";
 import { expect, test } from "./server-fixture";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
-
-const title = "Add wishlists";
-const versionBefore = `Before applying: ${title}`;
-const applyAddress = /\/api\/diagrams\/[^/]+\/proposals\/[^/]+\/apply$/;
-
-/** Adds a table, renames a column of users and deletes the coupons. */
-const proposed: Operation[] = [
-  {
-    op: "table.add",
-    table: {
-      id: "wishlists",
-      name: "wishlists",
-      columns: [
-        { id: "wishlists.id", name: "id", type: { name: "uuid", params: [], array_dims: 0 } },
-      ],
-    },
-  },
-  { op: "column.update", id: "users.email", set: { name: "email_address" } },
-  { op: "table.delete", id: "coupons" },
-];
 
 const notices = (page: Page, text: string | RegExp): Locator =>
   page.locator("[data-sonner-toast]").filter({ hasText: text });
 const appliedNotice = (page: Page, person: string): Locator =>
   notices(page, `${person} applied the proposal ${title}.`);
 
-async function proposeWishlists(request: APIRequestContext, origin: string): Promise<string> {
-  return sendProposal(origin, await makeProposingToken(request), title, proposed);
-}
-
-/** Opens the proposal's review from the list. */
-async function openReview(page: Page): Promise<void> {
-  await openProposalsTab(page);
-  await openProposal(page, title);
-  await reviewOpenedProposal(page, title);
-}
-
-async function applyReview(page: Page): Promise<void> {
-  await applyChanges(page).click();
-  await expect(changeReview(page)).toHaveCount(0);
-}
-
 /** Changes the diagram as an edit of this person's own. */
 async function changeDiagram(page: Page, change: Operation): Promise<void> {
   await handOverChanges(page, { title: "Theirs", operations: [change], undoLabel: "Theirs" });
   await expectReview(page, "Theirs");
   await applyReview(page);
-}
-
-/** Whether the server's diagram has all of the proposal, or nothing of it. */
-async function expectStored(page: Page, isApplied: boolean): Promise<void> {
-  await expect
-    .poll(async () => {
-      const { tables } = (await storedDocument(page)).document.schema;
-      const email = tables
-        .find(({ id }) => id === "users")
-        ?.columns.find(({ id }) => id === "users.email")?.name;
-      return [
-        tables.some(({ name }) => name === "wishlists"),
-        email === "email_address",
-        !tables.some(({ id }) => id === "coupons"),
-      ];
-    })
-    .toEqual([isApplied, isApplied, isApplied]);
-}
-
-async function readState(request: APIRequestContext, proposalId: string): Promise<string> {
-  const answer = await request.get(`${proposalsAddress}/${proposalId}`);
-  expect(answer.status()).toBe(200);
-  return ((await answer.json()) as { state: string }).state;
 }
 
 /** Both have the diagram open, and the page shows the proposal's review. */

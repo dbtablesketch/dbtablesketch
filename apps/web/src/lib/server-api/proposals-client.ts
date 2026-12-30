@@ -225,6 +225,7 @@ const proposalOf = (body: Body): Proposal => ({
   closedAt: optionalTextIn(body, "closed_at"),
   closedBy: participantIn(body, "closed_by"),
   declineReason: optionalTextIn(body, "decline_reason"),
+  appliedVersionId: optionalTextIn(body, "applied_version_id"),
 });
 
 const listPageOf = (body: Body): ProposalListPage => ({

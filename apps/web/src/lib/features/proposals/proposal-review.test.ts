@@ -83,6 +83,7 @@ test("PR-03.6 its request keeps the stored ids, opens without a fit and applies 
     proposal: { title: "Add discounts" },
     patch: { ops: [addDiscount], first_changes: firstChanges },
     isApplyOffered: () => true,
+    askBeforeApplying: () => Promise.resolve(false),
     apply: async (digest) => void applied.push(digest),
     signal: new AbortController().signal,
   });
@@ -94,6 +95,7 @@ test("PR-03.6 its request keeps the stored ids, opens without a fit and applies 
     firstChanges,
     changedNotice: "The diagram has changed. This is the proposal on the diagram as it is now.",
   });
+  expect(await request.askBeforeApplying?.()).toBe(false);
   await request.applyReviewed?.({ answer: { digest: "seen" } } as Parameters<
     NonNullable<typeof request.applyReviewed>
   >[0]);

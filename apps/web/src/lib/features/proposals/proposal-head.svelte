@@ -22,6 +22,8 @@
     isReopening: boolean;
     /** Why it could not be reopened or shown. */
     problem: string | null;
+    /** The address of a version's preview. */
+    versionAddress: (versionId: string) => string;
     /** Opens its review; left out in the review itself. */
     onReview?: () => void;
     onDecline: () => void;
@@ -35,6 +37,7 @@
     now,
     isReopening,
     problem,
+    versionAddress,
     onReview,
     onDecline,
     onReopen,
@@ -66,6 +69,24 @@
           · <MessageTime at={proposal.closedAt} {now} />
         {/if}
       </p>
+      {#if state === "applied" && proposal.appliedVersionId !== undefined}
+        <p class="text-xs text-muted-foreground" data-proposal-version>
+          {#if proposal.appliedVersionId === null}
+            {proposalMessages.versionDeleted}
+          {:else}
+            <!-- A tab of its own, as Open preview in History, so the diagram stays open. -->
+            <!-- eslint-disable svelte/no-navigation-without-resolve -- the place's address, resolved -->
+            <a
+              href={versionAddress(proposal.appliedVersionId)}
+              target="_blank"
+              rel="noopener"
+              class="text-blueprint underline underline-offset-4"
+              >{proposalMessages.versionPreview}</a
+            >
+            <!-- eslint-enable svelte/no-navigation-without-resolve -->
+          {/if}
+        </p>
+      {/if}
     {:else if state === "expired"}
       <p class="text-xs text-muted-foreground" data-proposal-closed-by>
         {proposalMessages.nobodyDecided} · <MessageTime at={proposal.expiresAt} {now} />

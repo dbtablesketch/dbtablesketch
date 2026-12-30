@@ -63,6 +63,21 @@ export const proposalMessages = {
   notReopened: "The proposal was not reopened.",
   /** Changes of the editor that the server does not have yet, on which it would not find what was seen. */
   changesNotStored: "Your last changes have not reached the server yet. Try again in a moment.",
+  /** The question before Apply without a live connection (PR-04.8). */
+  applyWithoutLive: {
+    title: "Apply this proposal?",
+    savedFirst: "Your changes that are not saved yet are saved first.",
+    loadedAgain: (versionName: string) =>
+      `Live editing is not available, so the diagram is loaded again after it, and Undo cannot take the proposal back. To go back, restore the version "${versionName}" in History.`,
+    apply: "Apply",
+    saveAndApply: "Save and apply",
+  },
+  /** Before the reason why nothing was applied after it. */
+  changesSaved: "Your changes were saved.",
+  appliedNotShown: "The proposal was applied. Reload the page to see the diagram with it.",
+  /** The link of an applied proposal (VH-07.3). */
+  versionPreview: "Preview the version before it",
+  versionDeleted: "The version was deleted.",
   notReadable: "The changes of this proposal could not be loaded.",
   /** Why it does not fit (PR-05.2): "Add column discount: the table orders was deleted." */
   misfit: (operationText: string, reason: string) =>

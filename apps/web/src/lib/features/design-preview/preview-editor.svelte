@@ -767,6 +767,7 @@
   let answerReview = $state.raw<PreviewReview | null>(null);
   if (proposals) {
     void proposals.loadTab().then(({ proposals: panelState, tryPreviewProposal }) => {
+      panelState.versionAddress = (versionId) => place.versionPath(diagramId, versionId);
       panelState.showReview = async (proposal) => {
         const tried = await tryPreviewProposal(
           diagram,

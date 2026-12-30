@@ -40,6 +40,10 @@ export class PreviewProposals implements ProposalsPanelState {
   /** Set while a review is open: closes it. */
   endReview: () => void = () => {};
   reviewProblem = $state<string | null>(null);
+  /** The preview applies in its own page, so there is nothing to ask. */
+  readonly applyQuestion = null;
+  /** Set by the page. */
+  versionAddress: (versionId: string) => string = () => "";
 
   readonly #areDecisionsRefused: boolean;
   #proposals = $state.raw<Proposal[]>([]);
@@ -115,7 +119,12 @@ export class PreviewProposals implements ProposalsPanelState {
 
   /** What its review applied. */
   takeApplied(): void {
-    this.#change({ state: "applied", closedAt: currentTimeIso(), closedBy: shibbir });
+    this.#change({
+      state: "applied",
+      closedAt: currentTimeIso(),
+      closedBy: shibbir,
+      appliedVersionId: undefined,
+    });
   }
 
   open(proposalId: string): void {
@@ -143,6 +152,7 @@ export class PreviewProposals implements ProposalsPanelState {
       closedAt: null,
       closedBy: null,
       declineReason: null,
+      appliedVersionId: null,
     });
   }
 
