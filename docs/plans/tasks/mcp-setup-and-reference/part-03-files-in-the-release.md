@@ -17,6 +17,11 @@ A release says by itself what its API and tools are.
 - `website/scripts/fetch-shown-release.ts` picks the release and `website/lib/download/shown-release.ts` reads it; the fixtures are in `website/scripts/fixtures/releases/`.
 - The fetched files are generated ones: ignored by git, and made again by each build.
 - Without the network a build has to work as it does today for `/download/`.
+- Begin with the check runs of `d804b79c`: the tests of parts 1 and 2 run there for the first time. This handover commit is only local, so that the run goes on. **Do not push before that run's `server e2e`, `e2e`, web tests and `rust tests (SQLite)` jobs have ended**: build this part first, look then, fix what failed there in a commit of its own, and push once. The queue of CI is long today. When they have not ended when you are done, wait for them in a background shell.
+- `scripts/release/release-files.ts` has nothing to do with a release's assets: it keeps one `.dbts.json` for each version (DR-08.3). The assets, the manifest and `SHA256SUMS` are in `release-assets.ts` and in the job `publish` of `release.yml`; the check of all of them is in `verify`.
+- The betas before 1.0.0 come as the Docker image alone (#1350): look at what `publish` does then. The two files have to be in such a release too, with a `SHA256SUMS` for them, and `/download/` must not take them for files of the server.
+- The bytes come from the tag's own checkout: `crates/dbtablesketch-server/openapi/v1.json` and `crates/dbtablesketch-server/mcp/tools.json`.
+- Begin with the check runs of `d804b79c`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
