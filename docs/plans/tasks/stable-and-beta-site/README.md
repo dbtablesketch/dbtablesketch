@@ -105,6 +105,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   `website/lib/docs/remark-component-tags.test.ts`). CI on the commit is still
   open, and so was CI on the commit this part started from (`5690beca`, all
   runs queued): part 2 reads the check runs first.
+- Checked by the adviser on the commit, read line by line; its tests were still open in CI
 - Left: parts 2 to 5.
 - For part 2: `withTagCheckout` in `scripts/site-versions.ts` already makes and
   removes the tag's worktree (the content needs it too), and `buildSiteVersion`
