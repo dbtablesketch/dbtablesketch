@@ -17,6 +17,7 @@ A program proposes, two people see it, one applies it, and everybody can use it 
 - The answers of `/v1` give the review's address: this is the first time that it leads somewhere.
 - The changelog gets one entry for proposals as a whole, with what `proposals-server` and `mcp-server` left out of it (D36 of `mcp-server`: neither the changelog nor the landing page says yet that an agent proposes changes through MCP and the API). The comparison on the landing page (`website/lib/landing/feature-comparison.ts`) gets its row. `docs/wiki/` stays.
 - MC-04.3 wants "Sara, through MCP" in the panel: `mcp-server` has merged and has its Rust half, so the test in a browser is written here.
+- The question before Apply without a live connection (`apply-without-live-dialog.svelte`, part 6) is in the editor alone: `PreviewProposals.applyQuestion` is always null. Give the preview a `?show=` that asks it, with something unsaved and without, so that the owner can look at it (CV-19), and take the dialog into the keyboard and axe tests.
 
 ## Code
 
