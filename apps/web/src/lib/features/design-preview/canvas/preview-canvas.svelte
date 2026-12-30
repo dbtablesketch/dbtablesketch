@@ -64,7 +64,10 @@
     visibleRouteHandles,
   } from "#lib/features/canvas-ui/manual-route.ts";
   import PresentationBar from "../../canvas-ui/presentation/presentation-bar.svelte";
-  import { presentationCursors } from "../../canvas-ui/presentation/presentation-cursors.ts";
+  import {
+    presentationCursorOf,
+    presentationCursors,
+  } from "../../canvas-ui/presentation/presentation-cursors.ts";
   import PresentationLayer from "../../canvas-ui/presentation/presentation-layer.svelte";
   import PresentationTextField from "../../canvas-ui/presentation/presentation-text-field.svelte";
   import type {
@@ -136,6 +139,13 @@
     | {
         /** Presentation mode: a pen, highlighter, arrow or box stroke being drawn. */
         kind: "draw";
+        pointer: Point;
+        diagramStart: Point;
+        hasMoved: boolean;
+      }
+    | {
+        /** Presentation mode: a drawing being moved with the Move tool. */
+        kind: "move-drawing";
         pointer: Point;
         diagramStart: Point;
         hasMoved: boolean;
@@ -1270,7 +1280,8 @@
   }
 
   // Presentation mode (feature 5): the canvas is read-only. Every press is taken before it reaches
-  // a table, note or line: the pan and laser tools pan, the drawing tools draw, the eraser erases.
+  // a table, note or line: the pan and laser tools pan, the drawing tools draw, the eraser erases,
+  // and Move takes the drawing under the pointer, or pans where there is none.
   let laserClock = $state(0);
   let laserFrame = 0;
   /**
@@ -1354,7 +1365,13 @@
     }
     const point = diagramPoint(event.clientX, event.clientY);
     const pointer = { x: event.clientX, y: event.clientY };
-    if (tool === "eraser") {
+    if (tool === "move") {
+      if (!drawing.startMove(point, 8 / renderZoom)) {
+        startPan(event);
+        return;
+      }
+      gesture = { kind: "move-drawing", pointer, diagramStart: point, hasMoved: false };
+    } else if (tool === "eraser") {
       const hasErased = drawing.eraseAt(point, 8 / renderZoom, true);
       gesture = { kind: "erase", pointer, diagramStart: point, hasMoved: false, hasErased };
     } else if (tool !== "text") {
@@ -1366,7 +1383,7 @@
 
   /** While presenting, every part of the canvas shows the tool's cursor. */
   const presentationCursor = $derived(
-    editor.isPresenting ? presentationCursors[editor.presentation.tool] : null,
+    editor.isPresenting ? presentationCursorOf(editor.presentation) : null,
   );
 
   /** Keeps the laser's trail fading while it has points. */
@@ -1748,6 +1765,9 @@
       editor.presentation.moveLaser(diagramPoint(event.clientX, event.clientY), performance.now());
       fadeLaserTrail();
     }
+    if (editor.isPresenting && editor.presentation.tool === "move" && !gesture) {
+      editor.presentation.hoverAt(diagramPoint(event.clientX, event.clientY), 8 / renderZoom);
+    }
     if (gesture && event.pointerType === "mouse" && event.buttons === 0) {
       // The button was released where the canvas did not hear it (outside the window, or
       // before a drag captured the pointer): end the gesture instead of dragging on.
@@ -1800,6 +1820,11 @@
     if (gesture.kind === "draw") {
       gesture.hasMoved = true;
       editor.presentation.extendStroke(pointerNow);
+      return;
+    }
+    if (gesture.kind === "move-drawing") {
+      gesture.hasMoved = true;
+      editor.presentation.moveTo(pointerNow);
       return;
     }
     if (gesture.kind === "erase") {
@@ -1981,6 +2006,8 @@
     }
     if (finishedGesture.kind === "draw") {
       editor.presentation.finishStroke();
+    } else if (finishedGesture.kind === "move-drawing") {
+      editor.presentation.finishMove();
     } else if (finishedGesture.kind === "pan" && !finishedGesture.hasMoved && !lineOverCanvas) {
       editor.select(null);
     } else if (finishedGesture.kind === "move-tables" && !finishedGesture.hasMoved) {
