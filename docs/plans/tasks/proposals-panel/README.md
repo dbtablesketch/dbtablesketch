@@ -119,6 +119,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - For the owner's look, from part 1: in the dark theme the chosen one of Open and Closed hardly stands out, as in the Discussions panel.
 - Known limits: with more than 50 open ones, the number does not know when those on pages that were not read expire, and the next answer of any list corrects it. When the number alone cannot be read, nothing says so.
 - Moved: reading one parameter off the address and the check for a UUID are in `shell/asked-search-parameter.ts`, shared with the discussions; `sendProposal` is in `tests/server/proposal-steps.ts`.
+- Checked by the adviser on the commits, Status and Handoff of part 3 (`b958c78b`), 2026-12-30; its CI had not started, and its diff is reviewed while part 4 runs: what is found comes as a message.
 - Left: parts 4 to 8.
 - Decisions: D1 to D13, D11 to D13 new.
 - Files: those named above, `open-proposals.ts`, `read-open-proposals.ts`, `proposal-commands.ts`, `proposals-tab.svelte`.

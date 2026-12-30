@@ -19,6 +19,9 @@ What a proposal does is seen on the diagram as it is now, and nothing changes by
 - The review shows neither `edited_since` nor who sent it yet (Handoff of `assistant-panel`).
 - The core's words have the id of an object that is gone, not its name: the names are in `first_changes`.
 - PR-03.1 to PR-03.4 are tested in part by `change-review.spec.ts` and its pictures: name what those prove and add what is missing.
+- Part 3 left two things to this part (its Handoff): the link `?proposal=` opens the review too, not only the panel, and nobody has looked at the pictures `proposals-outdated` and `proposals-ended`.
+- #1422 (steadied tests, AI-03.4 among them) merges soon: merge `origin/develop` before your last push when it is in.
+- Begin with the check runs of `b958c78b`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
