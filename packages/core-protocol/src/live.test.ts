@@ -61,6 +61,41 @@ const fromEditor: LiveEditorMessage[] = [
     is_presenting: false,
     following: null,
   },
+  {
+    type: "drawing",
+    steps: [
+      { kind: "sharing", is_on: true },
+      {
+        kind: "put_stroke",
+        stroke: {
+          id: "stroke-1",
+          tool: "pen",
+          color: "red",
+          width: 4,
+          points: [{ x: 1.5, y: 2 }],
+        },
+        before: null,
+      },
+      {
+        kind: "put_stroke",
+        stroke: {
+          id: "stroke-2",
+          tool: "text",
+          color: "blue",
+          width: 24,
+          points: [{ x: 0, y: -8 }],
+          text: "<b>Here</b>",
+        },
+        before: "stroke-1",
+      },
+      { kind: "add_points", id: "stroke-1", points: [{ x: 3, y: 4 }] },
+      { kind: "move_stroke", id: "stroke-1", x: 10, y: -0.5 },
+      { kind: "remove_strokes", ids: ["stroke-2"] },
+      { kind: "laser", laser: { x: 5, y: 6, color: "ink", size: "thick" } },
+      { kind: "laser", laser: null },
+      { kind: "sharing", is_on: false },
+    ],
+  },
 ];
 
 const fromServer: LiveServerMessage[] = [
@@ -155,6 +190,46 @@ const fromServer: LiveServerMessage[] = [
     ],
     left: ["0193b8a0-0000-7000-8000-0000000000c3"],
   },
+  {
+    type: "drawings",
+    is_first: true,
+    people: [
+      {
+        connection_id: "0193b8a0-0000-7000-8000-0000000000c2",
+        steps: [
+          { kind: "remove_strokes", ids: ["stroke-1"] },
+          {
+            kind: "put_stroke",
+            stroke: {
+              id: "stroke-2",
+              tool: "pen",
+              color: "red",
+              width: 4.5,
+              points: [{ x: 1.5, y: 2.5 }],
+            },
+            before: "stroke-3",
+          },
+          {
+            kind: "put_stroke",
+            stroke: {
+              id: "stroke-4",
+              tool: "text",
+              color: "red",
+              width: 4.5,
+              points: [{ x: 1.5, y: 2.5 }],
+              text: "<b>Here</b>",
+            },
+            before: null,
+          },
+          { kind: "move_stroke", id: "stroke-3", x: 10.5, y: -0.5 },
+          { kind: "add_points", id: "stroke-3", points: [{ x: 3.5, y: 4.5 }] },
+          { kind: "laser", laser: { x: 5.5, y: 6.5, color: "ink", size: "thick" } },
+        ],
+      },
+    ],
+    left: ["0193b8a0-0000-7000-8000-0000000000c3"],
+  },
+  { type: "drawing_refused", code: "too_many_strokes", stroke_ids: ["stroke-9"] },
   {
     type: "discussion",
     discussion_count: 13,

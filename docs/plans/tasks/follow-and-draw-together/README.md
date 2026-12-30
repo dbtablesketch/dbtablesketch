@@ -72,7 +72,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 In the design preview (2026-12-31, committed locally; its tests have not run)
 - [x] Part 2 Follow the view (2026-12-31, committed locally; its tests have not run)
 - [x] Part 3 Presenting, and who follows whom (2026-12-31, committed locally; its tests have not run)
-- [ ] Part 4 Drawings on the server
+- [x] Part 4 Drawings on the server (2026-12-31, committed locally; its tests have not run)
 - [ ] Part 5 Drawing together
 - [ ] Part 6 Late, lost, fast, and ready
 
@@ -88,15 +88,21 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D8 (2026-12-31, adviser, after the owner asked whether drawing together is slow): what the others draw, move and point at with the laser glides from one place to the next, as their pointers do on the canvas (RT-02.9), and jumps with reduced motion. Reason: places come ten times a second and would look jerky; measured in the preview, the page itself is not slower (10 to 13% busy, no task over 50 ms). Part 5 builds it, in the preview first.
 - D9 (2026-12-31, part 3): `presence` gets `place`: `canvas` (also beside the code), `code`, `docs` or `other` (two versions side by side, a review). Reason: Code view without a cursor was told as the docs (RT-08.4).
 - D10 (2026-12-31, part 3): a presentation that following began ends when the leader stops presenting or leaves, with the drawings made in it. After Stop, a pan or zoom of one's own, a circle's end or a lost connection it goes on as one's own. Escape and the bar's Stop presenting end both. Reason: only what the leader ends is ended for the follower, and nobody's drawings go because they panned.
+- D11 (2026-12-31, part 4): the server notes what each editor has of each drawing and compares, in place of a list of what is new, and tells a large drawing in several messages of about 8,000 points. Reason: undo, a new order and a late start need no case of their own, and 6 MB at once would hold up batches and the page.
+- D12 (2026-12-31, part 4): the steps of a message are taken or refused one by one, and `drawing_refused` names the strokes. Reason: the editor then knows what is not shared, and can send it again when there is room.
+- D13 (2026-12-31, part 4): 20 messages a second for long, and up to 200 at once. Reason: after a network that stood still an honest editor's messages come all together, and must not be refused.
 
 ## Handoff
 
-- Done: parts 1 to 3, committed locally, not pushed. New in part 3: the follower presents while the leader
-  does and goes back when they stop; the frame says where the leader is from what the message tells; the
-  number of followers with their names stands in the top bar and the presentation bar (D7), in the preview
-  too; somebody who follows you, also around others, cannot be followed, and a circle that two clicks made
-  is ended by whoever of it joined last, with a message.
-- Not run, no CI. New in part 3: `who-follows-whom.test.ts`, eight tests in `followed-person.svelte.test.ts`,
+- Done: parts 1 to 4, committed locally, not pushed. New in part 4: the server keeps what somebody shares in
+  memory, tells those who present, holds it to its bounds and drops it with the toggle, `is_presenting`, the
+  level or the connection (`shared_drawings.rs`); the messages `drawing`, `drawings` and `drawing_refused` with
+  their types in `live.ts` and their description in `09-core-interface.md` (Drawing together). The app sends
+  and shows none of it yet: it passes over a message it does not know.
+- Not run, no CI. New in part 4: `tests/live_drawings.rs` (7 tests), nine tests in `shared_drawings.rs`, one in
+  `messages.rs` (RT-09.7). Changed in part 4: the shared examples (`live-messages.json`, `live.test.ts`, the test in
+  `messages.rs`), `common/live_client.rs` (passes over `drawings` as over `presence`), and the code under the tests
+  of `outgoing_queue.rs`, `present_people.rs` and `live_presence.rs`. New in part 3: `who-follows-whom.test.ts`, eight tests in `followed-person.svelte.test.ts`,
   two in `people-here.svelte.test.ts`, `tests/server/follow-presenting.spec.ts`, `follow-circles.spec.ts`,
   `tests/e2e/follow-static.spec.ts`, `tests/performance/follow-speed.spec.ts` (RT-08.7 has no number yet), two
   tests in `follow-and-draw-preview.spec.ts`. Changed in part 3 for `place`: `live.test.ts`,
@@ -106,19 +112,31 @@ None: the output is the code and its tests. Handoff carries what the next part n
   `follow-person.spec.ts`, `presence-people.spec.ts`. From part 1: `drawing-sharing-messages.test.ts`, and
   `presence-preview`, `presentation-*` and `design-parity-*`, which cover what it changed. Nobody has looked at
   parts 2 and 3 in a browser: the Rust core is not built here.
-- Local checks: prettier, eslint, `cargo fmt --check`, `cargo check --tests` (so the changed Rust tests of parts 2 and 3
-  compile) and `cargo clippy` of the server crate pass; `svelte-check` has only the 5 errors "Cannot find module
+- Local checks on part 4: prettier, eslint, `cargo fmt --check`, `cargo check --tests` and `cargo clippy` of the
+  server crate pass (with `feat/profile-photo` in it); `svelte-check` has only the 5 errors "Cannot find module
   './wasm-modules/...'" of the unbuilt core.
+- Memory for drawings (computed, not measured): 512 KiB counted for a connection, so 2.5 MiB for 5 people at
+  the bound, at most about 5 MiB since a growing list keeps room; what each of the 5 has been told adds about
+  60 KiB for each drawing of 500 strokes, 1.2 MiB in all.
 - Checked by the adviser on the commit `207da517` read against RT-08.4 to RT-08.7, nothing found; no test of it has run.
-- Left: parts 4 to 6.
+- Left: parts 5 and 6.
 - How it works: `FollowedPerson.presentAlong` begins and ends presenting through `PresentingAlong`, which the
   editor gives (`presentAlong` in `diagram-editor.svelte`: leaves the field being typed in, clears the
   selection, does not fit the view). It waits while the docs, two versions or a review are in front.
   `PeopleHere` keeps `followings`, `followers`, `isWatchedPresenting` and `watchedPlaceAway`; who follows whom is
   pure, in `who-follows-whom.ts`, which the preview uses as well. Somebody with two tabs: view and presenting
   come from the tab with a canvas that was heard of last, whom they follow from the tab heard of last.
-- For part 4: `PersonPosition` has `place` before `is_presenting` everywhere (messages, fixtures, tests).
-- For part 5: `layout.stopPresenting()` drops the drawings, also when the leader ends it for a follower, so
+- For part 5, the messages: send the `presence` with `is_presenting` true before `sharing`, or the server passes
+  over it without an answer, and `sharing` with all strokes again after each `joined`. The stroke being drawn is
+  an ordinary stroke, put at its start and removed when it is dropped; an arrow or a box is put again as it
+  grows. A message is at most 64 KiB: put a long stroke with its first points and send the rest with
+  `add_points`. While `bufferedAmount` is not 0, gather steps rather than send. After `drawing_refused` the strokes in
+  `stroke_ids` are not shared, or not to their end: put them again when something was erased, and never name them
+  as `before`; with empty `stroke_ids` nothing of a message was taken, so begin with `sharing` anew. Clear the
+  others' drawings when presenting ends and at `joined`, and pass over `drawings` until one has `is_first`. In a
+  message `left` goes first. `drawings` can come before the `presence` that has the person: keep it until then. A
+  text has at most 2,000 characters as the server counts them (code points).
+- For part 5, the canvas: `layout.stopPresenting()` drops the drawings, also when the leader ends it for a follower, so
   sharing has to end there too. The bar's `followersCount` is a snippet beside the toggle. The bar's `sharing`
   and the types `DrawingSharing` and `PersonDrawings` are in `drawing-sharing.ts`; the toggle, `DrawingSharers` and
   `OthersDrawings` come from `loadSharingViews`, so they are not in the first load. `drawn-strokes.svelte` and
@@ -136,11 +154,12 @@ None: the output is the code and its tests. Handoff carries what the next part n
   icon. Dragging a table to the canvas's edge scrolls and does not end following. A table that is being
   dragged when the leader begins to present goes back to its place, since presenting is read-only (read in the
   code, not tried).
-- Decisions: D1 to D10.
+- Decisions: D1 to D13.
 - Files: `apps/web/src/lib/features/presence/` (`who-follows-whom.ts`, `followed-person.svelte.ts`,
   `people-here.svelte.ts`, `diagram-presence.svelte.ts`, `followers-count.svelte`, `people-avatars.svelte`,
   `following-frame.svelte`), `apps/web/src/lib/features/canvas-ui/presentation/presentation-bar.svelte`,
   `apps/web/src/lib/features/canvas/diagram-canvas.svelte`, `apps/web/src/lib/features/shell/diagram-editor.svelte`,
   `apps/web/src/lib/state/viewport-state.svelte.ts`, `packages/core-protocol/src/live.ts`,
-  `crates/dbtablesketch-server/src/features/live/messages.rs`, `docs/plans/09-core-interface.md`.
+  `crates/dbtablesketch-server/src/features/live/` (`shared_drawings.rs`, `messages.rs`, `outgoing_queue.rs`,
+  `connection.rs`), `docs/plans/09-core-interface.md`.
 - Open questions: none.

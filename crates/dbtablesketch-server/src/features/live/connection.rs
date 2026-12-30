@@ -19,9 +19,13 @@ use futures_util::{SinkExt, StreamExt};
 use time::OffsetDateTime;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::oneshot;
+use tokio::time::Instant;
 
 use super::live_diagram::{BatchAnswer, JoinAnswer, LiveEvent};
-use super::messages::{BatchMessage, EditorMessage, JoinMessage, ServerMessage, UnreadableMessage};
+use super::messages::{
+    BatchMessage, DrawingRefusal, DrawingRefusalCode, DrawingStep, EditorMessage, JoinMessage,
+    ServerMessage, UnreadableMessage,
+};
 use super::open_connections::{ConnectionNotice, ConnectionPlace};
 use super::outgoing_queue::{
     OutgoingMessage, OutgoingQueue, QueueFailure, WaitingMessages, outgoing_queue,
@@ -29,6 +33,7 @@ use super::outgoing_queue::{
 use super::present_people::PresencePlace;
 use super::sent_batch::SentBatch;
 use super::service::LiveService;
+use super::shared_drawings::{DrawingPlace, MOST_DRAWING_MESSAGE_BYTES};
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
 use crate::features::access::service::AccessService;
@@ -280,6 +285,8 @@ struct Conversation {
     events: Option<UnboundedReceiver<LiveEvent>>,
     /// The person's place among those who are there, while the editor has joined.
     presence: Option<PresencePlace>,
+    /// The person's place among those who draw for each other, while the editor has joined.
+    drawings: Option<DrawingPlace>,
     last_ping_at: OffsetDateTime,
     /// The pings since the editor answered last.
     unanswered_pings: u32,
@@ -294,6 +301,7 @@ impl Conversation {
             outgoing,
             events: None,
             presence: None,
+            drawings: None,
             last_ping_at: now,
             unanswered_pings: 0,
             access_checked_at: now,
@@ -339,6 +347,7 @@ impl Conversation {
     fn leave(&mut self) {
         self.events = None;
         self.presence = None;
+        self.drawings = None;
     }
 
     /// Tells a deleted diagram apart from a lost level.
@@ -369,11 +378,15 @@ impl Conversation {
                     }
                     EditorMessage::Presence(position) => {
                         // One from an editor that has not joined is nobody's concern.
+                        if let Some(drawings) = &self.drawings {
+                            drawings.set_presenting(position.is_presenting);
+                        }
                         if let Some(presence) = &self.presence {
                             presence.set_position(position);
                         }
                         Ok(())
                     }
+                    EditorMessage::Drawing(steps) => self.take_drawing(steps, length),
                 }
             }
             Message::Binary(_) => Err(UnreadableMessage.into()),
@@ -436,7 +449,34 @@ impl Conversation {
         // Behind `joined`, which has everybody it is about.
         self.outgoing.follow_presence(presence.news());
         self.presence = Some(presence);
+        let connection = &self.connection;
+        let drawings = connection
+            .live
+            .drawing_place(&connection.diagram_id, &connection.connection_id);
+        self.outgoing.follow_drawings(drawings.news());
+        self.drawings = Some(drawings);
         Ok(())
+    }
+
+    /// Shares what the person draws, whatever their level. What goes over a bound is answered and the
+    /// connection stays, since a person can draw too much (RT-09.7).
+    fn take_drawing(&self, steps: Vec<DrawingStep>, length: usize) -> Result<(), ConnectionEnd> {
+        // One from an editor that has not joined is nobody's concern.
+        let Some(drawings) = &self.drawings else {
+            return Ok(());
+        };
+        let refusal = if length > MOST_DRAWING_MESSAGE_BYTES {
+            Some(DrawingRefusal {
+                code: DrawingRefusalCode::MessageTooLong,
+                stroke_ids: Vec::new(),
+            })
+        } else {
+            drawings.draw(steps, Instant::now())
+        };
+        match refusal {
+            Some(refusal) => self.send(&ServerMessage::DrawingRefused(&refusal)),
+            None => Ok(()),
+        }
     }
 
     async fn take_batch(&mut self, message: BatchMessage) -> Result<(), ConnectionEnd> {

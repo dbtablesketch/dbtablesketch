@@ -30,6 +30,8 @@ pub enum EditorMessage {
     Batch(BatchMessage),
     /// Where the person is and what they have selected, for the others.
     Presence(PersonPosition),
+    /// What the person draws while presenting, for the others who present (RT-09).
+    Drawing(Vec<DrawingStep>),
 }
 
 /// `join`.
@@ -241,6 +243,210 @@ impl TryFrom<PresenceMessage> for PersonPosition {
     }
 }
 
+/// The longest id of a stroke, in bytes. The editor gives it, and it is its own for each connection.
+pub const LONGEST_STROKE_ID: usize = 36;
+
+/// The farthest place and the greatest width of a drawing. Far above any diagram, and so far below what
+/// a number can hold that no number of moves leaves it.
+pub const LARGEST_DRAWN_NUMBER: f64 = 1e9;
+
+/// What a stroke was drawn with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StrokeTool {
+    /// A line drawn by hand.
+    Pen,
+    /// A wide one that lets the diagram through.
+    Highlighter,
+    /// From the first point to the second.
+    Arrow,
+    /// Around both points.
+    Box,
+    /// A text whose upper left corner is its one point.
+    Text,
+}
+
+/// A color of the drawings, which each theme has its own shade of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[expect(missing_docs, reason = "the names say it")]
+pub enum DrawingColor {
+    Red,
+    Blue,
+    Green,
+    Amber,
+    Ink,
+}
+
+/// How large the laser is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[expect(missing_docs, reason = "the names say it")]
+pub enum LaserSize {
+    Thin,
+    Medium,
+    Thick,
+}
+
+/// One thing that somebody drew, in the diagram's places.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct DrawnStroke {
+    /// Its id, which only its own person's drawings have to tell apart.
+    pub id: String,
+    /// What it was drawn with.
+    pub tool: StrokeTool,
+    /// Its color.
+    pub color: DrawingColor,
+    /// How wide it is; the size of the letters of a text.
+    pub width: f64,
+    /// Where it goes, at least one point.
+    pub points: Vec<CanvasPoint>,
+    /// What a text says, and only a text. It is passed on as it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+}
+
+/// Where the laser is.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct LaserPlace {
+    /// From the left.
+    pub x: f64,
+    /// From the top.
+    pub y: f64,
+    /// Its color.
+    pub color: DrawingColor,
+    /// Its size.
+    pub size: LaserSize,
+}
+
+/// One step of what somebody draws (D39). Every step but `sharing` goes on to the others as well.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum DrawingStep {
+    /// The toggle. On begins with nothing, also when it was on; off takes everything away.
+    Sharing {
+        /// Whether the drawings are shared from now on.
+        is_on: bool,
+    },
+    /// A stroke that is new, or takes the place of the one with its id.
+    PutStroke {
+        /// The stroke.
+        stroke: DrawnStroke,
+        /// The stroke it goes right under; on top of all with null, or when there is none with this id.
+        #[serde(deserialize_with = "Option::deserialize")]
+        before: Option<String>,
+    },
+    /// A stroke goes on.
+    AddPoints {
+        /// The stroke.
+        id: String,
+        /// The points behind those it has.
+        points: Vec<CanvasPoint>,
+    },
+    /// A stroke is moved, with all its points.
+    MoveStroke {
+        /// The stroke.
+        id: String,
+        /// How far to the right.
+        x: f64,
+        /// How far down.
+        y: f64,
+    },
+    /// Strokes are gone.
+    RemoveStrokes {
+        /// The strokes.
+        ids: Vec<String>,
+    },
+    /// The laser is somewhere else, or nowhere.
+    Laser {
+        /// Where it is.
+        #[serde(deserialize_with = "Option::deserialize")]
+        laser: Option<LaserPlace>,
+    },
+}
+
+impl DrawingStep {
+    /// Whether it can be drawn at all. How much one person may share is another question, which is
+    /// answered without closing the connection (RT-09.7).
+    fn is_drawable(&self) -> bool {
+        match self {
+            Self::Sharing { .. } => true,
+            Self::PutStroke { stroke, before } => {
+                is_stroke_id(&stroke.id)
+                    && before.as_deref().is_none_or(is_stroke_id)
+                    && (0.0..=LARGEST_DRAWN_NUMBER).contains(&stroke.width)
+                    && !stroke.points.is_empty()
+                    && stroke
+                        .points
+                        .iter()
+                        .all(|point| is_drawn_place(point.x, point.y))
+                    && stroke.text.is_some() == (stroke.tool == StrokeTool::Text)
+            }
+            Self::AddPoints { id, points } => {
+                is_stroke_id(id) && points.iter().all(|point| is_drawn_place(point.x, point.y))
+            }
+            Self::MoveStroke { id, x, y } => is_stroke_id(id) && is_drawn_place(*x, *y),
+            Self::RemoveStrokes { ids } => ids.iter().all(|id| is_stroke_id(id)),
+            Self::Laser { laser } => laser.is_none_or(|laser| is_drawn_place(laser.x, laser.y)),
+        }
+    }
+}
+
+fn is_stroke_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= LONGEST_STROKE_ID
+}
+
+fn is_drawn_place(x: f64, y: f64) -> bool {
+    x.abs() <= LARGEST_DRAWN_NUMBER && y.abs() <= LARGEST_DRAWN_NUMBER
+}
+
+/// The fields of a `drawing` from the editor.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DrawingMessage {
+    #[serde(rename = "type")]
+    _message_type: IgnoredAny,
+    steps: Vec<DrawingStep>,
+}
+
+/// What is new of one connection's drawings.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct DrawingNewsOfPerson {
+    /// The connection that shares them.
+    pub connection_id: String,
+    /// What became of them since the last time, in this order. Empty when somebody only began to share.
+    pub steps: Vec<DrawingStep>,
+}
+
+/// Why something drawn is not shared (RT-09.7).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DrawingRefusalCode {
+    /// The person shares as many strokes as one may.
+    TooManyStrokes,
+    /// The stroke has too many points.
+    StrokeTooLong,
+    /// The text has too many characters.
+    TextTooLong,
+    /// All that the person shares would be too much.
+    TooMuchDrawn,
+    /// The message is too long. Nothing of it was taken.
+    MessageTooLong,
+    /// Too many messages came in a short time. Nothing of this one was taken.
+    TooManyMessages,
+}
+
+/// What of a `drawing` was not taken. What was shared before stays.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct DrawingRefusal {
+    /// The first reason.
+    pub code: DrawingRefusalCode,
+    /// The strokes that a step was refused for, each once; empty when nothing of the message was taken.
+    pub stroke_ids: Vec<String>,
+}
+
 /// Somebody who has the diagram open, as everybody else is told: their name, their photo's id and their
 /// level, and never their email or the name of a team (RT-02.6).
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -304,6 +510,13 @@ impl EditorMessage {
                 let presence: PresenceMessage = serde_json::from_str(text)?;
                 Ok(Self::Presence(presence.try_into()?))
             }
+            "drawing" => {
+                let drawing: DrawingMessage = serde_json::from_str(text)?;
+                if !drawing.steps.iter().all(DrawingStep::is_drawable) {
+                    return Err(UnreadableMessage);
+                }
+                Ok(Self::Drawing(drawing.steps))
+            }
             _ => Err(UnreadableMessage),
         }
     }
@@ -359,6 +572,19 @@ pub enum ServerMessage<'message> {
         /// The connections that are gone.
         left: &'message [String],
     },
+    /// What is new of the drawings of the others, for somebody who presents. `left` goes first: a
+    /// connection that is in both has begun to share anew.
+    Drawings {
+        /// Whether it is the first one since the person began to present: whatever came before it is
+        /// void.
+        is_first: bool,
+        /// Those who share something new, each with their steps.
+        people: &'message [DrawingNewsOfPerson],
+        /// The connections that share nothing any more.
+        left: &'message [String],
+    },
+    /// Something drawn that is not shared.
+    DrawingRefused(&'message DrawingRefusal),
     /// Something happened in a discussion.
     Discussion(&'message ToldDiscussionEvent),
     /// Something happened in the discussions that this server does not know, since another one on the
@@ -587,6 +813,11 @@ mod tests {
             },
         };
         let left = ["0193b8a0-0000-7000-8000-0000000000c3".to_owned()];
+        let drawn_people = [drawing_news()];
+        let refused_drawing = DrawingRefusal {
+            code: DrawingRefusalCode::TooManyStrokes,
+            stroke_ids: vec!["stroke-9".to_owned()],
+        };
         let from_server = [
             ServerMessage::Joined {
                 revision: 4,
@@ -611,6 +842,12 @@ mod tests {
                 people: vec![&grace],
                 left: &left,
             },
+            ServerMessage::Drawings {
+                is_first: true,
+                people: &drawn_people,
+                left: &left,
+            },
+            ServerMessage::DrawingRefused(&refused_drawing),
         ];
         let discussion_events = discussion_events();
         let from_discussions = discussion_events.iter().map(ServerMessage::Discussion);
@@ -636,6 +873,120 @@ mod tests {
             .collect::<Vec<_>>();
         let written = serde_json::to_value(from_server).expect("the messages are written");
         assert_eq!(written, examples["from_server"]);
+    }
+
+    /// Every step that goes on to the others, as the examples have them.
+    fn drawing_news() -> DrawingNewsOfPerson {
+        let stroke = |id: &str, tool, text: Option<&str>| DrawnStroke {
+            id: id.to_owned(),
+            tool,
+            color: DrawingColor::Red,
+            width: 4.5,
+            points: vec![CanvasPoint { x: 1.5, y: 2.5 }],
+            text: text.map(str::to_owned),
+        };
+        DrawingNewsOfPerson {
+            connection_id: "0193b8a0-0000-7000-8000-0000000000c2".to_owned(),
+            steps: vec![
+                DrawingStep::RemoveStrokes {
+                    ids: vec!["stroke-1".to_owned()],
+                },
+                DrawingStep::PutStroke {
+                    stroke: stroke("stroke-2", StrokeTool::Pen, None),
+                    before: Some("stroke-3".to_owned()),
+                },
+                DrawingStep::PutStroke {
+                    stroke: stroke("stroke-4", StrokeTool::Text, Some("<b>Here</b>")),
+                    before: None,
+                },
+                DrawingStep::MoveStroke {
+                    id: "stroke-3".to_owned(),
+                    x: 10.5,
+                    y: -0.5,
+                },
+                DrawingStep::AddPoints {
+                    id: "stroke-3".to_owned(),
+                    points: vec![CanvasPoint { x: 3.5, y: 4.5 }],
+                },
+                DrawingStep::Laser {
+                    laser: Some(LaserPlace {
+                        x: 5.5,
+                        y: 6.5,
+                        color: DrawingColor::Ink,
+                        size: LaserSize::Thick,
+                    }),
+                },
+            ],
+        }
+    }
+
+    // AC: RT-09.7
+    #[test]
+    fn rt_09_7_a_step_that_nobody_can_draw_makes_the_message_unreadable() {
+        let read = |step: &Value| {
+            EditorMessage::read(&json!({ "type": "drawing", "steps": [step] }).to_string())
+        };
+        let changed = |step: &Value, path: &str, value: Value| {
+            let mut step = step.clone();
+            *step.pointer_mut(path).expect("the field is there") = value;
+            step
+        };
+        let without = |step: &Value, field: &str| {
+            let mut step = step.clone();
+            step.as_object_mut().expect("an object").remove(field);
+            step
+        };
+        let longest_id = "a".repeat(LONGEST_STROKE_ID);
+        let pen = json!({ "kind": "put_stroke", "before": null, "stroke": { "id": longest_id,
+            "tool": "pen", "color": "ink", "width": 0, "points": [{ "x": -1e9, "y": 1e9 }] } });
+        let written = json!({ "kind": "put_stroke", "before": "b", "stroke": { "id": "a",
+            "tool": "text", "color": "red", "width": 2, "points": [{ "x": 0, "y": 0 }],
+            "text": "" } });
+        let more = json!({ "kind": "add_points", "id": "a", "points": [{ "x": 1, "y": 1 }] });
+        let moved = json!({ "kind": "move_stroke", "id": "a", "x": 1, "y": 1 });
+        let removed = json!({ "kind": "remove_strokes", "ids": ["a"] });
+        let laser = json!({ "kind": "laser",
+            "laser": { "x": 1, "y": 1, "color": "red", "size": "thin" } });
+        let no_laser = json!({ "kind": "laser", "laser": null });
+        let sharing = json!({ "kind": "sharing", "is_on": true });
+        for step in [
+            &pen, &written, &more, &moved, &removed, &laser, &no_laser, &sharing,
+        ] {
+            assert!(read(step).is_ok(), "{step}");
+        }
+
+        let too_long_id = json!("a".repeat(LONGEST_STROKE_ID + 1));
+        for step in [
+            json!({ "kind": "clear" }),
+            changed(&pen, "/stroke/id", json!("")),
+            changed(&pen, "/stroke/id", too_long_id.clone()),
+            changed(&pen, "/stroke/tool", json!("eraser")),
+            changed(&pen, "/stroke/tool", json!("text")),
+            changed(&pen, "/stroke/color", json!("#ff0000")),
+            changed(&pen, "/stroke/width", json!(-0.5)),
+            changed(&pen, "/stroke/width", json!(1e10)),
+            changed(&pen, "/stroke/points", json!([])),
+            changed(&pen, "/stroke/points/0/x", json!(1e10)),
+            changed(&pen, "/before", json!("")),
+            without(&pen, "before"),
+            changed(&written, "/stroke/tool", json!("pen")),
+            changed(&more, "/id", too_long_id),
+            changed(&more, "/points/0/y", json!(-1e10)),
+            changed(&moved, "/x", json!(1e10)),
+            changed(&moved, "/y", json!("1")),
+            changed(&removed, "/ids", json!([""])),
+            changed(&laser, "/laser/size", json!("huge")),
+            changed(&laser, "/laser/x", json!(1e10)),
+            without(&no_laser, "laser"),
+            changed(&sharing, "/is_on", json!(1)),
+            json!({ "kind": "sharing", "is_on": true, "name": "Ada" }),
+        ] {
+            assert!(read(&step).is_err(), "{step}");
+        }
+        let endless =
+            r#"{"type":"drawing","steps":[{"kind":"move_stroke","id":"a","x":1e999,"y":0}]}"#;
+        assert!(EditorMessage::read(endless).is_err());
+        assert!(EditorMessage::read(r#"{"type":"drawing"}"#).is_err());
     }
 
     const THREAD_ID: &str = "0193b8a0-0000-7000-8000-0000000000e1";
