@@ -18,6 +18,9 @@ The owner can see both, and the way from a file to the app is known before anyth
 - Every other option stays as it was chosen. This one starts anew each time the dialog opens (EX-13.1), at a value the page gives: the source is the place for it.
 - A new format shows in File > Export and in every test that lists the formats: `export-every-format.spec.ts` (two builds), `export-dialog-formats.spec.ts`, `export-design-preview.spec.ts`. Find the others with `git grep -ln "exportFormats\|markdownForAi" -- apps/web`.
 - `apps/web/playwright.config.ts` has Chromium alone. WebKit and Firefox can be installed in a CI job of this branch (`bunx playwright install --with-deps webkit firefox`).
+- Work locally: nothing is pushed and no workflow is started (README, Local only for now). `git pull` and the check runs fall away. Another session works beside this one on the assistant's panel: leave that alone, and keep changes in `diagram-editor.svelte` small.
+- **Step 4 of the Code section cannot be measured now**, since there are no runners and no Playwright runs on this laptop. Write the page and the test for it, ready to run in the three browsers, to `~/prefetch/dbtablesketch/files-with-the-diagram/from-the-disk/` with the lines of the job, and commit none of it. In Decisions write what the browsers' own documentation says about each question, with the source, marked "(verify)". The adviser runs it once there are runners, before part 6 is relied on. This goes before "with the run they came from" in Done when.
+- The branch stands on `feat/docs-in-the-palette` and `feat/stable-and-beta-site`: the static app can be at `/app/` and at `/next/app/`, and names in the browser's storage go through `storageName(...)`. No test of `docs-in-the-palette` part 3 has run.
 
 ## Code
 
