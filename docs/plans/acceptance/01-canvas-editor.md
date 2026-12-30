@@ -170,8 +170,8 @@ Phase 1 (owner, 2026-12-02, from the design preview).
 - [x] CV-20.7 Drawings are never saved and are gone when presenting stops. (#445)
 - [x] CV-20.8 Every presentation bar button shows its name in a tooltip on hover and keyboard focus. (#445)
 - [x] CV-20.9 The presentation bar has a full screen toggle; stopping presenting leaves full screen. (#445)
-- [ ] CV-20.10 The pointer over the canvas looks like the chosen tool: a pen, a highlighter, an eraser, a crosshair for Arrow and Box, a text cursor for Text, the laser's own dot, and the hand for Pan alone (owner, 2026-12-31; Playwright on both canvases).
-- [ ] CV-20.11 The laser pointer starts with Thick chosen and the other tools with Medium, and the laser keeps a size of its own (owner, 2026-12-31).
+- [x] CV-20.10 The pointer over the canvas looks like the chosen tool: a pen, a highlighter, an eraser, a crosshair for Arrow and Box, a text cursor for Text, the laser's own dot, and the hand for Pan alone (owner, 2026-12-31; Playwright on both canvases). (#1444)
+- [x] CV-20.11 The laser pointer starts with Thick chosen and the other tools with Medium, and the laser keeps a size of its own (owner, 2026-12-31). (#1444)
 
 ## CV-21 Focus mode
 
