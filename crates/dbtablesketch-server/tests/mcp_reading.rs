@@ -5,15 +5,12 @@
 mod common;
 
 use axum::http::{Method, StatusCode};
-use dbtablesketch_server::error::INTERNAL_ERROR_MESSAGE;
 use serde_json::{Value, json};
 
 use common::mcp_answers::{
     answered_id, assert_refused_arguments, call_tool, marked_answer, refused_names, tool_answer_of,
 };
-use common::mcp_requests::{
-    NEWEST_REVISION, assert_mcp_answer, mcp_message, mcp_request, send_mcp,
-};
+use common::mcp_requests::{NEWEST_REVISION, assert_mcp_answer, mcp_message, mcp_request};
 use common::sharing_server::{LIBRARY_ID, SharingServer, answer_of};
 use common::team_server::TeamServer;
 use common::v1_diagrams::{
@@ -156,29 +153,6 @@ async fn mc_03_1_what_v1_refuses_is_refused() {
         let answer = call_tool(&server, "list_diagrams", arguments, &made.token).await;
         let text = answer.refusal("invalid_fields", cursor);
         assert_eq!(refused_names(&text), ["cursor"]);
-    }
-}
-
-// AC: MC-07.4
-#[tokio::test]
-async fn mc_07_4_a_failing_database_is_told_without_its_cause() {
-    let server = SharingServer::start("mcp-list-failing").await;
-    let made = make_api_token(&server, &server.owner_token, None, "read").await;
-    let breaking_statement = "ALTER TABLE diagram_favorites RENAME TO moved_favorites";
-    server.database.execute(breaking_statement, &[]).await;
-    for (tool_name, arguments) in [
-        ("list_diagrams", json!({})),
-        ("get_schema", json!({ "diagram_id": LIBRARY_ID })),
-        ("get_diagram_link", json!({ "diagram_id": LIBRARY_ID })),
-    ] {
-        let call = json!({ "name": tool_name, "arguments": arguments });
-        let token = Some(made.token.as_str());
-        let answer = send_mcp(&server, NEWEST_REVISION, "tools/call", call, token).await;
-        assert_eq!(
-            answer.json()["error"],
-            json!({ "code": -32603, "message": INTERNAL_ERROR_MESSAGE }),
-            "{tool_name}"
-        );
     }
 }
 

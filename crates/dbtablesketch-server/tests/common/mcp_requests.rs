@@ -8,7 +8,8 @@ use axum::http::{Request, StatusCode};
 use serde_json::{Value, json};
 
 use super::mcp_answers::assert_tool_answer;
-use super::sharing_server::{Answer, SharingServer};
+use super::sharing_server::{Answer, LIBRARY_ID, SharingServer};
+use super::v1_proposals::{EXAMPLE_PROPOSAL_ID, proposal_body};
 
 pub const MCP_PATH: &str = "/mcp";
 
@@ -81,6 +82,27 @@ pub fn mcp_request(revision: Option<&str>, message: &Value, token: Option<&str>)
     request
         .body(Body::from(message.to_string()))
         .expect("the request is valid")
+}
+
+/// The arguments of a call that succeeds with a token that may send it. A new tool needs its example here,
+/// or every test that goes over `mcp/tools.json` fails. The proposal is there once a test has called
+/// [`add_example_proposal`](super::v1_proposals::add_example_proposal).
+pub fn example_arguments(tool_name: &str) -> Value {
+    match tool_name {
+        "visualize_schema" | "create_diagram" => {
+            json!({ "ddl": "CREATE TABLE examples (id int PRIMARY KEY);" })
+        }
+        "list_diagrams" => json!({}),
+        "get_schema" | "get_diagram_link" => json!({ "diagram_id": LIBRARY_ID }),
+        "get_dialect_rules" => json!({ "dialect": "postgresql", "part": "types" }),
+        "get_proposal_status" => json!({ "proposal_id": EXAMPLE_PROPOSAL_ID }),
+        "propose_diagram_changes" => {
+            let mut arguments = proposal_body();
+            arguments["diagram_id"] = json!(LIBRARY_ID);
+            arguments
+        }
+        _ => panic!("{tool_name} lacks an example"),
+    }
 }
 
 /// Asks for the list of the tools in the newest revision, which every token may.

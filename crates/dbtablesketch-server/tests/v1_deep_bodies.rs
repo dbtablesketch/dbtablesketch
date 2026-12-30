@@ -1,5 +1,5 @@
-//! Bodies nested 100,000 levels deep, sent to the real binary (AP-10.7): each is refused, and the same
-//! process answers the next request. A stack that overflows ends a process, which no test inside of it
+//! Bodies nested 100,000 levels deep, sent to the real binary at `/v1` (AP-10.7) and at `/mcp` (MC-06.3):
+//! each is refused, and the same process answers the next request. A stack that overflows ends a process, which no test inside of it
 //! could tell.
 
 mod common;
@@ -8,9 +8,11 @@ use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
 
+use dbtablesketch_server::features::mcp::tool_list::{ToolDefinition, tool_definitions};
 use serde_json::{Value, json};
 
-use common::{RunningServer, server_command, test_database, valid_password};
+use common::mcp_requests::{REVISIONS_WITH_INITIALIZE, example_arguments, mcp_message};
+use common::{RunningServer, TestDatabase, server_command, test_database, valid_password};
 
 const LEVELS: usize = 100_000;
 
@@ -71,8 +73,8 @@ fn send(
     }
 }
 
-/// Makes the first account and a token that may make diagrams.
-fn make_token(address: SocketAddr) -> String {
+/// Makes the first account and answers its session token.
+fn set_up(address: SocketAddr) -> String {
     let account = json!({
         "name": "Ada Lovelace",
         "email": "ada@example.com",
@@ -84,8 +86,14 @@ fn make_token(address: SocketAddr) -> String {
     let session_token = setup
         .head
         .split_once("dbtablesketch_session=")
-        .and_then(|(_, rest)| rest.split(';').next())
-        .expect("the answer sets the session cookie");
+        .and_then(|(_, rest)| rest.split(';').next());
+    session_token
+        .expect("the answer sets the session cookie")
+        .to_owned()
+}
+
+/// Makes a token of this session's person that may make diagrams.
+fn make_token(address: SocketAddr, session_token: &str) -> String {
     let token = json!({
         "name": "Schema script",
         "team_id": null,
@@ -103,20 +111,26 @@ fn make_token(address: SocketAddr) -> String {
     made.json()["token"].as_str().expect("a token").to_owned()
 }
 
-// AC: AP-10.7
-#[tokio::test]
-async fn ap_10_7_no_deep_body_ends_the_process() {
-    let database = test_database("v1-deep-bodies").await;
-    database.database.close().await;
-    let mut server = RunningServer::start(|port| {
+/// Starts the binary over this database.
+fn start_binary(database: &TestDatabase) -> RunningServer {
+    RunningServer::start(|port| {
         let mut command = server_command();
         command
             .args(["--host", "127.0.0.1", "--port", &port.to_string()])
             .envs(database.binary_environment());
         command
-    });
+    })
+}
+
+// AC: AP-10.7
+#[tokio::test]
+async fn ap_10_7_no_deep_body_ends_the_process() {
+    let database = test_database("v1-deep-bodies").await;
+    database.database.close().await;
+    let mut server = start_binary(&database);
     let address = server.address;
-    let authorization = format!("Authorization: Bearer {}", make_token(address));
+    let token = make_token(address, &set_up(address));
+    let authorization = format!("Authorization: Bearer {token}");
 
     let brackets = nested("(", "1", ")");
     let sql = format!("CREATE TABLE deep (id int, total int DEFAULT {brackets});");
@@ -170,5 +184,103 @@ async fn ap_10_7_no_deep_body_ends_the_process() {
         assert_eq!(next.json()["data"], json!([]), "after {input}");
         // It is the process of the start: nothing starts another one.
         assert!(server.is_running(), "after {input}");
+    }
+}
+
+/// Stands in a message for what is nested too deep to be built as JSON here.
+const NESTED_PLACE: &str = "nested";
+
+/// The one tool there is without a token (MC-02.5).
+const OPEN_TOOL: &str = "visualize_schema";
+
+fn argument_names(definition: &ToolDefinition) -> Vec<&str> {
+    let properties = definition.input_schema["properties"].as_object();
+    let names = properties.expect("the schema has properties").keys();
+    names.map(String::as_str).collect()
+}
+
+/// Calls a tool as a client of a revision with `initialize`, which repeats nothing in its headers.
+fn call_message(tool_name: &str, arguments: &Value) -> String {
+    let call = json!({ "name": tool_name, "arguments": arguments });
+    mcp_message(REVISIONS_WITH_INITIALIZE[0], "tools/call", call).to_string()
+}
+
+// AC: MC-06.3, AP-10.7
+#[tokio::test]
+async fn mc_06_3_no_deep_argument_ends_the_process() {
+    let database = test_database("mcp-deep-arguments").await;
+    database.database.close().await;
+    let mut server = start_binary(&database);
+    let address = server.address;
+    let session_token = set_up(address);
+    let token = make_token(address, &session_token);
+    let allowed = send(
+        address,
+        "PUT /api/instance/settings",
+        &format!("Cookie: dbtablesketch_session={session_token}"),
+        Some(&json!({ "mcp_anonymous": true }).to_string()),
+    );
+    assert_eq!(allowed.status, 200, "{}", allowed.body);
+
+    let client = format!(
+        "Accept: application/json, text/event-stream\r\nMCP-Protocol-Version: {}",
+        REVISIONS_WITH_INITIALIZE[0]
+    );
+    let with_token = format!("{client}\r\nAuthorization: Bearer {token}");
+    let mut send_message = |header_lines: &str, message: &str, case: &str| {
+        let answer = send(address, "POST /mcp", header_lines, Some(message));
+        let next = send(address, "GET /api/health", "Accept: */*", None);
+        assert_eq!(next.status, 200, "after {case}: {}", next.body);
+        // It is the process of the start: nothing starts another one.
+        assert!(server.is_running(), "after {case}");
+        answer
+    };
+
+    let arrays = nested("[", "", "]");
+    let brackets = nested("(", "1", ")");
+    let deep_texts = [
+        (
+            "ddl",
+            format!("CREATE TABLE deep (id int, total int DEFAULT {brackets});"),
+        ),
+        ("dbml", nested("Table deep {\n", "", "}\n")),
+    ];
+    // As deep as a link can hold, so that the reader of the schema gets it.
+    let levels = "(".repeat(7_000);
+    let within_a_link = format!("CREATE TABLE deep (id int DEFAULT {levels}");
+    for (header_lines, has_token) in [(&with_token, true), (&client, false)] {
+        for definition in tool_definitions() {
+            let tool_name = definition.name.as_str();
+            let names = argument_names(definition);
+            // JSON itself is read to 127 levels only, whichever argument it stands in.
+            for name in &names {
+                let case = format!("{tool_name}, {name}, with a token: {has_token}");
+                let mut arguments = example_arguments(tool_name);
+                arguments[*name] = json!(NESTED_PLACE);
+                let message = call_message(tool_name, &arguments);
+                let message = message.replace(&format!("\"{NESTED_PLACE}\""), &arrays);
+                let answer = send_message(header_lines, &message, &case);
+                assert_eq!(answer.status, 400, "{case}: {}", answer.body);
+                assert_eq!(answer.json()["error"]["code"], -32700, "{case}");
+            }
+            if !has_token && tool_name != OPEN_TOOL {
+                continue;
+            }
+            for (name, text) in &deep_texts {
+                if names.contains(name) {
+                    let case = format!("{tool_name}, deep {name}, with a token: {has_token}");
+                    let message = call_message(tool_name, &json!({ *name: text }));
+                    let answer = send_message(header_lines, &message, &case);
+                    assert_eq!(answer.status, 200, "{case}: {}", answer.body);
+                    assert_eq!(answer.json()["result"]["isError"], true, "{case}");
+                }
+            }
+        }
+        let message = call_message(OPEN_TOOL, &json!({ "ddl": within_a_link }));
+        let answer = send_message(header_lines, &message, "a deep link");
+        assert_eq!(answer.status, 200, "{}", answer.body);
+        let text = &answer.json()["result"]["content"][0]["text"];
+        let text = text.as_str().expect("a text");
+        assert!(text.starts_with("invalid_schema: "), "{text}");
     }
 }
