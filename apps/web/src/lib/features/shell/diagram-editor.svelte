@@ -609,6 +609,11 @@
             }
             return savedRevision();
           },
+          changeReview: () => changeReview,
+          readDiagram: async () => {
+            await session.whenEditsSettle();
+            return session.serialize({ markSaved: false });
+          },
         })
       : null;
   if (assistantInEditor) {

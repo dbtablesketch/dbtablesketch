@@ -8,6 +8,7 @@ import type { ShownProvider } from "#lib/server-api/shown-provider-client.ts";
 import { AssistantChatState, type AssistantChatPorts } from "./assistant-chat-state.svelte.ts";
 import { hasAssistantConsent, keepAssistantConsent } from "./assistant-consent.ts";
 import AssistantPanel from "./assistant-panel.svelte";
+import { createSuggestionReview, type SuggestionReviewPorts } from "./suggestion-review.ts";
 
 export type OpenedAssistant = {
   AssistantPanel: typeof AssistantPanel;
@@ -20,15 +21,16 @@ export type OpenedAssistant = {
 export type AssistantChatSurroundings = Pick<
   AssistantChatPorts,
   "readProvider" | "whenStored" | "selectedTableIds"
-> & {
-  /** Whether the server has the diagram: one that was never saved cannot be asked about (AI-01.5). */
-  isSaved: () => boolean;
-};
+> &
+  SuggestionReviewPorts & {
+    /** Whether the server has the diagram: one that was never saved cannot be asked about (AI-01.5). */
+    isSaved: () => boolean;
+  };
 
 export function openAssistant(
   diagramId: string,
   { accountId, provider }: ShownProvider,
-  { isSaved, ...surroundings }: AssistantChatSurroundings,
+  { isSaved, changeReview, readDiagram, ...surroundings }: AssistantChatSurroundings,
 ): OpenedAssistant {
   const client = new AssistantClient(diagramId, messages.accountPages);
   return {
@@ -40,8 +42,7 @@ export function openAssistant(
       keepConsent: (host) => keepAssistantConsent(accountId, host),
       closedReason: () => (isSaved() ? null : assistantMessages.notSaved),
       ask: (question, signal) => client.ask(question, signal),
-      // The review of changes does not take an answer's changes yet, so none are offered.
-      reviewChanges: async () => null,
+      ...createSuggestionReview({ changeReview, readDiagram }),
     }),
     accountId,
   };

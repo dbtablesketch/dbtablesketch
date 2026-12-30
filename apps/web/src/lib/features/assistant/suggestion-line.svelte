@@ -19,7 +19,7 @@
 
   let { suggestion, answerId, onViewChanges, onUndoAll }: Props = $props();
 
-  const reasonId = $derived(`assistant-undo-problem-${answerId}`);
+  const reasonId = $derived(`assistant-suggestion-problem-${answerId}`);
   const undoProblem = $derived(suggestion.state === "applied" ? suggestion.undoProblem : null);
   let line = $state<HTMLElement | null>(null);
 
@@ -42,8 +42,13 @@
     {#if suggestion.state !== "open"}
       <span class="font-medium">{assistantMessages[suggestion.state]}:</span>
     {/if}
-    <span data-suggestion-counts>{assistantMessages.counts(suggestion.counts)}</span>
+    {#if suggestion.counts !== null}
+      <span data-suggestion-counts>{assistantMessages.counts(suggestion.counts)}</span>
+    {/if}
   </p>
+  {#if suggestion.problem !== null}
+    <p class="wrap-anywhere" dir="auto" data-suggestion-problem>{suggestion.problem}</p>
+  {/if}
   {#if suggestion.state === "applied"}
     <Button
       variant="outline"
@@ -58,8 +63,17 @@
       <p id={reasonId} class="text-muted-foreground">{undoProblem}</p>
     {/if}
   {:else}
-    <Button variant="outline" size="xs" onclick={onViewChanges}>
+    <Button
+      variant="outline"
+      size="xs"
+      disabled={suggestion.viewProblem !== null}
+      aria-describedby={suggestion.viewProblem === null ? undefined : reasonId}
+      onclick={onViewChanges}
+    >
       {assistantMessages.viewChanges}
     </Button>
+    {#if suggestion.viewProblem !== null}
+      <p id={reasonId} class="text-muted-foreground">{suggestion.viewProblem}</p>
+    {/if}
   {/if}
 </div>

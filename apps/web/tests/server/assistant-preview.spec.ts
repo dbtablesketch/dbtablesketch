@@ -36,6 +36,8 @@ const states = [
   { name: "assistant-counting", text: "24 tables so far" },
   { name: "assistant-left-out", text: "did not fit your diagram and was left out." },
   { name: "assistant-cut-off", text: "The answer was cut off." },
+  { name: "assistant-continued", text: "The answer is being continued" },
+  { name: "assistant-does-not-fit", text: "Change 2 cannot be made" },
   { name: "assistant-stopped", text: "You stopped this answer." },
   { name: "assistant-applied", text: "The undo history ended" },
   { name: "assistant-undone", text: "Undone:" },

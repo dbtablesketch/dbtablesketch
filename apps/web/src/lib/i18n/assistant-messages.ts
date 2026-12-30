@@ -84,8 +84,15 @@ export const assistantMessages = {
       ...(layoutChangeCount > 0
         ? [counted(layoutChangeCount, ["layout change", "layout changes"])]
         : []),
-    ].join(", "),
+    ].join(", ") || "Nothing to change: the diagram has all of this already.",
+  /** When the core gave no answer at all. */
+  notCounted: "The changes could not be counted. Open them to try again.",
   viewChanges: "View changes",
+  isContinued: "The answer is being continued, and these changes will be part of it.",
+  /** Above the review of changes. */
+  reviewTitle: "Changes the assistant suggests",
+  /** The undo step's name (AI-07.4). */
+  undoLabel: "Apply the assistant's changes",
   undoAll: "Undo all",
   applied: "Applied",
   undone: "Undone",

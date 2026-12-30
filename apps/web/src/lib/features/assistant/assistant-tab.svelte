@@ -24,6 +24,14 @@
       untrack(() => void assistant.load());
     }
   });
+
+  // The tab is made anew each time it is shown, and the diagram may have changed since (AI-07.1).
+  $effect(() => {
+    const chat = assistant.opened?.chat;
+    if (chat) {
+      untrack(() => void chat.countAgain());
+    }
+  });
 </script>
 
 {#if assistant.opened}

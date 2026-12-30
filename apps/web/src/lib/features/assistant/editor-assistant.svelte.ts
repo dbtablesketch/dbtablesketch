@@ -93,12 +93,15 @@ export class EditorAssistant {
     }
     this.isLoading = true;
     this.hasFailed = false;
-    const { isSaved, whenStored, selectedTableIds, readShownProvider, open } = this.#ports;
+    const { isSaved, whenStored, selectedTableIds, changeReview, readDiagram } = this.#ports;
+    const { readShownProvider, open } = this.#ports;
     try {
       const opened = await open(shownProvider, {
         isSaved,
         whenStored,
         selectedTableIds,
+        changeReview,
+        readDiagram,
         readProvider: async () => {
           const provider = await readShownProvider();
           return provider?.accountId === shownProvider.accountId ? provider.provider : null;

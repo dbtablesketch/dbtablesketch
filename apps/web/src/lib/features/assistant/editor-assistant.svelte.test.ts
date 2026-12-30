@@ -38,6 +38,10 @@ function startEditor(changedPorts: Partial<EditorAssistantPorts> = {}) {
     isSaved: () => true,
     whenStored: async () => 1,
     selectedTableIds: () => [],
+    changeReview: () => {
+      throw new Error("No review here");
+    },
+    readDiagram: async () => new ArrayBuffer(0),
     readShownProvider: async () => server.shownProvider,
     open,
     ...changedPorts,

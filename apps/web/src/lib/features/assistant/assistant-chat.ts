@@ -15,7 +15,12 @@ export type SuggestionCounts = {
 };
 
 export type AssistantSuggestion = {
-  counts: SuggestionCounts;
+  /** Null while the changes never fitted the diagram, so nobody could count them. */
+  counts: SuggestionCounts | null;
+  /** Why the changes do not fit the diagram as it is now, null when they do (AI-07.3). */
+  problem: string | null;
+  /** Why the changes cannot be viewed now, null when they can. */
+  viewProblem: string | null;
   state: "open" | "applied" | "undone";
   /** Why Undo all cannot take the applied changes back, null when it can (AI-07.4). */
   undoProblem: string | null;

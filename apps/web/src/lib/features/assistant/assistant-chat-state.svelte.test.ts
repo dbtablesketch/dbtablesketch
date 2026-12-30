@@ -19,6 +19,13 @@ const counts: SuggestionCounts = {
   changes: [{ kind: "table", mark: "added", count: 1 }],
   layoutChangeCount: 0,
 };
+const openSuggestion = {
+  counts,
+  problem: null,
+  viewProblem: null,
+  state: "open",
+  undoProblem: null,
+};
 const rename = (id: string): Operation => ({ op: "table.update", id, set: { name: `new ${id}` } });
 const ended: AnswerEvent = { type: "ended", messagesLeft: null };
 const text = (words: string): AnswerEvent => ({ type: "text", text: words });
@@ -42,6 +49,8 @@ const refusal = (code: string, more: { retryAfterSeconds?: number; fieldCode?: s
       ? { suggested_ops: { code: more.fieldCode, message: "Not shown." } }
       : {},
   });
+
+const names = { a: "authors" };
 
 /** The server's end of one question: the test sends its events, and ends it well or with a failure. */
 class FakeAnswer {
@@ -96,10 +105,12 @@ function openChat(changedPorts: Partial<AssistantChatPorts> = {}) {
       answers.push(answer);
       return answer.events();
     },
+    readNames: async () => () => ({ a: "authors" }),
     reviewChanges: async (changes) => {
       reviewed.push(changes);
       return { operations: changes.operations, counts };
     },
+    showChanges: async () => null,
     ...changedPorts,
   });
   const send = async (words: string) => {
@@ -186,22 +197,122 @@ test("AI-03.4 the tables are counted while the parts come, and all parts are one
   expect(lastAnswer().addedTableCount).toBe(40);
   expect(reviewed).toHaveLength(0);
   await answer.give(suggestion("a", "b"), ended, "end");
-  expect(lastAnswer().suggestion).toEqual({ counts, state: "open", undoProblem: null });
+  expect(lastAnswer().suggestion).toEqual(openSuggestion);
   // The server gave the ids already.
-  expect(reviewed).toEqual([{ operations: [rename("a"), rename("b")], needsIds: false }]);
+  expect(reviewed).toEqual([{ operations: [rename("a"), rename("b")], needsIds: false, names }]);
   expect(chat.contentsOf(lastAnswer().id)?.changes?.operations).toHaveLength(2);
 });
 
-test("AI-03.3 what was left out is told, and changes that do not fit any more are not offered", async () => {
-  const { send, lastAnswer } = openChat({ reviewChanges: async () => null });
+test("AI-03.3 what was left out is told, and changes that do not fit any more say why", async () => {
+  const problem = "Change 1 cannot be made: Table authors does not exist";
+  const { send, lastAnswer } = openChat({ reviewChanges: async () => ({ problem }) });
   const answer = await send("A shop");
   const leftOut: AnswerEvent = { type: "left_out", reasons: ["No such table."] };
   await answer.give(suggestion("a"), leftOut, ended, "end");
   expect(lastAnswer()).toMatchObject({
     status: "finished",
     leftOutReasons: ["No such table."],
-    suggestion: null,
+    suggestion: { ...openSuggestion, counts: null, problem },
   });
+});
+
+test("AI-03.3 AI-03.6 an answer in words, or whose parts were all left out, offers nothing", async () => {
+  const { reviewed, send, lastAnswer } = openChat();
+  const inWords = await send("How do I list them?");
+  await inWords.give(text("```sql\nDROP TABLE authors;\n```"), ended, "end");
+  expect(lastAnswer().suggestion).toBeNull();
+  const leftOut = await send("Add an index");
+  await leftOut.give(text("I tried."), { type: "left_out", reasons: ["Too large."] }, ended, "end");
+  expect(lastAnswer()).toMatchObject({ suggestion: null, leftOutReasons: ["Too large."] });
+  expect(reviewed).toEqual([]);
+});
+
+/** A chat whose suggestion was asked for and is there, and whose review the test ends. */
+async function openChatWithSuggestion(changedPorts: Partial<AssistantChatPorts> = {}) {
+  const views: { signal: AbortSignal; end: (appliedCounts: SuggestionCounts | null) => void }[] =
+    [];
+  const opened = openChat({
+    showChanges: (_changes, signal) =>
+      new Promise((end) => {
+        views.push({ signal, end });
+        signal.addEventListener("abort", () => end(null));
+      }),
+    ...changedPorts,
+  });
+  const answer = await opened.send("A shop");
+  await answer.give(suggestion("a"), { type: "cut_off" }, ended, "end");
+  return { ...opened, views, answerId: opened.lastAnswer().id };
+}
+
+test("AI-07.2 View changes opens one review, and what was not applied is counted again", async () => {
+  const { chat, reviewed, views, answerId, lastAnswer } = await openChatWithSuggestion();
+  chat.viewChanges(answerId);
+  chat.viewChanges(answerId);
+  expect(views).toHaveLength(1);
+  expect(reviewed).toHaveLength(1);
+  views[0]!.end(null);
+  await settle();
+  expect(reviewed).toHaveLength(2);
+  expect(lastAnswer().suggestion).toEqual(openSuggestion);
+
+  chat.viewChanges(answerId);
+  const appliedCounts: SuggestionCounts = { changes: [], layoutChangeCount: 2 };
+  views[1]!.end(appliedCounts);
+  await settle();
+  expect(lastAnswer().suggestion).toMatchObject({ state: "applied", counts: appliedCounts });
+  chat.viewChanges(answerId);
+  expect(views).toHaveLength(2);
+});
+
+test("AI-07.2 the review closes when the person may not ask any more", async () => {
+  const { chat, views, answerId, lastAnswer } = await openChatWithSuggestion();
+  chat.viewChanges(answerId);
+  chat.dropAnswer();
+  expect(views[0]!.signal.aborted).toBe(true);
+  await settle();
+  expect(lastAnswer().suggestion?.state).toBe("open");
+});
+
+test("AI-07.3 what an answer goes on from cannot be viewed until the answer ended", async () => {
+  const { chat, answers, views, answerId } = await openChatWithSuggestion();
+  const cutAnswer = () => chat.messages.find(({ id }) => id === answerId) as AssistantAnswer;
+  // Two quick clicks: the review is about to open.
+  chat.viewChanges(answerId);
+  chat.continueAnswer();
+  expect(answers).toHaveLength(1);
+  views[0]!.end(null);
+  await settle();
+
+  chat.continueAnswer();
+  await settle();
+  expect(cutAnswer().suggestion?.viewProblem).toBe(assistantMessages.isContinued);
+  chat.viewChanges(answerId);
+  expect(views).toHaveLength(1);
+  await answers[1]!.give({ type: "failed", code: "assistant_busy" }, ended, "end");
+  expect(cutAnswer().suggestion?.viewProblem).toBeNull();
+
+  chat.continueAnswer();
+  await settle();
+  await answers[2]!.give(text("There is no more."), ended, "end");
+  expect(cutAnswer().suggestion).toEqual(openSuggestion);
+});
+
+test("AI-07.1 the panel counts again when it is shown, but not what was applied", async () => {
+  let layoutChangeCount = 0;
+  const { chat, views, answerId, lastAnswer } = await openChatWithSuggestion({
+    reviewChanges: async ({ operations }) => ({
+      operations,
+      counts: { changes: [], layoutChangeCount },
+    }),
+  });
+  layoutChangeCount = 3;
+  await chat.countAgain();
+  expect(lastAnswer().suggestion?.counts).toEqual({ changes: [], layoutChangeCount: 3 });
+  chat.viewChanges(answerId);
+  views[0]!.end(counts);
+  await settle();
+  await chat.countAgain();
+  expect(lastAnswer().suggestion).toMatchObject({ state: "applied", counts });
 });
 
 test("AI-03.5 Continue sends the changes so far, and their place is taken by the new suggestion", async () => {
@@ -248,8 +359,8 @@ test("AI-07.5 Stop keeps the text, offers the whole parts and drops what still c
   await answer.give(text(" with more"), suggestion("c"), ended, "end");
   expect(lastAnswer()).toMatchObject({ status: "stopped", text: "I begin" });
   // Nobody gave what these make its ids.
-  expect(reviewed).toEqual([{ operations: [rename("a"), rename("b")], needsIds: true }]);
-  expect(lastAnswer().suggestion).toEqual({ counts, state: "open", undoProblem: null });
+  expect(reviewed).toEqual([{ operations: [rename("a"), rename("b")], needsIds: true, names }]);
+  expect(lastAnswer().suggestion).toEqual(openSuggestion);
   expect(chat.contentsOf(lastAnswer().id)?.changes?.needsIds).toBe(false);
   expect(chat.draft).toBe("");
   expect(chat.problem).toBeNull();
@@ -264,7 +375,11 @@ test("AI-07.5 Stop after Continue offers the changes from before with the new pa
   await answers[1]!.give(part("b", 2));
   chat.stop();
   await settle();
-  expect(reviewed.at(-1)).toEqual({ operations: [rename("a"), rename("b")], needsIds: true });
+  expect(reviewed.at(-1)).toEqual({
+    operations: [rename("a"), rename("b")],
+    needsIds: true,
+    names,
+  });
 });
 
 test("AI-07.5 Stop before the question went out asks nothing", async () => {
@@ -336,7 +451,7 @@ test("AI-11.4 complete parts stay after a failure and after a lost connection", 
   const broken = await send("A shop");
   await broken.give(part("b"), refusal("answer_broke_off"));
   expect(lastAnswer()).toMatchObject({ status: "failed", suggestion: { state: "open" } });
-  expect(reviewed.at(-1)).toEqual({ operations: [rename("b")], needsIds: true });
+  expect(reviewed.at(-1)).toEqual({ operations: [rename("b")], needsIds: true, names });
   expect(chat.problem).toBe(assistantMessages.refusals.answer_broke_off);
 });
 

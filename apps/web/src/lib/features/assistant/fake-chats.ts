@@ -68,7 +68,14 @@ SELECT orders.id, orders.status, orders.placed_at FROM orders WHERE orders.user_
 2. \`shipments\` has where the order is now`;
 
 function openSuggestion(changes: Partial<AssistantSuggestion> = {}): AssistantSuggestion {
-  return { counts: fakeCounts, state: "open", undoProblem: null, ...changes };
+  return {
+    counts: fakeCounts,
+    problem: null,
+    viewProblem: null,
+    state: "open",
+    undoProblem: null,
+    ...changes,
+  };
 }
 
 function answer(changes: Partial<AssistantAnswer> = {}): AssistantAnswer {
@@ -124,6 +131,29 @@ const chats: Record<string, () => FakeChat> = {
     messages: [
       question,
       answer({ text: beginning, status: "cut_off", suggestion: openSuggestion() }),
+    ],
+  }),
+  // What the answer goes on from cannot be applied meanwhile, since the new one has it too.
+  "assistant-continued": () => ({
+    messages: [
+      question,
+      answer({
+        text: beginning,
+        status: "cut_off",
+        suggestion: openSuggestion({ viewProblem: assistantMessages.isContinued }),
+      }),
+      { ...question, id: "continue", text: assistantMessages.continueAnswer },
+      answer({ id: "second-answer", text: "", status: "writing", addedTableCount: 2 }),
+    ],
+  }),
+  "assistant-does-not-fit": () => ({
+    messages: [
+      question,
+      answer({
+        suggestion: openSuggestion({
+          problem: "Change 2 cannot be made: Table wishlists does not exist",
+        }),
+      }),
     ],
   }),
   "assistant-stopped": () => ({

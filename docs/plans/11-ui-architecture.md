@@ -685,6 +685,18 @@ const outcome = await changeReview.show({
   a review is open or about to be
 - `onShown` is called just before the review covers the editor, never for
   refused changes. A dialog closes itself there
+- Changes that have their ids for good, as the server gives them, say
+  `hasOwnIds: true`, so they are never made a second time with others. With
+  `isShownWithoutFit` changes that do not fit open too, with the reason and
+  without Apply, and can be applied once they fit (AI-07.3, PR-05.2). `nameOf`
+  names what was deleted since
+- `signal` closes the review when it ends. `onApplied` gets what was applied
+- For proposals there are `firstChanges` (what was listed when it was sent, for
+  `edited_since`) and `applyReviewed`, which applies in place of the open
+  diagram's core and gets the reviewed answer with its `digest`. Nothing uses
+  them yet. Who sent a proposal has no place of its own in the review
+- `tryChanges` tries changes without showing anything, or says why they do not
+  fit
 - Whoever may not edit can still look: Apply is off and says why. A caller
   that must not offer that checks the level first, as Take to your AI does
 - While it is open it follows the diagram, at most once a second, and Apply
@@ -740,8 +752,14 @@ AI-01, AI-11), and the panel is in the editor (task `assistant-panel`):
 - A `suggestion` goes into the review above:
   `changeReview.show({ operations: suggestion.ops, ... })`. The review runs the
   operations on the diagram as it is by then, so changes of others in the
-  meantime are no problem, and what does not fit any more is `refused` with a
-  reason. `AI-07.1`'s counts come from that review too, never from the model
+  meantime are no problem, and what does not fit any more opens with the reason
+  and without Apply. `AI-07.1`'s counts come from the core too, never from the
+  model: when the answer ended, each time the tab is shown and after Close
+- All of that is `features/assistant/suggestion-review.ts`. It takes the places
+  of what is new out of the operations, so each review finds them on the diagram
+  as it is by then (AI-08.1)
+- While an answer goes on from a cut off one, that one's changes cannot be
+  viewed: the new answer has them too, with other ids
 - `findings` and `layout` are cards. A layout runs the app's own arranging,
   for the tables and groups it names or for the whole diagram
 
