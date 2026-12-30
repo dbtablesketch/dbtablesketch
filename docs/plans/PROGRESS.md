@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | a beta at the end of milestone 0.5.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 278 / 336 features accepted, 1236 / 1423 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 278 / 336 features accepted, 1274 / 1423 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -246,17 +246,25 @@ in [HISTORY.md](HISTORY.md).
   Building order of Phase 4 and Phase 4b, independent tasks side by side, at most
   two part sessions (owner, 2026-12-27). Merged: `patch-contract-and-prompts`,
   `release-upgrades`, `api-tokens`, `change-review`, `api-reading`, `webmcp`,
-  `api-creating`, `assistant-server` and `proposals-server`. Running: `assistant-panel`
-  (#1400 for #191, ten parts), which goes before `proposals-panel`, and `mcp-server`
-  (#1412 for #216, ten parts). **No beta is released
+  `api-creating`, `assistant-server`, `proposals-server` and `mcp-server`. Running:
+  `assistant-panel` (#1400 for #191, ten parts), which goes before `proposals-panel`,
+  and `mcp-setup-and-reference` (#1420 for #221, five parts). **No beta is released
   before `proposals-panel` has merged**: a program can send a proposal, and nobody
   could see it.
+- The MCP server merged and folded (#1412 for #216, part issues #1402 to #1411; plan
+  in `archive/mcp-server/`): an agent connects to a server at `/mcp` with an API token
+  and has eight tools, which list and read diagrams, make new ones and links, and
+  propose changes; none applies, shares or deletes. An admin can let programs without
+  a token make links, off at first. Two official clients and the conformance suite run
+  in CI. Not ticked: MC-04.3 (`proposals-panel`) and MC-05.3 to MC-05.5
+  (`mcp-setup-and-reference`). The changelog and the landing page say nothing of
+  proposals through MCP yet: `proposals-panel` adds it.
 - Proposals on the server merged and folded (#1381 for #184, part issues #1373 to
   #1380; plan in `archive/proposals-server/`): a program with a `read_write` token
   sends a change, and a signed-in person reads, applies, declines, reopens or deletes
   it through `/api`. Applying stores a version, the change and the new state
   together. No page shows any of it until `proposals-panel`. Not ticked: PR-05.2
-  (`proposals-panel`) and PR-07.2 (`mcp-server`).
+  (`proposals-panel`).
 - The landing, download and changelog pages are new (#1383 for #280, 2026-12-30, the
   owner's own work with a session). In its comparison of Browser and Self-Hosted the
   Browser picture names nobody and the other one has User 1 to User 3 (owner,
@@ -736,3 +744,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   32 criteria ticked, 1236 / 1423; archived.
 - 2026-12-30: Demo users in place of names in the landing page's comparison of
   Browser and Self-Hosted (#280, the owner's wish).
+- 2026-12-30: Merged the MCP server (#1412, ten parts):
+  38 criteria ticked, 1274 / 1423; archived.

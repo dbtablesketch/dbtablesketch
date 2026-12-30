@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 278 / 336 features, 1236 / 1423 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 278 / 336 features, 1274 / 1423 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release with threads pinned on the canvas and a person's own AI key (Phase 4b); later phases get theirs before they start.
 
@@ -376,13 +376,13 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [AP-09](06-ai-api.md#ap-09-answers-and-errors) | Answers and errors | Phase 4 | 5 | In progress |
 | [AP-10](06-ai-api.md#ap-10-entity-tags-and-limits) | Entity tags and limits | Phase 4 | 8 | In progress |
 | [AP-11](06-ai-api.md#ap-11-openapi-document-and-versions) | OpenAPI document and versions | Phase 4 | 4 | In progress |
-| [MC-01](06-ai-api.md#mc-01-the-endpoint) | The endpoint | Phase 4 | 6 | Not started |
-| [MC-02](06-ai-api.md#mc-02-a-link-without-an-account) | A link without an account | Phase 4 | 6 | Not started |
-| [MC-03](06-ai-api.md#mc-03-tools-that-read) | Tools that read | Phase 4 | 7 | Not started |
-| [MC-04](06-ai-api.md#mc-04-tools-that-write) | Tools that write | Phase 4 | 6 | Not started |
-| [MC-05](06-ai-api.md#mc-05-connecting-an-agent) | Connecting an agent | Phase 4 | 5 | Not started |
-| [MC-06](06-ai-api.md#mc-06-limits) | Limits | Phase 4 | 3 | Not started |
-| [MC-07](06-ai-api.md#mc-07-the-tool-list-and-its-answers) | The tool list and its answers | Phase 4 | 6 | Not started |
+| [MC-01](06-ai-api.md#mc-01-the-endpoint) | The endpoint | Phase 4 | 6 | In progress |
+| [MC-02](06-ai-api.md#mc-02-a-link-without-an-account) | A link without an account | Phase 4 | 6 | In progress |
+| [MC-03](06-ai-api.md#mc-03-tools-that-read) | Tools that read | Phase 4 | 7 | In progress |
+| [MC-04](06-ai-api.md#mc-04-tools-that-write) | Tools that write | Phase 4 | 6 | In progress |
+| [MC-05](06-ai-api.md#mc-05-connecting-an-agent) | Connecting an agent | Phase 4 | 5 | In progress |
+| [MC-06](06-ai-api.md#mc-06-limits) | Limits | Phase 4 | 3 | In progress |
+| [MC-07](06-ai-api.md#mc-07-the-tool-list-and-its-answers) | The tool list and its answers | Phase 4 | 6 | In progress |
 | [MC-08](06-ai-api.md#mc-08-tools-for-an-agent-in-the-browser) | Tools for an agent in the browser | Phase 4 | 8 | In progress |
 | [AL-01](06-ai-api.md#al-01-prompts-for-any-ai-chat) | Prompts for any AI chat | Phase 4 | 6 | Accepted 2026-12-29 |
 | [AL-02](06-ai-api.md#al-02-files-for-agents) | Files for agents | Phase 4 | 4 | In progress |

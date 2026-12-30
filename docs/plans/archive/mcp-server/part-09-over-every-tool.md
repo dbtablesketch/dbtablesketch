@@ -8,7 +8,7 @@ A ninth tool without its cases fails.
 
 1. This plan's README and part 8's Handoff.
 2. MC-03.7, MC-06.3, MC-07.4 to MC-07.6 and AP-01.5 in `docs/plans/acceptance/06-ai-api.md` (`grep -n`).
-3. The Handoffs of parts 4 to 8 (`git log -p docs/plans/tasks/mcp-server/README.md`).
+3. The Handoffs of parts 4 to 8 (`git log -p docs/plans/archive/mcp-server/README.md`).
 4. The files the Code section names.
 
 ## Known facts
