@@ -44,6 +44,7 @@ export const assistantMessages = {
       "the diagram's name, description and database",
       "its tables, relationships, enums, groups and notes, with their comments",
       "which tables you have selected",
+      "the issues of the diagram and how its names are written, when you ask for a review",
       "the changes suggested so far, when you continue an answer",
     ] as readonly string[],
     agree: "Continue",

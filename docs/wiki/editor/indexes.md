@@ -33,6 +33,14 @@ Indexes on several columns are listed under the table's columns:
   Alt+Down.
 - **Delete index** is in the `...` menu.
 
+## Expressions
+
+An index can also be on an expression, such as `lower(email)`. It comes from
+imported SQL, or you write it in [code mode](../reference/dbml.md#indexes). The
+list shows its text in place of a column. The expression stays when you choose
+other columns there, and so does the descending order of the columns you keep. You
+change either of them in code mode.
+
 ## Prefix length
 
 MySQL and MariaDB can index only the start of a long text, as in

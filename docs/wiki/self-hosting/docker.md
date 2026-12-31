@@ -69,7 +69,7 @@ Any other [setting](./configuration.md) goes under `environment` too.
 | Tag | What you get |
 | --- | --- |
 | `beta` | The newest beta. It changes with each beta release |
-| A version, such as `0.1.0-beta.2` | That release, always |
+| A version, such as `0.1.0-beta.3` | That release, always |
 
 The image runs on `amd64` and `arm64` machines. Docker picks the right one.
 
