@@ -168,6 +168,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - On a server, a diagram has a Proposals tab in the right panel, also in View > Proposals, with the number of open ones on it. It lists who sent what, through the API or MCP, and shows new ones and every decision to everybody who has the diagram open. Review changes draws the diagram as it would be, with what is added, changed and removed, lists every change with its old and new value, and follows what others change meanwhile. Apply makes all of it as one step, and one undo takes all of it back, unless somebody has changed part of it since. The diagram from before is kept as a version either way. Decline can say why, and what was declined, applied or has expired can be reopened. A proposal that nobody decides about expires after 30 days, and one that no longer fits says which change does not and why.
 - Moving a diagram between Personal and a team says how many proposals go with it.
 - The review of changes, for an answer from an AI chat, an assistant's suggestion or a proposal, has Hide unchanged, which leaves what changes and the tables its lines end at.
+- The command palette (Ctrl/Cmd+K) finds pages of the documentation too: type a few words, such as "foreign key" or "how do I undo", and the group Help lists up to five places that have them, each with the text that was found. Enter opens the page at its heading in a new tab. What you type never leaves your browser, and the search goes on without a network once it was used.
 
 ### Changed
 

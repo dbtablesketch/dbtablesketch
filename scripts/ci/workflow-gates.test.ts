@@ -364,6 +364,11 @@ describe("ci.yml", () => {
     expect(areasFor(["docs/wiki/self-hosting/email.md"]).docker).toBe(false);
   });
 
+  test("NV-12.1 what makes the file of the user docs runs the app's jobs and the image job", () => {
+    expect(areasFor(["scripts/user-docs-file.ts"]).js).toBe(true);
+    expect(areasFor(["scripts/user-docs-file.ts"]).docker).toBe(true);
+  });
+
   test("DR-08.1 the PostgreSQL job upgrades every published release with the server it built", () => {
     for (const scriptName of [
       "release-upgrades",
@@ -453,6 +458,7 @@ describe("ci.yml", () => {
       "scripts/build-pages-site.ts",
       "scripts/build-tagged-app.ts",
       "scripts/site-versions.ts",
+      "scripts/user-docs-file.ts",
       "scripts/version.ts",
       "scripts/acceptance.ts",
     ]) {
