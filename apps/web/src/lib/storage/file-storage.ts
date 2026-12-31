@@ -7,6 +7,11 @@
 import { fileMimeType } from "@dbtablesketch/file-format/format";
 
 import { stampOf, type FileLink, type FileStamp } from "./file-links.ts";
+import {
+  acceptedFilesWithDiagram,
+  fileWithDiagramExtensions,
+  takeDiagramOut,
+} from "./files-with-diagram.ts";
 import { importedFileExtensions } from "./imported-files.ts";
 import { storageName } from "./storage-names.ts";
 
@@ -17,6 +22,11 @@ export type OpenedFile = {
   handle: FileSystemFileHandle | null;
   /** The file's stamp when it was read (PG-09.7); null when the file gave none. */
   stamp: FileStamp | null;
+  /**
+   * Set when the bytes are a document that was taken out of another file, such as an image: it opens
+   * as a new diagram with an id of its own (EX-13.4).
+   */
+  isTakenOut?: boolean;
 };
 
 /** Why a linked file was not written (PG-09.6). */
@@ -46,13 +56,22 @@ export type FileSystemAccess = {
   download: (bytes: ArrayBuffer, fileName: string) => void;
 };
 
-/** The extensions Open accepts (PG-09.1). */
-export const openableExtensions = [".dbts.json", ".json", ...importedFileExtensions] as const;
+/** The extensions Open accepts (PG-09.1, EX-13.4). */
+export const openableExtensions: readonly string[] = [
+  ".dbts.json",
+  ".json",
+  ...importedFileExtensions,
+  ...fileWithDiagramExtensions,
+];
 
 const openPickerTypes: PickerType[] = [
   {
-    description: "Diagrams, SQL, DBML and schema.rb",
-    accept: { "application/json": [".json"], "text/plain": [...importedFileExtensions] },
+    description: "Diagrams, images that hold one, SQL, DBML and schema.rb",
+    accept: {
+      "application/json": [".json"],
+      "text/plain": [...importedFileExtensions],
+      ...acceptedFilesWithDiagram,
+    },
   },
 ];
 
@@ -147,11 +166,19 @@ export async function hasFileNamed(
   }
 }
 
-/** Reads a dropped or chosen file; `handle` is kept so Save can write back to it (PG-09.5). */
+/**
+ * Reads a dropped or chosen file; `handle` is kept so Save can write back to it (PG-09.5). Of a file
+ * that holds a diagram, such as an image, only the diagram is kept and never the handle, so Save
+ * cannot write over it (EX-13.4); throws the reason when there is none in it.
+ */
 export async function openedFileFromFile(
   file: File,
   handle: FileSystemFileHandle | null,
 ): Promise<OpenedFile> {
+  const document = await takeDiagramOut(file);
+  if (document !== null) {
+    return { name: file.name, bytes: document, handle: null, stamp: null, isTakenOut: true };
+  }
   return { name: file.name, bytes: await file.arrayBuffer(), handle, stamp: stampOf(file) };
 }
 
@@ -314,7 +341,8 @@ function downloadBytes(bytes: ArrayBuffer, fileName: string): void {
 /**
  * The files dropped on the page, with File System Access handles where the browser gives them
  * (Chrome, Edge), so a dropped `.dbts.json` file can be saved back too. Only the first file is
- * used. Must be called during the drop event: the items are gone afterwards.
+ * used. Must be called during the drop event: the items are gone afterwards. Rejects with the
+ * reason when the file cannot be read.
  */
 export function droppedFile(dataTransfer: DataTransfer): Promise<OpenedFile | null> | null {
   const item = [...dataTransfer.items].find((entry) => entry.kind === "file");

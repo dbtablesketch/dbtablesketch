@@ -12,12 +12,19 @@ import { checksumOfChunk, startsAsPng, walkPngChunks } from "./png-chunks.ts";
 /** What the diagram in an image may unpack to (EX-13.5). */
 export const largestDiagramInImageBytes = 64 * 1024 * 1024;
 
+/**
+ * The largest image that is read at all: more than the export dialog can write around a diagram of
+ * 64 MiB (D13 of the files-with-the-diagram plan).
+ */
+export const largestImageFileBytes = 256 * 1024 * 1024;
+
 const messageOfReason = {
   none: diagramInImageMessages.none,
   cut_short: diagramInImageMessages.cutShort,
   wrong_checksum: diagramInImageMessages.wrongChecksum,
   several: diagramInImageMessages.several,
   too_large: diagramInImageMessages.tooLarge,
+  file_too_large: diagramInImageMessages.fileTooLarge,
 };
 
 export type NoDiagramReason = keyof typeof messageOfReason;
@@ -30,6 +37,16 @@ const refused = (reason: NoDiagramReason): DiagramFromImage => ({
   reason,
   message: messageOfReason[reason],
 });
+
+/** The document in the image file, whose size is looked at before a byte of it is read. */
+export async function readDiagramFromImageFile(
+  file: Pick<File, "size" | "arrayBuffer">,
+): Promise<DiagramFromImage> {
+  if (file.size > largestImageFileBytes) {
+    return refused("file_too_large");
+  }
+  return readDiagramFromImage(new Uint8Array(await file.arrayBuffer()));
+}
 
 /** The document in the image, byte for byte as it was exported, or why there is none to open. */
 export async function readDiagramFromImage(

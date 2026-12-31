@@ -8,4 +8,6 @@ export const diagramInImageMessages = {
     "This image is damaged: its checksum is wrong, so the diagram in it cannot be read. Download or copy it again, then open it.",
   several: "This image holds more than one diagram, so it is not clear which one to open.",
   tooLarge: "The diagram in this image is over the limit of 64 MB.",
+  fileTooLarge:
+    "This image is over the limit of 256 MB, which no image exported here reaches, so it was not read.",
 };

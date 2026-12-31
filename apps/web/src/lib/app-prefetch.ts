@@ -13,10 +13,12 @@ import { loadChangeReview } from "#lib/features/change-review/load-change-review
 import { loadDashboardStartPage } from "#lib/features/dashboard/load-dashboard-start-page.ts";
 import {
   loadDiagramLinkOpening,
+  loadDocumentCopy,
   loadLinkProblemDialog,
   loadOpenedLinkLog,
   loadPatchAsFile,
 } from "#lib/features/diagram-links/load-diagram-links.ts";
+import { loadDiagramFromImage } from "#lib/features/import-export/diagram-in-image/load-diagram-from-image.ts";
 import { loadDiagramIntoImage } from "#lib/features/import-export/diagram-in-image/load-diagram-into-image.ts";
 import {
   loadPreviewDocument,
@@ -81,6 +83,8 @@ export async function prefetchAppCode(): Promise<void> {
     loadPatchAsFile(),
     // Images that hold the diagram (EX-13).
     loadDiagramIntoImage(),
+    loadDiagramFromImage(),
+    loadDocumentCopy(),
     // The check editors in the Tables list (CO-20).
     loadCheckEditor(),
     // The Schema field in the Inspector (DB-09).
