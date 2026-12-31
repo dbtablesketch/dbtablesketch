@@ -94,6 +94,22 @@ describe("presentation drawing model", () => {
     expect(drawing.laserTrail).toHaveLength(0);
   });
 
+  test("CV-20.11 the laser starts thick and the other tools medium, and each keeps its own size", () => {
+    const drawing = new PresentationDrawing();
+    expect(drawing.size).toBe("thick");
+    drawing.tool = "pen";
+    expect(drawing.size).toBe("medium");
+    drawing.size = "thin";
+    drawing.tool = "highlighter";
+    expect(drawing.size).toBe("thin");
+    drawing.tool = "laser";
+    expect(drawing.size).toBe("thick");
+    drawing.size = "medium";
+    drawing.tool = "pen";
+    expect(drawing.size).toBe("thin");
+    expect(drawing.laserSize).toBe("medium");
+  });
+
   test("reset clears everything and picks the laser again", () => {
     const drawing = new PresentationDrawing();
     drawing.tool = "pen";
@@ -105,5 +121,48 @@ describe("presentation drawing model", () => {
     expect(drawing.laserTrail).toHaveLength(0);
     expect(drawing.canUndo).toBe(false);
     expect(drawing.canRedo).toBe(false);
+  });
+
+  test("CV-20.12 a move is one undo step, and a press that hardly moves is none", () => {
+    const drawing = new PresentationDrawing();
+    drawPenStroke(drawing);
+    expect(drawing.startMove({ x: 10, y: 2 }, 8)).toBe(true);
+    drawing.moveTo({ x: 11, y: 3 });
+    expect(drawing.strokes[0]?.points[0]).toEqual({ x: 0, y: 0 });
+    drawing.moveTo({ x: 30, y: 12 });
+    drawing.moveTo({ x: 60, y: 42 });
+    drawing.finishMove();
+    expect(drawing.strokes[0]?.points).toEqual([
+      { x: 50, y: 40 },
+      { x: 70, y: 40 },
+    ]);
+    drawing.moveTo({ x: 500, y: 500 });
+    expect(drawing.strokes[0]?.points[0]).toEqual({ x: 50, y: 40 });
+    drawing.undo();
+    expect(drawing.strokes[0]?.points[0]).toEqual({ x: 0, y: 0 });
+    drawing.undo();
+    expect(drawing.strokes).toHaveLength(0);
+  });
+
+  test("CV-20.12 what is drawn inside a box is taken before the box, and nothing far away", () => {
+    const drawing = new PresentationDrawing();
+    drawPenStroke(drawing);
+    drawing.startStroke("box", { x: -50, y: -50 }, 1);
+    drawing.extendStroke({ x: 100, y: 100 });
+    drawing.finishStroke();
+    expect(drawing.strokeAt({ x: 10, y: 0 }, 8)?.tool).toBe("pen");
+    expect(drawing.strokeAt({ x: 60, y: 60 }, 8)?.tool).toBe("box");
+    expect(drawing.strokeAt({ x: 300, y: 300 }, 8)).toBeUndefined();
+    expect(drawing.startMove({ x: 300, y: 300 }, 8)).toBe(false);
+  });
+
+  test("CV-20.12 an undo during a move ends it", () => {
+    const drawing = new PresentationDrawing();
+    drawPenStroke(drawing);
+    drawing.startMove({ x: 10, y: 0 }, 8);
+    drawing.moveTo({ x: 40, y: 0 });
+    drawing.undo();
+    drawing.moveTo({ x: 90, y: 0 });
+    expect(drawing.strokes[0]?.points[0]).toEqual({ x: 0, y: 0 });
   });
 });

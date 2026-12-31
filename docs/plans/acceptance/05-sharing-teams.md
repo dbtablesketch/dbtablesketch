@@ -233,7 +233,7 @@ Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 - [x] RT-02.8 Closing the tab removes the avatar, cursor and selection for the others within 2 seconds, and a lost network within 60 seconds. (#1243)
 - [x] RT-02.9 Colors come from the design tokens with a contrast of at least 4.5 to 1 for the name in both themes, and a name always stands beside the color; the avatars are reached by keyboard and read as "<name>, viewing" or "<name>, editing"; with reduced motion cursors jump and do not glide; View > Show other cursors turns cursors off in this browser (axe and Playwright). (#1243)
 
-Later: following a person's view as it moves (Phase 5, RT-02).
+Following a person's view as it moves is RT-08.
 
 ## RT-03 Discussions live
 
@@ -304,6 +304,31 @@ Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 - [x] RT-07.6 Restoring a version while others have the diagram open says who ("Omar is editing this diagram."), and "Tag the current diagram first" is on and cannot be turned off; the tagged version holds every change confirmed before the restore, and the others see "Sara restored the version <name>." (Playwright). Alone, VH-04.1 holds. (#1243)
 - [x] RT-07.7 When the WebSocket cannot be opened (three tries) but the API answers, the editor saves as SV-06.9 to SV-06.11 and DM-03 say, with the notice "Live editing is not available. You see the changes of others after a reload." once, and tries live again at the next load (Playwright through a proxy that refuses `Upgrade`). (#1213)
 - [x] RT-07.8 With several people connected one of them, the last to change something, sends the thumbnail and the share image, 10 seconds after the last change (a test counts one upload for changes by three people); a diagram from before live editing opens with the same document, versions and revision (a Rust test on a database of the last release). (#1213)
+
+## RT-08 Follow a person
+
+Phase 4b, server mode (owner, 2026-12-31). Plan: [02-feature-inventory.md](../02-feature-inventory.md#20-real-time-collaboration), decision: [D39](../04-decisions.md#d39-following-and-presenting-together) (Following). Somebody leads through the diagram, and the others see what they see without doing anything. The design preview gets it first for the owner's look.
+
+- [ ] RT-08.1 A click on an avatar, or Enter on it, follows that person, and so do the entries of the "+n" list and "Follow <name>" in the command palette; it moves the canvas to what they see, as RT-02.5 did, and stays with them. A second click stops (Playwright with three people).
+- [ ] RT-08.2 While following, the canvas moves with theirs, pans and zooms, within 500 ms: what they see is wholly in view and centered, also in a window of another shape (a test compares the visible rectangles of a wide and a tall window). With reduced motion it jumps.
+- [ ] RT-08.3 A frame in the person's color with "Following <name>" and Stop stands around the canvas. Following ends with Stop, Escape, or a pan or zoom of one's own; selecting and editing go on without ending it. When the person leaves, it ends with a message that says so (Playwright).
+- [ ] RT-08.4 When the followed person presents, the follower's editor presents too, and goes back when they stop; Escape leaves both. While they are in the code or the docs the canvas stays where it was and the frame says where they are.
+- [ ] RT-08.5 The one who is followed sees how many follow them, with the names in a tooltip. Two people never follow each other, also not around a third: the avatar of somebody who follows you says so in place of following (a unit test with a circle of three).
+- [ ] RT-08.6 Everybody with a level can follow and be followed, guests and viewers too. The shared view, the embeds, static mode and `/draw` have none of it, and without a live connection (RT-07.7) the avatars are not there.
+- [ ] RT-08.7 Following sends nothing more often than RT-02.7 allows and stores nothing, and the follower's own view is not remembered from it. Following somebody who pans the 500-table diagram has no main-thread task over 50 ms.
+
+## RT-09 Draw together while presenting
+
+Phase 4b, server mode (owner, 2026-12-31). Plan: [02-feature-inventory.md](../02-feature-inventory.md#20-real-time-collaboration), decision: [D39](../04-decisions.md#d39-following-and-presenting-together) (Drawing together). What one person draws while presenting (CV-20) shows on the screens of the others who present the same diagram. The design preview gets it first for the owner's look.
+
+- [ ] RT-09.1 The presentation bar has a toggle "Share my drawings", off whenever presenting starts, with a tooltip and by keyboard. It is there on a server with a live connection alone, not in static mode, `/draw` or the shared view.
+- [ ] RT-09.2 While it is on, everybody who presents the diagram sees the person's strokes, arrows, boxes and texts at the same place of the diagram within 500 ms, a stroke already while it is drawn, and their laser with their name beside it; what they erase, undo, redo or clear changes for the others too (Playwright with three people at two zooms). Whoever does not present sees nothing of it.
+- [ ] RT-09.3 Somebody who starts presenting later sees what is shared by then. The drawings go for the others within 2 seconds when the toggle is turned off, presenting stops, or the tab is closed, and within 60 seconds after a lost network.
+- [ ] RT-09.4 Undo, Clear all and the eraser touch one's own drawings alone; the drawings of others cannot be changed.
+- [ ] RT-09.5 The bar says who shares their drawings, and a screen reader hears who started and stopped.
+- [ ] RT-09.6 Drawings are in no table, log line, version, export or undo step of the diagram, and `revision` and `updated_at` stay (a Rust test). A text shows as text, whatever it holds.
+- [ ] RT-09.7 The server bounds what one person can share, in size, number and messages a second, and refuses the rest without closing the connection of an honest editor; the person reads "There are too many drawings to share." An editor sends at most 10 messages a second. Everybody with a level can share, and at none it ends at once (Rust tests).
+- [ ] RT-09.8 With five people drawing at the same time on the 500-table diagram no main-thread task is over 50 ms.
 
 ## DS-01 Threads
 

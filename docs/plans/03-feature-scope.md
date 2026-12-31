@@ -243,6 +243,8 @@ feature before 1.0 exists.
   owner 2026-12-03); before it, feature pull requests leave the docs as
   they are
 - Threads pinned on the canvas: DS-11 to DS-13 (D36, owner 2026-12-29)
+- Working together: RT-08 follow a person, RT-09 draw together while presenting
+  (D39, owner 2026-12-31)
 - Docs in the command palette (NV-12, from NV-08, D23)
 - Site: WS-04 the stable release at `/` and the beta at `/next/` (moved from
   Phase 5, D33: without it every merge into `develop` changes the stable app)
@@ -289,6 +291,7 @@ Milestone 1.0.0:
 | A11 | `offline-app` | PG-18 | A9, B9 | 6 |
 | A12 | `stable-release`: the docs of every feature, the checks that hold a stable back, the files for Linux, macOS and Windows (D33), the design preview out of the builds | WS-03.4, DR-08.4 to DR-08.6 | all others | 6 |
 | B12 | `canvas-threads`: threads pinned on the canvas, beside the discussions | DS-11, DS-12, DS-13 | B6, B7 | 7 |
+| B14 | `follow-and-draw-together`: following a person, and drawings shared while presenting | RT-08, RT-09 | B6 | 6 |
 | B13 | `own-ai-key`: a person's own key for the assistant | AI-13 | B5, B7 | 5 |
 | B8 | `diagram-lock` | DM-12 | B6, B7 | 6 |
 | B9 | `merge-changes` | PG-19 | B8 | 8 |
@@ -317,6 +320,9 @@ Milestone 1.0.0:
 - `canvas-threads` was planned last and is built first in lane B's part of
   1.0.0: it changes the canvas and the right panel, as `proposals-panel` and
   `assistant-panel` do, so it runs after them and beside no other task that does
+- `follow-and-draw-together` is the first of lane B after `proposals-panel`
+  (owner, 2026-12-31). It may run beside `assistant-findings`, which changes the
+  assistant's panel, and not beside `canvas-threads`
 - `own-ai-key` runs after the panel and the findings, whose settings, panel and
   menu it changes. `assistant-server` leaves room for it: whatever asks a
   provider gets the provider, model and key as a value for that question, and

@@ -8,6 +8,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Added
 
+- While presenting, the new Move tool drags what you have drawn to another place: a pen or highlighter stroke, an arrow, a box or a text. Undo puts it back, and the diagram itself stays as it is.
 - On a server, you can ask an AI assistant about the diagram you have open: the button AI has Ask the assistant, which opens a chat beside the canvas. Ask a question, or say what to add or change, and its answer shows while it is written. What it suggests is drawn on the diagram first, with everything that would be added, changed and removed. Nothing changes until you click Apply, and Undo all takes all of it back. A new chat, the button AI and the command palette have Generate schema, Review schema, Explain schema and Add tables to begin with; with tables selected, Review and Explain are about those. A review goes by what the app itself counts: how the names are written, and the issues it shows. Before your first message you read which provider and model your messages go to and what is sent with them: the chat, and the diagram with its comments and notes. Only somebody who may edit the diagram can ask. The chat is kept in your browser alone, until you start a new one or sign out.
 - What a review by the assistant finds comes as a list of cards. Open one to read why it matters, which tables it is about, each a click away on the canvas, and what its change would do, with the old and the new values. A finding that has no change, or whose change does not fit your diagram, says so. A table with findings has a badge on the canvas that opens the first card about it. Dismiss takes a card and its badge away, and Show dismissed brings them back. The findings stay in your browser with the chat, nobody else sees them, and an exported image or a presentation never has their badges.
 - When something the assistant suggests removes tables, columns, relationships or enums, that is said first, with how many and their names, those that go along with a table too: in its message, on the card of a finding and above the list of every review of changes, also of a proposal or of changes from your own AI. The message says which issues the changes would add and which they would solve, as the review does; changes with new issues can still be applied.
@@ -168,6 +169,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Changed
 
+- On a server, the dashboard and the settings pages have your avatar in the top right corner, with a menu that leads to your profile settings and signs you out. Before, Sign out was only at the end of Settings > Account.
 - DBTableSketch is now under the Apache License 2.0 instead of the AGPL-3.0. You can use, change and share it freely. When you share it or something made from it, keep the NOTICE file, which credits this project, and say in the files you changed that you changed them. The releases before this one stay under the AGPL-3.0.
 - Until 1.0.0 the server comes with Docker alone. New betas have no single files for Linux, macOS and Windows to download; those of the betas before stay on their release pages, and the files come back with 1.0.0.
 - Opening the app shows your diagrams, not the diagram you had open last. A link to a diagram still opens it, and on a server the same holds for the dashboard.
@@ -209,6 +211,8 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Fixed
 
+- In presentation mode the pointer looks like the chosen tool: a pen, a highlighter, an eraser, a crosshair for Arrow and Box, a text cursor, the laser's dot, and a hand for Pan alone. Before, it was a hand for every tool. While editing, the empty canvas has an arrow with the Select tool, not a hand.
+- In presentation mode the laser pointer starts at its thick size, and keeps a size of its own. The other tools start at medium, as before.
 - The Tables list shows an index on an expression with its text, such as `(lower(email))`, in place of `()`. Choosing an index's columns there keeps its expressions, and the descending order and prefix length of the columns that stay.
 - The Issues panel, and the warnings of a review, call a relationship without a name by its two tables. Before, they showed its internal id.
 - In the docs view, the PK, UK and FK marks of a column no longer break in the middle of the word.

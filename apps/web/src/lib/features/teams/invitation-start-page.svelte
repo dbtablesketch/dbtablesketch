@@ -34,7 +34,7 @@
       readSignInWays: () => authClient.publicInstance(),
       startAtProvider: (token) => providerClient.startWithInvitation(token, resolve("/invite")),
       leaveTo: (address) => window.location.assign(address),
-      signOut: () => signOutHere(authClient, accountClient),
+      signOut: async () => void (await signOutHere(authClient, accountClient)),
       forgetToken: () => tokenKeeper.forget(),
       onAccepted: (accepted) => {
         if (accepted.kind === "diagram") {

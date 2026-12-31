@@ -11,6 +11,7 @@ import {
   changeReview,
   expectReview,
   nextReviewStep,
+  reviewList,
   reviewStep,
 } from "../e2e/change-review-pages";
 import { shareShopWithMember } from "./access-steps";
@@ -171,7 +172,9 @@ test("PR-02.5 the review opens, steps, asks, applies and closes by keyboard, and
   await expect(reviewStep(page)).toContainText(/^\s*1 of \d+/);
   await expect(nextReviewStep(page)).toBeFocused();
 
-  await tabTo(page, reviewHeadButton(page, "Decline"));
+  // F6 passes over the canvas, whose objects are Tab stops. The head stands before the list.
+  await pressUntilFocused(page, "F6", reviewList(page));
+  await pressUntilFocused(page, "Shift+Tab", reviewHeadButton(page, "Decline"));
   await page.keyboard.press("Enter");
   const question = page.getByRole("dialog", { name: "Decline this proposal?" });
   await expect(question).toBeVisible();

@@ -7,6 +7,7 @@ import { describe, expect, test } from "vitest";
 
 import { documentOfBothSides, putBackRemoved } from "./both-sides";
 import { currentFormatVersion } from "./format";
+import { knownDiagramParts } from "./known-parts";
 import { readDiagramFile } from "./read";
 import { schemaProblems } from "./schema";
 
@@ -61,9 +62,11 @@ test("CM-03.7 the drawn document has neither side's code mode text", () => {
 
 describe.each(pairNames)("both sides of %s", (pairName) => {
   test("VH-05.2 putting what was removed back in the newer document makes the same one", () => {
-    const { base, other, removed, document, drawnIdOf } = bothSidesOf(pairName);
+    const { base: baseFile, other, removed, document, drawnIdOf } = bothSidesOf(pairName);
+    // It takes documents without parts of a newer format alone.
+    const base = knownDiagramParts(baseFile);
     const olderBefore = structuredClone(base);
-    const made = putBackRemoved(base, structuredClone(other), removed);
+    const made = putBackRemoved(base, structuredClone(knownDiagramParts(other)), removed);
     expect(made.document).toEqual(document);
     expect(removed.map(made.drawnIdOf)).toEqual(removed.map(drawnIdOf));
     expect(base).toEqual(olderBefore);

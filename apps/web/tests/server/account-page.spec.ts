@@ -5,6 +5,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext, Page } from "@playwright/test";
 
+import { initials } from "../../src/lib/features/presence/initials";
 import { admin, openSignUpThroughApi, setUpThroughApi } from "./account-steps";
 import { expect, test } from "./server-fixture";
 
@@ -186,6 +187,61 @@ test("AC-01.8 Sign out ends on /login and the settings then ask to sign in", asy
   await page.goto("/settings/account");
   await expect(page).toHaveURL(`${server.origin}/login?next=%2Fsettings%2Faccount`);
 });
+
+for (const [pageName, address] of [
+  ["dashboard", "/"],
+  ["settings", "/settings/teams"],
+] as const) {
+  test(`AC-01.9 the avatar in the top right corner of the ${pageName} leads to the profile and signs out, on a phone too`, async ({
+    page,
+    request,
+    server,
+  }) => {
+    await setUpThroughApi(request);
+    await signInPageAsAdmin(page);
+    await page.goto(address);
+    const avatar = page
+      .getByRole("banner")
+      .getByRole("button", { name: "Your account", exact: true });
+    // A screen reader hears the name alone, and the initials are what shows.
+    await expect(avatar.locator("[aria-hidden=true]")).toHaveText(initials(admin.name));
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(avatar).toBeInViewport({ ratio: 1 });
+      const box = (await avatar.boundingBox())!;
+      expect(width - (box.x + box.width)).toBeLessThanOrEqual(24);
+      expect(box.y + box.height).toBeLessThanOrEqual(56);
+      const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(pageWidth).toBeLessThanOrEqual(width);
+    }
+
+    // By keyboard, with the person's name and email in the menu.
+    const menu = page.getByRole("menu");
+    await avatar.press("Enter");
+    await expect(menu).toContainText(admin.name);
+    await expect(menu).toContainText(admin.email);
+    const { violations } = await new AxeBuilder({ page }).include("[role=menu]").analyze();
+    expect(violations).toEqual([]);
+    await menu.getByRole("menuitem", { name: "Profile settings" }).press("Enter");
+    await expect(page).toHaveURL(`${server.origin}/settings/account`);
+    await page.goto(address);
+
+    // A server that does not answer leaves the person signed in, and says so.
+    const signOut = menu.getByRole("menuitem", { name: "Sign out", exact: true });
+    await page.route("**/api/auth/sign-out", (route) => route.abort());
+    await avatar.click();
+    await signOut.click();
+    await expect(page.getByText("You are still signed in.")).toBeVisible();
+    await page.unroute("**/api/auth/sign-out");
+
+    await avatar.click();
+    await signOut.click();
+    await expect(page).toHaveURL(`${server.origin}/login`);
+    expect((await page.request.get("/api/auth/session")).status()).toBe(401);
+    // Only this browser signed out.
+    expect((await request.get("/api/auth/session")).status()).toBe(200);
+  });
+}
 
 test("AC-01.8 Sign out everywhere asks first, then ends every session on /login", async ({
   page,
