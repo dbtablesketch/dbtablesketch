@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 In the design preview (2027-01-01; Playwright has not run yet, see Handoff)
-- [ ] Part 2 In the core
+- [x] Part 2 In the core (2027-01-01; the Rust code has not been compiled or tested yet, see Handoff)
 - [ ] Part 3 In the editor
 - [ ] Part 4 On the server
 - [ ] Part 5 With others on the diagram
@@ -90,19 +90,24 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D6 (2027-01-01, adviser): View > Read-only is a value in the editor's state and nothing else: not in the document, not in the address, not in the browser's storage.
 - D7 (2027-01-01, part 1): on a locked diagram and in a read-only tab, Save works while something is not saved, and Save as and Tag a version always do; only a level below edit takes them away. Restore and Delete version are disabled for each reason. Reason: DM-12.3 keeps Tag a version, and parts 3 and 6 need the other two.
 - D8 (2027-01-01, part 1): with view or comment neither Lock diagram nor Read-only is in a menu, and the read-only mark is not shown: that person cannot change anything anyway.
+- D9 (2027-01-01, part 2): `diagram.lock` that is not the last operation of its batch is not refused. The batch is judged by the document before it (D3), so nothing changes a locked document that way. Reason: one rule less in the core, whose size is bounded.
+- D10 (2027-01-01, part 2): `apply` with `diagram.lock` waits until typed code was read, as `serialize` does. Reason: else the text of the locked diagram would say something its schema does not have. A saved text that does not match its locked diagram is written again only after unlocking.
+- D11 (2027-01-01, part 2): `diagram.summary` answers `locked`. Reason: the editor of part 3 follows the lock as it follows the name.
 
 ## Handoff
 
-- Done: part 1. `/d/online-shop` has File > Lock diagram (Unlock diagram once locked) and View > Read-only, both marks beside the save status, and `?show=locked`, `?show=read-only` and `&level=view`. Locking saves at once and is no undo step; undo waits and works again after unlocking.
-- Checked by the adviser on the commit, its choices D7 and D8 and the light tests it ran; no browser test of it has run yet
-- Part 2 is under way: format version 9 with `settings.locked` is in, both upgrade steps and all fixtures too (`merge-changes` can take it); `diagram.lock` and every refusal are written too and wait for the first run of the Rust tests.
-- Left: the rest of part 2, parts 3 to 6.
-- What later parts use: `DocumentLockButton` (`document-lock-button.svelte`) shows both marks, and `EditorTopBar` takes them as `documentLock`; without it, as in the real editor now, nothing shows. `onUnlock` left out makes the lock no button. The command ids are `file.lockDiagram` and `view.readOnly`, already placed in `menu-bar.svelte`; the real editor registers neither yet. The words are `editorMessages.diagramLock`. `HistoryPanel` has `isTaggingKept` for D7.
-- The preview keeps three reasons apart, `isLevelBelowEdit`, `isDiagramLocked` and `isTabReadOnly`, and derives `isReadOnly` from them.
-- When a mark's button goes away with what it ended, the top bar takes the focus (part 6 checks the same on the real editor).
-- Changed for both canvases, since the bar had no room: from 1024 px a long save status is now cut with dots, where it ran under the view switch before, and below 640 px the menu names stand closer together. At 360 px a person with view on a locked diagram sees both icons but almost nothing of the name.
-- Checked on the laptop: the unit tests of `preview-diagram.svelte.test.ts` and `history-panel.test.ts`, eslint and svelte-check on this part's files, and the top bar measured in a browser at 360, 640, 1024 and 1280 px.
-- Not run yet: every Playwright test, so `diagram-lock-preview.spec.ts` too, and the pixel comparisons that show the top bar. CI on this part's commit is open. The last commit pushed before it (`646e5dab`, plan only) had 4 check runs, two of them still open and none failed, so it says nothing about the code: part 2 reads the first full run. The push also brings the merges of `canvas-threads` and `follow-and-draw-together`, whose failures are theirs.
-- Decisions: D7, D8.
-- Files: `apps/web/src/lib/features/shell/` (`document-lock-button.svelte`, `editor-top-bar.svelte`, `menu-bar.svelte`), `command-registry.ts`, `editor-messages.ts`, `history-panel.svelte`, `design-preview/preview-diagram.svelte.ts` and `preview-editor.svelte`, `apps/web/tests/e2e/diagram-lock-preview.spec.ts`. The changelog waits for part 6.
+- Done: parts 1 and 2. Part 2 is written and pushed, but **no Rust of it was compiled yet**: cargo does not run on the laptop, and CI on the last commit is still open. Part 3 begins with those check runs and mends what fails there, first of all compile errors, clippy and the new tests.
+- Left: parts 3 to 6.
+- Format version 9 has `settings.locked` (Rust and TypeScript upgrade steps, schema, every fixture; `upgrade/blog-version-8`, `newer/*-version-10`). `merge-changes` can take it from the commit "settings.locked in the diagram file, format version 9". `docs/wiki/reference/file-format.md` changed too, since a test holds its example to the current version.
+- The core: `editing/diagram_lock.rs` has the rules (`require_unlocked`, `require_runnable`, `is_lock_alone`, `without_lock`), `CoreState::require_changeable_document` asks for the requests, and `LiveDocument` asks in `run`, `run_within`, `run_typed` and `run_code` before anything is measured. The error is `locked`, "This diagram is locked.".
+- For part 3: `apply` with `[{ op: "diagram.lock", locked }]`, and `diagram.summary` has `locked`. `CoreSession` does not read it yet. `history` still says `can_undo` on a locked diagram, so the interface disables Undo and Redo itself. Make a copy leaves the lock out already (it sent all settings to `settings.update`, which refuses the field), and `code-sync.svelte.ts` takes an edit back that was refused with `locked`.
+- For part 4: a refused batch is `BatchFailure::Core` with the code `locked`, to be told as `diagram_locked`. A `PUT` can become `[document.replace, diagram.lock]`: `document.replace` alone always unlocks, and the two together run also on a diagram with a text. `find_reason` gives who locked.
+- For part 5: own batches that a lock came before are in `not_applied` of `live.receive` with the code `locked`, `details.user_id` and, for typed code too, `written_text`. Code that was not sent stays in the text, `live.waiting` says `has_unsent_code`, and it is sent after unlocking.
+- Checked on the laptop: the tests of `packages/file-format`, `packages/core-protocol` (the contract with 47,030 of 48,000 characters) and `ts-core`, the file format page's test, eslint and svelte-check. Two tests that load the core of an old local build fail there because it reads version 8; CI builds a new one.
+- Not run yet: every Rust test, the conformance suite on the Rust core, `make-diagram-copy.test.ts` with the new core, Playwright, and the sizes: `core.wasm` had about 1,600 bytes left, and whether that is enough shows in the job `wasm`. No budget was raised. The run of part 1's commit was cancelled by a push before its tests began, so the first full run covers part 1 too.
+- `develop` is merged in (with `canvas-threads`), without conflicts.
+- Decisions: D9 to D11.
+- What parts 3 and 6 use of part 1: `DocumentLockButton` shows both marks, and `EditorTopBar` takes them as `documentLock`; `onUnlock` left out makes the lock no button. The command ids `file.lockDiagram` and `view.readOnly` are placed in `menu-bar.svelte`, and the real editor registers neither yet. The words are `editorMessages.diagramLock`. `HistoryPanel` has `isTaggingKept` for D7. The preview keeps `isLevelBelowEdit`, `isDiagramLocked` and `isTabReadOnly` apart and derives `isReadOnly`. When a mark's button goes away with what it ended, the top bar takes the focus.
+- Files: `crates/dbtablesketch-core/src/` (`editing/diagram_lock.rs`, `editing/apply.rs`, `session/mod.rs`, `live/live_document.rs`, `live/live_session.rs`, `live/own_code.rs`, `code_mode/code_requests.rs`, `operations/diagram_operations.rs`), the tests `editing/diagram_lock_tests.rs` and `live/diagram_lock_tests.rs`, `packages/core-protocol/conformance/checks/lock-checks.ts`, `apps/web/src/lib/core/ts-core/`, `docs/plans/09-core-interface.md`.
+- The changelog waits for part 6. It needs the lock and that files have format version 9 now (the line about version 8 under Unreleased).
 - Open questions: none.

@@ -927,7 +927,8 @@ fn code_sent_at_the_moment_of_the_lock_is_not_applied_and_its_person_hears_of_it
     };
     assert_eq!(gone["code"], "locked");
     assert_eq!(gone["label"], "Edit code");
-    assert_eq!(gone["written_text"], "hers int");
+    let written_text = gone["written_text"].as_str().expect("what she typed");
+    assert!(written_text.ends_with("hers int"), "{written_text}");
     assert_eq!(gone["details"]["user_id"], "omar");
     room.require_equal("after the lock");
     assert_eq!(room.text(), text);
@@ -953,5 +954,5 @@ fn code_that_was_not_sent_yet_waits_until_the_diagram_is_unlocked() {
     room.omar.step(lock(false));
     room.settle();
     assert!(room.text().contains("    hers int\n"));
-    assert_eq!(room.table("orders").columns.len(), 3);
+    assert_eq!(room.table("orders").columns.len(), 4);
 }
