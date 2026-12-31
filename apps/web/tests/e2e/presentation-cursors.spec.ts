@@ -39,6 +39,7 @@ const cursorWhileDragged = (page: Page, side: Side) =>
 const cursorByTool: [toolName: string, cursor: RegExp][] = [
   ["Laser pointer", /^none$/],
   ["Pan", /^grab$/],
+  ["Move drawings", /^default$/],
   ["Pen", /^url\("data:image\/svg\+xml,.+"\) 2 22, crosshair$/],
   ["Highlighter", /^url\("data:image\/svg\+xml,.+"\) 3 20, crosshair$/],
   ["Arrow", /^crosshair$/],

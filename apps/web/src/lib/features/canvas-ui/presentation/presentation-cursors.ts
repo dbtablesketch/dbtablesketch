@@ -1,7 +1,7 @@
 // The pointer over the canvas while presenting (CV-20.10): it looks like the chosen tool, on both
 // canvases. The pen, the highlighter and the eraser are drawn from the icons of the bar's buttons
 // (Lucide, ISC license), dark with a light edge, so they show on every table and in both themes.
-import type { PresentationTool } from "./presentation-drawing.svelte.ts";
+import type { PresentationDrawing, PresentationTool } from "./presentation-drawing.svelte.ts";
 
 type DrawnCursor = {
   /** The outlines of the icon, in its box of 24 by 24. */
@@ -46,6 +46,7 @@ function cssCursor({ outlines, tip }: DrawnCursor): string {
 /** The value of `cursor` for each tool. The laser's own dot stands in for the pointer. */
 export const presentationCursors: Record<PresentationTool, string> = {
   pan: "grab",
+  move: "default",
   pen: cssCursor(pen),
   highlighter: cssCursor(highlighter),
   laser: "none",
@@ -54,3 +55,8 @@ export const presentationCursors: Record<PresentationTool, string> = {
   text: "text",
   eraser: cssCursor(eraser),
 };
+
+/** The pointer now: with Move, a drawing under it can be taken (CV-20.12). */
+export function presentationCursorOf({ tool, isOverStroke }: PresentationDrawing): string {
+  return tool === "move" && isOverStroke ? "move" : presentationCursors[tool];
+}
