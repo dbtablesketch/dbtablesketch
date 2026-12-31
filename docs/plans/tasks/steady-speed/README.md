@@ -48,6 +48,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - Say in Handoff what was measured and what is only thought. One run proves nothing here: a claim names how many runs it stands on, and on which processors.
 - What people see stays the same: the look of an answer, of a review and of the canvas, and the design preview (CV-19). The pixel comparisons and `assistant-long-answers.spec.ts` hold it.
 - Traces and logs: `gh api --allow-escape-sequences repos/shibbirweb/dbtablesketch/actions/jobs/<id>/logs > file`; the artifact `performance-results` is kept for a day. The adviser's saved logs are `~/prefetch/dbtablesketch/adviser/perf-*.txt`: with a miss `perf-1431-3.txt`, `perf-1490.txt`, `perf-1493.txt`, `perf-1498.txt`, passed `perf-ok-*.txt`.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
