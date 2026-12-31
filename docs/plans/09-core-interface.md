@@ -1157,6 +1157,8 @@ Sharing (SH-01, D21, server mode only) has these requests:
 - `GET /api/diagrams/{diagram_id}` has an `ETag` (the revision, with the share id
   while it is public) and answers 304 to a matching `If-None-Match`: the owner's
   docs ask with it for a newer save (DC-01.4)
+- Each entry of `GET /api/diagrams` has `is_locked`, whether the diagram is locked
+  (DM-12.8)
 - `GET /api/diagrams/{diagram_id}` and each entry of `GET /api/diagrams` also
   have `visibility` and `share_id` (null while private)
 - A save (`PUT /api/diagrams/{diagram_id}`) answers `{ revision, updated_at,
@@ -1559,7 +1561,8 @@ connection with 1008.
   `diagram.lock` (DM-12.6). Waiting batches that a lock comes before are in
   `not_applied` with the code `locked`, typed code with the longest text of it in
   `written_text`, and `details.user_id` is who locked. Code that was not sent stays in
-  the text (`has_unsent_code`) and is sent after unlocking
+  the text (`has_unsent_code`) and is sent after unlocking. The server's own refusals of
+  such a batch say `diagram_locked`
 - **An app of another version** cannot join: `reload_needed` then has the server's
   `app_version`, and the editor loads its page again, not only the diagram. Every copy
   of a diagram writes the first text itself (The first code, below), and a tab from
@@ -1569,7 +1572,10 @@ connection with 1008.
   connected it reaches everybody as one `batch` with a `document.replace`, whose
   `connection_id` is null and whose `user_id` is who saved. A `base_revision` that
   is not the current one answers 409 `revision_conflict`, changes nothing and is
-  told to nobody. Those connected to another server than the one that took it get
+  told to nobody. A document that locks brings its `diagram.lock` after the
+  `document.replace`, and one that differs from the diagram in nothing but the lock and
+  `meta` is the `diagram.lock` alone. Any other answers 409 `diagram_locked` on a locked
+  diagram, connected or not (DM-12.6). Those connected to another server than the one that took it get
   `reload_needed` when nobody was connected to that one
 - **Tagging a version** (`POST /api/diagrams/{diagram_id}/versions`) without a
   `revision`, or with null, tags the diagram as it is then and names the revision
@@ -1627,7 +1633,8 @@ connection with 1008.
 - **Code for a text that is behind the diagram** is `refused` with `conflict`, since it
   would take back what the diagram has and the text does not. The next batch of
   operations writes the text again
-- **Refused** codes: those of the core, `forbidden` (the level), `code_conflict`
+- **Refused** codes: those of the core, `forbidden` (the level), `diagram_locked` (in
+  place of the core's `locked`), `code_conflict`
   and `diagram_too_large`
 - **The order of what an editor is told**: `joined`, the missing batches, then
   everything else as it happens. An answer to its own batch comes after all that

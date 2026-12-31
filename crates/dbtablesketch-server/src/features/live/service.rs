@@ -172,9 +172,10 @@ impl LiveService {
 
     /// Applies a proposal of the diagram as one change that everybody is told (PR-04.1). Needs edit, which is
     /// judged again as it is stored. It changes nothing and answers 409 `proposal_closed` when somebody
-    /// decided first or it is expired, 409 `diagram_locked` (DM-12.7), 409 `review_outdated`, `proposal_does_not_fit` or `no_changes` when
-    /// it does not do on the newest document what the person saw, 413 `diagram_too_large`, and 422
-    /// `invalid_fields` for the id of a batch that the diagram has.
+    /// decided first or it is expired, 409 `diagram_locked` while the diagram is locked (DM-12.7), 409
+    /// `review_outdated`, `proposal_does_not_fit` or `no_changes` when it does not do on the newest document
+    /// what the person saw, 413 `diagram_too_large`, and 422 `invalid_fields` for the id of a batch that the
+    /// diagram has.
     ///
     /// The review takes a processor for a while, so the caller holds one of the places for imports. The
     /// work goes on when the caller stops waiting.
