@@ -368,6 +368,9 @@ in [HISTORY.md](HISTORY.md).
   like the chosen tool, and the laser starts thick (CV-20.10, CV-20.11).
   Merged with #1444. The owner also asked to move what is drawn: the Move tool
   (CV-20.12) is #1484, on both canvases, and merges once every check has passed.
+  Found with its tests, to do once `follow-and-draw-together` has merged: near an
+  edge of the view the preview scrolls while something is drawn or a drawing is moved,
+  and the editor does not (CV-19).
 - Threads pinned on the canvas are planned (owner, 2026-12-29: keep the
   discussions and add threads on the canvas beside them): DS-11 to DS-13 with 17
   criteria and D36, task `canvas-threads` in 7 parts, not started. A canvas thread is

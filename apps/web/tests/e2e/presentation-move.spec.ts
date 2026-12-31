@@ -26,6 +26,15 @@ async function present(page: Page) {
   await waitUntilStill(card(page, "users"));
 }
 
+/**
+ * Where the tests draw: over 40 pixels from the edges of the view, where the design preview scrolls
+ * during a drag.
+ */
+async function drawingPoint(page: Page): Promise<ScreenPoint> {
+  const { x, y } = await emptyCanvasPoint(page);
+  return { x: x + 60, y };
+}
+
 async function dragFrom(page: Page, start: ScreenPoint, dx: number, dy: number) {
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
@@ -65,7 +74,7 @@ for (const side of sides) {
       await openSample(page, side);
       await present(page);
       const cardBefore = await boxOf(card(page, "users"));
-      const start = await emptyCanvasPoint(page);
+      const start = await drawingPoint(page);
       for (const [toolName, kind] of [
         ["Pen", "pen"],
         ["Highlighter", "highlighter"],
@@ -89,7 +98,7 @@ for (const side of sides) {
     test("CV-20.12 Move drags a text, and one undo puts it back", async ({ page }) => {
       await openSample(page, side);
       await present(page);
-      const start = await emptyCanvasPoint(page);
+      const start = await drawingPoint(page);
       await pickTool(page, "Text");
       await page.mouse.click(start.x, start.y);
       await page.keyboard.type("Orders");
@@ -112,7 +121,7 @@ for (const side of sides) {
     }) => {
       await openSample(page, side);
       await present(page);
-      const start = await emptyCanvasPoint(page);
+      const start = await drawingPoint(page);
       await pickTool(page, "Box");
       await dragFrom(page, start, 80, 40);
       const box = drawings(page, "box");
