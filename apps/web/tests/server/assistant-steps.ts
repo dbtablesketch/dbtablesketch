@@ -3,8 +3,9 @@ import type { Operation } from "@dbtablesketch/core-protocol";
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
 import type { ChatMessage } from "../../src/lib/features/assistant/assistant-chat";
+import { fakeProvider } from "../../src/lib/features/assistant/fake-chats";
 import { paletteOptions, searchInPalette } from "../e2e/switch-diagram-pages";
-import { rightPanel } from "./discussion-steps";
+import { expectNoAxeViolationsInPanel, rightPanel } from "./discussion-steps";
 import type { ModelTurn, ProviderKind } from "./fake-assistant-provider";
 
 export const assistantTab = (page: Page): Locator =>
@@ -66,6 +67,12 @@ export async function openAgreedAssistant(page: Page): Promise<void> {
   await assistantButton(page, "Continue").click();
   await expect(assistantField(page)).toBeFocused();
 }
+
+/** One of the four in a chat without messages (AI-02), by the beginning of its name. */
+export const quickAction = (page: Page, label: string): Locator =>
+  assistantPanel(page)
+    .locator("[data-quick-actions]")
+    .getByRole("button", { name: new RegExp(`^${label}`) });
 
 /** Sends a message with Enter. */
 export async function askAssistant(page: Page, message: string): Promise<void> {
@@ -182,6 +189,69 @@ export const suggest = (ops: readonly unknown[]): ModelTurn => ({
   tool: "suggest_changes",
   arguments: { version: 1, ops },
 });
+
+/** The turn of a model that reports these findings. */
+export const reportFindings = (findings: readonly unknown[]): ModelTurn => ({
+  tool: "report_findings",
+  arguments: { findings },
+});
+
+/** The turn of a model that offers to arrange these tables and groups, or the whole diagram. */
+export const suggestLayout = (names: { tables?: string[]; groups?: string[] } = {}): ModelTurn => ({
+  tool: "suggest_layout",
+  arguments: names,
+});
+
+/** The card Arrange tables of the last answer, and its button. */
+export const arrangeCard = (page: Page): Locator => lastAnswer(page).locator("[data-arrange]");
+export const arrangeButton = (page: Page): Locator =>
+  arrangeCard(page).getByRole("button", { name: "Arrange tables", exact: true });
+
+/** Moves on with Tab until this has the focus. */
+export async function tabTo(page: Page, target: Locator): Promise<void> {
+  for (let count = 0; count < 30; count += 1) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate((element) => element === document.activeElement)) {
+      return;
+    }
+  }
+  await expect(target).toBeFocused();
+}
+
+/** Axe finds nothing in the panel, in either theme. */
+export async function expectPanelAccessible(page: Page, state: string): Promise<void> {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await expectNoAxeViolationsInPanel(page, `${state}, ${colorScheme}`);
+  }
+}
+
+/** Has the page's server name the preview's provider and answer every question with these events. */
+export async function answerAsPreview(page: Page, events: readonly unknown[]): Promise<void> {
+  await page.route("**/api/auth/session", async (route) => {
+    const response = await route.fetch();
+    const session = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...session, assistant: fakeProvider } });
+  });
+  const allEvents = [...events, { type: "ended", messages_left: null }];
+  await page.route("**/assistant/answers", (route) =>
+    route.fulfill({
+      contentType: "text/event-stream",
+      body: allEvents.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""),
+    }),
+  );
+}
+
+/** The card of a finding, folded or open, by its title. */
+export const findingCard = (page: Page, title: string): Locator =>
+  assistantPanel(page)
+    .locator("[data-finding]")
+    .filter({ has: page.getByRole("button", { name: title, exact: true }) });
+export const findingTitle = (page: Page, title: string): Locator =>
+  findingCard(page, title).getByRole("button", { name: title, exact: true });
+/** The badge of a table with findings. */
+export const findingBadge = (page: Page, tableId: string): Locator =>
+  page.locator(`[data-finding-badge="${tableId}"]`);
 
 /** For the online shop: adds a table, renames a column of users and deletes the coupons. */
 export const wishlistOperations: Operation[] = [

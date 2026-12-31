@@ -12,14 +12,17 @@
   import { appVersion } from "#lib/app-info.ts";
   import { startCoreWorker } from "#lib/core";
   import ReadOnlyCanvas, { type CanvasPlace } from "#lib/features/shell/read-only-canvas.svelte";
+  import { changeLossMessages as lossLabels } from "#lib/i18n/change-loss-messages.ts";
   import { changeReviewMessages as labels } from "#lib/i18n/change-review-messages.ts";
   import { CoreSession } from "#lib/state/core-session.svelte.ts";
   import { nextTask } from "#lib/state/next-task.ts";
   import type { Viewport } from "#lib/state/viewport-state.svelte.ts";
 
+  import ChangeLosses from "./change-losses.svelte";
   import ChangeReviewBar from "./change-review-bar.svelte";
   import ChangeReviewList from "./change-review-list.svelte";
   import { meantChanges, type ChangesThatDoNotFit } from "./meant-changes.ts";
+  import { namesAtOnce } from "./names-at-once.ts";
   import {
     reviewedChanges,
     type ReviewedChanges,
@@ -169,6 +172,8 @@
   // --- The list and its steps ---
 
   const rows = $derived(shown?.changes.rows(areLayoutChangesShown) ?? []);
+  let areAllLossesNamed = $state(false);
+  const losses = $derived(shown?.changes.losses(areAllLossesNamed ? Infinity : namesAtOnce) ?? []);
   const steps = $derived(
     rows.filter((row): row is ReviewEntryRow => row.type !== "heading" && row.isStep),
   );
@@ -321,6 +326,18 @@
             <p class="shrink-0 border-b px-3 py-2 text-xs" data-testid="change-review-as-sent">
               {labels.asSent}
             </p>
+          {/if}
+          {#if losses.length > 0}
+            <!-- Always in view: the list below it scrolls by itself. -->
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+            <div
+              role="region"
+              aria-label={lossLabels.title}
+              tabindex="0"
+              class="max-h-1/4 shrink-0 overflow-y-auto border-b p-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            >
+              <ChangeLosses {losses} onShowAll={() => (areAllLossesNamed = true)} />
+            </div>
           {/if}
           {#if rows.length > 0}
             <div class="min-h-0 flex-1">

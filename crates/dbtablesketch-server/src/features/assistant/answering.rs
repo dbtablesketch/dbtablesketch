@@ -240,6 +240,7 @@ impl AnsweringService {
         let question = Question {
             messages: request.messages,
             selected_table_ids: request.selected_table_ids,
+            is_review: request.is_review,
             goes_on,
         };
         let seen_diagram = Arc::clone(tools.seen_diagram());

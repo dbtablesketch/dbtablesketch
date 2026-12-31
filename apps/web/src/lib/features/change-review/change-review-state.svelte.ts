@@ -88,6 +88,19 @@ export type ReviewOutcome =
 /** What the core says of changes, or why they do not fit the diagram, in words. */
 export type TriedChanges = { reviewed: ReviewedPatch } | { problem: string };
 
+/** The operation that does not run, by its place from 0, and the object that the core named. */
+export type FailedOperation = { index: number; code: string; objectId: unknown };
+
+/** As `TriedChanges`, without the diagram as it is; `failed` is null when no operation is to blame. */
+export type CheckedChanges =
+  { answer: PatchReview } | { problem: string; failed: FailedOperation | null };
+
+/** What became of changes that were applied without a review on the screen. */
+export type AppliedAtOnce =
+  | { undoStep: number | null }
+  /** Nothing was changed. `isOutdated`: they would do something else by now, so they are to be tried again. */
+  | { problem: string; isOutdated: boolean };
+
 /** Which diagram is open, and whether this tab edits it. */
 type OpenDiagram = { openCount: number; isEditingHere: boolean };
 
@@ -184,6 +197,57 @@ export class ChangeReviewState {
     } catch (error) {
       return { problem: this.#wordsOf(error, changes) };
     }
+  };
+
+  /** The same for who asks often and shows no more than whether the changes fit (AI-04.5). */
+  checkChanges = async (changes: ChangesToReview): Promise<CheckedChanges> => {
+    const { session } = this.#ports;
+    try {
+      await session.whenEditsSettle();
+      return { answer: await this.#askForReview(changes, this.#ports.gridStep()) };
+    } catch (error) {
+      const index = operationIndexOf(error);
+      return {
+        problem: this.#wordsOf(error, changes),
+        failed:
+          error instanceof CoreRequestError && index !== null
+            ? { index, code: error.code, objectId: error.details.id }
+            : null,
+      };
+    }
+  };
+
+  /**
+   * Applies what `tryChanges` gave, for who listed all of it to the person already (AI-04.4). As in a
+   * review the core compares the digest, so what was listed is applied, or nothing.
+   */
+  applyListed = async (
+    { answer }: Pick<ReviewedPatch, "answer">,
+    undoLabel: string,
+  ): Promise<AppliedAtOnce> => {
+    const isCovered = this.#ports.openDiagram() === null || this.#ports.isCanvasCovered();
+    const refusal =
+      (this.isOpen ? labels.alreadyOpen : isCovered ? labels.covered : null) ??
+      this.#ports.changeRefusal();
+    if (refusal !== null) {
+      return { problem: refusal, isOutdated: false };
+    }
+    let undoStep: number | null;
+    try {
+      undoStep = await this.#ports.session.applyReviewed(
+        undoLabel,
+        { ops: answer.ops, digest: answer.digest },
+        this.#ports.gridStep(),
+      );
+    } catch (error) {
+      return {
+        problem: this.#wordsOf(error, { operations: answer.ops }),
+        isOutdated: error instanceof CoreRequestError && error.code !== "unsupported",
+      };
+    }
+    await tick();
+    this.#ports.showApplied(answer);
+    return { undoStep };
   };
 
   #start(request: ReviewRequest, diagram: OpenDiagram, resolve: Visit["resolve"]): void {
@@ -291,22 +355,26 @@ export class ChangeReviewState {
   }
 
   /** The diagram as it is and what the changes do to it: asked together, so nothing comes between. */
-  async #tryOnDiagram(
-    { operations, hasOwnIds = false, firstChanges }: ChangesToReview,
-    snapStep: number | null,
-  ): Promise<ReviewedPatch> {
+  async #tryOnDiagram(changes: ChangesToReview, snapStep: number | null): Promise<ReviewedPatch> {
     const { session } = this.#ports;
     await session.whenEditsSettle();
     const [base, answer] = await Promise.all([
       session.serialize({ markSaved: false }),
-      session.reviewPatch({
-        ops: operations,
-        gives_ids: !hasOwnIds,
-        ...(firstChanges === undefined ? {} : { first_changes: firstChanges }),
-        snap_step: snapStep,
-      }),
+      this.#askForReview(changes, snapStep),
     ]);
     return { base, answer };
+  }
+
+  #askForReview(
+    { operations, hasOwnIds = false, firstChanges }: ChangesToReview,
+    snapStep: number | null,
+  ): Promise<PatchReview> {
+    return this.#ports.session.reviewPatch({
+      ops: operations,
+      gives_ids: !hasOwnIds,
+      ...(firstChanges === undefined ? {} : { first_changes: firstChanges }),
+      snap_step: snapStep,
+    });
   }
 
   // --- Following the diagram ---

@@ -11,10 +11,12 @@
     provider: AssistantProvider;
     /** Whether the person agreed to another provider before. */
     hasProviderChanged: boolean;
+    /** What is sent as soon as the person agrees, if they chose something to send (AI-02.2). */
+    waitingMessage: string | null;
     onAgree: () => void;
   };
 
-  let { provider, hasProviderChanged, onAgree }: Props = $props();
+  let { provider, hasProviderChanged, waitingMessage, onAgree }: Props = $props();
 
   const labels = assistantMessages.consent;
   let heading = $state<HTMLElement | null>(null);
@@ -34,6 +36,7 @@
     bind:this={heading}
     id="assistant-consent-heading"
     tabindex="-1"
+    aria-describedby={waitingMessage === null ? undefined : "assistant-consent-waiting"}
     class="font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
   >
     {hasProviderChanged ? labels.changedHeading(provider.host) : labels.heading(provider.host)}
@@ -47,5 +50,16 @@
       {/each}
     </ul>
   </div>
-  <Button size="sm" onclick={onAgree}>{labels.agree}</Button>
+  {#if waitingMessage !== null}
+    <p id="assistant-consent-waiting" class="text-xs" data-waiting-message>
+      {labels.alsoSends(waitingMessage)}
+    </p>
+  {/if}
+  <Button
+    size="sm"
+    aria-describedby={waitingMessage === null ? undefined : "assistant-consent-waiting"}
+    onclick={onAgree}
+  >
+    {labels.agree}
+  </Button>
 </section>

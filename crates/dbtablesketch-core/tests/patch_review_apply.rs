@@ -230,6 +230,66 @@ fn changes_removals_and_moves_are_applied_as_seen() {
     assert_applied_as_seen(Session::with_blog(), &operations);
 }
 
+/// Each issue as its code with the ids of its objects.
+fn issues_of(list: &Value) -> Vec<Value> {
+    ["errors", "warnings"]
+        .iter()
+        .flat_map(|severity| list[severity].as_array().expect("a list of issues"))
+        .map(|issue| json!([issue["code"], issue["object_ids"]]))
+        .collect()
+}
+
+// AC: AI-05.3
+#[test]
+fn issues_that_come_and_go_are_listed_and_new_ones_stand_in_no_way() {
+    let key_of_another_type = json!([{ "op": "column.update", "id": "posts-id",
+        "set": { "type": { "name": "text", "params": [], "array_dims": 0 } } }]);
+    let mut session = Session::with_blog();
+    let review = session.review(&key_of_another_type, false);
+    let has_mismatch = |list: &Value| {
+        issues_of(list)
+            .iter()
+            .any(|issue| issue[0] == "foreign_key_type_mismatch")
+    };
+    assert!(has_mismatch(&review["new_issues"]), "{review}");
+    assert!(!has_mismatch(&review["solved_issues"]), "{review}");
+    assert_applied_as_seen(Session::with_blog(), &key_of_another_type);
+
+    // The way back solves what the first change brought.
+    let first_type = session.content()["schema"]["tables"]
+        .as_array()
+        .and_then(|tables| tables.iter().find(|table| table["id"] == "posts"))
+        .map(|posts| posts["columns"][0]["type"].clone())
+        .expect("the type posts-id has");
+    session.edit(key_of_another_type);
+    let back = json!([{ "op": "column.update", "id": "posts-id", "set": { "type": first_type } }]);
+    let solved = session.review(&back, false);
+    assert!(has_mismatch(&solved["solved_issues"]), "{solved}");
+    assert!(!has_mismatch(&solved["new_issues"]), "{solved}");
+}
+
+// AC: AI-05.2
+#[test]
+fn a_removed_table_is_listed_with_its_columns_and_relationships() {
+    let mut session = Session::with_blog();
+    let review = session.review(&json!([{ "op": "table.delete", "id": "posts" }]), false);
+    let removed: Vec<Value> = review["removed"]
+        .as_array()
+        .expect("a list")
+        .iter()
+        .map(|object| json!([object["kind"], object["id"]]))
+        .collect();
+    for lost in [
+        json!(["table", "posts"]),
+        json!(["column", "posts-id"]),
+        json!(["relationship", "posts-users"]),
+    ] {
+        assert!(removed.contains(&lost), "{lost} is in {removed:?}");
+    }
+    let renamed = session.review(&json!([rename("posts", "articles")]), false);
+    assert_eq!(renamed["removed"], json!([]), "a renamed table is no loss");
+}
+
 #[test]
 fn what_is_listed_is_another_change_by_now_so_nothing_is_applied() {
     let operations = json!([rename("users", "people"), { "op": "table.delete", "id": "tags" }]);

@@ -741,7 +741,7 @@ from the canvas, which only holds what is on screen
 | Request | Payload | Result |
 | --- | --- | --- |
 | `catalog.get` | `{ dialect }` | `{ dialect, types, functions }`: the dialect's type catalog (`06-data-model.md`, Type catalog), each type `{ name, aliases, params: [{ name, required, default }], family, supports, description, is_listed? }` (`is_listed: false` marks a search only type, which the type picker shows only when the typed text matches its name or an alias, so its unfiltered list stays the design preview's; left out means listed; added 2026-12-10, DB-06.2), and the functions a default value may call (lowercase, without parentheses). Needs no document; a dialect without a catalog yet gives empty lists (added 2026-12-01, CO-03) |
-| `layout.auto` | `{ scope: "all" or { ids }, label, snap_step? }` | `{ revision }`: Reset all positions (CV-05.2), applied as one undoable change named `label`. Every table and note moves to the design preview's tidy layout by relationships (shared code, `features/canvas-ui/auto-layout.ts`; table heights as in the light index, with the session's view options), each position rounded to `snap_step` (whole units when null or left out); locked tables (TB-14) stay where they are and every line with a bend or a route goes back to its automatic route. The batch is its `layout.move` and `layout.route` operations. The TypeScript core lays out scope `"all"` only and refuses `{ ids }` with `unsupported` (updated 2026-12-04) |
+| `layout.auto` | `{ scope: "all" or { ids }, label, snap_step? }` | `{ revision }`: Reset all positions (CV-05.2), applied as one undoable change named `label`. Every table and note moves to the design preview's tidy layout by relationships (shared code, `features/canvas-ui/auto-layout.ts`; table heights as in the light index, with the session's view options), each position rounded to `snap_step` (whole units when null or left out); locked tables (TB-14) stay where they are and every line with a bend or a route goes back to its automatic route. The batch is its `layout.move` and `layout.route` operations. Scope `{ ids }` takes tables, and groups for their tables (AI-06.7, 2026-12-31): only those move and only their lines go back, while every other table, every note and what is locked stays. They keep the place where they began when nothing else is there, else they go as one block beside the tables they are linked to, as an import does (CV-06). An id of anything else is refused with `not_found`, and when none of them can move there is no step. The TypeScript core lays out scope `"all"` only and refuses `{ ids }` with `unsupported` |
 | `validate` | | current issues (also pushed as `issues`) |
 | `clipboard.copy` | `{ ids }` | `{ json, dbml }`: the UI writes both to the system clipboard (our JSON as a web custom format for exact pasting where the browser supports it, DBML as plain text for text editors and chats; fallback in `11-ui-architecture.md`, Clipboard) |
 | `diff` | `{ base: bytes, other: bytes }` | `{ added, changed, removed }`: what differs from the older file `base` to the newer file `other` (version compare, VH-05; settled below) |
@@ -811,6 +811,10 @@ history and its revision stay as they are, and no event goes out.
 - `bytes` is the document with them applied, without its code mode text.
   `added`, `changed` and `removed` are those of `diff` from the document to
   `bytes`; a patch that changes nothing has all three empty
+- What gets lost (AI-05.2) is what `removed` lists of the kinds `table`,
+  `column`, `relationship` and `enum`: a removed table brings its columns and
+  relationships along there, and a renamed object is in `changed`. So there is
+  no list of its own (2026-12-31)
 - `schemas` has the same three lists for named schemas, with the kind `schema`
 - `layout_changes` lists what `diff` leaves out, for objects the document has
   before and after: `{ kind, id, table_id?, name, change }`, one entry for each

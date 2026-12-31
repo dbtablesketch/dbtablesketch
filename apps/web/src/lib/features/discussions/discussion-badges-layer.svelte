@@ -1,5 +1,5 @@
 <!--
-  The discussion badges over the canvas (DS-03), those in view, drawn in diagram units inside the zoomed
+  The badges over the canvas for discussions (DS-03) and for the assistant's findings (AI-04.2), those in view, drawn in diagram units inside the zoomed
   layer of either canvas. The canvas says where its objects are; a change of a number draws this layer
   again and no table.
 -->
@@ -15,12 +15,13 @@
     type DiscussedBox,
   } from "./badge-places.ts";
   import {
-    badgeAttribute,
+    badgesOfObject,
     badgeTabStep,
     tabPressOf,
     type BadgeTabStops,
   } from "./badge-tab-step.ts";
   import DiscussionBadge from "./discussion-badge.svelte";
+  import FindingBadge from "./finding-badge.svelte";
 
   type Props = {
     /** The objects that have a badge at this level of detail, in view or not. */
@@ -31,6 +32,8 @@
     zoom: number;
     tabStops: Omit<BadgeTabStops, "hasBadge">;
     onOpen: (discussedBox: DiscussedBox) => void;
+    /** Opens the first finding about a table. */
+    onOpenFindings: (tableId: string) => void;
     onFocusTable: (tableId: string) => void;
     /** Moves the canvas until the object's top right corner is well in view. */
     onShowCorner: (discussedBox: DiscussedBox) => void;
@@ -43,6 +46,7 @@
     zoom,
     tabStops,
     onOpen,
+    onOpenFindings,
     onFocusTable,
     onShowCorner,
   }: Props = $props();
@@ -54,8 +58,9 @@
   /** As long as the canvas may take to move there. */
   const longestWaitMilliseconds = 1000;
 
-  const findBadge = (objectId: string) =>
-    document.querySelector<HTMLElement>(`[${badgeAttribute}="${CSS.escape(objectId)}"]`);
+  /** The badge that Tab gets to first when it comes from this side. */
+  const findBadge = (objectId: string, direction: 1 | -1) =>
+    badgesOfObject(objectId).at(direction === 1 ? 0 : -1) ?? null;
 
   /**
    * Moves the canvas to the object's corner and waits for what comes into the page there; null also when
@@ -75,11 +80,11 @@
     return document.activeElement === focusedBefore ? found : null;
   }
 
-  async function focusBadge(objectId: string) {
+  async function focusBadge(objectId: string, direction: 1 | -1) {
     const isShown = shownBadges.some(
       (badge) => badge.objectId === objectId && isWhollyInView(badge, view),
     );
-    const find = () => findBadge(objectId);
+    const find = () => findBadge(objectId, direction);
     const badge = isShown ? find() : await findAtCorner(objectId, find);
     // The canvas moves by itself; scrolled by the browser it would be out of its place.
     badge?.focus({ preventScroll: true });
@@ -95,7 +100,7 @@
       case undefined:
         return false;
       case "focus-badge":
-        void focusBadge(step.objectId);
+        void focusBadge(step.objectId, direction);
         return true;
       case "focus-table":
         onFocusTable(step.tableId);
@@ -126,5 +131,10 @@
 <svelte:window onkeydowncapture={discussedBoxes.length > 0 ? handleTab : undefined} />
 
 {#each shownBadges as badge (badge.objectId)}
-  <DiscussionBadge {badge} onOpen={() => onOpen(badge)} />
+  {#if badge.openCount > 0}
+    <DiscussionBadge {badge} onOpen={() => onOpen(badge)} />
+  {/if}
+  {#if badge.findingCount > 0}
+    <FindingBadge {badge} onOpen={() => onOpenFindings(badge.objectId)} />
+  {/if}
 {/each}

@@ -34,4 +34,21 @@ describe("commandActions", () => {
 
     expect(actions.map((action) => action.label)).toEqual(["Present"]);
   });
+
+  test("AI-02.1 lists one that cannot run with its reason, where the command asks for that", () => {
+    const addTables: EditorCommand = {
+      id: "assistant.addTables",
+      label: "Add tables",
+      isAvailable: () => false,
+      unavailableReason: () => "The diagram has no tables yet.",
+      isListedWhileUnavailable: true,
+      run: () => {},
+    };
+
+    expect(commandActions([addTables])).toMatchObject([
+      { label: "Add tables", problem: "The diagram has no tables yet." },
+    ]);
+    expect(commandActions([{ ...addTables, isOffered: () => false }])).toEqual([]);
+    expect(commandActions([{ ...addTables, isAvailable: () => true }])[0]?.problem).toBeUndefined();
+  });
 });

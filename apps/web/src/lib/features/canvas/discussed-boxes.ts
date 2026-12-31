@@ -66,9 +66,13 @@ export function objectObstacles(
   return obstacles;
 }
 
-/** The objects that have a badge; one that the diagram does not have any more has none. */
+/**
+ * The objects that have a badge, those with discussions first; one that the diagram does not have any more
+ * has none. `findingCounts` has the assistant's findings by the id of their table (AI-04.2).
+ */
 export function discussedBoxesOf(
   discussedObjects: readonly ObjectNumbers[],
+  findingCounts: ReadonlyMap<Id, number>,
   index: Pick<DiagramIndex, "entries">,
   boxes: ObjectBoxes,
   looks: {
@@ -76,7 +80,17 @@ export function discussedBoxesOf(
     isDimmed: (tableId: Id) => boolean;
   },
 ): DiscussedBox[] {
-  return discussedObjects.flatMap(({ anchor: { kind, id: objectId }, openCount, unreadCount }) => {
+  const discussedIds = new Set(discussedObjects.map(({ anchor }) => anchor.id));
+  const onlyFindings = [...findingCounts.keys()]
+    .filter((tableId) => !discussedIds.has(tableId))
+    .map((id): ObjectNumbers => ({
+      anchor: { kind: "table", id },
+      openCount: 0,
+      unreadCount: 0,
+    }));
+  return [...discussedObjects, ...onlyFindings].flatMap((numbers) => {
+    const { kind, id: objectId } = numbers.anchor;
+    const { openCount, unreadCount } = numbers;
     const entry = index.entries.get(objectId);
     const box = boxes.get(objectId);
     if (entry?.kind !== kind || box === undefined || (kind === "table" && entry.collapsed)) {
@@ -90,6 +104,7 @@ export function discussedBoxesOf(
         name: entry.name,
         openCount,
         unreadCount,
+        findingCount: findingCounts.get(objectId) ?? 0,
         isTopTaken: looks.hasToolsAbove(kind, objectId),
         isDimmed: kind === "table" && looks.isDimmed(objectId),
       },
