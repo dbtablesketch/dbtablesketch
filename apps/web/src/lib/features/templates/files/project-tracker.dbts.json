@@ -1,6 +1,6 @@
 {
   "format": "dbtablesketch",
-  "format_version": 8,
+  "format_version": 9,
   "id": "019b5f03-0000-7000-8000-000000000001",
   "name": "Team project tracker",
   "description": "Projects with their members and milestones, tasks with subtasks and labels, and the comments, hours and files on them.",
@@ -15,7 +15,8 @@
     "comments_collapsed": false,
     "autosave_seconds": 20,
     "relationship_style": "crows_foot",
-    "code_relationships": "separate"
+    "code_relationships": "separate",
+    "locked": false
   },
   "schema": {
     "schemas": [],

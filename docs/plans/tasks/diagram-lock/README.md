@@ -95,7 +95,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - Done: part 1. `/d/online-shop` has File > Lock diagram (Unlock diagram once locked) and View > Read-only, both marks beside the save status, and `?show=locked`, `?show=read-only` and `&level=view`. Locking saves at once and is no undo step; undo waits and works again after unlocking.
 - Checked by the adviser on the commit, its choices D7 and D8 and the light tests it ran; no browser test of it has run yet
-- Left: parts 2 to 6.
+- Part 2 is under way: format version 9 with `settings.locked` is in, both upgrade steps and all fixtures too (`merge-changes` can take it); `diagram.lock` and the refusals come next.
+- Left: the rest of part 2, parts 3 to 6.
 - What later parts use: `DocumentLockButton` (`document-lock-button.svelte`) shows both marks, and `EditorTopBar` takes them as `documentLock`; without it, as in the real editor now, nothing shows. `onUnlock` left out makes the lock no button. The command ids are `file.lockDiagram` and `view.readOnly`, already placed in `menu-bar.svelte`; the real editor registers neither yet. The words are `editorMessages.diagramLock`. `HistoryPanel` has `isTaggingKept` for D7.
 - The preview keeps three reasons apart, `isLevelBelowEdit`, `isDiagramLocked` and `isTabReadOnly`, and derives `isReadOnly` from them.
 - When a mark's button goes away with what it ended, the top bar takes the focus (part 6 checks the same on the real editor).

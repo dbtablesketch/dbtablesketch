@@ -1,6 +1,6 @@
 {
   "format": "dbtablesketch",
-  "format_version": 8,
+  "format_version": 9,
   "id": "019b5f04-0000-7000-8000-000000000001",
   "name": "Booking",
   "description": "Places with rooms to stay in, the guests who book them, and their payments and reviews.",
@@ -15,7 +15,8 @@
     "comments_collapsed": false,
     "autosave_seconds": 20,
     "relationship_style": "crows_foot",
-    "code_relationships": "separate"
+    "code_relationships": "separate",
+    "locked": false
   },
   "schema": {
     "schemas": [],

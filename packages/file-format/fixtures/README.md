@@ -10,7 +10,7 @@ output, so reading it and writing it again must give the same bytes.
 
 | Folder | What every file must do |
 | --- | --- |
-| `valid/` | Follow `../schema/dbtablesketch.schema.json` (format version 8), read without warnings and write back byte for byte |
+| `valid/` | Follow `../schema/dbtablesketch.schema.json` (format version 9), read without warnings and write back byte for byte |
 | `upgrade/` | Upgrade to the matching `valid/` file (see below) |
 | `releases/` | Open with every value it has (DR-08.3); one file for each published release, never changed (see below) |
 | `newer/` | Come from a newer format version: `blog-version-9` opens read-only with a warning; `tables-as-map-version-9` changed a known part's shape and cannot be opened |
@@ -57,7 +57,11 @@ output, so reading it and writing it again must give the same bytes.
 - `upgrade/blog-version-7.dbts.json`: `valid/blog.dbts.json` as format
   version 7 saved it; the shipped step to version 8
   (`settings.code_relationships`, `separate` in every older file, CM-13)
-  must give `valid/blog.dbts.json` byte for byte
+  and on to the current version must give `valid/blog.dbts.json` byte for byte
+- `upgrade/blog-version-8.dbts.json`: `valid/blog.dbts.json` as format
+  version 8 saved it; the shipped step to version 9 (`settings.locked`,
+  false in every older file, DM-12) must give `valid/blog.dbts.json` byte for
+  byte
 
 ## A file of each release
 
