@@ -17,6 +17,9 @@ A long talk with many drawings is as light as its first stroke.
 - The picture stays as it is: `design-parity-*` and the preview's own tests compare it. Joining two paths must not show in the highlighter, which is see-through: two parts that lie over each other would be darker there.
 - Undo, the eraser, Move and what is sent all read the points of a stroke.
 - `~/prefetch/dbtablesketch/follow-and-draw-together/body.md` has the description as part 6 left it.
+- The numbers from before part 8 are of run 52910322359, and those after it of the run on this branch's newest push. The adviser puts the first ones into Handoff; set the second ones beside them before anything is changed.
+- `glidingStroke` copies the points of a growing stroke in each frame, also while it only waits for its time (`[...from]`), and `polyline` writes the whole path anew: that is the cost that grows with the length.
+- `b9980fbf` is in `develop` now with all of #1444 (`706e9e25`). Bring `develop` in with your first push.
 
 ## Code
 
