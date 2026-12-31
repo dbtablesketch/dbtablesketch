@@ -811,6 +811,10 @@ history and its revision stay as they are, and no event goes out.
 - `bytes` is the document with them applied, without its code mode text.
   `added`, `changed` and `removed` are those of `diff` from the document to
   `bytes`; a patch that changes nothing has all three empty
+- What gets lost (AI-05.2) is what `removed` lists of the kinds `table`,
+  `column`, `relationship` and `enum`: a removed table brings its columns and
+  relationships along there, and a renamed object is in `changed`. So there is
+  no list of its own (2026-12-31)
 - `schemas` has the same three lists for named schemas, with the kind `schema`
 - `layout_changes` lists what `diff` leaves out, for objects the document has
   before and after: `{ kind, id, table_id?, name, change }`, one entry for each

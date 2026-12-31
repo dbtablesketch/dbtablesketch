@@ -12,6 +12,7 @@ import type {
   AnswerLayout,
   AssistantQuestion,
 } from "#lib/server-api/assistant-client.ts";
+import type { ChangeEffects } from "#lib/features/change-review/change-effects.ts";
 import type { AppliedAtOnce } from "#lib/features/change-review/change-review-state.svelte.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 import { nextTask } from "#lib/state/next-task.ts";
@@ -63,11 +64,12 @@ export type AnswerChanges = {
 };
 
 /**
- * What the core says of changes: the operations, with the ids given if they had none, and the counts,
- * or why they do not fit the diagram, in words.
+ * What the core says of changes: the operations, with the ids given if they had none, the counts and
+ * what gets lost, or why they do not fit the diagram, in words.
  */
 export type ReviewedChanges =
-  { operations: readonly Operation[]; counts: SuggestionCounts } | { problem: string };
+  | { operations: readonly Operation[]; counts: SuggestionCounts; effects?: ChangeEffects }
+  | { problem: string };
 
 /** Gives the names of the objects in changes, as a diagram had them. */
 export type NamesInChanges = (operations: readonly Operation[]) => Record<string, string>;
@@ -1047,7 +1049,8 @@ export class AssistantChatState implements AssistantChat {
       const { operations } = reviewed;
       this.#keep(answerId, { changes: { ...changes, operations, needsIds: false } });
     }
-    answer.suggestion = { ...earlier, counts: reviewed.counts, problem: null };
+    const { counts, effects } = reviewed;
+    answer.suggestion = { ...earlier, counts, ...(effects && { effects }), problem: null };
   }
 
   #answerWithId(answerId: string): AssistantAnswer | null {

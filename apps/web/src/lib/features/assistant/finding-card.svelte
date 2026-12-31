@@ -10,6 +10,8 @@
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
+  import ChangeLosses from "#lib/features/change-review/change-losses.svelte";
+  import { namesAtOnce } from "#lib/features/change-review/names-at-once.ts";
   import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
 
   import type { AssistantFinding, FindingCheck } from "./assistant-chat.ts";
@@ -68,7 +70,12 @@
 
   const listed = $derived(check?.state === "open" ? check.listed : null);
   const rows = $derived(listed?.changes.rows(true) ?? []);
-  const isAllShown = $derived(rows.length <= shownCount);
+  let areAllLossesNamed = $state(false);
+  const losses = $derived(listed?.changes.losses(areAllLossesNamed ? Infinity : namesAtOnce) ?? []);
+  /** Nobody applies what they did not see, and nobody loses what they did not read the name of. */
+  const isAllShown = $derived(
+    rows.length <= shownCount && losses.every(({ count, texts }) => count === texts.length),
+  );
 
   const namedTables = $derived(
     finding.tableIds.flatMap((tableId) => {
@@ -223,8 +230,11 @@
             {#await import("./finding-changes.svelte")}
               <p class="text-xs text-muted-foreground">{labels.loadingChanges}</p>
             {:then { default: FindingChangesList }}
+              {#if losses.length > 0}
+                <ChangeLosses {losses} onShowAll={() => (areAllLossesNamed = true)} />
+              {/if}
               <FindingChangesList changes={listed.changes} rows={rows.slice(0, shownCount)} />
-              {#if !isAllShown}
+              {#if rows.length > shownCount}
                 <button
                   type="button"
                   class="self-start rounded-sm text-xs underline underline-offset-2 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
@@ -232,6 +242,8 @@
                 >
                   {labels.showMoreChanges(Math.min(rowsAtOnce, rows.length - shownCount))}
                 </button>
+              {/if}
+              {#if !isAllShown}
                 <p id="{cardId}-apply-reason" class="text-xs text-muted-foreground">
                   {labels.showAllToApply}
                 </p>

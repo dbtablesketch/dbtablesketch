@@ -4,6 +4,7 @@
 import type { Operation } from "@dbtablesketch/core-protocol";
 import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
+import type { ChangeEffects } from "#lib/features/change-review/change-effects.ts";
 import type {
   ChangeReviewState,
   ChangesToReview,
@@ -11,6 +12,7 @@ import type {
 import { namesIn } from "#lib/features/change-review/object-names.ts";
 import type { ReviewedPatch } from "#lib/features/change-review/reviewed-changes.ts";
 import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
+import { nextTask } from "#lib/state/next-task.ts";
 
 import type { AppliedChanges } from "./applied-suggestions.ts";
 import type { AnswerChanges, AssistantChatPorts } from "./assistant-chat-state.svelte.ts";
@@ -58,7 +60,7 @@ export function createSuggestionReview({
       const counts =
         last?.answerKey === answerKey ? last.counts : await suggestionCounts(tried.reviewed);
       lastCounts.set(operations, { answerKey, counts });
-      return { operations, counts };
+      return { operations, counts, effects: await suggestionEffects(tried.reviewed) };
     },
     checkFinding: async (changes, isListed) => {
       const toReview = changesToReview(changes);
@@ -187,6 +189,19 @@ export async function suggestionCounts(reviewed: ReviewedPatch): Promise<Suggest
     changes: changes.filter(({ count }) => count > 0),
     layoutChangeCount: layoutChanges.length,
   };
+}
+
+/**
+ * What the suggestion takes away, and the issues that come and go. Worked out each time, since a name or
+ * an issue can be another one while the changes, and so the core's digest, are the same.
+ */
+async function suggestionEffects({ base, answer }: ReviewedPatch): Promise<ChangeEffects> {
+  const [{ readOwnDocument }, { effectsOf }] = await Promise.all([
+    import("#lib/features/change-review/reviewed-changes.ts"),
+    import("#lib/features/change-review/change-effects.ts"),
+  ]);
+  await nextTask();
+  return effectsOf(readOwnDocument(base), answer);
 }
 
 /** Every text in the operations, the ids of objects among them. */

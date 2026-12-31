@@ -11,6 +11,7 @@ import type {
   ChatMessage,
   SuggestionCounts,
 } from "./assistant-chat.ts";
+import type { ChangeEffects } from "#lib/features/change-review/change-effects.ts";
 import { findingCards } from "./finding-badges.ts";
 
 export const fakeProvider: AssistantProvider = {
@@ -53,6 +54,37 @@ export const fakeCounts: SuggestionCounts = {
     { kind: "relationship", mark: "removed", count: 1 },
   ],
   layoutChangeCount: 1,
+};
+
+/** What they take away, and the issues that come and go with them. */
+export const fakeEffects: ChangeEffects = {
+  losses: [
+    { kind: "table", count: 2, texts: ["user_profiles", "archived_orders"] },
+    {
+      kind: "column",
+      count: 5,
+      texts: [
+        "users.phone",
+        "user_profiles.user_id",
+        "user_profiles.display_name",
+        "user_profiles.avatar_url",
+        "user_profiles.birthday",
+      ],
+    },
+    {
+      kind: "relationship",
+      count: 1,
+      texts: ["user_profiles.user_id to users.id"],
+    },
+  ],
+  newIssues: {
+    count: 2,
+    texts: [
+      "Warning: wishlists.user_id is a foreign key without an index",
+      "Warning: wishlists.product_id is a foreign key without an index",
+    ],
+  },
+  solvedIssues: { count: 1, texts: ["Warning: archived_orders has no primary key"] },
 };
 
 const wishlistText = `A wishlist belongs to one person and holds **products**, so it needs a table between \`users\` and \`products\`:
@@ -150,6 +182,7 @@ const manyFindings: readonly AnswerFinding[] = Array.from({ length: 30 }, (_, po
 function openSuggestion(changes: Partial<AssistantSuggestion> = {}): AssistantSuggestion {
   return {
     counts: fakeCounts,
+    effects: fakeEffects,
     problem: null,
     viewProblem: null,
     state: "open",

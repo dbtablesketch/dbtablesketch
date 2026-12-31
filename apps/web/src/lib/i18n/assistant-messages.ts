@@ -151,6 +151,9 @@ export const assistantMessages = {
   /** When the core gave no answer at all. */
   notCounted: "The changes could not be counted. Open them to try again.",
   viewChanges: "View changes",
+  /** Above the issues that a suggestion would add, and those it would solve (AI-05.3). */
+  newIssues: (count: number) => `Adds ${counted(count, ["issue", "issues"])}`,
+  solvedIssues: (count: number) => `Solves ${counted(count, ["issue", "issues"])}`,
   isContinued: "The answer is being continued, and these changes will be part of it.",
   isInLaterAnswer: "The answer that goes on from this one has these changes too.",
   /** Of a large chat only the newest changes are stored. */

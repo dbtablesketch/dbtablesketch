@@ -1,6 +1,7 @@
 // What the assistant's panel shows (AI-01, AI-07): a chat as the panel reads it, whoever keeps it. The
 // design preview has made-up ones (`fake-chats.ts`).
 import type { ChangeMark } from "#lib/features/canvas-ui/change-marks.ts";
+import type { ChangeEffects } from "#lib/features/change-review/change-effects.ts";
 import type {
   ReviewedChanges,
   ReviewedPatch,
@@ -21,6 +22,8 @@ export type SuggestionCounts = {
 export type AssistantSuggestion = {
   /** Null while the changes never fitted the diagram, so nobody could count them. */
   counts: SuggestionCounts | null;
+  /** What gets lost, and the issues that come and go; left out while the counts are null. */
+  effects?: ChangeEffects;
   /** Why the changes do not fit the diagram as it is now, null when they do (AI-07.3). */
   problem: string | null;
   /** Why the changes cannot be viewed now, null when they can. */
