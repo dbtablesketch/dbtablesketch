@@ -172,7 +172,7 @@ Phase 1 (owner, 2026-12-02, from the design preview).
 - [x] CV-20.9 The presentation bar has a full screen toggle; stopping presenting leaves full screen. (#445)
 - [x] CV-20.10 The pointer over the canvas looks like the chosen tool: a pen, a highlighter, an eraser, a crosshair for Arrow and Box, a text cursor for Text, the laser's own dot, and the hand for Pan alone (owner, 2026-12-31; Playwright on both canvases). (#1444)
 - [x] CV-20.11 The laser pointer starts with Thick chosen and the other tools with Medium, and the laser keeps a size of its own (owner, 2026-12-31). (#1444)
-- [ ] CV-20.12 The Move tool drags any drawing, a stroke, an arrow, a box or a text, to another place as one drawing undo step; the diagram stays as it is, a drag where no drawing is pans, and the pointer over a drawing shows that it can be moved (owner, 2026-12-31; Playwright on both canvases).
+- [x] CV-20.12 The Move tool drags any drawing, a stroke, an arrow, a box or a text, to another place as one drawing undo step; the diagram stays as it is, a drag where no drawing is pans, and the pointer over a drawing shows that it can be moved (owner, 2026-12-31; Playwright on both canvases). (#1484)
 
 ## CV-21 Focus mode
 

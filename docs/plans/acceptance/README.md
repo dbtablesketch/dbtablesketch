@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 277 / 338 features, 1309 / 1442 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 278 / 338 features, 1310 / 1442 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release with threads pinned on the canvas, a person's own AI key, and following and drawing together (Phase 4b); later phases get theirs before they start.
 
@@ -124,7 +124,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [CV-17](01-canvas-editor.md#cv-17-fit-zoom-keys-and-space-to-pan) | Fit, zoom keys and Space to pan | Phase 1 | 4 | Accepted 2026-12-24 |
 | [CV-18](01-canvas-editor.md#cv-18-selected-table-to-the-front) | Selected table to the front | Phase 1 | 1 | Accepted 2026-12-24 |
 | [CV-19](01-canvas-editor.md#cv-19-matches-the-design-preview) | Matches the design preview | Phase 1 | 4 | Accepted 2026-12-24 |
-| [CV-20](01-canvas-editor.md#cv-20-presentation-mode) | Presentation mode | Phase 1 | 12 | In progress |
+| [CV-20](01-canvas-editor.md#cv-20-presentation-mode) | Presentation mode | Phase 1 | 12 | Accepted 2026-12-24 |
 | [CV-21](01-canvas-editor.md#cv-21-focus-mode) | Focus mode | Phase 1 | 1 | Accepted 2026-12-24 |
 | [CV-22](01-canvas-editor.md#cv-22-column-display) | Column display | Phase 1 | 1 | Accepted 2026-12-24 |
 | [CV-23](01-canvas-editor.md#cv-23-issue-badges-on-tables) | Issue badges on tables | Phase 1 | 1 | Accepted 2026-12-24 |
