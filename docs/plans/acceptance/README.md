@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 278 / 339 features, 1329 / 1450 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 278 / 339 features, 1337 / 1450 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release with threads pinned on the canvas, a person's own AI key, and following and drawing together (Phase 4b); later phases get theirs before they start.
 
@@ -271,7 +271,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [AC-02](02-diagrams-and-storage.md#ac-02-delete-account) | Delete account | Phase 1b | 5 | Accepted 2026-12-24 |
 | [AC-05](02-diagrams-and-storage.md#ac-05-password-reset-by-email) | Password reset by email | Phase 3 | 6 | Accepted 2026-12-29 |
 | [AC-06](02-diagrams-and-storage.md#ac-06-email-notifications) | Email notifications | Phase 3 | 7 | Accepted 2026-12-29 |
-| [AC-07](02-diagrams-and-storage.md#ac-07-a-photo-for-the-avatar) | A photo for the avatar | Phase 4 | 8 | Not started |
+| [AC-07](02-diagrams-and-storage.md#ac-07-a-photo-for-the-avatar) | A photo for the avatar | Phase 4 | 8 | In progress |
 | [IM-01](03-import-export.md#im-01-import-entry-and-sources) | Import entry and sources | Phase 1 | 2 | Accepted 2026-12-24 |
 | [IM-02](03-import-export.md#im-02-format-detection) | Format detection | Phase 1 | 1 | Accepted 2026-12-24 |
 | [IM-03](03-import-export.md#im-03-name-clashes-and-undo) | Name clashes and undo | Phase 1 | 3 | Accepted 2026-12-24 |
