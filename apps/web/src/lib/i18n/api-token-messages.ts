@@ -5,7 +5,7 @@ import type { ApiTokenLifetimeInDays, ApiTokenScope } from "#lib/server-api/api-
 export const apiTokenMessages = {
   heading: "API tokens",
   description:
-    "With a token, a program of yours can list the diagrams of one place and read what each of them is, such as its name, its database and how many tables it has. It acts as you and never opens more than you can open yourself.",
+    "With a token, a program of yours can list the diagrams of one place and read each of them whole: its tables, columns and relationships, with their comments, notes and sample rows. It acts as you and never opens more than you can open yourself.",
   /** The addresses are paths of this server. */
   howToUse:
     "The API is at /v1 on this server. What a program can ask for is described at /v1/openapi.json.",
@@ -24,7 +24,7 @@ export const apiTokenMessages = {
     read_write: "Read and write",
   } satisfies Record<ApiTokenScope, string>,
   scopeHints: {
-    read: "List the diagrams of the place and read what each of them is.",
+    read: "List the diagrams of the place and read each of them whole, sample rows too.",
     read_write:
       "What Read does, make new diagrams in the place, and propose changes to those that are there, which a person applies or declines.",
   } satisfies Record<ApiTokenScope, string>,
@@ -80,7 +80,7 @@ export const apiTokenMessages = {
   /** The tokens of a team, for its owners and admins (AP-01.7). */
   team: {
     description:
-      "With each of these tokens, a program can list this team's diagrams and read what each of them is. It acts as the person who made it and never opens more than they can open.",
+      "With each of these tokens, a program can list this team's diagrams and read each of them whole, sample rows too. It acts as the person who made it and never opens more than they can open.",
     howToMake: "Everybody in the team can make a token for it, at API tokens in their settings.",
     loadFailed: "Could not load the team's tokens.",
     noTokens: "Nobody has a token for this team.",

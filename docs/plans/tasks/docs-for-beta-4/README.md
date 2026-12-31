@@ -76,7 +76,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 API tokens, the REST API and agents (2026-12-31; committed, not pushed, so no test has run)
 - [x] Part 2 Proposals, your own AI, and an agent in the browser (2026-12-31; committed, not pushed, so no test has run)
 - [x] Part 3 The assistant, for people and for the admin (2026-12-31; committed, not pushed, so no test has run)
-- [ ] Part 4 The rest, and one reading of the whole (the docs are done and committed 2026-12-31, not pushed; the small fixes of the app wait for #1490)
+- [ ] Part 4 The rest, and one reading of the whole (the docs are done and committed 2026-12-31, not pushed; the small fixes of the app are made; CI is open)
 
 ## Decisions
 
@@ -92,8 +92,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- **Part 4 is stopped before its push, waiting for #1490** (`feat/assistant-findings`), which was open on 2026-12-31 with only the job `performance` running. Nothing of this branch is pushed since part 1 began.
-- Done: part 4 without its fixes of the app. Every page of `docs/wiki/` was read once, and these corrected:
+- **#1490 merges before #1498.** On the adviser's word (2026-12-31) `feat/assistant-findings` at `0f157c5d` was merged into this branch, so that both runs of CI go side by side. Its code is that of `929161826f94`, with which the pages were compared; only a list of CI is new.
+- Done: part 4. Every page of `docs/wiki/` was read once, and these corrected:
   - `self-hosting/binaries.md` is gone, with its links and its line in `meta.json`. `backup-and-upgrade.md` has From a file to Docker (D9) and how far back a backup goes; after the adviser read it, it says first that the volume has to be new, and how to see that. The examples of an older version are `0.1.0-beta.3`. `configuration.md` starts with a settings file in Docker;
   - `index.md` names Browser and Self-Hosted, and it and `getting-started.md` lead to `ai-and-programs/` and to setting up the assistant;
   - `accounts-and-settings.md`: the menu of the avatar and Your photo. `users.md`: Remove a photo;
@@ -101,13 +101,11 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - `editor/canvas.md`: the tools of presenting, the tabs Proposals and AI, Arrange tables. `editor/indexes.md`: Expressions. `editor/saving.md`: the app starts with the list;
   - the other pages needed no change.
 - How it was checked: a script searched every bold phrase and quoted message of the pages in the app's texts at `origin/feat/assistant-findings` (`929161826f94`); what it did not find are the pages' own words and messages filled in at run time. The new sentences were read in the code (`presentation-drawing.svelte.ts`, `index-section.ts`, `small-photo.ts`, `audit/kind.rs`, `mail_text.rs`, `Dockerfile`).
-- Not run: any test, lint or type check (rules), and the commands of From a file to Docker and of the settings file in Docker. Ran: `bun scripts/ci/links.ts`, which passes. For the first time in CI: `website/lib/docs/connect-an-agent-page.test.ts` (part 1) and the changed `website/lib/docs/configuration-page.test.ts` (part 3).
-- Left: once #1490 is in `develop`, as the part file says:
-  1. merge `develop`, and compare `assistant.md` with the texts of the app if #1490 changed after `929161826f94`;
-  2. one commit `fix:[#281]` with tests and changelog: the texts about what a program reads (`api-token-messages.ts`: `description`, `scopeHints.read`, `team.description`; `apiOpenHint` in `en.ts`), the consent (`consent.sent`) and the description of the Assistant section, and the address of Anthropic in `config.rs` and `config.example.toml`;
-  3. push once, wait for every check, write the pull request description, `gh pr ready 1498`.
+- Not run: any test, lint or type check (rules), and the commands of From a file to Docker and of the settings file in Docker. Ran: `bun scripts/ci/links.ts`, which passes. For the first time in CI: `website/lib/docs/connect-an-agent-page.test.ts` (part 1), the changed `website/lib/docs/configuration-page.test.ts` (part 3) and the tests of the fixes.
+- Fixes of the app, in a commit of their own: what a token can read (`api-token-messages.ts`, `apiOpenHint` in `en.ts`), what a review sends besides (`consent.sent`, the description of the Assistant section), and the address of the assistant's provider in `config.rs` and `config.example.toml`. Tests: `api-token-messages.test.ts` (new), `assistant-messages.test.ts`, `assistant-panel.spec.ts`. The changelog's line about the assistant names what a review sends; the token texts are in no release yet, and their lines already say that a schema is read.
+- Left: every check of #1498 on its head commit, then `gh pr ready 1498`.
 - WebMCP: `ORIGIN_TRIAL_TOKEN` is still not set as a repository variable (2026-12-31), so `your-own-ai.md` rightly says that Chrome needs it turned on in `chrome://flags`. Once the owner has set it, the page has to say so.
 - Which test shows what `proposals.md`, `your-own-ai.md` and `api-tokens.md` say is in this file at the commit `9e98aaf8`; what part 3 checked is in it at `082a089c`.
 - Decisions: D1 to D9, D9 new.
-- Files: of part 4 `docs/wiki/` (`index.md`, `getting-started.md`, `editor/`, `self-hosting/`, `working-together/`).
+- Files: of part 4 `docs/wiki/` (`index.md`, `getting-started.md`, `editor/`, `self-hosting/`, `working-together/`), and the files of the fixes.
 - Open questions: none.
