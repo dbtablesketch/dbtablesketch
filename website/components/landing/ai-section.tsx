@@ -5,17 +5,23 @@ import {
   type LucideIcon,
   MessageSquareTextIcon,
   ShieldCheckIcon,
+  SparklesIcon,
   Undo2Icon,
 } from "lucide-react";
 
+import type { ShownRelease } from "@/lib/download/shown-release";
+import { hasServerAi } from "@/lib/landing/feature-comparison";
+
 import { AiDemo } from "./ai-demo";
+import { EditionBadge } from "./edition-badge";
 import { SectionHeading } from "./section-heading";
-import { TintedIcon, tintStyle } from "./table-tint";
+import { selfHostedTint, TintedIcon, tintStyle } from "./table-tint";
 import { chipClassName } from "@/components/control-styles";
 
+/** True of Take to your AI alone: a server's assistant sends the diagram to its provider. */
 const promises: { name: string; Icon: LucideIcon }[] = [
   { name: "No API key", Icon: KeyRoundIcon },
-  { name: "The app sends nothing", Icon: ShieldCheckIcon },
+  { name: "You copy, nothing is sent", Icon: ShieldCheckIcon },
   { name: "One undo", Icon: Undo2Icon },
 ];
 
@@ -46,8 +52,35 @@ const aiFeatures: AiFeature[] = [
   },
 ];
 
-/** Working with an AI: the visitor's own chat, and a review before anything changes. */
-export function AiSection() {
+/** What a server adds: the assistant and MCP (docs/wiki/ai-and-programs). */
+function ServerAiCard() {
+  return (
+    <li
+      data-server-ai
+      style={selfHostedTint}
+      className="flex flex-col gap-2 rounded-2xl border bg-fd-card p-4 shadow-lg sm:p-5 md:col-span-3"
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h3 className="flex items-center gap-2.5 font-semibold">
+          <TintedIcon Icon={SparklesIcon} className="size-8" />
+          An assistant beside the canvas
+        </h3>
+        <EditionBadge edition="server" />
+      </div>
+      <p className="max-w-4xl text-sm text-fd-muted-foreground">
+        Ask about the open diagram, have it reviewed, or let it draft tables, with the AI provider
+        your admin sets up. Your own agents connect over MCP and propose changes. Nothing changes
+        until you apply it.
+      </p>
+    </li>
+  );
+}
+
+/**
+ * Working with an AI: the visitor's own chat, and a review before anything changes. The card about
+ * a server's own AI shows once the shown release has it.
+ */
+export function AiSection({ shownRelease }: { shownRelease: ShownRelease | null }) {
   return (
     <section id="ai" aria-labelledby="ai-heading" className="scroll-mt-20 overflow-hidden">
       <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:py-20">
@@ -57,15 +90,16 @@ export function AiSection() {
           title="Bring your own AI, keep control"
           description="Ask the AI you already use about your schema. You see each change on the diagram before you accept it."
         />
-        <ul className="mt-5 flex flex-wrap gap-2">
-          {promises.map(({ name, Icon }) => (
-            <li key={name} className={chipClassName}>
-              <Icon aria-hidden="true" className="size-3.5 text-(--table-blue)" />
-              {name}
-            </li>
-          ))}
-        </ul>
-        <AiDemo />
+        <AiDemo>
+          <ul aria-label="Take to your AI" className="mb-3 flex w-full flex-wrap gap-2">
+            {promises.map(({ name, Icon }) => (
+              <li key={name} className={chipClassName}>
+                <Icon aria-hidden="true" className="size-3.5 text-(--table-blue)" />
+                {name}
+              </li>
+            ))}
+          </ul>
+        </AiDemo>
         <ul
           data-ai-feature-list
           style={tintStyle("blue")}
@@ -83,6 +117,7 @@ export function AiSection() {
               <p className="text-sm text-fd-muted-foreground">{feature.description}</p>
             </li>
           ))}
+          {shownRelease !== null && hasServerAi(shownRelease.version) && <ServerAiCard />}
         </ul>
       </div>
     </section>

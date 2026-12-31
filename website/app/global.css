@@ -300,9 +300,9 @@
   -webkit-line-clamp: 2;
 }
 
-/* The comparison of both editions (components/landing/feature-comparison.tsx): rows behind Show more.
-   A plain class, so the page can undo it for browsers without JavaScript. */
-.comparison-waiting {
+/* The comparison of both editions (components/landing/feature-comparison.tsx): the rows of a closed
+   group. A plain class, so the page can undo it for browsers without JavaScript. */
+.comparison-closed {
   display: none;
 }
 

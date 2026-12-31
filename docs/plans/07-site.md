@@ -86,7 +86,7 @@ more than in words, for developers. In this order:
 | What you can do today | Six cards with a small picture each |
 | Start from a template | The app's templates |
 | Self-host it, design together | A demo of two people on one diagram, and the Docker command or Compose file |
-| Every feature, side by side | All features of both editions, more on demand |
+| Every feature, side by side | All features of both editions, in groups that open and close, the basics open at first |
 | Free for everyone, every feature | License, price and limits |
 
 - **Names:** Browser is the app on this site, Self-Hosted a server of one's

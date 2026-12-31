@@ -59,24 +59,27 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
   },
   {
     name: "Working together",
-    features: onServer(
-      "Several people edit one diagram at once",
-      "Avatars of everybody who is here",
-      "Pointers and selections of the others",
-      "Write the code together, with everyone's cursor",
-      "A notice when two changes meet",
-      "Undo takes back only your own changes",
-      "Discussions on a table, a group, a note or the diagram",
-      "Mention people in a discussion",
-      "Resolve and reopen discussions",
-      "Badges on the canvas where people are talking",
-      "Unread marks and links to a discussion",
-      "Teams, with owners, admins and members",
-      "Groups inside a team, with a default level",
-      "Folders for diagrams",
-      "Diagrams shared with me, and stars",
-      "Move a diagram between you and your teams",
-    ),
+    features: [
+      ...onServer(
+        "Several people edit one diagram at once",
+        "Avatars of everybody who is here",
+        "Pointers and selections of the others",
+        "Write the code together, with everyone's cursor",
+        "A notice when two changes meet",
+        "Undo takes back only your own changes",
+        "Discussions on a table, a group, a note or the diagram",
+        "Mention people in a discussion",
+        "Resolve and reopen discussions",
+        "Badges on the canvas where people are talking",
+        "Unread marks and links to a discussion",
+        "Teams, with owners, admins and members",
+        "Groups inside a team, with a default level",
+        "Folders for diagrams",
+        "Diagrams shared with me, and stars",
+        "Move a diagram between you and your teams",
+      ),
+      ...mergedAfter("0.1.0-beta.3", onServer("Your own photo in place of initials")),
+    ],
   },
   {
     name: "Sharing and access",
@@ -230,6 +233,7 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
         "Present the canvas alone",
         "Laser pointer, pen, highlighter, arrows and text",
       ),
+      ...mergedAfter("0.1.0-beta.3", inBoth("Move what you drew while presenting")),
     ],
   },
   {
@@ -324,6 +328,11 @@ function isNewerVersion(version: string, otherVersion: string): boolean {
 /** Whether the shown release is newer than the one the feature was merged after. */
 function isReleased({ mergedAfter: earlierVersion }: FeatureSource, shownVersion: string): boolean {
   return earlierVersion === undefined || isNewerVersion(shownVersion, earlierVersion);
+}
+
+/** Whether a server of the shown release has the assistant and the MCP server. */
+export function hasServerAi(shownVersion: string): boolean {
+  return isNewerVersion(shownVersion, "0.1.0-beta.3");
 }
 
 /**

@@ -35,7 +35,7 @@ export default function HomePage() {
       {shownRelease !== null && <EditionsSection />}
       <HowItWorksSection />
       <TwoWaysSection />
-      <AiSection />
+      <AiSection shownRelease={shownRelease} />
       <PresentationSection />
       <WorksWithSection />
       <FeaturesSection />

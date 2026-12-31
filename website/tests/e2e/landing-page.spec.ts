@@ -307,7 +307,7 @@ test.describe("Landing page", () => {
           .toBeGreaterThan(0);
       }
     }
-    await expect(ai.locator("[data-ai-feature-list] > li")).toHaveCount(3);
+    await expect(ai.locator("[data-ai-feature-list] > li:not([data-server-ai])")).toHaveCount(3);
   });
 
   test("WS-02.1 the presentation demo draws on the diagram and can be paused", async ({ page }) => {
