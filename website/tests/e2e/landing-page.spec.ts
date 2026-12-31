@@ -278,6 +278,15 @@ test.describe("Landing page", () => {
     // A short pull lets the slide go back to its place.
     await swipe(200, 180);
     await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
+
+    // Without a Pause button here, a tap on a tab stops the slides.
+    await expect(showcase.getByRole("button", { name: /the slides$/ })).toHaveCount(0);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto(`${basePath}/`);
+    const showcaseState = showcase.locator("[data-showcase]");
+    await expect(showcaseState).toHaveAttribute("data-showcase", "playing");
+    await tabs.nth(2).click();
+    await expect(showcaseState).toHaveAttribute("data-showcase", "paused");
   });
 
   test("WS-02.1 the AI section shows asking, reviewing and applying an answer", async ({
@@ -340,7 +349,6 @@ test.describe("Landing page", () => {
     for (const target of [
       hero.getByRole("link", { name: "Open the app" }),
       showcase.getByRole("tab").first(),
-      showcase.getByRole("button", { name: "Play the slides" }),
     ]) {
       expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     }
