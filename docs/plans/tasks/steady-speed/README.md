@@ -43,6 +43,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - Commit only to `feat/steady-speed`, push only to it, after every commit. Never merge into another branch, never rewrite history. After each push wait for CI on that commit and read its own check runs (`gh api "repos/shibbirweb/dbtablesketch/commits/<sha>/check-runs?per_page=100&filter=latest"`) before writing that CI is green. When a push gets only a few checks, look at `gh pr view <n> --json mergeable`: on a conflict merge develop in yourself (`git merge origin/develop -m "chore:[#1485] merge develop into feat/steady-speed"`), keeping both sides. Known flakes, re-run once (`gh run rerun <run> --failed`, newest commit only): SE-04.1, CV-25.4, PF-01.5 on a slow runner, an apt 403 while installing Playwright.
 - Never close or edit the part issues; the adviser closes each once it has checked the part.
 - The laptop has 8 GB of memory: run no test, no lint, no type check and no build on it (owner, 2026-12-31): no `bun run check`, `eslint`, `svelte-check`, `cargo check`, `clippy`, `cargo fmt --check`, `cargo test`, `vitest`, `bun test` or Playwright. Write the tests, commit, push, and CI runs all of these; `prettier --write` on the changed files is fine. This goes before every line of this plan that asks for local checks. Human-readable names, no em-dash characters, temp files in `~/prefetch/dbtablesketch/steady-speed/`.
+- Local lint and light tests are allowed again (owner, 2027-01-01, until they say stop): before a push a part may run `eslint`, `svelte-check`, `prettier` and the `vitest` or `bun test` files that its change touches, one at a time. Still only in CI: Playwright, whole builds, the whole test suites and heavy cargo runs, since the laptop has 8 GB and another session runs beside this one. This goes before the rule above and before every line of the part files that says to run no check on the laptop. Every check in CI still has to pass before `gh pr ready`.
 - A size budget may be raised only when the feature needs it, after making it small, with the numbers in Handoff (owner, 2026-12-24). Speed budgets stay.
 - The limits in `performance-budgets.json`, the number of attempts, the size of what is measured and the criteria stay as they are; they are the owner's. A test is never made to pass by measuring less.
 - Say in Handoff what was measured and what is only thought. One run proves nothing here: a claim names how many runs it stands on, and on which processors.
@@ -66,7 +67,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2027-01-01.
-- [ ] Part 1 A miss names its cause
+- [x] Part 1 A miss names its cause (2027-01-01; CI on its last commit is still open)
 - [ ] Part 2 A long answer keeps less
 - [ ] Part 3 A review that follows does less
 - [ ] Part 4 Presenting with room, and ready
@@ -80,9 +81,49 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 1 is under way. The log of each counted attempt of AI-03.4 (the text), PR-03.7 and PF-01.5 names the collections in its long tasks (`apps/web/tests/performance/garbage-collections.ts`), and the machine's speed is logged before and after each. The first samples (`cf743023`, 8 runners, 24 repeats with the trace and 24 without) are read; the second ones, with the trace alone, are open.
-- The trace lengthens no task that can be seen: AI-03.4 and PR-03.7 together had 2 of 50 attempts over 50 ms with it, and 5 of 52 without.
-- Left: the table of the second samples (part 1), then parts 2 to 4.
+- Done: part 1. The log of each counted attempt of AI-03.4 (the text), PR-03.7 and PF-01.5 names the collections in its long tasks and the longest one outside them (`apps/web/tests/performance/garbage-collections.ts`), and a fixed piece of work is timed before and after each test. No limit, number of attempts or size of a measurement changed.
+- Left: parts 2 to 4.
 - Decisions: D1 to D4.
-- Files: see Done; the workflow and its count in `scripts/ci/workflow-gates.test.ts` are temporary (D4).
+- Files: `garbage-collections.ts` and its test (`.test.ts`, since a `.spec.ts` there must hold a budget), the three speed specs, `canvas-speed-pages.ts`, `long-task-steps.ts`. Temporary (D4): `speed-samples.yml` and the count in `workflow-gates.test.ts`.
+- CI: on `cf743023` only `js` and `acceptance` failed (the name of the new test file), mended in `d96673b2`, whose e2e, server e2e, performance and Rust checks were still running when this was written. Part 2 reads the checks of the commit it starts from.
 - Open questions: none.
+
+### Samples
+
+Set 1 is `cf743023` (run 53017982782), 24 repeats with the trace and 24 without on the same runners. Set 2 is `d96673b2` (run 53023816901), 24 repeats with the trace. "Over" counts attempts over the test's own limit; a test fails when both of its attempts are over. PF-01.5 is its four tests together.
+
+| Set, runner | Processor | Fixed work, middle | AI-03.4 over | PR-03.7 over | PF-01.5 over | Tests failed |
+|---|---|---|---|---|---|---|
+| 1.1 | Xeon 6975P-C | 9.5 ms | 0 | 0 | 0 | 0 |
+| 1.2 | EPYC 9V45 | 9.5 ms | 0 | 1 traced | 0 | 0 |
+| 1.3 | EPYC 9V45 | 9.6 ms | 0 | 0 | 0 | 0 |
+| 1.4 | Xeon 8573C | 13.2 ms | 1 untraced | 1 untraced | 1 traced | 0 |
+| 1.5 | EPYC 7763 | 15.5 ms | 2 untraced | 0 | 0 | AI-03.4 once, untraced |
+| 1.6 | EPYC 9V74 | 12.1 ms | 1 traced | 0 | 0 | 0 |
+| 1.7 | EPYC 7763 | 15.2 ms | 0 | 1 untraced | 0 | 0 |
+| 1.8 | EPYC 9V74 | 12.6 ms | 0 | 0 | 0 | 0 |
+| 2.1 | EPYC 9V74 | 12.7 ms | 0 | 2 | 0 | 0 |
+| 2.2 | Xeon 6975P-C | 9.5 ms | 0 | 0 | 0 | 0 |
+| 2.3 | EPYC 9V74 | 12.7 ms | 1 | 0 | 0 | 0 |
+| 2.4 | EPYC 7763 | 15.5 ms | 0 | 3 | 0 | PR-03.7 once |
+| 2.5 | EPYC 9V45 | 11.1 ms | 2 | 2 | 1 | AI-03.4 once |
+| 2.6 | EPYC 9V45 | 9.1 ms | 0 | 0 | 0 | 0 |
+| 2.7 | EPYC 9V74 | 12.7 ms | 1 | 3 | 0 | PR-03.7 once |
+| 2.8 | EPYC 7763 | 15.3 ms | 1 | 4 | 1 | PR-03.7 twice |
+
+Causes of the failed tests: AI-03.4 on 1.5 was not traced (105 and 52 ms, 77 ms of the first in a `FrameRequestCallback`). AI-03.4 on 2.5: a full collection of 27 ms in a task of 54, then marking in steps, 137 ms in a task of 176. PR-03.7 on 2.4, 2.7 and 2.8: full collections of 31 to 52 ms in tasks of 59 to 111, except one attempt on 2.8, whose task of 52 ms had no collection.
+
+### Measured
+
+- **AI-03.4**, 53 traced attempts, 6 over. Every long task of those has a collection in it: a full one of 18 to 27 ms, or marking in steps of 31, 35 and 137 ms, on top of 25 to 43 ms of other work.
+- In 9 of those 53 attempts one full collection took 66 to 129 ms and the browser told of no long task, only of a long frame of 84 to 155 ms with nothing named in it. The six of set 2 give their reason, "finalize incremental marking via task", and are marking for 59 to 116 ms, 30 to 57 of it the page's elements. So a passed test can still have a page that stood still.
+- **PR-03.7**, 59 traced attempts, 15 over (one of them while opening the review, the others while it follows). Most of their long tasks are a full collection of 29 to 62 ms, "via stack guard", so in the middle of the app's work, with 2 to 39 ms of other work. Two are a young collection (41 and 54 ms), one is marking in steps (35 ms), two have no collection (51 and 52 ms, both on an EPYC 7763). An attempt has 25 to 32 young collections, the longest often 20 to 30 ms.
+- **PF-01.5**, three attempts over, never both of a test: presenting 2,000 tables at 15% (149 ms of 110, about 92 of it collecting), a lasso on 500 at 35% (84 ms of 50) and presenting 500 at 35% (52 ms of 50), both without any collection. In the one of 84 ms the browser names 18 ms of script and 25 ms of drawing, and not the rest.
+- `V8.InvokeApiInterruptCallbacks` in the traces of PR-03.7 is the start of the trace: 3 ms after it began, inside a `DevToolsSession` message (one run, `3307a9f4`). `longestTaskWorkOf` leaves such a task out now.
+
+### Only thought
+
+- That the browser counts no long task when a collection runs as a task of its own. It fits all 9 attempts. Then a miss of AI-03.4 is the chance that the collection falls into the page's own frame. **Part 2: count the longest full collection of each attempt too, not only passed or missed.**
+- `V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_MARKING` does not prove many `WeakMap` entries: in the trace that was read it lasts as long as the whole marking loop it is in, also when that is short.
+- PR-03.7 was over in 14 of 34 attempts of set 2 and in 3 of 51 of set 1, with the same app and the same trace. The fixed work was as fast in both, so it does not show what differed; it runs on one thread and the collector on several, so a busy machine is likely and not proven. **Compare only samples of one run**, never a cure with an older set.
+- What the trace costs: in set 1, on the same runners, AI-03.4 and PR-03.7 were over in 2 of 50 attempts with it and 5 of 52 without, so it showed no cost there. Set 2 had no untraced attempts, so a cost on a busier machine is not ruled out. `COLLECTION_TRACING=off` measures without it; when a cure does not show, run both in one job as `speed-samples.yml` did in `cf743023`.
