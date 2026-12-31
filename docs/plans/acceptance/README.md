@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 277 / 339 features, 1309 / 1450 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 277 / 339 features, 1309 / 1453 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release with threads pinned on the canvas, a person's own AI key, and following and drawing together (Phase 4b); later phases get theirs before they start.
 
@@ -347,7 +347,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [RT-06](05-sharing-teams.md#rt-06-code-mode-with-several-people) | Code mode with several people | Phase 3 | 8 | Accepted 2026-12-29 |
 | [RT-07](05-sharing-teams.md#rt-07-saving-and-versions-while-live) | Saving and versions while live | Phase 3 | 8 | Accepted 2026-12-29 |
 | [RT-08](05-sharing-teams.md#rt-08-follow-a-person) | Follow a person | Phase 4b | 7 | Not started |
-| [RT-09](05-sharing-teams.md#rt-09-draw-together-while-presenting) | Draw together while presenting | Phase 4b | 8 | Not started |
+| [RT-09](05-sharing-teams.md#rt-09-draw-together-while-presenting) | Draw together while presenting | Phase 4b | 11 | Not started |
 | [DS-01](05-sharing-teams.md#ds-01-threads) | Threads | Phase 3 | 7 | Accepted 2026-12-29 |
 | [DS-02](05-sharing-teams.md#ds-02-starting-and-finding-a-thread) | Starting and finding a thread | Phase 3 | 7 | Accepted 2026-12-29 |
 | [DS-03](05-sharing-teams.md#ds-03-badges-and-unread) | Badges and unread | Phase 3 | 7 | Accepted 2026-12-29 |

@@ -79,7 +79,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 4 Drawings on the server (2026-12-31, committed locally; its tests have not run)
 - [x] Part 5 Drawing together (2026-12-31, committed locally; its tests have not run)
 - [x] Part 6 Late, lost, fast, and ready (2026-12-31, committed locally; its tests have not run, and the pull request is not open)
-- [ ] Part 7 Measure how smooth and how costly it is
+- [x] Part 7 Measure how smooth and how costly it is (2026-12-31, pushed; its tests have not run, so there are no numbers yet)
 - [ ] Part 8 Smooth for whoever watches
 - [ ] Part 9 Cheap frames, and ready
 
@@ -103,11 +103,44 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D16 (2026-12-31, part 5): what the server has is worked out by applying each sent step to a copy, by the function that the receiver uses. Reason: a large drawing goes out in several messages with no case of its own.
 - D17 (2026-12-31, part 5): while nobody else is here nothing of the drawings is sent, but the toggle going off is. Reason: RT-02.7, and whoever comes must not find old drawings.
 - D18 (2026-12-31, adviser, for the owner): three more parts, since the owner found the shared drawing "too slow and laggy" and wants its speed and CPU measured. Measuring comes first and changes nothing of the feature. Reason: RT-09.8 only asks for no task over 50 ms, which a picture that stops ten times a second passes.
+- D19 (2026-12-31, part 7): smoothness and delay are measured between two real pages, the one drawing with the browser's own mouse, and only the cost with people who have no page. Reason: the sender in the editor is a suspect too, and people without a page would hide what it does.
+- D20 (2026-12-31, part 7): the server's processor time is read from `/proc/<id>/stat` on Linux and from `ps` elsewhere. Reason: `ps` tells whole seconds on Linux, too coarse for 10% of a core in 2.5 seconds.
 
 ## Handoff
 
-- Done: parts 1 to 6, committed locally, not pushed. No test of the whole plan has run and no speed is measured,
-  so no criterion is proven yet.
+- Done: parts 1 to 7, pushed. No test of the whole plan has run and nothing is measured on CI, so no criterion
+  is proven yet and there are no "before" numbers. The commit that part 7 began from had no check runs (no pull
+  request). The adviser opens the draft pull request now, and its `performance` job gives the first numbers.
+- New in part 7: RT-09.9 to RT-09.11 with their budgets (`drawTogether` in `performance-budgets.json`), and
+  `performance/draw-together-smoothness.spec.ts` with its steps in `drawing-smoothness-pages.ts`. Nothing of the
+  feature changed. `draw-together-speed.spec.ts` takes its drawing people from there, and the server fixture has
+  `processId()`.
+- Where the numbers are: in the log of the `performance` job, under "What the watcher sees" (RT-09.9), "From the
+  pen to the other screen" (RT-09.10), "What drawing together costs" (RT-09.11) and "The design preview" (checks no
+  limit), and as attachments in `performance-results`. Each table is printed before a limit is checked. Part 8
+  copies them here first, as the "before". "The pen itself" in a line tells whether the test computer stalled.
+- To expect in the first CI run besides: AC-01.9 (two tests of the avatar in `account-page.spec.ts`) failed on
+  `4357a5b1`, which this branch has merged. `b9980fbf` on `fix/presentation-cursors` is about it and is not here
+  yet; it comes with the next merge.
+- Expected before parts 8 and 9, from reading the code and not from a run:
+  - RT-09.9 should fail. The laser sends one place in 100 ms, so a circle of 150 px in a second has about ten
+    corners, up to 7 px from the curve (3 allowed). A glide of 100 ms ends when the next place is only just due, so
+    the share of frames that move should miss 95%, more so with late messages; the stop of 100 ms may hold or not.
+  - RT-09.11 should fail in the part about 3,000 points: each frame copies the points of the growing stroke and
+    writes its whole path anew. The 25 points are open; the server's 10% should hold.
+  - RT-09.10 may pass already. Part 8 must not lose it by waiting longer.
+- Found in part 7, read in the code: the design preview, where the owner saw it lag, moves its made-up people by a
+  timer of 100 ms (`elapsedMilliseconds` in `preview-editor.svelte`), and gives the same value as `now`. So it
+  shows ten pictures a second and the glide of D8 never shows there, whatever the editor does. Part 8 has to
+  give it a time that goes on with each frame, or the owner sees no change in the preview.
+- For parts 8 and 9: the recorder reads the end of a stroke from the last `path[data-drawing]` of the person's
+  layer (its last two numbers), the laser from `data-laser-dot`, and the trail from every `line` and `path` beside
+  the drawings. When the elements change, change it with them. The people without a page send as the editor does
+  now; when `drawing-sender.ts` or the laser's message changes, change `keepDrawing`, `keepPointing` and
+  `keepGrowing` too. "All/frame" is the main thread alone; painting on other threads shows in "frames/s" and
+  "longest frame".
+- Local checks on part 7: prettier and eslint pass, `bun scripts/acceptance.ts` finds nothing wrong, and the
+  typecheck has only the 5 errors of the unbuilt core named below. No Rust changed.
 - New in part 6: a laser's trail no longer grows in a hidden tab; tests for who comes later, a lost network, too
   many drawings, the whole way by keyboard with axe, and five people drawing; two texts of it that a static build
   without the preview must not have (`design-preview-flag.ts`); both rows of `feature-comparison.ts`, which show
@@ -117,7 +150,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Local checks on part 6: prettier and eslint pass on every changed file, the typecheck of every package too, but
   for the 5 errors "Cannot find module './wasm-modules/...'" of the unbuilt core in `svelte-check`. No Rust changed.
 - Checked by the adviser on the commit `b85d5d9b` read against RT-09.3 and RT-09.6 to RT-09.8, and the description; nothing found. No test of the plan has run.
-- Left: parts 7 to 9 (D18). Still true from before: no test of the plan has run. To look at first once CI runs:
+- Left: parts 8 and 9 (D18). For the last part, the description of the pull request is in
   `~/prefetch/dbtablesketch/follow-and-draw-together/body.md`, read every check, `gh pr ready`. To look at first:
   `firstLoadGzipBytes` (the build was not made), RT-08.7 and RT-09.8, and `design-preview-flag.test.ts`.
 - Preview and editor use the same bar, frame, avatars and `others-drawings.svelte` (read in the code). They were
@@ -130,7 +163,8 @@ Tests that have not run, by file. In `apps/web/tests/`:
 | `server/draw-together-late.spec.ts` (new in part 6) | RT-09.3, RT-09.7 |
 | `server/draw-together-lost-network.spec.ts` (new in part 6) | RT-09.3 |
 | `server/draw-together-whole.spec.ts` (new in part 6) | RT-08.1, RT-08.4, RT-09.1, RT-09.2, RT-09.6 |
-| `performance/draw-together-speed.spec.ts` (new in part 6) | RT-09.8 |
+| `performance/draw-together-smoothness.spec.ts` (new in part 7) | RT-09.9 to RT-09.11 |
+| `performance/draw-together-speed.spec.ts` (new in part 6, its helpers moved in part 7) | RT-09.8 |
 | `server/draw-together.spec.ts` (steps now in `draw-together-steps.ts`) | RT-09.1, RT-09.2, RT-09.4, RT-09.5 |
 | `server/follow-person.spec.ts` | RT-08.1 to RT-08.3, RT-08.7 |
 | `server/follow-presenting.spec.ts` | RT-08.4, RT-08.5 |
@@ -202,7 +236,7 @@ of `presence-crowd-steps.ts` (`presence-crowd.spec.ts`, `presence-speed.spec.ts`
   icon. Dragging a table to the canvas's edge scrolls and does not end following. A table that is being
   dragged when the leader begins to present goes back to its place, since presenting is read-only (read in the
   code, not tried).
-- Decisions: D1 to D17.
+- Decisions: D1 to D20.
 - Files: `apps/web/src/lib/features/canvas-ui/presentation/` (`drawing-together.svelte.ts`, `drawing-sender.ts`,
   `drawing-steps.ts`, `shared-drawings.svelte.ts`, `drawing-glide.ts`, `drawing-server-copy.ts` for the tests),
   `apps/web/src/lib/features/canvas/other-people-layer.svelte`, `apps/web/src/lib/features/live/live-session.svelte.ts`,

@@ -329,6 +329,9 @@ Phase 4b, server mode (owner, 2026-12-31). Plan: [02-feature-inventory.md](../02
 - [ ] RT-09.6 Drawings are in no table, log line, version, export or undo step of the diagram, and `revision` and `updated_at` stay (a Rust test). A text shows as text, whatever it holds.
 - [ ] RT-09.7 The server bounds what one person can share, in size, number and messages a second, and refuses the rest without closing the connection of an honest editor; the person reads "There are too many drawings to share." An editor sends at most 10 messages a second. Everybody with a level can share, and at none it ends at once (Rust tests).
 - [ ] RT-09.8 With five people drawing at the same time on the 500-table diagram no main-thread task is over 50 ms.
+- [ ] RT-09.9 While somebody draws or points without a stop, their stroke and their laser move in at least 95% of the watcher's frames and never stand still for more than 100 ms, also when messages come up to 80 ms late. The laser's trail follows a quick circle within 3 pixels at 100%.
+- [ ] RT-09.10 From the pen of the one to the screen of the other it takes at most 250 ms in the middle and at most 400 ms for 95 of 100 places, on a server on the same computer.
+- [ ] RT-09.11 With five people drawing on the 500-table diagram the watcher's page is at most 25 points busier than while they only move their pointers, and the server's process needs at most 10% of one core. A frame costs at most 1.5 times as much with a stroke of 3,000 points as with one of 100.
 
 ## DS-01 Threads
 

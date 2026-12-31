@@ -2,8 +2,6 @@
 // server build against the real binary, as in presence-speed.spec.ts. The page is one of them, and the
 // connections of the other four are made outside the browser. Each measurement may be made once more
 // when a task is too long.
-import type { LiveDrawingMessage } from "@dbtablesketch/core-protocol";
-
 import {
   chooseTool,
   isDrawing,
@@ -12,12 +10,7 @@ import {
   share,
 } from "../server/draw-together-steps";
 import { present } from "../server/follow-steps";
-import {
-  connectPerson,
-  type CrowdConnection,
-  keepMoving,
-  makeCrowd,
-} from "../server/presence-crowd-steps";
+import { connectPerson, keepMoving, makeCrowd } from "../server/presence-crowd-steps";
 import { recordLiveFrames } from "../server/presence-steps";
 import { expect, test } from "../server/server-fixture";
 import {
@@ -27,6 +20,12 @@ import {
   strokeAlong,
 } from "./canvas-speed-pages";
 import {
+  earlierStrokeCount,
+  keepDrawing,
+  penPlace,
+  pointsPerMessage,
+} from "./drawing-smoothness-pages";
+import {
   budget,
   describeReport,
   middleTable,
@@ -35,79 +34,13 @@ import {
   recordWhile,
 } from "./live-speed-pages";
 
-type DrawingSteps = LiveDrawingMessage["steps"];
-type Place = { x: number; y: number };
-
 const otherPeopleCount = 4;
-/** What each of the others has drawn before the measurement. */
-const earlierStrokeCount = 20;
 /** The most messages about drawings that a person gets in a second, and that they send (RT-09.7). */
 const mostReceivedPerSecond = 20;
 const mostSentPerSecond = 10;
 /** Messages that waited just before the first second and came in it. */
 const lateMessages = 5;
 const measuredMilliseconds = 10_000;
-const drawEveryMilliseconds = 100;
-/** A hand moves about 60 times a second, so this many places come with each message. */
-const pointsPerMessage = 6;
-/** A new stroke every 2 seconds. */
-const messagesPerStroke = 20;
-
-const colors = ["red", "blue", "green", "amber"] as const;
-
-/** Where the pen of the person with this number is after so many places: round in loops. */
-function penPlace(center: Place, personNumber: number, pointNumber: number): Place {
-  const angle = personNumber * 1.5 + pointNumber / 15;
-  const radius = 120 + personNumber * 40 + 60 * Math.sin(pointNumber / 40);
-  return {
-    x: Math.round(center.x + Math.cos(angle) * radius * 1.5),
-    y: Math.round(center.y + Math.sin(angle) * radius),
-  };
-}
-
-function putStroke(
-  personNumber: number,
-  strokeNumber: number,
-  points: Place[],
-): DrawingSteps[number] {
-  return {
-    kind: "put_stroke",
-    before: null,
-    stroke: {
-      id: `stroke-${strokeNumber}`,
-      tool: strokeNumber % 5 === 4 ? "highlighter" : "pen",
-      color: colors[personNumber]!,
-      width: 4,
-      points,
-    },
-  };
-}
-
-/** Everybody turns their toggle on, has drawn before, and draws on until the answer is called. */
-function keepDrawing(crowd: readonly CrowdConnection[], center: Place): () => void {
-  const timers = crowd.map((connection, personNumber) => {
-    const placesFrom = (firstPoint: number, count: number) =>
-      Array.from({ length: count }, (_, place) =>
-        penPlace(center, personNumber, firstPoint + place),
-      );
-    const earlierStrokes = Array.from({ length: earlierStrokeCount }, (_, strokeNumber) =>
-      putStroke(personNumber, strokeNumber, placesFrom(strokeNumber * 45, 60)),
-    );
-    connection.draw([{ kind: "sharing", is_on: true }, ...earlierStrokes]);
-    let messageNumber = 0;
-    return setInterval(() => {
-      const strokeNumber = earlierStrokeCount + Math.floor(messageNumber / messagesPerStroke);
-      const points = placesFrom(messageNumber * pointsPerMessage, pointsPerMessage);
-      connection.draw([
-        messageNumber % messagesPerStroke === 0
-          ? putStroke(personNumber, strokeNumber, points)
-          : { kind: "add_points", id: `stroke-${strokeNumber}`, points },
-      ]);
-      messageNumber += 1;
-    }, drawEveryMilliseconds);
-  });
-  return () => timers.forEach((timer) => clearInterval(timer));
-}
 
 test(`RT-09.8 with ${otherPeopleCount + 1} people drawing on ${budget.tableCount} tables no main-thread task is over ${budget.longestTaskMilliseconds} ms`, async ({
   page,
