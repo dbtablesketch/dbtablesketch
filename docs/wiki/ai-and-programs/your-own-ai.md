@@ -20,6 +20,9 @@ entries are for an AI of your own:
 - **AI prompts** opens a page with prompts, with which a chat designs a new
   diagram. See [AI prompts](../editor/links-and-tools.md#ai-prompts).
 
+On a server whose admin has set it up, the button also has
+[the assistant](./assistant.md), which answers beside the diagram.
+
 In a narrow window the button is not there. **Take to your AI** is also in the
 **Edit** menu.
 
@@ -65,8 +68,8 @@ settings, its database or the sample rows of a table.
 ## The review
 
 The review shows changes before they are made. It is the same for the answer of a
-chat, for what an agent suggests, and for a [proposal](./proposals.md). Nothing in
-the diagram changes until you click **Apply**.
+chat, for what an agent or [the assistant](./assistant.md) suggests, and for a
+[proposal](./proposals.md). Nothing in the diagram changes until you click **Apply**.
 
 An AI can be wrong, and its changes can look right all the same. Look above all
 at what is removed.
@@ -82,7 +85,8 @@ New tables are placed beside the tables they belong to. Nothing that is there
 moves, unless the changes say so.
 
 **The list** beside it has every change, with the old and the new value, such as
-"price: decimal(8,2) to decimal(10,2)". At its end are the
+"price: decimal(8,2) to decimal(10,2)". If tables, columns, relationships or enums
+would be removed, **These would be lost** names them first. At the end are the
 [issues](../editor/issues.md) that the changes would bring (**New issues**) and
 those they would solve (**Solved issues**).
 

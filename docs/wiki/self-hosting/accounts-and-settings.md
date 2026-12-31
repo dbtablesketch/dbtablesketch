@@ -137,9 +137,9 @@ change; no restart is needed.
 | **Update check** | Off | Looks for [new versions](#updates) |
 | **Keep log for days** | 365 | How long the [audit logs](./audit-log.md) of the server and its teams keep an event, from 30 to 3650 days |
 
-Below them are three sections of their own: [**Email**](./email.md),
-[**Single sign-on**](./single-sign-on.md) and [**Updates**](#updates). The
-first two have their own save button.
+Below them are four sections of their own: [**Email**](./email.md),
+[**Single sign-on**](./single-sign-on.md), [**Assistant**](./assistant.md) and
+[**Updates**](#updates). The first three have their own save button.
 
 ### The playground
 

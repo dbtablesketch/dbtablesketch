@@ -23,6 +23,7 @@ Each level includes the ones before it.
 | Delete a proposal | No | Only those of your own token | Yes | Yes |
 | Apply, decline and reopen proposals | No | No | Yes | Yes |
 | Change the diagram, import into it | No | No | Yes | Yes |
+| Ask [the assistant](../ai-and-programs/assistant.md) about it | No | No | Yes | Yes |
 | Tag and restore versions | No | No | Yes | Yes |
 | Put it into a folder | No | No | Yes | Yes |
 | Delete other people's messages | No | No | Yes | Yes |

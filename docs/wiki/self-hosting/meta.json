@@ -12,6 +12,7 @@
     "users",
     "email",
     "single-sign-on",
+    "assistant",
     "audit-log"
   ]
 }
