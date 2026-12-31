@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-31.
 - [x] Part 1 API tokens, the REST API and agents (2026-12-31; committed, not pushed, so no test has run)
-- [ ] Part 2 Proposals, your own AI, and an agent in the browser
+- [x] Part 2 Proposals, your own AI, and an agent in the browser (2026-12-31; committed, not pushed, so no test has run)
 - [ ] Part 3 The assistant, for people and for the admin
 - [ ] Part 4 The rest, and one reading of the whole
 
@@ -85,26 +85,30 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D3 (2026-12-31, adviser): setting the assistant up is a page of its own in `self-hosting/`, and what a person sees of it stands in `ai-and-programs/`. Reason: the admin and the person who asks are two readers, as with email.
 - D4 (2026-12-31, adviser): `self-hosting/binaries.md` goes until 1.0.0. Reason: a new release has no server files (D33), and the docs say what works today.
 - D5 (2026-12-31, part 1): the docs name the pages `/api/` and `/mcp/` in words ("**REST API**, in the menu of these docs"), without a link. Reason: a build without the release's files has no such page, so a link fails the crawl (WS-10.1) and `reference-absent.spec.ts`, which reads every docs page and `llms-full.txt` for it. The docs' sidebar has the link by itself once the page is there. For the same reason no title or description of a docs page says "REST API" or "MCP": `/llms.txt` lists them, and WS-08.3 checks it for those words.
+- D6 (2026-12-31, part 2): the review of changes is explained once, in `your-own-ai.md#the-review`, and what only a proposal has (Edited since, a change that does not fit, the version from before) on `proposals.md`. Reason: the review is in both ways to run the app, proposals only in Self-Hosted.
+- D7 (2026-12-31, part 2): who may read, send, delete and decide about proposals has four rows in the table of `working-together/access.md`, a page the part did not name. Reason: that table is the one place for levels (D4 of docs-for-beta-3), and `proposals.md` links it.
 
 ## Handoff
 
-- Done: part 1. `ai-and-programs/api-tokens.md` (a token, what it opens, when it stops, a first request, reading, making, the same request again, limits, errors) and `connect-an-agent.md` (the address, the settings of the four programs, what an agent can do and cannot, links without a token, what goes wrong). The new folder is in `docs/wiki/meta.json` after `working-together`. The settings page has the three switches and a section Programs and agents; the proxy page has a section of that name, and the public address does five things.
-- Each example and the Rust test that sends the same (in `crates/dbtablesketch-server/tests/`):
-  - the list, its pages and guests: `v1_list.rs` (`ap_02_1_*`, `ap_02_2_*`); the answer shown is the example of `openapi/v1.json`, with a public address in `url`;
-  - the schema, short, in full and as Markdown: `v1_schema.rs` (`ap_04_1_each_dialect_*`), `v1_schema_markdown.rs` (`ap_04_3_*`); the document: `v1_whole_document.rs` (`ap_05_1_*`);
-  - `If-None-Match`: `v1_entity_tags.rs` (`ap_10_1_every_answer_has_a_tag_*`);
-  - `bakery.json` is the description's own SQL example, sent by `v1_creating.rs` (`ap_06_1_each_example_*`), its left out view too; the SQL file is the same request with other values;
-  - the copy: `v1_creating_documents.rs` (`ap_05_2_a_document_that_was_read_*`);
-  - `Idempotency-Key`: `v1_idempotency.rs` (`ap_06_6_the_same_request_*`, `ap_06_6_another_body_*`);
-  - the refused token: `v1_door.rs` (`ap_01_3_*`); links without a token: `mcp_anonymous.rs` (`mc_02_5_*`).
-- New test, not run yet: `website/lib/docs/connect-an-agent-page.test.ts` compares the settings on the page with those of the app (`agent-setup-texts.ts`), for each program.
-- Not run: any test, lint or type check (rules). Ran: prettier on the changed files and `bun scripts/ci/links.ts`. Nothing is pushed.
-- To link: `api-tokens.md#make-a-token`, `#what-a-token-opens`, `#when-a-token-stops-working`, `#limits`; `connect-an-agent.md#connect-it`, `#what-an-agent-can-do`, `#links-without-a-token`; `accounts-and-settings.md#programs-and-agents`; `https-and-proxy.md#programs-and-agents`.
-- For part 2: both pages speak of proposals without a link. Once `proposals.md` is there, link it from `api-tokens.md` (the list at the top) and `connect-an-agent.md` (What it cannot do), and add the new pages to `ai-and-programs/meta.json`. How a program sends a proposal is not on `api-tokens.md`.
+- Done: parts 1 and 2. Part 2 made `ai-and-programs/your-own-ai.md` (the AI button, Take to your AI, the review, an agent in the browser and its switch) and `proposals.md`, both in `meta.json` in the order your own AI, proposals, API tokens, agents. `api-tokens.md` has Propose a change and four more error codes, `connect-an-agent.md` links proposals. `access.md` has the four rows of D7 and says that proposals move along; `versions.md` names the version before a proposal; `live-editing.md` (Undo) names the review; `links-and-tools.md`, `import.md` and `export.md` lead to Take to your AI. AI prompts stays in `links-and-tools.md` and is linked. `keyboard-shortcuts.md` had Alt+K already.
+- Which test shows what `proposals.md` says (Rust: `crates/dbtablesketch-server/tests/`, browser: `apps/web/tests/server/`):
+  - read: anyone with the diagram, `proposal_rights.rs` (`pr_07_1_*`); the tab, its number and rows, `proposals-panel.spec.ts` (PR-02.1, PR-02.2, PR-02.5); the link, `proposal-link.spec.ts` (PR-02.3);
+  - send, with Can comment: `v1_proposals.rs` (`ap_07_2_*`), at most 100 open `pr_01_4_*`;
+  - look: `proposal-review.spec.ts` (PR-03.1 to PR-03.6, PR-05.2);
+  - apply, with Can edit: `pr_07_1_*`, `proposal-review.spec.ts` (PR-07.4); one's own, and only in the review, `apply-proposal.spec.ts` (PR-07.3); undo and Reopen proposal there (PR-04.4), what the others read (PR-04.3); the version, `proposal_applying.rs` (`vh_07_1_*`) and `proposal-version.spec.ts`; without a live connection, `apply-proposal-without-live.spec.ts` (PR-04.8);
+  - decline and reopen, with Can edit: `pr_07_1_*`, `proposals_api.rs` (`pr_04_5_*`, `pr_04_6_*`, `pr_06_2_*`), `proposals-preview.spec.ts` (PR-04.5);
+  - delete, with Can edit or one's own with Can comment: `pr_07_1_*`, `proposals_api.rs` (`pr_06_3_*`), `proposals-preview.spec.ts` (PR-07.4);
+  - 30 days: `proposal_store.rs` (`pr_06_1_*`); two at once: `proposal_moment.rs` (`pr_04_7_*`); a sender who leaves: `proposals_of_accounts.rs` (`pr_07_5_*`); moving: `diagram_moves.rs` (`pr_01_5_*`); copies, files and public links: `proposals_in_public.rs`.
+- `your-own-ai.md`: `take-to-ai*.spec.ts` and `change-review*.spec.ts` in `apps/web/tests/e2e/`, `ai-menu.spec.ts`, and `agent-*.spec.ts` in both folders (MC-08).
+- The request in `api-tokens.md` (Propose a change) is the first operation of the example in `openapi/v1.json`, a new date column, with another table and other names; `v1_proposal_example.rs` (`ap_07_6_the_example_of_the_description_*`) sends that example. The page's own text is sent by no test. Reading it later: `v1_proposal_reading.rs` (`ap_07_4_*`).
+- Not run: any test, lint or type check (rules). Ran: prettier on the changed files (it passes over `docs/wiki/*.md`) and `bun scripts/ci/links.ts`, which passed. Nothing is pushed. From part 1, also not run yet: `website/lib/docs/connect-an-agent-page.test.ts`.
+- To link: `your-own-ai.md#the-review`, `#apply-or-close`, `#when-you-cannot-apply`, `#take-to-your-ai`, `#an-agent-in-your-browser`; `proposals.md#go-back`; and from part 1 `api-tokens.md#make-a-token`, `#what-a-token-opens`, `#when-a-token-stops-working`, `#limits`, `connect-an-agent.md#connect-it`, `#what-an-agent-can-do`, `accounts-and-settings.md#programs-and-agents`, `https-and-proxy.md#programs-and-agents`.
+- For part 3: link the review instead of explaining it again, and say only what the assistant does differently (Undo all). `your-own-ai.md` says that two entries of the AI button are for an AI of your own and does not name Ask the assistant: link `assistant.md` there. `meta.json` gets `assistant` after `your-own-ai` (D2).
 - For part 4: `self-hosting/audit-log.md` does not list API tokens (made and revoked: personal ones in the server's log, a team's in the team's), `self-hosting/email.md` lacks the email about a new token, the roles table of `working-together/teams.md` lacks seeing and revoking the team's tokens, and `index.md` does not name the new folder.
-- Seen in the app, for the adviser: the texts on `/settings/tokens` (`description`, `scopeHints.read`), on a team's tokens and at API for programs in the instance settings still say that a program can list diagrams and read "what each of them is". A token with Read also reads the whole schema.
-- Checked by the adviser on the commit a20c5f20 (part 1), read whole against the app's setup texts and the routes: nothing was found. Its new test has not run.
-- Left: parts 2 to 4.
-- Decisions: D1 to D5.
-- Files: `docs/wiki/ai-and-programs/` (`meta.json`, `api-tokens.md`, `connect-an-agent.md`), `docs/wiki/meta.json`, `docs/wiki/self-hosting/accounts-and-settings.md`, `https-and-proxy.md`, `website/lib/docs/connect-an-agent-page.test.ts`.
+- WebMCP, looked at on 2026-12-31: the repository variable `ORIGIN_TRIAL_TOKEN` is not set and the live app has no trial token, so the page says that Chrome needs it turned on in `chrome://flags`. Once the owner has set the variable, that is no longer so on the website, and `your-own-ai.md` has to say it.
+- Seen in the app, for the adviser: the texts on `/settings/tokens` (`description`, `scopeHints.read`), on a team's tokens and at API for programs in the instance settings still say that a program can list diagrams and read "what each of them is". A token with Read also reads the whole schema. Part 2 found nothing new.
+- Checked by the adviser on the commit a20c5f20 (part 1), read whole against the app's setup texts and the routes: nothing was found.
+- Left: parts 3 and 4.
+- Decisions: D1 to D7, D6 and D7 new.
+- Files: of part 2 `docs/wiki/ai-and-programs/` (all five), `docs/wiki/editor/` (`export.md`, `import.md`, `links-and-tools.md`, `versions.md`), `docs/wiki/working-together/` (`access.md`, `live-editing.md`).
 - Open questions: none.

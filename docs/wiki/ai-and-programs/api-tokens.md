@@ -11,8 +11,8 @@ agent](./connect-an-agent.md).
 A program with a token can:
 
 - list the diagrams of one place and read each of them;
-- with **Read and write**, also make new diagrams there, and propose changes to
-  those that are there, which a person applies or declines.
+- with **Read and write**, also make new diagrams there, and [propose changes](./proposals.md)
+  to those that are there, which a person applies or declines.
 
 It can never change a diagram by itself, share it or delete it.
 
@@ -244,6 +244,65 @@ Within 24 hours, the same request with the same key gives the first diagram and
 does not make a second one. `warnings` and `skipped` are empty then. The same
 key with another request is refused.
 
+## Propose a change
+
+A program cannot change a diagram that is there. With **Read and write**, it sends
+a [proposal](./proposals.md), and a person decides. You need at least **Can
+comment** on the diagram.
+
+The changes name what is there by its `id`, which `/schema` has. This one adds a
+column to a table. Save it as `proposal.json`, with the `id` of your table:
+
+```json
+{
+  "title": "Add the day of birth",
+  "message": "The order form asks for it.",
+  "patch": {
+    "version": 1,
+    "ops": [
+      {
+        "op": "column.add",
+        "table_id": "0193c5d2-7a40-7000-8000-00000000b001",
+        "column": {
+          "id": "born_on",
+          "name": "born_on",
+          "type": { "name": "date", "params": [], "array_dims": 0 },
+          "nullable": true
+        }
+      }
+    ]
+  }
+}
+```
+
+Then send it:
+
+```sh
+curl "https://diagrams.example.com/v1/diagrams/0193c5d2-7a40-7000-8000-00000000a001/proposals" \
+  -H "Authorization: Bearer $DBTABLESKETCH_TOKEN" \
+  -H "Content-Type: application/json" \
+  --data-binary @proposal.json
+```
+
+- `title` has up to 80 characters. `message` can be left out, and has up to 2,000.
+- `patch` is a [list of changes](../editor/links-and-tools.md#links-made-by-a-program).
+  Choose any `id` for what is new; the server gives it another one. A proposal
+  cannot change the diagram's name, settings or database, or sample rows.
+- The server tries the changes at once. If one does not fit, nothing is stored,
+  and `op_index` says which one it was, counted from 0.
+- An `Idempotency-Key` works as for [a new diagram](#send-a-request-again).
+
+The answer has the `id` of the proposal, and a `url` that opens its review. Ask
+later what became of it:
+
+```sh
+curl "https://diagrams.example.com/v1/proposals/0193c5d2-7a40-7000-8000-00000000c001" \
+  -H "Authorization: Bearer $DBTABLESKETCH_TOKEN"
+```
+
+`state` is `open`, `applied`, `declined` or `expired`. If somebody gave a reason
+for declining it, `decline_reason` has it.
+
 ## Limits
 
 - `ddl`, `dbml` and `patch` take up to 10 MB each. The whole request, and the
@@ -274,13 +333,16 @@ A request that gets an error has stored nothing itself.
 | 401 `unauthenticated` | Send the header `Authorization: Bearer` with the token. A proxy may have removed it |
 | 401 `invalid_token` | The token is mistyped, expired or revoked. Make a new one |
 | 403 `insufficient_scope` | Use a token with **Read and write** |
+| 403 `forbidden` | You can only view this diagram. To propose a change, you need **Can comment** |
 | 403 `sign_in_again` | Sign in to the server in a browser. The token [then works again](#when-a-token-stops-working) |
 | 403 `api_closed` | The admin has turned the API off. The tokens are kept |
 | 404 `not_found` | There is no such diagram in the token's place, or you cannot open it. The answer does not say which |
 | 409 `still_creating` | The first request with this key is still running. Wait as many seconds as `Retry-After` says |
+| 409 `too_many_proposals` | The diagram has 100 open proposals. Somebody has to decide about one first |
 | 413 `schema_too_large`, `diagram_too_large` | Send less, or see [Limits](#limits) |
 | 422 `invalid_fields` | `fields` names each field that is wrong, and why |
-| 422 `invalid_schema` | The text cannot be read or has no table. `line` and `column` say where, if they are known |
+| 422 `invalid_schema` | The text cannot be read or has no table, or a change does not fit. `line` and `column`, or `op_index`, say where, if it is known |
+| 422 `no_changes` | The diagram has all of the proposed changes already |
 | 429 `rate_limited` | Wait as many seconds as `Retry-After` says |
 | 503 `busy` | Too many imports are running. Wait as many seconds as `Retry-After` says |
 

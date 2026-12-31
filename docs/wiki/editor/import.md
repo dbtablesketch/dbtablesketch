@@ -218,6 +218,9 @@ link: see [AI prompts](./links-and-tools.md#ai-prompts).
 - If one change cannot be made, nothing is imported, and the dialog says which one
   it was and why.
 
+To have a chat change what is in a diagram already, use
+[Take to your AI](../ai-and-programs/your-own-ai.md#take-to-your-ai).
+
 ## From GitHub
 
 Choose **GitHub** in the first step and enter an address:

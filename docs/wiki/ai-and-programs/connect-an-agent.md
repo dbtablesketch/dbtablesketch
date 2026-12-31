@@ -127,7 +127,7 @@ the diagram. If the agent sends the same schema with the same name again within
 
 ### What it cannot do
 
-- **Change a diagram.** It sends a proposal, and nothing changes until somebody
+- **Change a diagram.** It sends a [proposal](./proposals.md), and nothing changes until somebody
   who can edit the diagram applies it. To send one, you need at least **Can
   comment** on the diagram.
 - Share a diagram, make it public or give somebody access.
