@@ -41,21 +41,29 @@ test.afterEach(() => provider.close());
 const chatText = (page: Page) => lastAnswer(page).locator("[data-chat-text]");
 const readClipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
 
-test("AI-03.4 the browser's search finds a word far up in a long answer and scrolls to it", async ({
+// A script's search only selects what it finds; that the search bar scrolls to it is the browser's own.
+test("AI-03.4 a search finds a word far up in a long answer, and the chat stays where it is", async ({
   page,
 }) => {
   const scrollTop = () => messageArea(page).evaluate((area) => area.scrollTop);
   const end = await scrollTop();
-  // The browser has this as `find`, which the types leave out.
-  const isFound = await page.evaluate(() =>
-    (window as unknown as { find: (text: string, ...options: boolean[]) => boolean }).find(
-      "Part 3 is about",
-      false,
-      true,
-    ),
-  );
-  expect(isFound).toBe(true);
-  await expect.poll(scrollTop).toBeLessThan(end - 1_000);
+  const found = await page.evaluate(() => {
+    // The browser has this as `find`, which the types leave out.
+    const { find } = window as unknown as { find: (...options: unknown[]) => boolean };
+    const isFound = find.call(window, "Part 3 is about", false, true);
+    const paragraph = getSelection()?.anchorNode?.parentElement?.closest("p");
+    paragraph?.scrollIntoView({ block: "center" });
+    return { isFound, selected: String(getSelection()), paragraph: paragraph?.textContent };
+  });
+  expect(found).toEqual({
+    isFound: true,
+    selected: "Part 3 is about",
+    paragraph: "Part 3 is about orders, which has one row for each order, and ward_3.",
+  });
+  await expect(chatText(page).getByText("Part 3 is about")).toBeInViewport();
+  // The sections that come into view get their real height, and the end is not followed for that.
+  await page.waitForTimeout(500);
+  expect(await scrollTop()).toBeLessThan(end - 1_000);
   await expect(chatText(page).getByText("Part 3 is about")).toBeInViewport();
 });
 

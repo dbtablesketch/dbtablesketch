@@ -17,24 +17,6 @@ export type AnswerButtons = { copyCode: Element; locateTable: Element };
 
 const tableIdAttribute = "data-locates-table";
 
-/** The one element of a template, without the comments and empty texts that a component leaves in it. */
-export function elementOfTemplate(template: HTMLTemplateElement): Element {
-  const element = document.importNode(template.content.firstElementChild!, true);
-  removePlaceholders(element);
-  return element;
-}
-
-function removePlaceholders(parent: Node): void {
-  for (const child of [...parent.childNodes]) {
-    const isEmptyText = child.nodeType === Node.TEXT_NODE && child.textContent === "";
-    if (child.nodeType === Node.COMMENT_NODE || isEmptyText) {
-      child.remove();
-    } else {
-      removePlaceholders(child);
-    }
-  }
-}
-
 /** Does what the button of a text is for that was pressed, by pointer or by keyboard. */
 export function pressButtonIn(
   event: Event,

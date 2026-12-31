@@ -1,8 +1,6 @@
 <!-- One message of the chat, of the person or of the assistant. Both texts show as DS-10.1's Markdown
   without links (AI-01.8). An answer goes on with its suggestion and with how it ended. -->
 <script lang="ts" module>
-  /** Made once for all messages. */
-  const copyCodeClass = buttonVariants({ variant: "ghost", size: "xs" });
   /** For what the person wrote, in which a table's name is only a word. */
   const noTableNames = new TableNames([]);
 </script>
@@ -10,10 +8,9 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
 
-  import CopyIcon from "@lucide/svelte/icons/copy";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
 
-  import { Button, buttonVariants } from "@dbtablesketch/ui/components/ui/button/index.js";
+  import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
   import { copyText } from "#lib/features/sharing/copy-text.ts";
   import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
@@ -90,16 +87,9 @@
   }
 </script>
 
-{#snippet copyCodeButton()}
-  <button type="button" data-slot="button" class={copyCodeClass}>
-    <CopyIcon aria-hidden="true" />{assistantMessages.copyCode}
-  </button>
-{/snippet}
-
 {#snippet messageText(names: TableNames)}
   <AnswerText
     text={message.text}
-    {copyCodeButton}
     onCopyCode={(code) => void copyText(code, assistantMessages.codeCopy)}
     tableNames={names}
     {onLocateTable}

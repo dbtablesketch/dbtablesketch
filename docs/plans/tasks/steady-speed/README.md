@@ -84,8 +84,11 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - Part 2, the change is in and measured (Samples of part 2): a finished text of 128,000 tokens adds 4 MB of the scripts and 92,000 nodes to the page, where it added 159 MB and 301,000. No task over 50 ms in 24 of 24 repeats, each at its first attempt; the app before it failed 2 of 24 on the same runners. No limit changed.
 - How: D5, and what a finished section was read as is forgotten once it is drawn. What the person wrote is drawn in the same way, so `message-text.svelte` is for the discussions alone and out of the panel. Step 3 of the part's Code (sections far out of view not in the page) is not done, since the numbers do not ask for it.
-- The size of the assistant's panel: `4f032231` had 46,041 bytes of 45,000, which failed `server e2e build` and so kept the server e2e tests from running. The code was made smaller after it; the budget is as it was. Only CI measures the real size.
-- New tests: `answer-section-drawing.test.ts` (unit, same elements as the discussions' after every piece), `tests/server/assistant-answer-reading.spec.ts` (find in page, copying all, the buttons, what a screen reader gets).
+- The size of the assistant's panel: 44,617 bytes of 45,000 on `f42daa06`, after 46,041 on `4f032231`; the budget is as it was.
+- The buttons in a text are drawn once off the page and copied (`answer-buttons.ts`, `copy-code-button.svelte`).
+- `answer-section.svelte` stays a file of its own; folding it into `answer-text.svelte` would save few bytes and needs the file deleted.
+- New tests: `answer-section-drawing.test.ts` (unit, same elements as the discussions' after every piece), `tests/server/assistant-answer-reading.spec.ts` (finding a word, copying all, the buttons, what a screen reader gets). A test cannot press the browser's own search bar: a script's search only selects what it finds, so the test looks that the word is found in a section out of view and that the chat stays there once it is scrolled to. That the bar itself scrolls there is only thought; `skipped-out-of-view.ts` is as it was.
+- CI on `f42daa06`: all passed but two tests of `server e2e (1/5)`, both mended in the commit after it (templates in a message, which the attack test refuses, and the search test above), and `server tests (PostgreSQL 15)`, where every test passed and the upgrade step met 0.1.0-beta.4 while it was being published. AC-06.1 in `confirm-email.spec.ts` passed at its retry.
 - The sampling job measures all three tests again. To compare two apps, its comment says what to add.
 
 - Done: part 1. The log of each counted attempt of AI-03.4 (the text), PR-03.7 and PF-01.5 names the collections in its long tasks and the longest one outside them (`apps/web/tests/performance/garbage-collections.ts`), and a fixed piece of work is timed before and after each test. No limit, number of attempts or size of a measurement changed.
@@ -154,3 +157,5 @@ Causes of the failed tests: AI-03.4 on 1.5 was not traced (105 and 52 ms, 77 ms 
 - Together: the middle one 20 ms before and 8 after, the worst 139 and 42, over 50 ms 4 of 26 and none of 24. The longest young collection: 25 ms at worst before, 7 after.
 - The two longest after it (32 and 42 ms) are nearly all marking of the page's elements. So what is left there is the number of elements, and the worst one has 8 ms of room.
 - The browser names only tasks over 50 ms, so the longest task of an attempt without one is not known, only that it was at most that.
+
+All three tests on `f42daa06` (run 53039207790), 24 repeats, traced, attempts over 50 ms: AI-03.4 none of 24 again, each at its first attempt; opening a review 2 of 60 (51 ms at worst); a review that follows 6 of 30 (102 ms); presenting 500 tables at 35% 2 of 26 (52 ms). Those at 2,000 tables have limits of their own.

@@ -3,23 +3,16 @@
   section more, so no text of any length makes the page wait. One that is there from the start, as in
   a kept chat, is drawn from its end up, where the person is. -->
 <script lang="ts">
-  import { untrack, type Snippet } from "svelte";
+  import { untrack } from "svelte";
 
   import AnswerSection from "./answer-section.svelte";
-  import {
-    elementOfTemplate,
-    pressButtonIn,
-    type AnswerButtons,
-  } from "./answer-section-drawing.ts";
+  import { pressButtonIn } from "./answer-section-drawing.ts";
   import { AnswerSectionReader, mostNewCharacters, textToDrawNext } from "./answer-sections.ts";
   import type { TableNames } from "./named-table.ts";
   import { likelyHeight, skippedOutOfView } from "./skipped-out-of-view.ts";
-  import TableNameButton from "./table-name-button.svelte";
 
   type Props = {
     text: string;
-    /** The button below a block of code. Its copies in the answer call `onCopyCode`. */
-    copyCodeButton: Snippet;
     onCopyCode: (code: string) => void;
     /** The diagram's tables, whose names locate them (AI-06.6). */
     tableNames: TableNames;
@@ -30,24 +23,11 @@
     onDrawn: () => void;
   };
 
-  let { text, copyCodeButton, onCopyCode, tableNames, onLocateTable, growAbove, onDrawn }: Props =
-    $props();
+  let { text, onCopyCode, tableNames, onLocateTable, growAbove, onDrawn }: Props = $props();
 
   const sectionsPerFrame = 1;
   /** New pieces wait so long after the last ones were drawn: each time the last section is read again. */
   const drawingPauseMilliseconds = 50;
-
-  let copyCodeTemplate: HTMLTemplateElement;
-  let locateTableTemplate: HTMLTemplateElement;
-  let buttons: AnswerButtons | null = null;
-
-  function getButtons(): AnswerButtons {
-    buttons ??= {
-      copyCode: elementOfTemplate(copyCodeTemplate),
-      locateTable: elementOfTemplate(locateTableTemplate),
-    };
-    return buttons;
-  }
 
   const reader = new AnswerSectionReader();
   let drawnText = $state(untrack(() => text));
@@ -120,11 +100,6 @@
   });
 </script>
 
-<!-- Before the sections, which make copies of what is in them. -->
-<template bind:this={copyCodeTemplate}>{@render copyCodeButton()}</template>
-<template bind:this={locateTableTemplate}
-  ><TableNameButton name="" tableId="" {onLocateTable} /></template
->
 <!-- The buttons in the text have the keyboard's way to press them, and this hears of it. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div
@@ -137,7 +112,7 @@
       class={sections.length > 1 ? skippedOutOfView : ""}
       style:contain-intrinsic-block-size={likelyHeight(section.text.length)}
     >
-      <AnswerSection {section} {tableNames} {getButtons} />
+      <AnswerSection {section} {tableNames} />
     </div>
   {/each}
 </div>
