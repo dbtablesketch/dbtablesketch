@@ -43,7 +43,7 @@ function createAccess(
   function chooseTool() {
     editor.tool = "thread";
     // A new pin has to be seen among the others (DS-13.5).
-    editor.areThreadsShown = true;
+    editor.setThreadsShown(true);
   }
   const isTabShown = () => editor.isRightPanelOpen && editor.rightPanelTab === "threads";
   const { thread, threads, showThreads, unread } = canvasThreadCommandMessages;
@@ -63,7 +63,7 @@ function createAccess(
       id: "view.threadPins",
       label: showThreads,
       isChecked: () => editor.areThreadsShown,
-      run: () => (editor.areThreadsShown = !editor.areThreadsShown),
+      run: () => editor.setThreadsShown(!editor.areThreadsShown),
     },
     {
       id: "view.threads",

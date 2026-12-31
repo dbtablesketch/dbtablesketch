@@ -18,6 +18,8 @@ export type ThreadToolPorts = {
   load: () => Promise<boolean>;
   /** Calls back once the page has a canvas. */
   whenCanvasShown: (then: () => void) => void;
+  /** Shows the pins, among which a new one has to be seen (DS-13.5). */
+  showPins: () => void;
   /** The state of the canvas threads with what is typed, null until it is loaded. */
   threads: () => DiscussionsState | null;
   /** Shows the pin of a thread that was just stored. */
@@ -66,7 +68,7 @@ export class ThreadTool {
    * another tool meanwhile keeps that one.
    */
   async choose(): Promise<void> {
-    const { canvas, load, tellNotLoaded, whenCanvasShown } = this.#ports;
+    const { canvas, load, showPins, tellNotLoaded, whenCanvasShown } = this.#ports;
     const toolBefore = canvas().tool;
     if (!this.canPlace) {
       return;
@@ -76,7 +78,10 @@ export class ThreadTool {
       return;
     }
     if (this.canPlace && canvas().tool === toolBefore) {
-      whenCanvasShown(() => (canvas().tool = "thread"));
+      whenCanvasShown(() => {
+        canvas().tool = "thread";
+        showPins();
+      });
     }
   }
 

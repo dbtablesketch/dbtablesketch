@@ -1,21 +1,22 @@
 <!--
   The pins of the canvas threads on the editor's canvas (DS-12.1), in diagram units: says where its objects
-  are, moves the canvas to a pin that is asked for, and has the pins dragged (DS-13.3). Loaded once the diagram has a canvas thread (load-discussions-panel.ts).
+  are, moves the canvas to a pin that is asked for, zooms in where a click is on several (DS-13.4), and has
+  the pins dragged (DS-13.3). Loaded once the diagram has a canvas thread (load-discussions-panel.ts). It stays
+  while the pins are hidden (DS-13.5), since moving a pin by its menu asks it for places.
 -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
 
   import { pinColorNumber } from "#lib/features/canvas-threads/pin-colors.ts";
+  import { areaWherePinsPart } from "#lib/features/canvas-threads/gathered-pins.ts";
   import { followPinPress, type PointerPlace } from "#lib/features/canvas-threads/pin-drag.ts";
   import {
     newPinAt,
-    spotOfPin,
-    type Box,
     type NewPin,
     type Place,
+    type ShownPin,
   } from "#lib/features/canvas-threads/pin-places.ts";
   import ThreadPinsLayer from "#lib/features/canvas-threads/thread-pins-layer.svelte";
-  import { pinsOnCanvas } from "#lib/features/canvas-threads/threads-on-canvas.ts";
   import {
     discussedObject,
     type DescribeObject,
@@ -23,14 +24,13 @@
   } from "#lib/features/discussions/discussion-object.ts";
   import type { EditorDiscussions } from "#lib/features/discussions/editor-discussions.svelte.ts";
   import { canvasThreadMessages } from "#lib/i18n/canvas-thread-messages.ts";
-  import type { DiscussionAnchor, PinnedThread } from "#lib/server-api/discussions-client.ts";
   import { useDiagramIndex } from "#lib/state/diagram-index.svelte.ts";
   import { useLayoutState } from "#lib/state/layout-state.svelte.ts";
   import { useSelectionState } from "#lib/state/selection-state.svelte.ts";
-  import { useViewportState } from "#lib/state/viewport-state.svelte.ts";
+  import { maximumZoom, useViewportState } from "#lib/state/viewport-state.svelte.ts";
 
   import type { CanvasLayerView } from "./canvas-layer-view.ts";
-  import { connectableObjects, objectBoxes } from "./discussed-boxes.ts";
+  import { drawnPlacesOf } from "./drawn-places.svelte.ts";
 
   type Props = {
     discussions: EditorDiscussions;
@@ -48,13 +48,11 @@
   const selection = useSelectionState();
   const viewport = useViewportState();
 
-  const boxes = $derived(
-    objectBoxes(index, canvasView.nodes, canvasView.detail, layout.columnDisplay),
-  );
-  const boxOf = (anchor: DiscussionAnchor): Box | null =>
-    anchor.kind === "diagram" ? null : (boxes.get(anchor.id) ?? null);
+  const places = $derived(drawnPlacesOf(canvasView, discussions, { index, layout, selection }));
   const findObject: FindObject = (kind, objectId) => discussions.findObject(kind, objectId);
   const { pinMoves } = $derived(discussions);
+
+  const pinAt = (spot: Place): NewPin => newPinAt(spot, places.connectable, places.noteBoxes);
 
   /** Where the pointer has the dragged pin, and what it would be connected to there. */
   let pointer = $state.raw<PointerPlace | null>(null);
@@ -63,27 +61,38 @@
   const aim = $derived(draggedSpot && pinAt(draggedSpot));
   const connecting = $derived.by(() => {
     const { draggedThreadId } = pinMoves;
-    const box = aim === null || !isOnCanvas(pointer) ? null : boxOf(aim.anchor);
+    const box = aim === null || !isOnCanvas(pointer) ? null : places.boxOf(aim.anchor);
     return draggedThreadId === null || box === null ? null : { threadId: draggedThreadId, box };
   });
 
-  /** A dragged pin is free for as long, with its point at the pointer. */
-  function asDragged(thread: PinnedThread): PinnedThread {
-    return thread.id === pinMoves.draggedThreadId && draggedSpot !== null
-      ? { ...thread, anchor: { kind: "diagram" }, pin: draggedSpot }
-      : thread;
-  }
-  const pins = $derived(
-    pinsOnCanvas(discussions.pinnedThreads.map(asDragged), findObject, boxOf, pinMoves.seenSpots),
-  );
+  /**
+   * A dragged pin is free for as long, with its point at the pointer, and joins no other. It keeps its
+   * place in the list, since an element that is moved in the page loses the pointer.
+   */
+  const pins = $derived.by((): readonly ShownPin[] => {
+    const { draggedThreadId } = pinMoves;
+    const spot = draggedSpot;
+    if (draggedThreadId === null || spot === null) {
+      return places.pins;
+    }
+    return places.pins.flatMap((pin): ShownPin[] => {
+      const dragged = pin.threads.find(({ threadId }) => threadId === draggedThreadId);
+      if (dragged === undefined) {
+        return [pin];
+      }
+      const [first, ...others] = pin.threads.filter((thread) => thread !== dragged);
+      return [
+        { ...spot, threads: [{ ...dragged, anchor: { kind: "diagram" }, pin: spot }] },
+        ...(first === undefined ? [] : [{ ...pin, threads: [first, ...others] } as const]),
+      ];
+    });
+  });
 
   // When an object is deleted its pin stays where it was drawn last (DS-13.2).
   $effect(() => {
     for (const thread of discussions.pinnedThreads) {
-      const { anchor, pin } = thread;
-      const box = boxOf(anchor);
-      if (anchor.kind !== "diagram" && box !== null) {
-        pinMoves.seenSpots.note(thread, spotOfPin(pin, box));
+      if (places.boxOf(thread.anchor) !== null) {
+        pinMoves.seenSpots.note(thread, places.spotOf(thread));
       }
     }
   });
@@ -110,21 +119,10 @@
     );
   }
 
-  function pinAt(spot: Place): NewPin {
-    const objects = connectableObjects(index, boxes, (id) => selection.isSelected(id));
-    const noteBoxes = [...boxes].flatMap(([id, box]) =>
-      index.get(id)?.kind === "note" ? [box] : [],
-    );
-    return newPinAt(spot, objects, noteBoxes);
-  }
-
   onMount(() =>
     pinMoves.useCanvas({
-      spotOfThread: (threadId) => {
-        const pin = pins.find(({ threads }) => threads.some((one) => one.threadId === threadId));
-        return pin === undefined ? null : { x: pin.x, y: pin.y };
-      },
-      boxOfObject: (objectId) => boxes.get(objectId) ?? null,
+      spotOfThread: (threadId) => places.spotOfThread(threadId),
+      boxOfObject: (objectId) => places.boxes.get(objectId) ?? null,
       spotAt: (place) => (isOnCanvas(place) ? diagramSpot(place) : null),
       pinAt,
       viewCenter: () => viewport.viewCenter(),
@@ -181,14 +179,41 @@
       return;
     }
     // Without a place, as on a group without tables, there is nothing to move to.
-    const pin = pins.find(({ threads }) => threads.some((thread) => thread.threadId === threadId));
+    const spot = places.spotOfThread(threadId);
     untrack(() => {
       openThread.threadIdToShow = null;
-      if (pin !== undefined) {
-        viewport.centerOn({ x: pin.x, y: pin.y, w: 0, h: 0 });
+      if (spot !== null) {
+        viewport.centerOn({ ...spot, w: 0, h: 0 });
       }
     });
   });
+
+  const threadIdsOf = ({ threads }: ShownPin) => threads.map(({ threadId }) => threadId);
+
+  /** Several threads part by zooming in, or are listed where no zoom parts them (DS-13.4). */
+  function partPins({ threads }: ShownPin): boolean {
+    const { viewRectangle, zoom } = canvasView;
+    const canvasSize = { width: viewRectangle.width * zoom, height: viewRectangle.height * zoom };
+    const spots = threads.map((thread) => places.spotOf(thread));
+    const area = areaWherePinsPart(spots, canvasSize, maximumZoom);
+    if (area !== null) {
+      openThread.close();
+      viewport.showArea({ x: area.x, y: area.y, w: area.width, h: area.height });
+    }
+    return area !== null;
+  }
+
+  function openPin(pin: ShownPin) {
+    if (!partPins(pin)) {
+      void openThread.openPin(threadIdsOf(pin));
+    }
+  }
+
+  function openMenu(pin: ShownPin) {
+    if (!partPins(pin)) {
+      void openThread.openMenu(threadIdsOf(pin));
+    }
+  }
 
   /** The names that deleted objects had, which the server says with their threads. */
   const lastNames = $derived(
@@ -211,13 +236,13 @@
   {pins}
   view={canvasView.viewRectangle}
   zoom={canvasView.zoom}
-  openThreadId={openThread.threadIds[0] ?? null}
+  openThreadIds={openThread.threadIds}
   {describeObject}
   colorNumberOf={(person) => pinColorNumber(person?.id ?? null, colorsHere)}
   {connecting}
   draggedThreadId={pinMoves.draggedThreadId}
   arePassedThrough={pinMoves.isConnecting}
   onPress={mayMove ? followPress : undefined}
-  onMenu={({ threads }) => void openThread.openMenu(threads.map(({ threadId }) => threadId))}
-  onOpen={({ threads }) => void openThread.openPin(threads.map(({ threadId }) => threadId))}
+  onMenu={openMenu}
+  onOpen={openPin}
 />

@@ -1,4 +1,5 @@
-// View > Threads and its entry in the command palette (DS-12.5), which open and close the Threads tab.
+// The commands of the canvas threads in the View menu and the command palette: Threads, which opens and
+// closes their tab (DS-12.5), and Show threads, the switch of their pins (DS-13.5).
 import type { EditorCommand } from "#lib/commands/command-registry.ts";
 import { canvasThreadCommandMessages } from "#lib/i18n/canvas-thread-command-messages.ts";
 import type { LayoutState } from "#lib/state/layout-state.svelte.ts";
@@ -25,3 +26,16 @@ export function threadsTabCommand(layout: LayoutWithTabs, isOffered: () => boole
     },
   };
 }
+
+type LayoutWithPins = Pick<LayoutState, "areThreadsShown" | "setThreadsShown">;
+
+export const threadPinsCommand = (
+  layout: LayoutWithPins,
+  isOffered: () => boolean,
+): EditorCommand => ({
+  id: "view.threadPins",
+  label: canvasThreadCommandMessages.showThreads,
+  isAvailable: isOffered,
+  isChecked: () => layout.areThreadsShown,
+  run: () => layout.setThreadsShown(!layout.areThreadsShown),
+});

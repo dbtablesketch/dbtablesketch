@@ -25,8 +25,6 @@ const contextKey = Symbol("editor-preview-state");
 export class EditorPreviewState extends LayoutState {
   selection = $state<Selection | null>(null);
   tool = $state<CanvasTool>("select");
-  /** Whether the pins of threads show (DS-13.5). Not remembered here. */
-  areThreadsShown = $state(true);
   zoom = $state(1);
   /** The table the canvas should scroll into view; `sequence` repeats a request for one table. */
   locateRequest = $state<{ tableId: string; sequence: number } | null>(null);

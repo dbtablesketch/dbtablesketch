@@ -23,4 +23,6 @@ export type PreviewCanvasView = {
   tableStops: CanvasTableStops;
   focusTable: (tableId: string) => void;
   centerOn: (diagramX: number, diagramY: number) => void;
+  /** Zooms so that the view is this box, which has its proportions. */
+  showArea: (area: Rectangle) => void;
 };

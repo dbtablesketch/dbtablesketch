@@ -2894,6 +2894,9 @@
               threadTool={discussions?.threadTool.canPlace
                 ? discussionsInEditor?.threadTool
                 : undefined}
+              threadsSwitch={discussions?.isOffered
+                ? discussionsInEditor?.threadsSwitch
+                : undefined}
               bubbleOverCanvas={isPuttingThread || isPinOpen ? bubbleOverCanvas : undefined}
               onEmptyCanvasClick={() => {
                 discussions?.threadTool.close();

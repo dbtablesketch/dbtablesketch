@@ -44,6 +44,7 @@
   import CanvasView from "./canvas-view.svelte";
   import { groupRegionFor } from "./flow-elements.ts";
   import { useCanvasState } from "./canvas-state.svelte.ts";
+  import type { CanvasSwitch } from "./canvas-switch.ts";
 
   type Props = {
     session: CoreSession;
@@ -70,6 +71,8 @@
           cursor: string;
         }
       | undefined;
+    /** The switch of the pins (DS-13.5), where the editor has canvas threads. */
+    threadsSwitch?: CanvasSwitch | undefined;
     /** What is open beside a pin, over the canvas and in its pixels. */
     bubbleOverCanvas?: Snippet<[CanvasLayerView]> | undefined;
     onEmptyCanvasClick?: (() => void) | undefined;
@@ -86,6 +89,7 @@
     layerOverObjects,
     lineOverCanvas,
     threadTool,
+    threadsSwitch,
     bubbleOverCanvas,
     onEmptyCanvasClick,
   }: Props = $props();
@@ -323,7 +327,7 @@
         </div>
       {/if}
       <div class="pointer-events-auto">
-        {#if controls}{@render controls()}{:else}<CanvasControls />{/if}
+        {#if controls}{@render controls()}{:else}<CanvasControls {threadsSwitch} />{/if}
       </div>
     </div>
   {/if}

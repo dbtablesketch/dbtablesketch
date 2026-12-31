@@ -2,10 +2,12 @@
 // every state of a pin, and what is open beside one. The places of the pins are kept here, since the
 // server has none yet, and nothing outlives a reload.
 import { newObjectId } from "#lib/core";
+import { areaWherePinsPart, gatherPins } from "#lib/features/canvas-threads/gathered-pins.ts";
 import {
   boxOfPin,
   newPinAt,
   placePins,
+  spotOfPin,
   type Box,
   type CanvasThread,
   type ConnectableObject,
@@ -28,6 +30,7 @@ import type {
   DiscussionParticipant,
   DiscussionRequests,
 } from "#lib/server-api/discussions-client.ts";
+import { maximumZoom } from "#lib/state/viewport-state.svelte.ts";
 import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
 import type { PreviewCanvasView } from "./preview-canvas-view.ts";
@@ -153,7 +156,8 @@ export class PreviewCanvasThreads {
   }
 
   pinsOn(canvas: PreviewCanvasView): ShownPin[] {
-    return placePins(this.threads, (anchor) => boxOnCanvas(canvas, anchor));
+    const pinsAtSpots = placePins(this.threads, (anchor) => boxOnCanvas(canvas, anchor));
+    return gatherPins(pinsAtSpots, canvas.zoom);
   }
 
   /** What the pins cover, for the badges, which make room for them. */
@@ -200,12 +204,23 @@ export class PreviewCanvasThreads {
     return true;
   }
 
-  openPin({ threads }: ShownPin): void {
+  /** Several threads part by zooming in, or are listed where no zoom parts them (DS-13.4). */
+  openPin({ threads }: ShownPin, canvas: PreviewCanvasView): void {
     if (threads.length === 1) {
       this.open(threads[0].threadId);
       return;
     }
     this.close();
+    const { viewRectangle, zoom } = canvas;
+    const area = areaWherePinsPart(
+      threads.map(({ pin, anchor }) => spotOfPin(pin, boxOnCanvas(canvas, anchor))),
+      { width: viewRectangle.width * zoom, height: viewRectangle.height * zoom },
+      maximumZoom,
+    );
+    if (area !== null) {
+      canvas.showArea(area);
+      return;
+    }
     this.gatheredIds = threads.map(({ threadId }) => threadId);
   }
 

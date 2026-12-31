@@ -159,7 +159,7 @@
       aria-pressed={editor.areThreadsShown}
       aria-label={threadsSwitch.label}
       title={threadsSwitch.label}
-      onclick={() => (editor.areThreadsShown = !editor.areThreadsShown)}
+      onclick={() => editor.setThreadsShown(!editor.areThreadsShown)}
     >
       <threadsSwitch.Icon aria-hidden="true" class="size-4" />
     </button>

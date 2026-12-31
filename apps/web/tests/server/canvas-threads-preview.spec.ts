@@ -242,6 +242,32 @@ test("DS-12.1 of the threads at one spot one is chosen", async ({ page }) => {
   await expect(bubble(page)).toBeFocused();
 });
 
+test("DS-13.4 zoomed far out pins that would cover each other are one, and a click parts them", async ({
+  page,
+}) => {
+  await openThreadsPreview(page);
+  const countBefore = await pins(page).count();
+  await zoomTo(page, 10);
+  const gathered = pinNamed(page, /^\d+ threads here/).first();
+  await expect(gathered).toBeVisible();
+  const countFarOut = await pins(page).count();
+  expect(countFarOut).toBeLessThan(countBefore);
+  await gathered.click();
+  await expect(bubble(page)).toHaveCount(0);
+  await expect.poll(() => pins(page).count()).toBeGreaterThan(countFarOut);
+});
+
+test("DS-13.5 Show threads hides and shows the pins, and the tool shows them", async ({ page }) => {
+  await openThreadsPreview(page);
+  const countBefore = await pins(page).count();
+  const showThreads = page.getByRole("button", { name: "Show threads", exact: true });
+  await showThreads.click();
+  await expect(pins(page)).toHaveCount(0);
+  await page.keyboard.press("c");
+  await expect(pins(page)).toHaveCount(countBefore);
+  await expect(showThreads).toHaveAttribute("aria-pressed", "true");
+});
+
 test("DS-12.3 the bubble closes with Escape, its button and a click on the empty canvas", async ({
   page,
 }) => {

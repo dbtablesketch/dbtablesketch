@@ -1,6 +1,7 @@
 // The editor's part of discussions, only in the build for a server (DS-07.6): the build's constant is
 // read here, so the static build has none of it. The panel itself is loaded when its tab is first
 // shown (DS-10.6).
+import MapPinIcon from "@lucide/svelte/icons/map-pin";
 import MapPinPlusIcon from "@lucide/svelte/icons/map-pin-plus";
 
 import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
@@ -45,6 +46,8 @@ export const discussionsInEditor =
           Icon: MapPinPlusIcon,
           cursor: threadCursor,
         },
+        /** The button of Show threads beside that of Show comments (DS-13.5). */
+        threadsSwitch: { label: canvasThreadCommandMessages.showThreads, Icon: MapPinIcon },
         loadNewThread,
         loadThreadBubble,
         /** Loaded once the diagram has a canvas thread. */

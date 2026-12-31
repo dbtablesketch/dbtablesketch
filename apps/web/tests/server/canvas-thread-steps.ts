@@ -3,6 +3,7 @@ import { expect, type APIRequestContext, type Locator, type Page } from "@playwr
 
 import { newObjectId } from "../../src/lib/core/object-ids";
 import { boxOf, card } from "../e2e/canvas-behavior-pages";
+import { onlineShopId } from "./diagram-steps";
 import { discussionsAddress } from "./discussion-steps";
 
 export const canvas = (page: Page): Locator => page.getByRole("region", { name: "Diagram canvas" });
@@ -80,15 +81,16 @@ export async function storedCanvasThreads(
   return ((await answer.json()) as { canvas_threads: StoredCanvasThread[] }).canvas_threads;
 }
 
-/** Starts a canvas thread in the online shop through the API, and answers its id. */
+/** Starts a canvas thread through the API, in the online shop unless told, and answers its id. */
 export async function startCanvasThreadThroughApi(
   request: APIRequestContext,
   text: string,
   anchor: { kind: "diagram" } | { kind: "table" | "group"; id: string },
   pin: { x: number; y: number },
+  diagramId = onlineShopId,
 ): Promise<string> {
   const threadId = newObjectId();
-  const started = await request.post(discussionsAddress, {
+  const started = await request.post(`/api/diagrams/${diagramId}/discussions`, {
     data: { thread_id: threadId, message_id: newObjectId(), anchor, pin, text },
   });
   expect(started.status()).toBe(201);

@@ -19,6 +19,7 @@ function startTool() {
   const canvas: CanvasWithTool = { tool: "select" };
   const access = { canPlace: true };
   const load = vi.fn(async () => true);
+  const showPins = vi.fn();
   const showStarted = vi.fn();
   const openStarted = vi.fn();
   const closeOpenThread = vi.fn();
@@ -28,6 +29,7 @@ function startTool() {
     canPlace: () => access.canPlace,
     load,
     whenCanvasShown: (then) => then(),
+    showPins,
     threads: () => panel,
     showStarted,
     openStarted,
@@ -42,6 +44,7 @@ function startTool() {
     openStarted,
     panel,
     requests,
+    showPins,
     showStarted,
     tellNotLoaded,
     tool,
@@ -58,7 +61,7 @@ async function startWithText(text: string) {
 }
 
 test("DS-11.1 the tool is chosen once it is loaded, and not over a tool chosen meanwhile", async () => {
-  const { canvas, load, tellNotLoaded, tool } = startTool();
+  const { canvas, load, showPins, tellNotLoaded, tool } = startTool();
   const loading = heldBack();
   load.mockImplementationOnce(async () => {
     await loading.released;
@@ -75,9 +78,12 @@ test("DS-11.1 the tool is chosen once it is loaded, and not over a tool chosen m
   await tool.choose();
   expect(canvas.tool).toBe("pan");
   expect(tellNotLoaded).toHaveBeenCalledTimes(1);
+  expect(showPins).not.toHaveBeenCalled();
 
   await tool.choose();
   expect(tool.isChosen).toBe(true);
+  // A new pin has to be seen among the others (DS-13.5).
+  expect(showPins).toHaveBeenCalledTimes(1);
 });
 
 test("DS-11.1 a click elsewhere takes an empty pin away, and typed text keeps it", async () => {

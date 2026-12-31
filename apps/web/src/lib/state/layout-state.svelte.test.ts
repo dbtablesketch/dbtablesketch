@@ -110,6 +110,16 @@ describe("layout state right panel", () => {
     vi.unstubAllGlobals();
   });
 
+  test("DS-13.5 the pins of threads show at first, and hiding them is remembered by itself", () => {
+    const layout = new LayoutState();
+    expect(layout.areThreadsShown).toBe(true);
+    layout.setThreadsShown(false);
+    const reopened = new LayoutState();
+    expect(reopened.areThreadsShown).toBe(false);
+    expect(reopened.areDiscussionBadgesShown).toBe(true);
+    expect(reopened.areCommentsShown).toBe(layout.areCommentsShown);
+  });
+
   test("NV-04.1 the right panel's tab is Issues at first and remembered once chosen", () => {
     const layout = new LayoutState();
     expect(layout.rightPanelTab).toBe("issues");

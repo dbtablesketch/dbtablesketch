@@ -3,7 +3,7 @@
 import type { FindObject } from "#lib/features/discussions/discussion-object.ts";
 import type { DiscussionAnchor, PinnedThread } from "#lib/server-api/discussions-client.ts";
 
-import { placePins, type Box, type CanvasThread, type Place, type ShownPin } from "./pin-places.ts";
+import type { Box, CanvasThread, Place } from "./pin-places.ts";
 import type { SeenSpots } from "./seen-spots.ts";
 
 /**
@@ -41,8 +41,3 @@ export function threadsOnCanvas(
     return [{ threadId, anchor, pin, startedBy, answerCount, isUnread, isResolved }];
   });
 }
-
-/** The pins of those threads. */
-export const pinsOnCanvas = (
-  ...[pinnedThreads, findObject, boxOf, seenSpots]: Parameters<typeof threadsOnCanvas>
-): ShownPin[] => placePins(threadsOnCanvas(pinnedThreads, findObject, boxOf, seenSpots), boxOf);

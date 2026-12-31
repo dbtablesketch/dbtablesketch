@@ -1273,6 +1273,18 @@
     updateViewRectangle();
   }
 
+  async function showArea(area: Rectangle) {
+    if (!viewport) {
+      return;
+    }
+    cancelAnimationFrame(zoomAnimationFrame);
+    editor.setZoom(viewport.clientWidth / area.width);
+    renderZoom = editor.zoom;
+    await tick();
+    centerOn(area.x + area.width / 2, area.y + area.height / 2, false);
+    updateViewRectangle();
+  }
+
   // Gestures
 
   function isPanGesture(event: PointerEvent): boolean {
@@ -2173,6 +2185,7 @@
       tableStops,
       focusTable: focusTableCard,
       centerOn: (diagramX, diagramY) => centerOn(diagramX, diagramY, true),
+      showArea: (area) => void showArea(area),
     };
   });
 

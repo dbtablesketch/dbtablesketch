@@ -5,6 +5,7 @@ import { expect, test, vi } from "vitest";
 import { newObjectId } from "#lib/core";
 import type { CanvasWithTool } from "#lib/features/canvas-threads/thread-tool.svelte.ts";
 import type { PinnedThread } from "#lib/server-api/discussions-client.ts";
+import type { RightPanelTab } from "#lib/state/layout-state.svelte.ts";
 
 import {
   settle,
@@ -29,11 +30,13 @@ function startEditor() {
   const cannotPlace = vi.fn();
   const layout = {
     isRightPanelOpen: false,
-    rightPanelTab: "issues" as const,
+    rightPanelTab: "issues" as RightPanelTab,
     setRightPanelOpen: vi.fn(),
     showRightPanelTab,
     areDiscussionBadgesShown: true,
     toggleDiscussionBadges: vi.fn(),
+    areThreadsShown: true,
+    setThreadsShown: vi.fn((areShown: boolean) => (layout.areThreadsShown = areShown)),
   };
   const discussions = new EditorDiscussions({
     layout,
@@ -58,6 +61,7 @@ function startEditor() {
     canvasThreads,
     diagram,
     discussions,
+    layout,
     omarsRequests,
     open,
     panel,
@@ -331,4 +335,36 @@ test("DS-12.5 a command shows and hides the Threads tab", () => {
   expect(command?.label).toBe("Threads");
   command?.run?.();
   expect(showRightPanelTab).toHaveBeenCalledWith("threads");
+});
+
+test("DS-13.5 a command hides and shows the pins", () => {
+  const { discussions, layout } = startEditor();
+  const command = discussions.commands.find(({ id }) => id === "view.threadPins");
+  expect(command?.label).toBe("Show threads");
+  expect(command?.isChecked?.()).toBe(true);
+  command?.run?.();
+  expect(layout.areThreadsShown).toBe(false);
+  expect(command?.isChecked?.()).toBe(false);
+  command?.run?.();
+  expect(layout.areThreadsShown).toBe(true);
+});
+
+test("DS-13.5 choosing the Thread tool shows hidden pins", async () => {
+  const { discussions, layout } = startEditor();
+  layout.areThreadsShown = false;
+  await discussions.threadTool.choose();
+  expect(layout.areThreadsShown).toBe(true);
+});
+
+test("DS-13.5 a thread counts as opened beside its pin, and in the Threads tab while that shows", async () => {
+  const { canvasThreads, discussions, layout } = startEditor();
+  await discussions.load();
+  expect(discussions.openedThreadIds).toEqual([]);
+  void canvasThreads.showThread("in-the-tab");
+  expect(discussions.openedThreadIds).toEqual([]);
+  layout.isRightPanelOpen = true;
+  layout.rightPanelTab = "threads";
+  expect(discussions.openedThreadIds).toEqual(["in-the-tab"]);
+  await discussions.openCanvasThread.open("beside-its-pin");
+  expect(discussions.openedThreadIds).toEqual(["beside-its-pin", "in-the-tab"]);
 });

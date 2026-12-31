@@ -10,12 +10,9 @@
   import {
     boxOfPin,
     hasRoomForThread,
-    type Box,
-    type CanvasThread,
     type Place,
   } from "#lib/features/canvas-threads/pin-places.ts";
   import ThreadBubble from "#lib/features/canvas-threads/thread-bubble.svelte";
-  import { pinsOnCanvas } from "#lib/features/canvas-threads/threads-on-canvas.ts";
   import {
     discussedObject,
     type DescribeObject,
@@ -26,12 +23,12 @@
   import { canvasRegionName, focusRegionItself } from "#lib/features/shell/region-cycle.ts";
   import { canvasThreadMessages } from "#lib/i18n/canvas-thread-messages.ts";
   import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
-  import type { DiscussionAnchor } from "#lib/server-api/discussions-client.ts";
   import { useDiagramIndex } from "#lib/state/diagram-index.svelte.ts";
   import { useLayoutState } from "#lib/state/layout-state.svelte.ts";
+  import { useSelectionState } from "#lib/state/selection-state.svelte.ts";
 
   import type { CanvasLayerView } from "./canvas-layer-view.ts";
-  import { objectBoxes } from "./discussed-boxes.ts";
+  import { drawnPlacesOf } from "./drawn-places.svelte.ts";
 
   type Props = {
     discussions: EditorDiscussions;
@@ -42,20 +39,17 @@
 
   const index = useDiagramIndex();
   const layout = useLayoutState();
+  const selection = useSelectionState();
   const { words } = canvasThreadMessages;
 
   const open = $derived(discussions.openCanvasThread);
   const thread = $derived(open.thread);
-  const boxes = $derived(
-    objectBoxes(index, canvasView.nodes, canvasView.detail, layout.columnDisplay),
-  );
-  const boxOf = (anchor: DiscussionAnchor): Box | null =>
-    anchor.kind === "diagram" ? null : (boxes.get(anchor.id) ?? null);
+  const places = $derived(drawnPlacesOf(canvasView, discussions, { index, layout, selection }));
   const findObject: FindObject = (kind, objectId) => discussions.findObject(kind, objectId);
-  /** The pin that the bubble is beside, null while the canvas does not have it. */
+  /** The pin that the bubble is beside, which can stand for others too; null while there is none. */
   const pin = $derived(
-    pinsOnCanvas(discussions.pinnedThreads, findObject, boxOf, discussions.pinMoves.seenSpots).find(
-      ({ threads }) => threads.some(({ threadId }) => threadId === open.threadIds[0]),
+    places.pins.find(({ threads }) =>
+      threads.some(({ threadId }) => threadId === open.threadIds[0]),
     ) ?? null,
   );
   // The numbers can be from before the thread, and somebody else can delete it: the bubble stays then.
@@ -87,12 +81,10 @@
   });
 
   const gatheredThreads = $derived(
-    pin?.threads.filter(({ threadId }) => open.gatheredIds?.includes(threadId)) ?? [],
+    places.threads.filter(({ threadId }) => open.gatheredIds?.includes(threadId)),
   );
   const threadLabel = $derived.by(() => {
-    const known: CanvasThread | undefined = pin?.threads.find(
-      ({ threadId }) => threadId === thread?.id,
-    );
+    const known = places.threads.find(({ threadId }) => threadId === thread?.id);
     const starter = known === undefined ? thread?.thread?.startedBy : known.startedBy;
     return canvasThreadMessages.threadBy(starter?.name ?? discussionMessages.deletedAccount);
   });

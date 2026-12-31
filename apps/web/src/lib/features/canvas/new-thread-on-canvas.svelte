@@ -38,7 +38,7 @@
   import { useViewportState } from "#lib/state/viewport-state.svelte.ts";
 
   import type { CanvasLayerView } from "./canvas-layer-view.ts";
-  import { connectableObjects, objectBoxes } from "./discussed-boxes.ts";
+  import { drawnPlacesOf } from "./drawn-places.svelte.ts";
   import { distanceIntoView } from "./focused-control-view.ts";
 
   type Props = {
@@ -61,16 +61,14 @@
   const { words, tool: toolWords } = canvasThreadMessages;
 
   const tool = $derived(discussions.threadTool);
-  const boxes = $derived(
-    objectBoxes(index, canvasView.nodes, canvasView.detail, layout.columnDisplay),
-  );
+  const places = $derived(drawnPlacesOf(canvasView, discussions, { index, layout, selection }));
 
   /** Where a pin is, null when its object is not there any more. */
   function spotOf({ anchor, pin }: NewPin): Place | null {
     if (anchor.kind === "diagram") {
       return pin;
     }
-    const box = boxes.get(anchor.id);
+    const box = places.boxes.get(anchor.id);
     return box === undefined ? null : spotOfPin(pin, box);
   }
 
@@ -92,20 +90,17 @@
     y: (y - canvasView.viewRectangle.y) * canvasView.zoom,
   });
 
-  const objects = () => connectableObjects(index, boxes, (id) => selection.isSelected(id));
-  const noteBoxes = () =>
-    [...boxes].flatMap(([id, box]) => (index.get(id)?.kind === "note" ? [box] : []));
-  const pinAt = (spot: Place): NewPin => newPinAt(spot, objects(), noteBoxes());
+  const pinAt = (spot: Place): NewPin => newPinAt(spot, places.connectable, places.noteBoxes);
 
   /** Where the keyboard begins: on the one selected object, else in the middle of the view (DS-11.5). */
   function firstPin(): NewPin {
     const [selectedId, ...otherIds] = selection.selectedIds;
     if (selectedId !== undefined && otherIds.length === 0) {
-      const object = objects().find(({ id }) => id === selectedId);
+      const object = places.connectable.find(({ id }) => id === selectedId);
       if (object !== undefined) {
         return newPinOnObject(object);
       }
-      const box = boxes.get(selectedId);
+      const box = places.boxes.get(selectedId);
       if (box !== undefined) {
         return newPinOnNote(box);
       }

@@ -16,8 +16,8 @@
     /** What the canvas shows, in diagram units. */
     view: Box;
     zoom: number;
-    /** The thread whose bubble is open. */
-    openThreadId: string | null;
+    /** The thread whose bubble is open, or those that are listed in it. */
+    openThreadIds: readonly string[];
     /** The thread whose pin is held over an object, with that object's box. */
     connecting?: { threadId: string; box: Box } | null;
     describeObject: DescribeObject;
@@ -36,7 +36,7 @@
     pins,
     view,
     zoom,
-    openThreadId,
+    openThreadIds,
     connecting = null,
     describeObject,
     colorNumberOf,
@@ -102,7 +102,7 @@
     openCount={pin.threads.filter(({ isResolved }) => !isResolved).length}
     isUnread={pin.threads.some(({ isUnread }) => isUnread)}
     isResolved={pin.threads.every(({ isResolved }) => isResolved)}
-    isOpen={pin.threads.some(({ threadId }) => threadId === openThreadId)}
+    isOpen={pin.threads.some(({ threadId }) => openThreadIds.includes(threadId))}
     isConnecting={connecting !== null && connecting.threadId === thread.threadId}
     isDragged={draggedThreadId === thread.threadId}
     isPassedThrough={arePassedThrough}

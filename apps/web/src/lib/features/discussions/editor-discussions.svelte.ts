@@ -17,7 +17,10 @@ import {
 } from "#lib/features/canvas-threads/thread-tool.svelte.ts";
 import { spotOfPin } from "#lib/features/canvas-threads/pin-places.ts";
 import { threadToolCommand } from "#lib/features/canvas-threads/thread-tool-command.ts";
-import { threadsTabCommand } from "#lib/features/canvas-threads/threads-tab-command.ts";
+import {
+  threadPinsCommand,
+  threadsTabCommand,
+} from "#lib/features/canvas-threads/threads-view-commands.ts";
 import type { FindDiscussMenuItem } from "#lib/features/canvas-ui/discuss-menu-item.ts";
 import type {
   AnchorNumbers,
@@ -27,6 +30,7 @@ import type {
   PinnedThread,
 } from "#lib/server-api/discussions-client.ts";
 import type { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
+import type { LayoutState } from "#lib/state/layout-state.svelte.ts";
 import type { SelectionState } from "#lib/state/selection-state.svelte.ts";
 import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
@@ -45,7 +49,8 @@ import { LiveDiscussions } from "./live-discussions.svelte.ts";
 import type { OpenedDiscussions } from "./open-discussions.ts";
 
 export type EditorDiscussionsPorts = {
-  layout: DiscussionCommandPorts["layout"];
+  layout: DiscussionCommandPorts["layout"] &
+    Pick<LayoutState, "areThreadsShown" | "setThreadsShown">;
   selection: Pick<SelectionState, "selectedIds">;
   index: Pick<DiagramIndex, "get" | "groupRegionOf">;
   /** Whether the index is that of the open diagram, which it is not while one is being loaded. */
@@ -125,6 +130,7 @@ export class EditorDiscussions {
       // Its thread opens in the bubble once it is stored.
       load: () => this.#loadWith(ports.loadNewThread, ports.loadThreadBubble),
       whenCanvasShown: ports.whenCanvasShown,
+      showPins: () => ports.layout.setThreadsShown(true),
       threads: () => this.opened?.canvasThreads ?? null,
       openStarted: (started) => this.openCanvasThread.openStarted(started),
       closeOpenThread: () => this.openCanvasThread.close(),
@@ -160,6 +166,7 @@ export class EditorDiscussions {
     this.commands = [
       ...createDiscussionCommands(commandPorts),
       threadsTabCommand(ports.layout, () => this.isOffered),
+      threadPinsCommand(ports.layout, () => this.isOffered),
       threadToolCommand(this.threadTool),
     ];
     this.findMenuItem = createDiscussMenuItems(commandPorts);
@@ -177,6 +184,17 @@ export class EditorDiscussions {
   /** What has a pin on the canvas (DS-13.6). */
   get pinnedThreads(): readonly PinnedThread[] {
     return this.isOffered ? this.summary.canvasThreads : [];
+  }
+
+  /** The canvas threads that are open, beside their pin or in the Threads tab, whose pins are never hidden (DS-13.5). */
+  get openedThreadIds(): readonly string[] {
+    const { isRightPanelOpen, rightPanelTab } = this.#ports.layout;
+    const besidePin = this.openCanvasThread.threadIds;
+    const inTab =
+      isRightPanelOpen && rightPanelTab === "threads"
+        ? (this.opened?.canvasThreads.openThread ?? null)
+        : null;
+    return inTab === null ? besidePin : [...besidePin, inTab.id];
   }
 
   /** The loaded panel while an object is chosen for a discussion or a pin (DS-05.3, DS-13.3), else null. */

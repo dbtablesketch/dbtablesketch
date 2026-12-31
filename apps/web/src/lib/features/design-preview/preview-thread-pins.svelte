@@ -37,9 +37,9 @@
   {pins}
   view={canvas.viewRectangle}
   zoom={canvas.zoom}
-  openThreadId={threads.openThreadId}
+  openThreadIds={threads.openThreadId === null ? [] : [threads.openThreadId]}
   connecting={threads.connectingOn(canvas)}
   describeObject={threads.describeObject}
   colorNumberOf={threads.colorNumberOf}
-  onOpen={(pin) => threads.openPin(pin)}
+  onOpen={(pin) => threads.openPin(pin, canvas)}
 />

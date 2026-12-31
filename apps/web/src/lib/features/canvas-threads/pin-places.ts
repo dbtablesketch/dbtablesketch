@@ -26,7 +26,7 @@ export type CanvasThread = {
 /** What a pin can be connected to, as the canvas draws it. */
 export type ConnectableObject = { kind: "table" | "group"; id: string; box: Box };
 
-/** One pin as it is drawn: of one thread, or of all that are at the same spot. */
+/** One pin as it is drawn: of one thread, or of all that it stands for (`gathered-pins.ts`). */
 export type ShownPin = Place & { threads: readonly [CanvasThread, ...CanvasThread[]] };
 
 /** In pixels at every zoom. The point at the bottom is the pin's place. */
