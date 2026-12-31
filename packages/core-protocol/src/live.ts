@@ -112,7 +112,12 @@ export type LiveLaserPlace = {
   y: number;
   color: LiveDrawingColor;
   size: "thin" | "medium" | "thick";
+  /** When it was there, on the clock of the `at` of the message. */
+  at: number;
 };
+
+/** Where the laser came by, and when. */
+export type LiveLaserWayPlace = { x: number; y: number; at: number };
 
 /** One step of what somebody draws. One about a stroke that is not there changes nothing. */
 export type LiveDrawingStep =
@@ -126,7 +131,8 @@ export type LiveDrawingStep =
   /** How far the stroke goes with all its points. */
   | { kind: "move_stroke"; id: string; x: number; y: number }
   | { kind: "remove_strokes"; ids: string[] }
-  | { kind: "laser"; laser: LiveLaserPlace | null };
+  /** Where the laser is, and at most 31 places it came by since the last one told, the oldest first. */
+  | { kind: "laser"; laser: LiveLaserPlace | null; way?: LiveLaserWayPlace[] };
 
 /** The toggle: on begins with nothing, also when it was on, and off takes everything away. */
 export type LiveSharingStep = { kind: "sharing"; is_on: boolean };
@@ -137,6 +143,11 @@ export type LiveSharingStep = { kind: "sharing"; is_on: boolean };
  */
 export type LiveDrawingMessage = {
   type: "drawing";
+  /**
+   * When it was sent, in milliseconds on a clock of the editor's own that began with its sharing, never
+   * below 0. The others play what comes by it (RT-09.9).
+   */
+  at: number;
   steps: (LiveDrawingStep | LiveSharingStep)[];
 };
 
@@ -249,7 +260,12 @@ export type LivePeopleMessage = {
 };
 
 /** What is new of one connection's drawings: empty steps when somebody only began to share. */
-export type LiveDrawingNews = { connection_id: Id; steps: LiveDrawingStep[] };
+export type LiveDrawingNews = {
+  connection_id: Id;
+  /** The `at` of the last message that is in it, on the clock of that connection's editor. */
+  at: number;
+  steps: LiveDrawingStep[];
+};
 
 /**
  * What is new of the drawings of the others, at most 20 times a second and only while the person

@@ -1,7 +1,7 @@
 // Drawing together while presenting (RT-09), as the canvas and the bar show it.
 import type { PresentPerson } from "#lib/features/presence/present-people-list.ts";
 
-import type { StrokeGlides } from "./drawing-glide.ts";
+import type { PlayClock, StrokeGlides } from "./drawing-glide.ts";
 import type {
   DrawingColorName,
   DrawingStroke,
@@ -27,6 +27,8 @@ export type PersonDrawings = {
   strokes: readonly DrawingStroke[];
   /** The one being drawn now. */
   draftStroke: DrawingStroke | null;
+  /** Which time of the person's own clock shows when; without one their times are the viewer's. */
+  clock?: PlayClock;
   /** The strokes that are on their way to where they are, by id. */
   glides?: StrokeGlides;
   laserTrail: readonly LaserPoint[];

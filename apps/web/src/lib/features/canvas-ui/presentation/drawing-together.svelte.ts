@@ -2,7 +2,6 @@
 // and what the others share. It comes with the live connection's code.
 import type {
   Id,
-  LiveDrawingMessage,
   LiveDrawingRefusedMessage,
   LiveDrawingsMessage,
 } from "@dbtablesketch/core-protocol";
@@ -12,7 +11,7 @@ import { untrack } from "svelte";
 import type { PresentPerson } from "#lib/features/presence/present-people-list.ts";
 import type { PresenceTimers } from "#lib/features/presence/presence-timers.ts";
 
-import { DrawingSender } from "./drawing-sender.ts";
+import { DrawingSender, type SentDrawn } from "./drawing-sender.ts";
 import type { DrawingSharing } from "./drawing-sharing.ts";
 import type { PresentationDrawing } from "./presentation-drawing.svelte.ts";
 import { type FrameClock, SharedDrawings } from "./shared-drawings.svelte.ts";
@@ -22,7 +21,7 @@ export type DrawingTogetherOptions = {
   drawing: PresentationDrawing;
   isPresenting: () => boolean;
   /** False when it could not go out now. */
-  send: (steps: LiveDrawingMessage["steps"]) => boolean;
+  send: (drawn: SentDrawn) => boolean;
   personOf: (connectionId: Id) => PresentPerson | null;
   timers?: PresenceTimers;
   frames?: FrameClock;
@@ -48,9 +47,8 @@ export class DrawingTogether implements DrawingSharing {
     this.#stopReactions = $effect.root(() => {
       // Off whenever presenting starts (RT-09.1).
       $effect(() => {
-        if (!isPresenting()) {
-          untrack(() => this.#turn(false));
-        }
+        const isPresentingNow = isPresenting();
+        untrack(() => this.notePresenting(isPresentingNow));
       });
       $effect(() => {
         if (!this.isOn) {
@@ -59,9 +57,21 @@ export class DrawingTogether implements DrawingSharing {
         const { draftStroke } = drawing;
         void [drawing.strokes, drawing.laserTrail, drawing.color, drawing.laserSize];
         void [draftStroke?.points, draftStroke?.points.length];
-        untrack(() => this.#sender.noteChange());
+        untrack(() => this.noteDrawing());
       });
     });
+  }
+
+  /** Whether the person presents may be new. */
+  notePresenting(isPresenting: boolean): void {
+    if (!isPresenting) {
+      this.#turn(false);
+    }
+  }
+
+  /** Something of one's own drawings may be new. */
+  noteDrawing(): void {
+    this.#sender.noteChange();
   }
 
   readonly onToggle = (): void => this.#turn(!this.isOn);

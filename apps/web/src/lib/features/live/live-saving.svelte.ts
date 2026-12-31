@@ -171,8 +171,8 @@ export class LiveSaving implements LiveSavingPort {
   }
 
   /** Tells the others what the person draws (RT-09). False when it was not sent. */
-  sendDrawing(steps: LiveDrawingMessage["steps"]): boolean {
-    return this.#live?.sendDrawing(steps) ?? false;
+  sendDrawing(drawn: Omit<LiveDrawingMessage, "type">): boolean {
+    return this.#live?.sendDrawing(drawn) ?? false;
   }
 
   get isInUse(): boolean {

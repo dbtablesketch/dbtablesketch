@@ -63,6 +63,7 @@ const fromEditor: LiveEditorMessage[] = [
   },
   {
     type: "drawing",
+    at: 1200.5,
     steps: [
       { kind: "sharing", is_on: true },
       {
@@ -91,7 +92,11 @@ const fromEditor: LiveEditorMessage[] = [
       { kind: "add_points", id: "stroke-1", points: [{ x: 3, y: 4 }] },
       { kind: "move_stroke", id: "stroke-1", x: 10, y: -0.5 },
       { kind: "remove_strokes", ids: ["stroke-2"] },
-      { kind: "laser", laser: { x: 5, y: 6, color: "ink", size: "thick" } },
+      {
+        kind: "laser",
+        laser: { x: 5, y: 6, color: "ink", size: "thick", at: 1190 },
+        way: [{ x: 4, y: 6, at: 1160 }],
+      },
       { kind: "laser", laser: null },
       { kind: "sharing", is_on: false },
     ],
@@ -196,6 +201,7 @@ const fromServer: LiveServerMessage[] = [
     people: [
       {
         connection_id: "0193b8a0-0000-7000-8000-0000000000c2",
+        at: 1200.5,
         steps: [
           { kind: "remove_strokes", ids: ["stroke-1"] },
           {
@@ -223,7 +229,11 @@ const fromServer: LiveServerMessage[] = [
           },
           { kind: "move_stroke", id: "stroke-3", x: 10.5, y: -0.5 },
           { kind: "add_points", id: "stroke-3", points: [{ x: 3.5, y: 4.5 }] },
-          { kind: "laser", laser: { x: 5.5, y: 6.5, color: "ink", size: "thick" } },
+          {
+            kind: "laser",
+            laser: { x: 5.5, y: 6.5, color: "ink", size: "thick", at: 1190.5 },
+            way: [{ x: 5.25, y: 6.25, at: 1160.5 }],
+          },
         ],
       },
     ],

@@ -809,14 +809,14 @@ describe("RT-09 what is drawn while presenting", () => {
     await live.session.start();
     await settle();
     live.connection.accept();
-    expect(live.session.sendDrawing([isOn])).toBe(false);
+    expect(live.session.sendDrawing({ at: 0, steps: [isOn] })).toBe(false);
     live.connection.tell(joinedAt(4));
     live.connection.isBehind = true;
-    expect(live.session.sendDrawing([isOn])).toBe(false);
+    expect(live.session.sendDrawing({ at: 0, steps: [isOn] })).toBe(false);
     expect(live.connection.sentMessages).toEqual([joinMessage(4)]);
     live.connection.isBehind = false;
-    expect(live.session.sendDrawing([isOn])).toBe(true);
-    expect(live.connection.sentMessages.at(-1)).toEqual({ type: "drawing", steps: [isOn] });
+    expect(live.session.sendDrawing({ at: 0, steps: [isOn] })).toBe(true);
+    expect(live.connection.sentMessages.at(-1)).toEqual({ type: "drawing", at: 0, steps: [isOn] });
   });
 });
 

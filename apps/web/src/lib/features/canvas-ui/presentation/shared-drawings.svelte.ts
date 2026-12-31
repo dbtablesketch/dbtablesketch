@@ -12,13 +12,22 @@ import { browserTimers, type PresenceTimers } from "#lib/features/presence/prese
 import type { PresentPerson } from "#lib/features/presence/present-people-list.ts";
 import { isSame } from "#lib/state/is-same.ts";
 
-import { glidesTo, type StrokeGlides, unfinishedGlides } from "./drawing-glide.ts";
+import {
+  glidesTo,
+  playAfterNews,
+  playedUntil,
+  type PlayState,
+  type StrokeGlides,
+  unfinishedGlides,
+} from "./drawing-glide.ts";
 import type { PersonDrawings } from "./drawing-sharing.ts";
 import { applyDrawingSteps } from "./drawing-steps.ts";
 import { laserTrailLifetime } from "./presentation-drawing.svelte.ts";
 
-type ConnectionDrawings = Omit<PersonDrawings, "connectionId" | "person" | "glides"> & {
+type ConnectionDrawings = Omit<PersonDrawings, "connectionId" | "person" | "glides" | "clock"> & {
   glides: StrokeGlides;
+  /** How it is played; null before the first news. */
+  play: PlayState | null;
 };
 type LaserStep = Extract<LiveDrawingStep, { kind: "laser" }>;
 
@@ -47,7 +56,12 @@ const noDrawings: ConnectionDrawings = {
   laserTrail: [],
   laserColor: "red",
   laserSize: "thick",
+  play: null,
 };
+
+/** The time of the person's clock that shows now. */
+const shownTimeOf = ({ play }: ConnectionDrawings, now: number): number =>
+  play === null ? now : playedUntil(play.clock, now);
 
 export class SharedDrawings {
   /** What each connection shares, those whose person is not known yet left out. */
@@ -108,7 +122,11 @@ export class SharedDrawings {
   show(): void {
     const drawings = [...this.#byConnection].flatMap(([connectionId, shared]): PersonDrawings[] => {
       const person = this.#options.personOf(connectionId);
-      return person === null ? [] : [{ connectionId, person, ...shared }];
+      if (person === null) {
+        return [];
+      }
+      const { play, ...drawings } = shared;
+      return [{ connectionId, person, ...drawings, clock: play?.clock }];
     });
     if (drawings.length > 0 || this.drawings.length > 0) {
       this.drawings = drawings;
@@ -124,27 +142,55 @@ export class SharedDrawings {
     }
   }
 
-  #takeNews({ connection_id: connectionId, steps }: LiveDrawingNews, isFirst: boolean): void {
+  #takeNews({ connection_id: connectionId, at, steps }: LiveDrawingNews, isFirst: boolean): void {
     const before = this.#byConnection.get(connectionId) ?? noDrawings;
     const strokes = applyDrawingSteps(before.strokes, steps);
-    const glides = isFirst ? noDrawings.glides : glidesTo(strokes, before, this.now);
     const lasers = steps.filter((step) => step.kind === "laser");
-    const shared: ConnectionDrawings = { ...before, strokes, glides };
+    const { play, strokesStartAt } = playAfterNews(before.play, {
+      at,
+      strokesBefore: before.strokes,
+      strokes,
+      laserPlaceTimes: lasers.flatMap(({ laser, way = [] }) => [
+        ...way.map((place) => place.at),
+        ...(laser === null ? [] : [laser.at]),
+      ]),
+      now: this.now,
+    });
+    const glides = isFirst
+      ? noDrawings.glides
+      : glidesTo(
+          strokes,
+          {
+            strokes: before.strokes,
+            // A hidden tab gets no frames, so what is over goes here too.
+            glides: unfinishedGlides(before.glides, shownTimeOf(before, this.now)),
+          },
+          { startsAt: strokesStartAt, endsAt: at },
+        );
+    const shared: ConnectionDrawings = { ...before, strokes, glides, play };
     this.#byConnection.set(connectionId, lasers.reduce(this.#withLaser, shared));
   }
 
   /** The trail is made here, of the places that come. */
-  readonly #withLaser = (shared: ConnectionDrawings, { laser }: LaserStep): ConnectionDrawings => {
+  readonly #withLaser = (
+    shared: ConnectionDrawings,
+    { laser, way = [] }: LaserStep,
+  ): ConnectionDrawings => {
     if (laser === null) {
-      return { ...shared, laserTrail: [] };
+      // The trail has yet to be played to its end, where it fades by itself.
+      return shared;
     }
-    const { x, y, color, size } = laser;
-    // No two places have the same time. A hidden tab gets no frames, so what has faded goes here too.
+    const shownTime = shownTimeOf(shared, this.now);
     const laserTrail = shared.laserTrail.filter(
-      ({ time }) => time < this.now && this.now - time < laserTrailLifetime,
+      ({ time }) => shownTime - time < laserTrailLifetime,
     );
-    laserTrail.push({ x, y, time: this.now });
-    return { ...shared, laserTrail, laserColor: color, laserSize: size };
+    for (const { x, y, at } of [...way, laser]) {
+      // No two places have the same time.
+      if (at > (laserTrail.at(-1)?.time ?? -Infinity)) {
+        laserTrail.push({ x, y, time: at });
+      }
+    }
+    return { ...shared, laserTrail, laserColor: laser.color, laserSize: laser.size };
   };
 
   #keepMoving(): void {
@@ -165,11 +211,12 @@ export class SharedDrawings {
   #dropFinished(): void {
     let isAnyFinished = false;
     for (const [connectionId, shared] of this.#byConnection) {
+      const shownTime = shownTimeOf(shared, this.now);
       const laserTrail = shared.laserTrail.filter(
-        ({ time }) => this.now - time < laserTrailLifetime,
+        ({ time }) => shownTime - time < laserTrailLifetime,
       );
-      const glides = unfinishedGlides(shared.glides, this.now);
-      if (laserTrail.length < shared.laserTrail.length || glides.size < shared.glides.size) {
+      const glides = unfinishedGlides(shared.glides, shownTime);
+      if (laserTrail.length < shared.laserTrail.length || glides !== shared.glides) {
         isAnyFinished = true;
         this.#byConnection.set(connectionId, { ...shared, laserTrail, glides });
       }

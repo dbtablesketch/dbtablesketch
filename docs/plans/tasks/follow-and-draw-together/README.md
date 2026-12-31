@@ -80,7 +80,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 5 Drawing together (2026-12-31, committed locally; its tests have not run)
 - [x] Part 6 Late, lost, fast, and ready (2026-12-31, committed locally; its tests have not run, and the pull request is not open)
 - [x] Part 7 Measure how smooth and how costly it is (2026-12-31, pushed; its tests have not run, so there are no numbers yet)
-- [ ] Part 8 Smooth for whoever watches
+- [x] Part 8 Smooth for whoever watches (2026-12-31, committed and not pushed; RT-09.9 and RT-09.10 have not run on it, so they are not proven)
 - [ ] Part 9 Cheap frames, and ready
 
 ## Decisions
@@ -105,15 +105,53 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D18 (2026-12-31, adviser, for the owner): three more parts, since the owner found the shared drawing "too slow and laggy" and wants its speed and CPU measured. Measuring comes first and changes nothing of the feature. Reason: RT-09.8 only asks for no task over 50 ms, which a picture that stops ten times a second passes.
 - D19 (2026-12-31, part 7): smoothness and delay are measured between two real pages, the one drawing with the browser's own mouse, and only the cost with people who have no page. Reason: the sender in the editor is a suspect too, and people without a page would hide what it does.
 - D20 (2026-12-31, part 7): the server's processor time is read from `/proc/<id>/stat` on Linux and from `ps` elsewhere. Reason: `ps` tells whole seconds on Linux, too coarse for 10% of a core in 2.5 seconds.
+- D21 (2026-12-31, part 8, in place of D15's glide): each message says when it was sent, on a clock of the editor's own, and what comes is played 140 ms later beside the time that messages take, and up to 150 ms more when some come later than others. After a gap it goes on from where it stopped, faster until it is there. Reason: a delay that stays the same looks smooth, and one glide for each message that comes stops whenever the next one is late.
+- D22 (2026-12-31, part 8): the points of a stroke have no times of their own and are spread over the time since the message before; the laser's places have one each. Reason: a time for each point would be half as much memory again for the server, and the hand's pace within 100 ms is not seen.
+- D23 (2026-12-31, part 8): the laser's trail stays straight pieces between places 24 ms apart or more, and no curve is worked out. Reason: a circle of 150 px in a second then stays within a pixel, where 3 are allowed.
 
 ## Handoff
 
-- Part 8 has begun. The first CI run (52902253477 on `730ec9d4`) measured nothing between two pages: the tests of
-  RT-09.9 to RT-09.11 pressed Ctrl/Cmd+0, which does nothing while presenting. The first commit of part 8 mends
-  that and other tests alone, so that its `performance` job has the "before" numbers of the old code.
-- Done: parts 1 to 7, pushed. No test of the whole plan has run and nothing is measured on CI, so no criterion
-  is proven yet and there are no "before" numbers. The commit that part 7 began from had no check runs (no pull
-  request). The adviser opens the draft pull request now, and its `performance` job gives the first numbers.
+- Done: parts 1 to 8. Part 8 is two commits: `0c17207a`, pushed, mends tests alone and leaves the feature as it
+  was, and the one after it, **not pushed**, has the smoothing. No criterion is proven yet.
+- **For the adviser**: the `performance` job of run 52910322359 (on `0c17207a`) gives the "before" numbers of the
+  old code. A push cancels it, so push the second commit once that job has ended, and copy its tables here. The
+  run of that push gives the "after". Part 9 sets them side by side here before it changes anything.
+- Why there were none: the first run (52902253477 on `730ec9d4`) stopped in the tests of RT-09.9 to RT-09.11, which
+  pressed Ctrl/Cmd+0, and that does nothing while presenting. They zoom with `=` now. "100%" in
+  `draw-together-speed.spec.ts` was not at 100% either for the same reason, and is now.
+- The numbers there are so far, all from the design preview in the first run, before part 8:
+
+  | Before | busy | script/frame | all/frame | frames/s |
+  |---|---|---|---|---|
+  | others' drawings stand still | 0.8% | 0.03 ms | 0.14 ms | 60 |
+  | others draw | 3.4% | 0.15 ms | 0.56 ms | 60 |
+  | others draw, 4 times slower | 12.9% | 0.52 ms | 2.15 ms | 60 |
+  | others and oneself draw | 18.2% | 0.56 ms | 3.06 ms | 60 |
+  | others and oneself draw, 4 times slower | 64.2% | 1.99 ms | 10.89 ms | 59 |
+
+  Sara's stroke moved in 16.3% of 240 frames, stood still for up to 149 ms and jumped up to 17.6 px. Omar's laser
+  has no numbers: that recording had 0 frames. The cause is not known; look whether it has some in the next run.
+  Now the preview draws with each frame, so more frames move and the page is busier than in this table.
+- New in part 8 (D21 to D23, `09-core-interface.md`): `drawing` and each person in `drawings` have `at`; the step
+  `laser` has `at` and `way`; the server keeps the laser's last 32 places for the editors that lack them;
+  `drawing-glide.ts` has the clock (`playAfterNews`, `playedUntil`); a message the network could not take is tried
+  again after 20 ms and not after 100. The end of the laser on the other side is its trail that fades, and the
+  message with null cuts nothing off. A short new stroke by hand grows from its first point.
+- Worked out by a script from the clock alone, with a message each 100 ms, not measured in a page: 160 ms late with
+  every message 20 ms on its way, 220 ms with messages up to 80 ms late, moving all the time in both. After a gap
+  of a second it goes on at up to 3.7 times the pace. The limits are 250 ms in the middle and 400 ms for 95 of 100.
+- Left out: a curve through the laser's places (D23).
+- Failures of the first run mended in `0c17207a`: the initials beside the account button's hidden name (AC-07), the
+  fifth field `avatar_id` in `sessions.rs` and `setup.rs`, a clippy error in `live_drawings.rs`, photos in the
+  preview's team page (TM-02.6 compares without them), drags that began at the window's edge (CV-20.12), avatars
+  looked for while presenting (RT-09.7), and zooming in at the largest zoom (RT-08.3). Mended in the second commit:
+  two tests in `shared-drawings.svelte.test.ts` that waited for effects, which do not run in vitest here; they call
+  `notePresenting` and `noteDrawing` now. So `js` stays red on `0c17207a`. The effects themselves are only tested
+  in the browser. Not touched: TM-08.3 with Keycloak ("browser has been closed" in a listener), which looks like a
+  flake of that test.
+- Local checks on part 8: prettier, eslint on the changed files, clippy, `cargo fmt --check` and `cargo check` of the
+  server's unit tests and `live_drawings` pass; the typecheck of `apps/web` has only the 5 errors of the unbuilt
+  core. No test ran.
 - New in part 7: RT-09.9 to RT-09.11 with their budgets (`drawTogether` in `performance-budgets.json`), and
   `performance/draw-together-smoothness.spec.ts` with its steps in `drawing-smoothness-pages.ts`. Nothing of the
   feature changed. `draw-together-speed.spec.ts` takes its drawing people from there, and the server fixture has
@@ -125,17 +163,10 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - To expect in the first CI run besides: AC-01.9 (two tests of the avatar in `account-page.spec.ts`) failed on
   `4357a5b1`, which this branch has merged. `b9980fbf` on `fix/presentation-cursors` is about it and is not here
   yet; it comes with the next merge.
-- Expected before parts 8 and 9, from reading the code and not from a run:
-  - RT-09.9 should fail. The laser sends one place in 100 ms, so a circle of 150 px in a second has about ten
-    corners, up to 7 px from the curve (3 allowed). A glide of 100 ms ends when the next place is only just due, so
-    the share of frames that move should miss 95%, more so with late messages; the stop of 100 ms may hold or not.
-  - RT-09.11 should fail in the part about 3,000 points: each frame copies the points of the growing stroke and
-    writes its whole path anew. The 25 points are open; the server's 10% should hold.
-  - RT-09.10 may pass already. Part 8 must not lose it by waiting longer.
-- Found in part 7, read in the code: the design preview, where the owner saw it lag, moves its made-up people by a
-  timer of 100 ms (`elapsedMilliseconds` in `preview-editor.svelte`), and gives the same value as `now`. So it
-  shows ten pictures a second and the glide of D8 never shows there, whatever the editor does. Part 8 has to
-  give it a time that goes on with each frame, or the owner sees no change in the preview.
+- Expected for part 9, from reading the code and not from a run: RT-09.11 should fail in the part about 3,000
+  points, since each frame copies the points of the growing stroke and writes its whole path anew. While a stroke
+  waits for its time its points are copied in each frame too (`glidingStroke`). A laser's trail has about 20 lines
+  now where it had 6, which "five use the laser" shows.
 - For parts 8 and 9: the recorder reads the end of a stroke from the last `path[data-drawing]` of the person's
   layer (its last two numbers), the laser from `data-laser-dot`, and the trail from every `line` and `path` beside
   the drawings. When the elements change, change it with them. The people without a page send as the editor does
@@ -153,7 +184,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Local checks on part 6: prettier and eslint pass on every changed file, the typecheck of every package too, but
   for the 5 errors "Cannot find module './wasm-modules/...'" of the unbuilt core in `svelte-check`. No Rust changed.
 - Checked by the adviser on the commit `1b268a0a` (part 7), read against RT-09.9 to RT-09.11: it measures and changes nothing of the feature. No number is there yet.
-- Left: parts 8 and 9 (D18). For the last part, the description of the pull request is in
+- Left: part 9 (D18). For the last part, the description of the pull request is in
   `~/prefetch/dbtablesketch/follow-and-draw-together/body.md`, read every check, `gh pr ready`. To look at first:
   `firstLoadGzipBytes` (the build was not made), RT-08.7 and RT-09.8, and `design-preview-flag.test.ts`.
 - Preview and editor use the same bar, frame, avatars and `others-drawings.svelte` (read in the code). They were
@@ -239,7 +270,7 @@ of `presence-crowd-steps.ts` (`presence-crowd.spec.ts`, `presence-speed.spec.ts`
   icon. Dragging a table to the canvas's edge scrolls and does not end following. A table that is being
   dragged when the leader begins to present goes back to its place, since presenting is read-only (read in the
   code, not tried).
-- Decisions: D1 to D20.
+- Decisions: D1 to D23.
 - Files: `apps/web/src/lib/features/canvas-ui/presentation/` (`drawing-together.svelte.ts`, `drawing-sender.ts`,
   `drawing-steps.ts`, `shared-drawings.svelte.ts`, `drawing-glide.ts`, `drawing-server-copy.ts` for the tests),
   `apps/web/src/lib/features/canvas/other-people-layer.svelte`, `apps/web/src/lib/features/live/live-session.svelte.ts`,

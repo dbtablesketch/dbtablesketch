@@ -37,7 +37,7 @@ export type PointOnCanvas = (pointer: ScreenPoint) => { x: number; y: number } |
 export type DiagramPresenceOptions = {
   send: (position: LivePosition) => void;
   /** Sends what the person draws; false when it could not go out now. */
-  sendDrawing: (steps: LiveDrawingMessage["steps"]) => boolean;
+  sendDrawing: (drawn: Omit<LiveDrawingMessage, "type">) => boolean;
   /** What the person draws while presenting. */
   drawing: PresentationDrawing;
   selection: SelectionState;

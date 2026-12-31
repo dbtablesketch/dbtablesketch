@@ -405,7 +405,7 @@
                 const { DiagramPresence } = presenceModule;
                 presence = new DiagramPresence({
                   send: (position) => liveSaving?.sendPosition(position),
-                  sendDrawing: (steps) => liveSaving?.sendDrawing(steps) ?? false,
+                  sendDrawing: (drawn) => liveSaving?.sendDrawing(drawn) ?? false,
                   drawing: layout.presentation,
                   selection,
                   viewport,

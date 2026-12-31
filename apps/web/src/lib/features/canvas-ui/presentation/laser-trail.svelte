@@ -40,7 +40,7 @@
       stroke={drawingColorTokens[laserColor]}
       stroke-width={laserTrailWidth[laserSize] / zoom}
       stroke-linecap="round"
-      opacity={Math.max(0, 1 - (now - trailPoint.time) / laserTrailLifetime) * 0.8}
+      opacity={Math.min(1, Math.max(0, 1 - (now - trailPoint.time) / laserTrailLifetime)) * 0.8}
     />
   {/if}
 {/each}

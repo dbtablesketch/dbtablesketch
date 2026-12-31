@@ -364,7 +364,7 @@
   /** Their cursors in the code (RT-02.4). */
   const codeCursors = arePeopleShown ? new PreviewCodeCursors(otherPeople) : null;
   $effect(() => codeCursors?.setShown(editor.areOtherCursorsShown));
-  /** How long the others have been at it; what they look at and draw comes from it. */
+  /** How long the others have been at it, 10 times a second; what they look at comes from it. */
   let elapsedMilliseconds = $state(previewStillMilliseconds);
   onMount(() => {
     if (!arePeopleShown || page.url.searchParams.has("still")) {
@@ -414,6 +414,19 @@
   if (isDrawingTogether) {
     editor.isPresenting = true;
   }
+  /** The same with each frame, as the editor plays what the others draw (RT-09.9). */
+  let drawnMilliseconds = $state(previewStillMilliseconds);
+  $effect(() => {
+    if (!isDrawingTogether || !editor.isPresenting || page.url.searchParams.has("still")) {
+      return;
+    }
+    const startedAt = performance.now();
+    let frame = requestAnimationFrame(function draw() {
+      drawnMilliseconds = performance.now() - startedAt;
+      frame = requestAnimationFrame(draw);
+    });
+    return () => cancelAnimationFrame(frame);
+  });
   let areOwnDrawingsShared = $state(false);
   // Off whenever presenting starts (RT-09.1).
   $effect(() => {
@@ -422,14 +435,24 @@
     }
   });
   const othersDrawings = $derived(
-    isDrawingTogether ? previewOthersDrawings(elapsedMilliseconds, otherPeople) : [],
+    isDrawingTogether ? previewOthersDrawings(drawnMilliseconds, otherPeople) : [],
   );
+  /** Not reactive to what they draw, only to who does. */
+  const drawingConnections = $derived(
+    othersDrawings.map(({ connectionId }) => connectionId).join(" "),
+  );
+  const sharerNames = $derived.by(() => {
+    const connectionIds = drawingConnections.split(" ");
+    return untrack(() => othersDrawings)
+      .filter(({ connectionId }) => connectionIds.includes(connectionId))
+      .map(({ person }) => person.name);
+  });
   const drawingSharing = $derived(
     isDrawingTogether
       ? {
           isOn: areOwnDrawingsShared,
           onToggle: () => (areOwnDrawingsShared = !areOwnDrawingsShared),
-          sharerNames: othersDrawings.map(({ person }) => person.name),
+          sharerNames,
           tooManyDrawings:
             areOwnDrawingsShared && editor.presentation.strokes.length > previewMostSharedDrawings,
         }
@@ -439,9 +462,9 @@
   const shownPointers = $derived(
     !editor.areOtherCursorsShown
       ? []
-      : editor.isPresenting && othersDrawings.length > 0
-        ? otherPointers.filter(({ connectionId }) =>
-            othersDrawings.every((drawings) => drawings.connectionId !== connectionId),
+      : editor.isPresenting && drawingConnections !== ""
+        ? otherPointers.filter(
+            ({ connectionId }) => !drawingConnections.split(" ").includes(connectionId),
           )
         : otherPointers,
   );
@@ -1777,7 +1800,7 @@
             {followersInBar}
             onStopPresenting={stopPresenting}
             othersDrawings={isDrawingTogether
-              ? { drawings: othersDrawings, now: elapsedMilliseconds }
+              ? { drawings: othersDrawings, now: drawnMilliseconds }
               : undefined}
             sharing={drawingSharing}
             {otherSelections}

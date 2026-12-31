@@ -23,7 +23,7 @@ use tokio::time::Instant;
 
 use super::live_diagram::{BatchAnswer, JoinAnswer, LiveEvent};
 use super::messages::{
-    BatchMessage, DrawingRefusal, DrawingRefusalCode, DrawingStep, EditorMessage, JoinMessage,
+    BatchMessage, DrawingRefusal, DrawingRefusalCode, DrawnNews, EditorMessage, JoinMessage,
     ServerMessage, UnreadableMessage,
 };
 use super::open_connections::{ConnectionNotice, ConnectionPlace};
@@ -386,7 +386,7 @@ impl Conversation {
                         }
                         Ok(())
                     }
-                    EditorMessage::Drawing(steps) => self.take_drawing(steps, length),
+                    EditorMessage::Drawing(drawn) => self.take_drawing(drawn, length),
                 }
             }
             Message::Binary(_) => Err(UnreadableMessage.into()),
@@ -460,7 +460,7 @@ impl Conversation {
 
     /// Shares what the person draws, whatever their level. What goes over a bound is answered and the
     /// connection stays, since a person can draw too much (RT-09.7).
-    fn take_drawing(&self, steps: Vec<DrawingStep>, length: usize) -> Result<(), ConnectionEnd> {
+    fn take_drawing(&self, drawn: DrawnNews, length: usize) -> Result<(), ConnectionEnd> {
         // One from an editor that has not joined is nobody's concern.
         let Some(drawings) = &self.drawings else {
             return Ok(());
@@ -471,7 +471,7 @@ impl Conversation {
                 stroke_ids: Vec::new(),
             })
         } else {
-            drawings.draw(steps, Instant::now())
+            drawings.draw(drawn, Instant::now())
         };
         match refusal {
             Some(refusal) => self.send(&ServerMessage::DrawingRefused(&refusal)),

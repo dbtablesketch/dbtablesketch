@@ -54,12 +54,17 @@ const nowhere: LivePosition = {
   following: null,
 };
 
+type DrawnSteps = LiveDrawingMessage["steps"];
+
 export type CrowdConnection = {
   person: CrowdPerson;
   /** Says where the person is; what is left out is nowhere. */
   tell: (position: Partial<LivePosition>) => void;
-  /** Shares what the person draws (RT-09), once they have told that they present. */
-  draw: (steps: LiveDrawingMessage["steps"]) => void;
+  /**
+   * Shares what the person draws (RT-09), once they have told that they present. The steps can be made
+   * from the time that the message says, on the clock of the laser's places.
+   */
+  draw: (steps: DrawnSteps | ((at: number) => DrawnSteps)) => void;
   sendOperation: (batchId: string, operation: object) => void;
   /** The revisions of the batches that came, in the order they came in. */
   batchRevisions: number[];
@@ -116,10 +121,14 @@ export async function connectPerson(
       reject(new Error(`${person.name}'s connection closed with ${code}`));
     });
   });
+  const connectedAt = performance.now();
   return {
     person,
     tell: (position) => send({ type: "presence", ...nowhere, ...position }),
-    draw: (steps) => send({ type: "drawing", steps }),
+    draw: (steps) => {
+      const at = Math.round(performance.now() - connectedAt);
+      send({ type: "drawing", at, steps: typeof steps === "function" ? steps(at) : steps });
+    },
     sendOperation: (batchId, operation) =>
       send({
         type: "batch",

@@ -8,6 +8,7 @@ import {
   DrawingSender,
   refusalShownMilliseconds,
   refusedWaitMilliseconds,
+  sendAgainMilliseconds,
   sendDrawingEveryMilliseconds,
 } from "./drawing-sender.ts";
 import { DrawingServerCopy, greatestOffset } from "./drawing-server-copy.ts";
@@ -28,15 +29,17 @@ function senderWith({
   const drawing = new PresentationDrawing();
   const server = new DrawingServerCopy(bounds);
   const sent: Steps[] = [];
+  const sentTimes: number[] = [];
   const toldRefusals: boolean[] = [];
   const network = { isBehind: false };
   const sender = new DrawingSender({
     drawing,
-    send: (steps) => {
+    send: ({ at, steps }) => {
       if (network.isBehind) {
         return false;
       }
       sent.push(steps);
+      sentTimes.push(at);
       const refusal = server.take(steps);
       if (refusal !== null) {
         // It comes after the message is on its way.
@@ -62,7 +65,7 @@ function senderWith({
     drawing.startStroke("pen", { x, y: 0 }, 1);
     drawing.finishStroke();
   };
-  return { sender, timer, drawing, server, sent, toldRefusals, network, goOn, drawDot };
+  return { sender, timer, drawing, server, sent, sentTimes, toldRefusals, network, goOn, drawDot };
 }
 
 const kindsOf = (messages: readonly Steps[]) =>
@@ -97,7 +100,7 @@ describe("sending", () => {
     drawing.startStroke("pen", { x: 0, y: 0 }, 1);
     for (let moved = 1; moved <= 100; moved += 1) {
       drawing.extendStroke({ x: moved, y: moved / 3 });
-      drawing.moveLaser({ x: moved, y: 0 }, moved);
+      drawing.moveLaser({ x: moved, y: 0 }, timer.now());
       sender.noteChange();
       timer.advance(10);
     }
@@ -107,7 +110,34 @@ describe("sending", () => {
     // Already while it is drawn, and once put only its new points.
     expect(server.strokes![0]!.points).toHaveLength(101);
     expect(sent.flat().filter(({ kind }) => kind === "put_stroke")).toHaveLength(1);
-    expect(server.laser).toEqual({ x: 100, y: 0, color: "red", size: "thick" });
+    expect(server.laser).toMatchObject({ x: 100, y: 0, color: "red", size: "thick" });
+  });
+
+  test("RT-09.9 a message says when it was sent, and has the laser's way with its times", () => {
+    const { sender, sent, sentTimes, drawing, timer } = senderWith();
+    timer.advance(500);
+    // The clock begins with the sharing.
+    expect(sentTimes).toEqual([0]);
+    for (let moved = 1; moved <= 20; moved += 1) {
+      timer.advance(10);
+      drawing.moveLaser({ x: moved, y: 0 }, timer.now());
+      sender.noteChange();
+    }
+    timer.advance(sendDrawingEveryMilliseconds);
+    const told = sent
+      .slice(1)
+      .flatMap((steps) =>
+        steps.flatMap((step) =>
+          step.kind === "laser" && step.laser !== null ? [...(step.way ?? []), step.laser] : [],
+        ),
+      );
+    // Each place at its time, the newest among them, and none told twice.
+    expect(told.every(({ x, at }) => at === x * 10)).toBe(true);
+    expect(told.at(-1)).toMatchObject({ x: 20 });
+    const gaps = told.slice(1).map(({ at }, index) => at - told[index]!.at);
+    expect(Math.min(...gaps)).toBeGreaterThan(0);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(40);
+    expect(told.length).toBeLessThan(12);
   });
 
   test("the laser is taken away once its trail has faded", () => {
@@ -182,6 +212,23 @@ describe("sending", () => {
     goOn();
     expect(kindsOf(sent)[1]).toEqual(["put_stroke", "put_stroke"]);
     expect(server.strokes).toHaveLength(2);
+  });
+
+  test("RT-09.9 what waited goes out as soon as the network can take it, and the next a turn later", () => {
+    const { sender, sent, sentTimes, network, drawDot, timer } = senderWith();
+    timer.advance(0);
+    network.isBehind = true;
+    drawDot(0);
+    sender.noteChange();
+    timer.advance(sendDrawingEveryMilliseconds);
+    network.isBehind = false;
+    timer.advance(sendAgainMilliseconds);
+    drawDot(100);
+    sender.noteChange();
+    timer.advance(sendDrawingEveryMilliseconds - 1);
+    expect(sent).toHaveLength(2);
+    timer.advance(1);
+    expect(sentTimes).toEqual([0, 120, 220]);
   });
 
   test("RT-09.7 no message is longer than the server takes, however much there is to tell", () => {

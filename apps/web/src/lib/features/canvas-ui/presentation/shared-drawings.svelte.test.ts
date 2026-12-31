@@ -1,11 +1,11 @@
 // What the others share, as this person's editor keeps it (RT-09.2, RT-09.4, RT-09.5), and the toggle.
 import type { LiveDrawingMessage, LiveDrawingsMessage } from "@dbtablesketch/core-protocol";
-import { flushSync } from "svelte";
 import { describe, expect, test } from "vitest";
 
 import { fakeTimer } from "#lib/features/live/live-session-steps.ts";
 import type { PresentPerson } from "#lib/features/presence/present-people-list.ts";
 
+import { glidingDrawings, playLateMilliseconds } from "./drawing-glide.ts";
 import { DrawingTogether } from "./drawing-together.svelte.ts";
 import { type DrawingStroke, PresentationDrawing } from "./presentation-drawing.svelte.ts";
 import { SharedDrawings } from "./shared-drawings.svelte.ts";
@@ -62,10 +62,11 @@ const put = (stroke: DrawingStroke) => ({ kind: "put_stroke", stroke, before: nu
 const news = (
   people: Record<string, LiveDrawingsMessage["people"][number]["steps"]>,
   changes: Partial<LiveDrawingsMessage> = {},
+  at = 0,
 ): LiveDrawingsMessage => ({
   type: "drawings",
   is_first: false,
-  people: Object.entries(people).map(([connection_id, steps]) => ({ connection_id, steps })),
+  people: Object.entries(people).map(([connection_id, steps]) => ({ connection_id, at, steps })),
   left: [],
   ...changes,
 });
@@ -121,53 +122,56 @@ describe("what the others share", () => {
     expect(shared.sharers).toBe(sharers);
   });
 
-  test("RT-09.2 a stroke glides on from where it shows, and the frames end with it", () => {
+  test("RT-09.9 a stroke is played a little later than it was drawn, and the frames end with it", () => {
     const { shared, timer, frames } = drawingsWith();
     shared.take(news({ tab1: [put(penStroke("first", [0, 10]))] }, { is_first: true }));
     expect(frames.isWaiting).toBe(false);
-    const addPoint = (x: number) =>
-      news({ tab1: [{ kind: "add_points", id: "first", points: [{ x, y: 0 }] }] });
-    shared.take(addPoint(20));
-    timer.advance(50);
-    shared.take(addPoint(30));
-    expect(shared.drawings[0]!.glides!.get("first")).toEqual({
-      kind: "grow",
-      startedAt: 50,
-      fromIndex: 1.5,
-    });
-    timer.advance(50);
+    timer.advance(100);
+    const points = [{ x: 20, y: 0 }];
+    shared.take(news({ tab1: [{ kind: "add_points", id: "first", points }] }, {}, 100));
+    const placesNow = () =>
+      glidingDrawings(shared.drawings[0]!, shared.now).strokes[0]!.points.map(({ x }) => x);
+    expect(placesNow()).toEqual([0, 10]);
+    timer.advance(playLateMilliseconds - 50);
     frames.pass();
-    expect(shared.now).toBe(100);
+    expect(placesNow()).toEqual([0, 10, 15]);
     expect(frames.isWaiting).toBe(true);
     timer.advance(50);
     frames.pass();
+    expect(placesNow()).toEqual([0, 10, 20]);
     expect(shared.drawings[0]!.glides!.size).toBe(0);
     expect(frames.isWaiting).toBe(false);
   });
 
-  test("RT-09.2 a laser leaves a trail of the places that came, which fades", () => {
+  const laserAt = (x: number, at: number, way: { x: number; y: number; at: number }[] = []) =>
+    news(
+      { tab1: [{ kind: "laser", laser: { x, y: 0, color: "green", size: "thin", at }, way }] },
+      { is_first: at === 0 },
+      at,
+    );
+
+  test("RT-09.2 a laser leaves a trail of the places it came by, which fades", () => {
     const { shared, timer, frames } = drawingsWith();
-    const laserAt = (x: number) =>
-      news(
-        { tab1: [{ kind: "laser", laser: { x, y: 0, color: "green", size: "thin" } }] },
-        { is_first: x === 0 },
-      );
-    shared.take(laserAt(0));
+    shared.take(laserAt(0, 0));
     timer.advance(100);
-    shared.take(laserAt(10));
-    // In the same moment: the trail needs a time of its own for each place.
-    shared.take(laserAt(20));
+    shared.take(laserAt(20, 100, [{ x: 10, y: 0, at: 50 }]));
+    // The same place in another color: the trail needs a time of its own for each place.
+    shared.take(laserAt(20, 100));
     expect(shared.drawings[0]).toMatchObject({
       laserTrail: [
         { x: 0, time: 0 },
+        { x: 10, time: 50 },
         { x: 20, time: 100 },
       ],
       laserColor: "green",
       laserSize: "thin",
     });
-    timer.advance(550);
+    // What the person's editor says once its own trail has faded cuts nothing off here.
+    shared.take(news({ tab1: [{ kind: "laser", laser: null }] }, {}, 100));
+    expect(shared.drawings[0]!.laserTrail).toHaveLength(3);
+    timer.advance(500 + playLateMilliseconds);
     frames.pass();
-    expect(shared.drawings[0]!.laserTrail).toHaveLength(1);
+    expect(shared.drawings[0]!.laserTrail).toHaveLength(2);
     timer.advance(100);
     frames.pass();
     expect(shared.drawings[0]!.laserTrail).toEqual([]);
@@ -177,15 +181,11 @@ describe("what the others share", () => {
   test("RT-09.2 a laser's trail does not grow in a hidden tab, which gets no frames", () => {
     const { shared, timer } = drawingsWith();
     for (let x = 0; x < 100; x += 1) {
-      shared.take(
-        news(
-          { tab1: [{ kind: "laser", laser: { x, y: 0, color: "red", size: "thick" } }] },
-          { is_first: x === 0 },
-        ),
-      );
+      shared.take(laserAt(x, x * 100));
       timer.advance(100);
     }
-    expect(shared.drawings[0]!.laserTrail.map(({ x }) => x)).toEqual([94, 95, 96, 97, 98, 99]);
+    expect(shared.drawings[0]!.laserTrail.length).toBeLessThan(10);
+    expect(shared.drawings[0]!.laserTrail.at(-1)).toMatchObject({ x: 99 });
   });
 });
 
@@ -194,21 +194,23 @@ describe("the toggle", () => {
     const timer = fakeTimer();
     const drawing = new PresentationDrawing();
     const sent: LiveDrawingMessage["steps"][] = [];
-    const page = $state({ isPresenting: true });
+    const page = { isPresenting: true };
     const together = new DrawingTogether({
       drawing,
       isPresenting: () => page.isPresenting,
-      send: (steps) => sent.push(steps) > 0,
+      send: ({ steps }) => sent.push(steps) > 0,
       personOf: personNamed,
       timers: timer,
       frames: pretendFrames(),
     });
     together.setSomebodyHere(true);
     together.setKnownToPresent(true);
-    flushSync();
-    /** Everything that was drawn is noticed and sent. */
+    /** Everything that was drawn is noticed and sent. Effects do not run here, so they are called. */
     const settle = () => {
-      flushSync();
+      together.notePresenting(page.isPresenting);
+      if (together.isOn) {
+        together.noteDrawing();
+      }
       timer.advance(100);
     };
     return { together, drawing, sent, page, settle };

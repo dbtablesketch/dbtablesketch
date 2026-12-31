@@ -6,7 +6,7 @@
 //! looked up when it is told, so nothing piles up for an editor that reads slowly, and it gets the
 //! newest state (decision D5 of the plan follow-and-draw-together).
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use axum::extract::ws::Utf8Bytes;
@@ -14,8 +14,8 @@ use tokio::sync::Notify;
 use tokio::time::Instant;
 
 use super::messages::{
-    CanvasPoint, DrawingNewsOfPerson, DrawingRefusal, DrawingRefusalCode, DrawingStep, DrawnStroke,
-    LaserPlace, ServerMessage,
+    CanvasPoint, DrawingNewsOfPerson, DrawingRefusal, DrawingRefusalCode, DrawingStep, DrawnNews,
+    DrawnStroke, LaserPlace, LaserWayPlace, MOST_LASER_PLACES, ServerMessage,
 };
 use super::outgoing_queue::LatestNews;
 
@@ -89,8 +89,14 @@ struct SharedDrawing {
     /// From the bottom to the top.
     strokes: Vec<SharedStroke>,
     laser: Option<LaserPlace>,
+    /// The laser's newest places, the last one among them, for the editors that have the ones before.
+    laser_way: VecDeque<LaserWayPlace>,
+    /// How many places the laser has had, also those that `laser_way` has let go of.
+    laser_place_count: usize,
     /// What the strokes count.
     bytes: usize,
+    /// The time of the last message, on the clock of the editor that sent it.
+    told_at: f64,
 }
 
 #[derive(Debug)]
@@ -124,6 +130,8 @@ struct ReceivedDrawing {
     /// By their numbers.
     strokes: BTreeMap<u64, ReceivedStroke>,
     laser: Option<LaserPlace>,
+    /// How many of the laser's places it was told, or need not be.
+    laser_place_count: usize,
 }
 
 #[derive(Debug)]
@@ -181,7 +189,10 @@ impl SharedDrawing {
             version: 0,
             strokes: Vec::new(),
             laser: None,
+            laser_way: VecDeque::new(),
+            laser_place_count: 0,
             bytes: 0,
+            told_at: 0.0,
         }
     }
 
@@ -289,11 +300,34 @@ impl SharedDrawing {
         self.version += 1;
     }
 
-    fn set_laser(&mut self, laser: Option<LaserPlace>) {
-        if self.laser != laser {
-            self.laser = laser;
-            self.version += 1;
+    /// `way` has the places that the laser came by since the last one.
+    fn set_laser(&mut self, laser: Option<LaserPlace>, way: Vec<LaserWayPlace>) {
+        if self.laser == laser {
+            return;
         }
+        self.laser = laser;
+        self.version += 1;
+        let Some(LaserPlace { x, y, at, .. }) = laser else {
+            self.laser_way.clear();
+            return;
+        };
+        self.laser_place_count += way.len() + 1;
+        self.laser_way.extend(way);
+        self.laser_way.push_back(LaserWayPlace { x, y, at });
+        let old_count = self.laser_way.len().saturating_sub(MOST_LASER_PLACES);
+        self.laser_way.drain(..old_count);
+    }
+
+    /// The places before the newest one that an editor has not been told, which has had `told_count`.
+    fn laser_way_after(&self, told_count: usize) -> Vec<LaserWayPlace> {
+        let kept_count = self.laser_way.len();
+        let missing_count = (self.laser_place_count - told_count).min(kept_count);
+        self.laser_way
+            .iter()
+            .skip(kept_count - missing_count)
+            .take(missing_count.saturating_sub(1))
+            .copied()
+            .collect()
     }
 }
 
@@ -305,6 +339,8 @@ impl ReceivedDrawing {
             version: None,
             strokes: BTreeMap::new(),
             laser: None,
+            // Whoever comes later is told where the laser is, and not how it came there.
+            laser_place_count: shared.laser_place_count.saturating_sub(1),
         }
     }
 
@@ -394,7 +430,9 @@ impl ReceivedDrawing {
         if self.laser != shared.laser {
             self.laser = shared.laser;
             let laser = shared.laser;
-            steps.push(DrawingStep::Laser { laser });
+            let way = shared.laser_way_after(self.laser_place_count);
+            self.laser_place_count = shared.laser_place_count;
+            steps.push(DrawingStep::Laser { laser, way });
         }
         self.version = has_all.then_some(shared.version);
         steps
@@ -562,7 +600,7 @@ impl DrawingPlace {
     /// Takes the steps of one message, each by itself, and answers with those that go over a bound.
     /// Whoever does not present or has the toggle off shares nothing, and a step about a stroke that is
     /// not there changes nothing: both can be on their way when the editor stops.
-    pub(super) fn draw(&self, steps: Vec<DrawingStep>, now: Instant) -> Option<DrawingRefusal> {
+    pub(super) fn draw(&self, drawn: DrawnNews, now: Instant) -> Option<DrawingRefusal> {
         let number = self.news.number;
         let mut list = self.news.drawings.list();
         let place = list.place_of(number)?;
@@ -583,7 +621,7 @@ impl DrawingPlace {
         };
         let before = state_of(entry);
         let mut refusal: Option<DrawingRefusal> = None;
-        for step in steps {
+        for step in drawn.steps {
             let new_number = list.new_number();
             let Some((code, id)) = take_step(&mut list.entries[place].shared, step, new_number)
             else {
@@ -596,6 +634,9 @@ impl DrawingPlace {
             if !refusal.stroke_ids.contains(&id) {
                 refusal.stroke_ids.push(id);
             }
+        }
+        if let Some(shared) = &mut list.entries[place].shared {
+            shared.told_at = drawn.at;
         }
         if state_of(&list.entries[place]) != before {
             list.ring_for_others(number);
@@ -634,8 +675,8 @@ fn take_step(
             shared.remove(&ids);
             None
         }
-        DrawingStep::Laser { laser } => {
-            shared.set_laser(laser);
+        DrawingStep::Laser { laser, way } => {
+            shared.set_laser(laser, way);
             None
         }
     }
@@ -732,6 +773,7 @@ impl DrawingNews {
             if known_place.is_none() || !steps.is_empty() {
                 people.push(DrawingNewsOfPerson {
                     connection_id: connection_id.to_owned(),
+                    at: shared.told_at,
                     steps,
                 });
             }
@@ -817,13 +859,42 @@ mod tests {
     }
 
     fn laser_at(x: f64) -> DrawingStep {
+        laser_by(&[], x)
+    }
+
+    /// The laser at `x`, which has come by the places in `way`.
+    fn laser_by(way: &[f64], x: f64) -> DrawingStep {
         DrawingStep::Laser {
             laser: Some(LaserPlace {
                 x,
                 y: 0.0,
                 color: DrawingColor::Blue,
                 size: LaserSize::Thick,
+                at: x,
             }),
+            way: way
+                .iter()
+                .map(|x| LaserWayPlace {
+                    x: *x,
+                    y: 0.0,
+                    at: *x,
+                })
+                .collect(),
+        }
+    }
+
+    const NO_LASER: DrawingStep = DrawingStep::Laser {
+        laser: None,
+        way: Vec::new(),
+    };
+
+    /// When Ada's editor says that it drew.
+    const DRAWN_AT: f64 = 1500.0;
+
+    fn drawn(steps: Vec<DrawingStep>) -> DrawnNews {
+        DrawnNews {
+            at: DRAWN_AT,
+            steps,
         }
     }
 
@@ -836,7 +907,7 @@ mod tests {
         let own_place = list.place_of(place.news.number).expect("a place");
         list.entries[own_place].allowance = MessageAllowance::default();
         drop(list);
-        place.draw(steps, Instant::now())
+        place.draw(drawn(steps), Instant::now())
     }
 
     fn presenting(drawings: &Arc<SharedDrawings>, connection_id: &str) -> DrawingPlace {
@@ -861,6 +932,7 @@ mod tests {
             is_first,
             people: vec![DrawingNewsOfPerson {
                 connection_id: "Ada".to_owned(),
+                at: DRAWN_AT,
                 steps,
             }],
             left: left.iter().map(|id| (*id).to_owned()).collect(),
@@ -914,7 +986,7 @@ mod tests {
                             self.strokes.retain(|stroke| stroke.id != id);
                         }
                     }
-                    DrawingStep::Laser { laser } => self.laser = laser,
+                    DrawingStep::Laser { laser, .. } => self.laser = laser,
                 }
             }
         }
@@ -931,7 +1003,7 @@ mod tests {
 
     // AC: RT-09.2
     #[test]
-    fn rt_09_2_only_what_is_new_is_told_once_and_the_newest_laser_alone() {
+    fn rt_09_2_only_what_is_new_is_told_once_and_the_end_of_the_lasers_way() {
         let (_drawings, ada, grace) = ada_and_grace();
         assert_eq!(draw(&ada, vec![put(pen("a", 2))]), None);
         assert_eq!(
@@ -942,7 +1014,9 @@ mod tests {
             assert_eq!(draw(&ada, vec![laser_at(f64::from(x))]), None);
         }
         let news = grace.news();
-        let first = told(false, vec![put(pen("a", 3)), laser_at(99.0)], &[]);
+        // The newest places, as many as one message may have.
+        let way: Vec<f64> = (68..99).map(f64::from).collect();
+        let first = told(false, vec![put(pen("a", 3)), laser_by(&way, 99.0)], &[]);
         assert_eq!(news.take(), Some(first));
         assert_eq!(news.take(), None);
 
@@ -1032,6 +1106,32 @@ mod tests {
         let (strokes, laser) = shared_by(&ada);
         assert!(copy.strokes == strokes, "the strokes differ");
         assert_eq!(copy.laser, laser);
+    }
+
+    // AC: RT-09.9
+    #[test]
+    fn rt_09_9_each_editor_is_told_the_lasers_way_from_where_it_has_it() {
+        let (drawings, ada, grace) = ada_and_grace();
+        let news = grace.news();
+        draw(&ada, vec![laser_by(&[1.0, 2.0], 3.0)]);
+        assert_eq!(
+            news.take(),
+            Some(told(false, vec![laser_by(&[1.0, 2.0], 3.0)], &[]))
+        );
+        draw(&ada, vec![laser_by(&[4.0], 5.0)]);
+        draw(&ada, vec![laser_by(&[6.0], 7.0)]);
+        let both = laser_by(&[4.0, 5.0, 6.0], 7.0);
+        assert_eq!(news.take(), Some(told(false, vec![both], &[])));
+
+        let mary = presenting(&drawings, "Mary");
+        let only_the_newest = told(true, vec![laser_at(7.0)], &[]);
+        assert_eq!(mary.news().take(), Some(only_the_newest));
+
+        // What was before the laser went is not told with the next one.
+        draw(&ada, vec![laser_at(8.0), NO_LASER, laser_at(9.0)]);
+        assert_eq!(news.take(), Some(told(false, vec![laser_at(9.0)], &[])));
+        draw(&ada, vec![NO_LASER]);
+        assert_eq!(news.take(), Some(told(false, vec![NO_LASER], &[])));
     }
 
     // AC: RT-09.3
@@ -1177,20 +1277,20 @@ mod tests {
         let (_drawings, ada, _grace) = ada_and_grace();
         let start = Instant::now() + Duration::from_secs(60);
         for _ in 0..MOST_DRAWING_MESSAGES_AT_ONCE {
-            assert_eq!(ada.draw(vec![laser_at(1.0)], start), None);
+            assert_eq!(ada.draw(drawn(vec![laser_at(1.0)]), start), None);
         }
         let too_many = refusal(DrawingRefusalCode::TooManyMessages, &[]);
-        assert_eq!(ada.draw(vec![laser_at(2.0)], start), too_many);
+        assert_eq!(ada.draw(drawn(vec![laser_at(2.0)]), start), too_many);
         // Told once.
-        assert_eq!(ada.draw(vec![laser_at(2.0)], start), None);
+        assert_eq!(ada.draw(drawn(vec![laser_at(2.0)]), start), None);
         let (_, laser) = shared_by(&ada);
         assert_eq!(laser.map(|laser| laser.x), Some(1.0));
 
         let second_later = start + Duration::from_millis(1_001);
         for _ in 0..DRAWING_MESSAGES_A_SECOND {
-            assert_eq!(ada.draw(vec![laser_at(3.0)], second_later), None);
+            assert_eq!(ada.draw(drawn(vec![laser_at(3.0)]), second_later), None);
         }
-        assert_eq!(ada.draw(vec![laser_at(4.0)], second_later), too_many);
+        assert_eq!(ada.draw(drawn(vec![laser_at(4.0)]), second_later), too_many);
         let (_, laser) = shared_by(&ada);
         assert_eq!(laser.map(|laser| laser.x), Some(3.0));
     }

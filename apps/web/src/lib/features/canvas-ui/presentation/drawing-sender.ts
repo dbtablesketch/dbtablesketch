@@ -1,19 +1,36 @@
 // Tells the server what the person draws while they share it (RT-09.2, RT-09.7): at most 10 times a
 // second, only what is new since the last message, and the laser with it. It reads the drawing only when
 // a message is due. What the server refused is left out until there may be room for it.
-import type { LiveDrawingMessage, LiveDrawingRefusedMessage } from "@dbtablesketch/core-protocol";
+import type {
+  LiveDrawingMessage,
+  LiveDrawingRefusedMessage,
+  LiveLaserWayPlace,
+} from "@dbtablesketch/core-protocol";
 
 import { browserTimers, type PresenceTimers } from "#lib/features/presence/presence-timers.ts";
 import { isSame } from "#lib/state/is-same.ts";
 
 import { applyDrawingSteps, drawingSteps, roundPlace } from "./drawing-steps.ts";
-import type { DrawingStroke, PresentationDrawing } from "./presentation-drawing.svelte.ts";
+import type {
+  DrawingStroke,
+  LaserPoint,
+  PresentationDrawing,
+} from "./presentation-drawing.svelte.ts";
 
 type SentStep = LiveDrawingMessage["steps"][number];
 type LaserStep = Extract<SentStep, { kind: "laser" }>;
 
 /** The time from one message to the next. */
 export const sendDrawingEveryMilliseconds = 100;
+/** How soon it is tried again when the network had not taken the last message. */
+export const sendAgainMilliseconds = 20;
+/**
+ * The time between two places of the laser's way at least. A circle of 150 px in a second stays within
+ * a pixel of it.
+ */
+export const laserPlaceEveryMilliseconds = 24;
+/** The most places of the laser in one message, as the server takes them. */
+const mostLaserPlaces = 32;
 /** The longest message that is sent, in bytes. The server takes 64 KiB. */
 export const mostMessageBytes = 60_000;
 /** The most characters of a text that the server takes. */
@@ -23,13 +40,16 @@ export const refusedWaitMilliseconds = 1000;
 /** How long nothing has to be refused before it is no more said that something was. */
 export const refusalShownMilliseconds = 1000;
 
+/** What one message says. */
+export type SentDrawn = Omit<LiveDrawingMessage, "type">;
+
 export type DrawingSenderOptions = {
   drawing: Pick<
     PresentationDrawing,
     "strokes" | "draftStroke" | "laserTrail" | "color" | "laserSize"
   >;
   /** False when it could not go out now, so nothing of it was sent. */
-  send: (steps: SentStep[]) => boolean;
+  send: (drawn: SentDrawn) => boolean;
   /** Whether some of what was drawn is not shared is something else than before. */
   onRefusedChange: (isSomethingRefused: boolean) => void;
   timers?: PresenceTimers;
@@ -56,6 +76,23 @@ function stepsForOneMessage(steps: readonly SentStep[]): SentStep[] {
 const isTextTooLong = ({ text }: DrawingStroke): boolean =>
   text !== undefined && text.length > mostTextCharacters && [...text].length > mostTextCharacters;
 
+/** The places before the newest one that were not told yet, no two of them close together. */
+function untoldLaserWay(laserTrail: readonly LaserPoint[], toldUntil: number): LaserPoint[] {
+  const way: LaserPoint[] = [];
+  let next = laserTrail.at(-1);
+  for (let index = laserTrail.length - 2; index >= 0 && next !== undefined; index -= 1) {
+    const place = laserTrail[index]!;
+    if (place.time <= toldUntil || way.length >= mostLaserPlaces - 1) {
+      break;
+    }
+    if (next.time - place.time >= laserPlaceEveryMilliseconds) {
+      way.push(place);
+      next = place;
+    }
+  }
+  return way.reverse();
+}
+
 export class DrawingSender {
   readonly #options: DrawingSenderOptions;
   readonly #timers: PresenceTimers;
@@ -72,6 +109,10 @@ export class DrawingSender {
   #draftCopy: DrawingStroke | null = null;
   #sendTimer: ReturnType<typeof setTimeout> | null = null;
   #refusalTimer: ReturnType<typeof setTimeout> | null = null;
+  /** When the sharing began, from which the times in the messages count. */
+  #beganAt = 0;
+  /** The time of the newest place of the laser that was told. */
+  #laserToldUntil = -Infinity;
   /** Nothing is read or sent before this. */
   #nextAt = -Infinity;
 
@@ -170,7 +211,12 @@ export class DrawingSender {
     if (!this.#hasReasonToSend()) {
       return;
     }
-    this.#nextAt = this.#timers.now() + sendDrawingEveryMilliseconds;
+    const now = this.#timers.now();
+    this.#nextAt = now + sendDrawingEveryMilliseconds;
+    if (this.#sent === null) {
+      this.#beganAt = now;
+      this.#laserToldUntil = -Infinity;
+    }
     if (!this.#isOn) {
       if (this.#send([{ kind: "sharing", is_on: false }])) {
         this.#sent = null;
@@ -184,7 +230,7 @@ export class DrawingSender {
     const allSteps: SentStep[] = [
       ...(this.#sent === null ? [{ kind: "sharing", is_on: true } as const] : []),
       // First, so that it is where the person points even while a large drawing goes out in parts.
-      ...(isSame(laser, before.laser) ? [] : [{ kind: "laser", laser } as const]),
+      ...(isSame(laser, before.laser) ? [] : [this.#laserStep(laser)]),
       // The server may have the beginning of a stroke that it refused more of.
       ...(goneIds.length > 0 ? [{ kind: "remove_strokes", ids: goneIds } as const] : []),
       ...drawingSteps(
@@ -204,6 +250,7 @@ export class DrawingSender {
         ),
         laser,
       };
+      this.#laserToldUntil = this.#options.drawing.laserTrail.at(-1)?.time ?? -Infinity;
     }
     this.#refused = refused;
     if (refused.size > 0) {
@@ -221,8 +268,10 @@ export class DrawingSender {
 
   /** While the network has not taken the last message, what is drawn is gathered. */
   #send(steps: SentStep[]): boolean {
-    const isSent = this.#options.send(steps);
+    const isSent = this.#options.send({ at: this.#timeInMessage(this.#timers.now()), steps });
     if (!isSent) {
+      // As soon as it can go, and not a whole turn later.
+      this.#nextAt = this.#timers.now() + sendAgainMilliseconds;
       this.noteChange();
     }
     return isSent;
@@ -284,7 +333,25 @@ export class DrawingSender {
   #readLaser(): LaserStep["laser"] {
     const { laserTrail, color, laserSize } = this.#options.drawing;
     const place = laserTrail.at(-1);
-    return place === undefined ? null : { ...roundPoint(place), color, size: laserSize };
+    return place === undefined ? null : { ...this.#placeInMessage(place), color, size: laserSize };
+  }
+
+  /** The way goes with it, so that the others see the curve and not only its corners (RT-09.9). */
+  #laserStep(laser: LaserStep["laser"]): LaserStep {
+    const way = untoldLaserWay(this.#options.drawing.laserTrail, this.#laserToldUntil);
+    return {
+      kind: "laser",
+      laser,
+      ...(way.length === 0 ? {} : { way: way.map((place) => this.#placeInMessage(place)) }),
+    };
+  }
+
+  #placeInMessage(place: LaserPoint): LiveLaserWayPlace {
+    return { ...roundPoint(place), at: this.#timeInMessage(place.time) };
+  }
+
+  #timeInMessage(time: number): number {
+    return Math.max(0, Math.round(time - this.#beganAt));
   }
 
   #tellRefusal(): void {

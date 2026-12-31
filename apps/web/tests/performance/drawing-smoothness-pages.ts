@@ -109,9 +109,23 @@ export function keepPointing(crowd: readonly CrowdConnection[], center: Place): 
     connection.draw([{ kind: "sharing", is_on: true }]);
     let messageNumber = 0;
     return setInterval(() => {
-      const place = penPlace(center, personNumber, messageNumber * pointsPerMessage);
-      connection.draw([
-        { kind: "laser", laser: { ...place, color: colors[personNumber]!, size: "thick" } },
+      const firstPoint = messageNumber * pointsPerMessage;
+      const [, first, , second, , newest] = penPlaces(
+        center,
+        personNumber,
+        firstPoint,
+        pointsPerMessage,
+      );
+      // Every second place is told, since they come closer together than an editor tells them.
+      connection.draw((at) => [
+        {
+          kind: "laser",
+          laser: { ...newest!, color: colors[personNumber]!, size: "thick", at },
+          way: [
+            { ...first!, at: Math.max(0, at - 66) },
+            { ...second!, at: Math.max(0, at - 33) },
+          ],
+        },
       ]);
       messageNumber += 1;
     }, drawEveryMilliseconds);

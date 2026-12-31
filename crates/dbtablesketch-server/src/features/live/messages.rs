@@ -31,7 +31,7 @@ pub enum EditorMessage {
     /// Where the person is and what they have selected, for the others.
     Presence(PersonPosition),
     /// What the person draws while presenting, for the others who present (RT-09).
-    Drawing(Vec<DrawingStep>),
+    Drawing(DrawnNews),
 }
 
 /// `join`.
@@ -250,6 +250,9 @@ pub const LONGEST_STROKE_ID: usize = 36;
 /// a number can hold that no number of moves leaves it.
 pub const LARGEST_DRAWN_NUMBER: f64 = 1e9;
 
+/// The most places of the laser in one message, which is more than its trail lasts for.
+pub const MOST_LASER_PLACES: usize = 32;
+
 /// What a stroke was drawn with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -319,6 +322,26 @@ pub struct LaserPlace {
     pub color: DrawingColor,
     /// Its size.
     pub size: LaserSize,
+    /// When it was there, on the clock of [`DrawnNews::at`].
+    pub at: f64,
+}
+
+/// Where the laser came by on its way.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct LaserWayPlace {
+    /// From the left.
+    pub x: f64,
+    /// From the top.
+    pub y: f64,
+    /// When it was there, on the clock of [`DrawnNews::at`].
+    pub at: f64,
+}
+
+impl LaserWayPlace {
+    fn is_drawable(&self) -> bool {
+        is_drawn_place(self.x, self.y) && is_drawing_time(self.at)
+    }
 }
 
 /// One step of what somebody draws (D39). Every step but `sharing` goes on to the others as well.
@@ -364,6 +387,9 @@ pub enum DrawingStep {
         /// Where it is.
         #[serde(deserialize_with = "Option::deserialize")]
         laser: Option<LaserPlace>,
+        /// The places since the last one that was told, the oldest first and `laser` not among them.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        way: Vec<LaserWayPlace>,
     },
 }
 
@@ -389,7 +415,12 @@ impl DrawingStep {
             }
             Self::MoveStroke { id, x, y } => is_stroke_id(id) && is_drawn_place(*x, *y),
             Self::RemoveStrokes { ids } => ids.iter().all(|id| is_stroke_id(id)),
-            Self::Laser { laser } => laser.is_none_or(|laser| is_drawn_place(laser.x, laser.y)),
+            Self::Laser { laser, way } => {
+                laser.is_none_or(|laser| {
+                    is_drawn_place(laser.x, laser.y) && is_drawing_time(laser.at)
+                }) && way.len() < MOST_LASER_PLACES
+                    && way.iter().all(LaserWayPlace::is_drawable)
+            }
         }
     }
 }
@@ -402,12 +433,27 @@ fn is_drawn_place(x: f64, y: f64) -> bool {
     x.abs() <= LARGEST_DRAWN_NUMBER && y.abs() <= LARGEST_DRAWN_NUMBER
 }
 
+fn is_drawing_time(at: f64) -> bool {
+    (0.0..=LARGEST_DRAWN_NUMBER).contains(&at)
+}
+
+/// What the editor says that its person drew.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DrawnNews {
+    /// When it was told, in milliseconds on a clock of the editor's own that began with its sharing.
+    /// The others' editors play what they are told by it (RT-09.9).
+    pub at: f64,
+    /// What it drew.
+    pub steps: Vec<DrawingStep>,
+}
+
 /// The fields of a `drawing` from the editor.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DrawingMessage {
     #[serde(rename = "type")]
     _message_type: IgnoredAny,
+    at: f64,
     steps: Vec<DrawingStep>,
 }
 
@@ -416,6 +462,8 @@ struct DrawingMessage {
 pub struct DrawingNewsOfPerson {
     /// The connection that shares them.
     pub connection_id: String,
+    /// The time of the last message that is in it, on the clock of that connection's editor.
+    pub at: f64,
     /// What became of them since the last time, in this order. Empty when somebody only began to share.
     pub steps: Vec<DrawingStep>,
 }
@@ -512,10 +560,15 @@ impl EditorMessage {
             }
             "drawing" => {
                 let drawing: DrawingMessage = serde_json::from_str(text)?;
-                if !drawing.steps.iter().all(DrawingStep::is_drawable) {
+                if !is_drawing_time(drawing.at)
+                    || !drawing.steps.iter().all(DrawingStep::is_drawable)
+                {
                     return Err(UnreadableMessage);
                 }
-                Ok(Self::Drawing(drawing.steps))
+                Ok(Self::Drawing(DrawnNews {
+                    at: drawing.at,
+                    steps: drawing.steps,
+                }))
             }
             _ => Err(UnreadableMessage),
         }
@@ -887,6 +940,7 @@ mod tests {
         };
         DrawingNewsOfPerson {
             connection_id: "0193b8a0-0000-7000-8000-0000000000c2".to_owned(),
+            at: 1200.5,
             steps: vec![
                 DrawingStep::RemoveStrokes {
                     ids: vec!["stroke-1".to_owned()],
@@ -914,7 +968,13 @@ mod tests {
                         y: 6.5,
                         color: DrawingColor::Ink,
                         size: LaserSize::Thick,
+                        at: 1190.5,
                     }),
+                    way: vec![LaserWayPlace {
+                        x: 5.25,
+                        y: 6.25,
+                        at: 1160.5,
+                    }],
                 },
             ],
         }
@@ -924,7 +984,7 @@ mod tests {
     #[test]
     fn rt_09_7_a_step_that_nobody_can_draw_makes_the_message_unreadable() {
         let read = |step: &Value| {
-            EditorMessage::read(&json!({ "type": "drawing", "steps": [step] }).to_string())
+            EditorMessage::read(&json!({ "type": "drawing", "at": 0, "steps": [step] }).to_string())
         };
         let changed = |step: &Value, path: &str, value: Value| {
             let mut step = step.clone();
@@ -946,7 +1006,8 @@ mod tests {
         let moved = json!({ "kind": "move_stroke", "id": "a", "x": 1, "y": 1 });
         let removed = json!({ "kind": "remove_strokes", "ids": ["a"] });
         let laser = json!({ "kind": "laser",
-            "laser": { "x": 1, "y": 1, "color": "red", "size": "thin" } });
+            "laser": { "x": 1, "y": 1, "color": "red", "size": "thin", "at": 9 },
+            "way": vec![json!({ "x": 0, "y": 1, "at": 0 }); MOST_LASER_PLACES - 1] });
         let no_laser = json!({ "kind": "laser", "laser": null });
         let sharing = json!({ "kind": "sharing", "is_on": true });
         for step in [
@@ -977,16 +1038,29 @@ mod tests {
             changed(&removed, "/ids", json!([""])),
             changed(&laser, "/laser/size", json!("huge")),
             changed(&laser, "/laser/x", json!(1e10)),
+            changed(&laser, "/laser/at", json!(-1)),
+            changed(&laser, "/way/0/y", json!(1e10)),
+            changed(&laser, "/way/0/at", json!(1e10)),
+            changed(
+                &laser,
+                "/way",
+                json!(vec![json!({ "x": 0, "y": 1, "at": 0 }); MOST_LASER_PLACES]),
+            ),
             without(&no_laser, "laser"),
             changed(&sharing, "/is_on", json!(1)),
             json!({ "kind": "sharing", "is_on": true, "name": "Ada" }),
         ] {
             assert!(read(&step).is_err(), "{step}");
         }
-        let endless =
-            r#"{"type":"drawing","steps":[{"kind":"move_stroke","id":"a","x":1e999,"y":0}]}"#;
+        let endless = r#"{"type":"drawing","at":0,"steps":[{"kind":"move_stroke","id":"a","x":1e999,"y":0}]}"#;
         assert!(EditorMessage::read(endless).is_err());
-        assert!(EditorMessage::read(r#"{"type":"drawing"}"#).is_err());
+        for unreadable in [
+            r#"{"type":"drawing","at":0}"#,
+            r#"{"type":"drawing","steps":[]}"#,
+            r#"{"type":"drawing","at":-1,"steps":[]}"#,
+        ] {
+            assert!(EditorMessage::read(unreadable).is_err(), "{unreadable}");
+        }
     }
 
     const THREAD_ID: &str = "0193b8a0-0000-7000-8000-0000000000e1";

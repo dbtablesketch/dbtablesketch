@@ -80,7 +80,7 @@ impl Presenter {
 
     async fn draw(&mut self, steps: Value) {
         self.client
-            .send(json!({ "type": "drawing", "steps": steps }))
+            .send(json!({ "type": "drawing", "at": 250, "steps": steps }))
             .await;
     }
 
@@ -219,7 +219,8 @@ fn put(stroke: Value) -> Value {
 }
 
 fn laser_at(x: f64) -> Value {
-    json!({ "kind": "laser", "laser": { "x": x, "y": 0.5, "color": "ink", "size": "thick" } })
+    json!({ "kind": "laser", "laser": { "x": x, "y": 0.5, "color": "ink", "size": "thick",
+        "at": 240 } })
 }
 
 // AC: RT-09.2

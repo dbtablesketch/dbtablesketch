@@ -343,11 +343,11 @@ export class LiveSession {
    * Tells the others what the person draws (RT-09). False when it was not sent: without a connection
    * that has joined, and while the network has not taken what was sent before.
    */
-  sendDrawing(steps: LiveDrawingMessage["steps"]): boolean {
+  sendDrawing(drawn: Omit<LiveDrawingMessage, "type">): boolean {
     if (!this.#hasJoined || this.#connection.isBehind) {
       return false;
     }
-    this.#connection.send({ type: "drawing", steps });
+    this.#connection.send({ type: "drawing", ...drawn });
     return true;
   }
 
