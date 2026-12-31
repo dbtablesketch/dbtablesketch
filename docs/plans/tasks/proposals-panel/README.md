@@ -80,8 +80,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 4 A proposal on the canvas
 - [x] Part 5 Apply, and its undo
 - [x] Part 6 Without a live connection, and the version
-- [x] Part 7 Large diagrams (written; CI has not measured PR-03.7 yet)
-- [x] Part 8 Keyboard, attacks, the whole way, and ready (written; CI is still to run)
+- [x] Part 7 Large diagrams
+- [x] Part 8 Keyboard, attacks, the whole way, and ready
 
 ## Decisions
 
@@ -121,9 +121,12 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 to 8 are written and pushed together on 2026-12-31. No test of parts 7 and 8 had run before that push, nor the browser tests of part 6 named below. The pull request #1431 is still a draft, and its description is not written.
-- Left: in the tab of part 8, read the check runs of the head commit, mend what they find, get PR-03.7 through three runs of `performance` one after the other, write the pull request description (plain bullets, the criteria below), wait for every check, then `gh pr ready 1431`.
-- Checked here in part 8: format, lint and types of everything, without an error. No Rust changed. The panel's size was not measured: it was 16,183 of 18,000 bytes in part 6, and parts 7 and 8 added to it.
+- Done: parts 1 to 8. The first push of parts 7 and 8 (`8a7c9d89`, run 52896126501) ran to its end: `js` and `server e2e (4/5)` failed, every other check passed, all browser tests of part 6 among them. Mended in one commit:
+  - `compareReviewedPatch` handed a file of another format version on as it was. It takes compare mode's way now, which brings an older one up to this version, as D30 says. The core writes no such file, so nobody has seen it.
+  - The rest was in the tests: `both-sides.test.ts` gave `putBackRemoved` parts of a newer format, which it does not take; the keyboard test went through the canvas with Tab, whose objects are all stops, and takes F6 now; the attack test waited for a table where the view has only notes.
+- Left: the check runs of the head commit, two more runs of the `performance` job on it, then `gh pr ready 1431`. The adviser checks and merges.
+- The panel is 17,167 of 18,000 bytes, and the budget stays. The pictures of the two questions (`proposals-without-live*`) were looked at in both themes: nothing overlaps or is cut off.
+- PR-03.7, first run (`8a7c9d89`): opening the review twice and following 10 changes a second had no task over 50 ms at all (longest frames 33, 33 and 50 ms). The three runs that count are on the head commit.
 
 Part 8:
 
@@ -133,16 +136,10 @@ Part 8:
 - Texts: `scopeHints.read_write`, four entries in the changelog (a program proposes, the panel, moving a diagram, Hide unchanged) and the words about MCP there, the comparison's row (next release), `11-ui-architecture.md`, and `03-feature-scope.md` says that betas may be released again with this task merged.
 - Shared by tests now: `mcp-steps.ts` (`callAgentTool`), `attackOperations` and `readTracesInReviewList` in `attack-steps.ts`, `reviewHead`, `reviewHeadButton` and `applyQuestion` in `proposal-steps.ts`, whose `sendProposal` takes a message last.
 
-Tests that have not run:
-
-- Part 6: `server/apply-proposal-without-live.spec.ts`, `server/proposal-version.spec.ts`, `server/apply-proposal.spec.ts`, `server/proposals-preview.spec.ts` and every other `server e2e`, with `e2e (app 1/6)` and `e2e (parity 2/3)`. In run 52812178985 (`bd8e535a`) these seven jobs got no runner. `js`, `performance` and the other seven `e2e` jobs passed there.
-- Part 7: `reviewed-changes.test.ts`, `both-sides.test.ts`, `suggest-changes.test.ts`, `performance/review-speed.spec.ts` (new) and `performance/live-speed.spec.ts`. The browser tests of the review (`e2e/change-review-preview.spec.ts`, the server's proposal specs) have not run on the new way of drawing.
-- Part 8, new: `new-proposals.test.ts`, `server/proposals-keyboard.spec.ts`, `server/proposals-attacks.spec.ts`, `server/proposals-whole.spec.ts`, `server/proposals-nowhere-in-public.spec.ts`, and two pictures in `server/design-parity-proposals.spec.ts`. Changed: `server/mcp-link.spec.ts`, `server/assistant-attacks.spec.ts`, `server/proposal-review.spec.ts`, `server/apply-proposal-without-live.spec.ts` (shared steps alone). `website/lib/landing/feature-comparison.test.ts` has a new row to read.
-
-Criterion by criterion, which test names it (`apps/web/tests/server/` unless said), for the fold once they have passed:
+Criterion by criterion, which test names it (`apps/web/tests/server/` unless said), for the fold:
 
 - PR-02.1 `proposals-panel`, `proposals-preview`. PR-02.2 `proposals-panel`, `apply-proposal`, `proposals-whole`. PR-02.3 `proposal-link`. PR-02.4 `proposals-attacks`, `proposals-preview`. PR-02.5 `proposals-panel`, `proposals-keyboard`, `proposals-nowhere-in-public`, `tests/e2e/proposals-static`, and the sizes in `scripts/bundle-size.ts`.
-- PR-03.1 `proposal-review`, `design-parity-proposal-review`, `tests/e2e/change-review-preview`. PR-03.2 and PR-03.4 `proposal-review`, `tests/e2e/change-review-preview`. PR-03.3 `proposal-review`. PR-03.6 `proposal-review`, `change-review-live`. PR-03.7 `tests/performance/review-speed`, **not proven yet**.
+- PR-03.1 `proposal-review`, `design-parity-proposal-review`, `tests/e2e/change-review-preview`. PR-03.2 and PR-03.4 `proposal-review`, `tests/e2e/change-review-preview`. PR-03.3 `proposal-review`. PR-03.6 `proposal-review`, `change-review-live`. PR-03.7 `tests/performance/review-speed`.
 - PR-04.3 and PR-04.4 `apply-proposal` (PR-04.4 also in `proposals-whole`; its Rust half is the own undo of the core). PR-04.8 `apply-proposal-without-live`, `proposals-keyboard`. PR-05.2 `proposal-review`, with `proposals_on_newer_diagrams.rs`. PR-07.3 `apply-proposal`, `proposal-link`. PR-07.4 `proposal-review`, `proposals-preview`. VH-07.3 `proposal-version`, `proposals-preview`. MC-04.3 `proposals-whole`, with `mcp_proposals.rs`.
 
 What the review can do now, for `assistant-findings` and `diagram-lock`:
@@ -150,7 +147,6 @@ What the review can do now, for `assistant-findings` and `diagram-lock`:
 - `ChangeReviewState.show` (`11-ui-architecture.md`, Review of changes) takes a snippet above the list (`about`), whether Apply is offered (`isApplyOffered`, asked again when what it reads changes), a question before Apply (`askBeforeApplying`), another way to apply (`applyReviewed`), changes that do not fit (`isShownWithoutFit`, `describeMisfit`) and a `signal` that closes it. Hide unchanged and "Edited since" are in every review.
 - `changeRefusal` of the editor turns Apply off with a reason, and the review looks again once it is gone: that is the place for a locked diagram. The server judges a proposal's Apply by itself, so a lock has to be asked there too.
 
-- **If a task is still over 50 ms**: read the log of "what the longest tasks of a review of many changes do" first, and the traces `review-opening.json` and `review-following.json` in the artifact `performance-results` (kept one day, with the source maps). Not measured, so guesses, in this order: the review's canvas and minimap being made in the same task as the answer of `session.open` or of the index (`DiagramIndex.load`, 2,000 entries), where a `nextTask` before `shown` is set would part them; then `session.open`, which copies the bytes once more after `JSON.stringify`; then reading a file of 3 MB, which only a worker makes shorter. No limit is widened.
 - Without a live connection (`ProposalsState`, `applying-in-editor.ts`): Apply asks (`applyQuestion`, `apply-without-live-dialog.svelte`, drawn by the review's head), saves as before a version is tagged, sends the request and loads the diagram again (`loadAgain`), which waits until the canvas has it. A conflict at the save opens the save's own question and applies nothing. After a save, a failure begins with "Your changes were saved.". A connection that is given up while the change is awaited has the diagram loaded again too.
 - `reviewedChanges` works `unchangedIds` out only when Hide unchanged is on, in one task; no speed test has it on. The review of a misfit reads the whole diagram once more for its names. `loadAgain` waits at most 10 seconds for the index.
 - For the owner's look: the two questions of the preview named above; in the dark theme the chosen one of Open and Closed hardly stands out, as in the Discussions panel, nor does an unchecked checkbox in the review; with a long title and "Edited since" the review's buttons go to a second row at 1,440 pixels.

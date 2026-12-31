@@ -7,10 +7,11 @@ import type { APIRequestContext, Page } from "@playwright/test";
 import { attackTexts } from "../../src/lib/features/discussions/message-text/attack-texts";
 import {
   applyChanges,
-  expectReview,
+  changeReview,
   nextReviewStep,
   reviewList,
   reviewRefusal,
+  reviewTitle,
 } from "../e2e/change-review-pages";
 import { openHistoryTab, versionNames } from "../e2e/version-pages";
 import { shareShopWithMember } from "./access-steps";
@@ -165,7 +166,8 @@ test("PR-02.4 attack texts as names do nothing in the review, the notices, the u
   };
   const openReviewByLink = async (proposalId: string) => {
     await page.goto(`/d/${onlineShopId}?proposal=${proposalId}`);
-    await expectReview(page, imageText);
+    await expect(reviewTitle(page)).toHaveText(imageText);
+    await expect(reviewList(page)).toContainText("alert(1)");
   };
 
   const proposalId = await sendProposal(server.origin, token, imageText, [
@@ -174,8 +176,9 @@ test("PR-02.4 attack texts as names do nothing in the review, the notices, the u
   ]);
   await openReviewByLink(proposalId);
   await expect(reviewHead(page)).toContainText(onClickText);
-  await expect(reviewList(page)).toContainText("alert(1)");
+  // The notes make it too high for every table to be in view. The first change is in one.
   await nextReviewStep(page).click();
+  await expect(changeReview(page).locator("[data-table-node]").first()).toBeVisible();
   expect(await readTracesInReviewList(page)).toEqual([]);
   await expect(reviewHead(page).getByRole("link")).toHaveCount(0);
 

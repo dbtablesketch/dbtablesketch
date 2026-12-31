@@ -16,6 +16,7 @@ import {
 import { createChangeWords } from "#lib/features/version-history/compare/change-words.ts";
 import {
   compareDocuments,
+  compareSides,
   type Comparison,
   type DifferentObject,
 } from "#lib/features/version-history/compare/compare-marks.ts";
@@ -124,7 +125,8 @@ export async function compareReviewedPatch({ base, answer }: ReviewedPatch): Pro
   const otherDocument = readOwnDocument(answer.bytes);
   await nextTask();
   if ([baseDocument, otherDocument].some((side) => side.format_version !== currentFormatVersion)) {
-    return compareDocuments(baseDocument, otherDocument, answer);
+    // Read as files are, which brings an older one up to this version.
+    return compareSides(base, answer.bytes, answer);
   }
   // The core writes nothing that this version does not know, so the document to draw is the newer side
   // read once more. Looking for unknown parts in both and copying one takes several times as long.
