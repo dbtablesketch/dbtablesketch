@@ -22,6 +22,10 @@ A discussion can have a place, and one without stays as it was.
 - Connecting to a note answers 422 `invalid_fields` when `pin` is given.
 - The summary has a line for each anchor. It counts discussions alone from now on. The pins are a list of their own in it: thread, anchor, place, who started it, number of answers, unread, resolved; with the number of unread canvas threads beside the one of discussions.
 - `tests/discussions_in_public.rs` compares every public answer: one of its threads gets a pin.
+- Work locally: do not push. The adviser pushes the branch after each part it has read; no pull request is open, so no CI runs on it.
+- D8: the server sends who started a thread, and no color.
+- Two other branches change the server too: `feat/profile-photo` adds a photo to the people in answers, and `feat/follow-and-draw-together` changes `features/live/`. Keep changes to `features/live/sent_batch.rs` small, and take the next free number for the migration after looking at `git show feat/profile-photo --stat -- crates/dbtablesketch-server/migrations` and the names in that branch, so that no two migrations have one number.
+- One `cargo` command at a time, no `cargo test`, `clippy` without `--all-targets`, and `cargo clean` at the end. Another session writes browser tests and needs no cargo.
 
 ## Code
 
