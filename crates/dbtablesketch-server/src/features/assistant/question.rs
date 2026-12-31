@@ -10,6 +10,7 @@ use serde::Deserialize;
 
 use super::instructions::instructions;
 use super::provider::{AssistantMessage, AssistantRequest};
+use super::review_facts::review_facts_text;
 use super::schema_for_a_model::{AskedDiagram, RequestMark, names_between_marks};
 use super::tools::tools;
 use crate::error::{AppError, FieldError};
@@ -31,6 +32,10 @@ const DIAGRAM_WITH_KEPT_CHANGES: &str = "Your last answer reached its longest le
     with it now. The changes you suggested in it are kept, and the person has not applied them yet. Do \
     not suggest them again: suggest only what is still missing, and use the ids of what they made.\n\n\
     This is the diagram with these changes.";
+
+/// What stands before the counts and the issues of a review (AI-04.1).
+const REVIEW_FACTS: &str = "\nThe person asks for a review. Here is what the app counted in the whole \
+    diagram: how the names are written, and the issues it shows the person already.";
 
 const MESSAGE_MISSING: FieldError = FieldError {
     field: Cow::Borrowed("messages"),
@@ -73,6 +78,8 @@ pub struct Question {
     /// The ids of the tables selected in the editor. One that the diagram does not have is passed over:
     /// somebody else can have deleted the table.
     pub selected_table_ids: Vec<String>,
+    /// Whether it asks for a review of the schema.
+    pub is_review: bool,
     /// Whether it goes on with an answer that was cut off, whose changes the diagram given with the
     /// question has already.
     pub goes_on: bool,
@@ -100,7 +107,12 @@ pub fn request_for_question(
         &question.selected_table_ids,
         mark,
     )?;
-    *last_message = format!("{diagram_part}\nThe person's message:\n\n{last_message}");
+    let review_part = if question.is_review {
+        review_part(asked_diagram, &question.selected_table_ids, mark)?
+    } else {
+        String::new()
+    };
+    *last_message = format!("{diagram_part}{review_part}\nThe person's message:\n\n{last_message}");
     Ok(AssistantRequest {
         instructions: instructions().to_owned(),
         messages,
@@ -159,6 +171,16 @@ fn message_of_turn(turn: ChatMessage) -> AssistantMessage {
             answered_turn: None,
         },
     }
+}
+
+/// What the app counted for a review, between marks: the names in it are what people typed.
+fn review_part(
+    asked_diagram: &AskedDiagram,
+    selected_table_ids: &[String],
+    mark: &RequestMark,
+) -> Result<String, AppError> {
+    let facts = review_facts_text(&asked_diagram.diagram, selected_table_ids);
+    Ok(format!("{REVIEW_FACTS}\n\n{}", mark.around(&facts)?))
 }
 
 /// The diagram as it is now, and what is selected in it. Everything people typed stands between marks,

@@ -6,7 +6,8 @@ import { expect, test, vi } from "vitest";
 import type { ChangeReviewState } from "#lib/features/change-review/change-review-state.svelte.ts";
 
 import type { AnswerChanges } from "./assistant-chat-state.svelte.ts";
-import { createSuggestionReview, withoutPlaces } from "./suggestion-review.ts";
+import { createSuggestionReview } from "./suggestion-review.ts";
+import { withoutPlaces } from "./without-places.ts";
 
 const addTable = { op: "table.add", table: { id: "tags", name: "tags", columns: [] } } as Operation;
 const move = (...ids: string[]): Operation => ({
@@ -34,7 +35,12 @@ test("AI-07.3 a deleted object is named as it was when the question was asked", 
   ).buffer as ArrayBuffer;
   const tryChanges = vi.fn<ChangeReviewState["tryChanges"]>(async () => ({ problem: "Gone." }));
   const review = createSuggestionReview({
-    changeReview: () => ({ show: vi.fn(), tryChanges }),
+    changeReview: () => ({
+      show: vi.fn(),
+      tryChanges,
+      checkChanges: vi.fn(),
+      applyListed: vi.fn(),
+    }),
     readDiagram: async () => file,
   });
   const operations: Operation[] = [deleteUsers, { op: "column.delete", id: "email" }];

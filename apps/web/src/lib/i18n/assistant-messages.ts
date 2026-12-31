@@ -18,6 +18,13 @@ const markOrder: readonly ChangeMark[] = ["added", "changed", "removed"];
 const counted = (count: number, [one, several]: [string, string]) =>
   `${count.toLocaleString("en")} ${count === 1 ? one : several}`;
 
+const schemaOrSelected = (selectedCount: number) =>
+  selectedCount === 0
+    ? "this schema"
+    : selectedCount === 1
+      ? "the selected table"
+      : `the ${selectedCount.toLocaleString("en")} selected tables`;
+
 export const assistantMessages = {
   panel: "Assistant",
   chat: "Chat with the assistant",
@@ -40,6 +47,23 @@ export const assistantMessages = {
       "the changes suggested so far, when you continue an answer",
     ] as readonly string[],
     agree: "Continue",
+    /** Under a quick action that waits for Continue (AI-02.2). */
+    alsoSends: (message: string) => `Continue also sends your message: ${message}`,
+  },
+
+  /** What the quick actions send, or begin in the field (AI-02.1). They are the person's messages. */
+  quickActions: {
+    beginnings: { generate: "Make a schema for ", add: "Add tables for " },
+    wholeMessages: {
+      review: (selectedCount: number) =>
+        `Review ${schemaOrSelected(selectedCount)}. What is wrong, missing or risky?`,
+      explain: (selectedCount: number) =>
+        `Explain ${schemaOrSelected(selectedCount)}. ${
+          selectedCount > 1
+            ? "What are they for, and how do they fit into the rest?"
+            : "What is it for, and how does it fit together?"
+        }`,
+    },
   },
 
   field: "Message",
@@ -64,6 +88,8 @@ export const assistantMessages = {
   cutOff: "The answer was cut off.",
   continueAnswer: "Continue",
   brokeOff: "This answer is not complete.",
+  /** In place of the cards of an answer. */
+  cardsNotLoaded: "What this answer offers could not be loaded.",
   leftOut: "Part of this answer did not fit your diagram and was left out.",
   copyCode: "Copy",
   codeCopy: {
@@ -72,6 +98,19 @@ export const assistantMessages = {
     copyByHand: "Select it and copy it by hand.",
   },
   showOnCanvas: "Show on canvas",
+
+  /** What went wrong with a finding. The other words of its card are in `answer-card-messages.ts`. */
+  findings: {
+    notRead: "The changes could not be shown. Close this finding and open it to try again.",
+    notApplied: "The changes could not be applied. Try again.",
+    diagramChanged:
+      "Nothing was applied, because the diagram has changed. This is what the finding changes now.",
+    notReviewed: "The changes could not be shown. Try again.",
+  },
+  arranging: {
+    /** The undo step's name. */
+    undoLabel: "Tables arranged",
+  },
 
   /** What a suggestion does in one line, such as "3 tables added, 1 column changed, 2 layout changes". */
   counts: ({ changes, layoutChangeCount }: SuggestionCounts): string =>
@@ -88,6 +127,9 @@ export const assistantMessages = {
   /** When the core gave no answer at all. */
   notCounted: "The changes could not be counted. Open them to try again.",
   viewChanges: "View changes",
+  /** Above the issues that a suggestion would add, and those it would solve (AI-05.3). */
+  newIssues: (count: number) => `Adds ${counted(count, ["issue", "issues"])}`,
+  solvedIssues: (count: number) => `Solves ${counted(count, ["issue", "issues"])}`,
   isContinued: "The answer is being continued, and these changes will be part of it.",
   isInLaterAnswer: "The answer that goes on from this one has these changes too.",
   /** Of a large chat only the newest changes are stored. */

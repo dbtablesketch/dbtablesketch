@@ -1,0 +1,78 @@
+{
+  "tables": {
+    "snake_case": {
+      "count": 0,
+      "examples": []
+    },
+    "one_word": {
+      "count": 0,
+      "examples": []
+    },
+    "camel_case": {
+      "count": 0,
+      "examples": []
+    },
+    "pascal_case": {
+      "count": 0,
+      "examples": []
+    },
+    "other": {
+      "count": 0,
+      "examples": []
+    }
+  },
+  "columns": {
+    "snake_case": {
+      "count": 0,
+      "examples": []
+    },
+    "one_word": {
+      "count": 0,
+      "examples": []
+    },
+    "camel_case": {
+      "count": 0,
+      "examples": []
+    },
+    "pascal_case": {
+      "count": 0,
+      "examples": []
+    },
+    "other": {
+      "count": 0,
+      "examples": []
+    }
+  },
+  "foreign_keys": {
+    "snake_case": {
+      "count": 0,
+      "examples": []
+    },
+    "one_word": {
+      "count": 0,
+      "examples": []
+    },
+    "camel_case": {
+      "count": 0,
+      "examples": []
+    },
+    "pascal_case": {
+      "count": 0,
+      "examples": []
+    },
+    "other": {
+      "count": 0,
+      "examples": []
+    }
+  },
+  "foreign_key_names": {
+    "table_id": {
+      "count": 0,
+      "examples": []
+    },
+    "other": {
+      "count": 0,
+      "examples": []
+    }
+  }
+}

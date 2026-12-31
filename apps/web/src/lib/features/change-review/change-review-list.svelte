@@ -5,18 +5,12 @@
   // click shows it on the canvas. Only the rows near the view are in the page (PF-01.3).
   import { onMount, tick, untrack } from "svelte";
 
-  import { changeSigns } from "#lib/features/canvas-ui/change-marks.ts";
   import { WindowedRows } from "#lib/features/version-history/compare/windowed-rows.svelte.ts";
   import { changeReviewMessages as labels } from "#lib/i18n/change-review-messages.ts";
-  import { compareListMessages as listLabels } from "#lib/i18n/compare-list-messages.ts";
 
-  import type {
-    ReviewedChanges,
-    ReviewEntryRow,
-    ReviewRow,
-    ReviewRowText,
-    ReviewSection,
-  } from "./reviewed-changes.ts";
+  import ChangeReviewRow from "./change-review-row.svelte";
+  import { reviewSectionName } from "./review-section-name.ts";
+  import type { ReviewedChanges, ReviewEntryRow, ReviewRow } from "./reviewed-changes.ts";
 
   type Props = {
     changes: ReviewedChanges;
@@ -45,48 +39,7 @@
     await tick();
     await windowed.bringIntoView(rows.findIndex(({ key }) => key === rowKey));
   }
-
-  function sectionName(section: ReviewSection): string {
-    return section in labels.sections
-      ? labels.sections[section as keyof typeof labels.sections]
-      : listLabels.sections[section as keyof typeof listLabels.sections];
-  }
 </script>
-
-{#snippet rowContent(row: ReviewEntryRow, text: ReviewRowText)}
-  <span class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-    {#if row.mark}
-      <span
-        data-list-sign={changeSigns[row.mark]}
-        class="inline-flex w-3 shrink-0 justify-center font-mono font-bold text-(--change-color) before:content-[attr(data-list-sign)]"
-        ><span class="sr-only">{listLabels.marks[row.mark]}</span></span
-      >
-    {/if}
-    <span class="text-xs text-muted-foreground">{text.kind}</span>
-    <span
-      class="min-w-0 {row.isInTable || row.type === 'issue' ? '' : 'font-medium'} {row.mark ===
-      'removed'
-        ? 'line-through'
-        : ''}">{text.name}</span
-    >
-    {#if text.sinceLines.length > 0}
-      <span
-        data-edited-since
-        class="rounded-sm border border-foreground/40 px-1 text-xs font-medium text-foreground"
-        >{labels.editedSince}</span
-      >
-    {/if}
-    {#if text.detail}
-      <span class="min-w-0 font-mono text-xs text-muted-foreground">{text.detail}</span>
-    {/if}
-  </span>
-  {#each text.sinceLines as line, lineIndex (lineIndex)}
-    <span data-since-line class="mt-0.5 block text-[13px]">{line}</span>
-  {/each}
-  {#each text.lines as line, lineIndex (lineIndex)}
-    <span data-change-line class="mt-0.5 block text-[13px]">{line}</span>
-  {/each}
-{/snippet}
 
 <!-- The list scrolls with the keyboard, so it takes focus. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -118,7 +71,7 @@
       >
         {#if row.type === "heading"}
           <h2 class="bg-muted px-3 py-1.5 text-xs font-medium text-foreground">
-            {sectionName(row.section)}
+            {reviewSectionName(row.section)}
           </h2>
         {:else}
           {@const text = changes.textOf(row)}
@@ -127,10 +80,10 @@
             <button
               type="button"
               class="block w-full {padding} text-left hover:bg-foreground/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-              onclick={() => onChoose(row)}>{@render rowContent(row, text)}</button
+              onclick={() => onChoose(row)}><ChangeReviewRow {row} {text} /></button
             >
           {:else}
-            <div class={padding}>{@render rowContent(row, text)}</div>
+            <div class={padding}><ChangeReviewRow {row} {text} /></div>
           {/if}
         {/if}
       </li>

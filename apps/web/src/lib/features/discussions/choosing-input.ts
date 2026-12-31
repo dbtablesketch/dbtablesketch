@@ -17,10 +17,10 @@ const overCanvasSelector =
 const openLayerSelector = "[role=dialog], [role=alertdialog], [role=menu], [role=listbox]";
 /** Parts of the canvas where a press would begin something else than a pan. */
 const pressedPartSelector =
-  ".svelte-flow__node, .svelte-flow__edge, [data-table-node], [data-note-node], [data-group-header], [data-relationship-hit], [data-relationship-grip], [data-note-resize], [data-discussion-badge]";
+  ".svelte-flow__node, .svelte-flow__edge, [data-table-node], [data-note-node], [data-group-header], [data-relationship-hit], [data-relationship-grip], [data-note-resize], [data-canvas-badge]";
 /** Inside a table, and yet nothing a discussion can be about. */
 const noObjectSelector =
-  "[data-column-row], [data-connection-handle], .svelte-flow__handle, [data-discussion-badge]";
+  "[data-column-row], [data-connection-handle], .svelte-flow__handle, [data-canvas-badge]";
 const listSelector = "[data-list-table], [data-list-group]";
 
 /** How long the rest of a double-click is kept from the canvas after its first click chose. */

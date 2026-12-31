@@ -3,28 +3,31 @@
   offers to try again when it did not come.
 -->
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
   import type { EditorAssistant } from "./editor-assistant.svelte.ts";
-  import type { NamedTable } from "./named-table.ts";
+  import type { NamedGroup, NamedTable } from "./named-table.ts";
 
   type Props = {
     assistant: EditorAssistant;
     /** Handed over, since a development build keeps an unused component with all it imports (AI-01.4). */
     words: { loading: string; notLoaded: string; tryAgain: string };
     tables: readonly NamedTable[];
+    groups: readonly NamedGroup[];
     onLocateTable: (tableId: string) => void;
   };
 
-  let { assistant, words, tables, onLocateTable }: Props = $props();
+  let { assistant, words, tables, groups, onLocateTable }: Props = $props();
 
   $effect(() => {
     if (assistant.opened === null && !assistant.isLoading && !assistant.hasFailed) {
       untrack(() => void assistant.load());
     }
   });
+
+  onDestroy(() => assistant.opening.noteTabGone());
 
   // The tab is made anew each time it is shown, and the diagram may have changed since (AI-07.1).
   $effect(() => {
@@ -37,7 +40,7 @@
 
 {#if assistant.opened}
   {@const { AssistantPanel, chat } = assistant.opened}
-  <AssistantPanel {chat} {tables} {onLocateTable} opening={assistant.opening} />
+  <AssistantPanel {chat} {tables} {groups} {onLocateTable} opening={assistant.opening} />
 {:else}
   <div class="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm">
     {#if assistant.hasFailed}

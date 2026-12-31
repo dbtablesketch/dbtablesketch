@@ -210,8 +210,10 @@ export const databaseTestFiles = [
 export const otherTestFiles = [
   "app",
   "assistant_failures",
+  "assistant_findings",
   "assistant_messages_api",
   "assistant_providers",
+  "assistant_reviews",
   "assistant_suggestions",
   "deep_inputs",
   "diagram_making",

@@ -25,6 +25,8 @@ import { compareListMessages as listLabels } from "#lib/i18n/compare-list-messag
 import { editorMessages } from "#lib/i18n/editor-messages.ts";
 import { nextTask } from "#lib/state/next-task.ts";
 
+import { lossesOf, type Loss } from "./change-effects.ts";
+
 export type PatchReview = RequestResult<"patch.review">;
 
 /** A patch as the core tried it on a diagram. */
@@ -97,6 +99,8 @@ export type ReviewedChanges = {
    * tables that the lines of a changed one end at, and those that a row leads to.
    */
   unchangedIds: () => ReadonlySet<string>;
+  /** What is lost for good, by kind, with so many names of each at most (AI-05.2). */
+  losses: (namesAtMost: number) => Loss[];
   rows: (areLayoutChangesShown: boolean) => ReviewRow[];
   textOf: (row: ReviewEntryRow) => ReviewRowText;
 };
@@ -111,7 +115,7 @@ const objectKey = ({ kind, id, table_id }: { kind: string; id: string; table_id?
  * A document that the core of this page wrote just now. It is not checked as a file is, whose check alone
  * takes some 50 ms the first time.
  */
-function readOwnDocument(bytes: ArrayBuffer): Diagram {
+export function readOwnDocument(bytes: ArrayBuffer): Diagram {
   return JSON.parse(new TextDecoder().decode(bytes)) as Diagram;
 }
 
@@ -418,6 +422,7 @@ function changesOf(comparison: Comparison, answer: PatchReview): ReviewedChanges
     counts,
     isEditedSince: changedKeys.some((object) => editedObjects.has(objectKey(object))),
     unchangedIds,
+    losses: (namesAtMost) => lossesOf(answer.removed, words, namesAtMost),
     layoutChangeCount: layoutChanges.length,
     isEmpty: counts.added + counts.changed + counts.removed + layoutChanges.length === 0,
     rows: (areLayoutChangesShown) => [

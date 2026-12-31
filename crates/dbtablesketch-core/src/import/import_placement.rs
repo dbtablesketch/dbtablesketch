@@ -91,6 +91,17 @@ fn edges_around(edges: impl Iterator<Item = Edges>) -> Option<Edges> {
     })
 }
 
+/// Whether a block of this size overlaps nothing with its top left corner here.
+fn is_free(canvas: &[(&str, Edges)], (x, y): (f64, f64), (width, height): (f64, f64)) -> bool {
+    let placed = Edges {
+        left: x,
+        top: y,
+        right: x + width,
+        bottom: y + height,
+    };
+    !canvas.iter().any(|(_, edges)| edges.overlaps(placed))
+}
+
 /// What decides where an import goes.
 pub(crate) struct ImportPlacement<'request> {
     pub document: &'request Diagram,
@@ -105,6 +116,24 @@ pub(crate) struct ImportPlacement<'request> {
     pub leave_out: &'request HashSet<&'request str>,
     pub view: ViewOptions,
     pub snap_step: Option<f64>,
+}
+
+/// Whether the block would overlap nothing on the canvas with its top left corner here.
+pub(crate) fn has_room_at(placement: &ImportPlacement<'_>, corner: (f64, f64)) -> bool {
+    let ImportPlacement {
+        document,
+        schema,
+        layout,
+        leave_out,
+        view,
+        ..
+    } = *placement;
+    let block = edges_of(schema, layout, view, &HashSet::new());
+    let canvas = edges_of(&document.schema, &document.layout, view, leave_out);
+    edges_around(block.into_iter().map(|(_, edges)| edges)).is_none_or(|block| {
+        let size = (block.right - block.left, block.bottom - block.top);
+        is_free(&canvas, corner, size)
+    })
 }
 
 /// Where the top left corner of the import's block goes. It moves by whole grid steps, away from
@@ -150,16 +179,10 @@ pub(crate) fn import_position(placement: &ImportPlacement<'_>) -> (f64, f64) {
                 down(linked.top - IMPORT_GAP - height, f64::floor),
             ),
         ];
-        let is_free = |(x, y): &(f64, f64)| {
-            let placed = Edges {
-                left: *x,
-                top: *y,
-                right: x + width,
-                bottom: y + height,
-            };
-            !canvas.iter().any(|(_, edges)| edges.overlaps(placed))
-        };
-        if let Some(free) = beside_linked.into_iter().find(is_free) {
+        let free = beside_linked
+            .into_iter()
+            .find(|corner| is_free(&canvas, *corner, (width, height)));
+        if let Some(free) = free {
             return free;
         }
     }

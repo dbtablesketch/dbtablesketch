@@ -164,6 +164,8 @@ async fn ai_06_2_a_provider_gets_nothing_of_what_is_around_a_schema() {
         let server = AskingServer::on(server, kind, provider, http_client()).await;
         let mut question = server.question();
         question["selected_table_ids"] = json!(["books"]);
+        // A review has the counts and the issues too.
+        question["is_review"] = json!(true);
         let owner_token = server.live.server.owner_token.as_str();
         let response = server.ask_with(&question, Some(owner_token)).await;
         let events = OpenAnswer::of(response).rest().await;
@@ -178,6 +180,7 @@ async fn ai_06_2_a_provider_gets_nothing_of_what_is_around_a_schema() {
                 request.method, request.path, request.headers, request.body
             );
             assert!(sent.contains("- table books: `books`"), "it has the schema");
+            assert!(sent.contains("Names of tables: "), "it has the counts");
             for private_text in &private_texts {
                 assert!(!sent.contains(private_text), "{kind:?} got {private_text}");
             }
