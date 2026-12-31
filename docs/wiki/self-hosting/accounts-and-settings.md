@@ -131,6 +131,9 @@ change; no restart is needed.
 | **Playground without an account** | On | Opens the [playground](#the-playground) |
 | **Tables per playground diagram** | No limit | The most tables a playground diagram may have, from 1 to 10000 |
 | **Snapshot links expire** | Off | Deletes [snapshots](../sharing/snapshot-links.md#how-long-a-link-works) that nobody opens |
+| **API for programs** | On | Lets [programs and agents](#programs-and-agents) in with a token |
+| **API requests per minute** | No limit | The most requests a minute with one token, from 1 to 100000 |
+| **Diagram links without a token** | Off | Lets [programs without a token](#programs-and-agents) make links that open a schema |
 | **Update check** | Off | Looks for [new versions](#updates) |
 | **Keep log for days** | 365 | How long the [audit logs](./audit-log.md) of the server and its teams keep an event, from 30 to 3650 days |
 
@@ -151,6 +154,25 @@ table limit does not count there.
 If you turn the playground off, `/draw` leads to the sign-in page. Diagrams
 that people have in their browsers are not deleted, and are there again when
 you turn it back on. Snapshot links made before still open.
+
+### Programs and agents
+
+People can make [API tokens](../ai-and-programs/api-tokens.md) for their
+programs and [connect AI agents](../ai-and-programs/connect-an-agent.md). A
+token never opens more than its person can open.
+
+- **API for programs** is on at first. With it off, every request of a program
+  or an agent is refused, with a token or without one. The tokens are kept, and
+  work again once it is on.
+- **API requests per minute** keeps one program from taking the server for
+  itself. Each token is counted on its own, for programs and agents together.
+  Requests without a working token are counted for the network address they come
+  from. Behind a proxy, set
+  [`DBTABLESKETCH_TRUST_PROXY`](./https-and-proxy.md#trust-the-proxy) for that.
+- **Diagram links without a token** lets any program that can reach the server
+  send a schema to `/mcp` and get a link that opens it as a diagram. Nothing of
+  it is stored, and the program can read and change nothing. Strangers can then
+  use your server's time, so set a limit too.
 
 ### Updates
 

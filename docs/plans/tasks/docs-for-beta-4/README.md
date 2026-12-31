@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-31.
-- [ ] Part 1 API tokens, the REST API and agents
+- [x] Part 1 API tokens, the REST API and agents (2026-12-31; committed, not pushed, so no test has run)
 - [ ] Part 2 Proposals, your own AI, and an agent in the browser
 - [ ] Part 3 The assistant, for people and for the admin
 - [ ] Part 4 The rest, and one reading of the whole
@@ -84,12 +84,26 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D2 (2026-12-31, adviser): a new folder `ai-and-programs/`, between `working-together` and `self-hosting`, has your own AI, the assistant, proposals, API tokens with the REST API, and connecting an agent. Reason: people look for these by what they want to connect, and the app has one AI button for them.
 - D3 (2026-12-31, adviser): setting the assistant up is a page of its own in `self-hosting/`, and what a person sees of it stands in `ai-and-programs/`. Reason: the admin and the person who asks are two readers, as with email.
 - D4 (2026-12-31, adviser): `self-hosting/binaries.md` goes until 1.0.0. Reason: a new release has no server files (D33), and the docs say what works today.
+- D5 (2026-12-31, part 1): the docs name the pages `/api/` and `/mcp/` in words ("**REST API**, in the menu of these docs"), without a link. Reason: a build without the release's files has no such page, so a link fails the crawl (WS-10.1) and `reference-absent.spec.ts`, which reads every docs page and `llms-full.txt` for it. The docs' sidebar has the link by itself once the page is there. For the same reason no title or description of a docs page says "REST API" or "MCP": `/llms.txt` lists them, and WS-08.3 checks it for those words.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 4.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D4.
-- Files: none yet.
+- Done: part 1. `ai-and-programs/api-tokens.md` (a token, what it opens, when it stops, a first request, reading, making, the same request again, limits, errors) and `connect-an-agent.md` (the address, the settings of the four programs, what an agent can do and cannot, links without a token, what goes wrong). The new folder is in `docs/wiki/meta.json` after `working-together`. The settings page has the three switches and a section Programs and agents; the proxy page has a section of that name, and the public address does five things.
+- Each example and the Rust test that sends the same (in `crates/dbtablesketch-server/tests/`):
+  - the list, its pages and guests: `v1_list.rs` (`ap_02_1_*`, `ap_02_2_*`); the answer shown is the example of `openapi/v1.json`, with a public address in `url`;
+  - the schema, short, in full and as Markdown: `v1_schema.rs` (`ap_04_1_each_dialect_*`), `v1_schema_markdown.rs` (`ap_04_3_*`); the document: `v1_whole_document.rs` (`ap_05_1_*`);
+  - `If-None-Match`: `v1_entity_tags.rs` (`ap_10_1_every_answer_has_a_tag_*`);
+  - `bakery.json` is the description's own SQL example, sent by `v1_creating.rs` (`ap_06_1_each_example_*`), its left out view too; the SQL file is the same request with other values;
+  - the copy: `v1_creating_documents.rs` (`ap_05_2_a_document_that_was_read_*`);
+  - `Idempotency-Key`: `v1_idempotency.rs` (`ap_06_6_the_same_request_*`, `ap_06_6_another_body_*`);
+  - the refused token: `v1_door.rs` (`ap_01_3_*`); links without a token: `mcp_anonymous.rs` (`mc_02_5_*`).
+- New test, not run yet: `website/lib/docs/connect-an-agent-page.test.ts` compares the settings on the page with those of the app (`agent-setup-texts.ts`), for each program.
+- Not run: any test, lint or type check (rules). Ran: prettier on the changed files and `bun scripts/ci/links.ts`. Nothing is pushed.
+- To link: `api-tokens.md#make-a-token`, `#what-a-token-opens`, `#when-a-token-stops-working`, `#limits`; `connect-an-agent.md#connect-it`, `#what-an-agent-can-do`, `#links-without-a-token`; `accounts-and-settings.md#programs-and-agents`; `https-and-proxy.md#programs-and-agents`.
+- For part 2: both pages speak of proposals without a link. Once `proposals.md` is there, link it from `api-tokens.md` (the list at the top) and `connect-an-agent.md` (What it cannot do), and add the new pages to `ai-and-programs/meta.json`. How a program sends a proposal is not on `api-tokens.md`.
+- For part 4: `self-hosting/audit-log.md` does not list API tokens (made and revoked: personal ones in the server's log, a team's in the team's), `self-hosting/email.md` lacks the email about a new token, the roles table of `working-together/teams.md` lacks seeing and revoking the team's tokens, and `index.md` does not name the new folder.
+- Seen in the app, for the adviser: the texts on `/settings/tokens` (`description`, `scopeHints.read`), on a team's tokens and at API for programs in the instance settings still say that a program can list diagrams and read "what each of them is". A token with Read also reads the whole schema.
+- Left: parts 2 to 4.
+- Decisions: D1 to D5.
+- Files: `docs/wiki/ai-and-programs/` (`meta.json`, `api-tokens.md`, `connect-an-agent.md`), `docs/wiki/meta.json`, `docs/wiki/self-hosting/accounts-and-settings.md`, `https-and-proxy.md`, `website/lib/docs/connect-an-agent-page.test.ts`.
 - Open questions: none.
