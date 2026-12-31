@@ -6,7 +6,8 @@ import { expect, test, vi } from "vitest";
 import type { ChangeReviewState } from "#lib/features/change-review/change-review-state.svelte.ts";
 
 import type { AnswerChanges } from "./assistant-chat-state.svelte.ts";
-import { createSuggestionReview, withoutPlaces } from "./suggestion-review.ts";
+import { createSuggestionReview } from "./suggestion-review.ts";
+import { withoutPlaces } from "./without-places.ts";
 
 const addTable = { op: "table.add", table: { id: "tags", name: "tags", columns: [] } } as Operation;
 const move = (...ids: string[]): Operation => ({

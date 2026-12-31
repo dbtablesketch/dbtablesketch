@@ -6,7 +6,7 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
   import { namesAtOnce } from "#lib/features/change-review/names-at-once.ts";
-  import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
+  import { answerCardMessages } from "#lib/i18n/answer-card-messages.ts";
   import type { AnswerLayout } from "#lib/server-api/assistant-client.ts";
 
   import type { ArrangedObjects, ArrangeOutcome } from "./assistant-chat.ts";
@@ -25,7 +25,7 @@
 
   let { layout, cardId, tableNames, groups, onLocateTable, onArrange }: Props = $props();
 
-  const labels = assistantMessages.arranging;
+  const labels = answerCardMessages.arranging;
 
   let card = $state<HTMLElement | null>(null);
   let areAllNamed = $state(false);

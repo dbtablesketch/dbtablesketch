@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/assistant-findings` | 2026-12-30 |
 | Branch | `feat/assistant-findings` from `feat/proposals-panel` (local) at `35d7bbc6` | 2026-12-30 |
 | Commits | `<type>:[#194] summary` | 2026-12-30 |
-| Pull request | none yet, see Local only below | 2026-12-30 |
+| Pull request | draft since 2026-12-31, from this branch into `develop` (`gh pr view`) | 2026-12-31 |
 | CI | every part | 2026-12-30 |
 | Issues | #194 (AI-04), with #192 (AI-02), #195 (AI-05) and #196 (AI-06); part sub-issues #1459 to #1464 and #1489 (label `part`) | 2026-12-30 |
 | Criteria | AI-02.1 to AI-02.3, AI-04.1 to AI-04.6, AI-05.2, AI-05.3 and AI-06.7 (tests name them; the adviser ticks them at the fold) | 2026-12-30 |
@@ -52,7 +52,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - Tests use the fake provider inside of the test; none needs the network or a key.
 - A sentence for people is counted by the core and not taken from the model's words.
 - Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
-- **Local only for now** (owner, 2026-12-31; it ends for part 7 as its file says, once #1431 has merged): nothing is pushed, no pull request is opened and no workflow is started until the adviser writes here that it is over. This goes before every other line about pushing, pulling, pull requests and CI in this plan and its parts. A part commits locally, runs the local checks, ticks itself in Status, names in Handoff each test that has not run, and ends. The last part writes the pull request's description to `~/prefetch/dbtablesketch/assistant-findings/body.md`.
+- **No checks on the laptop** (owner, 2026-12-31): no tests, no lint, no type checks, no `cargo check`, `clippy` or `cargo fmt --check`, and no whole builds; only `prettier --write` on the changed files. CI does all of it. This goes before every other line about local checks and measuring in this plan and its parts, and `Local only for now` is over: push, and read the check runs.
 
 ## Shared result files
 
@@ -79,7 +79,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 4 Apply one, or several together (2026-12-31, local only: its tests have not run, and nobody has looked at it in a browser)
 - [x] Part 5 What gets lost, and new issues (2026-12-31, local only: its tests have not run, and nobody has looked at it in a browser)
 - [x] Part 6 Arrange tables, and ready (2026-12-31, local only: its tests have not run, nobody has looked at it in a browser, and there is no pull request yet)
-- [ ] Part 7 A smaller panel, every test run, and ready
+- [ ] Part 7 A smaller panel, every test run, and ready (2026-12-31: the panel is within its budget and the draft is open; its checks and the merge of `develop` after #1431 are left)
 
 ## Decisions
 
@@ -111,15 +111,22 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D26 (2026-12-31, part 6): the core had no request for some tables only: `layout.auto` refused `{ ids }`. The Rust core takes it now, for tables and for groups as their tables, with the code that places what a patch adds (`editing/link_layout.rs`). The TypeScript core still refuses it, as it has no `patch.review` either. Reason: the contract had the scope already, and the interface computes no places.
 - D27 (2026-12-31, part 6): the named tables are one block. It stays where its tables began when nothing else is there, else it goes beside what it is linked to, as an import does (CV-06). Locked tables and all notes stay, and only the lines of moved tables become automatic. Reason: nothing may lie on what stays, and nobody wants a tidy group to jump away.
 - D28 (2026-12-31, part 6): the card has no state of its own. After the click it says what came of it and Arrange can be clicked again; whether it was arranged is not stored. Reason: a table that was moved by hand later has no "done", and the undo is the editor's.
+- D29 (2026-12-31, part 7): the cards of an answer are one module (`answer-cards.ts`), loaded with the first answer that has any; a kept chat with cards waits for it before the panel is drawn, and a failure is said in the answer with Try again. Reason: a chat in words needs none of it, and nothing may jump.
+- D30 (2026-12-31, part 7): the review of suggestions and the check of findings together are loaded at their first use, and what reads a message's text no longer brings the words and the field of the discussions along. Reason: the budget stays at 45,000 bytes.
 
 ## Handoff
 
-- Done: all six parts, committed and not pushed. Part 6: the card Arrange tables (AI-06.7, `arrange-card.svelte`), keyboard and axe over everything new, attack texts in findings, losses, badges and the new card, the docs. The preview has it as `?show=assistant-arrange` and `?show=assistant-arrange-all`.
+- **Part 7 is under way.** The panel is smaller and the draft pull request is open, before #1431 merged (owner, 2026-12-31), so it shows that one's commits too.
+- Left: read the check runs and mend what failed, merge `develop` once #1431 has merged, tick this part, and `gh pr ready`.
+- **The panel: 54,038 bytes gzip before, 44,448 after, of 45,000. No budget was changed.** Measured on a local build before the owner ended those, with the WASM modules of `canvas-threads`. The other sizes fit too: Discussions panel 46,781 of 51,000, Proposals panel 17,114 of 18,000, first load 180,807 of 190,000, total 1,128,988 of 1,160,000, `core.wasm` 486,435 of 488,000 (1,565 bytes left), `live-core.wasm` 567,491 of 600,000.
+- What was in the panel before, gzip: the Markdown parser 21,395 (needed for every message, and there before this plan), the panel with every card 13,669, the chat with the review of suggestions 8,570, the texts 3,533, checks and findings together 1,959, the chat's storage 1,516, words of discussions 1,430, `change-losses` 1,026, `mention-text` 940. The parser and the storage are as they were; the others are smaller, or gone from the panel.
+- Files of part 7, in `apps/web/src/lib`: new `features/assistant/answer-cards.ts`, `answer-cards-loading.svelte.ts`, `suggestion-review-loading.ts`, `without-places.ts`, `features/discussions/message-text/stored-mentions.ts`, `i18n/answer-card-messages.ts`, `i18n/message-text-messages.ts`; changed `assistant-message.svelte`, `assistant-panel.svelte`, `open-assistant.ts`, `assistant-chat-state.svelte.ts`. New test `apps/web/tests/server/assistant-cards-loading.spec.ts`; `assistant-chat-state.svelte.test.ts` waits for the import (`vi.dynamicImportSettled`). None of it has run.
+- Checks (part 7): `prettier --check`, `eslint .` and the root's types passed on this code. The types of `apps/web` passed before `assistant-cards-loading.spec.ts` was added and were not checked since. **Not checked at all: every test, and the sizes in CI.** `src/lib/core/wasm-modules/` in this worktree is a copy from `canvas-threads`, ignored by git.
+- Done: parts 1 to 6, and steps 1 to 3 of part 7. Part 6: the card Arrange tables (AI-06.7, `arrange-card.svelte`), keyboard and axe over everything new, attack texts in findings, losses, badges and the new card, the docs. The preview has it as `?show=assistant-arrange` and `?show=assistant-arrange-all`.
 - Checked by the adviser on the commit `0d26961f` (part 6), read against AI-06.7: nothing was found. A name the diagram does not have is refused by the server, so a card without any name always means the whole diagram. No test of it has run.
-- Left: for the adviser, once `proposals-panel` below this branch is tested and merged, bring develop in, push, and open the pull request with `~/prefetch/dbtablesketch/assistant-findings/body.md`. Nothing here is "ready" before every check has passed.
-- Checks (part 6): `prettier --check`, `eslint .`, the types of the repository and the website, `cargo fmt --check` and `cargo clippy -p dbtablesketch-core` pass, and the core's tests compile (`cargo check`). The types of `apps/web` pass but for the five imports of `src/lib/core/wasm-modules/`, which was not built in this worktree. **Nothing was looked at in a browser and no size or speed was measured.** Read first when CI is back: the panel's budget (`assistantPanelGzipBytes`, 45,000), the first load, and `core.wasm`, which got the code of D26.
+- Nothing here is "ready" before every check has passed. Nobody has looked at any of it in a browser, and no speed was measured.
 - Files: part 6: `apps/web/src/lib/features/assistant/arrange-card.svelte`, `CoreSession.layOutDiagram`, `apps/web/src/lib/features/design-preview/preview-change-trials.ts` (`arrange`), `crates/dbtablesketch-core/src/tools/layout_auto.rs`, `src/tools/auto_layout.rs`, `src/editing/link_layout.rs`, `src/import/import_placement.rs`.
-- Decisions: D1 to D28.
+- Decisions: D1 to D30.
 - Open questions: none.
 
 ### Which test proves which criterion
@@ -144,7 +151,7 @@ None of them has run.
 - `packages/core-protocol/src/generated/LayoutAutoPayload.ts` was changed by hand, only its comment: the check of generated types reads it.
 - `crates/dbtablesketch-server/tests`: new `assistant_findings.rs`, `assistant_reviews.rs` (with `library-review.txt`, by hand); changed `assistant_privacy.rs`, `assistant_requests.rs`.
 - `apps/web/src/lib`, new: `change-is-there`, `finding-badges`, `finding-checks.svelte`, `findings-together`, `quick-actions`. Changed: `assistant-chat-state.svelte`, `chat-keeping.svelte`, `editor-assistant.svelte`, `suggestion-review`, `command-palette-entries`, `discussed-boxes`, `change-review-state.svelte`, `reviewed-changes`, `badge-places`, `assistant-client`, `assistant-chats` (each `.test.ts`).
-- `apps/web/tests/server`, new: `assistant-quick-actions`, `assistant-findings`, `assistant-apply-findings`, `assistant-losses`, `assistant-arrange`, `assistant-findings-keyboard`, `assistant-findings-attacks`, `design-parity-assistant-findings`, `design-parity-assistant-arrange`. Changed: `assistant-keyboard`, `assistant-panel`, `assistant-preview`, `design-parity-assistant` (each `.spec.ts`), with the helpers in `assistant-steps.ts`. These cover code the plan changed: `change-review*`, `design-parity-proposal-review`, `discussions-badges*`, `discussions-attaching`.
+- `apps/web/tests/server`, new: `assistant-quick-actions`, `assistant-findings`, `assistant-apply-findings`, `assistant-losses`, `assistant-arrange`, `assistant-findings-keyboard`, `assistant-findings-attacks`, `assistant-cards-loading`, `design-parity-assistant-findings`, `design-parity-assistant-arrange`. Changed: `assistant-keyboard`, `assistant-panel`, `assistant-preview`, `design-parity-assistant` (each `.spec.ts`), with the helpers in `assistant-steps.ts`. These cover code the plan changed: `change-review*`, `design-parity-proposal-review`, `discussions-badges*`, `discussions-attaching`.
 - `apps/web/tests/performance`: new `finding-checks-speed.spec.ts` (30 findings on 2,000 tables).
 - Also none of parts 6 to 8 of `proposals-panel`, on which this branch stands.
 

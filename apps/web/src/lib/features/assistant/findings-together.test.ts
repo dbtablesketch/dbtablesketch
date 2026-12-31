@@ -2,7 +2,7 @@
 import type { Operation } from "@dbtablesketch/core-protocol";
 import { expect, test, vi } from "vitest";
 
-import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
+import { answerCardMessages } from "#lib/i18n/answer-card-messages.ts";
 
 import {
   changesTogether,
@@ -11,7 +11,7 @@ import {
   type RunChanges,
 } from "./findings-together.ts";
 
-const labels = assistantMessages.findings;
+const labels = answerCardMessages.findings;
 const finding = (title: string, ...operations: Operation[]): ChosenFinding => ({
   title,
   changes: { operations, needsIds: false, names: { [title]: title } },

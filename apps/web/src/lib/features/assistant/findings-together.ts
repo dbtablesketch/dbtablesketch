@@ -2,7 +2,7 @@
 // alone, so two of them can still be in each other's way. Then both are named, and nothing is applied.
 import type { Operation } from "@dbtablesketch/core-protocol";
 
-import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
+import { answerCardMessages } from "#lib/i18n/answer-card-messages.ts";
 
 import type { AnswerChanges } from "./assistant-chat-state.svelte.ts";
 
@@ -32,7 +32,7 @@ export async function whyNotTogether(
   findings: readonly ChosenFinding[],
   run: RunChanges,
 ): Promise<string | null> {
-  const labels = assistantMessages.findings;
+  const labels = answerCardMessages.findings;
   const clash = findClash(findings);
   if (clash !== null) {
     return labels.doNotGoTogether(clash[0].title, clash[1].title);

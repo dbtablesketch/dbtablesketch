@@ -12,6 +12,7 @@
 
   import ChangeLosses from "#lib/features/change-review/change-losses.svelte";
   import { namesAtOnce } from "#lib/features/change-review/names-at-once.ts";
+  import { answerCardMessages } from "#lib/i18n/answer-card-messages.ts";
   import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
 
   import type { AssistantFinding, FindingCheck } from "./assistant-chat.ts";
@@ -56,7 +57,7 @@
     onOpened,
   }: Props = $props();
 
-  const labels = assistantMessages.findings;
+  const labels = answerCardMessages.findings;
   /** A change can add hundreds of tables, which would make the page wait. */
   const rowsAtOnce = 50;
 
@@ -249,7 +250,9 @@
                 </p>
               {/if}
             {:catch}
-              <p class="text-xs text-muted-foreground" data-finding-problem>{labels.notRead}</p>
+              <p class="text-xs text-muted-foreground" data-finding-problem>
+                {assistantMessages.findings.notRead}
+              </p>
             {/await}
           {/if}
         </div>

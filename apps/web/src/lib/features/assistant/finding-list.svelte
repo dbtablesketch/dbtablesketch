@@ -25,7 +25,7 @@
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
-  import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
+  import { answerCardMessages } from "#lib/i18n/answer-card-messages.ts";
 
   import type { AssistantFinding } from "./assistant-chat.ts";
   import FindingCard from "./finding-card.svelte";
@@ -41,7 +41,7 @@
 
   let { answerId, findings, tableNames, onLocateTable, actions }: Props = $props();
 
-  const labels = assistantMessages.findings;
+  const labels = answerCardMessages.findings;
   const headingId = $derived(`assistant-findings-${answerId}`);
 
   let list = $state<HTMLElement | null>(null);
