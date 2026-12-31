@@ -35,6 +35,7 @@ impl SharedDiagram {
         assert_eq!(self.file(), before, "{context}");
     }
 
+    #[cfg(feature = "live")]
     fn refuse_batch(&mut self, operations: Value) {
         let payload = json!({ "label": "Edit", "merge_key": null, "ops": operations });
         self.refuse("apply", payload);
