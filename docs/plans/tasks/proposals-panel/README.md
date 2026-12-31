@@ -53,7 +53,6 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - The assistant's panel is merged (`docs/plans/archive/assistant-panel/README.md`, Handoff, has a line for this task). Its code in `features/assistant/` stays as it is.
 - Speed is measured in the `performance` job alone (`docs/plans/11-ui-architecture.md`), and a test that waits in a long list asks with a script.
 - Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
-- **Local only for now** (owner, 2026-12-31): GitHub gives the account no runners, so nothing is pushed and no workflow is started or restarted until the adviser writes that it is over. This goes before every other line about pushing, pulling, CI and `gh pr ready` in this plan and its parts. Part 8 writes everything, runs the local checks, commits locally, ticks itself with "(written; CI is still to run)", names in Handoff each test of parts 6 to 8 that has not run, and ends. Its tab stays open: once there are runners the adviser writes there, and it pushes, mends what CI finds, writes the pull request description and marks the pull request ready.
 
 ## Shared result files
 
@@ -122,8 +121,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 to 8 are written. **Nothing after part 6 is pushed** (Local only for now, above): no test of parts 7 and 8 has run anywhere, nor the browser tests of part 6 named below. The pull request #1431 is still a draft, and its description is not written.
-- Left: in the tab of part 8, once the adviser says that there are runners, push, read the check runs of the head commit, mend what they find, get PR-03.7 through three runs of `performance` one after the other, write the pull request description (plain bullets, the criteria below), wait for every check, then `gh pr ready 1431`.
+- Done: parts 1 to 8 are written and pushed together on 2026-12-31. No test of parts 7 and 8 had run before that push, nor the browser tests of part 6 named below. The pull request #1431 is still a draft, and its description is not written.
+- Left: in the tab of part 8, read the check runs of the head commit, mend what they find, get PR-03.7 through three runs of `performance` one after the other, write the pull request description (plain bullets, the criteria below), wait for every check, then `gh pr ready 1431`.
 - Checked here in part 8: format, lint and types of everything, without an error. No Rust changed. The panel's size was not measured: it was 16,183 of 18,000 bytes in part 6, and parts 7 and 8 added to it.
 
 Part 8:
