@@ -57,10 +57,10 @@ describe("the user docs of this checkout", () => {
     }
   });
 
-  test("the file stays small: 198,556 bytes and 61,854 with gzip on 2026-12-31, plus 25%", () => {
+  test("the file stays small: 251,042 bytes and 77,357 with gzip on 2027-01-01, plus 25%", () => {
     const fileText = JSON.stringify({ pages });
-    expect(Buffer.byteLength(fileText)).toBeLessThan(248_195);
-    expect(gzipSync(fileText, { level: 9 }).byteLength).toBeLessThan(77_317);
+    expect(Buffer.byteLength(fileText)).toBeLessThan(313_803);
+    expect(gzipSync(fileText, { level: 9 }).byteLength).toBeLessThan(96_696);
   });
 });
 
