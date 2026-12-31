@@ -10,35 +10,67 @@ import { basePath } from "../../playwright.config";
 
 const wikiFolder = join(import.meta.dirname, "..", "..", "..", "docs", "wiki");
 
-/** The pages every crawl starts from: the landing page, every docs page, the changelog, llms. */
-export function siteStartPaths(): string[] {
+/**
+ * The pages every crawl starts from: the landing page, every docs page of this checkout, the
+ * changelog, llms. `siteBasePath` is where the version built from this checkout is.
+ */
+export function siteStartPaths(siteBasePath = basePath): string[] {
   return [
-    `${basePath}/`,
-    ...docsPageOrder(wikiFolder).map((docsPath) => `${basePath}${docsPath}`),
-    `${basePath}/changelog/`,
-    `${basePath}/llms.txt`,
-    `${basePath}/llms-full.txt`,
+    `${siteBasePath}/`,
+    ...docsPageOrder(wikiFolder).map((docsPath) => `${siteBasePath}${docsPath}`),
+    `${siteBasePath}/changelog/`,
+    `${siteBasePath}/llms.txt`,
+    `${siteBasePath}/llms-full.txt`,
   ];
+}
+
+/** Whether a path is in the site's version at `siteBasePath`: /next/ is no part of the root's. */
+function isInVersion(path: string, siteBasePath: string): boolean {
+  return (
+    path.startsWith(`${siteBasePath}/`) &&
+    (siteBasePath !== basePath || !path.startsWith(`${basePath}/next/`))
+  );
 }
 
 /**
  * Visits every page reachable from `startPaths` and checks each answers 200 and has an h1. The
  * app's pages are requested but not crawled; a build without the app (`hasApp: false`, the fixture
- * builds) skips them. Returns every path visited.
+ * builds) skips them. A site with two versions (WS-04) is crawled one version at a time: a link to
+ * the other one has to answer and is not followed. `checkPage` looks at each page while it is open.
+ * Returns every path visited in the version.
  */
 export async function crawlSite(
   page: Page,
   request: APIRequestContext,
-  { startPaths, hasApp }: { startPaths: string[]; hasApp: boolean },
+  {
+    startPaths,
+    hasApp,
+    siteBasePath = basePath,
+    checkPage,
+  }: {
+    startPaths: string[];
+    hasApp: boolean;
+    siteBasePath?: string;
+    checkPage?: (page: Page, path: string) => Promise<void>;
+  },
 ): Promise<Set<string>> {
   const visited = new Set<string>();
+  const answeredInOtherVersion = new Set<string>();
   const queue = [...startPaths];
   while (queue.length > 0) {
     const path = queue.shift() ?? "";
     if (visited.has(path)) {
       continue;
     }
-    const isAppPath = path.startsWith(`${basePath}/app/`);
+    if (!isInVersion(path, siteBasePath)) {
+      if (!answeredInOtherVersion.has(path)) {
+        answeredInOtherVersion.add(path);
+        const status = (await request.get(path)).status();
+        expect(status, `${path} of the other version answered ${status}`).toBe(200);
+      }
+      continue;
+    }
+    const isAppPath = path.startsWith(`${siteBasePath}/app/`);
     if (isAppPath && !hasApp) {
       continue;
     }
@@ -72,6 +104,7 @@ export async function crawlSite(
       page.getByRole("heading", { level: 1 }).first(),
       `${path} has no h1`,
     ).toBeVisible();
+    await checkPage?.(page, path);
     const hrefs = await page
       .locator("a[href]")
       .evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href));
@@ -85,9 +118,9 @@ export async function crawlSite(
   return visited;
 }
 
-/** Fails unless every docs page was visited. */
-export function expectEveryDocsPageVisited(visited: Set<string>): void {
+/** Fails unless every docs page of this checkout was visited. */
+export function expectEveryDocsPageVisited(visited: Set<string>, siteBasePath = basePath): void {
   for (const docsPath of docsPageOrder(wikiFolder)) {
-    expect(visited.has(`${basePath}${docsPath}`), `${docsPath} was not visited`).toBe(true);
+    expect(visited.has(`${siteBasePath}${docsPath}`), `${docsPath} was not visited`).toBe(true);
   }
 }

@@ -34,7 +34,7 @@ test.describe("export design preview", () => {
       "PDF",
     ]);
     await expect(page.getByRole("group", { name: "SQL" }).getByRole("menuitem")).toHaveCount(5);
-    await expect(page.getByRole("group", { name: "Code" }).getByRole("menuitem")).toHaveCount(5);
+    await expect(page.getByRole("group", { name: "Code" }).getByRole("menuitem")).toHaveCount(6);
     await expect(page.getByRole("group", { name: "Docs" }).getByRole("menuitem")).toHaveCount(2);
 
     await page.getByRole("menuitem", { name: "Laravel Blueprint" }).click();

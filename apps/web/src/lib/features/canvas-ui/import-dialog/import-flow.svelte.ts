@@ -16,6 +16,7 @@ import {
   type FetchFunction,
 } from "#lib/features/import-export/github-schema-files.ts";
 import { editorMessages } from "#lib/i18n/editor-messages.ts";
+import { openedFileFromFile } from "#lib/storage/file-storage.ts";
 
 import { withoutCodeFences } from "./code-fences.ts";
 import {
@@ -182,14 +183,14 @@ export class ImportFlow {
     this.problem = null;
   }
 
-  /** Takes an uploaded file; Next reads it. */
+  /** Takes an uploaded file, or the document in an image that holds one (EX-13.4); Next reads it. */
   async chooseFile(file: File): Promise<void> {
     this.#fileNumber += 1;
     const fileNumber = this.#fileNumber;
     this.chooseSource("upload");
     this.#file = null;
     try {
-      const bytes = await file.arrayBuffer();
+      const { bytes } = await openedFileFromFile(file, null);
       if (fileNumber === this.#fileNumber) {
         this.#file = { name: file.name, bytes };
       }

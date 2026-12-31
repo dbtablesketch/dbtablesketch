@@ -479,12 +479,20 @@ Discussions (Phase 3, D27):
   and of a note the first line with text, at most 80 characters ("Empty note"
   without any). It stays when the object comes back and is not read then, goes
   when the thread is attached elsewhere, and raises no `discussion_count`
-- Planned (D36, DS-11): `discussion_threads` gains `pin_x` and `pin_y`, both
-  null for a discussion without a pin. They count from the top left corner of
-  the table or group it is connected to, and from the canvas's zero for a free
-  one, whose thread is about the whole diagram. `last_spot_x` and `last_spot_y`
-  are where a connected pin was on the canvas when its object was last deleted,
-  written in the transaction that writes `last_anchor_name`
+- A canvas thread (D36, DS-11) is a row of `discussion_threads` with `pin_x` and
+  `pin_y`, both null for a discussion, and none becomes the other. They count from
+  the top left corner of the table or group it is connected to, and from the
+  canvas's zero for a free one, whose thread is about the whole diagram. A note
+  has no pins. Each is a number up to 10,000,000 to either side
+  (`FARTHEST_PLACE` in the core's `geometry.rs`)
+- `last_spot_x` and `last_spot_y` are where a connected pin was on the canvas when
+  its object was last deleted, both null for never. They are written with
+  `last_anchor_name`, from the document before the change: the object's box as the
+  canvas draws it, a group's around its tables, with a pin outside of it at the
+  nearest edge. They go and stay as `last_anchor_name` does
+- `diagram_discussion_reads` has `canvas_threads_read_before` beside `read_before`,
+  since Mark all as read is for the discussions or for the canvas threads. The
+  first look sets both. `diagrams.discussion_count` counts the events of both
 
 The REST API (Phase 4, D29):
 

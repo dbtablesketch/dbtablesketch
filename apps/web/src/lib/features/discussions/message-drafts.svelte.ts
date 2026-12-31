@@ -190,6 +190,8 @@ const isSameAnchor = (first: DiscussionAnchor, second: DiscussionAnchor): boolea
 
 export class MessageDrafts {
   readonly newThread: NewThreadDraft;
+  /** The first message of a thread on the canvas (DS-11.1), which is typed beside its pin. */
+  readonly newCanvasThread: NewThreadDraft;
   readonly #tools: DraftTools;
   readonly #answers = new SvelteMap<string, MessageDraft>();
   /** By thread, then by message. */
@@ -198,6 +200,7 @@ export class MessageDrafts {
   constructor(tools: DraftTools) {
     this.#tools = tools;
     this.newThread = new NewThreadDraft(tools);
+    this.newCanvasThread = new NewThreadDraft(tools);
   }
 
   /** The answer being written in a thread. It makes one, so nothing that is drawn may call it. */
@@ -266,6 +269,7 @@ export class MessageDrafts {
   get hasUnsentText(): boolean {
     return (
       this.newThread.isUnsent ||
+      this.newCanvasThread.isUnsent ||
       [...this.#answers.keys(), ...this.#changes.keys()].some((threadId) =>
         this.hasUnsentTextIn(threadId),
       )

@@ -1,8 +1,11 @@
 // The diagrams made from a template in which nothing was changed yet: they open with the whole diagram
 // in view (TP-01.2). The playground on a server remembers its own (DiagramPlace.rememberedName).
 import type { DiagramPlace } from "#lib/storage/diagram-place.ts";
+import { storageName } from "#lib/storage/storage-names.ts";
 
-export const unchangedTemplatesStorageKey = "dbtablesketch.unchanged-template-diagrams";
+export const unchangedTemplatesStorageKey = storageName(
+  "dbtablesketch.unchanged-template-diagrams",
+);
 
 type RememberingPlace = Pick<DiagramPlace, "rememberedName">;
 type TemplateNotesStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;

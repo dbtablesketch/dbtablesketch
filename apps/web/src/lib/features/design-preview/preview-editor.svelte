@@ -154,6 +154,7 @@
     createPreviewAssistantAccess,
     createPreviewOwnKeyCommand,
   } from "./load-preview-assistant.ts";
+  import { createPreviewCanvasThreadsAccess } from "./load-preview-canvas-threads.ts";
   import { createPreviewDiscussionsAccess } from "./load-preview-discussions.ts";
   import { createPreviewProposalsAccess } from "./load-preview-proposals.ts";
   import type { PreviewCanvasView } from "./preview-canvas-view.ts";
@@ -277,14 +278,15 @@
   });
   onDestroy(() => codeSource.stop());
   /** File > Export (EX-01): the preview writes JSON itself, and DBML is its code (CM-10.1). */
-  const exportSource = createPreviewExportSource(diagram, codeSource);
+  const appAddress = () => new URL(resolve("/"), location.origin).href;
+  const exportSource = createPreviewExportSource(diagram, codeSource, appAddress);
   /** Share where it gives a snapshot link; a DBML link that is too long offers that (CM-11.2). */
   let snapshotShare = $state.raw<{ openDialog: () => Promise<void> } | null>(null);
   const codeActions = new CodeActions(codePaneState.sync, {
     diagramName: () => diagram.settings.name,
     dialect: () => diagram.dialect,
     isEditable: () => !editor.isPresenting && !diagram.isReadOnly,
-    appAddress: () => new URL(resolve("/"), location.origin).href,
+    appAddress,
     saveToFile: () => saving.openSaveAs(),
     snapshotLink: () => snapshotShare?.openDialog ?? null,
   });
@@ -332,7 +334,10 @@
    * before they are applied (AI-08). `?show=assistant`, and the names that begin with it in
    * `fake-chats.ts`, open the AI tab, which only they have, in a build for a server (AI-01.7),
    * `?show=own-ai-key` has Use your own AI key in the AI menu in place of an assistant (AI-13.6), and
-   * `?show=proposals` and those in `fake-proposals.ts` the Proposals tab (PR-02). Read once, when the preview opens.
+   * `?show=proposals` and those in `fake-proposals.ts` the Proposals tab (PR-02).
+   * `?show=threads` has threads pinned on the canvas and their tab (DS-11 to DS-13), and
+   * `?show=threads-connecting` one of them held over a table. `&view-only` gives view on it, and `&badges` puts the discussion badges beside
+   * them. Read once, when the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
 
@@ -410,7 +415,7 @@
     access?.end();
   }
   /** The Discussions tab and what opens it, in a build that has it. */
-  const areBadgesShown = shownOnOpen === "discussion-badges";
+  const areBadgesShown = shownOnOpen === "discussion-badges" || page.url.searchParams.has("badges");
   const discussions = createPreviewDiscussionsAccess?.(editor, diagram, shownLevel, areBadgesShown);
   let discussionSummary = $state.raw<DiscussionSummary | null>(null);
   if (areBadgesShown) {
@@ -470,6 +475,28 @@
       .loadTab()
       .then((loadedTab) => (openProposalCount = () => loadedTab.proposals.openCount));
   }
+  /** The threads on the canvas, only where they are asked for, in a build that has them. */
+  const threads =
+    shownOnOpen !== null && /^threads(-|$)/.test(shownOnOpen)
+      ? createPreviewCanvasThreadsAccess?.(
+          editor,
+          diagram,
+          page.url.searchParams.has("view-only") ? "view" : shownLevel,
+          shownOnOpen === "threads-connecting",
+          () => attachMode?.cancel(),
+        )
+      : undefined;
+  let loadedThreads = $state.raw<Awaited<NonNullable<typeof threads>["loaded"]> | null>(null);
+  void threads?.loaded.then((loaded) => (loadedThreads = loaded));
+  /** The threads while a table or a group is chosen for a pin (DS-13.3), else null. */
+  const connectingThreads = $derived(
+    loadedThreads?.threads.pinMoves.isConnecting ? loadedThreads.threads : null,
+  );
+  const copyThreadLink = (threadId: string) =>
+    void import("#lib/features/discussions/copy-discussion-link.ts").then(
+      ({ copyDiscussionLink }) =>
+        copyDiscussionLink(new URL(place.diagramPath(diagramId), location.origin), threadId),
+    );
   /** Why the diagram cannot be changed, in the app's words. */
   const readOnlyReason =
     endedAccess === null ? peopleMessages.cannotChange : peopleMessages.accessEnded[endedAccess];
@@ -1171,6 +1198,7 @@
     },
     { id: "help.about", label: labels.about, run: () => (editor.isAboutDialogOpen = true) },
     ...(discussions?.commands ?? []),
+    ...(threads?.commands ?? []),
     ...(assistant?.commands ?? []),
     ...(ownKeyCommand === undefined ? [] : [ownKeyCommand]),
   ];
@@ -1481,10 +1509,19 @@
       n: () => addNoteAtViewCenter(editor, diagram),
       v: () => (editor.tool = "select"),
       h: () => (editor.tool = "pan"),
+      ...(threads?.tool ? { c: threads.chooseTool } : {}),
       f: () => (editor.isFocusModeOn = !editor.isFocusModeOn),
       Delete: () => deleteSelection(editor, diagram),
       Backspace: () => deleteSelection(editor, diagram),
       Escape: () => {
+        if (loadedThreads?.threads.isBubbleOpen) {
+          loadedThreads.threads.close();
+          return;
+        }
+        if (editor.tool === "thread") {
+          editor.tool = "select";
+          return;
+        }
         if (editor.selection?.kind === "relationship") {
           editor.closeRelationship();
         } else {
@@ -1750,14 +1787,41 @@
                       assistant?.opening.showFinding(found.first);
                     }
                   }}
+                  pinBoxes={loadedThreads?.threads.pinBoxesOn(canvasView) ?? []}
                 />
               {/if}
             {/await}
           {/snippet}
+          {#snippet layerOverObjects(canvasView: PreviewCanvasView)}
+            {#if areBadgesShown || tablesWithFindings.length > 0}
+              {@render discussionBadges(canvasView)}
+            {/if}
+            {#if loadedThreads}
+              <loadedThreads.ThreadPins canvas={canvasView} threads={loadedThreads.threads} />
+            {/if}
+          {/snippet}
+          {#snippet threadBubble(canvasView: PreviewCanvasView)}
+            {#if loadedThreads}
+              <loadedThreads.ThreadBubble
+                canvas={canvasView}
+                threads={loadedThreads.threads}
+                {now}
+                onCopyLink={copyThreadLink}
+              />
+            {/if}
+          {/snippet}
           {#snippet choosingLine()}
             {#await discussions?.loadChoosingLine() then PreviewChoosingLine}
-              {#if PreviewChoosingLine && attachMode}
-                <PreviewChoosingLine.default {attachMode} level={shownLevel} />
+              {@const choosingMode = connectingThreads?.state.attachMode ?? attachMode}
+              {#if PreviewChoosingLine && choosingMode}
+                <!-- Another mode takes the input anew. -->
+                {#key choosingMode}
+                  <PreviewChoosingLine.default
+                    attachMode={choosingMode}
+                    level={connectingThreads?.reader.level ?? shownLevel}
+                    pinMoves={connectingThreads?.pinMoves}
+                  />
+                {/key}
               {/if}
             {/await}
           {/snippet}
@@ -1767,10 +1831,20 @@
             findDiscussMenuItem={discussions?.findMenuItem}
             otherPointers={editor.areOtherCursorsShown ? otherPointers : []}
             {otherSelections}
-            layerOverObjects={areBadgesShown || tablesWithFindings.length > 0
-              ? discussionBadges
+            layerOverObjects={areBadgesShown || tablesWithFindings.length > 0 || threads
+              ? layerOverObjects
               : undefined}
-            lineOverCanvas={attachMode?.thread && !editor.isPresenting && !comparedVersion
+            threadTool={threads?.tool && {
+              ...threads.tool,
+              choose: threads.chooseTool,
+              placeAt: (spot, canvasView) => loadedThreads?.threads.placeAt(spot, canvasView),
+            }}
+            threadsSwitch={threads?.showSwitch}
+            bubbleOverCanvas={threads ? threadBubble : undefined}
+            onEmptyCanvasClick={() => loadedThreads?.threads.close()}
+            lineOverCanvas={(attachMode?.thread || connectingThreads) &&
+            !editor.isPresenting &&
+            !comparedVersion
               ? choosingLine
               : undefined}
           />
@@ -1804,10 +1878,22 @@
               {now}
               hasBadges={areBadgesShown}
               {areOthersWriting}
-              onStartChoosing={(startedMode) => (attachMode = startedMode)}
+              onStartChoosing={(startedMode) => {
+                loadedThreads?.threads.state.attachMode.cancel();
+                attachMode = startedMode;
+              }}
             />
           {/if}
         {/await}
+      {/snippet}
+      {#snippet threadsContent()}
+        {#if loadedThreads}
+          <loadedThreads.ThreadsTab
+            threads={loadedThreads.threads}
+            {now}
+            onCopyLink={copyThreadLink}
+          />
+        {/if}
       {/snippet}
       {#snippet assistantContent()}
         {#await assistant?.loadTab() then loadedTab}
@@ -1846,6 +1932,21 @@
                     ? { count: discussionSummary.unreadCount, countNote: discussions.unreadNote }
                     : {}),
                   content: discussionsContent,
+                },
+              ]
+            : []),
+          ...(threads
+            ? [
+                {
+                  id: "threads" as const,
+                  label: threads.label,
+                  ...(loadedThreads !== null && loadedThreads.threads.unreadCount > 0
+                    ? {
+                        count: loadedThreads.threads.unreadCount,
+                        countNote: threads.unreadNote,
+                      }
+                    : {}),
+                  content: threadsContent,
                 },
               ]
             : []),

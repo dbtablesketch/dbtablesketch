@@ -4,9 +4,10 @@ import {
   browserStorage,
   type PreferencesStorage,
 } from "#lib/features/diagrams/saving-preferences.svelte.ts";
+import { storageName } from "#lib/storage/storage-names.ts";
 
 const consentKey = (accountId: string, host: string) =>
-  `dbtablesketch.assistant-consent.${accountId}.${host}`;
+  storageName(`dbtablesketch.assistant-consent.${accountId}.${host}`);
 
 export function hasAssistantConsent(
   accountId: string,

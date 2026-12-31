@@ -22,5 +22,5 @@ export const coreWrittenFormats: Record<string, CoreExportFormat> = {
   adonisMigrations: "adonis",
 };
 
-/** The registry's formats that the page writes from the whole document, not from the core. */
-export const pageWrittenFormats: readonly string[] = ["dataDictionaryPdf"];
+/** The registry's formats besides images that the page writes itself, each from a document. */
+export const pageWrittenFormats: readonly string[] = ["dataDictionaryPdf", "diagramHtml"];

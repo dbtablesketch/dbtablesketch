@@ -42,6 +42,8 @@ const threadBodyOf = (thread: DiscussionThread): LiveDiscussionThreadBody => ({
   id: thread.id,
   anchor: thread.anchor,
   last_anchor_name: thread.lastAnchorName,
+  pin: null,
+  last_spot: null,
   status: thread.status,
   started_by: thread.startedBy && participantBodyOf(thread.startedBy),
   started_at: thread.startedAt,

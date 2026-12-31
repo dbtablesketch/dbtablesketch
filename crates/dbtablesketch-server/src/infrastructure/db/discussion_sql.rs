@@ -6,9 +6,10 @@ use super::{is_unique_violation, read_time};
 use crate::error::AppError;
 use crate::features::discussions::anchor::Anchor;
 use crate::features::discussions::mentions::{mentioned_ids, without_cut_mention};
+use crate::features::discussions::pin::PinPlace;
 use crate::features::discussions::repository::{
-    AnchorNumbers, ListedThread, Participant, StoredMessage, StoredThread, ThreadFilter,
-    ThreadStatus,
+    AnchorNumbers, ListedThread, Participant, PinnedThread, StoredMessage, StoredThread,
+    ThreadFilter, ThreadKind, ThreadStatus,
 };
 
 /// Counts one more write in the discussions of the diagram `$1`, whose row the transaction holds from
@@ -28,10 +29,11 @@ pub(super) const SELECT_KNOWN_MESSAGE: &str =
     "SELECT thread_id, author_user_id, number FROM discussion_messages WHERE id = $1";
 
 /// Stores the thread `$1` of the diagram `$2` about the object `$4` of the kind `$3`, started by `$5`
-/// at `$6`, with one message, which is stored at the count `$7`.
+/// at `$6`, with one message, which is stored at the count `$7`. Its pin is at `$8` and `$9`, NULL for a
+/// discussion.
 pub(super) const INSERT_THREAD: &str = "INSERT INTO discussion_threads \
      (id, diagram_id, anchor_kind, anchor_id, started_by, created_at, last_message_number, \
-     newest_stored_at_count) VALUES ($1, $2, $3, $4, $5, $6, 1, $7)";
+     newest_stored_at_count, pin_x, pin_y) VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $8, $9)";
 
 /// Gives the next number to a message of the thread `$1`, stored at the count `$2`, and opens the
 /// thread again if it was resolved. Answers the number.
@@ -53,9 +55,11 @@ pub(super) const RESOLVE_THREAD: &str = "UPDATE discussion_threads \
 pub(super) const REOPEN_THREAD: &str = "UPDATE discussion_threads \
      SET resolved_at = NULL, resolved_by = NULL WHERE id = $1 AND resolved_at IS NOT NULL";
 
-/// Attaches the thread `$1` to the object `$3` of the kind `$2`. The name its old object had goes.
+/// Attaches the thread `$1` to the object `$3` of the kind `$2`, with its pin at `$4` and `$5`, NULL for
+/// a discussion. The name its old object had goes, and the spot the pin had with it.
 pub(super) const ATTACH_THREAD: &str = "UPDATE discussion_threads \
-     SET anchor_kind = $2, anchor_id = $3, last_anchor_name = NULL WHERE id = $1";
+     SET anchor_kind = $2, anchor_id = $3, pin_x = $4, pin_y = $5, last_anchor_name = NULL, \
+     last_spot_x = NULL, last_spot_y = NULL WHERE id = $1";
 
 /// The kind and the id of every object of the diagram `$1` that has a thread, open or resolved, also
 /// of those that the document lacks.
@@ -63,8 +67,13 @@ pub(super) const SELECT_DISCUSSED_OBJECTS: &str = "SELECT DISTINCT anchor_kind, 
      FROM discussion_threads WHERE diagram_id = $1 AND anchor_id IS NOT NULL";
 
 /// Keeps the name `$4` for the threads of the object `$3` of the kind `$2` in the diagram `$1`, which
-/// is being deleted. It is no write in the discussions, so no count goes up.
-pub(super) const KEEP_LAST_NAME: &str = "UPDATE discussion_threads SET last_anchor_name = $4 \
+/// is being deleted, and for each pin on it the spot where the canvas showed it (DS-13.2): the object's
+/// corner is at `$5` and `$6`, its width `$7` and its height `$8`, and a pin outside of that shows at
+/// the nearest edge. Without a pin there is no spot. It is no write in the discussions, so no count goes
+/// up.
+pub(super) const KEEP_LAST_PLACE: &str = "UPDATE discussion_threads SET last_anchor_name = $4, \
+     last_spot_x = $5 + CASE WHEN pin_x < 0 THEN 0 WHEN pin_x > $7 THEN $7 ELSE pin_x END, \
+     last_spot_y = $6 + CASE WHEN pin_y < 0 THEN 0 WHEN pin_y > $8 THEN $8 ELSE pin_y END \
      WHERE diagram_id = $1 AND anchor_kind = $2 AND anchor_id = $3";
 
 /// Gives the message `$1` the text `$2`, changed at `$3`.
@@ -160,12 +169,13 @@ pub(super) const MARK_MENTIONS_READ: &str = "UPDATE discussion_mentions SET is_r
      WHERE user_id = $2 AND NOT is_read AND message_id IN (SELECT id FROM discussion_messages \
      WHERE thread_id = $1 AND number <= $3)";
 
-/// The person `$2` has read what mentioned them in the diagram `$1` up to the count `$3`.
+/// The person `$2` has read what mentioned them in the diagram `$1` up to the count `$3`, in its canvas
+/// threads when `$4` is true and in its discussions when it is false.
 pub(super) const MARK_ALL_MENTIONS_READ: &str = "UPDATE discussion_mentions SET is_read = TRUE \
      WHERE user_id = $2 AND NOT is_read AND stored_at_count <= $3 \
      AND message_id IN (SELECT discussion_messages.id FROM discussion_messages \
      JOIN discussion_threads ON discussion_threads.id = discussion_messages.thread_id \
-     WHERE discussion_threads.diagram_id = $1)";
+     WHERE discussion_threads.diagram_id = $1 AND (discussion_threads.pin_x IS NOT NULL) = $4)";
 
 /// The [`ThreadRow`] of the thread `$1`.
 pub(super) const SELECT_THREAD: &str = "SELECT discussion_threads.id, \
@@ -174,7 +184,8 @@ pub(super) const SELECT_THREAD: &str = "SELECT discussion_threads.id, \
      discussion_threads.created_at, \
      discussion_threads.resolved_by, resolver.name, resolver_avatar.avatar_id, \
      discussion_threads.resolved_at, \
-     discussion_threads.last_anchor_name FROM discussion_threads \
+     discussion_threads.last_anchor_name, discussion_threads.pin_x, discussion_threads.pin_y, \
+     discussion_threads.last_spot_x, discussion_threads.last_spot_y FROM discussion_threads \
      LEFT JOIN users AS starter ON starter.id = discussion_threads.started_by \
      LEFT JOIN users AS resolver ON resolver.id = discussion_threads.resolved_by \
      LEFT JOIN user_avatars AS starter_avatar ON starter_avatar.user_id = starter.id \
@@ -207,26 +218,54 @@ pub(super) const SELECT_MESSAGE_PAGE: &str = select_messages_sql!(
      ORDER BY discussion_messages.number DESC LIMIT $3"
 );
 
-/// The `discussion_count` of the diagram `$1`, and `read_before` of the person `$2` in it, NULL before
-/// their first look.
+/// The [`ReadingPositionRow`] of the person `$2` in the diagram `$1`.
 pub(super) const SELECT_READING_POSITION: &str = "SELECT diagrams.discussion_count, \
-     diagram_discussion_reads.read_before FROM diagrams \
+     diagram_discussion_reads.read_before, diagram_discussion_reads.canvas_threads_read_before \
+     FROM diagrams \
      LEFT JOIN diagram_discussion_reads ON diagram_discussion_reads.diagram_id = diagrams.id \
      AND diagram_discussion_reads.user_id = $2 WHERE diagrams.id = $1";
 
 /// Makes everything in the diagram `$1` count as read for the person `$2`, unless they have looked at
 /// its discussions before.
 pub(super) const INSERT_FIRST_LOOK: &str = "INSERT INTO diagram_discussion_reads \
-     (diagram_id, user_id, read_before) SELECT id, $2, discussion_count FROM diagrams WHERE id = $1 \
+     (diagram_id, user_id, read_before, canvas_threads_read_before) \
+     SELECT id, $2, discussion_count, discussion_count FROM diagrams WHERE id = $1 \
      ON CONFLICT (diagram_id, user_id) DO NOTHING";
 
-/// Makes everything stored in the diagram `$1` up to the count `$3`, or to the diagram's own when that
-/// is smaller, count as read for the person `$2`, unless they have read further.
-pub(super) const MARK_ALL_READ: &str = "INSERT INTO diagram_discussion_reads \
-     (diagram_id, user_id, read_before) SELECT id, $2, \
-     CASE WHEN discussion_count < $3 THEN discussion_count ELSE $3 END FROM diagrams WHERE id = $1 \
-     ON CONFLICT (diagram_id, user_id) DO UPDATE SET read_before = excluded.read_before \
-     WHERE diagram_discussion_reads.read_before < excluded.read_before";
+/// Makes everything stored in the threads of one kind in the diagram `$1` up to the count `$3`, or to
+/// the diagram's own when that is smaller, count as read for the person `$2`, unless they have read
+/// further. The mark of the other kind stays; before a first look it is what that would store.
+macro_rules! mark_all_read_sql {
+    ($marked:literal, $other:literal) => {
+        concat!(
+            "INSERT INTO diagram_discussion_reads (diagram_id, user_id, ",
+            $marked,
+            ", ",
+            $other,
+            ") SELECT id, $2, \
+             CASE WHEN discussion_count < $3 THEN discussion_count ELSE $3 END, discussion_count \
+             FROM diagrams WHERE id = $1 \
+             ON CONFLICT (diagram_id, user_id) DO UPDATE SET ",
+            $marked,
+            " = excluded.",
+            $marked,
+            " WHERE diagram_discussion_reads.",
+            $marked,
+            " < excluded.",
+            $marked
+        )
+    };
+}
+
+/// The statement of [`mark_all_read_sql`] for the threads of this kind.
+pub(super) fn mark_all_read_statement(kind: ThreadKind) -> &'static str {
+    match kind {
+        ThreadKind::Discussion => mark_all_read_sql!("read_before", "canvas_threads_read_before"),
+        ThreadKind::CanvasThread => {
+            mark_all_read_sql!("canvas_threads_read_before", "read_before")
+        }
+    }
+}
 
 /// Marks the thread `$1` as read up to the number `$3` for the person `$2`, unless they have read
 /// further.
@@ -271,7 +310,8 @@ pub(super) const CLAIM_REPLY_MAIL: &str = "INSERT INTO discussion_reads \
      WHERE known_reads.thread_id = discussion_messages.thread_id \
      AND known_reads.user_id = $2), 0) \
      AND discussion_messages.stored_at_count > COALESCE(( \
-     SELECT diagram_discussion_reads.read_before FROM diagram_discussion_reads \
+     SELECT CASE WHEN discussion_threads.pin_x IS NULL THEN diagram_discussion_reads.read_before \
+     ELSE diagram_discussion_reads.canvas_threads_read_before END FROM diagram_discussion_reads \
      WHERE diagram_discussion_reads.diagram_id = discussion_threads.diagram_id \
      AND diagram_discussion_reads.user_id = $2), 0) \
      AND NOT EXISTS (SELECT 1 FROM discussion_mentions \
@@ -288,7 +328,8 @@ pub(super) const CLAIM_REPLY_MAIL: &str = "INSERT INTO discussion_reads \
      AND mailed_messages.text IS NOT NULL \
      AND (mailed_messages.author_user_id IS NULL OR mailed_messages.author_user_id <> $2) \
      AND mailed_messages.stored_at_count > COALESCE(( \
-     SELECT mailed_reads.read_before FROM diagram_discussion_reads AS mailed_reads \
+     SELECT CASE WHEN mailed_threads.pin_x IS NULL THEN mailed_reads.read_before \
+     ELSE mailed_reads.canvas_threads_read_before END FROM diagram_discussion_reads AS mailed_reads \
      WHERE mailed_reads.diagram_id = mailed_threads.diagram_id \
      AND mailed_reads.user_id = $2), 0))";
 
@@ -297,7 +338,7 @@ pub(super) const GIVE_BACK_REPLY_MAIL: &str = "UPDATE discussion_reads \
      SET reply_mailed_number = NULL \
      WHERE thread_id = $1 AND user_id = $2 AND reply_mailed_number = $3";
 
-/// Whether the thread of the row has a message that the person `$2`, whose `read_before` is `$3`, has
+/// Whether the thread of the row has a message that the person `$2`, whose mark for its kind is `$3`, has
 /// not read: by somebody else, whose account may be deleted, and not deleted itself. The thread's
 /// newest message is looked at first, which settles most threads without reading any other. What mentions
 /// the person has a mark of its own: it can be older than their first look or come with a change.
@@ -324,7 +365,8 @@ macro_rules! is_unread_sql {
 /// The [`ListedThreadRow`]s of the diagram `$1` for the person of [`is_unread_sql`], whose newest
 /// message was stored at a count below `$4`, the newest first and at most `$5`. The beginning is 300
 /// characters (`BEGINNING_CHARACTER_COUNT`), which both databases count as code points. The first message is number 1 as long as the
-/// thread is there. With `of one object` only those about the object `$7` of the kind `$6`.
+/// thread is there. They are canvas threads when `$6` is true and discussions when it is false. With
+/// `of one object` only those about the object `$8` of the kind `$7`.
 macro_rules! list_threads_sql {
     ($status:literal) => {
         list_threads_sql!($status, "")
@@ -332,7 +374,7 @@ macro_rules! list_threads_sql {
     ($status:literal, of one object) => {
         list_threads_sql!(
             $status,
-            " AND discussion_threads.anchor_kind = $6 AND discussion_threads.anchor_id = $7"
+            " AND discussion_threads.anchor_kind = $7 AND discussion_threads.anchor_id = $8"
         )
     };
     ($status:literal, $condition:literal) => {
@@ -344,7 +386,9 @@ macro_rules! list_threads_sql {
              newest_message.author_user_id, author.name, author_avatar.avatar_id, \
              newest_message.created_at, ",
             is_unread_sql!(),
-            ", discussion_threads.newest_stored_at_count, discussion_threads.last_anchor_name \
+            ", discussion_threads.newest_stored_at_count, discussion_threads.last_anchor_name, \
+             discussion_threads.pin_x, discussion_threads.pin_y, \
+             discussion_threads.last_spot_x, discussion_threads.last_spot_y \
              FROM discussion_threads \
              JOIN discussion_messages AS first_message \
              ON first_message.thread_id = discussion_threads.id AND first_message.number = 1 \
@@ -356,7 +400,8 @@ macro_rules! list_threads_sql {
              WHERE discussion_threads.diagram_id = $1 AND discussion_threads.resolved_at ",
             $status,
             $condition,
-            " AND discussion_threads.newest_stored_at_count < $4 \
+            " AND (discussion_threads.pin_x IS NOT NULL) = $6 \
+             AND discussion_threads.newest_stored_at_count < $4 \
              ORDER BY discussion_threads.newest_stored_at_count DESC LIMIT $5"
         )
     };
@@ -378,16 +423,40 @@ pub(super) fn list_threads_statement(filter: &ThreadFilter) -> &'static str {
     }
 }
 
-/// The [`AnchorNumbersRow`]s of the diagram `$1` for the person of [`is_unread_sql`].
+/// The [`AnchorNumbersRow`]s of the discussions of the diagram `$1` for the person of
+/// [`is_unread_sql`].
 pub(super) const COUNT_THREADS: &str = concat!(
     "SELECT anchor_kind, anchor_id, COUNT(CASE WHEN is_open THEN 1 END), \
      COUNT(CASE WHEN is_open AND is_unread THEN 1 END), COUNT(CASE WHEN is_unread THEN 1 END) \
      FROM (SELECT discussion_threads.anchor_kind, discussion_threads.anchor_id, \
      discussion_threads.resolved_at IS NULL AS is_open, ",
     is_unread_sql!(),
-    " AS is_unread FROM discussion_threads WHERE discussion_threads.diagram_id = $1) \
+    " AS is_unread FROM discussion_threads WHERE discussion_threads.diagram_id = $1 \
+     AND discussion_threads.pin_x IS NULL) \
      AS judged_threads GROUP BY anchor_kind, anchor_id ORDER BY anchor_kind, anchor_id"
 );
+
+/// The [`PinnedThreadRow`]s of the diagram `$1` for the person of [`is_unread_sql`], in the order they
+/// were started: the ids are UUIDs v7.
+pub(super) const LIST_PINNED_THREADS: &str = concat!(
+    "SELECT discussion_threads.id, discussion_threads.anchor_kind, discussion_threads.anchor_id, \
+     discussion_threads.last_anchor_name, discussion_threads.pin_x, discussion_threads.pin_y, \
+     discussion_threads.last_spot_x, discussion_threads.last_spot_y, \
+     discussion_threads.resolved_at IS NOT NULL, discussion_threads.started_by, starter.name, \
+     starter_avatar.avatar_id, \
+     (SELECT COUNT(*) FROM discussion_messages AS answers \
+     WHERE answers.thread_id = discussion_threads.id AND answers.number > 1), ",
+    is_unread_sql!(),
+    " FROM discussion_threads \
+     LEFT JOIN users AS starter ON starter.id = discussion_threads.started_by \
+     LEFT JOIN user_avatars AS starter_avatar ON starter_avatar.user_id = starter.id \
+     WHERE discussion_threads.diagram_id = $1 AND discussion_threads.pin_x IS NOT NULL \
+     ORDER BY discussion_threads.id"
+);
+
+/// The diagram's `discussion_count`, and the person's `read_before` and `canvas_threads_read_before`, both
+/// NULL before their first look.
+pub(super) type ReadingPositionRow = (i64, Option<i64>, Option<i64>);
 
 /// A thread's diagram and who started it.
 pub(super) type KnownThreadRow = (String, Option<String>);
@@ -396,8 +465,9 @@ pub(super) type KnownThreadRow = (String, Option<String>);
 pub(super) type KnownMessageRow = (String, Option<String>, i64);
 
 /// A thread as [`SELECT_THREAD`] reads it: `id`, `anchor_kind`, `anchor_id`, the starter's id,
-/// name and photo, `created_at`, the resolver's id, name and photo, `resolved_at` and
-/// `last_anchor_name`.
+/// name and photo, `created_at`, the resolver's id, name and photo, `resolved_at`,
+/// `last_anchor_name`, `pin_x`, `pin_y`, `last_spot_x` and `last_spot_y`. A row has at most 16
+/// columns.
 pub(super) type ThreadRow = (
     String,
     String,
@@ -411,6 +481,10 @@ pub(super) type ThreadRow = (
     Option<String>,
     Option<String>,
     Option<String>,
+    Option<f64>,
+    Option<f64>,
+    Option<f64>,
+    Option<f64>,
 );
 
 /// A message as [`SELECT_MESSAGE`] reads it: `id`, `number`, the author's id, name and photo,
@@ -435,7 +509,8 @@ pub(super) type MentionRow = (String, String, String, Option<String>);
 
 /// A thread as [`list_threads_statement`] reads it: `id`, `anchor_kind`, `anchor_id`, the beginning of
 /// its first message, the number of answers, the newest message's author's id, name and photo and
-/// its `created_at`, whether it is unread, `newest_stored_at_count` and `last_anchor_name`.
+/// its `created_at`, whether it is unread, `newest_stored_at_count`, `last_anchor_name`, `pin_x`,
+/// `pin_y`, `last_spot_x` and `last_spot_y`. A row has at most 16 columns.
 pub(super) type ListedThreadRow = (
     String,
     String,
@@ -449,6 +524,30 @@ pub(super) type ListedThreadRow = (
     bool,
     i64,
     Option<String>,
+    Option<f64>,
+    Option<f64>,
+    Option<f64>,
+    Option<f64>,
+);
+
+/// A canvas thread as [`LIST_PINNED_THREADS`] reads it: `id`, `anchor_kind`, `anchor_id`,
+/// `last_anchor_name`, `pin_x`, `pin_y`, `last_spot_x`, `last_spot_y`, whether it is resolved, the
+/// starter's id, name and photo, the number of answers and whether it is unread.
+pub(super) type PinnedThreadRow = (
+    String,
+    String,
+    Option<String>,
+    Option<String>,
+    f64,
+    f64,
+    Option<f64>,
+    Option<f64>,
+    bool,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    i64,
+    bool,
 );
 
 /// An anchor as [`COUNT_THREADS`] reads it: `anchor_kind`, `anchor_id`, its open threads, the unread
@@ -648,6 +747,10 @@ pub(super) fn stored_thread(
         resolver_avatar_id,
         resolved_at,
         last_anchor_name,
+        pin_x,
+        pin_y,
+        last_spot_x,
+        last_spot_y,
     ) = row;
     Ok(StoredThread {
         id,
@@ -657,6 +760,8 @@ pub(super) fn stored_thread(
         resolved_at: resolved_at.as_deref().map(read_time).transpose()?,
         resolved_by: participant(resolver_id, resolver_name, resolver_avatar_id),
         last_anchor_name,
+        pin: pin_place(pin_x, pin_y),
+        last_spot: pin_place(last_spot_x, last_spot_y),
         messages,
     })
 }
@@ -691,11 +796,17 @@ pub(super) fn listed_thread(row: ListedThreadRow) -> Result<ListedThread, AppErr
         is_unread,
         newest_stored_at_count,
         last_anchor_name,
+        pin_x,
+        pin_y,
+        last_spot_x,
+        last_spot_y,
     ) = row;
     Ok(ListedThread {
         id,
         anchor: stored_anchor(&anchor_kind, anchor_id)?,
         last_anchor_name,
+        pin: pin_place(pin_x, pin_y),
+        last_spot: pin_place(last_spot_x, last_spot_y),
         first_message_beginning: first_message_beginning.map(without_cut_mention),
         first_message_mentions: Vec::new(),
         answer_count,
@@ -703,6 +814,41 @@ pub(super) fn listed_thread(row: ListedThreadRow) -> Result<ListedThread, AppErr
         newest_created_at: read_time(&newest_created_at)?,
         is_unread,
         newest_stored_at_count,
+    })
+}
+
+/// The canvas thread of a row.
+pub(super) fn pinned_thread(row: PinnedThreadRow) -> Result<PinnedThread, AppError> {
+    let (
+        id,
+        anchor_kind,
+        anchor_id,
+        last_anchor_name,
+        pin_x,
+        pin_y,
+        last_spot_x,
+        last_spot_y,
+        is_resolved,
+        starter_id,
+        starter_name,
+        starter_avatar_id,
+        answer_count,
+        is_unread,
+    ) = row;
+    Ok(PinnedThread {
+        id,
+        anchor: stored_anchor(&anchor_kind, anchor_id)?,
+        last_anchor_name,
+        pin: PinPlace { x: pin_x, y: pin_y },
+        last_spot: pin_place(last_spot_x, last_spot_y),
+        status: if is_resolved {
+            ThreadStatus::Resolved
+        } else {
+            ThreadStatus::Open
+        },
+        started_by: participant(starter_id, starter_name, starter_avatar_id),
+        answer_count,
+        is_unread,
     })
 }
 
@@ -724,6 +870,10 @@ pub(super) fn stored_anchor(
 ) -> Result<Anchor, AppError> {
     Anchor::from_parts(anchor_kind, anchor_id)
         .ok_or_else(|| AppError::internal("a stored anchor is one of the four"))
+}
+
+fn pin_place(x: Option<f64>, y: Option<f64>) -> Option<PinPlace> {
+    Some(PinPlace { x: x?, y: y? })
 }
 
 fn participant(

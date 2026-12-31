@@ -71,6 +71,28 @@ export default tseslint.config(
     },
   },
   {
+    // WS-04.2: the stable app and the beta are on one origin, so every name under which the app keeps
+    // something in the browser goes through storageName, which gives the beta names of its own. The
+    // core keeps nothing: its names are workers and formats.
+    files: ["apps/web/src/**/*.{js,ts,svelte}"],
+    ignores: ["apps/web/src/lib/core/**", "**/*.test.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...[
+          ":not(CallExpression[callee.name='storageName']) > Literal[value=/^dbtablesketch[.:-]/]",
+          ":not(CallExpression[callee.name='storageName']) > TemplateLiteral[quasis.0.value.raw=/^dbtablesketch[.:-]/]",
+          "CallExpression[callee.property.name=/^(get|set|remove)Item$/][arguments.0.type=/^(Literal|TemplateLiteral)$/]",
+          "NewExpression[callee.name='BroadcastChannel'][arguments.0.type=/^(Literal|TemplateLiteral)$/]",
+        ].map((selector) => ({
+          selector,
+          message:
+            'Wrap the name: storageName("...") from #lib/storage/storage-names.ts, so the beta at /next/app/ never touches what the stable app keeps (WS-04.2). Then add it to todaysNames in storage-names.test.ts. For a name that is kept nowhere (a worker, a message), disable this rule on the line and say so.',
+        })),
+      ],
+    },
+  },
+  {
     // State classes keep large collections in `$state.raw` and replace them on every change,
     // never mutating them, so Svelte does not proxy thousands of objects (11-ui-architecture.md,
     // State). A reactive SvelteMap or SvelteSet would defeat that.

@@ -68,6 +68,32 @@ pub async fn start_thread(
         .await
 }
 
+/// Starts a canvas thread on the library, whose pin is there.
+pub async fn start_pinned(
+    server: &SharingServer,
+    session_token: &str,
+    thread_id: &str,
+    message_id: &str,
+    anchor: &Value,
+    pin: &Value,
+) -> Answer {
+    let body = json!({
+        "thread_id": thread_id,
+        "message_id": message_id,
+        "anchor": anchor,
+        "pin": pin,
+        "text": "Is this in the right place?",
+    });
+    server
+        .send(
+            Method::POST,
+            &discussions_path(LIBRARY_ID),
+            Some(&body.to_string()),
+            Some(session_token),
+        )
+        .await
+}
+
 /// Answers in a thread of the library.
 pub async fn add_message(
     server: &SharingServer,
@@ -401,7 +427,8 @@ pub async fn is_stored_anywhere(database: &TestDatabase, text: &str) -> bool {
 }
 
 /// Discusses the library as two people do: the owner starts five threads, the member, who has to have
-/// comment, answers in the first one, mentions the owner there and resolves the second. Everything is stored through the API.
+/// comment, answers in the first one, mentions the owner there and resolves the second. The third is a
+/// canvas thread. Everything is stored through the API.
 pub async fn discuss_library(server: &SharingServer) {
     let anchors = [
         json!({ "kind": "diagram" }),
@@ -417,8 +444,12 @@ pub async fn discuss_library(server: &SharingServer) {
         let message_id = numbered_id(thread_number + 0x100);
         let text = "Is this complete?";
         let owner_token = &server.owner_token;
-        let started =
-            start_thread(server, owner_token, &thread_id, &message_id, anchor, text).await;
+        let started = if thread_number == 0x102 {
+            let pin = json!({ "x": 20.5, "y": 40.5 });
+            start_pinned(server, owner_token, &thread_id, &message_id, anchor, &pin).await
+        } else {
+            start_thread(server, owner_token, &thread_id, &message_id, anchor, text).await
+        };
         assert_eq!(started.status, StatusCode::CREATED);
         thread_ids.push(thread_id);
     }

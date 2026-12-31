@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { ShownRelease } from "../lib/download/shown-release";
+import type { SiteChannel } from "../lib/site-channel";
 import { runFetchShownRelease } from "./fetch-shown-release";
 
 const fixtureFolder = join(import.meta.dir, "fixtures", "releases");
@@ -12,6 +13,7 @@ const fixtureFolder = join(import.meta.dir, "fixtures", "releases");
 /** Runs the step on a fixture into a file of its own; returns the exit code and what it wrote. */
 async function runOnFixture(
   fixtureName: string,
+  channel: SiteChannel | null = null,
 ): Promise<{ exitCode: number; written: ShownRelease | null }> {
   const folder = mkdtempSync(join(tmpdir(), "fetch-shown-release-"));
   try {
@@ -23,6 +25,7 @@ async function runOnFixture(
       token: "",
       apiUrl: "https://api.github.invalid",
       isCi: true,
+      channel,
     });
     const written = JSON.parse(readFileSync(filePath, "utf8")) as ShownRelease | null;
     return { exitCode, written };
@@ -58,6 +61,21 @@ describe("fetch-shown-release", () => {
     // The Download page offers this beta beside the stable; beta.2 has no manifest.
     expect(written?.newerBeta?.version).toBe("0.2.0-beta.1");
     expect(written?.newerBeta?.dockerTag).toBe("beta");
+  });
+
+  test("WS-04.1 the beta's own site shows the newest beta with the stable release beside it", async () => {
+    const { exitCode, written } = await runOnFixture("stable-with-newer-beta.json", "beta");
+
+    expect(exitCode).toBe(0);
+    expect(written?.version).toBe("0.2.0-beta.1");
+    expect(written?.newestStable?.version).toBe("0.1.0");
+    expect(written?.newerBeta).toBeUndefined();
+  });
+
+  test("WS-04.1 the stable site shows what a site with one version shows", async () => {
+    expect(await runOnFixture("stable-with-newer-beta.json", "stable")).toEqual(
+      await runOnFixture("stable-with-newer-beta.json"),
+    );
   });
 
   test("WS-07.1 a manifest naming an asset the release does not have fails the build with the problem", async () => {

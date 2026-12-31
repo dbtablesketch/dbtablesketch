@@ -24,6 +24,9 @@ export type DiscussedObjectId = { kind: "table" | "group" | "note"; id: string }
 
 export type DiscussionStatus = "open" | "resolved";
 
+/** A thread without a pin or with one (D36). It is one or the other from its start. */
+export type ThreadKind = "discussion" | "canvas_thread";
+
 /** Somebody who wrote, started or resolved; null in their place when the account was deleted. */
 export type DiscussionParticipant = {
   id: string;
@@ -98,13 +101,34 @@ export type ThreadListPage = {
   discussionCount: number;
 };
 
+/** A place on the canvas, or from the top left corner of a table or a group, in diagram units. */
+export type PinPlace = { x: number; y: number };
+
+/** A canvas thread (D36), with what its pin shows. */
+export type PinnedThread = {
+  id: string;
+  /** What the pin is connected to, or the whole diagram for a free one. */
+  anchor: DiscussionAnchor;
+  lastAnchorName: LastAnchorName;
+  pin: PinPlace;
+  /** Where the pin was when its object was deleted, to be read only while the diagram lacks it. */
+  lastSpot: PinPlace | null;
+  status: DiscussionStatus;
+  startedBy: DiscussionParticipant | null;
+  answerCount: number;
+  isUnread: boolean;
+};
+
 export type AnchorNumbers = { anchor: DiscussionAnchor; openCount: number; unreadCount: number };
 
 export type DiscussionSummary = {
-  /** Every anchor with an open thread. */
+  /** Every anchor with an open discussion. */
   anchors: AnchorNumbers[];
-  /** All unread threads, resolved ones too. */
+  /** All unread discussions, resolved ones too. */
   unreadCount: number;
+  /** Every canvas thread, which the numbers of the discussions leave out (DS-12.6). */
+  canvasThreads: PinnedThread[];
+  unreadCanvasThreadCount: number;
   discussionCount: number;
 };
 
@@ -113,6 +137,8 @@ export type NewThread = {
   threadId: string;
   messageId: string;
   anchor: DiscussionAnchor;
+  /** Where its pin is, for a canvas thread alone. */
+  pin?: PinPlace;
   text: string;
 };
 
@@ -147,16 +173,31 @@ export interface DiscussionRequests {
   readThread(threadId: string, cursor: string | null): Promise<ThreadPage>;
   markThreadRead(threadId: string, messageId: string): Promise<void>;
   setThreadStatus(threadId: string, status: DiscussionStatus): Promise<DiscussionThread>;
-  attachThread(threadId: string, anchor: DiscussionAnchor): Promise<DiscussionThread>;
+  /** With where its pin is from then on, for a canvas thread alone (DS-13.3). */
+  attachThread(
+    threadId: string,
+    anchor: DiscussionAnchor,
+    pin?: PinPlace,
+  ): Promise<DiscussionThread>;
 }
 
-/** The requests to the server, on a `fetch` that tests can replace. */
+/**
+ * The requests to the server, on a `fetch` that tests can replace. The list and Mark all as read are for
+ * the threads of one kind (DS-12.6).
+ */
 export class DiscussionsClient implements DiscussionRequests {
   readonly #requester: ServerApiRequester;
   readonly #messages: AuthClientMessages;
   readonly #discussionsPath: string;
+  readonly #kind: ThreadKind;
 
-  constructor(diagramId: string, messages: AuthClientMessages, fetchFunction?: typeof fetch) {
+  constructor(
+    diagramId: string,
+    messages: AuthClientMessages,
+    fetchFunction?: typeof fetch,
+    kind: ThreadKind = "discussion",
+  ) {
+    this.#kind = kind;
     this.#discussionsPath = `/api/diagrams/${encodeURIComponent(diagramId)}/discussions`;
     this.#messages = messages;
     this.#requester = new ServerApiRequester(messages, fetchFunction);
@@ -167,6 +208,8 @@ export class DiscussionsClient implements DiscussionRequests {
       thread_id: newThread.threadId,
       message_id: newThread.messageId,
       anchor: newThread.anchor,
+      // A discussion is sent without the field.
+      pin: newThread.pin,
       text: newThread.text,
     });
     return this.#read(answer, startedThreadOf);
@@ -204,6 +247,9 @@ export class DiscussionsClient implements DiscussionRequests {
     object: DiscussedObjectId | null,
   ): Promise<ThreadListPage> {
     const search = new URLSearchParams({ status });
+    if (this.#kind === "canvas_thread") {
+      search.set("kind", this.#kind);
+    }
     if (object !== null) {
       search.set("anchor_kind", object.kind);
       search.set("anchor_id", object.id);
@@ -228,6 +274,7 @@ export class DiscussionsClient implements DiscussionRequests {
   async markAllRead(discussionCount: number): Promise<void> {
     await this.#requester.sendWithoutAnswer("PUT", `${this.#discussionsPath}/read`, {
       discussion_count: discussionCount,
+      ...(this.#kind === "canvas_thread" && { kind: this.#kind }),
     });
   }
 
@@ -248,9 +295,14 @@ export class DiscussionsClient implements DiscussionRequests {
     return this.#read(await this.#requester.send<unknown>("PUT", path, { status }), threadOf);
   }
 
-  async attachThread(threadId: string, anchor: DiscussionAnchor): Promise<DiscussionThread> {
+  async attachThread(
+    threadId: string,
+    anchor: DiscussionAnchor,
+    pin?: PinPlace,
+  ): Promise<DiscussionThread> {
     const path = `${this.#threadPath(threadId)}/anchor`;
-    return this.#read(await this.#requester.send<unknown>("PUT", path, { anchor }), threadOf);
+    // A discussion is sent without the field.
+    return this.#read(await this.#requester.send<unknown>("PUT", path, { anchor, pin }), threadOf);
   }
 
   #threadPath(threadId: string): string {
@@ -360,8 +412,27 @@ const anchorNumbersOf = (body: Body): AnchorNumbers => ({
   unreadCount: numberIn(body, "unread_count"),
 });
 
+const pinPlaceIn = (body: Body, field: string): PinPlace => {
+  const place = bodyOf(body[field]);
+  return { x: numberIn(place, "x"), y: numberIn(place, "y") };
+};
+
+const pinnedThreadOf = (body: Body): PinnedThread => ({
+  id: textIn(body, "id"),
+  anchor: anchorIn(body),
+  lastAnchorName: optionalTextIn(body, "last_anchor_name"),
+  pin: pinPlaceIn(body, "pin"),
+  lastSpot: body.last_spot === null ? null : pinPlaceIn(body, "last_spot"),
+  status: statusIn(body),
+  startedBy: participantIn(body, "started_by"),
+  answerCount: numberIn(body, "answer_count"),
+  isUnread: yesOrNoIn(body, "is_unread"),
+});
+
 const summaryOf = (body: Body): DiscussionSummary => ({
   anchors: listIn(body, "anchors", anchorNumbersOf),
   unreadCount: numberIn(body, "unread_count"),
+  canvasThreads: listIn(body, "canvas_threads", pinnedThreadOf),
+  unreadCanvasThreadCount: numberIn(body, "unread_canvas_thread_count"),
   discussionCount: numberIn(body, "discussion_count"),
 });

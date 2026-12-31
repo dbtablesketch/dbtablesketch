@@ -1,6 +1,7 @@
 // The state of the Discussions panel (DS-02.3, DS-02.6): the list of open or resolved threads, one
-// thread or the field for a new one. It asks the server through the requests it is given, and knows
-// no component and nothing of the diagram but the ids of its objects.
+// thread or the field for a new one. The Threads tab has one of its own (DS-12.5), which also has the
+// thread in the bubble beside its pin. It asks the server through the requests it is given, and knows no
+// component and nothing of the diagram but the ids of its objects.
 import type { LiveDiscussionMessage } from "@dbtablesketch/core-protocol";
 
 import type {
@@ -9,10 +10,12 @@ import type {
   DiscussionRequests,
   DiscussionStatus,
   ListedThread,
+  PinPlace,
   StartedThread,
+  ThreadKind,
 } from "#lib/server-api/discussions-client.ts";
 
-import { AttachMode, type TellOfAttaching } from "./attach-mode.svelte.ts";
+import { AttachMode, type AttachWords, type TellOfAttaching } from "./attach-mode.svelte.ts";
 import { discussionProblemOf, type DiscussionProblem } from "./discussion-problem.ts";
 import { MessageDrafts, type NewThreadDraft } from "./message-drafts.svelte.ts";
 import { MentionablePeople } from "./mentionable-people.svelte.ts";
@@ -31,7 +34,10 @@ export type ShownDiscussions =
   { kind: "list" } | { kind: "thread"; thread: ThreadState } | { kind: "new-thread" };
 
 export type DiscussionsPorts = {
+  /** Those of the threads of its kind. */
   requests: DiscussionRequests;
+  /** Which threads it has, discussions without it. */
+  kind?: ThreadKind;
   /** A new UUID v7. */
   makeId(): string;
   /** What is said about an answer that is none of the API's. */
@@ -43,12 +49,19 @@ export type DiscussionsPorts = {
   whenDiagramStored?: () => Promise<void>;
   /** Says what came of attaching a thread elsewhere, nothing without it. */
   tellOfAttaching?: TellOfAttaching;
+  /** What the mode says in which something is chosen for a thread, as of a discussion without it. */
+  words?: AttachWords;
   /** What ends the offer to undo a Resolve, a timer without it. */
   runLater?: RunLater;
 };
 
 export class DiscussionsState {
   shown = $state.raw<ShownDiscussions>({ kind: "list" });
+  /**
+   * The canvas thread in the bubble beside its pin, whatever the panel shows. When both show the same
+   * thread it is one state, so what is typed, done and read in one is so in the other (DS-12.2).
+   */
+  threadBesidePin = $state.raw<ThreadState | null>(null);
   /** The tab of the list. */
   status = $state<DiscussionStatus>("open");
   /** The object whose threads are listed, null for all of them. */
@@ -75,6 +88,7 @@ export class DiscussionsState {
   );
 
   readonly #requests: DiscussionRequests;
+  readonly #kind: ThreadKind;
   readonly #unexpectedAnswer: string;
   readonly #whenDiagramStored: (() => Promise<void>) | undefined;
   readonly #threadTools: ThreadTools;
@@ -87,6 +101,7 @@ export class DiscussionsState {
   constructor(ports: DiscussionsPorts) {
     const { requests, unexpectedAnswer } = ports;
     this.#requests = requests;
+    this.#kind = ports.kind ?? "discussion";
     this.#unexpectedAnswer = unexpectedAnswer;
     this.#whenDiagramStored = ports.whenDiagramStored;
     this.#mentionable = new MentionablePeople(() => requests.readPeople());
@@ -95,7 +110,7 @@ export class DiscussionsState {
       mentionable: this.#mentionable,
       unexpectedAnswer,
     });
-    this.attachMode = new AttachMode(ports.tellOfAttaching ?? (() => {}));
+    this.attachMode = new AttachMode(ports.tellOfAttaching ?? (() => {}), ports.words);
     this.#threadTools = {
       requests,
       drafts: this.drafts,
@@ -104,7 +119,7 @@ export class DiscussionsState {
       unexpectedAnswer,
       events: {
         onChanged: (thread) => this.#takeChange(thread),
-        onDeleted: () => this.showList(),
+        onDeleted: (thread) => this.#closeDeleted(thread),
         onRead: (thread) => this.#takeRead(thread.id),
         onSeenAgain: (thread, number) => this.takeReadMark(thread.id, number),
       },
@@ -114,6 +129,13 @@ export class DiscussionsState {
   /** The thread that is open, null for the list and for a new one. */
   get openThread(): ThreadState | null {
     return this.shown.kind === "thread" ? this.shown.thread : null;
+  }
+
+  /** The thread of the panel and the one of the bubble, once when they are the same. */
+  get #openThreads(): ThreadState[] {
+    const { openThread, threadBesidePin } = this;
+    const others = openThread === threadBesidePin ? [] : [threadBesidePin];
+    return [openThread, ...others].filter((thread) => thread !== null);
   }
 
   get newThread(): NewThreadDraft {
@@ -131,33 +153,46 @@ export class DiscussionsState {
 
   /**
    * Reads again what the live connection may have missed: the list, whose read marks have no count, and
-   * with `hasMissedEvents` the open thread with its older messages (RT-03.3).
+   * with `hasMissedEvents` the open threads with their older messages (RT-03.3).
    */
   readAgain(hasMissedEvents: boolean): void {
     this.#readListUpTo(Number.POSITIVE_INFINITY);
-    const { openThread } = this;
-    if (hasMissedEvents && openThread !== null) {
-      void openThread.load(true).then(() => this.#endAttachingWhenGone());
+    if (hasMissedEvents) {
+      for (const thread of this.#openThreads) {
+        void thread.load(true).then(() => this.#endAttachingWhenGone());
+      }
     }
   }
 
-  /** Takes in what somebody stored, `isOwn` for this person here or in another tab (RT-03.1). */
-  takeEvent(event: LiveDiscussionMessage, isOwn: boolean): void {
-    this.#takeEventIntoList(event, isOwn);
-    if (this.openThread?.id === event.thread_id) {
-      this.openThread.takeEvent(event);
+  /**
+   * Takes in what somebody stored, `isOwn` for this person here or in another tab (RT-03.1).
+   * `isCanvasThread` says whether the thread is known to have a pin, which not every event tells.
+   */
+  takeEvent(event: LiveDiscussionMessage, isOwn: boolean, isCanvasThread = false): void {
+    this.#takeEventIntoList(event, isOwn, this.#isOfOtherKind(event, isCanvasThread));
+    const thread = this.#openThreads.find(({ id }) => id === event.thread_id);
+    if (thread !== undefined) {
+      thread.takeEvent(event);
       this.#endAttachingWhenGone();
     }
   }
 
+  /** Whether it is about a thread that this list never has (DS-12.6). */
+  #isOfOtherKind(event: LiveDiscussionMessage, isCanvasThread: boolean): boolean {
+    const isOfCanvasThreads = this.#kind === "canvas_thread";
+    if ("thread" in event) {
+      return (event.thread.pin !== null) !== isOfCanvasThreads;
+    }
+    const isListed = this.listedThreads.some(({ id }) => id === event.thread_id);
+    return isCanvasThread !== isOfCanvasThreads && !isListed;
+  }
+
   /** The person has read a thread up to this number, or everything with null (RT-03.5). */
   takeReadMark(threadId: string | null, lastReadNumber: number | null): void {
-    const { openThread } = this;
-    if (threadId !== null && threadId === openThread?.id && lastReadNumber !== null) {
-      if (openThread.takeReadMark(lastReadNumber)) {
-        this.#takeRead(threadId);
-        return;
-      }
+    const thread = this.#openThreads.find(({ id }) => id === threadId);
+    if (thread !== undefined && lastReadNumber !== null && thread.takeReadMark(lastReadNumber)) {
+      this.#takeRead(thread.id);
+      return;
     }
     const isListed = this.listedThreads.some((thread) => thread.id === threadId && thread.isUnread);
     if (threadId === null || isListed || this.isReading) {
@@ -220,9 +255,77 @@ export class DiscussionsState {
   /** Opens a thread, from the list or by its link. */
   async showThread(threadId: string): Promise<void> {
     if (this.openThread?.id !== threadId) {
-      this.#show({ kind: "thread", thread: new ThreadState(threadId, this.#threadTools) });
+      this.#show({ kind: "thread", thread: this.#threadWith(threadId) });
     }
     await this.openThread?.load();
+  }
+
+  /** Opens a canvas thread in the bubble beside its pin, or reads the one there again. */
+  async showBesidePin(threadId: string): Promise<void> {
+    this.#mentionable.forget();
+    if (this.threadBesidePin?.id !== threadId) {
+      this.#putBesidePin(this.#threadWith(threadId));
+    }
+    await this.threadBesidePin?.load();
+  }
+
+  /** Opens a canvas thread that was just stored there. */
+  showStartedBesidePin(started: StartedThread): void {
+    const thread = new ThreadState(started.thread.id, this.#threadTools, started);
+    this.#putBesidePin(thread);
+    // Sent again it may have answers by now, and only its first message comes back.
+    void thread.load();
+  }
+
+  closeBesidePin(): void {
+    this.#putBesidePin(null);
+  }
+
+  /**
+   * Stores where the pin of a canvas thread is and what it is connected to, whether the thread is open or
+   * not (DS-13.3). Answers why it was not, null once it is.
+   */
+  movePin(
+    threadId: string,
+    anchor: DiscussionAnchor,
+    pin: PinPlace,
+  ): Promise<DiscussionProblem | null> {
+    const openThread = this.#openThreads.find(({ id }) => id === threadId);
+    if (openThread !== undefined) {
+      return openThread.attach(anchor, pin);
+    }
+    const thread = new ThreadState(threadId, this.#threadTools);
+    // Nothing shows it, so its messages are not read.
+    thread.leave();
+    return thread.attach(anchor, pin);
+  }
+
+  /** The state of a thread, the one that is open already when there is one. */
+  #threadWith(threadId: string): ThreadState {
+    return (
+      this.#openThreads.find(({ id }) => id === threadId) ??
+      new ThreadState(threadId, this.#threadTools)
+    );
+  }
+
+  #putBesidePin(thread: ThreadState | null): void {
+    const before = this.threadBesidePin;
+    if (before !== thread && before !== this.openThread) {
+      before?.leave();
+      if (before !== null && this.attachMode.thread === before) {
+        this.attachMode.cancel();
+      }
+    }
+    this.threadBesidePin = thread;
+  }
+
+  #closeDeleted(thread: ThreadState): void {
+    if (this.openThread === thread) {
+      this.showList();
+    }
+    if (this.threadBesidePin === thread) {
+      this.closeBesidePin();
+    }
   }
 
   /**
@@ -257,16 +360,7 @@ export class DiscussionsState {
 
   /** Starts the thread, or tries again, and opens it; false when it was not stored. */
   async startThread(): Promise<boolean> {
-    const { anchor } = this.newThread;
-    const started = await this.newThread.send(
-      async (sentText) => {
-        if (anchor.kind !== "diagram" && this.#whenDiagramStored !== undefined) {
-          await this.#whenDiagramStored();
-        }
-        return this.#requests.startThread({ ...sentText, anchor });
-      },
-      anchor.kind === "diagram" ? anchor.kind : `${anchor.kind} ${anchor.id}`,
-    );
+    const started = await this.#sendNewThread(this.newThread);
     if (started === null) {
       return false;
     }
@@ -283,6 +377,32 @@ export class DiscussionsState {
       this.newThread.setAnchor({ kind: "diagram" });
     }
     return this.startThread();
+  }
+
+  /**
+   * Starts the thread that is typed beside a pin at this place, or tries again; null when it was not
+   * stored. What the panel shows stays.
+   */
+  async startCanvasThread(pin: PinPlace): Promise<StartedThread | null> {
+    const started = await this.#sendNewThread(this.drafts.newCanvasThread, pin);
+    if (started !== null) {
+      this.#readListIfShown();
+    }
+    return started;
+  }
+
+  #sendNewThread(draft: NewThreadDraft, pin?: PinPlace): Promise<StartedThread | null> {
+    const { anchor } = draft;
+    const target = anchor.kind === "diagram" ? anchor.kind : `${anchor.kind} ${anchor.id}`;
+    return draft.send(
+      async (sentText) => {
+        if (anchor.kind !== "diagram" && this.#whenDiagramStored !== undefined) {
+          await this.#whenDiagramStored();
+        }
+        return this.#requests.startThread({ ...sentText, anchor, ...(pin && { pin }) });
+      },
+      pin === undefined ? target : `${target} at ${pin.x} ${pin.y}`,
+    );
   }
 
   /** Marks as read what the list has shown, and nothing that came in after it was read (DS-03.6). */
@@ -347,11 +467,21 @@ export class DiscussionsState {
     if (this.isReading) {
       this.#wantedCount = Math.max(this.#wantedCount, count);
     } else {
+      this.#readListIfShown();
+    }
+  }
+
+  /**
+   * Nobody has looked at the list of the canvas threads before its tab is opened, which reads it: the
+   * bubble alone does not need it. A discussion is only ever open in its panel.
+   */
+  #readListIfShown(): void {
+    if (this.#kind === "discussion" || this.#readCount > 0) {
       void this.#readList();
     }
   }
 
-  #takeEventIntoList(event: LiveDiscussionMessage, isOwn: boolean): void {
+  #takeEventIntoList(event: LiveDiscussionMessage, isOwn: boolean, isOfOtherKind: boolean): void {
     const { list, status } = this;
     const count = event.discussion_count;
     if (list.kind === "ready" && !this.isReading && !this.isReadingMore) {
@@ -360,7 +490,9 @@ export class DiscussionsState {
       }
       const object = this.listedObject;
       const shown = { threads: list.threads, status, object, hasMore: list.nextCursor !== null };
-      const threads = count === list.seenCount + 1 ? threadsAfterEvent(shown, event, isOwn) : null;
+      const threadsNow = () =>
+        isOfOtherKind ? list.threads : threadsAfterEvent(shown, event, isOwn);
+      const threads = count === list.seenCount + 1 ? threadsNow() : null;
       if (threads !== null) {
         this.list = { ...list, threads, seenCount: count };
         return;
@@ -389,7 +521,9 @@ export class DiscussionsState {
   }
 
   #show(shown: ShownDiscussions): void {
-    this.openThread?.leave();
+    if (this.openThread !== this.threadBesidePin) {
+      this.openThread?.leave();
+    }
     this.attachMode.cancel();
     this.shown = shown;
   }
@@ -403,10 +537,10 @@ export class DiscussionsState {
 
   /** Something was stored in a thread, which may have been left and opened again since. */
   #takeChange(changed: ThreadState): void {
-    void this.#readList();
-    const { openThread } = this;
-    if (openThread !== null && openThread !== changed && openThread.id === changed.id) {
-      void openThread.load();
+    this.#readListIfShown();
+    const reopened = this.#openThreads.find(({ id }) => id === changed.id);
+    if (reopened !== undefined && reopened !== changed) {
+      void reopened.load();
     }
   }
 

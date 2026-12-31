@@ -16,7 +16,7 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
-  import { appVersion, isServerMode } from "#lib/app-info.ts";
+  import { appVersion, isServerMode, staticAppAddress } from "#lib/app-info.ts";
   import { applyEdit } from "#lib/commands/apply-edit.ts";
   import {
     ClipboardActions,
@@ -585,6 +585,8 @@
             isIndexLoaded: () => documentVersion > 0 && documentVersion === session.openCount,
             level: () => (access?.isEnded ? "view" : (access?.level ?? null)),
             isAccessEnded: () => access?.isEnded ?? false,
+            canvas: () => canvas,
+            whenCanvasShown: (then) => void withCanvasShown(layout, then),
           },
         )
       : null;
@@ -1341,6 +1343,11 @@
     index,
     canvasLook: () => ({ gridStyle: layout.gridStyle, lineLabels: layout.lineLabels }),
     readDocument: () => readOpenDiagram(),
+    // Private too while it is not saved there, or this person has no part in it any more.
+    isPrivateOnServer: () =>
+      serverStorage !== null &&
+      (access?.isEnded === true || serverStorage.accessOf(diagramId)?.visibility !== "public"),
+    staticAppAddress,
   });
   const exportGroups = $derived(
     index.groups.map((group) => ({
@@ -1785,12 +1792,12 @@
     },
   });
 
-  // The link to a discussion (DS-02.5). An id of none opens the panel too, which says so.
+  // The link to a discussion (DS-02.5) or a canvas thread (DS-12.6). An id of none opens the panel too, which says so.
   if (discussionsInEditor && discussions) {
     followAskedAddress({
       isReady: () => controller.status === "ready" && discussions.isOffered && !host.isBehindDocs,
       take: discussionsInEditor.takeAsked,
-      show: (threadId) => discussions.showThread(threadId),
+      show: (threadId) => void discussions.showLinked(threadId),
     });
   }
 
@@ -2441,6 +2448,19 @@
       !host.isBehindDocs,
   );
 
+  const areThreadsSeen = $derived(!layout.isPresenting && !isEditorCovered && !host.isBehindDocs);
+  /** Whether a canvas thread has a pin on this canvas (DS-12.1). */
+  const hasThreadPins = $derived(
+    areThreadsSeen && discussions !== null && discussions.pinnedThreads.length > 0,
+  );
+  /** Whether a canvas thread is being put (DS-11.1). */
+  const isPuttingThread = $derived(areThreadsSeen && (discussions?.threadTool.isInUse ?? false));
+  /** Whether a thread is open beside its pin (DS-12.1). */
+  const isPinOpen = $derived(areThreadsSeen && (discussions?.openCanvasThread.isOpen ?? false));
+  /** The colors of the people who are here, which their pins have too. */
+  const nobodysColors: ReadonlyMap<string, number> = new Map();
+  const colorsHere = $derived(presence?.others.colorNumbers ?? nobodysColors);
+
   /** The panel while an object is chosen for one of its discussions (DS-05.3), else null. */
   const choosingDiscussions = $derived(
     layout.isPresenting || isEditorCovered || host.isBehindDocs
@@ -2803,16 +2823,68 @@
                 {/if}
               {/await}
             {/snippet}
+            {#snippet threadPins(canvasView: CanvasLayerView)}
+              {#await discussionsInEditor?.loadThreadPins() then ThreadPins}
+                {#if ThreadPins && discussions}
+                  <ThreadPins
+                    {discussions}
+                    {colorsHere}
+                    {canvasView}
+                    isOffline={liveSaving?.isOffline ?? false}
+                  />
+                {/if}
+              {/await}
+            {/snippet}
+            {#snippet layerOverObjects(canvasView: CanvasLayerView)}
+              {#if hasDiscussionBadges}
+                {@render discussionBadges(canvasView)}
+              {/if}
+              {#if hasThreadPins}
+                {@render threadPins(canvasView)}
+              {/if}
+            {/snippet}
+            {#snippet newThread(canvasView: CanvasLayerView)}
+              {#await discussionsInEditor?.loadNewThread() then NewThread}
+                {#if NewThread && discussions}
+                  <NewThread {discussions} {colorsHere} {canvasView} />
+                {/if}
+              {/await}
+            {/snippet}
+            {#snippet openThread(canvasView: CanvasLayerView)}
+              {#await discussionsInEditor?.loadThreadBubble() then OpenThread}
+                {#if OpenThread && discussions}
+                  <OpenThread {discussions} {canvasView} />
+                {/if}
+              {/await}
+            {/snippet}
+            {#snippet bubbleOverCanvas(canvasView: CanvasLayerView)}
+              {#if isPuttingThread}
+                {@render newThread(canvasView)}
+              {/if}
+              {#if isPinOpen}
+                {@render openThread(canvasView)}
+              {/if}
+            {/snippet}
             {#snippet choosingLine()}
               {#await choosingDiscussions?.loadChoosingLine() then ChoosingLine}
                 {#if ChoosingLine && discussions && choosingDiscussions}
-                  <ChoosingLine.default
-                    attachMode={choosingDiscussions.discussions.attachMode}
-                    findObject={(kind, objectId) => discussions.findObject(kind, objectId)}
-                    mayWrite={discussions.level !== "view"}
-                    isOffline={liveSaving?.isOffline ?? false}
-                    {tableAtPoint}
-                  />
+                  <!-- Another mode takes the input anew. -->
+                  {#key discussions.choosingMode}
+                    <ChoosingLine.default
+                      attachMode={discussions.choosingMode ??
+                        choosingDiscussions.discussions.attachMode}
+                      words={discussions.pinMoves.isConnecting
+                        ? choosingDiscussions.canvasThreadWords
+                        : undefined}
+                      pinMoves={discussions.pinMoves.isConnecting
+                        ? discussions.pinMoves
+                        : undefined}
+                      findObject={(kind, objectId) => discussions.findObject(kind, objectId)}
+                      mayWrite={discussions.level !== "view"}
+                      isOffline={liveSaving?.isOffline ?? false}
+                      {tableAtPoint}
+                    />
+                  {/key}
                 {/if}
               {/await}
             {/snippet}
@@ -2823,7 +2895,18 @@
               {documentVersion}
               isOptimizedViewOn={viewPreferences.isOptimizedViewOn}
               {presence}
-              layerOverObjects={hasDiscussionBadges ? discussionBadges : undefined}
+              layerOverObjects={hasDiscussionBadges || hasThreadPins ? layerOverObjects : undefined}
+              threadTool={discussions?.threadTool.canPlace
+                ? discussionsInEditor?.threadTool
+                : undefined}
+              threadsSwitch={discussions?.isOffered
+                ? discussionsInEditor?.threadsSwitch
+                : undefined}
+              bubbleOverCanvas={isPuttingThread || isPinOpen ? bubbleOverCanvas : undefined}
+              onEmptyCanvasClick={() => {
+                discussions?.threadTool.close();
+                discussions?.openCanvasThread.close();
+              }}
               lineOverCanvas={choosingDiscussions ? choosingLine : undefined}
             />
           {/snippet}
@@ -2858,6 +2941,11 @@
               onShowOnCanvas={showDiscussedObject}
               whenCanvasShown={(then) => void withCanvasShown(layout, then)}
             />
+          {/if}
+        {/snippet}
+        {#snippet threadsTab()}
+          {#if discussionsInEditor && discussions}
+            <discussionsInEditor.CanvasThreadsTab {discussions} openCount={session.openCount} />
           {/if}
         {/snippet}
         {#snippet proposalsTab()}
@@ -2898,6 +2986,17 @@
                         }
                       : {}),
                     content: discussionsTab,
+                  },
+                  {
+                    id: "threads" as const,
+                    label: discussionsInEditor.threadsLabel,
+                    ...(discussions.summary.unreadCanvasThreadCount > 0
+                      ? {
+                          count: discussions.summary.unreadCanvasThreadCount,
+                          countNote: discussionsInEditor.unreadThreadsNote,
+                        }
+                      : {}),
+                    content: threadsTab,
                   },
                 ]
               : []),
@@ -2974,7 +3073,9 @@
       isOpen={isShortcutsSheetOpen}
       onOpenChange={(isOpen) => (isShortcutsSheetOpen = isOpen)}
       hasSaveAs={!isOnServer}
-      addedSection={discussions ? discussionsInEditor?.shortcutSection : undefined}
+      addedSection={discussions
+        ? discussionsInEditor?.shortcutSection(discussions.threadTool.canPlace)
+        : undefined}
     />
     <AboutDialog
       isOpen={isAboutDialogOpen}

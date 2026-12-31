@@ -6,6 +6,7 @@
   import {
     groupNameBox,
     peopleNamesBox,
+    type BadgeBox,
     type BadgeObstacle,
     type DiscussedBox,
   } from "#lib/features/discussions/badge-places.ts";
@@ -26,9 +27,11 @@
     /** The tables of the assistant's findings, with how many each has (AI-04.2). */
     findingCounts: ReadonlyMap<string, number>;
     onOpenFindings: (tableId: string) => void;
+    /** The pins of threads, which no badge covers. */
+    pinBoxes: readonly BadgeBox[];
   };
 
-  let { canvas, level, hasDiscussions, findingCounts, onOpenFindings }: Props = $props();
+  let { canvas, level, hasDiscussions, findingCounts, onOpenFindings, pinBoxes }: Props = $props();
 
   const editor = useEditorPreviewState();
   const diagram = usePreviewDiagram();
@@ -46,6 +49,7 @@
     ...canvas.tables.map(({ id, box }) => ({ objectId: id, ...box })),
     ...canvas.groups.map(({ id, name, box }) => ({ objectId: id, ...groupNameBox(box, name) })),
     ...diagram.notes.map(({ id, x, y, width, height }) => ({ objectId: id, x, y, width, height })),
+    ...pinBoxes.map((box, position) => ({ objectId: `pin ${position}`, ...box })),
     // Not the object's own box, since its badge leaves them room too.
     ...canvas.placedSelections.map((selection) => ({
       objectId: `names at ${selection.objectId}`,

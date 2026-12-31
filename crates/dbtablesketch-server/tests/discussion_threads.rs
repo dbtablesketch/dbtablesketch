@@ -213,6 +213,8 @@ async fn ds_01_1_a_thread_starts_on_a_table_a_group_a_note_and_the_whole_diagram
             "id": thread_id,
             "anchor": anchor,
             "last_anchor_name": null,
+            "pin": null,
+            "last_spot": null,
             "status": "open",
             "started_by": member,
             "started_at": now,

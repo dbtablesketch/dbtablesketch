@@ -15,6 +15,7 @@ import {
   storeOnlineShop,
 } from "./diagram-steps";
 import { storeDiagram } from "./dashboard-pages";
+import { pins, startCanvasThreadThroughApi } from "./canvas-thread-steps";
 import { badgeOf, badges, badgesShortcut } from "./discussion-badge-steps";
 import {
   discussedObject,
@@ -38,6 +39,7 @@ const badgesItem = (page: Page) =>
 async function openDiscussedShop(page: Page): Promise<void> {
   await storeOnlineShop(page);
   await startDiscussionThroughApi(page.request, "Why two totals?", orders);
+  await startCanvasThreadThroughApi(page.request, "Which currency?", orders, { x: 200, y: 130 });
   await openWholeShop(page);
   await expect(badgeOf(page, "orders")).toBeVisible();
 }
@@ -162,6 +164,7 @@ for (const addressEnd of ["/thumbnail", "/share-image"] as const) {
     const without = await storedPicture(page, addressEnd, pictureAddress, "Corner shop");
 
     await startDiscussionThroughApi(page.request, "Why two totals?", orders);
+    await startCanvasThreadThroughApi(page.request, "Which currency?", orders, { x: 200, y: 130 });
     await openOnlineShop(page, "Corner shop");
     await page.keyboard.press("Shift+1");
     await expect(badgeOf(page, "orders")).toBeVisible();
@@ -179,6 +182,7 @@ test("DS-08.3 presenting, a version's page and the comparison of versions have n
   await page.getByRole("button", { name: "Present", exact: true }).click();
   await expect(card(page, "orders")).toBeVisible();
   await expect(badges(page)).toHaveCount(0);
+  await expect(pins(page)).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(badgeOf(page, "orders")).toBeVisible();
 
@@ -186,6 +190,7 @@ test("DS-08.3 presenting, a version's page and the comparison of versions have n
   await openHistoryTab(page);
   await compareWithCurrent(page, "First draft");
   await expect(badges(page)).toHaveCount(0);
+  await expect(pins(page)).toHaveCount(0);
   await exitCompare(page).click();
   await expect(badgeOf(page, "orders")).toBeVisible();
 
@@ -193,6 +198,7 @@ test("DS-08.3 presenting, a version's page and the comparison of versions have n
   await expect(card(versionPage, "orders")).toBeAttached();
   await versionPage.waitForLoadState("networkidle");
   await expect(badges(versionPage)).toHaveCount(0);
+  await expect(pins(versionPage)).toHaveCount(0);
 });
 
 test("DS-08.2 the unread number on the tab stays with the badges hidden", async ({ page }) => {

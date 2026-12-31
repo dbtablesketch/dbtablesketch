@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use common::avatar_steps::{ACCOUNT_AVATAR_PATH, set_photo, small_photo, upload_request};
 use common::discussion_steps::{
     discussions_path, has_answered, has_started, mention_of, numbered_id, owner_user_id,
-    read_discussions, start_discussing,
+    read_discussions, start_discussing, start_pinned,
 };
 use common::live_client::{LiveClient, LiveServer};
 use common::proposal_steps::{declined, read_proposals, send_decline};
@@ -167,6 +167,36 @@ async fn ac_07_6_a_discussion_tells_the_photo_each_person_has_now() {
             assert_eq!(person.get("avatar_id"), Some(&Value::Null));
         }
     }
+}
+
+// AC: AC-07.6
+#[tokio::test]
+async fn ac_07_6_a_pin_tells_the_photo_of_who_started_its_thread() {
+    let server = start_discussing("photos-of-pins", AccessLevel::Comment).await;
+    let (owner_token, member_token) = (&server.owner_token, &server.member_token);
+    let avatar_id = set_photo(&server, small_photo(1), member_token).await;
+    for (session_token, first_number) in [(member_token, 1), (owner_token, 3)] {
+        let (thread_id, message_id) = (numbered_id(first_number), numbered_id(first_number + 1));
+        let anchor = json!({ "kind": "diagram" });
+        let pin = json!({ "x": 10.0, "y": 20.0 });
+        let started = start_pinned(
+            &server,
+            session_token,
+            &thread_id,
+            &message_id,
+            &anchor,
+            &pin,
+        )
+        .await;
+        assert_eq!(started.status, StatusCode::CREATED);
+    }
+    let summary = read_discussions(&server, member_token, "/summary").await;
+    let threads = summary["canvas_threads"].as_array().expect("a list");
+    let photo_ids: Vec<_> = threads
+        .iter()
+        .map(|thread| thread["started_by"].get("avatar_id"))
+        .collect();
+    assert_eq!(photo_ids, [Some(&json!(avatar_id)), Some(&Value::Null)]);
 }
 
 // AC: AC-07.6

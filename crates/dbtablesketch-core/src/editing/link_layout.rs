@@ -4,14 +4,14 @@
 //! new objects of a patch for a diagram that has objects are placed the same way (AI-08.1), and so
 //! are the tables that `layout.auto` lays out while the others stay (AI-06.7).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use serde_json::{Value, json};
 
-use crate::geometry::{DEFAULT_NOTE_SIZE, ViewOptions, table_height};
+use crate::geometry::{DEFAULT_NOTE_SIZE, ViewOptions, drawn_group_boxes};
 use crate::import::{ImportPlacement, has_room_at, import_position};
-use crate::model::{Diagram, GroupLayout, Id, Layout, Relationship, SchemaSection};
-use crate::tools::tidy_layout::{GROUP_HEADER_HEIGHT, GROUP_PADDING, javascript_round};
+use crate::model::{Diagram, Id, Layout, Relationship, SchemaSection};
+use crate::tools::tidy_layout::javascript_round;
 use crate::tools::tidy_positions;
 
 /// The space between two notes stacked without a table to go under.
@@ -262,40 +262,12 @@ fn top_left(corners: impl Iterator<Item = (f64, f64)>) -> (f64, f64) {
     })
 }
 
-/// Gives each group with tables the place the canvas draws it at (GR-01): around its tables, with the
-/// padding and the header. Returns the ids of those groups.
+/// Gives each group with tables the place the canvas draws it at (GR-01). Returns the ids of those
+/// groups.
 fn draw_groups(schema: &SchemaSection, layout: &mut Layout, view: ViewOptions) -> HashSet<Id> {
-    let mut edges_by_group: HashMap<&Id, [f64; 4]> = HashMap::new();
-    for table in &schema.tables {
-        let (Some(group_id), Some(place)) = (&table.group_id, layout.tables.get(&table.id)) else {
-            continue;
-        };
-        let (right, bottom) = (
-            place.x + place.width,
-            place.y + table_height(table, place.collapsed, view),
-        );
-        let edges = edges_by_group
-            .entry(group_id)
-            .or_insert([place.x, place.y, right, bottom]);
-        *edges = [
-            edges[0].min(place.x),
-            edges[1].min(place.y),
-            edges[2].max(right),
-            edges[3].max(bottom),
-        ];
-    }
-    let mut drawn_ids = HashSet::new();
-    for (group_id, [left, top, right, bottom]) in edges_by_group {
-        let drawn = GroupLayout {
-            x: left - GROUP_PADDING,
-            y: top - GROUP_PADDING - GROUP_HEADER_HEIGHT,
-            width: right - left + GROUP_PADDING * 2.0,
-            height: bottom - top + GROUP_PADDING * 2.0 + GROUP_HEADER_HEIGHT,
-            collapsed: false,
-        };
-        layout.groups.insert(group_id.clone(), drawn);
-        drawn_ids.insert(group_id.clone());
-    }
+    let drawn_groups = drawn_group_boxes(schema, layout, view);
+    let drawn_ids = drawn_groups.keys().cloned().collect();
+    layout.groups.extend(drawn_groups);
     drawn_ids
 }
 

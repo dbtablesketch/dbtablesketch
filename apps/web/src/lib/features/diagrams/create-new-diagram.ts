@@ -149,7 +149,8 @@ type ServerDiagramFromFileOptions = {
 /**
  * Server mode's Open a file (DM-07.4): creates the file's document on the server as it is, under
  * its own id. When the server already holds that id (409 `diagram_exists`), the same document is
- * created again under a new id, so opening one file twice gives two diagrams. A file that cannot
+ * created again under a new id, so opening one file twice gives two diagrams. A document that was in
+ * an image always gets a new id (EX-13.4). A file that cannot
  * be read throws its problem; any other storage error (a refused file, SV-06.7) passes through
  * with the server's reason. Returns the created diagram's id.
  */
@@ -159,12 +160,14 @@ export async function createServerDiagramFromFile(
   // Loaded with the first file, since the start page has no other use for it (PF-03.1).
   const { describeDiagramFile } = await import("#lib/storage/diagram-summary.ts");
   const described = describeDiagramFile(options.file.bytes);
-  try {
-    await options.storage.create(described.id, options.file.bytes);
-    return described.id;
-  } catch (error) {
-    if (!(error instanceof StorageError) || error.problem !== "exists") {
-      throw error;
+  if (!options.file.isTakenOut) {
+    try {
+      await options.storage.create(described.id, options.file.bytes);
+      return described.id;
+    } catch (error) {
+      if (!(error instanceof StorageError) || error.problem !== "exists") {
+        throw error;
+      }
     }
   }
   const { readDiagramFile, writeDiagramFile } = await import("@dbtablesketch/file-format");
