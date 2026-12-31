@@ -17,6 +17,12 @@ Each of these files opens on every way that a diagram file does.
 - `.dbts.html` files above 64,000 characters of link are the ones a person will open this way, so the test uses the large fixture.
 - The landing page's comparison gets a row for both (`website/lib/landing/feature-comparison.ts`, `inBoth`, wrapped in `mergedAfter`), and the changelog a line for each; `docs/wiki/` stays as it is.
 - The import's bound of 10 MB holds in the Import dialog also for what was unpacked.
+- Work locally: do not push. The adviser pushes the branch after it has read the part, and opens the pull request later: this part ends without `gh pr ready`. Write the description to `~/prefetch/dbtablesketch/files-with-the-diagram/body.md`, and list in Handoff, by file, every test of the plan that has not run.
+- The pages of files that are exported from now on say that Open file takes the `.dbts.html`. That has to hold for a file of any size up to the bound of EX-13.5, so test it with one that is too large for a link.
+- Only the text between the two marks is looked at. Read the file as text with a bound on its size before a byte is read, as D13 does for images, and write into Decisions where the number comes from.
+- Another program may have written the file again (other quotes, other spaces in the tag, CR LF): find the element by its attribute, and take white space out of the data.
+- `fix/presentation-cursors`, `profile-photo` and others change `diagram-editor.svelte` too: keep what you add there small.
+- This part needs no `cargo` command.
 
 ## Code
 
