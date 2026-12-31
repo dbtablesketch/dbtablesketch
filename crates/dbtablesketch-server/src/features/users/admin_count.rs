@@ -81,6 +81,20 @@ pub fn judge_account_change<'a>(
     Ok(Some(account))
 }
 
+/// Judges whether the person `admin_user_id` may remove the photo of the account `user_id` (AC-07.7): the
+/// refusals of [`judge_asking_admin`], then 404 for no such account. `accounts` holds both, as far as
+/// they exist.
+pub fn judge_photo_removal(
+    admin_user_id: &str,
+    user_id: &str,
+    accounts: &[AccountStanding],
+) -> Result<(), AppError> {
+    judge_asking_admin(admin_user_id, accounts)?;
+    find_account(user_id, accounts)
+        .map(|_| ())
+        .ok_or_else(account_not_found)
+}
+
 /// 409 `last_admin` when the person is the last admin who is not suspended, so that they can be neither
 /// demoted, nor suspended, nor deleted. `accounts` holds every such admin.
 pub fn ensure_an_admin_stays(user_id: &str, accounts: &[AccountStanding]) -> Result<(), AppError> {

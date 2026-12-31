@@ -62,9 +62,10 @@ async fn expected_events(
             (invitation_id.expect("an invitation has an id"), json!({}))
         }
         ("DELETE", "/invitations/{invitation_id}") => (INVITATION_ID.to_owned(), json!({})),
-        ("PUT" | "DELETE", "/users/{user_id}" | "/users/{user_id}/suspension") => {
-            (MEMBER_USER_ID.to_owned(), json!({}))
-        }
+        (
+            "PUT" | "DELETE",
+            "/users/{user_id}" | "/users/{user_id}/suspension" | "/users/{user_id}/avatar",
+        ) => (MEMBER_USER_ID.to_owned(), json!({})),
         ("PUT", "/users/{user_id}/role") => (
             MEMBER_USER_ID.to_owned(),
             json!({ "role": { "old": "member", "new": "admin" } }),

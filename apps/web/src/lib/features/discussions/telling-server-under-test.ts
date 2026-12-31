@@ -3,6 +3,7 @@
 import type {
   LiveDiscussionChange,
   LiveDiscussionMessageBody,
+  LiveDiscussionParticipant,
   LiveDiscussionThreadBody,
   LiveJoinedMessage,
 } from "@dbtablesketch/core-protocol";
@@ -20,14 +21,21 @@ import { ada, omar, startPanel } from "./discussions-under-test.ts";
 import type { FakeDiscussions } from "./fake-discussions.ts";
 import { LiveDiscussions, type LiveDiscussionNews } from "./live-discussions.svelte.ts";
 
+/** Nobody here has a photo. */
+const participantBodyOf = ({ id, name }: DiscussionParticipant): LiveDiscussionParticipant => ({
+  id,
+  name,
+  avatar_id: null,
+});
+
 const messageBodyOf = (message: DiscussionMessage): LiveDiscussionMessageBody => ({
   id: message.id,
   number: message.number,
-  author: message.author,
+  author: message.author && participantBodyOf(message.author),
   text: message.text,
   created_at: message.createdAt,
   edited_at: message.editedAt,
-  mentions: message.mentions,
+  mentions: message.mentions.map(participantBodyOf),
 });
 
 const threadBodyOf = (thread: DiscussionThread): LiveDiscussionThreadBody => ({
@@ -37,9 +45,9 @@ const threadBodyOf = (thread: DiscussionThread): LiveDiscussionThreadBody => ({
   pin: null,
   last_spot: null,
   status: thread.status,
-  started_by: thread.startedBy,
+  started_by: thread.startedBy && participantBodyOf(thread.startedBy),
   started_at: thread.startedAt,
-  resolved_by: thread.resolvedBy,
+  resolved_by: thread.resolvedBy && participantBodyOf(thread.resolvedBy),
   resolved_at: thread.resolvedAt,
 });
 

@@ -13,23 +13,23 @@ It works with MySQL, MariaDB, PostgreSQL, SQL Server and SQLite.
 
 ## Two ways to use it
 
-- **On this site.** [The app](https://shibbir.me/dbtablesketch/app/) runs in
+- **Browser: on this site.** [The app](https://shibbir.me/dbtablesketch/app/) runs in
   your browser. There is nothing to install and no account.
-- **On your own server.** You run DBTableSketch with
-  [Docker](./self-hosting/docker.md) or as a
-  [single file](./self-hosting/binaries.md). People sign in, and their
-  diagrams are saved on the server.
+- **Self-Hosted: on your own server.** You run DBTableSketch with
+  [Docker](./self-hosting/docker.md). People sign in, and their diagrams are
+  saved on the server.
 
 The editor is the same in both: drawing, code, import and export. This is
 what differs:
 
-|                           | This site                            | Your own server                                  |
+|                           | Browser                              | Self-Hosted                                      |
 | ------------------------- | ------------------------------------ | ------------------------------------------------ |
 | Account                   | None                                 | Each person has one                              |
 | Diagrams are saved        | In your browser, or in a file        | On the server                                    |
 | Open them somewhere else  | Take the file with you               | Sign in from any browser                         |
 | Show a diagram to someone | A link with a copy, a file, an image | Also a public link, or embedded in another page  |
 | Work with others          | Send them a copy                     | Teams, live editing and discussions              |
+| Work with an AI           | Take a diagram to any AI chat        | Also an assistant, and agents that propose changes |
 | Without an account        | Everything                           | A playground that keeps diagrams in your browser |
 
 [Getting started](./getting-started.md) covers both. Sharing has pages on
@@ -39,6 +39,13 @@ has pages on [teams](./working-together/teams.md),
 [access to a diagram](./working-together/access.md),
 [editing together](./working-together/live-editing.md) and
 [discussions](./working-together/discussions.md).
+
+AI and programs has pages on [your own AI](./ai-and-programs/your-own-ai.md),
+for both ways, and for a server on
+[the assistant](./ai-and-programs/assistant.md),
+[proposals](./ai-and-programs/proposals.md),
+[API tokens](./ai-and-programs/api-tokens.md) and
+[connecting an agent](./ai-and-programs/connect-an-agent.md).
 
 ## Where your diagrams are
 
@@ -78,3 +85,5 @@ change.
 - [The canvas](./editor/canvas.md): move around, zoom and arrange.
 - [Tables](./editor/tables.md), [columns](./editor/columns.md) and
   [relationships](./editor/relationships.md): build the schema.
+- [Your own AI](./ai-and-programs/your-own-ai.md): ask a chat about your diagram
+  and bring its changes back.

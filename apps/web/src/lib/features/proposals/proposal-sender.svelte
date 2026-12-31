@@ -1,4 +1,7 @@
-<!-- Who sent a proposal, through what and when: "Raihan, through the API · 5 minutes ago". -->
+<!--
+  Who sent a proposal, through what and when: "Raihan, through the API · 5 minutes ago". A program sent it
+  with the person's token, so the person's photo does not stand here.
+-->
 <script lang="ts">
   import MessageTime from "#lib/features/discussions/message-time.svelte";
   import { proposalMessages } from "#lib/i18n/proposal-messages.ts";

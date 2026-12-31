@@ -208,7 +208,7 @@ async fn ds_01_1_a_thread_starts_on_a_table_a_group_a_note_and_the_whole_diagram
             .await;
         let case = &anchor["kind"];
         assert_eq!(answer.status, StatusCode::CREATED, "{case}");
-        let member = json!({ "id": MEMBER_USER_ID, "name": MEMBER_NAME });
+        let member = json!({ "id": MEMBER_USER_ID, "name": MEMBER_NAME, "avatar_id": null });
         let expected_thread = json!({
             "id": thread_id,
             "anchor": anchor,
@@ -356,7 +356,7 @@ async fn ds_01_2_an_answer_is_stored_once_however_often_it_is_sent() {
     let expected_message = json!({
         "id": message_id,
         "number": 2,
-        "author": { "id": MEMBER_USER_ID, "name": MEMBER_NAME },
+        "author": { "id": MEMBER_USER_ID, "name": MEMBER_NAME, "avatar_id": null },
         "text": "Second",
         "created_at": fixed_now().format(&Rfc3339).expect("a time is written"),
         "edited_at": null,

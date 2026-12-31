@@ -133,7 +133,7 @@ test.describe("pictures", () => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await openAssistantPreview(page, viewName);
       await page.keyboard.press("Shift+1");
-      await assistantPanel(page).locator("[data-finding] h3 button").first().click();
+      await assistantPanel(page).locator("[data-finding] h2 button").first().click();
       await expect(assistantPanel(page).locator("[data-finding-changes]")).toBeVisible();
       for (const colorScheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });

@@ -44,8 +44,8 @@ import { ChatKeeper, type ChatPlace } from "./chat-keeper.svelte.ts";
 import { firstSentIndex, mostKeptMessages } from "./chat-window.ts";
 import { findingCards, tablesWithFindings } from "./finding-badges.ts";
 import { FindingChecks } from "./finding-checks.svelte.ts";
-import { changesTogether, whyNotTogether, type RunChanges } from "./findings-together.ts";
-import { withoutPlaces } from "./suggestion-review.ts";
+import type { RunChanges } from "./findings-together.ts";
+import { withoutPlaces } from "./without-places.ts";
 
 /** How long the server takes at most to notice that an answer was stopped (AI-07.5). */
 const stopNoticedMilliseconds = 1000;
@@ -467,6 +467,7 @@ export class AssistantChatState implements AssistantChat {
     const controller = new AbortController();
     this.#viewing = { answerId: null, controller };
     try {
+      const { changesTogether, whyNotTogether } = await import("./findings-together.ts");
       const reason = await whyNotTogether(findings, this.#ports.runChanges);
       if (reason === null && !controller.signal.aborted) {
         await this.#ports.showChanges(changesTogether(findings), controller.signal);

@@ -127,6 +127,12 @@ const reviewSelected = (page: Page): Locator => assistantButton(page, "Review se
 const reviewNotice = (page: Page): Locator =>
   assistantPanel(page).locator("[data-findings-notice]");
 
+/** It says why nothing opens, so it is only marked as disabled. Playwright clicks no such button by itself. */
+const clickReviewWithNothingSelected = async (page: Page): Promise<void> => {
+  await expect(reviewSelected(page)).toHaveAttribute("aria-disabled", "true");
+  await reviewSelected(page).click({ force: true });
+};
+
 const expectState = (page: Page, { title }: Finding, state: "open" | "done" | "unfit") =>
   expect(findingCard(page, title)).toHaveAttribute("data-finding-state", state);
 
@@ -192,7 +198,7 @@ test("AI-04.4 Review selected opens one review of all selected cards, applied to
   request,
 }) => {
   await openReview(page, request, renameEmail, largerPrice, addIndex);
-  await reviewSelected(page).click();
+  await clickReviewWithNothingSelected(page);
   await expect(reviewNotice(page)).toHaveText("Select the findings to review together first.");
   await expect(changeReview(page)).toHaveCount(0);
   for (const finding of [addIndex, renameEmail, largerPrice]) {
@@ -283,7 +289,7 @@ test("AI-04.5 after somebody else's change a card is done or says why it does no
     await expect(selectBox(page, finding)).toHaveCount(0);
   }
   // It was selected before, and is no part of a review now.
-  await reviewSelected(page).click();
+  await clickReviewWithNothingSelected(page);
   await expect(reviewNotice(page)).toHaveText("Select the findings to review together first.");
   await expectNoAxeViolationsInPanel(page, "a card that is done and one that does not fit");
 

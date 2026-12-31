@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use tokio::io::AsyncReadExt;
 use tokio_tungstenite::tungstenite::Message;
 
+use common::avatar_steps::{set_photo, small_photo};
 use common::live_client::{LiveClient, LiveServer, batch_message, rename_diagram};
 use common::sharing_server::{LIBRARY_ID, MEMBER_EMAIL, OWNER_EMAIL, OWNER_NAME, session_token};
 use common::team_server::{MEMBER_USER_ID, grant_path, level_body};
@@ -239,8 +240,14 @@ fn names(people: &[Value]) -> Vec<String> {
 
 // AC: RT-02.6
 #[tokio::test]
-async fn rt_02_6_everybody_is_told_names_and_levels_and_never_an_email_or_a_team() {
+async fn rt_02_6_everybody_is_told_names_photos_and_levels_and_never_an_email_or_a_team() {
     let library = TeamLibrary::start("presence-people").await;
+    let photo_id = set_photo(
+        &library.live.server,
+        small_photo(1),
+        &library.live.server.member_token,
+    )
+    .await;
     let mut editors = library.everybody_joins().await;
     for editor in &mut editors {
         editor.hear_until(|people| people.len() == 4).await;
@@ -248,13 +255,20 @@ async fn rt_02_6_everybody_is_told_names_and_levels_and_never_an_email_or_a_team
         let told: Vec<Value> = editor
             .people
             .iter()
-            .map(|person| json!([person["name"], person["access"], person["is_guest"]]))
+            .map(|person| {
+                json!([
+                    person["name"],
+                    person["avatar_id"],
+                    person["access"],
+                    person["is_guest"]
+                ])
+            })
             .collect();
         let expected = json!([
-            [OWNER_NAME, "admin", false],
-            [MEMBER_NAME, "edit", false],
-            [VIEWER_NAME, "view", false],
-            [GUEST_NAME, "comment", true],
+            [OWNER_NAME, null, "admin", false],
+            [MEMBER_NAME, photo_id, "edit", false],
+            [VIEWER_NAME, null, "view", false],
+            [GUEST_NAME, null, "comment", true],
         ]);
         assert_eq!(json!(told), expected);
     }
@@ -273,7 +287,14 @@ async fn rt_02_6_everybody_is_told_names_and_levels_and_never_an_email_or_a_team
                 .await;
             let mut position = editor.people[place].clone();
             let entry = position.as_object_mut().expect("an object");
-            for field in ["connection_id", "user_id", "name", "access", "is_guest"] {
+            for field in [
+                "connection_id",
+                "user_id",
+                "name",
+                "avatar_id",
+                "access",
+                "is_guest",
+            ] {
                 assert!(entry.remove(field).is_some(), "{field}");
             }
             entry.insert("type".to_owned(), json!("presence"));

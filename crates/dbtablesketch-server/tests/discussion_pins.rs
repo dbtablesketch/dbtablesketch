@@ -347,7 +347,11 @@ async fn ds_12_6_canvas_threads_and_discussions_are_counted_listed_and_read_apar
             "pin": pin,
             "last_spot": null,
             "status": "open",
-            "started_by": { "id": owner_user_id(&server).await, "name": OWNER_NAME },
+            "started_by": {
+                "id": owner_user_id(&server).await,
+                "name": OWNER_NAME,
+                "avatar_id": null,
+            },
             "answer_count": 0,
             "is_unread": true,
         })

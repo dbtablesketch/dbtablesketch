@@ -16,7 +16,7 @@ function clientAnswering(answer: () => Response) {
 
 const answering = (body: unknown) => () => new Response(JSON.stringify(body), { status: 200 });
 
-test("SV-10.1 a page is asked for with the search and the cursor, and has the page's names", async () => {
+test("SV-10.1 AC-07.6 a page is asked for with the search and the cursor, and has the page's names", async () => {
   const { client, requests } = clientAnswering(
     answering({
       users: [
@@ -28,6 +28,7 @@ test("SV-10.1 a page is asked for with the search and the cursor, and has the pa
           suspended: true,
           created_at: "2026-12-13T09:30:00Z",
           last_sign_in_at: null,
+          avatar_id: "a1",
         },
       ],
       next_cursor: "after ada",
@@ -44,6 +45,7 @@ test("SV-10.1 a page is asked for with the search and the cursor, and has the pa
         isSuspended: true,
         createdAt: "2026-12-13T09:30:00Z",
         lastSignInAt: null,
+        photoAddress: "/api/avatars/a1",
       },
     ],
     nextCursor: "after ada",
@@ -63,15 +65,17 @@ test("SV-10.1 an answer without accounts is refused", async () => {
   expect((error as AuthRequestError).code).toBe(unexpectedAnswerCode);
 });
 
-test("SV-10.3 SV-10.4 each change goes to its own address", async () => {
+test("SV-10.3 SV-10.4 AC-07.7 each change goes to its own address", async () => {
   const { client, requests } = clientAnswering(() => new Response(null, { status: 204 }));
   await client.setSuspended("a/b", true);
   await client.setSuspended("bea", false);
   await client.setRole("bea", "admin");
+  await client.removePhoto("a/b");
   expect(requests).toEqual([
     { method: "PUT", path: "/api/instance/users/a%2Fb/suspension", body: undefined },
     { method: "DELETE", path: "/api/instance/users/bea/suspension", body: undefined },
     { method: "PUT", path: "/api/instance/users/bea/role", body: '{"role":"admin"}' },
+    { method: "DELETE", path: "/api/instance/users/a%2Fb/avatar", body: undefined },
   ]);
 });
 

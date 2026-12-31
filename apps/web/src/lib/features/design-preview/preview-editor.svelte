@@ -186,6 +186,7 @@
     previewPeopleElsewhere,
   } from "./preview-people-here.ts";
   import { choosePreviewFolder } from "./preview-folder.ts";
+  import { previewPhotoOf } from "./preview-photos.ts";
   import { PreviewSaving } from "./preview-saving.svelte.ts";
   import { previewPlaygroundLinkMaker } from "./preview-snapshots.ts";
   import { readPreviewSide } from "./preview-comparison.ts";
@@ -340,7 +341,10 @@
   const arePeopleShown =
     shownOnOpen === "people" || hasManyPeople || page.url.searchParams.has("people");
   const everybodyAtFirst = arePeopleShown ? previewEverybodyHere(0, hasManyPeople) : [];
-  const otherPeople = listPresentPeople(everybodyAtFirst, previewOwnUserId);
+  const otherPeople = listPresentPeople(everybodyAtFirst, previewOwnUserId).map((person) => ({
+    ...person,
+    photoAddress: previewPhotoOf(person.userId),
+  }));
   const otherSelections = listOtherSelections(everybodyAtFirst, otherPeople);
   let otherPointers = $state.raw(listOtherPointers(everybodyAtFirst, otherPeople));
   /** Their cursors in the code (RT-02.4). */

@@ -1166,14 +1166,14 @@ test.describe("editor design preview", () => {
     await page.mouse.move(usersBox.x + 340, usersBox.y + 320, { steps: 4 });
     const laserDot = page.locator("[data-laser-dot]");
     await expect(laserDot).toBeVisible();
-    // The laser follows the chosen color (blue, picked for the arrow) and size.
+    // The laser follows the chosen color (blue, picked for the arrow) and its size, thick at first.
     await expect(laserDot).toHaveAttribute("data-laser-color", "blue");
-    const mediumRadius = Number(await laserDot.getAttribute("r"));
-    await bar.getByRole("radio", { name: "Thick" }).click();
+    const thickRadius = Number(await laserDot.getAttribute("r"));
+    await bar.getByRole("radio", { name: "Thin" }).click();
     await page.mouse.move(usersBox.x + 350, usersBox.y + 330, { steps: 2 });
     await expect
       .poll(async () => Number(await laserDot.getAttribute("r")))
-      .toBeGreaterThan(mediumRadius);
+      .toBeLessThan(thickRadius);
     await bar.getByRole("radio", { name: "Medium" }).click();
     await expect(page.locator("[data-drawing]")).toHaveCount(4);
 

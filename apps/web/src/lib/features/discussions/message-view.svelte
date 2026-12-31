@@ -9,6 +9,7 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
 
+  import PersonAvatar from "#lib/components/person-avatar.svelte";
   import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
   import type { DiscussionMessage } from "#lib/server-api/discussions-client.ts";
 
@@ -102,6 +103,13 @@
   data-discussion-message={message.id}
 >
   <div class="flex min-h-6 items-start gap-1">
+    <span class="mr-1 flex">
+      <PersonAvatar
+        name={message.author?.name ?? ""}
+        photoAddress={message.author?.photoAddress ?? null}
+        size="small"
+      />
+    </span>
     <p class="min-w-0 flex-1 text-xs leading-6 text-muted-foreground">
       <span dir="auto" class="font-medium wrap-anywhere text-foreground" data-message-author
         >{authorName}</span

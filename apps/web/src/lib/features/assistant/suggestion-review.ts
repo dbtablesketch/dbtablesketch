@@ -18,6 +18,7 @@ import type { AppliedChanges } from "./applied-suggestions.ts";
 import type { AnswerChanges, AssistantChatPorts } from "./assistant-chat-state.svelte.ts";
 import type { ChangedKind, SuggestionCounts } from "./assistant-chat.ts";
 import { isChangeThere } from "./change-is-there.ts";
+import { withoutPlaces } from "./without-places.ts";
 
 export type SuggestionReviewPorts = {
   changeReview: () => Pick<
@@ -28,7 +29,7 @@ export type SuggestionReviewPorts = {
   readDiagram: () => Promise<ArrayBuffer>;
 };
 
-type SuggestionPorts = Pick<
+export type SuggestionPorts = Pick<
   AssistantChatPorts,
   "readNames" | "reviewChanges" | "checkFinding" | "runChanges" | "applyListed" | "showChanges"
 >;
@@ -124,34 +125,6 @@ function changesToReview({ operations, needsIds, names }: AnswerChanges): Change
     hasOwnIds: !needsIds,
     nameOf: (id) => (Object.hasOwn(names, id) ? names[id]! : null),
   };
-}
-
-/**
- * The operations without the places of what they add. Those were found on the diagram as it was when
- * the answer ended, and something else may be there by now, so each review finds them again (AI-08.1).
- */
-export function withoutPlaces(operations: readonly Operation[]): Operation[] {
-  const addedIds = new Set(
-    operations.flatMap((operation): (string | undefined)[] => {
-      switch (operation.op) {
-        case "table.add":
-          return [operation.table.id];
-        case "note.add":
-          return [operation.note.id];
-        case "table.duplicate":
-          return [operation.new_id];
-        default:
-          return [];
-      }
-    }),
-  );
-  return operations.flatMap((operation): Operation[] => {
-    if (operation.op !== "layout.move") {
-      return [operation];
-    }
-    const moves = operation.moves.filter(({ id }) => !addedIds.has(id));
-    return moves.length === 0 ? [] : [{ ...operation, moves }];
-  });
 }
 
 const kindOrder: readonly ChangedKind[] = [

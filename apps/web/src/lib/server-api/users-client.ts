@@ -1,5 +1,6 @@
 // The instance's accounts for its admin and the invitations to it (SV-10). Every failure is an
 // `AuthRequestError` (server-api-request.ts).
+import { photoOf } from "#lib/server-api/person-photo.ts";
 import {
   AuthRequestError,
   ServerApiRequester,
@@ -30,6 +31,8 @@ export type ListedUser = {
   createdAt: string;
   /** RFC 3339 text, null when it was never stored. */
   lastSignInAt: string | null;
+  /** Where the person's photo is (AC-07); null or left out without one. */
+  photoAddress?: string | null;
 };
 
 export type UserPage = {
@@ -101,6 +104,11 @@ export class UsersClient {
   /** `PUT .../role`: 409 `last_admin`, 404 `not_found`. */
   async setRole(userId: string, role: InstanceRole): Promise<void> {
     await this.#requester.sendWithoutAnswer("PUT", `${userPath(userId)}/role`, { role });
+  }
+
+  /** `DELETE .../avatar` (AC-07.7): also without a photo; 404 `not_found`. */
+  async removePhoto(userId: string): Promise<void> {
+    await this.#requester.sendWithoutAnswer("DELETE", `${userPath(userId)}/avatar`);
   }
 
   /** `GET .../deletion`: 404 `not_found`. */
@@ -195,6 +203,8 @@ type ListedUserBody = {
   suspended: boolean;
   created_at: string;
   last_sign_in_at: string | null;
+  /** The id of their photo, null without one (AC-07.6). */
+  avatar_id?: string | null;
 };
 
 type UserPageBody = {
@@ -218,5 +228,6 @@ function listedUserOf(body: ListedUserBody): ListedUser {
     isSuspended: body.suspended,
     createdAt: body.created_at,
     lastSignInAt: body.last_sign_in_at,
+    ...photoOf(body.avatar_id),
   };
 }

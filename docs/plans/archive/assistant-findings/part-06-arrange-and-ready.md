@@ -8,7 +8,7 @@
 
 1. This plan's README and part 5's Handoff.
 2. AI-06.7 in `docs/plans/acceptance/06-ai-api.md` (`grep -n`), CV-05 in `docs/plans/acceptance/01-canvas-editor.md`.
-3. The Handoffs of parts 1 to 5 (`git log -p docs/plans/tasks/assistant-findings/README.md`).
+3. The Handoffs of parts 1 to 5 (`git log -p docs/plans/archive/assistant-findings/README.md`).
 4. The files the Code section names.
 
 ## Known facts

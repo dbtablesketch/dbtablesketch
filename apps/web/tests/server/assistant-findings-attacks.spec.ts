@@ -2,8 +2,16 @@
 // provider inside the test: as title, reason, unknown name and name of a table that would be lost, on the
 // card, at the badge, in the review, and on the card that arranges. The chat itself is in
 // `assistant-attacks.spec.ts`.
+import type { Page } from "@playwright/test";
+
 import { attackTexts } from "../../src/lib/features/discussions/message-text/attack-texts";
-import { applyChanges, changeReview, expectReview, reviewList } from "../e2e/change-review-pages";
+import {
+  applyChanges,
+  changeReview,
+  nextReviewStep,
+  reviewList,
+  reviewTitle,
+} from "../e2e/change-review-pages";
 import {
   arrangeCard,
   askAssistant,
@@ -54,6 +62,14 @@ test.afterEach(() => provider.close());
 
 const scriptText = "<script>alert(1)</script>";
 
+/** The notes make the diagram too high to be in view as a whole. The first change is a table. */
+async function expectHighReview(page: Page): Promise<void> {
+  await expect(reviewTitle(page)).toHaveText(suggestionReviewTitle);
+  await expect(reviewList(page)).toContainText("alert(1)");
+  await nextReviewStep(page).click();
+  await expect(changeReview(page).locator("[data-table-node]").first()).toBeVisible();
+}
+
 test("AI-01.8 attack texts do nothing on a card, at a badge, among the losses, in the review and on the card that arranges", async ({
   page,
   server,
@@ -65,7 +81,7 @@ test("AI-01.8 attack texts do nothing on a card, at a badge, among the losses, i
   turns = [suggest(attackOperations), { text: "Done." }];
   await askAssistant(page, "Add tables.");
   await viewChanges(page).click();
-  await expectReview(page, suggestionReviewTitle);
+  await expectHighReview(page);
   await applyChanges(page).click();
   await expect(changeReview(page)).toHaveCount(0);
   await expect
@@ -93,7 +109,7 @@ test("AI-01.8 attack texts do nothing on a card, at a badge, among the losses, i
   const cards = assistantPanel(page).locator("[data-finding]");
   await expect(cards).toHaveCount(attackTexts.length + 2);
   await expect(cards.first()).toContainText(scriptText);
-  const titles = cards.locator("h3 button");
+  const titles = cards.locator("h2 button");
   for (let position = 0; position < attackTexts.length + 2; position += 1) {
     await titles.nth(position).click();
   }
@@ -120,7 +136,7 @@ test("AI-01.8 attack texts do nothing on a card, at a badge, among the losses, i
     await cards.nth(position).getByRole("checkbox").check();
   }
   await assistantButton(page, "Review selected").click();
-  await expectReview(page, suggestionReviewTitle);
+  await expectHighReview(page);
   await expect(changeReview(page).locator("[data-losses]")).toContainText(scriptText);
   await expect(reviewList(page)).toContainText("alert(1)");
   expect(await readTracesInReviewList(page)).toEqual([]);

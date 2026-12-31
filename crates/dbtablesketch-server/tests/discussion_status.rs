@@ -191,8 +191,9 @@ async fn ds_04_1_a_thread_is_resolved_and_opened_again_with_every_message() {
     assert_eq!(resolved_body["status"], "resolved");
     assert!(resolved_body["resolved_at"] == json!(resolved_at));
     assert!(
-        resolved_body["resolved_by"] == json!({ "id": MEMBER_USER_ID, "name": "Grace Hopper" }),
-        "who resolved it, by id and name only"
+        resolved_body["resolved_by"]
+            == json!({ "id": MEMBER_USER_ID, "name": "Grace Hopper", "avatar_id": null }),
+        "who resolved it, by id, name and photo only"
     );
     assert!(resolved_body["started_by"]["name"] == json!(OWNER_NAME));
     assert_eq!(discussion_count(&server).await, count_before + 1);

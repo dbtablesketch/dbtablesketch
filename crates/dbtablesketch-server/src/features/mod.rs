@@ -8,6 +8,7 @@ pub mod api_tokens;
 pub mod assistant;
 pub mod audit;
 pub mod auth;
+pub mod avatars;
 pub(crate) mod bearer;
 pub mod diagram_making;
 pub mod diagrams;

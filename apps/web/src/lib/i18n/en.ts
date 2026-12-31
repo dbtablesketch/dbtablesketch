@@ -1334,7 +1334,7 @@ export const messages = {
       "A link expires 30 days after it was made when nobody opens it, and a year after it was last opened. Its copy of the diagram is then deleted when the next link is made. Links made before you turn this on count too. While it is off, this server keeps every copy for good.",
     apiOpenLabel: "API for programs",
     apiOpenHint:
-      "Programs can list diagrams and read what one of them is, at /v1 with an API token. While it is off, every request there is refused. The tokens are kept and work again once it is on.",
+      "Programs can list diagrams and read each of them whole, at /v1 with an API token. While it is off, every request there is refused. The tokens are kept and work again once it is on.",
     apiRequestsPerMinuteLabel: "API requests per minute",
     apiRequestsPerMinuteHint:
       "Keeps one program from taking the server for itself: the most requests a minute with one API token, from 1 to 100000. Requests without a working token are counted for the address they come from. Leave it empty for no limit.",
@@ -1369,6 +1369,10 @@ export const messages = {
     sessionDescription: "Sign out of this browser, or of every browser and device at once.",
     signOut: "Sign out",
     signingOut: "Signing out...",
+    /** The avatar in the corner of the dashboard and the settings pages. */
+    accountMenu: "Your account",
+    profileSettings: "Profile settings",
+    notSignedOut: "You are still signed in.",
     signOutEverywhere: "Sign out everywhere",
     signOutEverywhereTitle: "Sign out on every device and browser?",
     signOutEverywhereDescription:

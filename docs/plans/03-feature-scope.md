@@ -224,6 +224,7 @@ task, and ticked once the task named here has added the rest:
 - AI assistant with the admin's own provider: AI-01 to AI-11; with a person's
   own key: AI-13 (owner, 2026-12-30), in milestone 1.0.0
 - AI links: AL-01 to AL-03
+- Accounts: AC-07 a photo for the avatar (D40, owner 2026-12-31)
 - Speed: PF-04 the pictures of a very large diagram are drawn without stopping
   the page (#1245)
 
@@ -243,6 +244,8 @@ feature before 1.0 exists.
   owner 2026-12-03); before it, feature pull requests leave the docs as
   they are
 - Threads pinned on the canvas: DS-11 to DS-13 (D36, owner 2026-12-29)
+- Working together: RT-08 follow a person, RT-09 draw together while presenting
+  (D39, owner 2026-12-31)
 - Docs in the command palette (NV-12, from NV-08, D23)
 - Site: WS-04 the stable release at `/` and the beta at `/next/` (moved from
   Phase 5, D33: without it every merge into `develop` changes the stable app)
@@ -270,6 +273,7 @@ Milestone 0.5.0:
 | A5 | `proposals-server`: sending, applying and declining, without the panel | AP-07, PR-01, PR-04.1, PR-04.2, PR-04.5 to PR-04.7, PR-05.1, PR-05.3, PR-05.4, PR-06, PR-07.1, PR-07.2, PR-07.5, VH-07.1, VH-07.2 | A4, B3 | 8 |
 | A6 | `mcp-server`: the endpoint and its eight tools | MC-01, MC-02, MC-03, MC-04, MC-05.1, MC-05.2, MC-06, MC-07 | A5, B3 | 10 |
 | A7 | `mcp-setup-and-reference`: Connect an agent, the website's `/api/` and `/mcp/` | MC-05.3 to MC-05.5, WS-08, AL-02.2, AL-02.3 | A6 | 5 |
+| A13 | `profile-photo`: a photo for the avatar, on a server | AC-07 | | 4 |
 | B1 | `large-diagram-pictures` (#1245) | PF-04 | | 3 |
 | B2 | `release-upgrades`: every published release upgraded, a backup restored, its files opened | DR-08.1 to DR-08.3 | | 4 |
 | B3 | `change-review`: a patch drawn on the canvas before it is applied, the text with ids, Take to your AI; serves static mode too | AI-08, AI-10, PR-03.5 | A1 | 9 |
@@ -289,6 +293,7 @@ Milestone 1.0.0:
 | A11 | `offline-app` | PG-18 | A9, B9 | 6 |
 | A12 | `stable-release`: the docs of every feature, the checks that hold a stable back, the files for Linux, macOS and Windows (D33), the design preview out of the builds | WS-03.4, DR-08.4 to DR-08.6 | all others | 6 |
 | B12 | `canvas-threads`: threads pinned on the canvas, beside the discussions | DS-11, DS-12, DS-13 | B6, B7 | 7 |
+| B14 | `follow-and-draw-together`: following a person, and drawings shared while presenting | RT-08, RT-09 | B6 | 6 |
 | B13 | `own-ai-key`: a person's own key for the assistant | AI-13 | B5, B7 | 5 |
 | B8 | `diagram-lock` | DM-12 | B6, B7 | 6 |
 | B9 | `merge-changes` | PG-19 | B8 | 8 |
@@ -317,6 +322,9 @@ Milestone 1.0.0:
 - `canvas-threads` was planned last and is built first in lane B's part of
   1.0.0: it changes the canvas and the right panel, as `proposals-panel` and
   `assistant-panel` do, so it runs after them and beside no other task that does
+- `follow-and-draw-together` is the first of lane B after `proposals-panel`
+  (owner, 2026-12-31). It may run beside `assistant-findings`, which changes the
+  assistant's panel, and not beside `canvas-threads`
 - `own-ai-key` runs after the panel and the findings, whose settings, panel and
   menu it changes. `assistant-server` leaves room for it: whatever asks a
   provider gets the provider, model and key as a value for that question, and

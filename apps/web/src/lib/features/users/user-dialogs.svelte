@@ -1,6 +1,6 @@
 <script lang="ts">
   // The question before an account is suspended, unsuspended, made an admin or removed as one (SV-10.3,
-  // SV-10.4). What the server refuses is said here, where the person is looking.
+  // SV-10.4), or its photo is removed (AC-07.7). What the server refuses is said here, where the person is looking.
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
 
@@ -62,7 +62,7 @@
         >
         {#if question.canBeAnswered}
           <Button
-            variant={question.change === "suspend" || question.change === "remove-admin"
+            variant={["suspend", "remove-admin", "remove-photo"].includes(question.change)
               ? "destructive"
               : "default"}
             disabled={usersState.isChanging}

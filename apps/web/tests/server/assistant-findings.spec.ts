@@ -294,7 +294,7 @@ test("AI-04.2 thirty findings are a list to look through, whose cards open one b
 }) => {
   await setUpThroughApi(page.request);
   await openAssistantPreview(page, "assistant-many-findings");
-  const titles = assistantPanel(page).locator("[data-finding] h3 button");
+  const titles = assistantPanel(page).locator("[data-finding] h2 button");
   await expect(titles).toHaveCount(30);
   await expect(assistantPanel(page).locator("[data-finding-reason]")).toHaveCount(0);
   await titles.nth(20).click();

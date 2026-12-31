@@ -18,7 +18,12 @@ Each level includes the ones before it.
 | Star it, export it, make a copy | Yes | Yes | Yes | Yes |
 | Read its discussions | Yes | Yes | Yes | Yes |
 | Start and answer discussions, resolve them | No | Yes | Yes | Yes |
+| Read its [proposals](../ai-and-programs/proposals.md) | Yes | Yes | Yes | Yes |
+| Have a program or an agent send a proposal | No | Yes | Yes | Yes |
+| Delete a proposal | No | Only those of your own token | Yes | Yes |
+| Apply, decline and reopen proposals | No | No | Yes | Yes |
 | Change the diagram, import into it | No | No | Yes | Yes |
+| Ask [the assistant](../ai-and-programs/assistant.md) about it | No | No | Yes | Yes |
 | Tag and restore versions | No | No | Yes | Yes |
 | Put it into a folder | No | No | Yes | Yes |
 | Delete other people's messages | No | No | Yes | Yes |
@@ -128,12 +133,13 @@ is in the card's menu and in **Diagram settings**, for:
 - the owners and admins of the team it is in. **Can manage access** on the
   diagram alone is not enough.
 
-**What goes with it**: its versions, its discussions, and its public link if it
-has one.
+**What goes with it**: its versions, its discussions, its proposals, and its
+public link if it has one.
 
 **What does not**: its folder, and the access people were given, guests and
 open invitations included. In a team, the groups get their
 [default level](./teams.md#default-level) on it, as on a new diagram, and you
 keep **Can manage access**. In **Personal**, only you can open it.
 
-Before you click **Move**, the dialog says how many people lose access.
+Before you click **Move**, the dialog says how many people lose access and how many
+proposals go along.

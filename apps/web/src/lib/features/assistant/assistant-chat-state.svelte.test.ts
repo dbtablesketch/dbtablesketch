@@ -2,6 +2,7 @@
 import type { Operation } from "@dbtablesketch/core-protocol";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { answerCardMessages } from "#lib/i18n/answer-card-messages.ts";
 import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
 import type {
   AnswerEvent,
@@ -431,6 +432,7 @@ test("AI-04.4 several findings are one review in the order of their cards, and n
 
   const reviewing = chat.reviewFindings(answerId, [2, 0]);
   const again = chat.reviewFindings(answerId, [2, 0]);
+  await vi.dynamicImportSettled();
   await settle();
   expect(await again).toBeNull();
   expect(shown).toMatchObject([{ operations: [rename("a"), rename("b")] }]);
@@ -438,7 +440,7 @@ test("AI-04.4 several findings are one review in the order of their cards, and n
   expect(await reviewing).toBeNull();
 
   expect(await chat.reviewFindings(answerId, [0, 3])).toBe(
-    assistantMessages.findings.doNotGoTogether("No index", "Another name"),
+    answerCardMessages.findings.doNotGoTogether("No index", "Another name"),
   );
   // One without a change is no part of it.
   expect(await chat.reviewFindings(answerId, [1])).toBeNull();
@@ -457,6 +459,7 @@ test("AI-04.4 a review of findings closes when the person may not ask any more",
   const answer = await send("Review it.");
   await answer.give(foundThings(noIndex), ended, "end");
   const reviewing = chat.reviewFindings(lastAnswer().id, [0]);
+  await vi.dynamicImportSettled();
   await settle();
   chat.dropAnswer();
   expect(await reviewing).toBeNull();

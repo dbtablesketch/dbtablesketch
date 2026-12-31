@@ -1,4 +1,12 @@
 <!-- The AI tab on the preview's diagram: `?show=assistant` and the other names in `fake-chats.ts`. -->
+<script lang="ts" module>
+  import { answerCards } from "#lib/features/assistant/answer-cards-loading.svelte.ts";
+  import * as loadedCards from "#lib/features/assistant/answer-cards.ts";
+
+  // The preview is loaded as a whole, so its cards are there from the start.
+  answerCards.loaded = loadedCards;
+</script>
+
 <script lang="ts">
   import { onDestroy } from "svelte";
 

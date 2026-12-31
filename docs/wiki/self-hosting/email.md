@@ -76,6 +76,7 @@ there too, or are the defaults.
 | The password was changed or reset | The address of the account | No |
 | The email address was changed | The earlier address | No |
 | The account was connected to a [sign-in provider](./single-sign-on.md#connect-the-account-you-have), or disconnected | The address of the account | No |
+| An [API token](../ai-and-programs/api-tokens.md) was made | The address of the account | No |
 | **Diagrams shared with you** | Whoever is given access to a diagram by name | Yes |
 | **Accepted invitations** | Whoever invited to the team or the diagram | Yes |
 | **Mentions** | Whoever is [mentioned](../working-together/discussions.md#mention-somebody) and has not read it | Yes |
@@ -86,7 +87,7 @@ person turns them on and off under **Settings > Notifications**, which is there
 while the server sends email. Each of these emails also ends with a link that
 turns its kind off, without signing in.
 
-Nobody gets an email about what they did themselves.
+None of these four is about something you did yourself.
 
 ### What emails never hold
 
@@ -158,9 +159,10 @@ hand.
 
 ## The secret key
 
-The server encrypts the password of the mail server and the client secret of
-[single sign-on](./single-sign-on.md) with a key, so that a copy of the database
-alone does not give them away. The first start makes the key and
+The server encrypts the password of the mail server, the client secret of
+[single sign-on](./single-sign-on.md) and the key of the
+[assistant](./assistant.md)'s provider with a key of its own, so that a copy of the
+database alone does not give them away. The first start makes this secret key and
 puts it into the file `secret.key` in the data folder. You can set
 `DBTABLESKETCH_SECRET_KEY` instead. This makes one:
 
@@ -169,7 +171,9 @@ openssl rand -hex 32
 ```
 
 [Keep the key](./backup-and-upgrade.md) as you keep your backups. If it is
-lost, the server starts with another one. Then no email goes out until you
-enter the password again, nobody can sign in at the provider until you enter its
-client secret again, and the links in earlier emails that turn a kind off stop
-working.
+lost, the server starts with another one. Then:
+
+- no email goes out until you enter the password again;
+- nobody can sign in at the provider until you enter its client secret again;
+- the assistant stops until you enter the key of its provider again;
+- the links in earlier emails that turn a kind off stop working.

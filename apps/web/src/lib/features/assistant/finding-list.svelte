@@ -25,7 +25,7 @@
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
-  import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
+  import { answerCardMessages } from "#lib/i18n/answer-card-messages.ts";
 
   import type { AssistantFinding } from "./assistant-chat.ts";
   import FindingCard from "./finding-card.svelte";
@@ -41,7 +41,7 @@
 
   let { answerId, findings, tableNames, onLocateTable, actions }: Props = $props();
 
-  const labels = assistantMessages.findings;
+  const labels = answerCardMessages.findings;
   const headingId = $derived(`assistant-findings-${answerId}`);
 
   let list = $state<HTMLElement | null>(null);
@@ -99,7 +99,7 @@
   async function dismiss(position: number, index: number) {
     actions.onDismiss({ answerId, position });
     await tick();
-    const titles = list?.querySelectorAll<HTMLElement>("[data-finding] h3 button") ?? [];
+    const titles = list?.querySelectorAll<HTMLElement>("[data-finding] h2 button") ?? [];
     const next = titles[index] ?? titles[titles.length - 1];
     (next ?? list?.querySelector<HTMLElement>("[data-show-dismissed]"))?.focus();
   }
@@ -108,7 +108,7 @@
   async function showDismissed() {
     actions.onShowDismissed(answerId);
     await tick();
-    list?.querySelector<HTMLElement>("[data-finding] h3 button")?.focus();
+    list?.querySelector<HTMLElement>("[data-finding] h2 button")?.focus();
   }
 </script>
 

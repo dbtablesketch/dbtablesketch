@@ -9,6 +9,7 @@
 
   import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
 
+  import { answerCards, needsAnswerCards } from "./answer-cards-loading.svelte.ts";
   import { isNewChatCommand, writtenAnswer, type AssistantChat } from "./assistant-chat.ts";
   import AssistantConsent from "./assistant-consent.svelte";
   import AssistantField from "./assistant-field.svelte";
@@ -231,6 +232,12 @@
     announcedAnswerId = null;
     announcement = assistantMessages.newChatStarted;
   }
+
+  $effect(() => {
+    if (chat.messages.some(needsAnswerCards)) {
+      untrack(() => void answerCards.load());
+    }
+  });
 
   // Only while the panel is shown: with many findings each check costs the core some time (AI-04.5).
   $effect(() => {
