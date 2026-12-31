@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/merge-changes` | 2027-01-01 |
 | Branch | `feat/merge-changes` from `origin/develop` at `da571397`; each part pulls it first | 2027-01-01 |
 | Commits | `<type>:[#417] summary` | 2027-01-01 |
-| Pull request | PULL_REQUEST (draft; part 8 marks it ready) | 2027-01-01 |
+| Pull request | #1528 (draft; part 8 marks it ready) | 2027-01-01 |
 | CI | every part | 2027-01-01 |
 | Issues | #417 (PG-19); part sub-issues #1520 to #1527 (label `part`) | 2027-01-01 |
 | Criteria | PG-19.1 to PG-19.9, and PG-09.7 reworded (tests name them; the adviser ticks them at the fold) | 2027-01-01 |
