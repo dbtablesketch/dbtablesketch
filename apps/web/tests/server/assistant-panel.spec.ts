@@ -48,6 +48,7 @@ test("AI-01.6 nothing is sent before Continue, which this browser remembers for 
     await expect(consent(page)).toContainText("with the model example-model");
     await expect(consent(page)).toContainText("the messages of this chat");
     await expect(consent(page)).toContainText("tables, relationships, enums, groups and notes");
+    await expect(consent(page)).toContainText("the issues of the diagram and how its names are");
     await expect(assistantField(page)).toHaveCount(0);
     expect(provider.requests).toHaveLength(0);
 

@@ -74,7 +74,8 @@ your step before that.
 
 - **Something you added** stays if others have changed it since. Delete it if
   you do not want it.
-- **An import, a change of database or a restored version** can only be undone
+- **An import, a change of database, a restored version, or changes you applied
+  in a [review](../ai-and-programs/your-own-ai.md#the-review)** can only be undone
   as a whole, so not after others have changed a part of it.
 
 ## Write code together

@@ -227,5 +227,5 @@ block:
 3. Choose **File > Import**, paste the text, and go on with **Next** until
    **Import**. The code fences around the text may stay.
 
-To ask a chat about a diagram you already have, export it as
-[Markdown for AI](./export.md#markdown-for-ai).
+To ask a chat about a diagram you already have, or to have it changed, use
+[Take to your AI](../ai-and-programs/your-own-ai.md#take-to-your-ai).

@@ -125,8 +125,9 @@ If the open diagram has unsaved changes, the app asks first: **Save and
 open**, **Don't save**, or **New window** to keep both open. Hold Shift while
 you drop a file to open it in a new tab.
 
-The app opens the diagram you had open last. To get back to the list,
-choose **File > Close** or click the logo at the top left.
+The app always starts with the list. To get back to it from a diagram, choose
+**File > Close** or click the logo at the top left. A link to a diagram, such as a
+bookmark of the editor, opens that diagram.
 
 ### Start from a template
 

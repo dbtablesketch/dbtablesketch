@@ -1,0 +1,5 @@
+{
+  "title": "AI and programs",
+  "defaultOpen": true,
+  "pages": ["your-own-ai", "assistant", "proposals", "api-tokens", "connect-an-agent"]
+}

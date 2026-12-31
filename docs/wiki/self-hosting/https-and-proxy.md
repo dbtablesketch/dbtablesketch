@@ -22,7 +22,7 @@ environment:
 ### The public address
 
 `DBTABLESKETCH_PUBLIC_URL` is the address in the browser, with `https://`.
-It does four things:
+It does five things:
 
 - The sign-in cookie is sent over HTTPS only.
 - Changes are accepted only from pages at that address. If it does not match
@@ -32,11 +32,16 @@ It does four things:
   none.
 - A provider for [single sign-on](./single-sign-on.md) sends people back to it.
   Without it, nobody can sign in there.
+- The addresses of diagrams that [programs and
+  agents](#programs-and-agents) get start with it. Without it, they get only
+  paths, such as `/d/...`.
 
 ### Trust the proxy
 
 The server counts wrong passwords by network address, to slow down guessing. It
-also writes the address into the [audit log](./audit-log.md).
+also writes the address into the [audit log](./audit-log.md), and counts requests
+of programs without a working token by it, if you
+[set a limit](./accounts-and-settings.md#programs-and-agents).
 Behind a proxy, every request seems to come from the proxy. Without this
 setting, a few people who mistype their password can lock out everyone for up
 to 15 minutes.
@@ -124,6 +129,17 @@ To see that it works, open a diagram on the server:
 
 After a change of the proxy, reload the diagram: the editor tries again only
 when a diagram is opened.
+
+## Programs and agents
+
+[Programs](../ai-and-programs/api-tokens.md) use the addresses below `/v1`, and
+[AI agents](../ai-and-programs/connect-an-agent.md) use `/mcp`. Caddy and nginx
+as above pass both on. In another proxy, two things matter:
+
+- It must pass on the `Authorization` header, which has the token.
+- If the proxy asks for a password or a sign-in of its own, leave out `/v1` and
+  `/mcp`. A program cannot answer such a page, and a password of the proxy would
+  need the same header as the token.
 
 ## If the proxy runs in Docker too
 

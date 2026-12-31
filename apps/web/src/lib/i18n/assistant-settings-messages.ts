@@ -6,7 +6,7 @@ export const assistantSettingsMessages = {
   heading: "Assistant",
   /** Its beginning is what scripts/design-preview-flag.ts looks for in a build, so it stands nowhere else. */
   description:
-    "The AI provider that answers questions about a diagram and suggests changes, with your key and at your cost. Each message sends it the messages of the chat and the diagram: its name, description and database, its tables, relationships, enums, groups and notes with their comments, and which tables are selected. Continuing an answer that was cut off also sends the changes suggested so far.",
+    "The AI provider that answers questions about a diagram and suggests changes, with your key and at your cost. Each message sends it the messages of the chat and the diagram: its name, description and database, its tables, relationships, enums, groups and notes with their comments, and which tables are selected. A review also sends the issues of the diagram and how its names are written. Continuing an answer that was cut off also sends the changes suggested so far.",
   loadFailed: "Could not load the assistant's settings.",
   enabledLabel: "Turn the assistant on",
   enabledHint: "Send a test request first: it works while the assistant is still off.",
