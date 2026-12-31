@@ -28,6 +28,7 @@ const states = [
   { state: "remove-admin", text: "Remove Cleo Example as admin?" },
   { state: "suspend-self", text: "Suspend your own account?" },
   { state: "remove-self", text: "Remove yourself as admin?" },
+  { state: "remove-photo", text: "Remove the photo of Bea Member?" },
   { state: "refused", text: "There is no such account." },
   { state: "invite", text: "You get a link to give to them." },
   { state: "invitation-link", text: "Give this link to fred@example.com." },
@@ -87,6 +88,20 @@ test("SV-10.4 the last admin's menu says why it does nothing, until there is ano
     "aria-disabled",
     "false",
   );
+});
+
+test("AC-07.7 the preview's Remove photo asks first, then the initials show", async ({ page }) => {
+  await page.goto(`${previewAddress}/few`);
+  const row = userRow(page, "Bea Member");
+  await expect(row.locator("img")).toBeVisible();
+  await changeUserByKeyboard(page, "Bea Member", "Remove photo");
+  await expect(row.locator("img")).toHaveCount(0);
+  await expect(row).toContainText("BM");
+  await expect(page.getByTestId("user-notice")).toHaveText("The photo of Bea Member is removed.");
+  await expect(userMenuButton(page, "Bea Member")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Suspend", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Remove photo" })).toHaveCount(0);
 });
 
 test("SV-10.1 the preview's search finds by name and email, and says when it finds nobody", async ({

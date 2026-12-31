@@ -5,13 +5,14 @@
 
 <script lang="ts">
   // One account of /settings/users (SV-10.1) with the menu of what an admin can do to it (SV-10.3,
-  // SV-10.4, SV-10.5). What the last admin may not do to themself stays in the menu and says why. One's
+  // SV-10.4, SV-10.5, AC-07.7). What the last admin may not do to themself stays in the menu and says why. One's
   // own account is deleted on /settings/account, with the password.
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
 
+  import PersonAvatar from "#lib/components/person-avatar.svelte";
   import { describeReleaseDate } from "#lib/features/settings/update-check-text.ts";
   import { usersMessages as labels } from "#lib/i18n/users-messages.ts";
   import type { ListedUser } from "#lib/server-api/users-client.ts";
@@ -26,6 +27,7 @@
 </script>
 
 <div class="flex items-start gap-3 px-3 py-2.5 text-sm">
+  <PersonAvatar name={nameOf(user)} photoAddress={user.photoAddress ?? null} size="medium" />
   <div class="grid min-w-0 flex-1 gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_11.5rem]">
     <div class="min-w-0">
       <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -72,7 +74,7 @@
       {/snippet}
     </DropdownMenu.Trigger>
     <DropdownMenu.Content align="end" class="w-56">
-      {#each changesOf(user) as change (change)}
+      {#each changesOf(user, usersState.ownUserId) as change (change)}
         {#if usersState.isForbidden(user, change)}
           <!-- Not `disabled`, which the arrow keys pass over: the reason is for everybody. -->
           <DropdownMenu.Item onSelect={(event) => event.preventDefault()}>
@@ -87,7 +89,7 @@
           </DropdownMenu.Item>
         {:else}
           <DropdownMenu.Item
-            variant={change === "suspend" ? "destructive" : "default"}
+            variant={change === "suspend" || change === "remove-photo" ? "destructive" : "default"}
             onSelect={() => usersState.ask(user, change)}
           >
             {labels.changes[change].action}

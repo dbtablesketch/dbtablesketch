@@ -25,6 +25,7 @@ use crate::features::auth::current_user::{CurrentUser, send_renewed_session_cook
 use crate::features::auth::guards::{
     SIGN_IN_PAGE_PATH, refuse_cross_origin_requests, require_setup, sign_in_page_location,
 };
+use crate::features::avatars::routes::avatar_routes;
 use crate::features::diagrams::routes::diagram_routes;
 use crate::features::discussions::routes::discussion_routes;
 use crate::features::email::routes::email_routes;
@@ -154,6 +155,7 @@ pub fn api_routes(state: &AppState) -> Router<AppState> {
         .merge(health_routes())
         .merge(auth_routes())
         .merge(account_routes())
+        .merge(avatar_routes())
         .merge(api_token_routes())
         .merge(password_reset_routes())
         .merge(email_confirmation_routes())

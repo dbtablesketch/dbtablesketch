@@ -74,20 +74,21 @@ pub(super) const SELECT_GROUP_NAME: &str = "SELECT name FROM user_groups WHERE i
 /// The team of the diagram `$1`, `NULL` for a personal one.
 pub(super) const SELECT_DIAGRAM_TEAM: &str = "SELECT team_id FROM diagrams WHERE id = $1";
 
-/// The name of the user `$2`, and whether they are a guest on the diagram `$1`: neither its owner nor in
-/// its team.
+/// The name of the user `$2`, whether they are a guest on the diagram `$1`, neither its owner nor in its
+/// team, and the id of their photo.
 pub(super) const SELECT_PERSON_ON_DIAGRAM: &str = "SELECT users.name, \
      NOT EXISTS (SELECT 1 FROM diagrams \
      LEFT JOIN team_members ON team_members.team_id = diagrams.team_id \
      AND team_members.user_id = users.id \
      WHERE diagrams.id = $1 \
-     AND (diagrams.owner_user_id = users.id OR team_members.user_id IS NOT NULL)) \
-     FROM users WHERE users.id = $2";
+     AND (diagrams.owner_user_id = users.id OR team_members.user_id IS NOT NULL)), \
+     user_avatars.avatar_id \
+     FROM users LEFT JOIN user_avatars ON user_avatars.user_id = users.id WHERE users.id = $2";
 
 /// An [`AccessPersonRow`] for everybody the access list of the diagram `$1` names: its owner, the
 /// owners and admins of its team, and whoever has a direct grant.
 pub(super) const SELECT_ACCESS_PEOPLE: &str = "SELECT users.id, users.name, users.email, \
-     diagrams.owner_user_id, team_members.role, diagram_user_grants.level \
+     diagrams.owner_user_id, team_members.role, diagram_user_grants.level, user_avatars.avatar_id \
      FROM (SELECT owner_user_id AS user_id FROM diagrams \
      WHERE id = $1 AND owner_user_id IS NOT NULL \
      UNION SELECT team_members.user_id FROM diagrams \
@@ -99,7 +100,8 @@ pub(super) const SELECT_ACCESS_PEOPLE: &str = "SELECT users.id, users.name, user
      LEFT JOIN team_members ON team_members.team_id = diagrams.team_id \
      AND team_members.user_id = users.id \
      LEFT JOIN diagram_user_grants ON diagram_user_grants.diagram_id = diagrams.id \
-     AND diagram_user_grants.user_id = users.id";
+     AND diagram_user_grants.user_id = users.id \
+     LEFT JOIN user_avatars ON user_avatars.user_id = users.id";
 
 /// An [`AccessGroupRow`] for each group with a grant on the diagram `$1`.
 pub(super) const SELECT_ACCESS_GROUPS: &str = "SELECT user_groups.id, user_groups.name, \
@@ -116,11 +118,12 @@ pub(super) const SELECT_ACCESS_GROUP_MEMBERS: &str = "SELECT user_group_members.
      WHERE diagram_group_grants.diagram_id = $1";
 
 /// A person's id, name and email, the owner of the personal diagram, and the person's role in the
-/// diagram's team and the level of their direct grant.
+/// diagram's team, the level of their direct grant and the id of their photo.
 pub(super) type AccessPersonRow = (
     String,
     String,
     String,
+    Option<String>,
     Option<String>,
     Option<String>,
     Option<String>,
@@ -144,7 +147,7 @@ pub(super) fn stored_access(
     let people = person_rows
         .into_iter()
         .map(
-            |(user_id, name, email, owner_user_id, team_role, granted_level)| {
+            |(user_id, name, email, owner_user_id, team_role, granted_level, avatar_id)| {
                 Ok(StoredPerson {
                     is_owner: owner_user_id.as_ref() == Some(&user_id),
                     user_id,
@@ -152,6 +155,7 @@ pub(super) fn stored_access(
                     email,
                     team_role: team_role.as_deref().map(stored_role).transpose()?,
                     granted_level: granted_level.as_deref().map(stored_level).transpose()?,
+                    avatar_id,
                 })
             },
         )

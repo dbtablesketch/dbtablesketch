@@ -75,13 +75,15 @@ pub struct AttachThreadRequest {
     pub anchor: Anchor,
 }
 
-/// Somebody in an answer: an id and a name, nothing else.
+/// Somebody in an answer: an id, a name and a photo's id, nothing else.
 #[derive(Debug, Serialize)]
 pub struct ParticipantBody {
     /// The account's id.
     pub id: String,
     /// The name the account has now.
     pub name: String,
+    /// The id of their photo for `GET /api/avatars/{avatar_id}`, `null` without one (AC-07.6).
+    pub avatar_id: Option<String>,
 }
 
 impl From<Participant> for ParticipantBody {
@@ -89,6 +91,7 @@ impl From<Participant> for ParticipantBody {
         Self {
             id: participant.id,
             name: participant.name,
+            avatar_id: participant.avatar_id,
         }
     }
 }

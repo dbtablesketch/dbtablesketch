@@ -113,14 +113,14 @@ async fn ds_09_2_a_person_of_the_team_is_offered_everybody_who_can_open_the_diag
     team_server.grant_to_member(LIBRARY_ID, "comment").await;
     let server = &team_server.server;
 
-    // By name, whatever its case, with nothing but the id and the name.
+    // By name, whatever its case, with nothing but the id, the name and the photo's id.
     let answer = ask_for_people(server, &server.member_token).await;
     assert_eq!(answer.status, StatusCode::OK);
     let expected = json!([
-        { "id": team_server.owner_user_id, "name": OWNER_NAME },
-        { "id": COLLEAGUE_USER_ID, "name": "bea" },
-        { "id": GROUP_PERSON_USER_ID, "name": "Cleo" },
-        { "id": GUEST_USER_ID, "name": "Finn" },
+        { "id": team_server.owner_user_id, "name": OWNER_NAME, "avatar_id": null },
+        { "id": COLLEAGUE_USER_ID, "name": "bea", "avatar_id": null },
+        { "id": GROUP_PERSON_USER_ID, "name": "Cleo", "avatar_id": null },
+        { "id": GUEST_USER_ID, "name": "Finn", "avatar_id": null },
     ]);
     assert!(answer.json() == expected, "what the member is offered");
     assert_eq!(
@@ -324,8 +324,8 @@ async fn ds_09_3_a_message_answers_whom_it_mentions_with_the_names_they_have_now
     )
     .await;
     assert_eq!(started.status, StatusCode::CREATED);
-    let member = json!([{ "id": MEMBER_USER_ID, "name": MEMBER_NAME }]);
-    let owner = json!([{ "id": owner_id, "name": OWNER_NAME }]);
+    let member = json!([{ "id": MEMBER_USER_ID, "name": MEMBER_NAME, "avatar_id": null }]);
+    let owner = json!([{ "id": owner_id, "name": OWNER_NAME, "avatar_id": null }]);
     let first_message = started.json()["messages"][0].clone();
     assert!(first_message["text"] == json!(text), "the text as typed");
     assert!(first_message["mentions"] == member, "once");
@@ -346,7 +346,7 @@ async fn ds_09_3_a_message_answers_whom_it_mentions_with_the_names_they_have_now
             &[MEMBER_USER_ID],
         )
         .await;
-    let renamed = json!([{ "id": MEMBER_USER_ID, "name": "Grace B. Hopper" }]);
+    let renamed = json!([{ "id": MEMBER_USER_ID, "name": "Grace B. Hopper", "avatar_id": null }]);
     let messages = messages_of(&server, owner_token, &thread_id).await;
     assert!(messages[0]["mentions"] == renamed, "after a rename");
     assert!(messages[1]["mentions"] == owner, "each has its own");
@@ -379,7 +379,7 @@ async fn ds_09_3_the_list_cuts_no_mention_in_two_and_names_only_who_is_in_the_be
     assert!(newest["first_message_beginning"] == "b".repeat(290));
     assert_eq!(newest["first_message_mentions"], json!([]));
     assert!(oldest["first_message_beginning"] == whole[..300]);
-    let member = json!([{ "id": MEMBER_USER_ID, "name": MEMBER_NAME }]);
+    let member = json!([{ "id": MEMBER_USER_ID, "name": MEMBER_NAME, "avatar_id": null }]);
     assert!(oldest["first_message_mentions"] == member);
 }
 

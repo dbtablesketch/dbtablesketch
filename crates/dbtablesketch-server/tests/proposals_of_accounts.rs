@@ -212,7 +212,7 @@ async fn pr_07_5_a_proposal_stays_when_its_sender_goes_and_people_with_edit_deci
         }
         let owner_token = &server.owner_token;
         let page_before = read_proposals(&server, owner_token, "").await;
-        let sender = json!({ "id": MEMBER_USER_ID, "name": "Grace Hopper" });
+        let sender = json!({ "id": MEMBER_USER_ID, "name": "Grace Hopper", "avatar_id": null });
         assert_eq!(page_before["proposals"][0]["sent_by"], sender);
 
         goes.happen(&server).await;

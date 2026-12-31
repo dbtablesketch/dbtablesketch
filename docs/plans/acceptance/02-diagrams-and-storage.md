@@ -432,3 +432,16 @@ Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 - [x] AC-06.7 A changed or reset password, a changed email (to the old address) and a connected or disconnected provider (TM-08.6) always send a notice, to unconfirmed addresses too, without a switch or an unsubscribe link; it names the instance and what happened, and holds no token (a Rust test). (#1223)
 
 Later: notifications about discussions (Phase 3, DS-09).
+
+## AC-07 A photo for the avatar
+
+Phase 4, server mode (owner, 2026-12-31). Plan: [02-feature-inventory.md](../02-feature-inventory.md#29-accounts), decision: [D40](../04-decisions.md#d40-a-photo-for-the-avatar). The design preview gets it first for the owner's look.
+
+- [ ] AC-07.1 `/settings/account` has the avatar with Upload photo, or Change photo and Remove photo; a chosen file shows as it will look, round, before Save. Without a photo the initials stay (Playwright on the server build).
+- [ ] AC-07.2 A file of up to 5 MB that the browser can show (PNG, JPEG, WebP, GIF) is taken; a larger one is refused with "The photo can be 5 MB at most.", and an SVG, a file that is no picture and a damaged one with a reason, before anything is sent.
+- [ ] AC-07.3 The browser cuts the middle square, turned as the camera held it, and sends a JPEG of 256 by 256 pixels and at most 64 KiB. The original, its name and its metadata, such as the place where it was taken, are in no request and nowhere on the server (Playwright reads the request of a photo that has a place).
+- [ ] AC-07.4 `PUT /api/account/avatar` takes only `image/jpeg` (else 415) of at most 64 KiB (else 413) whose header says JPEG and 256 by 256 (else 422), replaces the photo before, and answers its new id; `DELETE` removes it. Both need the session and are bounded by the rate limit (Rust tests on SQLite and PostgreSQL).
+- [ ] AC-07.5 `GET /api/avatars/{avatar_id}` needs a session, answers the stored bytes with `nosniff` and a private cache for a year, and 404 for an id that was replaced or removed. An id is random and told only where the person's name is told.
+- [ ] AC-07.6 The photo stands wherever the avatar or the author's initials do: the account menu, the people in a diagram, discussions, proposals, a team's members, Manage access and the Users page, also for a guest (Playwright with three people). It changes for the others with their next answer, in a live diagram within 5 seconds. A photo that cannot be loaded leaves the initials.
+- [ ] AC-07.7 Deleting the account deletes the photo. An admin can remove a person's photo on the Users page, which the audit log records; nobody can set another person's (Rust tests).
+- [ ] AC-07.8 The shared view, the embeds, public docs, mails, `/v1` and MCP tell neither a photo nor its id (a Rust test reads each answer). The avatar's name for a screen reader stays the person's name, and axe finds no violations in both themes.

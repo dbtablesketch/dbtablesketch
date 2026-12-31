@@ -10,6 +10,7 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
 
+  import PersonAvatar from "#lib/components/person-avatar.svelte";
   import AccountFormField from "#lib/features/accounts/account-form-field.svelte";
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
   import { describeReleaseDate } from "#lib/features/settings/update-check-text.ts";
@@ -191,19 +192,26 @@
         {#each view.members as member (member.userId)}
           {@const roles = teamState.rolesFor(member)}
           <li class="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
-            <div class="min-w-0 flex-1 basis-40">
-              <p class="font-medium break-words">
-                {member.name}
-                {#if member.userId === teamState.ownUserId}
-                  <span class="font-normal text-muted-foreground">{labels.you}</span>
-                {/if}
-              </p>
-              <p class="break-words text-muted-foreground">{member.email}</p>
-              {#if member.isFromProvider}
-                <p class="text-xs text-muted-foreground">
-                  {singleSignOnMessages.team.fromProvider}
+            <div class="flex min-w-0 flex-1 basis-40 items-start gap-3">
+              <PersonAvatar
+                name={member.name}
+                photoAddress={member.photoAddress ?? null}
+                size="medium"
+              />
+              <div class="min-w-0 flex-1">
+                <p class="font-medium break-words">
+                  {member.name}
+                  {#if member.userId === teamState.ownUserId}
+                    <span class="font-normal text-muted-foreground">{labels.you}</span>
+                  {/if}
                 </p>
-              {/if}
+                <p class="break-words text-muted-foreground">{member.email}</p>
+                {#if member.isFromProvider}
+                  <p class="text-xs text-muted-foreground">
+                    {singleSignOnMessages.team.fromProvider}
+                  </p>
+                {/if}
+              </div>
             </div>
             <div class="flex items-center gap-2">
               {#if roles.length > 0}

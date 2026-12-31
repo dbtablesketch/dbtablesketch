@@ -71,6 +71,7 @@ export function previewEverybodyHere(
     name: person.name,
     access: person.access,
     is_guest: person.is_guest ?? false,
+    avatar_id: null,
     cursor: person.cursor ? movedCursor(person.cursor, index, milliseconds) : null,
     selection: person.selection ?? [],
     code_selection: null,

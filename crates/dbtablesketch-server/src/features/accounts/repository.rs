@@ -44,6 +44,9 @@ pub struct User {
     pub email: String,
     /// `admin` or `member`.
     pub role: String,
+    /// The id of their photo, `None` without one. The person of an API token never has it: programs are
+    /// told nothing of photos (AC-07.8).
+    pub avatar_id: Option<String>,
 }
 
 /// A stored user with the hash sign-in checks the password against. Not `Debug`, so the hash

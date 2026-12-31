@@ -3,6 +3,8 @@
 // has the person themselves too (D3 and D8 of the presence plan).
 import type { LiveAccess, LivePresentPerson } from "@dbtablesketch/core-protocol";
 
+import { photoOf } from "#lib/server-api/person-photo.ts";
+
 import { initials } from "./initials.ts";
 import { personColorNumber } from "./person-colors.ts";
 import { presenceMessages } from "./presence-messages.ts";
@@ -16,6 +18,8 @@ export type PresentPerson = {
   access: LiveAccess;
   isGuest: boolean;
   colorNumber: number;
+  /** Where the person's photo is (AC-07); null or left out without one. */
+  photoAddress?: string | null;
 };
 
 /** The pointer of one tab, in diagram units. */
@@ -60,6 +64,7 @@ export function listPresentPeople(
       access: tab.access,
       isGuest: tab.is_guest,
       colorNumber: personColorNumber(place),
+      ...photoOf(tab.avatar_id),
     }))
     .filter((person) => person.userId !== ownUserId);
 }

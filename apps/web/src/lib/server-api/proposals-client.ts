@@ -20,6 +20,7 @@ import {
   WrongShapeError,
   type Body,
 } from "#lib/server-api/answer-fields.ts";
+import { photoOf } from "#lib/server-api/person-photo.ts";
 import {
   AuthRequestError,
   ServerApiRequester,
@@ -192,6 +193,7 @@ export class ProposalsClient implements ProposalRequests {
 const participantOf = (body: Body): ProposalParticipant => ({
   id: textIn(body, "id"),
   name: textIn(body, "name"),
+  ...photoOf(body.avatar_id === undefined ? null : optionalTextIn(body, "avatar_id")),
 });
 
 const participantIn = (body: Body, field: string): ProposalParticipant | null =>

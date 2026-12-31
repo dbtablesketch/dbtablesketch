@@ -12,6 +12,8 @@ import type { PendingInvitation } from "#lib/server-api/teams-client.ts";
 import type { DeletionOutlook, ListedUser, OwnerlessTeam } from "#lib/server-api/users-client.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
+import { previewPhotoOf } from "./preview-photos.ts";
+
 export type PreviewUsersView =
   | "few"
   | "many"
@@ -23,6 +25,7 @@ export type PreviewUsersView =
   | "remove-admin"
   | "suspend-self"
   | "remove-self"
+  | "remove-photo"
   | "refused"
   | "invite"
   | "invitation-link"
@@ -40,6 +43,7 @@ const daysAgo = (count: number) => new Date(Date.now() - count * day).toISOStrin
 
 const ada: ListedUser = {
   id: "ada",
+  photoAddress: previewPhotoOf("ada"),
   name: "Ada Admin",
   email: "ada@example.com",
   role: "admin",
@@ -49,6 +53,7 @@ const ada: ListedUser = {
 };
 const bea: ListedUser = {
   id: "bea",
+  photoAddress: previewPhotoOf("bea"),
   name: "Bea Member",
   email: "bea@example.com",
   role: "member",
@@ -126,6 +131,8 @@ export function previewQuestionOf(
       return { user: bea, change: "make-admin" };
     case "remove-admin":
       return { user: cleo, change: "remove-admin" };
+    case "remove-photo":
+      return { user: bea, change: "remove-photo" };
     case "suspend-self":
       return { user: ada, change: "suspend" };
     case "remove-self":
@@ -197,6 +204,7 @@ export function previewUsersPorts(viewName: PreviewUsersView): PreviewUsersPorts
     },
     setSuspended: async (userId, isSuspended) => change(userId, { isSuspended }),
     setRole: async (userId, role) => change(userId, { role }),
+    removePhoto: async (userId) => change(userId, { photoAddress: null }),
     ...leavingPorts,
   };
   return {

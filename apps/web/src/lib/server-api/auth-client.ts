@@ -23,6 +23,8 @@ export type AuthUser = {
   name: string;
   email: string;
   role: string;
+  /** The id of their photo, null without one (AC-07.6). */
+  avatar_id?: string | null;
 };
 
 /** What `GET /api/setup` says: setup is still open (and whether it needs the token), or done. */

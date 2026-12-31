@@ -119,6 +119,8 @@ pub enum AuditKind {
     AccountUnsuspended,
     /// Somebody became an instance admin or is none any more.
     AccountRoleChanged,
+    /// The instance admin removed the photo of an account (AC-07.7).
+    AccountPhotoRemoved,
     /// The instance admin invited somebody to make an account.
     AccountInvitationCreated,
     /// The instance admin revoked such an invitation.
@@ -176,7 +178,7 @@ const fn of_instance(name: &'static str, subject: AuditSubject) -> AuditKindEntr
 
 impl AuditKind {
     /// Every kind, for reading one by its name.
-    pub const ALL: [Self; 49] = [
+    pub const ALL: [Self; 50] = [
         Self::TeamRenamed,
         Self::TeamDeleted,
         Self::MemberJoined,
@@ -212,6 +214,7 @@ impl AuditKind {
         Self::AccountSuspended,
         Self::AccountUnsuspended,
         Self::AccountRoleChanged,
+        Self::AccountPhotoRemoved,
         Self::AccountInvitationCreated,
         Self::AccountInvitationRevoked,
         Self::AccountApiTokenCreated,
@@ -267,6 +270,7 @@ impl AuditKind {
             Self::AccountSuspended => of_instance("account_suspended", User),
             Self::AccountUnsuspended => of_instance("account_unsuspended", User),
             Self::AccountRoleChanged => of_instance("account_role_changed", User),
+            Self::AccountPhotoRemoved => of_instance("account_photo_removed", User),
             Self::AccountInvitationCreated => of_instance("account_invitation_created", Invitation),
             Self::AccountInvitationRevoked => of_instance("account_invitation_revoked", Invitation),
             Self::AccountApiTokenCreated => of_instance("account_api_token_created", ApiToken),

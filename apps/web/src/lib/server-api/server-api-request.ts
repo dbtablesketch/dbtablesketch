@@ -54,8 +54,11 @@ export type AuthClientMessages = {
 /** The HTTP methods the server's JSON API takes. */
 export type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
-/** What a request sends: an object to write as JSON, or the bytes of a JSON text as they are. */
-type RequestBody = Record<string, unknown> | ArrayBuffer;
+/**
+ * What a request sends: an object to write as JSON, the bytes of a JSON text as they are, or a file of the
+ * type it says.
+ */
+type RequestBody = Record<string, unknown> | ArrayBuffer | Blob;
 
 /** Sends requests to the server's JSON API on a `fetch` that tests can replace. */
 export class ServerApiRequester {
@@ -132,8 +135,14 @@ export class ServerApiRequester {
         headers:
           body === undefined
             ? { Accept: "application/json" }
-            : { Accept: "application/json", "Content-Type": "application/json" },
-        body: body === undefined || body instanceof ArrayBuffer ? body : JSON.stringify(body),
+            : {
+                Accept: "application/json",
+                "Content-Type": body instanceof Blob ? body.type : "application/json",
+              },
+        body:
+          body === undefined || body instanceof ArrayBuffer || body instanceof Blob
+            ? body
+            : JSON.stringify(body),
         signal,
       });
     } catch {

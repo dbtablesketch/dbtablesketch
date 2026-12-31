@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | a beta at the end of milestone 0.5.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 278 / 338 features accepted, 1310 / 1442 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 278 / 339 features accepted, 1310 / 1450 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -252,13 +252,12 @@ in [HISTORY.md](HISTORY.md).
   parts), which merges only once 0.5.0 is released. **No beta is released
   before `proposals-panel` has merged**: a program can send a proposal, and nobody
   could see it.
-- Open: `fix/index-expressions` for #1386, small fixes: the Tables list shows an index's
-  expression and keeps it, the order and the prefix length when columns are picked, and the
-  website's structured data names the Apache-2.0. With them AI-03.4's speed, which failed
-  on `develop` at `8fce031f` (52 ms, then 56 and 61, of 50): a running answer keeps the
-  blocks that did not change, a frame draws at most 500 new characters, not 800, and
-  no section keeps a copy of the whole text any more, whose garbage was the longest
-  part of those tasks (#1438). It waits for CI.
+- Small fixes merged (#1438 for #1386, 2026-12-31): the Tables list shows an index's
+  expression and keeps it, and a long answer of the assistant is drawn within AI-03.4's
+  50 ms. The owner's findings of 2026-12-31 merged (#1444 for #1443 and #1445): each
+  tool's own pointer, a thick laser, and an account menu on the dashboard and in the
+  settings of a server. Running beside `proposals-panel`: `docs-in-the-palette` (#1442
+  for #1263, three parts), which merges after `stable-and-beta-site`.
 - Connect an agent and the reference pages merged and folded (#1420 for #221, part
   issues #1415 to #1419; plan in `archive/mcp-setup-and-reference/`): the page of one's
   API tokens has the settings for four programs, a release carries `openapi-v1.json` and
@@ -360,6 +359,10 @@ in [HISTORY.md](HISTORY.md).
 - A person's own AI key on a self-hosted server is planned (owner, 2026-12-30):
   AI-13, D37, task `own-ai-key` in milestone 1.0.0, after `assistant-panel` and
   `assistant-findings`, not started.
+- A photo for the avatar is planned (owner, 2026-12-31): AC-07 with 8 criteria and D40,
+  task `profile-photo` in milestone 0.5.0, four parts, not started. A file of up to 5 MB is
+  made small in the browser, and only that picture is sent and kept. The design preview
+  gets it first.
 - Following a person and drawing together while presenting are planned (owner,
   2026-12-31): RT-08 and RT-09 with 15 criteria and D39, task
   `follow-and-draw-together` in milestone 1.0.0, about 6 parts, not started. It is
@@ -795,5 +798,7 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2026-12-30: Small fixes on `fix/index-expressions` (#1386): expressions of an
   index in the Tables list, the license in the website's structured data, and
   less work in each frame of a long answer (AI-03.4).
+- 2026-12-31: Merged the small fixes (#1438) and the owner's findings (#1444); planned
+  a photo for the avatar (AC-07, D40) and wrote the plan of `follow-and-draw-together`.
 - 2026-12-31: A Move tool for drawings while presenting (#1484, CV-20.12): 1310 / 1442.
 - 2026-12-31: The `performance` job prints its runner's processor (#1485): one commit passed twice and failed twice.
