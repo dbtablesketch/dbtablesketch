@@ -455,6 +455,9 @@ Decision: D26 in `04-decisions.md`.
 - RT-05 Undo and redo of one's own steps only
 - RT-06 Code mode with several people
 - RT-07 Saving and versions while live: changes are saved as they are made
+- RT-08 Follow a person: the canvas goes along with theirs (owner 2026-12-31, D39)
+- RT-09 Draw together while presenting: a toggle shares one's drawings with
+  everybody who presents the diagram (owner 2026-12-31, D39)
 
 ## 21. Discussions
 

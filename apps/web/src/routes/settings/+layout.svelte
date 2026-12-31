@@ -13,6 +13,7 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
+  import AccountMenu from "#lib/features/accounts/account-menu.svelte";
   import { goToSignIn } from "#lib/features/settings/go-to-sign-in.ts";
   import SettingsFrame from "#lib/features/settings/settings-frame.svelte";
   import { provideSettingsSession } from "#lib/features/settings/settings-session.svelte.ts";
@@ -83,6 +84,9 @@
       }))
     : null}
 >
+  {#snippet cornerButton()}
+    {#if session.status === "ready"}<AccountMenu user={session.user} />{/if}
+  {/snippet}
   {#if session.status === "ready"}
     {@render children()}
   {:else if session.status === "failed"}

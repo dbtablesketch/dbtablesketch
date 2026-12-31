@@ -1383,6 +1383,10 @@ export const messages = {
     sessionDescription: "Sign out of this browser, or of every browser and device at once.",
     signOut: "Sign out",
     signingOut: "Signing out...",
+    /** The avatar in the corner of the dashboard and the settings pages. */
+    accountMenu: "Your account",
+    profileSettings: "Profile settings",
+    notSignedOut: "You are still signed in.",
     signOutEverywhere: "Sign out everywhere",
     signOutEverywhereTitle: "Sign out on every device and browser?",
     signOutEverywhereDescription:
