@@ -55,6 +55,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - No key, token or secret in an example looks like a real one.
 - Parts 1 to 3 commit and do not push: each push runs the whole of CI, whose runners the beta's last feature needs. Part 4 pushes everything once and reads the checks. This goes before every line about pushing and about reading the check runs of the part before.
 - Another session works on `feat/assistant-findings` (#1490). Leave its worktree alone.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
