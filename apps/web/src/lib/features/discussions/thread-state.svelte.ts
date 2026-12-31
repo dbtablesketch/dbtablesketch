@@ -39,7 +39,7 @@ type ReadyThread = {
   olderCursor: string | null;
 };
 
-/** What a thread tells the panel. */
+/** What a thread tells the state that it is open in. */
 export type ThreadEvents = {
   /** Something was stored that the list shows, also after the thread was left. */
   onChanged(thread: ThreadState): void;
@@ -430,7 +430,7 @@ export class ThreadState {
     }
   }
 
-  /** The panel shows something else from now on. What was typed and what is on its way go on. */
+  /** Neither the panel nor the bubble shows it from now on. What was typed and what is on its way go on. */
   leave(): void {
     this.#isLeft = true;
     this.#readCount += 1;

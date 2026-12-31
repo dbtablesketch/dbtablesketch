@@ -3,7 +3,7 @@
 import type { FindObject } from "#lib/features/discussions/discussion-object.ts";
 import type { DiscussionAnchor, PinnedThread } from "#lib/server-api/discussions-client.ts";
 
-import type { Box, CanvasThread } from "./pin-places.ts";
+import { placePins, type Box, type CanvasThread, type ShownPin } from "./pin-places.ts";
 
 /**
  * Those that have a spot now. A pin whose object was deleted is at the spot it had then (DS-13.2). One
@@ -26,3 +26,8 @@ export function threadsOnCanvas(
     return [{ threadId, anchor, pin, startedBy, answerCount, isUnread, isResolved }];
   });
 }
+
+/** The pins of those threads. */
+export const pinsOnCanvas = (
+  ...[pinnedThreads, findObject, boxOf]: Parameters<typeof threadsOnCanvas>
+): ShownPin[] => placePins(threadsOnCanvas(pinnedThreads, findObject, boxOf), boxOf);

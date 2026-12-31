@@ -18,10 +18,14 @@ export type ThreadToolPorts = {
   load: () => Promise<boolean>;
   /** Calls back once the page has a canvas. */
   whenCanvasShown: (then: () => void) => void;
-  /** The state of the discussions with what is typed, null until it is loaded. */
-  discussions: () => DiscussionsState | null;
+  /** The state of the canvas threads with what is typed, null until it is loaded. */
+  threads: () => DiscussionsState | null;
   /** Shows the pin of a thread that was just stored. */
   showStarted: (started: StartedThread, pin: Place) => void;
+  /** Opens that thread beside its pin, in place of the field. */
+  openStarted: (started: StartedThread) => void;
+  /** Closes the thread that is open beside another pin. */
+  closeOpenThread: () => void;
   tellNotLoaded: () => void;
 };
 
@@ -54,7 +58,7 @@ export class ThreadTool {
 
   /** What is typed beside the pin, or was typed beside the last one. */
   get draft(): NewThreadDraft | null {
-    return this.#ports.discussions()?.drafts.newCanvasThread ?? null;
+    return this.#ports.threads()?.drafts.newCanvasThread ?? null;
   }
 
   /**
@@ -100,6 +104,7 @@ export class ThreadTool {
     }
     this.aimedPin = null;
     this.lastSpot = spot;
+    this.#ports.closeOpenThread();
     this.newPin = newPin;
     draft.setAnchor(newPin.anchor);
     return true;
@@ -113,19 +118,21 @@ export class ThreadTool {
   /** Stores the thread and goes back to the Select tool; null when it was not stored. */
   async send(): Promise<StartedThread | null> {
     const { newPin: sentPin } = this;
-    const discussions = this.#ports.discussions();
-    if (sentPin === null || discussions === null) {
+    const threads = this.#ports.threads();
+    if (sentPin === null || threads === null) {
       return null;
     }
-    const started = await discussions.startCanvasThread(sentPin.pin);
+    const started = await threads.startCanvasThread(sentPin.pin);
     if (started === null) {
       // Closed meanwhile, it shows again with what was typed and why it was not stored.
       this.newPin ??= sentPin;
       return null;
     }
     this.#ports.showStarted(started, sentPin.pin);
+    // Closed meanwhile, it stays closed.
     if (this.newPin === sentPin) {
       this.newPin = null;
+      this.#ports.openStarted(started);
     }
     this.leave();
     return started;

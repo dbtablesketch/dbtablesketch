@@ -1,5 +1,6 @@
 <!--
-  The right panel's Discussions tab (DS-02): the list, one discussion, or the field for a new one. It
+  The right panel's Discussions tab (DS-02): the list, one discussion, or the field for a new one. The
+  Threads tab has it too, with the canvas threads (DS-12.5). It
   takes the state and what only the editor around it knows, so the design preview and the real editor
   share it. It reads when it opens and when the page becomes visible again (D4 of the
   discussions-panel plan).
@@ -207,6 +208,7 @@
         {reader}
         {readOnlyReason}
         isMarkingRead={end === null}
+        isAnnouncing={thread !== discussions.threadBesidePin}
         accessEndedReason={end === "access_ended" ? readOnlyReason : null}
         {describeObject}
         {now}

@@ -186,6 +186,24 @@ describe("each request and its answer", () => {
     ]);
   });
 
+  test("DS-12.6 the list and Mark all as read of the canvas threads say their kind", async () => {
+    const sent: { path: string; body: unknown }[] = [];
+    const fetchFunction = (async (path: RequestInfo | URL, init?: RequestInit) => {
+      const isRead = init?.method === "PUT";
+      sent.push({ path: String(path), body: isRead ? JSON.parse(String(init?.body)) : undefined });
+      return isRead ? new Response(null, { status: 204 }) : Response.json(listBody);
+    }) as typeof fetch;
+    const words = { unreachable: "No answer.", unexpectedAnswer: "Odd answer." };
+    const client = new DiscussionsClient("shop/1", words, fetchFunction, "canvas_thread");
+    await client.listThreads("open", null, null);
+    await client.markAllRead(9);
+    const path = "/api/diagrams/shop%2F1/discussions";
+    expect(sent).toEqual([
+      { path: `${path}?status=open&kind=canvas_thread`, body: undefined },
+      { path: `${path}/read`, body: { discussion_count: 9, kind: "canvas_thread" } },
+    ]);
+  });
+
   test("DS-02.6 a thread is read from its newest page backwards", async () => {
     const { client, requests } = clientAnswering({
       ...threadBody,

@@ -53,6 +53,8 @@
     readOnlyReason: string;
     /** Whether what is seen is marked as read; not once the access or the session ended. */
     isMarkingRead: boolean;
+    /** Whether a screen reader hears of new messages here, and not where the thread is open too. */
+    isAnnouncing?: boolean;
     /** What a thread that is not there says once the diagram is out of reach, else null. */
     accessEndedReason: string | null;
     describeObject: DescribeObject;
@@ -79,6 +81,7 @@
     reader,
     readOnlyReason,
     isMarkingRead,
+    isAnnouncing = true,
     accessEndedReason,
     describeObject,
     now,
@@ -232,7 +235,11 @@
 
   /** What a screen reader hears of messages that came in while the thread is open (DS-02.7). */
   let announcement = $state.raw({ text: "" });
-  const announcer = new MessageAnnouncer((text) => (announcement = { text }));
+  const announcer = new MessageAnnouncer((text) => {
+    if (isAnnouncing) {
+      announcement = { text };
+    }
+  });
   onDestroy(() => announcer.stop());
 
   $effect(() => {

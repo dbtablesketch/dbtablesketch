@@ -94,3 +94,48 @@ export async function startCanvasThreadThroughApi(
   expect(started.status()).toBe(201);
   return threadId;
 }
+
+export const bubbleButton = (page: Page, name: string): Locator =>
+  bubble(page).getByRole("button", { name, exact: true });
+export const bubbleReply = (page: Page): Locator =>
+  bubble(page).getByRole("textbox", { name: "Reply" });
+export const bubbleMessages = (page: Page): Locator =>
+  bubble(page).locator("[data-discussion-message]");
+export const bubbleMessage = (page: Page, text: string): Locator =>
+  bubbleMessages(page).filter({ hasText: text });
+
+/** The rows of the Threads tab, in the order of the list. */
+export const threadRows = (page: Page): Locator =>
+  threadsPanel(page).locator("[data-discussion-row]");
+export const threadRow = (page: Page, text: string): Locator =>
+  threadRows(page).filter({ hasText: text });
+
+export async function openThreadsTab(page: Page): Promise<void> {
+  await threadsTab(page).click();
+  await expect(threadsPanel(page).locator("[data-discussion-list]")).toBeVisible();
+  await expect(threadsPanel(page)).not.toContainText("Loading threads...");
+}
+
+/** Opens a thread in the Threads tab. */
+export async function openThreadInTab(page: Page, text: string): Promise<void> {
+  await threadRow(page, text).getByRole("button").click();
+  await expect(threadsPanel(page).locator("[data-discussion-message]").first()).toBeVisible();
+}
+
+/** Opens a thread by its pin. */
+export async function openPin(page: Page, name: string | RegExp): Promise<void> {
+  await pinNamed(page, name).click();
+  await expect(bubbleMessages(page).first()).toBeVisible();
+}
+
+/** The point of the pin is in the middle of the canvas. */
+export async function expectPinInMiddle(page: Page, pin: Locator): Promise<void> {
+  await expect
+    .poll(async () => {
+      const [pinBox, canvasBox] = [await boxOf(pin), await boxOf(canvas(page))];
+      const across = pinBox.x + pinBox.width / 2 - (canvasBox.x + canvasBox.width / 2);
+      const down = pinBox.y + pinBox.height - (canvasBox.y + canvasBox.height / 2);
+      return Math.max(Math.abs(across), Math.abs(down));
+    })
+    .toBeLessThanOrEqual(2);
+}

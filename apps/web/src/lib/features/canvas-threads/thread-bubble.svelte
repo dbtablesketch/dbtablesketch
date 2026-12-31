@@ -40,7 +40,7 @@
   }
 </script>
 
-<!-- Its keys are its own, and the focus starts on it. -->
+<!-- Its keys and its wheel are its own, and the focus starts on it. -->
 <div
   bind:this={bubble}
   bind:offsetHeight={height}
@@ -49,7 +49,7 @@
   tabindex="-1"
   data-thread-bubble
   data-canvas-control
-  class="absolute top-0 left-0 z-30 flex flex-col overflow-hidden rounded-lg border bg-card text-card-foreground shadow-lg outline-none"
+  class="nowheel absolute top-0 left-0 z-30 flex flex-col overflow-hidden rounded-lg border bg-card text-card-foreground shadow-lg outline-none"
   style="width: {bubbleWidth}px; max-height: {place.mostHeight}px; transform: translate({place.x}px, {place.y}px);"
   onkeydown={handleKey}
 >

@@ -41,10 +41,14 @@ export class DiscussionSummary {
     return this.#answer?.canvasThreads ?? [];
   }
 
+  hasCanvasThread(threadId: string): boolean {
+    return this.canvasThreads.some(({ id }) => id === threadId);
+  }
+
   /** Shows a canvas thread that was just stored here, before the next answer has it too. */
   addCanvasThread(started: PinnedThread): void {
     const answer = this.#answer;
-    if (answer !== null && !answer.canvasThreads.some(({ id }) => id === started.id)) {
+    if (answer !== null && !this.hasCanvasThread(started.id)) {
       this.#answer = { ...answer, canvasThreads: [...answer.canvasThreads, started] };
     }
   }
@@ -52,6 +56,16 @@ export class DiscussionSummary {
   /** All unread discussions, resolved ones too. */
   get unreadCount(): number {
     return this.#answer?.unreadCount ?? 0;
+  }
+
+  /** All unread canvas threads, resolved ones too (DS-12.5). */
+  get unreadCanvasThreadCount(): number {
+    return this.#answer?.unreadCanvasThreadCount ?? 0;
+  }
+
+  /** Resolves once there are numbers, or the server gave none. */
+  readOnce(): Promise<void> {
+    return this.read(0);
   }
 
   /**

@@ -1787,12 +1787,12 @@
     },
   });
 
-  // The link to a discussion (DS-02.5). An id of none opens the panel too, which says so.
+  // The link to a discussion (DS-02.5) or a canvas thread (DS-12.6). An id of none opens the panel too, which says so.
   if (discussionsInEditor && discussions) {
     followAskedAddress({
       isReady: () => controller.status === "ready" && discussions.isOffered && !host.isBehindDocs,
       take: discussionsInEditor.takeAsked,
-      show: (threadId) => discussions.showThread(threadId),
+      show: (threadId) => void discussions.showLinked(threadId),
     });
   }
 
@@ -2450,6 +2450,8 @@
   );
   /** Whether a canvas thread is being put (DS-11.1). */
   const isPuttingThread = $derived(areThreadsSeen && (discussions?.threadTool.isInUse ?? false));
+  /** Whether a thread is open beside its pin (DS-12.1). */
+  const isPinOpen = $derived(areThreadsSeen && (discussions?.openCanvasThread.isOpen ?? false));
   /** The colors of the people who are here, which their pins have too. */
   const nobodysColors: ReadonlyMap<string, number> = new Map();
   const colorsHere = $derived(presence?.others.colorNumbers ?? nobodysColors);
@@ -2838,6 +2840,21 @@
                 {/if}
               {/await}
             {/snippet}
+            {#snippet openThread(canvasView: CanvasLayerView)}
+              {#await discussionsInEditor?.loadThreadBubble() then OpenThread}
+                {#if OpenThread && discussions}
+                  <OpenThread {discussions} {canvasView} />
+                {/if}
+              {/await}
+            {/snippet}
+            {#snippet bubbleOverCanvas(canvasView: CanvasLayerView)}
+              {#if isPuttingThread}
+                {@render newThread(canvasView)}
+              {/if}
+              {#if isPinOpen}
+                {@render openThread(canvasView)}
+              {/if}
+            {/snippet}
             {#snippet choosingLine()}
               {#await choosingDiscussions?.loadChoosingLine() then ChoosingLine}
                 {#if ChoosingLine && discussions && choosingDiscussions}
@@ -2862,8 +2879,11 @@
               threadTool={discussions?.threadTool.canPlace
                 ? discussionsInEditor?.threadTool
                 : undefined}
-              bubbleOverCanvas={isPuttingThread ? newThread : undefined}
-              onEmptyCanvasClick={() => discussions?.threadTool.close()}
+              bubbleOverCanvas={isPuttingThread || isPinOpen ? bubbleOverCanvas : undefined}
+              onEmptyCanvasClick={() => {
+                discussions?.threadTool.close();
+                discussions?.openCanvasThread.close();
+              }}
               lineOverCanvas={choosingDiscussions ? choosingLine : undefined}
             />
           {/snippet}
@@ -2898,6 +2918,11 @@
               onShowOnCanvas={showDiscussedObject}
               whenCanvasShown={(then) => void withCanvasShown(layout, then)}
             />
+          {/if}
+        {/snippet}
+        {#snippet threadsTab()}
+          {#if discussionsInEditor && discussions}
+            <discussionsInEditor.CanvasThreadsTab {discussions} openCount={session.openCount} />
           {/if}
         {/snippet}
         {#snippet proposalsTab()}
@@ -2938,6 +2963,17 @@
                         }
                       : {}),
                     content: discussionsTab,
+                  },
+                  {
+                    id: "threads" as const,
+                    label: discussionsInEditor.threadsLabel,
+                    ...(discussions.summary.unreadCanvasThreadCount > 0
+                      ? {
+                          count: discussions.summary.unreadCanvasThreadCount,
+                          countNote: discussionsInEditor.unreadThreadsNote,
+                        }
+                      : {}),
+                    content: threadsTab,
                   },
                 ]
               : []),

@@ -39,14 +39,14 @@
     height: canvas.viewRectangle.height * canvas.zoom,
   });
   const hasRoom = $derived(hasRoomForThread(canvasSize));
-  const openThread = $derived(threads.bubble.openThread);
+  const openThread = $derived(threads.state.threadBesidePin);
 
   // On a canvas too narrow or too low for it the thread is in the Threads tab (DS-12.3).
   $effect(() => {
     if (openThread !== null && !hasRoom) {
       const { id } = openThread;
+      threads.state.askForThread(id);
       threads.close();
-      threads.tab.askForThread(id);
       editor.showRightPanelTab("threads");
     }
   });
@@ -169,7 +169,7 @@
       >
         {#if threads.newPin !== null}
           <NewCanvasThread
-            draft={threads.bubble.newThread}
+            draft={threads.state.drafts.newCanvasThread}
             discussedObject={threads.describeObject(threads.newPin.anchor)}
             onSend={() => void send()}
             onClose={() => threads.close()}

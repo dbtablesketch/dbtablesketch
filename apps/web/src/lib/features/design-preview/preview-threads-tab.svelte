@@ -22,7 +22,7 @@
 </script>
 
 <DiscussionsPanel
-  discussions={threads.tab}
+  discussions={threads.state}
   words={canvasThreadMessages.words}
   isOfCanvasThreads
   reader={threads.reader}

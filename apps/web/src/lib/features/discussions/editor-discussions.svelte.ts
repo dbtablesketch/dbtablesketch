@@ -1,5 +1,6 @@
 // The discussions of the diagram open in the editor (DS-02): the commands that open them, their numbers
-// (DS-03), and the panel with its state once it was loaded, which outlives the tab. Nothing of the
+// (DS-03), and the panel with its state once it was loaded, which outlives the tab. The threads on the
+// canvas are with them (DS-11, DS-12). Nothing of the
 // panel is loaded before the tab is first shown (DS-10.6).
 import type { Id, IndexEntry } from "@dbtablesketch/core-protocol";
 import { untrack } from "svelte";
@@ -8,11 +9,13 @@ import { SvelteMap } from "svelte/reactivity";
 
 import type { EditorCommand } from "#lib/commands/command-registry.ts";
 import { shownNameOf } from "#lib/features/canvas-ui/name-with-schema.ts";
+import { OpenCanvasThread } from "#lib/features/canvas-threads/open-canvas-thread.svelte.ts";
 import {
   ThreadTool,
   type ThreadToolPorts,
 } from "#lib/features/canvas-threads/thread-tool.svelte.ts";
 import { threadToolCommand } from "#lib/features/canvas-threads/thread-tool-command.ts";
+import { threadsTabCommand } from "#lib/features/canvas-threads/threads-tab-command.ts";
 import type { FindDiscussMenuItem } from "#lib/features/canvas-ui/discuss-menu-item.ts";
 import type {
   AnchorNumbers,
@@ -34,7 +37,6 @@ import {
 import type { FoundObject } from "./discussion-object.ts";
 import type { DiscussionsEnd } from "./discussion-rights.ts";
 import { DiscussionSummary } from "./discussion-summary.svelte.ts";
-import type { DiscussionsState } from "./discussions-state.svelte.ts";
 import { pollWhileVisible } from "./discussion-polling.ts";
 import { LiveDiscussions } from "./live-discussions.svelte.ts";
 import type { OpenedDiscussions } from "./open-discussions.ts";
@@ -56,6 +58,9 @@ export type EditorDiscussionsPorts = {
   /** Loads what the Thread tool shows and takes its input with. */
   loadNewThread: () => Promise<unknown>;
   tellOfThreadTool: { notLoaded: () => void; cannotPlace: () => void };
+  /** Loads the bubble beside a pin. */
+  loadThreadBubble: () => Promise<unknown>;
+  tellThreadNotLoaded: () => void;
   /** Loads the panel and who reads it. `onChange` is to be called after each own write and read mark. */
   open: (onChange: () => void) => Promise<OpenedDiscussions>;
 };
@@ -76,6 +81,8 @@ export class EditorDiscussions {
   readonly findMenuItem: FindDiscussMenuItem;
   /** Puts canvas threads (DS-11). */
   readonly threadTool: ThreadTool;
+  /** What is open beside a pin (DS-12). */
+  readonly openCanvasThread: OpenCanvasThread;
 
   readonly #ports: EditorDiscussionsPorts;
   /** What was deleted since the page was opened, by its id. One that came back is in the index again. */
@@ -86,7 +93,7 @@ export class EditorDiscussions {
   /** The panel from before that, for the same person when they are back. */
   #earlier = $state.raw<OpenedDiscussions | null>(null);
   /** What was asked for before the panel was there. */
-  #showAsked: ((discussions: DiscussionsState) => void) | null = null;
+  #showAsked: ((opened: OpenedDiscussions) => void) | null = null;
 
   constructor(ports: EditorDiscussionsPorts) {
     this.#ports = ports;
@@ -95,6 +102,7 @@ export class EditorDiscussions {
     this.live = new LiveDiscussions({
       summary: this.summary,
       panel: () => this.opened?.discussions ?? null,
+      canvasThreads: () => this.opened?.canvasThreads ?? null,
       canRead,
     });
     const commandPorts: DiscussionCommandPorts = {
@@ -107,9 +115,12 @@ export class EditorDiscussions {
     this.threadTool = new ThreadTool({
       canvas: ports.canvas,
       canPlace: () => this.isOffered && this.level !== "view",
-      load: () => this.#loadThreadTool(),
+      // Its thread opens in the bubble once it is stored.
+      load: () => this.#loadWith(ports.loadNewThread, ports.loadThreadBubble),
       whenCanvasShown: ports.whenCanvasShown,
-      discussions: () => this.opened?.discussions ?? null,
+      threads: () => this.opened?.canvasThreads ?? null,
+      openStarted: (started) => this.openCanvasThread.openStarted(started),
+      closeOpenThread: () => this.openCanvasThread.close(),
       showStarted: ({ thread }, pin) => {
         const { id, anchor, lastAnchorName, status, startedBy } = thread;
         this.summary.addCanvasThread({
@@ -121,7 +132,20 @@ export class EditorDiscussions {
       },
       tellNotLoaded: ports.tellOfThreadTool.notLoaded,
     });
-    this.commands = [...createDiscussionCommands(commandPorts), threadToolCommand(this.threadTool)];
+    this.openCanvasThread = new OpenCanvasThread({
+      threads: () => this.opened?.canvasThreads ?? null,
+      load: () => this.#loadWith(ports.loadThreadBubble),
+      closeNewThread: () => this.threadTool.close(),
+      showInTab: (threadId) =>
+        this.#showInPanel("threads", ({ canvasThreads }) => canvasThreads.askForThread(threadId)),
+      whenCanvasShown: ports.whenCanvasShown,
+      tellNotLoaded: ports.tellThreadNotLoaded,
+    });
+    this.commands = [
+      ...createDiscussionCommands(commandPorts),
+      threadsTabCommand(ports.layout, () => this.isOffered),
+      threadToolCommand(this.threadTool),
+    ];
     this.findMenuItem = createDiscussMenuItems(commandPorts);
   }
 
@@ -164,7 +188,10 @@ export class EditorDiscussions {
   /** Whether leaving the editor would lose something that was typed and not sent. */
   get hasUnsentText(): boolean {
     const opened = this.opened ?? this.#earlier;
-    return opened?.discussions.drafts.hasUnsentText ?? false;
+    return (
+      opened !== null &&
+      [opened.discussions, opened.canvasThreads].some(({ drafts }) => drafts.hasUnsentText)
+    );
   }
 
   /**
@@ -227,6 +254,11 @@ export class EditorDiscussions {
     return anchorOfSelection(selection.selectedIds, (objectId) => index.get(objectId)?.kind);
   }
 
+  /** Whether it is known which objects the open diagram has. */
+  get isIndexLoaded(): boolean {
+    return this.#ports.isIndexLoaded();
+  }
+
   /** An object with the name it has now, or the one it had when it was deleted here (DS-05.1). */
   findObject(kind: DiscussedObjectId["kind"], objectId: string): FoundObject {
     const entry = this.#ports.index.get(objectId);
@@ -270,23 +302,36 @@ export class EditorDiscussions {
 
   /** Opens the tab with an empty field about this; nothing is stored before Send (DS-02.1). */
   startNew(anchor: DiscussionAnchor): void {
-    this.#showInPanel((discussions) => discussions.askForNewThread(anchor));
+    this.#showInPanel("discussions", ({ discussions }) => discussions.askForNewThread(anchor));
+  }
+
+  /**
+   * Opens what a link asks for: a canvas thread at its pin (DS-12.6), and anything else in the
+   * Discussions tab. Only the numbers say which it is.
+   */
+  async showLinked(threadId: string): Promise<void> {
+    await this.summary.readOnce();
+    if (this.summary.hasCanvasThread(threadId)) {
+      this.openCanvasThread.openAtPin(threadId);
+    } else {
+      this.showThread(threadId);
+    }
   }
 
   /** Opens the tab with this discussion, by the id that a link has (DS-02.5). */
   showThread(threadId: string): void {
-    this.#showInPanel((discussions) => discussions.askForThread(threadId));
+    this.#showInPanel("discussions", ({ discussions }) => discussions.askForThread(threadId));
   }
 
   /** Opens the tab with the open discussions of an object, as its badge does (DS-03.2). */
   showThreadsOf(object: DiscussedObjectId): void {
-    this.#showInPanel((discussions) => discussions.askForThreadsOf(object));
+    this.#showInPanel("discussions", ({ discussions }) => discussions.askForThreadsOf(object));
   }
 
-  #showInPanel(show: (discussions: DiscussionsState) => void): void {
-    this.#ports.layout.showRightPanelTab("discussions");
+  #showInPanel(tab: "discussions" | "threads", show: (opened: OpenedDiscussions) => void): void {
+    this.#ports.layout.showRightPanelTab(tab);
     if (this.opened !== null) {
-      show(this.opened.discussions);
+      show(this.opened);
       return;
     }
     this.#showAsked = show;
@@ -301,9 +346,10 @@ export class EditorDiscussions {
     }
   }
 
-  async #loadThreadTool(): Promise<boolean> {
+  /** Loads the panel's state and more; false when something of it did not come. */
+  async #loadWith(...loadMore: (() => Promise<unknown>)[]): Promise<boolean> {
     try {
-      await Promise.all([this.load(), this.#ports.loadNewThread()]);
+      await Promise.all([this.load(), ...loadMore.map((load) => load())]);
     } catch {
       return false;
     }
@@ -321,7 +367,7 @@ export class EditorDiscussions {
       });
       const opened = this.#earlier?.userId === newlyOpened.userId ? this.#earlier : newlyOpened;
       this.#earlier = null;
-      this.#showAsked?.(opened.discussions);
+      this.#showAsked?.(opened);
       this.#showAsked = null;
       this.opened = opened;
     } catch {

@@ -1,12 +1,14 @@
 <!--
   The pins of the canvas threads on the editor's canvas (DS-12.1), in diagram units: says where its objects
-  are. Loaded once the diagram has a canvas thread (load-discussions-panel.ts).
+  are, and moves the canvas to a pin that is asked for. Loaded once the diagram has a canvas thread (load-discussions-panel.ts).
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
+
   import { pinColorNumber } from "#lib/features/canvas-threads/pin-colors.ts";
-  import { placePins, type Box } from "#lib/features/canvas-threads/pin-places.ts";
+  import type { Box } from "#lib/features/canvas-threads/pin-places.ts";
   import ThreadPinsLayer from "#lib/features/canvas-threads/thread-pins-layer.svelte";
-  import { threadsOnCanvas } from "#lib/features/canvas-threads/threads-on-canvas.ts";
+  import { pinsOnCanvas } from "#lib/features/canvas-threads/threads-on-canvas.ts";
   import {
     discussedObject,
     type DescribeObject,
@@ -16,6 +18,7 @@
   import type { DiscussionAnchor } from "#lib/server-api/discussions-client.ts";
   import { useDiagramIndex } from "#lib/state/diagram-index.svelte.ts";
   import { useLayoutState } from "#lib/state/layout-state.svelte.ts";
+  import { useViewportState } from "#lib/state/viewport-state.svelte.ts";
 
   import type { CanvasLayerView } from "./canvas-layer-view.ts";
   import { objectBoxes } from "./discussed-boxes.ts";
@@ -31,6 +34,7 @@
 
   const index = useDiagramIndex();
   const layout = useLayoutState();
+  const viewport = useViewportState();
 
   const boxes = $derived(
     objectBoxes(index, canvasView.nodes, canvasView.detail, layout.columnDisplay),
@@ -38,9 +42,23 @@
   const boxOf = (anchor: DiscussionAnchor): Box | null =>
     anchor.kind === "diagram" ? null : (boxes.get(anchor.id) ?? null);
   const findObject: FindObject = (kind, objectId) => discussions.findObject(kind, objectId);
-  const pins = $derived(
-    placePins(threadsOnCanvas(discussions.pinnedThreads, findObject, boxOf), boxOf),
-  );
+  const pins = $derived(pinsOnCanvas(discussions.pinnedThreads, findObject, boxOf));
+
+  const openThread = $derived(discussions.openCanvasThread);
+  $effect(() => {
+    const threadId = openThread.threadIdToShow;
+    if (threadId === null || !discussions.isIndexLoaded) {
+      return;
+    }
+    // Without a place, as on a group without tables, there is nothing to move to.
+    const pin = pins.find(({ threads }) => threads.some((thread) => thread.threadId === threadId));
+    untrack(() => {
+      openThread.threadIdToShow = null;
+      if (pin !== undefined) {
+        viewport.centerOn({ x: pin.x, y: pin.y, w: 0, h: 0 });
+      }
+    });
+  });
 
   /** The names that deleted objects had, which the server says with their threads. */
   const lastNames = $derived(
@@ -59,13 +77,12 @@
     );
 </script>
 
-<!-- Part 4 of the canvas-threads plan opens the bubble with a pin's thread. -->
 <ThreadPinsLayer
   {pins}
   view={canvasView.viewRectangle}
   zoom={canvasView.zoom}
-  openThreadId={null}
+  openThreadId={openThread.threadIds[0] ?? null}
   {describeObject}
   colorNumberOf={(person) => pinColorNumber(person?.id ?? null, colorsHere)}
-  onOpen={() => {}}
+  onOpen={({ threads }) => void openThread.openPin(threads.map(({ threadId }) => threadId))}
 />

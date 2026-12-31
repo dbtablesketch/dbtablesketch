@@ -72,10 +72,8 @@ export class PreviewCanvasThreads {
   readonly viewer: DiscussionParticipant;
   readonly reader: DiscussionReader;
   readonly isConnectingShown: boolean;
-  /** What the bubble shows: a thread, the field for a new one, or nothing with its list. */
-  readonly bubble: DiscussionsState;
-  /** What the Threads tab shows. Part 4 of the plan makes one state of the two. */
-  readonly tab: DiscussionsState;
+  /** What the Threads tab shows, and the thread in the bubble. */
+  readonly state: DiscussionsState;
 
   readonly #diagram: PreviewDiagram;
   readonly #everybody: readonly DiscussionParticipant[];
@@ -102,17 +100,12 @@ export class PreviewCanvasThreads {
         return requests.startThread(newThread);
       },
     };
-    const createState = (otherState: () => DiscussionsState) =>
-      new DiscussionsState({
-        requests: tellingOfChanges(placing, () => {
-          void this.read();
-          otherState().readAgain(true);
-        }),
-        makeId: newObjectId,
-        unexpectedAnswer: discussionMessages.requests.unexpectedAnswer,
-      });
-    this.bubble = createState(() => this.tab);
-    this.tab = createState(() => this.bubble);
+    this.state = new DiscussionsState({
+      requests: tellingOfChanges(placing, () => void this.read()),
+      kind: "canvas_thread",
+      makeId: newObjectId,
+      unexpectedAnswer: discussionMessages.requests.unexpectedAnswer,
+    });
   }
 
   /** Reads what the pins show. */
@@ -152,7 +145,7 @@ export class PreviewCanvasThreads {
       ),
     );
 
-  readonly openThreadId: string | null = $derived.by(() => this.bubble.openThread?.id ?? null);
+  readonly openThreadId: string | null = $derived.by(() => this.state.threadBesidePin?.id ?? null);
 
   /** Whether anything is open beside a pin. */
   get isBubbleOpen(): boolean {
@@ -183,23 +176,28 @@ export class PreviewCanvasThreads {
   /** A click with the Thread tool: a pin there with a field beside it, or away with one that is empty. */
   placeAt(spot: Place, canvas: PreviewCanvasView): void {
     if (this.newPin !== null) {
-      if (!this.bubble.newThread.isUnsent) {
+      if (!this.state.drafts.newCanvasThread.isUnsent) {
         this.close();
       }
       return;
     }
     this.close();
     this.newPin = newPinAt(spot, connectableObjects(canvas), this.#diagram.notes);
-    this.bubble.showNewThread(this.newPin.anchor);
+    this.state.drafts.newCanvasThread.setAnchor(this.newPin.anchor);
   }
 
   /** Stores the new thread, whose bubble stays open; false when it was not stored. */
   async send(): Promise<boolean> {
-    const isStored = await this.bubble.startThread();
-    if (isStored) {
-      this.newPin = null;
+    const started =
+      this.newPin === null ? null : await this.state.startCanvasThread(this.newPin.pin);
+    if (started === null) {
+      return false;
     }
-    return isStored;
+    if (this.newPin !== null) {
+      this.newPin = null;
+      this.state.showStartedBesidePin(started);
+    }
+    return true;
   }
 
   openPin({ threads }: ShownPin): void {
@@ -214,14 +212,14 @@ export class PreviewCanvasThreads {
   open(threadId: string): void {
     this.newPin = null;
     this.gatheredIds = null;
-    void this.bubble.showThread(threadId);
+    void this.state.showBesidePin(threadId);
   }
 
   /** What was typed stays, and is there again when the thread or another new one is opened. */
   close(): void {
     this.newPin = null;
     this.gatheredIds = null;
-    this.bubble.showList();
+    this.state.closeBesidePin();
   }
 
   /** Moves the canvas to the pin of a thread. */

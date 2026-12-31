@@ -23,6 +23,9 @@ export type DiscussedObjectId = { kind: "table" | "group" | "note"; id: string }
 
 export type DiscussionStatus = "open" | "resolved";
 
+/** A thread without a pin or with one (D36). It is one or the other from its start. */
+export type ThreadKind = "discussion" | "canvas_thread";
+
 /** Somebody who wrote, started or resolved; null in their place when the account was deleted. */
 export type DiscussionParticipant = { id: string; name: string };
 
@@ -167,13 +170,23 @@ export interface DiscussionRequests {
   attachThread(threadId: string, anchor: DiscussionAnchor): Promise<DiscussionThread>;
 }
 
-/** The requests to the server, on a `fetch` that tests can replace. */
+/**
+ * The requests to the server, on a `fetch` that tests can replace. The list and Mark all as read are for
+ * the threads of one kind (DS-12.6).
+ */
 export class DiscussionsClient implements DiscussionRequests {
   readonly #requester: ServerApiRequester;
   readonly #messages: AuthClientMessages;
   readonly #discussionsPath: string;
+  readonly #kind: ThreadKind;
 
-  constructor(diagramId: string, messages: AuthClientMessages, fetchFunction?: typeof fetch) {
+  constructor(
+    diagramId: string,
+    messages: AuthClientMessages,
+    fetchFunction?: typeof fetch,
+    kind: ThreadKind = "discussion",
+  ) {
+    this.#kind = kind;
     this.#discussionsPath = `/api/diagrams/${encodeURIComponent(diagramId)}/discussions`;
     this.#messages = messages;
     this.#requester = new ServerApiRequester(messages, fetchFunction);
@@ -223,6 +236,9 @@ export class DiscussionsClient implements DiscussionRequests {
     object: DiscussedObjectId | null,
   ): Promise<ThreadListPage> {
     const search = new URLSearchParams({ status });
+    if (this.#kind === "canvas_thread") {
+      search.set("kind", this.#kind);
+    }
     if (object !== null) {
       search.set("anchor_kind", object.kind);
       search.set("anchor_id", object.id);
@@ -247,6 +263,7 @@ export class DiscussionsClient implements DiscussionRequests {
   async markAllRead(discussionCount: number): Promise<void> {
     await this.#requester.sendWithoutAnswer("PUT", `${this.#discussionsPath}/read`, {
       discussion_count: discussionCount,
+      ...(this.#kind === "canvas_thread" && { kind: this.#kind }),
     });
   }
 

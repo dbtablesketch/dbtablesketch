@@ -20,17 +20,32 @@ function startTool() {
   const access = { canPlace: true };
   const load = vi.fn(async () => true);
   const showStarted = vi.fn();
+  const openStarted = vi.fn();
+  const closeOpenThread = vi.fn();
   const tellNotLoaded = vi.fn();
   const tool = new ThreadTool({
     canvas: () => canvas,
     canPlace: () => access.canPlace,
     load,
     whenCanvasShown: (then) => then(),
-    discussions: () => panel,
+    threads: () => panel,
     showStarted,
+    openStarted,
+    closeOpenThread,
     tellNotLoaded,
   });
-  return { access, canvas, load, panel, requests, showStarted, tellNotLoaded, tool };
+  return {
+    access,
+    canvas,
+    closeOpenThread,
+    load,
+    openStarted,
+    panel,
+    requests,
+    showStarted,
+    tellNotLoaded,
+    tool,
+  };
 }
 
 /** The tool with a pin on `users` and this text beside it. */
@@ -147,4 +162,19 @@ test("DS-11.4 with view the tool goes, and typed text stays to be copied", async
   tool.takeAway();
   expect(tool.newPin).toEqual(onUsers);
   expect(tool.draft?.text).toBe("Who is in here?");
+});
+
+test("DS-12.1 a stored thread opens in place of its field, but not once the field was closed", async () => {
+  const { closeOpenThread, openStarted, tool } = await startWithText("Who is in here?");
+  expect(closeOpenThread).toHaveBeenCalledTimes(1);
+  const started = await tool.send();
+  expect(openStarted).toHaveBeenCalledExactlyOnceWith(started);
+
+  await tool.choose();
+  tool.put(onUsers, spot);
+  tool.draft!.text = "And since when?";
+  const sending = tool.send();
+  tool.close();
+  expect(await sending).not.toBeNull();
+  expect(openStarted).toHaveBeenCalledTimes(1);
 });

@@ -5,6 +5,7 @@ import MapPinPlusIcon from "@lucide/svelte/icons/map-pin-plus";
 
 import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
+import CanvasThreadsTab from "#lib/features/canvas-threads/canvas-threads-tab.svelte";
 import { threadCursor } from "#lib/features/canvas-threads/thread-cursor.ts";
 import { threadToolShortcut } from "#lib/features/canvas-threads/thread-tool-command.ts";
 import { canvasThreadCommandMessages } from "#lib/i18n/canvas-thread-command-messages.ts";
@@ -19,6 +20,10 @@ import { EditorDiscussions, type EditorDiscussionsPorts } from "./editor-discuss
 /** Loaded when the Thread tool is first chosen (DS-13.6). */
 const loadNewThread = async () =>
   (await import("#lib/features/canvas/new-thread-on-canvas.svelte")).default;
+
+/** Loaded when a canvas thread is first opened or put (DS-13.6). */
+const loadThreadBubble = async () =>
+  (await import("#lib/features/canvas/open-thread-on-canvas.svelte")).default;
 
 type OpenDiagram = {
   diagramId: string;
@@ -40,10 +45,15 @@ export const discussionsInEditor =
           cursor: threadCursor,
         },
         loadNewThread,
+        loadThreadBubble,
         /** Loaded once the diagram has a canvas thread. */
         loadThreadPins: async () =>
           (await import("#lib/features/canvas/thread-pins-on-canvas.svelte")).default,
         DiscussionsTab,
+        /** The right panel's tab of the canvas threads (DS-12.5). */
+        CanvasThreadsTab,
+        threadsLabel: canvasThreadCommandMessages.threads,
+        unreadThreadsNote: canvasThreadCommandMessages.unread,
         LeaveUnsentTextDialog,
         /** Reads the link to a discussion (DS-02.5). */
         takeAsked: takeAskedDiscussion,
@@ -55,7 +65,12 @@ export const discussionsInEditor =
           { diagramId, diagramPath, whenStored }: OpenDiagram,
           ports: Omit<
             EditorDiscussionsPorts,
-            "open" | "readSummary" | "loadNewThread" | "tellOfThreadTool"
+            | "open"
+            | "readSummary"
+            | "loadNewThread"
+            | "tellOfThreadTool"
+            | "loadThreadBubble"
+            | "tellThreadNotLoaded"
           >,
         ) =>
           new EditorDiscussions({
@@ -65,6 +80,8 @@ export const discussionsInEditor =
               notLoaded: () => toast.error(canvasThreadCommandMessages.notLoaded),
               cannotPlace: () => toast(canvasThreadCommandMessages.cannotPlace),
             },
+            loadThreadBubble,
+            tellThreadNotLoaded: () => toast.error(canvasThreadCommandMessages.threadNotLoaded),
             readSummary: async () =>
               (await import("./read-discussion-summary.ts")).readDiscussionSummary(diagramId),
             open: async (onChange) =>

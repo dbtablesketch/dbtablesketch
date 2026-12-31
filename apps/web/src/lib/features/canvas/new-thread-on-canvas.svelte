@@ -257,6 +257,10 @@
     announcer.say(toolWords.sent);
     await tick();
     const focused = document.activeElement;
+    if (discussions.openCanvasThread.isOpen) {
+      return;
+    }
+    // Closed before it was stored.
     if (focused === document.body || focused?.matches("[data-editor-region]")) {
       container
         ?.querySelector<HTMLElement>(`[data-thread-pin="${CSS.escape(started.thread.id)}"]`)
@@ -308,24 +312,21 @@
   <div class="pointer-events-none absolute inset-0 overflow-hidden" inert data-new-thread-pin>
     {@render ownPin(newSpot, true)}
   </div>
-  <!-- The wheel scrolls in the bubble and does not move the canvas. -->
-  <div class="nowheel contents">
-    <ThreadBubble
-      label={canvasThreadMessages.newThread}
-      pinBox={boxOfPin(onScreen(newSpot), 1)}
-      {canvasSize}
+  <ThreadBubble
+    label={canvasThreadMessages.newThread}
+    pinBox={boxOfPin(onScreen(newSpot), 1)}
+    {canvasSize}
+    onClose={() => tool.close()}
+  >
+    <NewCanvasThread
+      draft={tool.draft}
+      discussedObject={describe(tool.newPin.anchor)}
+      {offer}
+      {readOnlyReason}
+      onSend={() => void finish(tool.send())}
       onClose={() => tool.close()}
-    >
-      <NewCanvasThread
-        draft={tool.draft}
-        discussedObject={describe(tool.newPin.anchor)}
-        {offer}
-        {readOnlyReason}
-        onSend={() => void finish(tool.send())}
-        onClose={() => tool.close()}
-      />
-    </ThreadBubble>
-  </div>
+    />
+  </ThreadBubble>
 {:else if aimedSpot !== null}
   <div class="pointer-events-none absolute inset-0 overflow-hidden" inert data-aimed-thread-pin>
     {@render ownPin(aimedSpot, false)}
