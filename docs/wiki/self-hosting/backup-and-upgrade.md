@@ -107,14 +107,24 @@ The betas up to 0.1.0-beta.3 could also be downloaded as a single file. Newer on
 come with Docker alone. To go on with the same accounts and diagrams:
 
 1. Stop the server and make a backup.
-2. In the folder that has the `data` folder, copy its content into a volume:
+2. The volume has to be new, since the copy writes over what is in it. List the
+   volumes you have:
+
+   ```sh
+   docker volume ls
+   ```
+
+   If `dbtablesketch-data` is there, for example because you tried Docker before,
+   use another name in the next two steps, such as `dbtablesketch-moved`.
+3. In the folder that has the `data` folder, copy its content into the volume:
 
    ```sh
    docker run --rm -v dbtablesketch-data:/data -v "$PWD/data":/old alpine sh -c "cp -a /old/. /data/ && chown -R 65532:65532 /data"
    ```
 
-3. [Start the server](./docker.md#start-it) with this volume, and give it the
-   [settings](./configuration.md) you had.
+4. [Start the server](./docker.md#start-it) with the same volume name in
+   `-v dbtablesketch-data:/data`, and give it the [settings](./configuration.md)
+   you had. With Compose, the name is in the last line of `compose.yaml`.
 
 If the server uses PostgreSQL, the diagrams stay there, and this copies the secret
 key. Set `DBTABLESKETCH_DATABASE_URL` again.

@@ -94,7 +94,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - **Part 4 is stopped before its push, waiting for #1490** (`feat/assistant-findings`), which was open on 2026-12-31 with only the job `performance` running. Nothing of this branch is pushed since part 1 began.
 - Done: part 4 without its fixes of the app. Every page of `docs/wiki/` was read once, and these corrected:
-  - `self-hosting/binaries.md` is gone, with its links and its line in `meta.json`. `backup-and-upgrade.md` has From a file to Docker (D9) and how far back a backup goes. The examples of an older version are `0.1.0-beta.3`. `configuration.md` starts with a settings file in Docker;
+  - `self-hosting/binaries.md` is gone, with its links and its line in `meta.json`. `backup-and-upgrade.md` has From a file to Docker (D9) and how far back a backup goes; after the adviser read it, it says first that the volume has to be new, and how to see that. The examples of an older version are `0.1.0-beta.3`. `configuration.md` starts with a settings file in Docker;
   - `index.md` names Browser and Self-Hosted, and it and `getting-started.md` lead to `ai-and-programs/` and to setting up the assistant;
   - `accounts-and-settings.md`: the menu of the avatar and Your photo. `users.md`: Remove a photo;
   - `audit-log.md`: API tokens and removed photos. `email.md`: the email about a new token. `teams.md`: tokens in the table of roles. `access.md`: the proposals that go along with a move;
