@@ -70,6 +70,31 @@ const listBody = { threads: [listedThreadBody], next_cursor: "7", discussion_cou
 const summaryBody = {
   anchors: [{ anchor: { kind: "note", id: "todo" }, open_count: 3, unread_count: 1 }],
   unread_count: 2,
+  canvas_threads: [
+    {
+      id: "pinned",
+      anchor: { kind: "table", id: "users" },
+      last_anchor_name: "users",
+      pin: { x: 12.5, y: 0 },
+      last_spot: { x: 100, y: -40 },
+      status: "open",
+      started_by: { id: "ada", name: "Ada" },
+      answer_count: 1,
+      is_unread: true,
+    },
+    {
+      id: "free",
+      anchor: { kind: "diagram" },
+      last_anchor_name: null,
+      pin: { x: -3, y: 4 },
+      last_spot: null,
+      status: "resolved",
+      started_by: null,
+      answer_count: 0,
+      is_unread: false,
+    },
+  ],
+  unread_canvas_thread_count: 1,
   discussion_count: 9,
 };
 
@@ -95,6 +120,24 @@ describe("each request and its answer", () => {
         },
       },
     ]);
+  });
+
+  test("DS-11.3 a canvas thread is started with its pin", async () => {
+    const { client, requests } = clientAnswering({ ...threadBody, messages: [messageBody] }, 201);
+    await client.startThread({
+      threadId: "thread",
+      messageId: "message",
+      anchor: { kind: "table", id: "users" },
+      pin: { x: 12.5, y: 30 },
+      text: "Why?",
+    });
+    expect(requests[0]?.body).toEqual({
+      thread_id: "thread",
+      message_id: "message",
+      anchor: { kind: "table", id: "users" },
+      pin: { x: 12.5, y: 30 },
+      text: "Why?",
+    });
   });
 
   test("DS-01.2 DS-01.6 a message is added and changed", async () => {
@@ -166,6 +209,31 @@ describe("each request and its answer", () => {
     expect(await client.readSummary()).toEqual({
       anchors: [{ anchor: { kind: "note", id: "todo" }, openCount: 3, unreadCount: 1 }],
       unreadCount: 2,
+      canvasThreads: [
+        {
+          id: "pinned",
+          anchor: { kind: "table", id: "users" },
+          lastAnchorName: "users",
+          pin: { x: 12.5, y: 0 },
+          lastSpot: { x: 100, y: -40 },
+          status: "open",
+          startedBy: { id: "ada", name: "Ada" },
+          answerCount: 1,
+          isUnread: true,
+        },
+        {
+          id: "free",
+          anchor: { kind: "diagram" },
+          lastAnchorName: null,
+          pin: { x: -3, y: 4 },
+          lastSpot: null,
+          status: "resolved",
+          startedBy: null,
+          answerCount: 0,
+          isUnread: false,
+        },
+      ],
+      unreadCanvasThreadCount: 1,
       discussionCount: 9,
     });
     expect(requests[0]?.path).toBe(`${discussionsPath}/summary`);
@@ -228,6 +296,11 @@ describe("an answer with another shape is refused", () => {
       { ...listBody, threads: [{ ...listedThreadBody, newest_message: null }] },
     ],
     ["a summary without its anchors", readSummary, { ...summaryBody, anchors: null }],
+    [
+      "a canvas thread without its pin",
+      readSummary,
+      { ...summaryBody, canvas_threads: [{ ...summaryBody.canvas_threads[0], pin: null }] },
+    ],
   ])("%s", async (_what, read, body) => {
     const error = await read(clientAnswering(body).client).catch((reason: unknown) => reason);
     expect(error).toBeInstanceOf(AuthRequestError);

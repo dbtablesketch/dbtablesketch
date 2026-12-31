@@ -92,13 +92,34 @@ export type ThreadListPage = {
   discussionCount: number;
 };
 
+/** A place on the canvas, or from the top left corner of a table or a group, in diagram units. */
+export type PinPlace = { x: number; y: number };
+
+/** A canvas thread (D36), with what its pin shows. */
+export type PinnedThread = {
+  id: string;
+  /** What the pin is connected to, or the whole diagram for a free one. */
+  anchor: DiscussionAnchor;
+  lastAnchorName: LastAnchorName;
+  pin: PinPlace;
+  /** Where the pin was when its object was deleted, to be read only while the diagram lacks it. */
+  lastSpot: PinPlace | null;
+  status: DiscussionStatus;
+  startedBy: DiscussionParticipant | null;
+  answerCount: number;
+  isUnread: boolean;
+};
+
 export type AnchorNumbers = { anchor: DiscussionAnchor; openCount: number; unreadCount: number };
 
 export type DiscussionSummary = {
-  /** Every anchor with an open thread. */
+  /** Every anchor with an open discussion. */
   anchors: AnchorNumbers[];
-  /** All unread threads, resolved ones too. */
+  /** All unread discussions, resolved ones too. */
   unreadCount: number;
+  /** Every canvas thread, which the numbers of the discussions leave out (DS-12.6). */
+  canvasThreads: PinnedThread[];
+  unreadCanvasThreadCount: number;
   discussionCount: number;
 };
 
@@ -107,6 +128,8 @@ export type NewThread = {
   threadId: string;
   messageId: string;
   anchor: DiscussionAnchor;
+  /** Where its pin is, for a canvas thread alone. */
+  pin?: PinPlace;
   text: string;
 };
 
@@ -161,6 +184,8 @@ export class DiscussionsClient implements DiscussionRequests {
       thread_id: newThread.threadId,
       message_id: newThread.messageId,
       anchor: newThread.anchor,
+      // A discussion is sent without the field.
+      pin: newThread.pin,
       text: newThread.text,
     });
     return this.#read(answer, startedThreadOf);
@@ -353,8 +378,27 @@ const anchorNumbersOf = (body: Body): AnchorNumbers => ({
   unreadCount: numberIn(body, "unread_count"),
 });
 
+const pinPlaceIn = (body: Body, field: string): PinPlace => {
+  const place = bodyOf(body[field]);
+  return { x: numberIn(place, "x"), y: numberIn(place, "y") };
+};
+
+const pinnedThreadOf = (body: Body): PinnedThread => ({
+  id: textIn(body, "id"),
+  anchor: anchorIn(body),
+  lastAnchorName: optionalTextIn(body, "last_anchor_name"),
+  pin: pinPlaceIn(body, "pin"),
+  lastSpot: body.last_spot === null ? null : pinPlaceIn(body, "last_spot"),
+  status: statusIn(body),
+  startedBy: participantIn(body, "started_by"),
+  answerCount: numberIn(body, "answer_count"),
+  isUnread: yesOrNoIn(body, "is_unread"),
+});
+
 const summaryOf = (body: Body): DiscussionSummary => ({
   anchors: listIn(body, "anchors", anchorNumbersOf),
   unreadCount: numberIn(body, "unread_count"),
+  canvasThreads: listIn(body, "canvas_threads", pinnedThreadOf),
+  unreadCanvasThreadCount: numberIn(body, "unread_canvas_thread_count"),
   discussionCount: numberIn(body, "discussion_count"),
 });

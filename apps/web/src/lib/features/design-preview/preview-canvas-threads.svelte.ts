@@ -4,12 +4,12 @@
 import { newObjectId } from "#lib/core";
 import {
   boxOfPin,
-  connectableAt,
-  placeOfPin,
+  newPinAt,
   placePins,
   type Box,
   type CanvasThread,
   type ConnectableObject,
+  type NewPin,
   type Place,
   type ShownPin,
 } from "#lib/features/canvas-threads/pin-places.ts";
@@ -33,8 +33,6 @@ import type { AccessLevel } from "#lib/storage/server-storage.ts";
 import type { PreviewCanvasView } from "./preview-canvas-view.ts";
 import type { PreviewDiagram } from "./preview-diagram.svelte.ts";
 import { findInPreview } from "./preview-discussions.ts";
-
-const free: DiscussionAnchor = { kind: "diagram" };
 
 /** The table of a thread that is not there any more. */
 export const deletedTableName = "gift_cards";
@@ -64,7 +62,7 @@ export class PreviewCanvasThreads {
   threads = $state.raw<readonly CanvasThread[]>([]);
   readonly unreadCount = $derived(this.threads.filter(({ isUnread }) => isUnread).length);
   /** Where a thread is being started, null when none is. */
-  newPin = $state.raw<{ anchor: DiscussionAnchor; pin: Place } | null>(null);
+  newPin = $state.raw<NewPin | null>(null);
   /** The threads at one spot, of which one can be chosen. */
   gatheredIds = $state.raw<readonly string[] | null>(null);
   /** A pin the canvas is to show; another object asks for the same one again. */
@@ -191,10 +189,8 @@ export class PreviewCanvasThreads {
       return;
     }
     this.close();
-    const object = connectableAt(spot, connectableObjects(canvas));
-    const anchor: DiscussionAnchor = object === null ? free : { kind: object.kind, id: object.id };
-    this.newPin = { anchor, pin: placeOfPin(spot, object?.box ?? null) };
-    this.bubble.showNewThread(anchor);
+    this.newPin = newPinAt(spot, connectableObjects(canvas), this.#diagram.notes);
+    this.bubble.showNewThread(this.newPin.anchor);
   }
 
   /** Stores the new thread, whose bubble stays open; false when it was not stored. */

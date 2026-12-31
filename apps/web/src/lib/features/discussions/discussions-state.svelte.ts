@@ -9,6 +9,7 @@ import type {
   DiscussionRequests,
   DiscussionStatus,
   ListedThread,
+  PinPlace,
   StartedThread,
 } from "#lib/server-api/discussions-client.ts";
 
@@ -257,16 +258,7 @@ export class DiscussionsState {
 
   /** Starts the thread, or tries again, and opens it; false when it was not stored. */
   async startThread(): Promise<boolean> {
-    const { anchor } = this.newThread;
-    const started = await this.newThread.send(
-      async (sentText) => {
-        if (anchor.kind !== "diagram" && this.#whenDiagramStored !== undefined) {
-          await this.#whenDiagramStored();
-        }
-        return this.#requests.startThread({ ...sentText, anchor });
-      },
-      anchor.kind === "diagram" ? anchor.kind : `${anchor.kind} ${anchor.id}`,
-    );
+    const started = await this.#sendNewThread(this.newThread);
     if (started === null) {
       return false;
     }
@@ -283,6 +275,28 @@ export class DiscussionsState {
       this.newThread.setAnchor({ kind: "diagram" });
     }
     return this.startThread();
+  }
+
+  /**
+   * Starts the thread that is typed beside a pin at this place, or tries again; null when it was not
+   * stored. What the panel shows stays.
+   */
+  startCanvasThread(pin: PinPlace): Promise<StartedThread | null> {
+    return this.#sendNewThread(this.drafts.newCanvasThread, pin);
+  }
+
+  #sendNewThread(draft: NewThreadDraft, pin?: PinPlace): Promise<StartedThread | null> {
+    const { anchor } = draft;
+    const target = anchor.kind === "diagram" ? anchor.kind : `${anchor.kind} ${anchor.id}`;
+    return draft.send(
+      async (sentText) => {
+        if (anchor.kind !== "diagram" && this.#whenDiagramStored !== undefined) {
+          await this.#whenDiagramStored();
+        }
+        return this.#requests.startThread({ ...sentText, anchor, ...(pin && { pin }) });
+      },
+      pin === undefined ? target : `${target} at ${pin.x} ${pin.y}`,
+    );
   }
 
   /** Marks as read what the list has shown, and nothing that came in after it was read (DS-03.6). */

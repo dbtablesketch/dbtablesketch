@@ -7,6 +7,9 @@ import {
   bubbleWidth,
   connectableAt,
   hasRoomForThread,
+  newPinAt,
+  newPinOnNote,
+  newPinOnObject,
   pinHeight,
   pinsInView,
   pinWidth,
@@ -185,5 +188,36 @@ describe("the bubble", () => {
     expect(hasRoomForThread({ width: 320, height: 900 })).toBe(false);
     expect(hasRoomForThread({ width: 390, height: 500 })).toBe(false);
     expect(hasRoomForThread({ width: 900, height: 200 })).toBe(false);
+  });
+});
+
+describe("a new pin", () => {
+  const free = { kind: "diagram" } as const;
+  const noteInGroup: Box = { x: 400, y: 300, width: 100, height: 80 };
+
+  test("DS-11.2 it is connected to a table before the group around it, and free elsewhere", () => {
+    const pinAt = (x: number, y: number) => newPinAt({ x, y }, [users, people], []);
+    expect(pinAt(130, 250)).toEqual({
+      anchor: { kind: "table", id: "users" },
+      pin: { x: 30, y: 50 },
+    });
+    expect(pinAt(70, 160)).toEqual({
+      anchor: { kind: "group", id: "people" },
+      pin: { x: 10, y: 20 },
+    });
+    expect(pinAt(-5, 7)).toEqual({ anchor: free, pin: { x: -5, y: 7 } });
+  });
+
+  test("DS-11.2 on a sticky note it is free, also in a group", () => {
+    const spot = { x: 420, y: 320 };
+    expect(newPinAt(spot, [users, people], [noteInGroup])).toEqual({ anchor: free, pin: spot });
+  });
+
+  test("DS-11.5 by keyboard it is on the name of the selected object, and free on a note", () => {
+    expect(newPinOnObject(people)).toEqual({
+      anchor: { kind: "group", id: "people" },
+      pin: { x: 300, y: 16 },
+    });
+    expect(newPinOnNote(noteInGroup)).toEqual({ anchor: free, pin: { x: 450, y: 316 } });
   });
 });

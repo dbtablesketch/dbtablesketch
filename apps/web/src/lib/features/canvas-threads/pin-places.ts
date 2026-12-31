@@ -64,6 +64,43 @@ export function connectableAt(
   );
 }
 
+/** A place for a new pin, and what its thread will be about. */
+export type NewPin = { anchor: DiscussionAnchor; pin: Place };
+
+const freeAnchor: DiscussionAnchor = { kind: "diagram" };
+
+/**
+ * A new pin at this spot, connected to what is there (DS-11.2). A sticky note connects nothing, so on
+ * one it is free, also in a group (D36).
+ */
+export function newPinAt(
+  spot: Place,
+  objects: readonly ConnectableObject[],
+  noteBoxes: readonly Box[],
+): NewPin {
+  const object = connectableAt(spot, objects);
+  const isOnNote = object?.kind !== "table" && noteBoxes.some((box) => isInside(spot, box));
+  return object === null || isOnNote
+    ? { anchor: freeAnchor, pin: spot }
+    : { anchor: { kind: object.kind, id: object.id }, pin: placeOfPin(spot, object.box) };
+}
+
+/** How far below its upper edge a pin put on an object by keyboard is: on a table's or a group's name. */
+const distanceFromTop = 16;
+
+/** A new pin on the selected object, for the keyboard (DS-11.5). */
+export function newPinOnObject({ kind, id, box }: ConnectableObject): NewPin {
+  return { anchor: { kind, id }, pin: placeOfPin(spotOnBox(box), box) };
+}
+
+/** The same spot on a sticky note, which it is not connected to. */
+export const newPinOnNote = (box: Box): NewPin => ({ anchor: freeAnchor, pin: spotOnBox(box) });
+
+const spotOnBox = ({ x, y, width, height }: Box): Place => ({
+  x: x + width / 2,
+  y: y + Math.min(distanceFromTop, height / 2),
+});
+
 /** The pins in the order of the threads, with those at one and the same spot as one. */
 export function placePins(
   threads: readonly CanvasThread[],

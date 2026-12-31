@@ -41,18 +41,27 @@ export type OtherSelection = {
   people: PresentPerson[];
 };
 
+/** The first tab of each person, in the order of joining. */
+function firstTabs(everybody: readonly LivePresentPerson[]): LivePresentPerson[] {
+  const tabsByUser = new Map<string, LivePresentPerson>();
+  for (const tab of everybody) {
+    if (!tabsByUser.has(tab.user_id)) {
+      tabsByUser.set(tab.user_id, tab);
+    }
+  }
+  return [...tabsByUser.values()];
+}
+
+/** The color of everybody who is here, the person themselves too, by their id. */
+export const colorNumbersOf = (everybody: readonly LivePresentPerson[]): Map<string, number> =>
+  new Map(firstTabs(everybody).map((tab, place) => [tab.user_id, personColorNumber(place)]));
+
 /** Everybody but the person themselves, in the order of joining. */
 export function listPresentPeople(
   everybody: readonly LivePresentPerson[],
   ownUserId: string,
 ): PresentPerson[] {
-  const firstTabs = new Map<string, LivePresentPerson>();
-  for (const tab of everybody) {
-    if (!firstTabs.has(tab.user_id)) {
-      firstTabs.set(tab.user_id, tab);
-    }
-  }
-  return [...firstTabs.values()]
+  return firstTabs(everybody)
     .map((tab, place) => ({
       userId: tab.user_id,
       name: tab.name.trim() === "" ? presenceMessages.somebody : tab.name,

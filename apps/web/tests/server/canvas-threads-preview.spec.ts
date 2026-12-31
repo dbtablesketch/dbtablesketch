@@ -154,6 +154,17 @@ test("DS-11.1 Escape and a click elsewhere take an empty pin away, and typed tex
   await expect(pins(page)).toHaveCount(countBefore);
 });
 
+test("DS-11.2 with the tool no line can be started from a column", async ({ page }) => {
+  await openThreadsPreview(page);
+  await card(page, "orders").hover();
+  const dot = card(page, "orders").locator("[data-connection-handle]").first();
+  await expect(dot).toHaveCSS("visibility", "visible");
+  await page.keyboard.press("c");
+  await expect(dot).toHaveCSS("visibility", "hidden");
+  await page.keyboard.press("v");
+  await expect(dot).toHaveCSS("visibility", "visible");
+});
+
 test("DS-11.1 with the tool a drag pans and puts no pin", async ({ page }) => {
   await openThreadsPreview(page);
   await page.keyboard.press("c");

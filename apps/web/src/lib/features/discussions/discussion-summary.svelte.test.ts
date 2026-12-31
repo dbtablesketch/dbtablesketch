@@ -17,6 +17,8 @@ import { tellingOfChanges } from "./telling-of-changes.ts";
 const answerWith = (discussionCount: number, openCount: number): SummaryAnswer => ({
   anchors: [{ anchor: usersTable, openCount, unreadCount: 0 }],
   unreadCount: 0,
+  canvasThreads: [],
+  unreadCanvasThreadCount: 0,
   discussionCount,
 });
 

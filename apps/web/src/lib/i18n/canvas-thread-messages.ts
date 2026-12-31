@@ -23,6 +23,18 @@ export const canvasThreadMessages = {
       `about ${deletedObject.charAt(0).toLowerCase()}${deletedObject.slice(1)}`,
     free: "on the canvas",
   },
+  /** What a screen reader hears of the Thread tool (DS-11.5). */
+  tool: {
+    on: {
+      table: (name: string) => `on table ${name}`,
+      group: (name: string) => `on group ${name}`,
+      free: "on the canvas",
+    },
+    chosen: (place: string) =>
+      `Thread tool. The pin is ${place}. Move it with the arrow keys and put it there with Enter. Escape leaves the tool.`,
+    moved: (place: string) => `The pin is ${place}.`,
+    sent: "Thread added",
+  },
   /** "Thread by Raihan about table users, 2 replies, unread". */
   pinLabel: (pin: {
     starter: string;

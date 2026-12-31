@@ -8,6 +8,7 @@
   import type { DiscussedObject } from "#lib/features/discussions/discussion-object.ts";
   import type { MessageDraft } from "#lib/features/discussions/message-drafts.svelte.ts";
   import MessageField from "#lib/features/discussions/message-field.svelte";
+  import UnsentText from "#lib/features/discussions/unsent-text.svelte";
   import ObjectLabel from "#lib/features/discussions/object-label.svelte";
   import { canvasThreadMessages } from "#lib/i18n/canvas-thread-messages.ts";
   import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
@@ -15,11 +16,22 @@
   type Props = {
     draft: MessageDraft;
     discussedObject: DiscussedObject;
+    /** What can be done instead, once the server did not have its object (DS-05.5). */
+    offer?: { sentence: string; label: string; onAccept: () => void } | null;
+    /** Why it cannot be sent any more. The typed text stays to be copied. */
+    readOnlyReason?: string | null;
     onSend: () => void;
     onClose: () => void;
   };
 
-  let { draft, discussedObject, onSend, onClose }: Props = $props();
+  let {
+    draft,
+    discussedObject,
+    offer = null,
+    readOnlyReason = null,
+    onSend,
+    onClose,
+  }: Props = $props();
 
   const fieldId = "new-canvas-thread-message";
 
@@ -41,11 +53,17 @@
   </Button>
 </div>
 <div class="min-h-0 overflow-y-auto p-2">
-  <MessageField
-    {draft}
-    {fieldId}
-    label={discussionMessages.fields.newThread}
-    {onSend}
-    onLeaveEmpty={onClose}
-  />
+  {#if readOnlyReason === null}
+    <MessageField
+      {draft}
+      {fieldId}
+      label={discussionMessages.fields.newThread}
+      {offer}
+      {onSend}
+      onLeaveEmpty={onClose}
+    />
+  {:else}
+    <p class="mb-2 text-xs text-muted-foreground">{readOnlyReason}</p>
+    <UnsentText text={draft.text} />
+  {/if}
 </div>

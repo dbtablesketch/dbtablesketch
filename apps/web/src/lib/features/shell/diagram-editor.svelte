@@ -585,6 +585,8 @@
             isIndexLoaded: () => documentVersion > 0 && documentVersion === session.openCount,
             level: () => (access?.isEnded ? "view" : (access?.level ?? null)),
             isAccessEnded: () => access?.isEnded ?? false,
+            canvas: () => canvas,
+            whenCanvasShown: (then) => void withCanvasShown(layout, then),
           },
         )
       : null;
@@ -2441,6 +2443,17 @@
       !host.isBehindDocs,
   );
 
+  const areThreadsSeen = $derived(!layout.isPresenting && !isEditorCovered && !host.isBehindDocs);
+  /** Whether a canvas thread has a pin on this canvas (DS-12.1). */
+  const hasThreadPins = $derived(
+    areThreadsSeen && discussions !== null && discussions.pinnedThreads.length > 0,
+  );
+  /** Whether a canvas thread is being put (DS-11.1). */
+  const isPuttingThread = $derived(areThreadsSeen && (discussions?.threadTool.isInUse ?? false));
+  /** The colors of the people who are here, which their pins have too. */
+  const nobodysColors: ReadonlyMap<string, number> = new Map();
+  const colorsHere = $derived(presence?.others.colorNumbers ?? nobodysColors);
+
   /** The panel while an object is chosen for one of its discussions (DS-05.3), else null. */
   const choosingDiscussions = $derived(
     layout.isPresenting || isEditorCovered || host.isBehindDocs
@@ -2803,6 +2816,28 @@
                 {/if}
               {/await}
             {/snippet}
+            {#snippet threadPins(canvasView: CanvasLayerView)}
+              {#await discussionsInEditor?.loadThreadPins() then ThreadPins}
+                {#if ThreadPins && discussions}
+                  <ThreadPins {discussions} {colorsHere} {canvasView} />
+                {/if}
+              {/await}
+            {/snippet}
+            {#snippet layerOverObjects(canvasView: CanvasLayerView)}
+              {#if hasDiscussionBadges}
+                {@render discussionBadges(canvasView)}
+              {/if}
+              {#if hasThreadPins}
+                {@render threadPins(canvasView)}
+              {/if}
+            {/snippet}
+            {#snippet newThread(canvasView: CanvasLayerView)}
+              {#await discussionsInEditor?.loadNewThread() then NewThread}
+                {#if NewThread && discussions}
+                  <NewThread {discussions} {colorsHere} {canvasView} />
+                {/if}
+              {/await}
+            {/snippet}
             {#snippet choosingLine()}
               {#await choosingDiscussions?.loadChoosingLine() then ChoosingLine}
                 {#if ChoosingLine && discussions && choosingDiscussions}
@@ -2823,7 +2858,12 @@
               {documentVersion}
               isOptimizedViewOn={viewPreferences.isOptimizedViewOn}
               {presence}
-              layerOverObjects={hasDiscussionBadges ? discussionBadges : undefined}
+              layerOverObjects={hasDiscussionBadges || hasThreadPins ? layerOverObjects : undefined}
+              threadTool={discussions?.threadTool.canPlace
+                ? discussionsInEditor?.threadTool
+                : undefined}
+              bubbleOverCanvas={isPuttingThread ? newThread : undefined}
+              onEmptyCanvasClick={() => discussions?.threadTool.close()}
               lineOverCanvas={choosingDiscussions ? choosingLine : undefined}
             />
           {/snippet}
@@ -2974,7 +3014,9 @@
       isOpen={isShortcutsSheetOpen}
       onOpenChange={(isOpen) => (isShortcutsSheetOpen = isOpen)}
       hasSaveAs={!isOnServer}
-      addedSection={discussions ? discussionsInEditor?.shortcutSection : undefined}
+      addedSection={discussions
+        ? discussionsInEditor?.shortcutSection(discussions.threadTool.canPlace)
+        : undefined}
     />
     <AboutDialog
       isOpen={isAboutDialogOpen}

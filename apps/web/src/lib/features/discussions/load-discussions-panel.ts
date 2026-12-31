@@ -1,6 +1,13 @@
 // The editor's part of discussions, only in the build for a server (DS-07.6): the build's constant is
 // read here, so the static build has none of it. The panel itself is loaded when its tab is first
 // shown (DS-10.6).
+import MapPinPlusIcon from "@lucide/svelte/icons/map-pin-plus";
+
+import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
+
+import { threadCursor } from "#lib/features/canvas-threads/thread-cursor.ts";
+import { threadToolShortcut } from "#lib/features/canvas-threads/thread-tool-command.ts";
+import { canvasThreadCommandMessages } from "#lib/i18n/canvas-thread-command-messages.ts";
 import { discussionCommandMessages } from "#lib/i18n/discussion-command-messages.ts";
 
 import { takeAskedDiscussion } from "./discussion-address.ts";
@@ -8,6 +15,10 @@ import { createDiscussionShortcutSection } from "./discussion-commands.ts";
 import DiscussionsTab from "./discussions-tab.svelte";
 import LeaveUnsentTextDialog from "./leave-unsent-text-dialog.svelte";
 import { EditorDiscussions, type EditorDiscussionsPorts } from "./editor-discussions.svelte.ts";
+
+/** Loaded when the Thread tool is first chosen (DS-13.6). */
+const loadNewThread = async () =>
+  (await import("#lib/features/canvas/new-thread-on-canvas.svelte")).default;
 
 type OpenDiagram = {
   diagramId: string;
@@ -20,7 +31,18 @@ export const discussionsInEditor =
   __APP_MODE__ === "server"
     ? {
         label: discussionCommandMessages.discussions,
-        shortcutSection: createDiscussionShortcutSection(),
+        shortcutSection: createDiscussionShortcutSection,
+        /** The Thread tool's button and pointer (DS-11.1). */
+        threadTool: {
+          label: canvasThreadCommandMessages.thread,
+          title: `${canvasThreadCommandMessages.thread} (${threadToolShortcut})`,
+          Icon: MapPinPlusIcon,
+          cursor: threadCursor,
+        },
+        loadNewThread,
+        /** Loaded once the diagram has a canvas thread. */
+        loadThreadPins: async () =>
+          (await import("#lib/features/canvas/thread-pins-on-canvas.svelte")).default,
         DiscussionsTab,
         LeaveUnsentTextDialog,
         /** Reads the link to a discussion (DS-02.5). */
@@ -31,10 +53,18 @@ export const discussionsInEditor =
         unreadNote: discussionCommandMessages.unread,
         create: (
           { diagramId, diagramPath, whenStored }: OpenDiagram,
-          ports: Omit<EditorDiscussionsPorts, "open" | "readSummary">,
+          ports: Omit<
+            EditorDiscussionsPorts,
+            "open" | "readSummary" | "loadNewThread" | "tellOfThreadTool"
+          >,
         ) =>
           new EditorDiscussions({
             ...ports,
+            loadNewThread,
+            tellOfThreadTool: {
+              notLoaded: () => toast.error(canvasThreadCommandMessages.notLoaded),
+              cannotPlace: () => toast(canvasThreadCommandMessages.cannotPlace),
+            },
             readSummary: async () =>
               (await import("./read-discussion-summary.ts")).readDiscussionSummary(diagramId),
             open: async (onChange) =>

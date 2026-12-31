@@ -3,6 +3,7 @@ import type { IndexEntry } from "@dbtablesketch/core-protocol";
 import { expect, test, vi } from "vitest";
 
 import { newObjectId } from "#lib/core";
+import type { CanvasWithTool } from "#lib/features/canvas-threads/thread-tool.svelte.ts";
 
 import {
   settle,
@@ -22,6 +23,8 @@ function startEditor() {
   const opened = { discussions: panel, userId: "ada" } as OpenedDiscussions;
   const open = vi.fn<(onChange: () => void) => Promise<OpenedDiscussions>>(async () => opened);
   const showRightPanelTab = vi.fn();
+  const canvas: CanvasWithTool = { tool: "select" };
+  const cannotPlace = vi.fn();
   const layout = {
     isRightPanelOpen: false,
     rightPanelTab: "issues" as const,
@@ -38,9 +41,23 @@ function startEditor() {
     level: () => "comment",
     isAccessEnded: () => access.isEnded,
     readSummary: requests.readSummary,
+    canvas: () => canvas,
+    whenCanvasShown: (then) => then(),
+    loadNewThread: async () => {},
+    tellOfThreadTool: { notLoaded: vi.fn(), cannotPlace },
     open,
   });
-  return { access, diagram, discussions, omarsRequests, open, panel, requests, showRightPanelTab };
+  return {
+    access,
+    canvas,
+    diagram,
+    discussions,
+    omarsRequests,
+    open,
+    panel,
+    requests,
+    showRightPanelTab,
+  };
 }
 
 test("DS-10.6 the panel is loaded when it is first asked for, and once", async () => {
@@ -218,4 +235,24 @@ test("DS-05.5 who deleted the object of a first message is known", async () => {
     lastName: "users",
     deletedBy: "Omar",
   });
+});
+
+test("DS-11.1 a canvas thread shows its pin as soon as it is stored, and its text is asked about before", async () => {
+  const { canvas, discussions, requests } = startEditor();
+  await discussions.summary.read();
+  await discussions.threadTool.choose();
+  expect(canvas.tool).toBe("thread");
+  expect(requests.startThread).not.toHaveBeenCalled();
+  const pin = { x: 20, y: 30 };
+  discussions.threadTool.put({ anchor: usersTable, pin }, { x: 120, y: 230 });
+  expect(discussions.newCanvasThreadObjectId).toBe("users");
+  discussions.threadTool.draft!.text = "Who is in here?";
+  expect(discussions.hasUnsentText).toBe(true);
+
+  const started = await discussions.threadTool.send();
+  expect(discussions.pinnedThreads).toEqual([
+    expect.objectContaining({ id: started?.thread.id, anchor: usersTable, pin, isUnread: false }),
+  ]);
+  expect(discussions.hasUnsentText).toBe(false);
+  expect(discussions.newCanvasThreadObjectId).toBeNull();
 });

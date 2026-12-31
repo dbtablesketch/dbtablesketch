@@ -19,6 +19,8 @@ export type OpenedDiscussions = {
   loadChoosingLine: () => Promise<typeof import("./choosing-line.svelte")>;
   /** Whose messages can be changed. */
   userId: string;
+  /** The name that the pin of a new canvas thread has the initials of. */
+  userName: string;
   copyLink: (threadId: string) => Promise<void>;
 };
 
@@ -48,6 +50,7 @@ export async function openDiscussions(
     }),
     loadChoosingLine: () => import("./choosing-line.svelte"),
     userId: user.id,
+    userName: user.name,
     copyLink: (threadId) => copyDiscussionLink(new URL(diagramPath, location.origin), threadId),
   };
 }

@@ -1,7 +1,9 @@
 // Steps with the threads pinned on the canvas (DS-11 to DS-13), for the design preview and the real editor.
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
+import { newObjectId } from "../../src/lib/core/object-ids";
 import { boxOf, card } from "../e2e/canvas-behavior-pages";
+import { discussionsAddress } from "./discussion-steps";
 
 export const canvas = (page: Page): Locator => page.getByRole("region", { name: "Diagram canvas" });
 export const pins = (page: Page): Locator => page.locator("[data-thread-pin]:not([inert] *)");
@@ -10,6 +12,8 @@ export const pinNamed = (page: Page, name: string | RegExp): Locator =>
   canvas(page).getByRole("button", { name });
 /** The pin of a thread that is not stored yet. */
 export const newPin = (page: Page): Locator => page.locator("[data-new-thread-pin]");
+/** Where Enter would put a pin (DS-11.5). */
+export const aimedPin = (page: Page): Locator => page.locator("[data-aimed-thread-pin]");
 export const bubble = (page: Page): Locator => page.locator("[data-thread-bubble]");
 export const newThreadField = (page: Page): Locator =>
   bubble(page).getByRole("textbox", { name: "Message" });
@@ -59,4 +63,34 @@ export async function expectBubbleBesidePin(page: Page, pin: Locator, where: str
   const distance = Math.max(distanceAcross, distanceDown);
   expect(distance, where).toBeGreaterThan(0);
   expect(distance, where).toBeLessThan(12);
+}
+
+export type StoredCanvasThread = {
+  id: string;
+  anchor: { kind: string; id?: string };
+  pin: { x: number; y: number };
+};
+
+/** The canvas threads of the online shop as the server has them, the first started first. */
+export async function storedCanvasThreads(
+  request: APIRequestContext,
+): Promise<StoredCanvasThread[]> {
+  const answer = await request.get(`${discussionsAddress}/summary`);
+  expect(answer.status()).toBe(200);
+  return ((await answer.json()) as { canvas_threads: StoredCanvasThread[] }).canvas_threads;
+}
+
+/** Starts a canvas thread in the online shop through the API, and answers its id. */
+export async function startCanvasThreadThroughApi(
+  request: APIRequestContext,
+  text: string,
+  anchor: { kind: "diagram" } | { kind: "table" | "group"; id: string },
+  pin: { x: number; y: number },
+): Promise<string> {
+  const threadId = newObjectId();
+  const started = await request.post(discussionsAddress, {
+    data: { thread_id: threadId, message_id: newObjectId(), anchor, pin, text },
+  });
+  expect(started.status()).toBe(201);
+  return threadId;
 }

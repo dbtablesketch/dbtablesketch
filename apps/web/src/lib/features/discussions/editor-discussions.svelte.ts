@@ -8,12 +8,18 @@ import { SvelteMap } from "svelte/reactivity";
 
 import type { EditorCommand } from "#lib/commands/command-registry.ts";
 import { shownNameOf } from "#lib/features/canvas-ui/name-with-schema.ts";
+import {
+  ThreadTool,
+  type ThreadToolPorts,
+} from "#lib/features/canvas-threads/thread-tool.svelte.ts";
+import { threadToolCommand } from "#lib/features/canvas-threads/thread-tool-command.ts";
 import type { FindDiscussMenuItem } from "#lib/features/canvas-ui/discuss-menu-item.ts";
 import type {
   AnchorNumbers,
   DiscussedObjectId,
   DiscussionAnchor,
   DiscussionSummary as SummaryAnswer,
+  PinnedThread,
 } from "#lib/server-api/discussions-client.ts";
 import type { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
 import type { SelectionState } from "#lib/state/selection-state.svelte.ts";
@@ -44,6 +50,12 @@ export type EditorDiscussionsPorts = {
   /** Whether the diagram was deleted or is out of the person's reach. */
   isAccessEnded: () => boolean;
   readSummary: () => Promise<SummaryAnswer>;
+  /** The canvas of the editor, which has the chosen tool. */
+  canvas: ThreadToolPorts["canvas"];
+  whenCanvasShown: ThreadToolPorts["whenCanvasShown"];
+  /** Loads what the Thread tool shows and takes its input with. */
+  loadNewThread: () => Promise<unknown>;
+  tellOfThreadTool: { notLoaded: () => void; cannotPlace: () => void };
   /** Loads the panel and who reads it. `onChange` is to be called after each own write and read mark. */
   open: (onChange: () => void) => Promise<OpenedDiscussions>;
 };
@@ -62,11 +74,13 @@ export class EditorDiscussions {
 
   readonly commands: EditorCommand[];
   readonly findMenuItem: FindDiscussMenuItem;
+  /** Puts canvas threads (DS-11). */
+  readonly threadTool: ThreadTool;
 
   readonly #ports: EditorDiscussionsPorts;
   /** What was deleted since the page was opened, by its id. One that came back is in the index again. */
   readonly #deletedObjects = new SvelteMap<Id, { lastName: string; deletedBy: string | null }>();
-  #isLoading = false;
+  #loading: Promise<void> | null = null;
   /** Whether another account signed in in this browser than the one whose diagram this is. */
   #isOtherAccount = $state(false);
   /** The panel from before that, for the same person when they are back. */
@@ -90,7 +104,24 @@ export class EditorDiscussions {
       selectedAnchor: () => this.selectedAnchor,
       startNew: (anchor) => this.startNew(anchor),
     };
-    this.commands = createDiscussionCommands(commandPorts);
+    this.threadTool = new ThreadTool({
+      canvas: ports.canvas,
+      canPlace: () => this.isOffered && this.level !== "view",
+      load: () => this.#loadThreadTool(),
+      whenCanvasShown: ports.whenCanvasShown,
+      discussions: () => this.opened?.discussions ?? null,
+      showStarted: ({ thread }, pin) => {
+        const { id, anchor, lastAnchorName, status, startedBy } = thread;
+        this.summary.addCanvasThread({
+          ...{ id, anchor, lastAnchorName, pin, status, startedBy },
+          lastSpot: null,
+          answerCount: 0,
+          isUnread: false,
+        });
+      },
+      tellNotLoaded: ports.tellOfThreadTool.notLoaded,
+    });
+    this.commands = [...createDiscussionCommands(commandPorts), threadToolCommand(this.threadTool)];
     this.findMenuItem = createDiscussMenuItems(commandPorts);
   }
 
@@ -102,6 +133,11 @@ export class EditorDiscussions {
         )
       : [],
   );
+
+  /** What has a pin on the canvas (DS-13.6). */
+  get pinnedThreads(): readonly PinnedThread[] {
+    return this.isOffered ? this.summary.canvasThreads : [];
+  }
 
   /** The loaded panel while an object is chosen for one of its discussions (DS-05.3), else null. */
   get choosing(): OpenedDiscussions | null {
@@ -173,6 +209,16 @@ export class EditorDiscussions {
         ? undefined
         : pollWhileVisible(() => void this.live.look()),
     );
+    $effect(() => {
+      if (!this.threadTool.canPlace) {
+        untrack(() => {
+          // Why the access ended, or the account changed, is said elsewhere.
+          if (this.threadTool.takeAway() && this.end === null) {
+            this.#ports.tellOfThreadTool.cannotPlace();
+          }
+        });
+      }
+    });
   }
 
   /** What a new discussion is about, null with several objects selected (DS-02.1). */
@@ -205,6 +251,12 @@ export class EditorDiscussions {
   /** The object that a first message is being written about, null for none (DS-05.5). */
   get newThreadObjectId(): Id | null {
     const anchor = this.opened?.discussions.newThread.anchor;
+    return anchor === undefined || anchor.kind === "diagram" ? null : anchor.id;
+  }
+
+  /** The table or group that the pin of a new canvas thread is on, null for none. */
+  get newCanvasThreadObjectId(): Id | null {
+    const anchor = this.threadTool.newPin?.anchor;
     return anchor === undefined || anchor.kind === "diagram" ? null : anchor.id;
   }
 
@@ -241,12 +293,24 @@ export class EditorDiscussions {
     void this.load();
   }
 
-  /** Loads the panel, once; after a failure the next call tries again. */
+  /** Loads the panel, once; after a failure the next call tries again. Resolves once it is there, or failed. */
   async load(): Promise<void> {
-    if (this.opened !== null || this.#isLoading) {
-      return;
+    if (this.opened === null) {
+      this.#loading ??= this.#loadPanel();
+      await this.#loading;
     }
-    this.#isLoading = true;
+  }
+
+  async #loadThreadTool(): Promise<boolean> {
+    try {
+      await Promise.all([this.load(), this.#ports.loadNewThread()]);
+    } catch {
+      return false;
+    }
+    return this.opened !== null;
+  }
+
+  async #loadPanel(): Promise<void> {
     this.hasFailed = false;
     try {
       const newlyOpened = await this.#ports.open(() => {
@@ -263,7 +327,7 @@ export class EditorDiscussions {
     } catch {
       this.hasFailed = true;
     } finally {
-      this.#isLoading = false;
+      this.#loading = null;
     }
   }
 }

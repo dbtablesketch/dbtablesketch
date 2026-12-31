@@ -4,6 +4,7 @@
 // page becomes visible again. It is there before the panel is loaded, and knows nothing of it.
 import type {
   AnchorNumbers,
+  PinnedThread,
   DiscussionSummary as SummaryAnswer,
 } from "#lib/server-api/discussions-client.ts";
 
@@ -33,6 +34,19 @@ export class DiscussionSummary {
   /** The count of the diagram's discussions that the numbers are from, null before the first answer. */
   get discussionCount(): number | null {
     return this.#answer?.discussionCount ?? null;
+  }
+
+  /** Every canvas thread, whose pins come with the numbers (DS-13.6). */
+  get canvasThreads(): readonly PinnedThread[] {
+    return this.#answer?.canvasThreads ?? [];
+  }
+
+  /** Shows a canvas thread that was just stored here, before the next answer has it too. */
+  addCanvasThread(started: PinnedThread): void {
+    const answer = this.#answer;
+    if (answer !== null && !answer.canvasThreads.some(({ id }) => id === started.id)) {
+      this.#answer = { ...answer, canvasThreads: [...answer.canvasThreads, started] };
+    }
   }
 
   /** All unread discussions, resolved ones too. */

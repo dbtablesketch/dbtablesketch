@@ -1,6 +1,7 @@
-// The pointer and the keys while an object is chosen (DS-05.3), the same on both canvases. All of it is
-// taken on the window, before a canvas or a list has it, so nothing is selected, moved, drawn or opened;
-// panning, zooming and the controls of the canvas go on as they are.
+// The pointer and the keys while an object is chosen (DS-05.3), the same on both canvases, and the pointer
+// alone for the Thread tool (DS-11.2). All of it is taken on the window, before a canvas or a list has it,
+// so nothing is selected, moved, drawn or opened; panning, zooming and the controls of the canvas go on
+// as they are.
 import type { DiscussedObjectId } from "#lib/server-api/discussions-client.ts";
 
 export type ChoosingPorts = {
@@ -14,7 +15,7 @@ const canvasSelector = '[data-editor-region="canvas"]';
 /** What is over the diagram and keeps its own clicks. */
 const overCanvasSelector =
   "[data-canvas-control], [data-canvas-controls], [data-choosing-line], [role=toolbar], [role=dialog], [role=menu]";
-const openLayerSelector = "[role=dialog], [role=alertdialog], [role=menu], [role=listbox]";
+export const openLayerSelector = "[role=dialog], [role=alertdialog], [role=menu], [role=listbox]";
 /** Parts of the canvas where a press would begin something else than a pan. */
 const pressedPartSelector =
   ".svelte-flow__node, .svelte-flow__edge, [data-table-node], [data-note-node], [data-group-header], [data-relationship-hit], [data-relationship-grip], [data-note-resize], [data-canvas-badge]";
@@ -73,19 +74,24 @@ function swallow(event: Event): void {
   event.stopImmediatePropagation();
 }
 
-const isOnDiagram = (element: Element): boolean =>
+/** Whether this is a part of the diagram, and not of what is over it. */
+export const isOnDiagram = (element: Element): boolean =>
   element.closest(canvasSelector) !== null && element.closest(overCanvasSelector) === null;
 
 const pressEvents = ["pointerdown", "mousedown", "touchstart"] as const;
 const clickEvents = ["click", "dblclick", "contextmenu"] as const;
 
-/** Ends what is left of the last choice, which would take the clicks of a new one. */
-let stopLastChoice = () => {};
+export type TakenPointer = {
+  /** Whether a press there does nothing; any other goes on, to pan the canvas. */
+  isPressTaken?: (target: Element, event: Event) => boolean;
+  /** Whether the clicks on this, which is not on the diagram, are taken too. */
+  isTakenOutside?: (target: Element) => boolean;
+  /** A click that ended no drag. */
+  click: (target: Element, event: MouseEvent) => void;
+};
 
-/** Takes the input until it is stopped. */
-export function listenForChoice(ports: ChoosingPorts): () => void {
-  stopLastChoice();
-  let isChosen = false;
+/** Takes every click on the diagram, and the menus and double-clicks, until it is stopped. */
+export function takePointer({ isPressTaken, isTakenOutside, click }: TakenPointer): () => void {
   /** Where the last press began, and whether it moved on from there. */
   let press: { x: number; y: number; isDrag: boolean } | null = null;
 
@@ -105,8 +111,7 @@ export function listenForChoice(ports: ChoosingPorts): () => void {
     if (!(target instanceof Element) || !isOnDiagram(target)) {
       return;
     }
-    const isLasso = (event as MouseEvent).shiftKey;
-    if (isChosen || isLasso || target.closest(pressedPartSelector) !== null) {
+    if (isPressTaken?.(target, event)) {
       // Not prevented, or a touch would bring no click.
       event.stopImmediatePropagation();
     }
@@ -117,19 +122,53 @@ export function listenForChoice(ports: ChoosingPorts): () => void {
     if (!(target instanceof Element)) {
       return;
     }
-    const isInDiagram = isOnDiagram(target);
-    const listed = isInDiagram ? null : listedObjectAt(target);
-    if (!isInDiagram && listed === null) {
+    if (!isOnDiagram(target) && !isTakenOutside?.(target)) {
       return;
     }
     swallow(event);
-    const { clientX, clientY, detail } = event as MouseEvent;
     // A key's click has no press before it, and its `detail` is 0.
-    const endsDrag = detail > 0 && press?.isDrag === true;
-    if (event.type !== "click" || isChosen || endsDrag) {
+    const endsDrag = (event as MouseEvent).detail > 0 && press?.isDrag === true;
+    if (event.type === "click" && !endsDrag) {
+      click(target, event as MouseEvent);
+    }
+  }
+
+  const options = { capture: true };
+  window.addEventListener("pointerdown", notePress, options);
+  window.addEventListener("pointermove", noteMove, options);
+  for (const name of pressEvents) {
+    window.addEventListener(name, handlePress, options);
+  }
+  for (const name of clickEvents) {
+    window.addEventListener(name, handleClick, options);
+  }
+  return () => {
+    window.removeEventListener("pointerdown", notePress, options);
+    window.removeEventListener("pointermove", noteMove, options);
+    for (const name of pressEvents) {
+      window.removeEventListener(name, handlePress, options);
+    }
+    for (const name of clickEvents) {
+      window.removeEventListener(name, handleClick, options);
+    }
+  };
+}
+
+/** Ends what is left of the last choice, which would take the clicks of a new one. */
+let stopLastChoice = () => {};
+
+/** Takes the input until it is stopped. */
+export function listenForChoice(ports: ChoosingPorts): () => void {
+  stopLastChoice();
+  let isChosen = false;
+
+  function chooseAt(target: Element, { clientX, clientY }: MouseEvent) {
+    if (isChosen) {
       return;
     }
-    const object = listed ?? canvasObjectAt(target) ?? rectangleAt(target, clientX, clientY);
+    const object = isOnDiagram(target)
+      ? (canvasObjectAt(target) ?? rectangleAt(target, clientX, clientY))
+      : listedObjectAt(target);
     if (object !== null) {
       isChosen = true;
       ports.choose(object);
@@ -176,26 +215,20 @@ export function listenForChoice(ports: ChoosingPorts): () => void {
     }
   }
 
+  const stopPointer = takePointer({
+    isPressTaken: (target, event) =>
+      isChosen ||
+      // The lasso.
+      (event as MouseEvent).shiftKey ||
+      target.closest(pressedPartSelector) !== null,
+    isTakenOutside: (target) => listedObjectAt(target) !== null,
+    click: chooseAt,
+  });
   const options = { capture: true };
-  window.addEventListener("pointerdown", notePress, options);
-  window.addEventListener("pointermove", noteMove, options);
-  for (const name of pressEvents) {
-    window.addEventListener(name, handlePress, options);
-  }
-  for (const name of clickEvents) {
-    window.addEventListener(name, handleClick, options);
-  }
   window.addEventListener("keydown", handleKey, options);
 
   function removeListeners() {
-    window.removeEventListener("pointerdown", notePress, options);
-    window.removeEventListener("pointermove", noteMove, options);
-    for (const name of pressEvents) {
-      window.removeEventListener(name, handlePress, options);
-    }
-    for (const name of clickEvents) {
-      window.removeEventListener(name, handleClick, options);
-    }
+    stopPointer();
     window.removeEventListener("keydown", handleKey, options);
   }
 

@@ -1420,12 +1420,16 @@
       : "**:cursor-crosshair! cursor-crosshair!";
   });
 
-  /** So does every part with the Thread tool, but while a drag pans. */
-  const threadToolCursor = $derived(
-    isThreadToolChosen && !(gesture?.kind === "pan" && gesture.hasMoved)
-      ? "**:cursor-(--thread-tool-cursor)! cursor-(--thread-tool-cursor)!"
-      : "",
-  );
+  /** So does every part with the Thread tool, but while a drag pans. No line can be started then. */
+  const threadToolLook = $derived.by(() => {
+    if (!isThreadToolChosen) {
+      return "";
+    }
+    const withoutDots = "**:data-[connection-handle]:invisible";
+    return gesture?.kind === "pan" && gesture.hasMoved
+      ? withoutDots
+      : `${withoutDots} **:cursor-(--thread-tool-cursor)! cursor-(--thread-tool-cursor)!`;
+  });
 
   /** Keeps the laser's trail fading while it has points. */
   function fadeLaserTrail() {
@@ -2215,7 +2219,7 @@
       ? 'cursor-grabbing!'
       : ''} {gesture?.kind === 'connect'
       ? 'cursor-crosshair!'
-      : ''} {presentationCursor} {threadToolCursor}"
+      : ''} {presentationCursor} {threadToolLook}"
     style:--thread-tool-cursor={threadTool?.cursor}
     onpointerdowncapture={(event) => {
       handlePresentationPointerDown(event);

@@ -7,6 +7,9 @@ export const canvasThreadCommandMessages = {
   threads: "Threads",
   /** The switch of the pins (DS-13.5). */
   showThreads: "Show threads",
+  /** When the tool goes away since the person's access became view (DS-11.4). */
+  cannotPlace: "Ask for comment access to start a thread.",
+  notLoaded: "The Thread tool could not be loaded. Try again.",
   /** After the number on the tab, for a screen reader. */
   unread: "unread",
 };
