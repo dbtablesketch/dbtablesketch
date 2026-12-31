@@ -9,8 +9,8 @@ import { OwnKeyState, type OwnKeyPorts, type OwnKeySettings } from "./own-key-st
 
 const settingsWithKey: OwnKeySettings = {
   providers: [
-    { id: "openai", name: "OpenAI", host: "api.openai.com" },
-    { id: "anthropic", name: "Anthropic", host: "api.anthropic.com" },
+    { id: "openai", name: "OpenAI", host: "api.openai.com", isEncrypted: true },
+    { id: "anthropic", name: "Anthropic", host: "api.anthropic.com", isEncrypted: true },
   ],
   provider: "anthropic",
   model: "example-model",
@@ -203,5 +203,46 @@ test("AI-13.8 a test request goes out for the saved key alone and shows its step
       "What to do.",
       assistantSettingsMessages.providerStatusAndCode(401, "no_key"),
     ],
+  });
+});
+
+test("AI-13.5 AI-13.6 while own keys are off there is something to show only with a key to delete", async () => {
+  const off = { restReason: "own_keys_off" as const };
+  const { state } = await loadedState({ ...withoutKey, ...off });
+  expect(state.hasNothingToShow).toBe(true);
+  const { state: stateWithKey } = await loadedState(off);
+  expect(stateWithKey.hasNothingToShow).toBe(false);
+  // What was just done stays to be read.
+  await stateWithKey.deleteKey();
+  expect(stateWithKey.hasNothingToShow).toBe(false);
+  expect(stateWithKey.notice).toBe(labels.deleted);
+});
+
+test("AI-13.1 a provider without encryption is told as soon as it is chosen", async () => {
+  const local = { id: "local", name: "Local models", host: "localhost:11434", isEncrypted: false };
+  const { state } = await loadedState({ providers: [...settingsWithKey.providers, local] });
+  expect(state.isUnencrypted).toBe(false);
+  state.form.provider = "local";
+  expect(state.isUnencrypted).toBe(true);
+});
+
+test("AI-13.8 a test that fails at the connection says nothing of an address, which only the admin has", async () => {
+  const { state } = await loadedState(
+    {},
+    {
+      sendTestRequest: async () => {
+        throw new AuthRequestError({
+          code: "assistant_failed",
+          message: "Check the address.",
+          status: 502,
+          details: { step: "connect", status: null, provider_code: null },
+        });
+      },
+    },
+  );
+  await state.sendTest();
+  expect(state.testResult).toEqual({
+    kind: "failed",
+    lines: [assistantSettingsMessages.failedSteps.connect, labels.failedTest("connect", null)],
   });
 });

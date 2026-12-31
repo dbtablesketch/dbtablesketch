@@ -4,6 +4,7 @@
 import { problemMessageOf } from "#lib/features/teams/request-problem.ts";
 import { assistantSettingsMessages } from "#lib/i18n/assistant-settings-messages.ts";
 import type { ProviderKind } from "#lib/server-api/assistant-settings-client.ts";
+import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
 const labels = assistantSettingsMessages.ownKeys;
 
@@ -122,7 +123,10 @@ export class OwnKeyRulesState {
       this.notice = doneNotice;
       return null;
     } catch (error) {
-      return problemMessageOf(error, this.#unexpectedAnswer);
+      // The whole list has one error, which says what an address needs.
+      const listError =
+        error instanceof AuthRequestError ? error.fields.own_key_addresses : undefined;
+      return listError?.message ?? problemMessageOf(error, this.#unexpectedAnswer);
     } finally {
       this.isSaving = false;
     }

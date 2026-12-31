@@ -203,6 +203,10 @@ export const assistantMessages = {
       "Your account at the provider is out of credit or at its limit. Add credit there, or change what is used in your settings.",
     assistant_model_missing:
       "The provider does not have the model you chose, or not for your key. Change it in your settings.",
+    assistant_request_refused:
+      "The provider did not take this request. Start a new chat and ask for less at once. If that does not help, choose another model in your settings.",
+    not_found:
+      "Your own key is not used any more, or you can no longer open this diagram. Your settings say what became of the key.",
   },
 
   /** The same for what this server refuses or cannot do, by its code. */

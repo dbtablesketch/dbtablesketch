@@ -16,6 +16,9 @@ export const ownAiKeyMessages = {
   chooseProvider: "Choose a provider",
   providerRequired: "Choose a provider.",
   providerOption: (name: string, host: string) => `${name} (${host})`,
+  /** For a provider whose address begins with http, which nobody but the admin is told. */
+  unencrypted:
+    "The connection to this provider is not encrypted, so your key and your diagrams can be read on their way there. Choose it only if the admin says that it is in a network you trust.",
   modelLabel: "Model",
   modelHint: "The name the provider gives it.",
   /** One for each public provider, by its id. */
@@ -35,6 +38,9 @@ export const ownAiKeyMessages = {
   usesInstanceLabel: "Use the server's AI in place of my key",
   usesInstanceHint: (host: string, model: string) =>
     `Your questions then go to ${model} at ${host}, which the admin chose. Your key stays saved.`,
+  /** While the server has none, and the person chose it before (AI-13.4). */
+  usesMissingInstanceHint:
+    "The server has no AI now, so there is no assistant for you. Turn this off to ask with your key again.",
   /** Why a key that is set is not used. It is never deleted for it (AI-13.5). */
   rests: {
     own_keys_off:
@@ -58,4 +64,16 @@ export const ownAiKeyMessages = {
   testHint:
     "One request as long as a real one, about 30,000 tokens, paid with your key. It takes two minutes at most.",
   testNeedsKey: "Save a key first.",
+  /** What to do about a failed test where the server would speak of the address, which only an admin has. */
+  failedTest: (step: unknown, status: unknown): string | undefined => {
+    if (step === "connect") {
+      return "This server got no answer from the provider that it understands. Try again later. If that does not help, choose another provider, or tell the admin of this server.";
+    }
+    if (step === "tls") {
+      return "There is no secure connection to the provider: its certificate is not trusted or is for another host. Choose another provider, or tell the admin of this server.";
+    }
+    return step === "model" && status === 404
+      ? "The provider has no such model, or not for your key. Check the name of the model."
+      : undefined;
+  },
 };

@@ -82,13 +82,15 @@ pub struct ProviderNow {
     pub key_owner: KeyOwner,
     /// How many messages a person has in a day there, `None` for no limit (AI-11.6).
     pub messages_per_day: Option<u32>,
+    /// Whether the admin allows own keys, so that this person could choose between the two.
+    pub are_own_keys_allowed: bool,
 }
 
 /// What a person is told before they ask.
 pub struct ShownAssistant {
     /// The provider their questions go to, `None` when there is no assistant for them.
     pub provider: Option<ShownProviderBody>,
-    /// Whether there is none, and a key of their own would change that (AI-13.6).
+    /// Whether a key of their own would be used once they set one up (AI-13.6), or chose it (AI-13.4).
     pub can_use_own_key: bool,
 }
 
@@ -173,6 +175,7 @@ impl AnsweringService {
             provider,
             key_owner,
             messages_per_day,
+            are_own_keys_allowed: settings.own_keys_allowed,
         }))
     }
 
@@ -199,7 +202,8 @@ impl AnsweringService {
         );
         Ok(ShownAssistant {
             provider: Some(provider),
-            can_use_own_key: false,
+            can_use_own_key: provider_now.key_owner == KeyOwner::Instance
+                && provider_now.are_own_keys_allowed,
         })
     }
 
@@ -230,6 +234,7 @@ impl AnsweringService {
             provider,
             key_owner,
             messages_per_day,
+            are_own_keys_allowed: _,
         } = provider_now;
         if request.provider_host != provider.server.host() || request.key_owner != key_owner {
             return Err(AppError::ProviderChanged);

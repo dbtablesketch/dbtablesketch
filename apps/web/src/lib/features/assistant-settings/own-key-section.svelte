@@ -51,6 +51,12 @@
     replaceButton?.focus();
   }
 
+  /** For whoever was led here: the heading, so that no key pressed before changes anything. */
+  export function focus() {
+    heading?.scrollIntoView({ block: "start" });
+    heading?.focus({ preventScroll: true });
+  }
+
   /** The button that opened the dialog can be gone with the key. */
   function returnFocus(event: Event) {
     if (keyState.saved?.isKeySet !== true) {
@@ -137,6 +143,15 @@
               {keyState.fieldErrors.provider}
             </p>
           {/if}
+          <div
+            class={keyState.isUnencrypted ? undefined : "sr-only"}
+            role="status"
+            data-testid="own-ai-key-unencrypted"
+          >
+            {#if keyState.isUnencrypted}
+              <p class="rounded-md border px-3 py-2 text-sm">{labels.unencrypted}</p>
+            {/if}
+          </div>
         </div>
 
         <div oninput={() => keyState.edited()}>
@@ -156,8 +171,8 @@
             <div oninput={() => keyState.edited()}>
               <AccountFormField
                 id="own-ai-key-key"
-                type="password"
-                autocomplete="new-password"
+                isSecret
+                autocomplete="off"
                 label={labels.keyLabel}
                 hint={keyState.keyHint}
                 error={keyState.fieldErrors.key}
@@ -189,15 +204,14 @@
           {/if}
         </div>
 
-        {#if saved.instanceProvider !== null && saved.isKeySet}
+        {#if saved.isKeySet && (saved.instanceProvider !== null || saved.usesInstance)}
           <SettingSwitch
             id="own-ai-key-uses-instance"
             settingKey="uses_instance"
             label={labels.usesInstanceLabel}
-            hint={labels.usesInstanceHint(
-              saved.instanceProvider.host,
-              saved.instanceProvider.model,
-            )}
+            hint={saved.instanceProvider === null
+              ? labels.usesMissingInstanceHint
+              : labels.usesInstanceHint(saved.instanceProvider.host, saved.instanceProvider.model)}
             bind:isOn={keyState.form.usesInstance}
             onChange={() => keyState.edited()}
             isDisabled={isBusy}

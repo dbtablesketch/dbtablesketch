@@ -8,11 +8,11 @@ import type {
 } from "#lib/features/change-review/reviewed-changes.ts";
 import type { AnswerLayout } from "#lib/server-api/assistant-client.ts";
 
-/** Where questions go now, as the admin set it. The app names no provider or model by itself. */
+/** Where questions go now, as the admin or the person set it. The app names no provider or model by itself. */
 export type AssistantProvider = {
   host: string;
   model: string;
-  /** Whose key asks it (AI-13.4); left out by a server that knows only the instance's. */
+  /** Whose key asks it (AI-13.4); left out where there is only the instance's, since nobody may use their own. */
   keyOwner?: "own" | "instance";
 };
 

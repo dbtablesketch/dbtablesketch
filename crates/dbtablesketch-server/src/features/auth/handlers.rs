@@ -116,8 +116,8 @@ pub async fn sign_in(
 
 /// `GET /api/auth/session` (SV-04.2): 200 with the signed-in user, and while there is an assistant for
 /// them with the host and the model it asks (AI-01.4), whose key that is (AI-13.4) and the messages they
-/// have left today (AI-11.6); without one, whether a key of their own could be used (AI-13.6); 401
-/// `unauthenticated`.
+/// have left today (AI-11.6); unless it asks with their own key, whether they could use one (AI-13.4,
+/// AI-13.6); 401 `unauthenticated`.
 pub async fn current_session(
     State(answering_service): State<AnsweringService>,
     current_user: CurrentUser,

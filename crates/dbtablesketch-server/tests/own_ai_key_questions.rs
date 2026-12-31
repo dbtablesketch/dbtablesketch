@@ -473,7 +473,11 @@ async fn ai_13_5_off_or_without_its_address_a_key_is_not_used_from_the_next_ques
             refused(StatusCode::CONFLICT, "provider_changed"),
             "{test_name}"
         );
-        assert_eq!(both.session().await["assistant"]["key_owner"], "instance");
+        let session = both.session().await;
+        assert_eq!(session["assistant"]["key_owner"], "instance");
+        // Only where a key of one's own could be used again the panel leads to its settings.
+        let could_use_own_key = session.get("can_use_own_ai_key").is_some();
+        assert_eq!(could_use_own_key, test_name == "own-address-gone");
         both.events_with_instance().await;
         assert_eq!(both.request_counts(), (1, 2), "{test_name}");
         let own_key = read_as(&both.server, OWN_KEY_PATH, both.member_token()).await;

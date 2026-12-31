@@ -10,9 +10,9 @@ import { previewTestFailures } from "./preview-assistant-settings.ts";
 
 const settingsWithKey: OwnKeySettings = {
   providers: [
-    { id: "openai", name: "OpenAI", host: "api.openai.com" },
-    { id: "anthropic", name: "Anthropic", host: "api.anthropic.com" },
-    { id: "company-models", name: "Company models", host: "models.example.com" },
+    { id: "openai", name: "OpenAI", host: "api.openai.com", isEncrypted: true },
+    { id: "anthropic", name: "Anthropic", host: "api.anthropic.com", isEncrypted: true },
+    { id: "company-models", name: "Company models", host: "models.example.com", isEncrypted: true },
   ],
   provider: "anthropic",
   model: "claude-sonnet-5-6",
@@ -45,6 +45,15 @@ const settingsByView: Record<string, OwnKeySettings> = {
     model: "example-model",
     restReason: "address_gone",
   },
+  "not-encrypted": {
+    ...settingsWithKey,
+    providers: settingsWithKey.providers.map((provider) =>
+      provider.id === "company-models" ? { ...provider, isEncrypted: false } : provider,
+    ),
+    provider: "company-models",
+    model: "example-model",
+  },
+  "uses-missing-server": { ...settingsWithKey, usesInstance: true },
   "key-again": { ...settingsWithKey, restReason: "key_required" },
   "last-failure": {
     ...settingsWithKey,

@@ -95,9 +95,9 @@ export type AssistantChatPorts = {
   messagesLeft: number | null;
   /** Reads it again after the admin changed it; null once the assistant is off. */
   readProvider: () => Promise<AssistantProvider | null>;
-  /** The person's agreement, kept for their account and this host (AI-01.6). */
-  hasConsent: (host: string) => boolean;
-  keepConsent: (host: string) => void;
+  /** The person's agreement, kept for their account, this host and whose key it is (AI-01.6, AI-13.4). */
+  hasConsent: (provider: AssistantProvider) => boolean;
+  keepConsent: (provider: AssistantProvider) => void;
   /** Why nothing can be asked now, in words; null when it can (AI-01.5). */
   closedReason: () => string | null;
   /**
@@ -203,7 +203,7 @@ export class AssistantChatState implements AssistantChat {
   constructor(ports: AssistantChatPorts) {
     this.#ports = ports;
     this.#provider = ports.provider;
-    this.#consent = ports.hasConsent(ports.provider.host) ? "given" : "needed";
+    this.#consent = ports.hasConsent(ports.provider) ? "given" : "needed";
     this.#setMessagesLeft(ports.messagesLeft, nextMidnightUtc());
     this.#applied = new AppliedSuggestions(ports.undoHistory, (answerId, stepState, counts) => {
       const suggestion = this.#answerWithId(answerId)?.suggestion;
@@ -268,7 +268,7 @@ export class AssistantChatState implements AssistantChat {
   }
 
   giveConsent(): void {
-    this.#ports.keepConsent(this.#provider.host);
+    this.#ports.keepConsent(this.#provider);
     this.#consent = "given";
   }
 
@@ -639,6 +639,7 @@ export class AssistantChatState implements AssistantChat {
       asking.readingNames = this.#ports.readNames().catch(() => null);
       const question: AssistantQuestion = {
         providerHost: this.#provider.host,
+        keyOwner: keyOwnerOf(this.#provider),
         revision,
         messages,
         selectedTableIds: aboutTableIds ?? this.#ports.selectedTableIds(),
@@ -1120,21 +1121,26 @@ export class AssistantChatState implements AssistantChat {
       // The field says it, with the time when it ends.
       this.#setMessagesLeft(0, this.#limitEndsAt ?? nextMidnightUtc());
     } else {
-      this.#problem = problemText(code);
+      this.#problem = problemText(code, keyOwnerOf(this.#provider));
     }
   }
 
   /**
-   * Nothing goes to another host than the one the person agreed to. The notice comes with the new host
-   * only: until then the server refuses whatever is sent to the old one.
+   * Nothing goes to another host than the one the person agreed to, or with another's key (AI-13.4). The
+   * notice comes with the new provider only: until then the server refuses whatever is sent to the old one.
    */
   async #askForConsentAgain(): Promise<void> {
     const provider = await this.#ports.readProvider().catch(() => undefined);
     if (provider) {
+      if (keyOwnerOf(provider) !== keyOwnerOf(this.#provider)) {
+        // Those were counted for the other key. The next answer tells how many there are, if any.
+        this.#setMessagesLeft(null, nextMidnightUtc());
+      }
       this.#provider = provider;
       this.#consent = "provider_changed";
     } else {
-      this.#problem = problemText(provider === null ? "not_found" : "unreachable");
+      const code = provider === null ? "not_found" : "unreachable";
+      this.#problem = problemText(code, keyOwnerOf(this.#provider));
     }
   }
 
@@ -1183,11 +1189,17 @@ function nextMidnightUtc(): Date {
   return new Date((Math.floor(Date.now() / millisecondsOfADay) + 1) * millisecondsOfADay);
 }
 
-/** What to do and who can, by the code of the failure (AI-11.3). */
-export function problemText(code: string): string {
+/** Whose key a question to this provider is paid with. */
+function keyOwnerOf({ keyOwner }: AssistantProvider): "own" | "instance" {
+  return keyOwner ?? "instance";
+}
+
+/** What to do and who can, by the code of the failure (AI-11.3) and whose key it was (AI-13.4). */
+export function problemText(code: string, keyOwner: "own" | "instance" = "instance"): string {
   const texts: Record<string, string> = {
     ...assistantMessages.problems,
     ...assistantMessages.refusals,
+    ...(keyOwner === "own" ? assistantMessages.ownKeyProblems : {}),
   };
   return Object.hasOwn(texts, code) ? texts[code]! : assistantMessages.unknownProblem;
 }

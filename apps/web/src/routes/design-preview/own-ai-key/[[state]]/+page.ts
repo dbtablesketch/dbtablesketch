@@ -14,6 +14,8 @@ const viewNames = [
   "uses-server",
   "turned-off",
   "address-gone",
+  "not-encrypted",
+  "uses-missing-server",
   "key-again",
   "last-failure",
   "test-passed",

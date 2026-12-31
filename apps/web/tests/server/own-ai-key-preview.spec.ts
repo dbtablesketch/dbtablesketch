@@ -40,6 +40,8 @@ const ownKeyStates = [
   { name: "uses-server", text: "example-model at api.example.com" },
   { name: "turned-off", text: "turned off people's own keys" },
   { name: "address-gone", text: "removed its provider from the list" },
+  { name: "not-encrypted", text: "The connection to this provider is not encrypted" },
+  { name: "uses-missing-server", text: "The server has no AI now" },
   { name: "key-again", text: "it has to be entered again" },
   { name: "last-failure", text: "Status 401, code assistant_key_refused." },
   { name: "test-passed", text: "claude-sonnet-5-6 read the whole request" },

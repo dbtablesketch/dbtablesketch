@@ -1250,8 +1250,9 @@ with a token:
   and while it rests, the instance's provider is asked if there is one. With `uses_instance` and no
   provider of the instance nobody is asked
 - `GET /api/auth/session` has `assistant` with `{ host, model, key_owner, messages_left? }`, where
-  `key_owner` is `own` or `instance` and `messages_left` is never there with `own`. Without an
-  assistant for this person it has `can_use_own_ai_key: true` in its place while own keys are allowed
+  `key_owner` is `own` or `instance` and `messages_left` is never there with `own`. While own keys
+  are allowed it has `can_use_own_ai_key: true` too, in place of `assistant` where there is none for
+  this person and beside it with the key owner `instance`
 - `POST /api/diagrams/{diagram_id}/assistant/answers` takes `key_owner` beside `provider_host`,
   `instance` when left out, and answers 409 `provider_changed` when either is another one now. A failure
   has the same code with both keys, and with one's own a sentence about the person's key

@@ -15,7 +15,8 @@ const adasProvider: ShownProvider = {
 
 function startEditor(changedPorts: Partial<EditorAssistantPorts> = {}) {
   const access = { mayEdit: true };
-  const server = { shownProvider: adasProvider as ShownProvider | null };
+  const server = { shownProvider: adasProvider as ShownProvider | null, canUseOwnKey: false };
+  const openOwnKeySettings = vi.fn();
   const chats: { close: () => void; dropAnswer: () => void }[] = [];
   const open = vi.fn<EditorAssistantPorts["open"]>(async ({ accountId }) => {
     const chat = { close: vi.fn(), dropAnswer: vi.fn() };
@@ -51,14 +52,15 @@ function startEditor(changedPorts: Partial<EditorAssistantPorts> = {}) {
       follow: () => () => {},
       undo: async () => {},
     },
-    readShownProvider: async () => server.shownProvider,
+    readAssistantAccess: async () => ({ ...server }),
+    openOwnKeySettings,
     forgetChat: async () => {},
     open,
     ...changedPorts,
   });
   const offeredCommands = () =>
     assistant.commands.filter((command) => command.isOffered?.()).map(({ id }) => id);
-  return { access, assistant, chats, layout, offeredCommands, open, server };
+  return { access, assistant, chats, layout, offeredCommands, open, openOwnKeySettings, server };
 }
 
 test("AI-01.4 without an assistant there is no command, and nothing is loaded", async () => {
@@ -73,9 +75,30 @@ test("AI-01.4 without an assistant there is no command, and nothing is loaded", 
 });
 
 test("AI-01.4 without an answer from the server there is none either", async () => {
-  const { assistant } = startEditor({ readShownProvider: () => Promise.reject(new Error("away")) });
+  const { assistant } = startEditor({
+    readAssistantAccess: () => Promise.reject(new Error("away")),
+  });
   await assistant.findProvider();
   expect(assistant.isOffered).toBe(false);
+});
+
+test("AI-13.6 where only a key of one's own would bring one, one command opens the settings and nothing is loaded", async () => {
+  const { access, assistant, offeredCommands, open, openOwnKeySettings, server } = startEditor();
+  server.shownProvider = null;
+  server.canUseOwnKey = true;
+  await assistant.findProvider();
+  await assistant.load();
+  expect(assistant.isOffered).toBe(false);
+  expect(offeredCommands()).toEqual(["assistant.useOwnKey"]);
+  assistant.commands.find(({ id }) => id === "assistant.useOwnKey")?.run?.();
+  expect(openOwnKeySettings).toHaveBeenCalledTimes(1);
+  expect(open).not.toHaveBeenCalled();
+  assistant.followAccount(true);
+  expect(offeredCommands()).toEqual([]);
+  assistant.followAccount(false);
+  await vi.waitFor(() => expect(offeredCommands()).toEqual(["assistant.useOwnKey"]));
+  access.mayEdit = false;
+  expect(offeredCommands()).toEqual([]);
 });
 
 test("AI-01.5 it is there only while the person may edit", async () => {

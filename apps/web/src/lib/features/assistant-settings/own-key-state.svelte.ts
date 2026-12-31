@@ -10,7 +10,13 @@ import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 import { testFailureLines, type TestRequestResult } from "./test-failure-lines.ts";
 
 /** A provider of the list. A person chooses one by its id and never gives an address (D37). */
-export type KeyProvider = { id: string; name: string; host: string };
+export type KeyProvider = {
+  id: string;
+  name: string;
+  host: string;
+  /** Whether the key and the questions are encrypted on their way there. */
+  isEncrypted: boolean;
+};
 
 /**
  * Why a saved key is not used:
@@ -71,6 +77,9 @@ export class OwnKeyState {
   busyWith = $state<"saving" | "deleting" | "testing" | null>(null);
   testResult = $state.raw<TestRequestResult | null>(null);
 
+  /** Whether there is nothing to do here: no key can be used, and there was none to delete. */
+  hasNothingToShow = $state(false);
+
   readonly isTurnedOff = $derived(this.saved?.restReason === "own_keys_off");
   readonly #isOtherProvider = $derived(
     this.saved?.isKeySet === true && this.form.provider !== this.#savedProvider,
@@ -89,6 +98,10 @@ export class OwnKeyState {
         this.form.model.trim() !== this.saved.model ||
         this.form.usesInstance !== this.saved.usesInstance ||
         this.form.key !== ""),
+  );
+  /** Whether the key would travel unencrypted to the provider that is chosen in the form. */
+  readonly isUnencrypted = $derived(
+    this.saved?.providers.find(({ id }) => id === this.form.provider)?.isEncrypted === false,
   );
   /** What the hint of the key says. */
   readonly keyHint = $derived(
@@ -121,7 +134,9 @@ export class OwnKeyState {
   async load(): Promise<void> {
     this.loadState = "loading";
     try {
-      this.#show(await this.#ports.readSettings());
+      const settings = await this.#ports.readSettings();
+      this.#show(settings);
+      this.hasNothingToShow = settings.restReason === "own_keys_off" && !settings.isKeySet;
       this.loadState = "ready";
     } catch {
       this.loadState = "failed";
@@ -204,7 +219,10 @@ export class OwnKeyState {
     try {
       this.testResult = { kind: "passed", model: await this.#ports.sendTestRequest() };
     } catch (error) {
-      this.testResult = { kind: "failed", lines: testFailureLines(error, this.#unexpectedAnswer) };
+      this.testResult = {
+        kind: "failed",
+        lines: testFailureLines(error, this.#unexpectedAnswer, labels.failedTest),
+      };
     } finally {
       this.busyWith = null;
     }
