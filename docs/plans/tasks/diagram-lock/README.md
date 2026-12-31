@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/diagram-lock` | 2027-01-01 |
 | Branch | `feat/diagram-lock` from `origin/develop` at `da571397`; each part pulls it first | 2027-01-01 |
 | Commits | `<type>:[#418] summary` | 2027-01-01 |
-| Pull request | PULL_REQUEST (draft; part 6 marks it ready) | 2027-01-01 |
+| Pull request | #1519 (draft; part 6 marks it ready) | 2027-01-01 |
 | CI | every part | 2027-01-01 |
 | Issues | #418 (DM-12); part sub-issues #1513 to #1518 (label `part`) | 2027-01-01 |
 | Criteria | DM-12.1 to DM-12.9 (tests name them; the adviser ticks them at the fold) | 2027-01-01 |
