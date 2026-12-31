@@ -3,11 +3,14 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use serde_json::value::RawValue;
 use time::OffsetDateTime;
 
 use super::anchor::Anchor;
+use super::pin::PinPlace;
 use super::repository::{
-    AnchorNumbers, ListedThread, Participant, StoredMessage, StoredThread, ThreadStatus,
+    AnchorNumbers, ListedThread, Participant, PinnedThread, StoredMessage, StoredThread,
+    ThreadStatus,
 };
 use super::service::{DiscussionSummary, ThreadListPage, ThreadPage};
 use crate::error::AppError;
@@ -22,6 +25,10 @@ pub struct StartThreadRequest {
     pub message_id: String,
     /// What the thread is about.
     pub anchor: Anchor,
+    /// Where its pin is (DS-11.3); without one it is a discussion. Any JSON value is read, so a wrong one
+    /// has its own field error.
+    #[serde(default)]
+    pub pin: Option<Box<RawValue>>,
     /// The first message's text.
     #[serde(default)]
     pub text: String,
@@ -58,6 +65,9 @@ pub struct MarkReadRequest {
 pub struct MarkAllReadRequest {
     /// The `discussion_count` of the list or the summary the person has seen.
     pub discussion_count: i64,
+    /// `discussion` or `canvas_thread` (DS-12.6), discussions without one.
+    #[serde(default)]
+    pub kind: Option<String>,
 }
 
 /// `PUT .../discussions/{thread_id}/status`'s body (DS-04.1).
@@ -68,11 +78,14 @@ pub struct ThreadStatusRequest {
     pub status: Value,
 }
 
-/// `PUT .../discussions/{thread_id}/anchor`'s body (DS-05.3).
+/// `PUT .../discussions/{thread_id}/anchor`'s body (DS-05.3, DS-13.3).
 #[derive(Debug, Deserialize)]
 pub struct AttachThreadRequest {
     /// What the thread is about from now on.
     pub anchor: Anchor,
+    /// Where the pin of a canvas thread is from now on, as in [`StartThreadRequest`].
+    #[serde(default)]
+    pub pin: Option<Box<RawValue>>,
 }
 
 /// Somebody in an answer: an id, a name and a photo's id, nothing else.
@@ -141,6 +154,12 @@ pub struct ThreadStateBody {
     /// The name its object had when it was last deleted, `null` for never. It stays when the object
     /// comes back, so it is only for an object that the document lacks.
     pub last_anchor_name: Option<String>,
+    /// Where the pin of a canvas thread is: from the top left corner of its table or group, or on the
+    /// canvas when it is about the whole diagram. `null` for a discussion.
+    pub pin: Option<PinPlace>,
+    /// Where on the canvas that pin was when its object was last deleted, `null` for never. As
+    /// `last_anchor_name` it is only for an object that the document lacks.
+    pub last_spot: Option<PinPlace>,
     /// Whether it is open.
     pub status: ThreadStatus,
     /// Who started it, `null` when the account was deleted.
@@ -165,6 +184,8 @@ impl ThreadStateBody {
             id: thread.id,
             anchor: thread.anchor,
             last_anchor_name: thread.last_anchor_name,
+            pin: thread.pin,
+            last_spot: thread.last_spot,
             status,
             started_by: thread.started_by.map(ParticipantBody::from),
             started_at: wire_time(thread.started_at)?,
@@ -237,6 +258,10 @@ pub struct ListedThreadBody {
     /// The name its object had when it was last deleted, `null` for never. It stays when the object
     /// comes back, so it is only for an object that the document lacks.
     pub last_anchor_name: Option<String>,
+    /// As in [`ThreadStateBody`].
+    pub pin: Option<PinPlace>,
+    /// As in [`ThreadStateBody`].
+    pub last_spot: Option<PinPlace>,
     /// The beginning of its first message as typed, `null` when that one was deleted.
     pub first_message_beginning: Option<String>,
     /// The people that beginning mentions, as a message's `mentions`.
@@ -255,6 +280,8 @@ impl ListedThreadBody {
             id: thread.id,
             anchor: thread.anchor,
             last_anchor_name: thread.last_anchor_name,
+            pin: thread.pin,
+            last_spot: thread.last_spot,
             first_message_beginning: thread.first_message_beginning,
             first_message_mentions: participant_bodies(thread.first_message_mentions),
             answer_count: thread.answer_count,
@@ -293,12 +320,12 @@ impl ThreadListBody {
     }
 }
 
-/// The numbers of one anchor with an open thread.
+/// The numbers of one anchor with an open discussion.
 #[derive(Debug, Serialize)]
 pub struct AnchorNumbersBody {
     /// The anchor.
     pub anchor: Anchor,
-    /// Its open threads.
+    /// Its open discussions.
     pub open_count: i64,
     /// Those of them that are unread.
     pub unread_count: i64,
@@ -314,12 +341,55 @@ impl From<AnchorNumbers> for AnchorNumbersBody {
     }
 }
 
-/// What the badges and the panel's tab show.
+/// A canvas thread as its pin shows it (DS-13.6).
+#[derive(Debug, Serialize)]
+pub struct PinnedThreadBody {
+    /// The thread's id.
+    pub id: String,
+    /// What it is about.
+    pub anchor: Anchor,
+    /// As in [`ThreadStateBody`].
+    pub last_anchor_name: Option<String>,
+    /// As in [`ThreadStateBody`].
+    pub pin: PinPlace,
+    /// As in [`ThreadStateBody`].
+    pub last_spot: Option<PinPlace>,
+    /// Whether it is open.
+    pub status: ThreadStatus,
+    /// Who started it, `null` when the account was deleted.
+    pub started_by: Option<ParticipantBody>,
+    /// How many answers it has.
+    pub answer_count: i64,
+    /// Whether the person has not seen a message of somebody else in it.
+    pub is_unread: bool,
+}
+
+impl From<PinnedThread> for PinnedThreadBody {
+    fn from(thread: PinnedThread) -> Self {
+        Self {
+            id: thread.id,
+            anchor: thread.anchor,
+            last_anchor_name: thread.last_anchor_name,
+            pin: thread.pin,
+            last_spot: thread.last_spot,
+            status: thread.status,
+            started_by: thread.started_by.map(ParticipantBody::from),
+            answer_count: thread.answer_count,
+            is_unread: thread.is_unread,
+        }
+    }
+}
+
+/// What the badges, the pins and the panel's two tabs show.
 #[derive(Debug, Serialize)]
 pub struct DiscussionSummaryBody {
-    /// Every anchor with an open thread, the whole diagram among them.
+    /// Every anchor with an open discussion, the whole diagram among them.
     pub anchors: Vec<AnchorNumbersBody>,
-    /// All unread threads of the diagram. A resolved one counts too, when its last answers are
+    /// Every canvas thread, open or resolved, in the order they were started.
+    pub canvas_threads: Vec<PinnedThreadBody>,
+    /// The unread ones of the canvas threads.
+    pub unread_canvas_thread_count: i64,
+    /// All unread discussions of the diagram. A resolved one counts too, when its last answers are
     /// unread.
     pub unread_count: i64,
     /// The diagram's count of what happened in its discussions, from before the threads were
@@ -335,6 +405,12 @@ impl From<DiscussionSummary> for DiscussionSummaryBody {
                 .into_iter()
                 .map(AnchorNumbersBody::from)
                 .collect(),
+            canvas_threads: summary
+                .pinned_threads
+                .into_iter()
+                .map(PinnedThreadBody::from)
+                .collect(),
+            unread_canvas_thread_count: summary.unread_pinned_count,
             unread_count: summary.unread_count,
             discussion_count: summary.discussion_count,
         }

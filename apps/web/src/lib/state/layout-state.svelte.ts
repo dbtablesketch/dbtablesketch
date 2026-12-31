@@ -14,7 +14,8 @@ import { PresentationDrawing } from "#lib/features/canvas-ui/presentation/presen
 import { storageName } from "#lib/storage/storage-names.ts";
 
 export type LeftPanelTab = "tables" | "inspector";
-export type RightPanelTab = "issues" | "history" | "discussions" | "proposals" | "assistant";
+export type RightPanelTab =
+  "issues" | "history" | "discussions" | "threads" | "proposals" | "assistant";
 export type EditorView = "canvas" | "code" | "split";
 /** The canvas grid (CV-02.3): the design preview's blueprint lines, or dots. */
 export type GridStyle = "lines" | "dots";
@@ -22,6 +23,7 @@ const rightPanelTabs: readonly RightPanelTab[] = [
   "issues",
   "history",
   "discussions",
+  "threads",
   "proposals",
   "assistant",
 ];
@@ -42,6 +44,7 @@ type RememberedLayout = {
   areCommentFieldsShown: boolean;
   areOtherCursorsShown: boolean;
   areDiscussionBadgesShown: boolean;
+  areThreadsShown: boolean;
   isRelationshipPopupExpanded: boolean;
   isNoteToolbarShown: boolean;
   isSnapToGridOn: boolean;
@@ -93,8 +96,8 @@ export class LayoutState {
   isRightPanelOpen = $state(true);
   /**
    * The right panel's tab (NV-04.1): Issues, History with the diagram's versions, Discussions,
-   * Proposals, or the assistant. The panel shows Issues where the chosen one is not offered, as the
-   * last three without a server.
+   * Threads, Proposals, or the assistant. The panel shows Issues where the chosen one is not offered, as the
+   * last four without a server.
    */
   rightPanelTab = $state<RightPanelTab>("issues");
   isMinimapOpen = $state(true);
@@ -118,6 +121,8 @@ export class LayoutState {
   areOtherCursorsShown = $state(true);
   /** Whether what is discussed has a badge on the canvas (DS-08.1), on a server. */
   areDiscussionBadgesShown = $state(true);
+  /** Whether the canvas threads have their pins on the canvas (DS-13.5), on a server. */
+  areThreadsShown = $state(true);
   /** Whether the relationship popup shows every option or only the kind (RL-03). */
   isRelationshipPopupExpanded = $state(false);
   /**
@@ -195,6 +200,7 @@ export class LayoutState {
     this.areCommentFieldsShown = rememberedLayout.areCommentFieldsShown ?? false;
     this.areOtherCursorsShown = rememberedLayout.areOtherCursorsShown ?? true;
     this.areDiscussionBadgesShown = rememberedLayout.areDiscussionBadgesShown ?? true;
+    this.areThreadsShown = rememberedLayout.areThreadsShown ?? true;
     this.isRelationshipPopupExpanded = rememberedLayout.isRelationshipPopupExpanded ?? false;
     this.isNoteToolbarShown = rememberedLayout.isNoteToolbarShown ?? false;
     this.isSnapToGridOn = rememberedLayout.isSnapToGridOn ?? true;
@@ -289,6 +295,11 @@ export class LayoutState {
 
   toggleDiscussionBadges() {
     this.areDiscussionBadgesShown = !this.areDiscussionBadgesShown;
+    this.rememberLayout();
+  }
+
+  setThreadsShown(areShown: boolean) {
+    this.areThreadsShown = areShown;
     this.rememberLayout();
   }
 
@@ -438,6 +449,7 @@ export class LayoutState {
       areCommentFieldsShown: this.areCommentFieldsShown,
       areOtherCursorsShown: this.areOtherCursorsShown,
       areDiscussionBadgesShown: this.areDiscussionBadgesShown,
+      areThreadsShown: this.areThreadsShown,
       isRelationshipPopupExpanded: this.isRelationshipPopupExpanded,
       isNoteToolbarShown: this.isNoteToolbarShown,
       isSnapToGridOn: this.isSnapToGridOn,

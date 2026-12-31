@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use time::OffsetDateTime;
 
 use super::SqliteDatabase;
-use super::discussions::keep_last_names;
+use super::discussions::keep_last_places;
 use super::documents::tag_document_before_batch;
 use super::proposals::{close_as_applied, require_open_proposal};
 use crate::error::AppError;
@@ -82,7 +82,7 @@ impl BatchRepository for SqliteDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
-        keep_last_names(&mut transaction, diagram_id, &new_batch.removed_objects).await?;
+        keep_last_places(&mut transaction, diagram_id, &new_batch.removed_objects).await?;
         if let Some(applied) = &new_batch.applied_proposal {
             let user_id = level_check.user_id;
             // The proposal names the version, so that is there first.

@@ -1,6 +1,7 @@
 <!--
   One discussion: what it is about, Resolve or Reopen, its messages from the newest page on, and the
-  field for an answer. Somebody who may only read has the messages alone (DS-06.6).
+  field for an answer. Somebody who may only read has the messages alone (DS-06.6). The bubble beside a
+  pin on the canvas has it too (DS-12.2), with Close in place of Back and all of its head in one line.
 -->
 <script lang="ts">
   import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
@@ -8,6 +9,7 @@
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import LinkIcon from "@lucide/svelte/icons/link";
   import LocateIcon from "@lucide/svelte/icons/locate";
+  import XIcon from "@lucide/svelte/icons/x";
   import { onDestroy, tick, untrack } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
@@ -36,35 +38,54 @@
   import { isAtEnd, isWritingIn, noteMessagePlaces } from "./message-places.ts";
   import { whenSeen } from "./seen-messages.ts";
   import type { ThreadState } from "./thread-state.svelte.ts";
+  import type { ThreadWords } from "./thread-words.ts";
   import UnsentText from "./unsent-text.svelte";
 
   type Props = {
     thread: ThreadState;
+    words?: ThreadWords;
+    /** Where it is: the panel, or the bubble, which is beside its pin already. */
+    frame?: "panel" | "bubble";
+    /** Whether it has a place on the canvas whatever it is about, as a canvas thread. */
+    isPinned?: boolean;
     reader: DiscussionReader;
     /** What stands in place of the field for somebody who may not write. */
     readOnlyReason: string;
     /** Whether what is seen is marked as read; not once the access or the session ended. */
     isMarkingRead: boolean;
+    /** Whether a screen reader hears of new messages here, and not where the thread is open too. */
+    isAnnouncing?: boolean;
     /** What a thread that is not there says once the diagram is out of reach, else null. */
     accessEndedReason: string | null;
     describeObject: DescribeObject;
     now: Date;
+    /** Back to the list, or closes the bubble. */
     onBack: () => void;
     onShowOnCanvas: (anchor: DiscussionAnchor) => void;
     onCopyLink: (threadId: string) => void;
-    /** Lets the person choose what the thread is to be about (DS-05.3). */
-    onAttachElsewhere: () => void;
-    /** Puts the thread on the whole diagram. */
-    onDetach: () => void;
+    /** Lets the person choose what the thread is to be about (DS-05.3); not offered without it. */
+    onAttachElsewhere?: () => void;
+    /** Puts the thread on the whole diagram; not offered without it. */
+    onDetach?: () => void;
+    /** Whether its menu is to be open, as after a right-click on its pin. */
+    isMenuWanted?: boolean;
+    /** The menu was opened then, or there is none. */
+    onMenuShown?: () => void;
     /** Puts the focus on what the panel shows after this thread is gone from it. */
     onFocusShown: () => void;
+    /** The name of the button that closes the bubble. */
+    closeLabel?: string;
   };
 
   let {
     thread,
+    words = discussionMessages,
+    frame = "panel",
+    isPinned = false,
     reader,
     readOnlyReason,
     isMarkingRead,
+    isAnnouncing = true,
     accessEndedReason,
     describeObject,
     now,
@@ -73,10 +94,14 @@
     onCopyLink,
     onAttachElsewhere,
     onDetach,
+    isMenuWanted = false,
+    onMenuShown,
     onFocusShown,
+    closeLabel = discussionMessages.back,
   }: Props = $props();
 
   const view = $derived(thread.view);
+  const isInBubble = $derived(frame === "bubble");
   const mayWrite = $derived(canWrite(reader));
   const discussedObject = $derived(
     thread.thread === null
@@ -87,8 +112,8 @@
   const goneReason = $derived(
     accessEndedReason ??
       (view.kind === "gone" && view.deletedBy !== undefined
-        ? discussionMessages.threadDeleted(view.deletedBy)
-        : discussionMessages.gone),
+        ? words.threadDeleted(view.deletedBy)
+        : words.gone),
   );
   const isAnswerKept = $derived(view.kind === "gone" && view.isAnswerKept === true);
   const hasAnswerField = $derived(mayWrite && (view.kind === "ready" || isAnswerKept));
@@ -216,7 +241,11 @@
 
   /** What a screen reader hears of messages that came in while the thread is open (DS-02.7). */
   let announcement = $state.raw({ text: "" });
-  const announcer = new MessageAnnouncer((text) => (announcement = { text }));
+  const announcer = new MessageAnnouncer((text) => {
+    if (isAnnouncing) {
+      announcement = { text };
+    }
+  });
   onDestroy(() => announcer.stop());
 
   $effect(() => {
@@ -256,6 +285,20 @@
         ? discussionMessages.undo
         : discussionMessages.reopen,
   );
+
+  /** Without a choice in it there is no menu. */
+  const hasThreadMenu = $derived(
+    mayWrite && (onAttachElsewhere !== undefined || canDeleteThread(reader, view)),
+  );
+
+  let isMenuOpen = $state(false);
+  $effect(() => {
+    // Before the thread is read it is not known what the menu has.
+    if (isMenuWanted && view.kind !== "loading") {
+      isMenuOpen = view.kind === "ready" && hasThreadMenu;
+      onMenuShown?.();
+    }
+  });
 
   let isDeleteOpen = $state(false);
   /** The message to delete, null for the whole discussion. */
@@ -303,6 +346,18 @@
   }
 </script>
 
+{#snippet statusButton()}
+  <Button
+    variant="outline"
+    size="sm"
+    class="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+    aria-disabled={thread.isChangingStatus}
+    onclick={changeStatus}
+  >
+    {statusLabel}
+  </Button>
+{/snippet}
+
 <div
   bind:this={threadElement}
   class="relative flex h-full min-h-0 flex-col"
@@ -315,13 +370,24 @@
   </div>
   <div class="flex shrink-0 flex-col gap-1.5 border-b p-2">
     <div class="flex items-center gap-0.5">
-      <Button variant="ghost" size="sm" class="mr-auto" onclick={onBack} data-discussions-focus>
-        <ArrowLeftIcon aria-hidden="true" />{discussionMessages.back}
-      </Button>
+      {#if isInBubble}
+        <div class="mr-auto min-w-0 pl-1 text-sm font-medium">
+          {#if view.kind === "ready" && discussedObject !== null}
+            <h2 class="min-w-0"><ObjectLabel {discussedObject} /></h2>
+          {/if}
+        </div>
+        {#if view.kind === "ready" && mayWrite}
+          {@render statusButton()}
+        {/if}
+      {:else}
+        <Button variant="ghost" size="sm" class="mr-auto" onclick={onBack} data-discussions-focus>
+          <ArrowLeftIcon aria-hidden="true" />{discussionMessages.back}
+        </Button>
+      {/if}
       {#if view.kind === "ready"}
         {@const { anchor } = view.thread}
-        {#if anchor.kind !== "diagram"}
-          {@const reason = discussedObject?.notOnCanvasReason ?? null}
+        {#if !isInBubble && (isPinned || anchor.kind !== "diagram")}
+          {@const reason = isPinned ? null : (discussedObject?.notOnCanvasReason ?? null)}
           <!-- Never `disabled`: the keyboard reaches it too, to hear why it does nothing. -->
           <Button
             variant="ghost"
@@ -353,8 +419,8 @@
         >
           <LinkIcon aria-hidden="true" />
         </Button>
-        {#if mayWrite}
-          <DropdownMenu.Root>
+        {#if hasThreadMenu}
+          <DropdownMenu.Root bind:open={isMenuOpen}>
             <DropdownMenu.Trigger>
               {#snippet child({ props })}
                 <Button
@@ -363,7 +429,7 @@
                   variant="ghost"
                   size="icon-sm"
                   class="text-muted-foreground"
-                  aria-label={discussionMessages.threadActions}
+                  aria-label={words.threadActions}
                   data-thread-menu
                 >
                   <EllipsisIcon aria-hidden="true" />
@@ -380,48 +446,62 @@
                 }
               }}
             >
-              <DropdownMenu.Item
-                disabled={thread.isAttaching}
-                onSelect={() => {
-                  isLeavingForCanvas = true;
-                  onAttachElsewhere();
-                }}
-              >
-                {discussionMessages.attaching.attachElsewhere}
-              </DropdownMenu.Item>
-              {#if anchor.kind !== "diagram"}
+              {#if onAttachElsewhere}
+                <DropdownMenu.Item
+                  disabled={thread.isAttaching}
+                  onSelect={() => {
+                    isLeavingForCanvas = true;
+                    onAttachElsewhere();
+                  }}
+                >
+                  {words.attaching.attachElsewhere}
+                </DropdownMenu.Item>
+              {/if}
+              {#if onDetach && anchor.kind !== "diagram"}
                 <DropdownMenu.Item disabled={thread.isAttaching} onSelect={onDetach}>
-                  {discussionMessages.attaching.detach}
+                  {words.attaching.detach}
                 </DropdownMenu.Item>
               {/if}
               {#if canDeleteThread(reader, view)}
-                <DropdownMenu.Separator />
+                {#if onAttachElsewhere}
+                  <DropdownMenu.Separator />
+                {/if}
                 <DropdownMenu.Item variant="destructive" onSelect={() => askToDelete(null)}>
-                  {discussionMessages.deleteThread}
+                  {words.deleteThread}
                 </DropdownMenu.Item>
               {/if}
             </DropdownMenu.Content>
           </DropdownMenu.Root>
         {/if}
       {/if}
+      {#if isInBubble}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="shrink-0 text-muted-foreground"
+          title={closeLabel}
+          aria-label={closeLabel}
+          onclick={onBack}
+          data-discussions-focus
+        >
+          <XIcon aria-hidden="true" />
+        </Button>
+      {/if}
     </div>
     {#if view.kind === "ready" && discussedObject !== null}
-      <div class="flex min-h-7 items-center justify-between gap-2 pl-2.5 text-sm font-medium">
-        <h2 class="min-w-0"><ObjectLabel {discussedObject} /></h2>
-        {#if mayWrite}
-          <Button
-            variant="outline"
-            size="sm"
-            class="aria-disabled:pointer-events-none aria-disabled:opacity-50"
-            aria-disabled={thread.isChangingStatus}
-            onclick={changeStatus}
-          >
-            {statusLabel}
-          </Button>
-        {/if}
-      </div>
+      {#if !isInBubble}
+        <div class="flex min-h-7 items-center justify-between gap-2 pl-2.5 text-sm font-medium">
+          <h2 class="min-w-0"><ObjectLabel {discussedObject} /></h2>
+          {#if mayWrite}
+            {@render statusButton()}
+          {/if}
+        </div>
+      {/if}
       {#if view.thread.status === "resolved"}
-        <p class="pl-2.5 text-xs wrap-anywhere text-muted-foreground" data-resolved-by>
+        <p
+          class="text-xs wrap-anywhere text-muted-foreground {isInBubble ? 'pl-1' : 'pl-2.5'}"
+          data-resolved-by
+        >
           {discussionMessages.resolvedBy(
             view.thread.resolvedBy?.name ?? discussionMessages.deletedAccount,
           )}
@@ -524,7 +604,7 @@
     >
       {#if view.kind === "loading"}
         <p role="status" class="text-sm text-muted-foreground">
-          {discussionMessages.loadingThread}
+          {words.loadingThread}
         </p>
       {:else if view.kind === "failed"}
         <ProblemLine problem={view.problem} onTryAgain={() => void thread.load()} />
@@ -550,9 +630,9 @@
         <!-- One field before and after the discussion is deleted, so what is being typed goes on. -->
         <MessageField
           draft={thread.answer}
-          fieldId="discussion-answer"
+          fieldId={isInBubble ? "bubble-answer" : "discussion-answer"}
           label={discussionMessages.fields.answer}
-          hint={thread.thread?.status === "resolved" ? discussionMessages.answerReopens : null}
+          hint={thread.thread?.status === "resolved" ? words.answerReopens : null}
           isSentTextShownElsewhere={view.kind === "ready"}
           isEnded={isAnswerKept}
           onSend={() => void thread.send()}
@@ -567,6 +647,7 @@
 
 <DeleteDiscussionDialog
   isOpen={isDeleteOpen}
+  words={words.deleteDialog}
   kind={messageToDelete === null ? "thread" : "message"}
   isDeleting={thread.isDeleting}
   problem={hasTriedToDelete ? thread.deleteProblem : null}

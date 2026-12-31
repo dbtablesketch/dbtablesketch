@@ -379,6 +379,8 @@ export class FakeDiscussions {
     return {
       anchors: [...numbersByAnchor.values()],
       unreadCount,
+      canvasThreads: [],
+      unreadCanvasThreadCount: 0,
       discussionCount: this.#discussionCount,
     };
   }

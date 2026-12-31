@@ -173,6 +173,11 @@
     presence?: DiagramPresence | null;
     /** Drawn over the objects, in diagram units; without it the canvas has no element for it. */
     layerOverObjects?: Snippet<[CanvasLayerView]> | undefined;
+    /** What is open over the canvas, in its pixels: a canvas thread beside its pin (DS-11.1). */
+    bubbleOverCanvas?: Snippet<[CanvasLayerView]> | undefined;
+    /** The pointer of the Thread tool, a value of CSS `cursor`. */
+    threadToolCursor?: string | undefined;
+    onEmptyCanvasClick?: (() => void) | undefined;
   };
 
   let {
@@ -183,6 +188,9 @@
     isOptimizedViewOn,
     presence = null,
     layerOverObjects,
+    bubbleOverCanvas,
+    threadToolCursor,
+    onEmptyCanvasClick,
   }: Props = $props();
 
   const nodeTypes = {
@@ -251,6 +259,21 @@
   const presentationCursor = $derived(
     layout.isPresenting ? presentationCursorOf(layout.presentation) : null,
   );
+  /** Set while a drag with the Thread tool pans the view. */
+  let isPanningWithThreadTool = $state(false);
+  /**
+   * With the Thread tool every part has its cursor, but while a drag pans, and no line can be started
+   * (DS-11.1, DS-11.2), as in the preview.
+   */
+  const threadToolLook = $derived.by(() => {
+    if (canvas.tool !== "thread" || layout.isPresenting) {
+      return "";
+    }
+    const withoutDots = "**:[&.column-dot]:invisible";
+    return isPanningWithThreadTool
+      ? `${withoutDots} **:cursor-grabbing! cursor-grabbing!`
+      : `${withoutDots} **:cursor-(--thread-tool-cursor)! cursor-(--thread-tool-cursor)!`;
+  });
   /** Drawing needs every column's connection point, so the full level only (Anchors). */
   const canDrawRelationships = $derived(areTablesDraggable && detail === "full");
   let viewSize = $state({ width: 0, height: 0 });
@@ -279,6 +302,9 @@
     },
     get nodes() {
       return nodes;
+    },
+    get isSpaceHeld() {
+      return isSpaceHeld;
     },
     get container() {
       return container;
@@ -1354,16 +1380,42 @@
   }
 
   /** Pans the view with the pointer, for a press on a group header with the pan tool. */
-  function panWithPointer(event: PointerEvent): void {
+  function panWithPointer(event: PointerEvent, onMove = () => {}, onEnd = () => {}): void {
     const start = { x: event.clientX, y: event.clientY };
     const view = flow.getViewport();
-    trackPointer(event, (moveEvent) => {
-      void flow.setViewport({
-        x: view.x + moveEvent.clientX - start.x,
-        y: view.y + moveEvent.clientY - start.y,
-        zoom: view.zoom,
-      });
-    });
+    trackPointer(
+      event,
+      (moveEvent) => {
+        onMove();
+        void flow.setViewport({
+          x: view.x + moveEvent.clientX - start.x,
+          y: view.y + moveEvent.clientY - start.y,
+          zoom: view.zoom,
+        });
+      },
+      onEnd,
+    );
+  }
+
+  /**
+   * With the Thread tool every press is taken before an object has it, as in the preview (DS-11.2): a
+   * drag pans. A click puts a pin, which `thread-tool-input.ts` sees to.
+   */
+  function pressWithThreadTool(event: PointerEvent): void {
+    const target = event.target as Element;
+    if (target.closest("[data-canvas-control], [role=dialog], [role=toolbar], [role=menu]")) {
+      return;
+    }
+    event.stopPropagation();
+    // Svelte Flow pans with a finger by itself, by events that come beside this one.
+    if (event.pointerType !== "touch") {
+      event.preventDefault();
+      panWithPointer(
+        event,
+        () => (isPanningWithThreadTool = true),
+        () => (isPanningWithThreadTool = false),
+      );
+    }
   }
 
   function flowPointOf(pointer: ScreenPointer): { x: number; y: number } {
@@ -2113,6 +2165,10 @@
       handlePresentationPointerDown(event);
       return;
     }
+    if (canvas.tool === "thread") {
+      pressWithThreadTool(event);
+      return;
+    }
     const target = event.target as Element;
     const isOnEmptyCanvas =
       target.closest(".svelte-flow__pane") !== null &&
@@ -2765,9 +2821,10 @@
     ? ''
     : 'is-presenting presentation-cursor'} {presentationCursor === presentationCursors.pan
     ? 'is-presenting-with-pan'
-    : ''}"
+    : ''} {threadToolLook}"
   style="--canvas-zoom: {styledZoom};"
   style:--presentation-cursor={presentationCursor}
+  style:--thread-tool-cursor={threadToolCursor}
   data-detail={detail}
   data-testid="diagram-canvas"
   onpointerdowncapture={handlePointerDownCapture}
@@ -2838,6 +2895,7 @@
       if (!event.shiftKey) {
         selection.clear();
       }
+      onEmptyCanvasClick?.();
     }}
     onnodedragstart={handleDragStart}
     onnodedrag={handleDrag}
@@ -2954,6 +3012,8 @@
       isFlowReversed={selectedRelationship?.flow_reversed === true}
     />
   {/if}
+
+  {@render bubbleOverCanvas?.(viewForLayer)}
 
   <CanvasContextMenuView
     kind={contextMenu?.kind ?? null}

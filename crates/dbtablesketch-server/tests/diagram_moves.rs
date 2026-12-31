@@ -325,7 +325,7 @@ async fn dm_06_4_a_move_to_the_same_place_or_without_a_place_changes_nothing() {
         assert_eq!(
             outlook.json(),
             json!({ "losing_access_count": 0, "is_public": false, "thread_count": 0,
-                "proposal_count": 0 }),
+                "canvas_thread_count": 0, "proposal_count": 0 }),
             "{place}"
         );
         for body in ["{}", "[", r#"{ "team_id": 7 }"#] {
@@ -549,7 +549,7 @@ async fn dm_06_5_before_a_move_the_mover_reads_how_many_people_lose_access() {
         assert_eq!(answer.status, StatusCode::OK);
         answer.json()
     };
-    let expected = |losing_access_count: i64, is_public: bool| json!({ "losing_access_count": losing_access_count, "is_public": is_public, "thread_count": 0, "proposal_count": 0 });
+    let expected = |losing_access_count: i64, is_public: bool| json!({ "losing_access_count": losing_access_count, "is_public": is_public, "thread_count": 0, "canvas_thread_count": 0, "proposal_count": 0 });
 
     // The member as an admin of the team, the colleague by the group, and the guest.
     assert_eq!(outlook(None).await, expected(3, false));

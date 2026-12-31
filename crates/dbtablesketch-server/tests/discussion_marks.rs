@@ -207,6 +207,8 @@ async fn ds_03_6_what_was_there_before_the_first_look_is_read() {
         json!({
             "anchors": [{ "anchor": whole_diagram(), "open_count": 2, "unread_count": 0 }],
             "unread_count": 0,
+            "canvas_threads": [],
+            "unread_canvas_thread_count": 0,
             "discussion_count": 2,
         })
     );
@@ -404,7 +406,8 @@ async fn ds_03_7_the_summary_has_the_open_and_unread_numbers_of_each_object() {
     let nothing = read_discussions(&server, member_token, "/summary").await;
     assert_eq!(
         nothing,
-        json!({ "anchors": [], "unread_count": 0, "discussion_count": 0 })
+        json!({ "anchors": [], "unread_count": 0, "canvas_threads": [],
+            "unread_canvas_thread_count": 0, "discussion_count": 0 })
     );
     let books = json!({ "kind": "table", "id": "books" });
     let members = json!({ "kind": "table", "id": "members" });
@@ -453,6 +456,8 @@ async fn ds_03_7_the_summary_has_the_open_and_unread_numbers_of_each_object() {
                 { "anchor": books, "open_count": 2, "unread_count": unread_books },
             ],
             "unread_count": unread_count,
+            "canvas_threads": [],
+            "unread_canvas_thread_count": 0,
             "discussion_count": 5,
         })
     };

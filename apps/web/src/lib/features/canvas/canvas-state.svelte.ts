@@ -22,7 +22,8 @@ import { IdFlags } from "#lib/state/id-flags.svelte.ts";
 
 import { tableColorStyle } from "./table-colors.ts";
 
-export type CanvasTool = "select" | "pan";
+/** Thread is there on a server alone, for whoever may start one (DS-11.4). */
+export type CanvasTool = "select" | "pan" | "thread";
 
 export type CanvasCallbacks = {
   /**

@@ -154,6 +154,8 @@ const fromServer: LiveServerMessage[] = [
       id: "0193b8a0-0000-7000-8000-0000000000e1",
       anchor: { kind: "table", id: "0193b8a0-0000-7000-8000-0000000000a1" },
       last_anchor_name: null,
+      pin: { x: 24.5, y: 40.5 },
+      last_spot: null,
       status: "open",
       started_by: {
         id: "0193b8a0-0000-7000-8000-0000000000d1",
@@ -253,6 +255,8 @@ const fromServer: LiveServerMessage[] = [
       id: "0193b8a0-0000-7000-8000-0000000000e1",
       anchor: { kind: "table", id: "0193b8a0-0000-7000-8000-0000000000a1" },
       last_anchor_name: null,
+      pin: { x: 24.5, y: 40.5 },
+      last_spot: null,
       status: "resolved",
       started_by: {
         id: "0193b8a0-0000-7000-8000-0000000000d1",
@@ -279,6 +283,8 @@ const fromServer: LiveServerMessage[] = [
       id: "0193b8a0-0000-7000-8000-0000000000e1",
       anchor: { kind: "diagram" },
       last_anchor_name: null,
+      pin: { x: 1200.5, y: -80.5 },
+      last_spot: null,
       status: "resolved",
       started_by: {
         id: "0193b8a0-0000-7000-8000-0000000000d1",

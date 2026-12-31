@@ -54,7 +54,9 @@
   const nodes = $derived(
     message.text === null ? [] : readMessage(message.text, message.mentions, readerId),
   );
-  const fieldId = $derived(`discussion-change-${message.id}`);
+  /** The bubble and the panel can both show the message. */
+  const viewId = $props.id();
+  const fieldId = `discussion-change-${viewId}`;
   let messageItem = $state<HTMLElement | null>(null);
   let menuButton = $state<HTMLElement | null>(null);
   /** The menu gives the focus to the field it opened. */
