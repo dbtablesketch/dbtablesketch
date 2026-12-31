@@ -208,6 +208,31 @@ async function savedOrdersDiagram(storage: BrowserStorage): Promise<string> {
 describe("copyIntoDiagram", () => {
   const now = () => "2026-12-06T12:00:00.000Z";
 
+  test("DM-12.3 nothing is added into a locked diagram, which says so and stays as it is", async () => {
+    const source = await startedSession();
+    await source.open(bytesOf(blogFileText));
+    const storage = browserStorage();
+    const ordersId = await savedOrdersDiagram(storage);
+    const orders = await startedSession();
+    await orders.open(await storage.load(ordersId));
+    await orders.apply("Diagram locked", [{ op: "diagram.lock", locked: true }]);
+    const [summary] = await storage.list();
+    await storage.save(ordersId, await orders.serialize(), summary!);
+    const before = diagramOf(await storage.load(ordersId));
+
+    const copying = copyIntoDiagram({
+      source,
+      startSession: startedSession,
+      storage,
+      targetDiagramId: ordersId,
+      onConflict: "keep_both",
+      gridStep: null,
+      now,
+    });
+    await expect(copying).rejects.toThrow('"Orders" is locked. Open it and unlock it first.');
+    expect(diagramOf(await storage.load(ordersId))).toEqual(before);
+  });
+
   test("DM-04.2 the open diagram's tables are added into another saved diagram", async () => {
     const source = await startedSession();
     await source.open(bytesOf(blogFileText));

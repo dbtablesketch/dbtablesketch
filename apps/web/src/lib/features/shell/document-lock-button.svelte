@@ -14,7 +14,7 @@
   type Props = {
     isDiagramLocked: boolean;
     /** Left out for a person who may not edit: the lock is then no button (DM-12.5). */
-    onUnlock?: () => void;
+    onUnlock?: () => void | Promise<void>;
     isTabReadOnly: boolean;
     onEndReadOnly: () => void;
   };
@@ -27,10 +27,10 @@
   const buttonClass =
     "hover:border-foreground/40 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none";
 
-  /** The button goes away with what it ended, so its bar takes the focus. */
-  async function endAndKeepFocus(button: HTMLElement, end: () => void) {
+  /** The button goes away with what it ended, once that has happened, so its bar takes the focus. */
+  async function endAndKeepFocus(button: HTMLElement, end: () => void | Promise<void>) {
     const region = button.closest<HTMLElement>(`[${editorRegionAttribute}]`);
-    end();
+    await end();
     await tick();
     if (region !== null && !button.isConnected && document.activeElement === document.body) {
       focusRegionItself(region);

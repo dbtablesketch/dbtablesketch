@@ -128,6 +128,11 @@ export class CoreSession {
    * opens it with comments hidden and follows Diagram settings and undo at once.
    */
   areCommentsCollapsed = $state(false);
+  /**
+   * Whether the diagram is locked against changes (DM-12), kept in step like the name. The core refuses
+   * them itself; this is for what shows it. A table's own lock (TB-14) is another thing.
+   */
+  isDiagramLocked = $state(false);
   /** Counts documents opened in this session (open, new, restore), so views reload their data. */
   openCount = $state(0);
   /** The last answer of `joinedColumns`, while it is right. */
@@ -927,6 +932,7 @@ export class CoreSession {
       this.relationshipStyle = summary.relationship_style;
       this.autosaveSeconds = summary.autosave_seconds;
       this.areCommentsCollapsed = summary.comments_collapsed;
+      this.isDiagramLocked = summary.locked;
     } catch {
       // Closed or replaced meanwhile: the next open or change refreshes it.
     }

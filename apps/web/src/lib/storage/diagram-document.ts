@@ -19,11 +19,32 @@ export function giveDocumentDbmlText(bytes: ArrayBuffer, dbmlText: string): Arra
   return changeDocumentFields(bytes, { dbml_text: dbmlText });
 }
 
+/**
+ * The document unlocked, for one that becomes a new diagram (DM-12.3), everything else unchanged. One
+ * that is not locked comes back as it is.
+ */
+export function unlockDocument(bytes: ArrayBuffer): ArrayBuffer {
+  const { settings } = parseDocument(bytes);
+  if (
+    settings === null ||
+    typeof settings !== "object" ||
+    !("locked" in settings) ||
+    settings.locked !== true
+  ) {
+    return bytes;
+  }
+  return changeDocumentFields(bytes, { settings: { ...settings, locked: false } });
+}
+
 /** Puts new values in the place of the document's own top-level fields. */
 function changeDocumentFields(
   bytes: ArrayBuffer,
   changedFields: Record<string, unknown>,
 ): ArrayBuffer {
+  return documentBytes({ ...parseDocument(bytes), ...changedFields });
+}
+
+function parseDocument(bytes: ArrayBuffer): Record<string, unknown> {
   let document: unknown;
   try {
     document = JSON.parse(new TextDecoder().decode(bytes));
@@ -33,7 +54,7 @@ function changeDocumentFields(
   if (document === null || typeof document !== "object" || Array.isArray(document)) {
     throw new StorageError("failed", "The saved diagram is not a diagram document.");
   }
-  return documentBytes({ ...(document as Record<string, unknown>), ...changedFields });
+  return document as Record<string, unknown>;
 }
 
 /** A parsed document in the file format's own layout: 2-space indentation and a final newline. */

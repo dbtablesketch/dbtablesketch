@@ -5,6 +5,8 @@
 import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
 import { showRefusedStepMessage, showUndoMessage } from "#lib/features/canvas-ui/undo-message.ts";
+import { CoreRequestError } from "#lib/core";
+import { editorMessages } from "#lib/i18n/editor-messages.ts";
 import { messages } from "#lib/i18n/en.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 import type { DiagramPlace } from "#lib/storage/diagram-place.ts";
@@ -47,8 +49,13 @@ type CommandOptions = {
   files: FileStorage;
   handOff: OpenedFileHandOff;
   diagramId: string;
-  /** True for a file from a newer format version, or while another tab edits the diagram. */
+  /** True for a file from a newer format version, a locked diagram, or while another tab edits it. */
   isReadOnly: () => boolean;
+  /**
+   * Whether the diagram can still be saved although it is read-only, as on a locked one (DM-12.3).
+   * When not given, only where it can be changed.
+   */
+  isSavingKept?: () => boolean;
   /**
    * Whether Make a copy works now, also where the diagram cannot be changed (TM-03.4). When not
    * given, only where it can be changed.
@@ -124,6 +131,41 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
       return;
     }
     reportSaveResult(controller, await controller.save());
+  }
+
+  const canKeep = (): boolean =>
+    controller === null ||
+    (controller.status === "ready" && (options.isSavingKept?.() ?? !isReadOnly()));
+
+  async function setDiagramLocked(isDiagramLocked: boolean): Promise<void> {
+    if (!controller || !session || !canKeep()) {
+      return;
+    }
+    const { announced, notLocked, notUnlocked } = editorMessages.diagramLock;
+    try {
+      await session.apply(isDiagramLocked ? announced.locked : announced.unlocked, [
+        { op: "diagram.lock", locked: isDiagramLocked },
+      ]);
+    } catch (error) {
+      toast.error(isDiagramLocked ? notLocked : notUnlocked, {
+        description: (error as Error).message,
+      });
+      return;
+    }
+    await saveLock(controller);
+  }
+
+  /**
+   * Saves the lock with every change that was not saved yet (DM-12.1), on the click, so a linked file
+   * can ask for permission. The mark in the top bar shows that it worked, so only a problem and a file
+   * that was downloaded are told. A save that failed leaves the lock on screen, not saved.
+   */
+  async function saveLock(controller: DiagramStorageController): Promise<void> {
+    const result = await controller.save();
+    const isPlainSuccess = result.ok && result.fileProblem === null;
+    if (!isPlainSuccess || controller.downloadFileName !== null) {
+      reportSaveResult(controller, result);
+    }
   }
 
   async function saveAs(choice: SaveAsChoice): Promise<void> {
@@ -299,7 +341,7 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
    */
   function tellFileChanged(notice: FileChangedNotice): void {
     showFileChangedNotice(notice, () => {
-      if (!controller || isReadOnly()) {
+      if (!controller || !canKeep()) {
         return;
       }
       if (notice.foundBy === "opening" && !controller.hasChangesMissingFromFile) {
@@ -405,6 +447,11 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
         });
       }
     } catch (error) {
+      if (error instanceof CoreRequestError && error.code === "locked") {
+        // Asked for while the lock was on its way.
+        showRefusedStepMessage(error.message);
+        return;
+      }
       const { nameOfUser, restoreSteps } = options;
       const versionBefore = note?.versionBefore ?? restoreSteps?.versionBefore(kind, label);
       const refusal = describeRefusedStep(kind, error, { nameOfUser, versionBefore });
@@ -454,7 +501,12 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
       openSettings();
     },
     // The sample's Save explains that it is not saved, so it stays available there.
-    canSave: () => controller === null || (controller.status === "ready" && !isReadOnly()),
+    canSave: () =>
+      controller === null ||
+      (canKeep() &&
+        (!isReadOnly() || controller.hasUnsavedChanges || controller.savePlace === null)),
+    canKeep,
+    setDiagramLocked,
     overwriteChangedFile,
     openFileVersion,
     tellFileChanged,

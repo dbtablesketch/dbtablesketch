@@ -126,3 +126,20 @@ export async function hasRecoveryDraft(
     },
   );
 }
+
+/** Makes every write to the saved documents fail as a full browser storage does, or stops that. */
+export async function setStorageFull(page: Page, isFull: boolean) {
+  await page.evaluate((isFull) => {
+    const testWindow = window as unknown as { isStorageFull?: boolean };
+    if (testWindow.isStorageFull === undefined) {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...record: Parameters<typeof put>) {
+        if (testWindow.isStorageFull) {
+          throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+        }
+        return put.apply(this, record);
+      };
+    }
+    testWindow.isStorageFull = isFull;
+  }, isFull);
+}

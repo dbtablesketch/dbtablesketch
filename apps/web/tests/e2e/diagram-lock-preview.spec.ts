@@ -5,6 +5,14 @@ import { expect, test, type Page } from "@playwright/test";
 import { basePath } from "../../playwright.config";
 import { boxOf, clickHeader } from "./canvas-behavior-pages";
 import {
+  endReadOnlyButton,
+  expectFileMenu,
+  lockMark,
+  readOnlyMark,
+  topBar,
+  unlockButton,
+} from "./diagram-lock-pages";
+import {
   cannotChange,
   expectCanvasCannotBeEdited,
   expectCodeCannotBeTyped,
@@ -16,13 +24,6 @@ import { drawnTables, historyTab, openHistoryTab, tagButton, versionRow } from "
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
-const topBar = (page: Page) => page.getByRole("banner");
-const unlockButton = (page: Page) => topBar(page).getByRole("button", { name: "Unlock diagram" });
-const endReadOnlyButton = (page: Page) =>
-  topBar(page).getByRole("button", { name: "End read-only" });
-const lockMark = (page: Page) => topBar(page).locator("[data-diagram-lock]");
-const readOnlyMark = (page: Page) => topBar(page).locator("[data-tab-read-only]");
-
 async function openShop(page: Page, query: string): Promise<void> {
   await page.goto(`${basePath}/d/online-shop${query}`);
   await expect(drawnTables(page).first()).toBeVisible();
@@ -32,22 +33,6 @@ async function openShop(page: Page, query: string): Promise<void> {
 async function duplicateOrders(page: Page): Promise<void> {
   await clickHeader(page, "orders");
   await page.keyboard.press("ControlOrMeta+d");
-}
-
-/** Opens a menu of the menu bar and checks which items can be chosen. */
-async function expectFileMenu(
-  page: Page,
-  expected: { enabled: RegExp[]; disabled: RegExp[] },
-): Promise<void> {
-  await fileMenuButton(page).click();
-  for (const name of expected.enabled) {
-    await expect(page.getByRole("menuitem", { name })).not.toHaveAttribute("aria-disabled", "true");
-  }
-  for (const name of expected.disabled) {
-    await expect(page.getByRole("menuitem", { name })).toHaveAttribute("aria-disabled", "true");
-  }
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
 }
 
 const states = [

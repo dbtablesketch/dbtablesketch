@@ -31,6 +31,10 @@ export const editorMessages = {
     diagramIsLocked: "This diagram is locked.",
     unlockHint: "This diagram is locked. Click to unlock it.",
     announced: { locked: "Diagram locked", unlocked: "Diagram unlocked" },
+    notLocked: "The diagram was not locked",
+    notUnlocked: "The diagram was not unlocked",
+    otherDiagramIsLocked: (diagramName: string) =>
+      `"${diagramName}" is locked. Open it and unlock it first.`,
     readOnly: "Read-only",
     endReadOnly: "End read-only",
     endReadOnlyHint: "Only this tab is read-only. Click to edit again.",

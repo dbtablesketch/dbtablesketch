@@ -82,6 +82,28 @@ describe("CoreSession", () => {
     expect(session.areCommentsCollapsed).toBe(true);
   });
 
+  test("DM-12.1 DM-12.3 the session knows the lock on opening, after locking and when it comes from outside", async () => {
+    const client = startCoreWorker();
+    const session = new CoreSession(client);
+    sessions.push(session);
+    await session.start("test");
+    await session.open(bytesOf(blogFileText));
+    expect(session.isDiagramLocked).toBe(false);
+
+    await session.apply("Diagram locked", [{ op: "diagram.lock", locked: true }]);
+    expect(session.isDiagramLocked).toBe(true);
+    expect(session.announcer.message).toContain("Diagram locked");
+    const lockedBytes = await session.serialize();
+
+    const ops = [{ op: "diagram.lock" as const, locked: false }];
+    await client.request("apply", { label: "Not this session's", merge_key: null, ops });
+    await expect.poll(() => session.isDiagramLocked).toBe(false);
+
+    await session.open(lockedBytes);
+    expect(session.isDiagramLocked).toBe(true);
+    expect(session.isReadOnly).toBe(false);
+  });
+
   test("CM-03.6 the joined columns are read once, and again when a relationship changes", async () => {
     const session = await startedSession();
     await session.open(bytesOf(blogFileText));
