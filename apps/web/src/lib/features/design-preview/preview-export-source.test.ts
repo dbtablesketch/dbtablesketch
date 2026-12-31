@@ -19,6 +19,8 @@ function formatNamed(formatId: string) {
 
 const wholeDiagram: ExportScopeChoice = { scope: "diagram", selectedTableIds: [], groupId: null };
 
+const appAddress = () => "https://example.com/app/";
+
 /** For the formats the preview writes itself. */
 const noCode = {
   dbmlFile: async (): Promise<ArrayBuffer> => {
@@ -32,7 +34,11 @@ afterEach(() => {
 
 describe("design preview export source", () => {
   test("the preview writes only JSON, DBML and the data dictionary", () => {
-    const source = createPreviewExportSource(new PreviewDiagram(onlineShopSample()), noCode);
+    const source = createPreviewExportSource(
+      new PreviewDiagram(onlineShopSample()),
+      noCode,
+      appAddress,
+    );
     expect(source.canWrite(formatNamed("json"))).toBe(true);
     expect(source.canWrite(formatNamed("dbml"))).toBe(true);
     expect(source.canWrite(formatNamed("dataDictionaryPdf"))).toBe(true);
@@ -42,7 +48,11 @@ describe("design preview export source", () => {
   });
 
   test("the download note says which formats come with the editor", () => {
-    const source = createPreviewExportSource(new PreviewDiagram(onlineShopSample()), noCode);
+    const source = createPreviewExportSource(
+      new PreviewDiagram(onlineShopSample()),
+      noCode,
+      appAddress,
+    );
     expect(source.downloadNote(formatNamed("postgresql"), "PostgreSQL")).toBe(
       editorMessages.exportDialog.comesWithEditor("PostgreSQL"),
     );
@@ -51,9 +61,20 @@ describe("design preview export source", () => {
     );
   });
 
+  test("the option Include the diagram starts on, and the HTML file names the app's address", () => {
+    const source = createPreviewExportSource(
+      new PreviewDiagram(onlineShopSample()),
+      noCode,
+      appAddress,
+    );
+    expect(source.includesDiagramAtFirst?.()).toBe(true);
+    expect(source.htmlFileAddress?.()).toBe("https://example.com/app/");
+    expect(source.canWrite(formatNamed("diagramHtml"))).toBe(false);
+  });
+
   test("the image size follows the scope", () => {
     const diagram = new PreviewDiagram(onlineShopSample());
-    const source = createPreviewExportSource(diagram, noCode);
+    const source = createPreviewExportSource(diagram, noCode, appAddress);
     const groupId = diagram.groups[0]!.id;
     const whole = source.imageSize(wholeDiagram, 1.25)!;
     const group = source.imageSize({ scope: "group", selectedTableIds: [], groupId }, 1.25)!;
@@ -70,7 +91,7 @@ describe("design preview export source", () => {
     const expectedIds = diagram.tables
       .filter((table) => table.groupId === groupId)
       .map((table) => table.id);
-    await createPreviewExportSource(diagram, noCode).write({
+    await createPreviewExportSource(diagram, noCode, appAddress).write({
       format: formatNamed("json"),
       fileName: "shop.json",
       diagramName: "Shop",
@@ -82,6 +103,7 @@ describe("design preview export source", () => {
         imageQuality: "standard",
         imageScale: 1.25,
         imageStyle: "onlineDocs",
+        includeDiagram: false,
         pngBackground: "style",
         svgBackground: "transparent",
         pdfPageSize: "fit",

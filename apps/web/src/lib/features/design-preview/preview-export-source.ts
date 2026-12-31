@@ -21,6 +21,7 @@ import {
 export function createPreviewExportSource(
   diagram: PreviewDiagram,
   codeSource: Pick<PreviewCodeSource, "dbmlFile">,
+  appAddress: () => string,
 ): ExportSource {
   const labels = editorMessages.exportDialog;
   const contents = () => ({
@@ -38,6 +39,9 @@ export function createPreviewExportSource(
       }
       return format.id === "json" ? labels.jsonPreviewNote : labels.editorNote;
     },
+    // The sample is nobody's private diagram, so the option starts on (EX-13.1).
+    includesDiagramAtFirst: () => true,
+    htmlFileAddress: appAddress,
     imageSize: (scope, scale) => estimateImageSize(contentsInScope(contents(), scope), scale),
     write: async ({ format, fileName, diagramName, scope }) => {
       if (pageWrittenFormats.includes(format.id)) {

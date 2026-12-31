@@ -72,7 +72,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-30.
-- [ ] Part 1 In the dialog of the preview
+- [x] Part 1 In the dialog of the preview (2026-12-31, no test and no measurement has run yet, see Handoff)
 - [ ] Part 2 A picture that holds it
 - [ ] Part 3 Read with suspicion
 - [ ] Part 4 Opened everywhere
@@ -88,12 +88,24 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2026-12-30, adviser): an SVG is read by looking for that one element in the text, never by a parser of XML. Reason: entities that grow, scripts and outside images are then only letters (EX-13.6).
 - D5 (2026-12-30, adviser): a file that holds a diagram becomes a new diagram through the way a snapshot link's document does (`copyDocument`), with an id of its own and no file handle. Reason: EX-13.4; Save never writes over the picture.
 - D6 (2026-12-30, adviser): the bound of 64 MiB (EX-13.5) is for what is unpacked. The snapshot link keeps its own of 10 MiB.
+- D7 (2026-12-31, part 1): a page from the disk in the three browsers, read and **not measured** (verify): part 6 relies on it only after the measurement in Handoff has run.
+  - It may go to an `http:` address with `location.replace`, in all three (verify). The HTML standard's navigate steps show no rule against a page of the scheme `file`, but no browser's own documentation was found that says so. Source: https://html.spec.whatwg.org/multipage/browsing-the-web.html
+  - A hash of 60,000 characters arrives whole. Chromium: yes (verify), an address may have 2,097,152 characters (`kMaxURLChars`, https://github.com/chromium/chromium/blob/main/url/url_constants.h). Firefox: yes (verify), 1,048,576 (`network.standard-url.max-length`, https://github.com/mozilla-firefox/firefox/blob/main/modules/libpref/init/StaticPrefList.yaml). WebKit: open (verify), no number of its own was found; articles say 80,000 and one says about 8,000.
+  - A script allowed by its hash in a `<meta>` policy runs from `file://`, in all three (verify). The policy's standard has the `<meta>` element as a way to give a policy (https://www.w3.org/TR/CSP3/, 3.3), and WebKit names hashes for scripts among what it supports (https://webkit.org/blog/6830/a-refined-content-security-policy/). None of them speaks of `file://`.
+  - A download from a `blob:` address works there. Firefox: yes since version 54 (https://bugzilla.mozilla.org/show_bug.cgi?id=1329822, fixed and verified). Chromium: probably (verify), that report only says that its `blob:` addresses of a file are `blob:null/...`. WebKit: open (verify), nothing was found about it.
+  - Part 6's way stays as planned, since no source says no. The two open ones are WebKit's: the long hash and the download.
+- D8 (2026-12-31, part 1): the dialog shows the option only when its source has `includesDiagramAtFirst`, and the address only when it has `htmlFileAddress`. The editor has neither yet; parts 2 and 5 add them and then make both required. Reason: no unfinished option in the editor, and no name of a page in the dialog.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 7.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D6.
-- Files: none yet.
+- Done: part 1, committed and not pushed. The preview's export dialog has "Include the diagram" for PNG and SVG (on each time it opens) and HTML file under Code with its line and address. The editor lists HTML file and says "HTML file export is not available yet."; it shows no option.
+- Local checks: Prettier, ESLint and the type check found nothing in what changed. `bun run check` as a whole still ends with 5 errors in `apps/web/src/lib/core/`, all "Cannot find module './wasm-modules/...'": the WebAssembly modules are not built in this worktree. No Rust changed.
+- **Not run yet**: `export-with-diagram-preview.spec.ts` (new, 7 tests), the changed `export-dialog-formats.spec.ts` (EX-11.1), `export-design-preview.spec.ts`, `preview-export-source.test.ts`, `editor-export-source.test.ts` (EX-11.3) and `crates/dbtablesketch-wasm/tests/wasm-core.test.ts` (EX-11.4). `firstLoadGzipBytes` was not measured: the texts and the new format are in the first load.
+- **For the adviser, before part 6**: the measurement in three browsers is ready in `~/prefetch/dbtablesketch/files-with-the-diagram/from-the-disk/` and has never run; `job.yml` there says how. Write its answers and the run into D7. Playwright's WebKit on Linux is not Safari: a yes there is a strong hint, no proof.
+- Left: parts 2 to 7.
+- For part 2: `ExportOptions.includeDiagram` reaches `write` already, false for every other format. Give the editor's source `includesDiagramAtFirst`, make it required in `export-source.ts`, and take the option's half out of the test "the editor shows no option yet ..." in `export-with-diagram-preview.spec.ts`.
+- For part 5: the format's id is `diagramHtml`. Give the editor's source `htmlFileAddress`. These say today that the editor does not write it and change with part 5: the exception in `editor-export-source.test.ts` (EX-11.3), the other half of the test named above, `export-every-format-pages.ts` (add the format; its pattern for file names allows one ending, `.dbts.html` has two), and `website/lib/landing/product-facts.ts` with the comparison, which follow `editor-written-formats.ts`.
+- CHANGELOG has no line yet, since nobody can use either in the editor: parts 2 and 5 add theirs.
+- Decisions: D7, D8. EX-11.1 and EX-11.4 now name the HTML file, since the dialog lists it.
+- Files: `export-dialog.svelte`, `export-source.ts`, `export-formats.ts`, `editor-messages.ts`, `preview-export-source.ts`, `preview-editor.svelte` and the tests above.
 - Open questions: none.

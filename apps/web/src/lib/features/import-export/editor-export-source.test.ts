@@ -41,6 +41,7 @@ const defaultOptions: ExportOptions = {
   imageQuality: "high",
   imageScale: 1.25,
   imageStyle: "online",
+  includeDiagram: false,
   pngBackground: "transparent",
   svgBackground: "transparent",
   pdfPageSize: "fit",
@@ -290,6 +291,14 @@ describe("editor export source", () => {
         const formatLabel = labels.formats[format.id];
         const isOtherDialect = format.category === "sql" && sqlDialects[format.id] !== dialect;
         const place = `${formatLabel} of a ${dialect} diagram`;
+        // Written from part 5 of files-with-the-diagram on (EX-14).
+        if (format.id === "diagramHtml") {
+          expect(source.canWrite(format), place).toBe(false);
+          expect(source.downloadNote(format, formatLabel), place).toBe(
+            labels.notInEditorYet(formatLabel),
+          );
+          continue;
+        }
         expect(source.canWrite(format), place).toBe(!isOtherDialect);
         expect(source.downloadNote(format, formatLabel), place).toBe(
           isOtherDialect

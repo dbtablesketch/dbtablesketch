@@ -4,6 +4,8 @@
   // then Download. Opened from File > Export with a format picked, or with the last format used
   // (Mod+E). It renders props and an `ExportSource`, so the design preview and the real editor
   // share it: the source says what a page can write and writes it.
+  import { untrack } from "svelte";
+
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
@@ -71,6 +73,8 @@
   let svgBackground = $state("transparent");
   let pdfPageSize = $state<DiagramPageSize>("fit");
   let adonisVersion = $state("v7");
+  /** The one option that starts anew each time the dialog opens, where the page says (EX-13.1). */
+  let includeDiagram = $state(false);
   /** True while a file is written, so Download cannot start a second one (images take a moment). */
   let isWriting = $state(false);
 
@@ -93,6 +97,9 @@
   /** WebP, PNG and JPG have pixels; SVG and PDF are sharp at any size. */
   const isPixelImage = $derived(
     format.optionsKind === "lossyImage" || format.optionsKind === "png",
+  );
+  const hasDiagramOption = $derived(
+    format.holdsDiagramOption === true && source.includesDiagramAtFirst !== undefined,
   );
   const imageSize = $derived(
     isPixelImage ? source.imageSize(scopeChoice, scaleFactors[imageScale] ?? 1.25) : null,
@@ -157,6 +164,8 @@
   $effect(() => {
     if (isOpen) {
       source.prepare();
+      // Untracked: what the page says changes nothing while the dialog is open.
+      includeDiagram = untrack(() => source.includesDiagramAtFirst?.() ?? false);
     }
   });
 
@@ -184,6 +193,7 @@
           imageQuality,
           imageScale: scaleFactors[imageScale] ?? 1.25,
           imageStyle,
+          includeDiagram: hasDiagramOption && includeDiagram,
           pngBackground,
           svgBackground,
           pdfPageSize,
@@ -239,11 +249,17 @@
   </fieldset>
 {/snippet}
 
-{#snippet checkbox(label: string, checked: boolean, onChange: (checked: boolean) => void)}
+{#snippet checkbox(
+  label: string,
+  checked: boolean,
+  onChange: (checked: boolean) => void,
+  hintId?: string,
+)}
   <label class="flex cursor-pointer items-start gap-2 text-sm">
     <input
       type="checkbox"
       class="mt-0.5 size-4 shrink-0 accent-blueprint"
+      aria-describedby={hintId}
       {checked}
       onchange={(event) => onChange(event.currentTarget.checked)}
     />
@@ -438,6 +454,21 @@
               (value) => (pdfPageSize = value as DiagramPageSize),
             )}
           {/if}
+          {#if hasDiagramOption}
+            <div class="flex flex-col gap-1">
+              {@render checkbox(
+                labels.includeDiagram,
+                includeDiagram,
+                (checked) => {
+                  includeDiagram = checked;
+                },
+                "export-include-diagram-hint",
+              )}
+              <p id="export-include-diagram-hint" class="pl-6 text-xs text-muted-foreground">
+                {labels.includeDiagramHint}
+              </p>
+            </div>
+          {/if}
           {#if pdfPageText}
             <p data-export-page-size class="text-sm text-muted-foreground">{pdfPageText}</p>
           {/if}
@@ -463,6 +494,18 @@
             adonisVersion,
             (value) => (adonisVersion = value),
           )}
+        {:else if format.optionsKind === "diagramHtml"}
+          <div class="flex flex-col gap-1 text-sm text-muted-foreground">
+            <p>{labels.diagramHtmlNote}</p>
+            {#if source.htmlFileAddress}
+              <p>
+                {labels.diagramHtmlAddress}
+                <span class="font-mono break-all text-foreground" data-export-html-address
+                  >{source.htmlFileAddress()}</span
+                >
+              </p>
+            {/if}
+          </div>
         {:else if format.optionsKind === "laravelMigrations"}
           <p class="text-sm text-muted-foreground">{labels.laravelNote}</p>
         {:else}
