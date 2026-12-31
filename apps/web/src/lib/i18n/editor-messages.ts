@@ -22,6 +22,20 @@ export const editorMessages = {
     anyTypeName: (affinity: string) =>
       `SQLite takes any type name; this one has ${affinity} affinity`,
   },
+  // A locked diagram and a tab that is read-only for itself (DM-12). The lock guards against slips: no
+  // text says that it protects from a person.
+  diagramLock: {
+    lock: "Lock diagram",
+    unlock: "Unlock diagram",
+    locked: "Locked",
+    diagramIsLocked: "This diagram is locked.",
+    unlockHint: "This diagram is locked. Click to unlock it.",
+    announced: { locked: "Diagram locked", unlocked: "Diagram unlocked" },
+    readOnly: "Read-only",
+    endReadOnly: "End read-only",
+    endReadOnlyHint: "Only this tab is read-only. Click to edit again.",
+    tabIsReadOnly: "This tab is read-only.",
+  },
   // The docs view from the editor (DC-07, CO-16)
   docs: {
     open: "Docs",

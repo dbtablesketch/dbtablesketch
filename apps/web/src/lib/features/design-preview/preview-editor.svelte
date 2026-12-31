@@ -348,7 +348,9 @@
    * `?show=proposals` and those in `fake-proposals.ts` the Proposals tab (PR-02).
    * `?show=threads` has threads pinned on the canvas and their tab (DS-11 to DS-13), and
    * `?show=threads-connecting` one of them held over a table. `&view-only` gives view on it, and `&badges` puts the discussion badges beside
-   * them. Read once, when the preview opens.
+   * them. `?show=locked` is a locked diagram and `?show=read-only` a tab that is read-only for
+   * itself (DM-12), with `&level=view` for somebody who may only look. Read once, when the preview
+   * opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
 
@@ -496,7 +498,9 @@
         ? "other_account"
         : null;
   const shownLevel =
-    shownOnOpen === "view-only" || endedAccess === "lowered"
+    shownOnOpen === "view-only" ||
+    endedAccess === "lowered" ||
+    page.url.searchParams.get("level") === "view"
       ? "view"
       : shownOnOpen === "can-comment"
         ? "comment"
@@ -588,10 +592,21 @@
       ({ copyDiscussionLink }) =>
         copyDiscussionLink(new URL(place.diagramPath(diagramId), location.origin), threadId),
     );
-  /** Why the diagram cannot be changed, in the app's words. */
-  const readOnlyReason =
-    endedAccess === null ? peopleMessages.cannotChange : peopleMessages.accessEnded[endedAccess];
-  diagram.isReadOnly = access !== null && !access.allowed.change;
+  diagram.isLevelBelowEdit = access !== null && !access.allowed.change;
+  diagram.isDiagramLocked = shownOnOpen === "locked";
+  diagram.isTabReadOnly = shownOnOpen === "read-only";
+  /** Why the diagram cannot be changed, in the app's words; what lasts longest comes first. */
+  const readOnlyReason = $derived.by(() => {
+    if (endedAccess !== null) {
+      return peopleMessages.accessEnded[endedAccess];
+    }
+    if (diagram.isLevelBelowEdit) {
+      return peopleMessages.cannotChange;
+    }
+    return diagram.isDiagramLocked
+      ? editorMessages.diagramLock.diagramIsLocked
+      : editorMessages.diagramLock.tabIsReadOnly;
+  });
   /** The sign-in page a signed-out visitor passes; signing in there only pretends. */
   let isSignInStepShown = $state(false);
 
@@ -705,6 +720,21 @@
     if (place !== null) {
       announceSave(place);
     }
+  }
+
+  /** What was not saved yet can still be saved on a locked diagram and in a read-only tab (DM-12). */
+  const canSave = $derived(
+    !diagram.isLevelBelowEdit &&
+      (!diagram.isReadOnly || saving.hasUnsavedChanges || saving.place === null),
+  );
+
+  /** File > Lock diagram and Unlock diagram (DM-12.1): no undo step, and saved at once. */
+  function setDiagramLocked(isDiagramLocked: boolean) {
+    const { announced } = editorMessages.diagramLock;
+    diagram.isDiagramLocked = isDiagramLocked;
+    diagram.announcement = isDiagramLocked ? announced.locked : announced.unlocked;
+    saving.noteChange();
+    void saving.save();
   }
 
   async function saveAsFromPreview(choice: { place: SavePlace; fileName: string }) {
@@ -1109,6 +1139,16 @@
       run: () => openDiagramSettings(),
     },
     {
+      // Not there for somebody who may only look (DM-12.5).
+      id: "file.lockDiagram",
+      get label() {
+        const { lock, unlock } = editorMessages.diagramLock;
+        return diagram.isDiagramLocked ? unlock : lock;
+      },
+      isOffered: () => !diagram.isLevelBelowEdit,
+      run: () => setDiagramLocked(!diagram.isDiagramLocked),
+    },
+    {
       id: "file.preferences",
       label: labels.preferences,
       run: () => (isPreferencesOpen = true),
@@ -1266,6 +1306,13 @@
       run: () => void document.documentElement.requestFullscreen?.(),
     },
     {
+      id: "view.readOnly",
+      label: editorMessages.diagramLock.readOnly,
+      isOffered: () => !diagram.isLevelBelowEdit,
+      isChecked: () => diagram.isTabReadOnly,
+      run: () => (diagram.isTabReadOnly = !diagram.isTabReadOnly),
+    },
+    {
       id: "view.leftPanel",
       label: messages.toggleLeftPanel,
       shortcut: "Mod+Shift+\\",
@@ -1292,12 +1339,9 @@
     ...(threads?.commands ?? []),
     ...(assistant?.commands ?? []),
   ];
-  /** The commands that change the diagram, or save it, where the level allows only looking (TM-03.4). */
+  /** The commands that change the diagram: not where it is read-only (TM-03.4, DM-12). */
   const changingCommandIds: ReadonlySet<CommandId> = new Set<CommandId>([
     "file.import",
-    "file.save",
-    "file.saveAs",
-    "file.tagVersion",
     "file.settings",
     "edit.addTable",
     "edit.addColumn",
@@ -1309,11 +1353,24 @@
     "edit.duplicate",
     "edit.delete",
   ]);
-  if (diagram.isReadOnly) {
-    for (const command of previewCommands) {
-      if (changingCommandIds.has(command.id)) {
-        command.isAvailable = () => false;
-      }
+  /** Those that keep it as it is, which a lock leaves, but not a level below edit. */
+  const keepingCommandIds: ReadonlySet<CommandId> = new Set<CommandId>([
+    "file.saveAs",
+    "file.tagVersion",
+  ]);
+  function isAllowedNow(commandId: CommandId): boolean {
+    if (commandId === "file.save") {
+      return canSave;
+    }
+    if (keepingCommandIds.has(commandId)) {
+      return !diagram.isLevelBelowEdit;
+    }
+    return !diagram.isReadOnly;
+  }
+  for (const command of previewCommands) {
+    const { id, isAvailable } = command;
+    if (id === "file.save" || keepingCommandIds.has(id) || changingCommandIds.has(id)) {
+      command.isAvailable = () => isAllowedNow(id) && (isAvailable?.() ?? true);
     }
   }
   if (arePeopleShown) {
@@ -1327,7 +1384,9 @@
       return;
     }
     if (diagram.isReadOnly) {
-      toast.error(editorMessages.importDialog.readOnlyDiagram);
+      toast.error(
+        diagram.isLevelBelowEdit ? editorMessages.importDialog.readOnlyDiagram : readOnlyReason,
+      );
       return;
     }
     editor.openImport();
@@ -1403,14 +1462,7 @@
     // Open, Save and Save as work while typing too.
     if (hasModifier && !event.altKey && event.key.toLowerCase() === "s") {
       event.preventDefault();
-      if (diagram.isReadOnly) {
-        return;
-      }
-      if (event.shiftKey) {
-        saving.openSaveAs();
-      } else {
-        void saveFromPreview();
-      }
+      commands.run(event.shiftKey ? "file.saveAs" : "file.save");
       return;
     }
     if (hasModifier && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "o") {
@@ -1727,7 +1779,13 @@
       {savedState}
       linkedFile={saving.linkedFile}
       saveProblem={endedAccess === null ? undefined : readOnlyReason}
-      onSaveStatusClick={diagram.isReadOnly ? undefined : () => void saveFromPreview()}
+      onSaveStatusClick={canSave ? () => void saveFromPreview() : undefined}
+      documentLock={{
+        isDiagramLocked: diagram.isDiagramLocked,
+        onUnlock: diagram.isLevelBelowEdit ? undefined : () => setDiagramLocked(false),
+        isTabReadOnly: diagram.isTabReadOnly && !diagram.isLevelBelowEdit,
+        onEndReadOnly: () => (diagram.isTabReadOnly = false),
+      }}
       {diagramSwitch}
     >
       {#snippet afterName()}
@@ -1988,6 +2046,7 @@
           <HistoryPanel
             versions={versions.versions}
             readOnlyReason={diagram.isReadOnly ? readOnlyReason : null}
+            isTaggingKept={!diagram.isLevelBelowEdit}
             onTag={() => openVersionDialog({ kind: "tag" })}
             onOpenPreview={(version) => openVersionPage(place.versionPath(diagramId, version.id))}
             onRestore={(version) => openVersionDialog({ kind: "restore", version })}

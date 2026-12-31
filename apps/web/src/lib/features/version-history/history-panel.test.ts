@@ -81,6 +81,15 @@ describe("the History tab", () => {
     expect(editable).not.toMatch(/<button[^>]* disabled[ =>]/);
   });
 
+  test("DM-12.3 a locked diagram gives the reason and keeps Tag a version", () => {
+    const readOnlyReason = "This diagram is locked.";
+    const { body } = render(HistoryPanel, {
+      props: { versions, readOnlyReason, isTaggingKept: true, onTag: doNothing },
+    });
+    expect(body).toContain(readOnlyReason);
+    expect(body).not.toMatch(/<button[^>]* disabled[ =>](?:(?!<\/button>).)*Tag a version/s);
+  });
+
   test("VH-02.4 the list is one Tab stop and each row is named by its name and date", () => {
     const { body } = render(HistoryPanel, { props: { versions } });
     const newestRow = openingTag(body, "version-row-second");

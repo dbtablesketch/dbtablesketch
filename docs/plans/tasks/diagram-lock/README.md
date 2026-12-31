@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2027-01-01.
-- [ ] Part 1 In the design preview
+- [x] Part 1 In the design preview (2027-01-01; Playwright has not run yet, see Handoff)
 - [ ] Part 2 In the core
 - [ ] Part 3 In the editor
 - [ ] Part 4 On the server
@@ -88,12 +88,19 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2027-01-01, adviser): `document.replace` always leaves the document unlocked, whatever its text says. Reason: DM-12.4 for a restored version; and every settings value in the undo history is then one of an unlocked document, so no undo or redo can lock or unlock.
 - D5 (2027-01-01, adviser): the server keeps `is_locked` beside the fields of the diagram list, written with each document. Reason: the list and the dashboard have to know it without the document (SV-06.6), and a `PUT` is judged without reading a document that is not locked.
 - D6 (2027-01-01, adviser): View > Read-only is a value in the editor's state and nothing else: not in the document, not in the address, not in the browser's storage.
+- D7 (2027-01-01, part 1): on a locked diagram and in a read-only tab, Save works while something is not saved, and Save as and Tag a version always do; only a level below edit takes them away. Restore and Delete version are disabled for each reason. Reason: DM-12.3 keeps Tag a version, and parts 3 and 6 need the other two.
+- D8 (2027-01-01, part 1): with view or comment neither Lock diagram nor Read-only is in a menu, and the read-only mark is not shown: that person cannot change anything anyway.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 6.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D6.
-- Files: none yet.
+- Done: part 1. `/d/online-shop` has File > Lock diagram (Unlock diagram once locked) and View > Read-only, both marks beside the save status, and `?show=locked`, `?show=read-only` and `&level=view`. Locking saves at once and is no undo step; undo waits and works again after unlocking.
+- Left: parts 2 to 6.
+- What later parts use: `DocumentLockButton` (`document-lock-button.svelte`) shows both marks, and `EditorTopBar` takes them as `documentLock`; without it, as in the real editor now, nothing shows. `onUnlock` left out makes the lock no button. The command ids are `file.lockDiagram` and `view.readOnly`, already placed in `menu-bar.svelte`; the real editor registers neither yet. The words are `editorMessages.diagramLock`. `HistoryPanel` has `isTaggingKept` for D7.
+- The preview keeps three reasons apart, `isLevelBelowEdit`, `isDiagramLocked` and `isTabReadOnly`, and derives `isReadOnly` from them.
+- When a mark's button goes away with what it ended, the top bar takes the focus (part 6 checks the same on the real editor).
+- Changed for both canvases, since the bar had no room: from 1024 px a long save status is now cut with dots, where it ran under the view switch before, and below 640 px the menu names stand closer together. At 360 px a person with view on a locked diagram sees both icons but almost nothing of the name.
+- Checked on the laptop: the unit tests of `preview-diagram.svelte.test.ts` and `history-panel.test.ts`, eslint and svelte-check on this part's files, and the top bar measured in a browser at 360, 640, 1024 and 1280 px.
+- Not run yet: every Playwright test, so `diagram-lock-preview.spec.ts` too, and the pixel comparisons that show the top bar. CI on this part's commit is open. The last commit pushed before it (`646e5dab`, plan only) had 4 check runs, two of them still open and none failed, so it says nothing about the code: part 2 reads the first full run. The push also brings the merges of `canvas-threads` and `follow-and-draw-together`, whose failures are theirs.
+- Decisions: D7, D8.
+- Files: `apps/web/src/lib/features/shell/` (`document-lock-button.svelte`, `editor-top-bar.svelte`, `menu-bar.svelte`), `command-registry.ts`, `editor-messages.ts`, `history-panel.svelte`, `design-preview/preview-diagram.svelte.ts` and `preview-editor.svelte`, `apps/web/tests/e2e/diagram-lock-preview.spec.ts`. The changelog waits for part 6.
 - Open questions: none.
