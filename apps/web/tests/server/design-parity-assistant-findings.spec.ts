@@ -3,7 +3,7 @@
 // only in the build for a server, so this is not among the comparisons of `tests/e2e`.
 import type { Page } from "@playwright/test";
 
-import { fakeChat, fakeFindings, fakeProvider } from "../../src/lib/features/assistant/fake-chats";
+import { fakeChat, fakeFindings } from "../../src/lib/features/assistant/fake-chats";
 import { boxOf, card } from "../e2e/canvas-behavior-pages";
 import {
   compareElements,
@@ -14,6 +14,7 @@ import {
 import { setUpThroughApi } from "./account-steps";
 import {
   announcement,
+  answerAsPreview,
   askAssistant,
   assistantButton,
   assistantField,
@@ -29,35 +30,18 @@ import { expect, test } from "./server-fixture";
 // As in design-parity-assistant.spec.ts.
 test.use({ launchOptions: { args: ["--disable-lcd-text"] } });
 
-/** Has the page's server name the preview's provider and find what the preview's review found. */
-async function answerAsPreview(page: Page, answerText: string): Promise<void> {
-  await page.route("**/api/auth/session", async (route) => {
-    const response = await route.fetch();
-    const session = (await response.json()) as Record<string, unknown>;
-    await route.fulfill({ response, json: { ...session, assistant: fakeProvider } });
-  });
-  await page.route("**/assistant/answers", (route) => {
-    const events = [
-      { type: "text", text: answerText },
-      {
-        type: "findings",
-        findings: fakeFindings.map((finding) => ({
-          title: finding.title,
-          reason: finding.reason,
-          table_ids: finding.tableIds,
-          unknown_tables: finding.unknownTables,
-          ops: finding.operations,
-          change_problem: finding.changeProblem,
-        })),
-      },
-      { type: "ended", messages_left: null },
-    ];
-    return route.fulfill({
-      contentType: "text/event-stream",
-      body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""),
-    });
-  });
-}
+/** What the preview's review found, as the server sends it. */
+const findingsEvent = {
+  type: "findings",
+  findings: fakeFindings.map((finding) => ({
+    title: finding.title,
+    reason: finding.reason,
+    table_ids: finding.tableIds,
+    unknown_tables: finding.unknownTables,
+    ops: finding.operations,
+    change_problem: finding.changeProblem,
+  })),
+};
 
 for (const theme of themes) {
   test(`AI-04.2 and CV-19.4 the cards of findings match the design preview's in the ${theme} theme`, async ({
@@ -67,7 +51,7 @@ for (const theme of themes) {
     test.setTimeout(120_000);
     const [question, answer] = fakeChat("assistant-findings")!.messages;
     await storeOnlineShop(real);
-    await answerAsPreview(real, answer!.text);
+    await answerAsPreview(real, [{ type: "text", text: answer!.text }, findingsEvent]);
     const preview = await context.newPage();
     for (const page of [real, preview]) {
       await page.setViewportSize({ width: 1440, height: 1600 });

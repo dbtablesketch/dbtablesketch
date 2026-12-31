@@ -25,6 +25,8 @@ import {
 import {
   isNewChatCommand,
   writtenAnswer,
+  type ArrangedObjects,
+  type ArrangeOutcome,
   type AssistantAnswer,
   type AssistantChat,
   type AssistantFinding,
@@ -125,6 +127,8 @@ export type AssistantChatPorts = {
   showChanges: (changes: AnswerChanges, signal: AbortSignal) => Promise<AppliedChanges | null>;
   /** Calls the listener after every change of the open diagram, and gives what stops it. */
   followDiagram: (listener: () => void) => () => void;
+  /** Arranges tables as one undo step of this name; false when nothing of them can move (AI-06.7). */
+  arrange: (objects: ArrangedObjects, undoLabel: string) => Promise<boolean>;
   undoHistory: UndoHistory;
   /** Where the browser keeps this chat (AI-09.1). */
   chatPlace: ChatPlace;
@@ -516,6 +520,15 @@ export class AssistantChatState implements AssistantChat {
     this.#findingChecks.noteChange();
   }
 
+  async arrangeTables(objects: ArrangedObjects): Promise<ArrangeOutcome> {
+    try {
+      const isMoved = await this.#ports.arrange(objects, assistantMessages.arranging.undoLabel);
+      return isMoved ? "arranged" : "nothing_moves";
+    } catch {
+      return "failed";
+    }
+  }
+
   /** Counts what is offered again, since the diagram may be another one by now. */
   async countAgain(): Promise<void> {
     if (this.#isCountingAgain) {
@@ -686,6 +699,7 @@ export class AssistantChatState implements AssistantChat {
       }
       case "layout":
         this.#keep(answerId, { layout: event.layout });
+        answer.layout = event.layout;
         break;
       case "suggestion":
         answer.addedTableCount = event.addedTableCount;

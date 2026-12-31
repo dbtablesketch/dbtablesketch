@@ -136,6 +136,26 @@ export const assistantMessages = {
     showDismissed: (count: number) => `Show ${count.toLocaleString("en")} dismissed`,
   },
 
+  /** The card that arranges tables, for the whole diagram or for some of it (AI-06.7). */
+  arranging: {
+    title: "Arrange tables",
+    all: "Every table moves to a tidy layout by its relationships, groups stay together, and every line goes back to its automatic route. Locked tables stay where they are.",
+    some: "These tables move to a tidy layout by their relationships, and their lines go back to their automatic route. Everything else stays where it is, and so do locked tables.",
+    names: "What is arranged",
+    group: (name: string) => `Group ${name}`,
+    showMore: (count: number) => `Show ${count.toLocaleString("en")} more`,
+    areGone: "The diagram does not have these tables any more.",
+    run: "Arrange",
+    runTitle: "Arrange tables",
+    outcomes: {
+      arranged: "The tables are arranged. Undo puts them back.",
+      nothing_moves: "Nothing was moved, because locked tables stay where they are.",
+      failed: "The tables could not be arranged. Try again.",
+    },
+    /** The undo step's name. */
+    undoLabel: "Tables arranged",
+  },
+
   /** What a suggestion does in one line, such as "3 tables added, 1 column changed, 2 layout changes". */
   counts: ({ changes, layoutChangeCount }: SuggestionCounts): string =>
     [

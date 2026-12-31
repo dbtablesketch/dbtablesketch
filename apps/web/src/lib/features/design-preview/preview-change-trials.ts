@@ -2,6 +2,7 @@
 // of a review is tried after each change of the diagram.
 import type { Operation } from "@dbtablesketch/core-protocol";
 
+import type { ArrangedObjects } from "#lib/features/assistant/assistant-chat.ts";
 import {
   operationIndexOf,
   type CheckedChanges,
@@ -13,6 +14,9 @@ import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 
 import type { PreviewDiagram } from "./preview-diagram.svelte.ts";
 import { previewDiagramBytes } from "./preview-import-source.ts";
+
+/** By the ids. Some tables are arranged without any note. */
+type ArrangedPlaces = Record<"tables" | "notes", Map<string, { x: number; y: number }>>;
 
 type OpenedDiagram = { session: CoreSession; base: ArrayBuffer; changeCount: number };
 
@@ -62,6 +66,36 @@ export class PreviewChangeTrials {
           }
         : { problem: message, failed: null };
     }
+  }
+
+  /** Where the core puts what it moves when it arranges these (AI-06.7); null when nothing can move. */
+  arrange(objects: ArrangedObjects, areCommentsShown: boolean): Promise<ArrangedPlaces | null> {
+    const arranged = this.#work.then(async () => {
+      const opened = await this.#openDiagram();
+      // It has another layout now, and is opened anew for the next trial.
+      this.#opened = { ...opened, changeCount: -1 };
+      await opened.session.setCommentsShown(areCommentsShown);
+      if (!(await opened.session.layOutDiagram("", this.#gridStep(), objects))) {
+        return null;
+      }
+      const isNamed = (id: string) => objects === "all" || objects.ids.includes(id);
+      const movedTables = this.#diagram.tables.filter(
+        ({ id, groupId, isLocked }) =>
+          objects === "all" || (!isLocked && (isNamed(id) || (!!groupId && isNamed(groupId)))),
+      );
+      const movedTableIds = new Set(movedTables.map(({ id }) => id));
+      const places: ArrangedPlaces = { tables: new Map(), notes: new Map() };
+      for (const { id, kind, x, y } of await opened.session.objectIndex()) {
+        if (movedTableIds.has(id)) {
+          places.tables.set(id, { x, y });
+        } else if (kind === "note" && objects === "all") {
+          places.notes.set(id, { x, y });
+        }
+      }
+      return places;
+    });
+    this.#work = arranged.catch(() => undefined);
+    return arranged;
   }
 
   async #openDiagram(): Promise<OpenedDiagram> {

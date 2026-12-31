@@ -16,7 +16,7 @@
   import type { AssistantOpening } from "./assistant-opening.svelte.ts";
   import { nextWaitingCount } from "./earlier-messages.ts";
   import type { FindingActions } from "./finding-list.svelte";
-  import { TableNames, type NamedTable } from "./named-table.ts";
+  import { TableNames, type NamedGroup, type NamedTable } from "./named-table.ts";
   import { draftWithQuickAction, wholeMessageOf } from "./quick-action-texts.ts";
   import type { ChosenQuickAction } from "./quick-actions.ts";
   import QuickActions from "./quick-actions.svelte";
@@ -25,12 +25,14 @@
     chat: AssistantChat;
     /** The diagram's tables, which an answer can name (AI-06.6). */
     tables: readonly NamedTable[];
+    /** Its groups, which an answer can offer to arrange (AI-06.7). */
+    groups: readonly NamedGroup[];
     onLocateTable: (tableId: string) => void;
     /** What opened the panel, which can want the focus in it, or a quick action done. */
     opening: AssistantOpening;
   };
 
-  let { chat, tables, onLocateTable, opening }: Props = $props();
+  let { chat, tables, groups, onLocateTable, opening }: Props = $props();
 
   /** This near to the end the list follows the answer that is written. */
   const nearEndPixels = 24;
@@ -319,7 +321,9 @@
             <AssistantMessage
               {message}
               {tableNames}
+              {groups}
               {onLocateTable}
+              onArrange={(objects) => chat.arrangeTables(objects)}
               onViewChanges={() => chat.viewChanges(message.id)}
               onUndoAll={() => chat.undoChanges(message.id)}
               {findingActions}

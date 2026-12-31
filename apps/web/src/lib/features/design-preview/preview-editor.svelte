@@ -422,6 +422,10 @@
           diagram,
           startSession: startShortSession,
           gridStep: () => editor.gridStep,
+          areCommentsShown: () => editor.areCommentsShown,
+          // Once the moved tables are drawn, as after Reset all positions.
+          fitToView: () =>
+            void tick().then(() => withCanvasShown(editor, () => editor.fitToView())),
           reviewChanges: (onEnd) => {
             onAssistantReviewEnd = onEnd;
             isReviewOpen = true;

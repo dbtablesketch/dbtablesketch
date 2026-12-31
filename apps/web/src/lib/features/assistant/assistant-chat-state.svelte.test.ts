@@ -154,6 +154,7 @@ function openChat(changedPorts: Partial<AssistantChatPorts> = {}) {
     applyListed: async () => ({ problem: "Not applied here.", isOutdated: false }),
     followDiagram: () => () => {},
     showChanges: async () => null,
+    arrange: async () => true,
     undoHistory: history,
     chatPlace: noChatPlace,
     ...changedPorts,
@@ -1089,6 +1090,25 @@ test("AI-11.6 without a message left nothing is sent until the day ends", async 
   expect(chat.limitEndsAt).toBeNull();
   await send("A shop");
   expect(answers).toHaveLength(2);
+});
+
+test("AI-06.7 an answer offers to arrange what it named last, and nothing is arranged before the click", async () => {
+  const arrange = vi.fn<AssistantChatPorts["arrange"]>(async () => true);
+  const { chat, send, lastAnswer } = openChat({ arrange });
+  const answer = await send("Organize the layout.");
+  await answer.give({ type: "layout", layout: { tableIds: [], groupIds: [] } });
+  const layout = { tableIds: ["posts"], groupIds: ["writing"] };
+  await answer.give({ type: "layout", layout }, ended, "end");
+  expect(lastAnswer()).toMatchObject({ status: "finished", layout });
+  expect(arrange).not.toHaveBeenCalled();
+
+  const objects = { ids: ["posts", "writing"] };
+  expect(await chat.arrangeTables(objects)).toBe("arranged");
+  expect(arrange).toHaveBeenCalledExactlyOnceWith(objects, "Tables arranged");
+  arrange.mockResolvedValueOnce(false);
+  expect(await chat.arrangeTables("all")).toBe("nothing_moves");
+  arrange.mockRejectedValueOnce(new Error("Not editable"));
+  expect(await chat.arrangeTables("all")).toBe("failed");
 });
 
 test("AI-11.6 what is left today is known before the first question, also that nothing is", async () => {

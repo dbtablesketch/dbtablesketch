@@ -57,7 +57,7 @@ use crate::protocol::CoreFailure;
 
 pub use dbml_importer::DbmlImporter;
 pub(crate) use dbml_layout::dbml_layout;
-pub(crate) use import_placement::{ImportPlacement, import_position};
+pub(crate) use import_placement::{ImportPlacement, has_room_at, import_position};
 use import_requests::prepared_paste;
 pub use import_requests::{IMPORT_REQUESTS, paste_operation};
 pub use json_importer::JsonImporter;

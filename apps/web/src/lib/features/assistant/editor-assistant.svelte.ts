@@ -119,7 +119,7 @@ export class EditorAssistant {
     this.isLoading = true;
     this.hasFailed = false;
     const { isSaved, whenStored, selectedTableIds, changeReview, readDiagram } = this.#ports;
-    const { followDiagram, undoHistory, readShownProvider, open } = this.#ports;
+    const { followDiagram, arrange, undoHistory, readShownProvider, open } = this.#ports;
     try {
       const opened = await open(shownProvider, {
         isSaved,
@@ -128,6 +128,7 @@ export class EditorAssistant {
         changeReview,
         readDiagram,
         followDiagram,
+        arrange,
         undoHistory,
         readProvider: async () => {
           const provider = await readShownProvider();

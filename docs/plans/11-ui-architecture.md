@@ -854,8 +854,23 @@ AI-01, AI-11), and the panel is in the editor (task `assistant-panel`):
   none. The list of messages has `aria-busy` until all are there
 - The browser neither lays out nor draws what is out of view of a long answer
   and of a long chat (`skipped-out-of-view.ts`, `content-visibility`)
-- `findings` and `layout` are cards. A layout runs the app's own arranging,
-  for the tables and groups it names or for the whole diagram
+- `findings` are cards in the message (AI-04, `finding-list.svelte`,
+  `finding-card.svelte`) with a badge at each table that an open one is about,
+  drawn by the layer of the discussion badges (`finding-badges.ts`). A finding is
+  named by its answer and its place in it. `FindingChecks`
+  (`finding-checks.svelte.ts`) asks the core after every change of the diagram,
+  while the panel is shown, whether a card's change still fits or is there
+  already; that is never stored. Apply goes through `ChangeReviewState.applyListed`:
+  what the card lists, or nothing. Review selected is one review of several
+  (`findings-together.ts`)
+- What gets lost, and the issues that come and go, are said by the core's answer
+  (`change-review/change-effects.ts`, `change-losses.svelte`), in the message, on
+  a card and in every review
+- A `layout` is the card Arrange tables (AI-06.7, `arrange-card.svelte`), for the
+  whole diagram or the tables and groups it names. Only its button runs
+  `layout.auto`, through `CoreSession.layOutDiagram`, and the view then fits the
+  diagram. The core moves what is named as one block and leaves the rest
+  (`09-core-interface.md`). It has no state of its own: undo is the editor's
 
 ### Tools for an agent in the browser
 

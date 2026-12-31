@@ -6,6 +6,7 @@ import type {
   ReviewedChanges,
   ReviewedPatch,
 } from "#lib/features/change-review/reviewed-changes.ts";
+import type { AnswerLayout } from "#lib/server-api/assistant-client.ts";
 
 /** Where questions go now, as the admin set it. The app names no provider or model by itself. */
 export type AssistantProvider = { host: string; model: string };
@@ -89,7 +90,15 @@ export type AssistantAnswer = {
   leftOutReasons: readonly string[];
   /** Left out for an answer without any. */
   findings?: AssistantFinding[];
+  /** What it offers to arrange (AI-06.7); left out for an answer that offers nothing of it. */
+  layout?: AnswerLayout;
 };
+
+/** The tables, and the groups for their tables, that are arranged together; or the whole diagram. */
+export type ArrangedObjects = "all" | { ids: string[] };
+
+/** What came of a click on Arrange tables. `nothing_moves`: all of them are locked. */
+export type ArrangeOutcome = "arranged" | "nothing_moves" | "failed";
 
 export type ChatMessage = PersonMessage | AssistantAnswer;
 
@@ -150,6 +159,8 @@ export interface AssistantChat {
   dismissFinding(place: FindingPlace): void;
   /** Brings back every finding of the answer that was dismissed. */
   showDismissedFindings(answerId: string): void;
+  /** Arranges them as Reset all positions does, as one undo step, while all others stay (AI-06.7). */
+  arrangeTables(objects: ArrangedObjects): Promise<ArrangeOutcome>;
 }
 
 /** Whether a draft is the command that starts a new chat, which is never sent (AI-09.3). */

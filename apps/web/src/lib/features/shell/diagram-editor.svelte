@@ -651,6 +651,19 @@
             const stops = [session.onChange(listener), session.onHistory(listener)];
             return () => stops.forEach((stop) => stop());
           },
+          arrange: async (objects, undoLabel) => {
+            await session.whenEditsSettle();
+            if (!isEditable()) {
+              throw new Error(messages.tableEditing.notChanged);
+            }
+            const isMoved = await session.layOutDiagram(undoLabel, layout.gridStep, objects);
+            if (isMoved) {
+              await tick();
+              // As after Reset all positions (CV-05.2).
+              void withCanvasShown(layout, () => commands.run("view.fitToView"));
+            }
+            return isMoved;
+          },
           undoHistory: {
             nextSteps: () => session.history,
             follow: (listener) => session.onHistory(listener),
@@ -2858,6 +2871,7 @@
               {assistant}
               words={assistantInEditor.tabWords}
               tables={index.tables}
+              groups={index.groups}
               onLocateTable={(tableId) => void withCanvasShown(layout, () => locateTable(tableId))}
             />
           {/if}

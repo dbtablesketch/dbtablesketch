@@ -167,6 +167,8 @@ export const fakeFindingOperations = fakeFindings.map(({ operations }) => operat
 export const reviewText =
   "I looked at the whole schema and found five things, the most important first.";
 
+const arrangeText = "The app can arrange the whole diagram by its relationships.";
+
 const reviewQuestion: ChatMessage = {
   id: "question",
   author: "person",
@@ -253,6 +255,22 @@ const chats: Record<string, () => FakeChat> = {
   }),
   "assistant-many-findings": () => ({
     messages: [reviewQuestion, answer({ text: reviewText, findings: findingCards(manyFindings) })],
+  }),
+  // What it offers to arrange: some tables with a group, and the whole diagram (AI-06.7).
+  "assistant-arrange": () => ({
+    messages: [
+      { ...question, text: "Organize what belongs to a sale." },
+      answer({
+        text: "The orders stand far from what they refer to. These belong together.",
+        layout: { tableIds: ["coupons"], groupIds: ["sales"] },
+      }),
+    ],
+  }),
+  "assistant-arrange-all": () => ({
+    messages: [
+      { ...question, text: "Organize the layout." },
+      answer({ text: arrangeText, layout: { tableIds: [], groupIds: [] } }),
+    ],
   }),
   // What the answer goes on from cannot be applied meanwhile, since the new one has it too.
   "assistant-continued": () => ({

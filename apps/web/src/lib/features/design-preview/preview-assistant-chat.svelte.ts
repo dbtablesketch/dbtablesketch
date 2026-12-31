@@ -6,6 +6,8 @@ import { untrack } from "svelte";
 import {
   isNewChatCommand,
   writtenAnswer,
+  type ArrangedObjects,
+  type ArrangeOutcome,
   type AssistantAnswer,
   type AssistantChat,
   type AssistantFinding,
@@ -43,6 +45,8 @@ export type PreviewAssistantPorts = {
   /** A core of its own, which tries the change of a finding on the diagram. */
   startSession: () => Promise<CoreSession>;
   gridStep: () => number | null;
+  areCommentsShown: () => boolean;
+  fitToView: () => void;
   /** Opens the review of the preview's own changes, and tells whether they were applied. */
   reviewChanges: (onEnd: (outcome: "applied" | "closed") => void) => void;
   /** Opens a review of other changes. */
@@ -313,6 +317,22 @@ export class PreviewAssistantChat implements AssistantChat {
       finding.isDismissed = false;
     }
     this.#findingChecks.noteChange();
+  }
+
+  async arrangeTables(objects: ArrangedObjects): Promise<ArrangeOutcome> {
+    const { diagram, areCommentsShown, fitToView } = this.#ports;
+    try {
+      const places = await this.#trials.arrange(objects, areCommentsShown());
+      if (places === null) {
+        return "nothing_moves";
+      }
+      const { undoLabel } = assistantMessages.arranging;
+      diagram.resetAllPositions(places.tables, places.notes, undoLabel);
+      fitToView();
+      return "arranged";
+    } catch {
+      return "failed";
+    }
   }
 
   #findingsOf(answerId: string): AssistantFinding[] {

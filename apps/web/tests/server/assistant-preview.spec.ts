@@ -32,6 +32,8 @@ const states = [
   { name: "assistant-no-tables", text: "The diagram has no tables yet." },
   { name: "assistant-findings", text: "5 findings" },
   { name: "assistant-many-findings", text: "30 findings" },
+  { name: "assistant-arrange", text: "Group Sales" },
+  { name: "assistant-arrange-all", text: "Every table moves to a tidy layout" },
   { name: "assistant-consent", text: "Your messages go to api.example.com" },
   { name: "assistant-provider-changed", text: "Your messages now go to api.example.com" },
   { name: "assistant-words", text: "3 messages left today" },

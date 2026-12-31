@@ -6,6 +6,9 @@ import { shownNameOf } from "#lib/features/canvas-ui/name-with-schema.ts";
 
 export type NamedTable = Pick<IndexEntry, "id" | "name" | "schema_name">;
 
+/** A group that an answer offers to arrange (AI-06.7). */
+export type NamedGroup = Pick<IndexEntry, "id" | "name">;
+
 /** A part of a sentence; `tableId` is null for the words between the tables. */
 export type SentencePiece = { text: string; tableId: string | null };
 

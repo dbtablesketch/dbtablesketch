@@ -21,7 +21,7 @@ export type OpenedAssistant = {
 /** What the chat asks of the editor around it. */
 export type AssistantChatSurroundings = Pick<
   AssistantChatPorts,
-  "readProvider" | "whenStored" | "selectedTableIds" | "followDiagram" | "undoHistory"
+  "readProvider" | "whenStored" | "selectedTableIds" | "followDiagram" | "arrange" | "undoHistory"
 > &
   SuggestionReviewPorts & {
     /** Whether the server has the diagram: one that was never saved cannot be asked about (AI-01.5). */

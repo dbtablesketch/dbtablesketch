@@ -134,6 +134,7 @@ async function openTab(storage: FakeStorage) {
         endReview = resolve;
         signal.addEventListener("abort", () => resolve(null));
       }),
+    arrange: async () => true,
     undoHistory: {
       nextSteps: () => ({ undoStep: 5, redoStep: null }),
       follow: () => () => {},
@@ -415,4 +416,12 @@ test("what another tab applied closes the review of it here, so it is not applie
   there.chat.viewChanges(there.lastAnswer().id);
   await whenKept();
   expect(there.lastAnswer().suggestion?.state).toBe("applied");
+});
+
+test("AI-06.7 what an answer offers to arrange is there again after a reload", async () => {
+  const storage = new FakeStorage();
+  const layout = { tableIds: ["posts"], groupIds: [] };
+  await (await openTab(storage)).ask("Organize it", { type: "layout", layout }, "end");
+  await whenKept();
+  expect((await openTab(storage)).lastAnswer()).toMatchObject({ status: "finished", layout });
 });

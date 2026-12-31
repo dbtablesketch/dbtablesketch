@@ -29,6 +29,7 @@
 <AssistantPanel
   {chat}
   {tables}
+  groups={diagram.groups}
   {opening}
   onLocateTable={(tableId) => void withCanvasShown(editor, () => editor.locateTable(tableId))}
 />

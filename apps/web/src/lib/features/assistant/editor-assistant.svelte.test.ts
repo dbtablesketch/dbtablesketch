@@ -45,6 +45,7 @@ function startEditor(changedPorts: Partial<EditorAssistantPorts> = {}) {
     },
     readDiagram: async () => new ArrayBuffer(0),
     followDiagram: () => () => {},
+    arrange: async () => true,
     undoHistory: {
       nextSteps: () => ({ undoStep: null, redoStep: null }),
       follow: () => () => {},

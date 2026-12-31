@@ -19,10 +19,11 @@
   import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
 
   import AnswerText from "./answer-text.svelte";
-  import type { ChatMessage } from "./assistant-chat.ts";
+  import ArrangeCard from "./arrange-card.svelte";
+  import type { ArrangedObjects, ArrangeOutcome, ChatMessage } from "./assistant-chat.ts";
   import CoreSentence from "./core-sentence.svelte";
   import FindingList, { type FindingActions } from "./finding-list.svelte";
-  import type { TableNames } from "./named-table.ts";
+  import type { NamedGroup, TableNames } from "./named-table.ts";
   import { likelyHeight, skippedOutOfView } from "./skipped-out-of-view.ts";
   import SuggestionLine from "./suggestion-line.svelte";
   import TableNameButton from "./table-name-button.svelte";
@@ -31,7 +32,9 @@
     message: ChatMessage;
     /** The diagram's tables, which an answer can name (AI-06.6). */
     tableNames: TableNames;
+    groups: readonly NamedGroup[];
     onLocateTable: (tableId: string) => void;
+    onArrange: (objects: ArrangedObjects) => Promise<ArrangeOutcome>;
     /** Is done once the review of the changes is closed. */
     onViewChanges: () => void | Promise<void>;
     onUndoAll: () => void | Promise<void>;
@@ -51,7 +54,9 @@
   let {
     message,
     tableNames,
+    groups,
     onLocateTable,
+    onArrange,
     onViewChanges,
     onUndoAll,
     findingActions,
@@ -142,6 +147,16 @@
         answerId={message.id}
         {onViewChanges}
         {onUndoAll}
+      />
+    {/if}
+    {#if message.layout !== undefined}
+      <ArrangeCard
+        layout={message.layout}
+        cardId="assistant-arrange-{message.id}"
+        {tableNames}
+        {groups}
+        {onLocateTable}
+        {onArrange}
       />
     {/if}
     {#if message.leftOutReasons.length > 0}
