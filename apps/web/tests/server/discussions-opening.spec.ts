@@ -219,7 +219,7 @@ for (const side of sides) {
       /New discussion/,
       /Show discussion badges/,
     ]);
-    await palette.getByRole("option", { name: /New discussion/ }).click();
+    await paletteOptions(page).filter({ hasText: "New discussion" }).click();
     await expectEmptyFieldAbout(page, "Whole diagram");
   });
 }

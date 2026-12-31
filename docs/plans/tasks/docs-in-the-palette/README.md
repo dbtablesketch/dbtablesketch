@@ -96,7 +96,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - NV-12.4: `load-user-docs.test.ts`; both `command-palette-docs.spec.ts` (one request, to the app's own address, without what was typed, then offline; a file that fails once). `firstLoadGzipBytes` is unchanged and checked by the bundle's own check.
   - NV-12.5, which Base does not list: `command-palette-docs.spec.ts` in `tests/e2e` (HTML and a script in the docs show as text).
 - Changed tests: those that count the palette's results leave out the Help group (`paletteOptions`), the 5,000 tables of `canvas-large-diagram.spec.ts` allow 35 results in place of 30 (five of the docs), and the palette's pixel comparison waits for the docs.
-- Not run on the laptop: any test. The local checks passed, but for the 5 known type errors about the WebAssembly modules, which are not built in this worktree.
+- CI: every check passed on `49a807fd` (68), the new tests at the first try. DS-02.2 needed a second try there, since a result of the docs can have the name of the action it clicks; it now looks only at the results above the Help group. RL-01.3 (`tables-link-suggestion.spec.ts`) needed one too; it does not open the palette. No test ran on the laptop.
 - Left: the adviser merges once 0.5.0 is released and #1437 is merged (Rules, D5), and ticks the criteria.
 - Decisions: D1 to D14.
 - Files: part 3 `apps/web/src/lib/features/canvas-ui/command-palette.svelte`, `load-user-docs.ts` and its test, `en.ts` (`commandPalette`), `command-palette-docs-pages.ts` (the steps both specs share), both `command-palette-docs.spec.ts`, `website/lib/landing/feature-comparison.ts`, `CHANGELOG.md`.
