@@ -77,19 +77,19 @@ setting.
 The file is TOML. Leave out what you do not want to change:
 
 ```toml
-port = 9000
 public_url = "https://diagrams.example.com"
 trust_proxy = true
+log_format = "json"
 ```
 
-Start the server with it:
+Mount the file into the container, and add `--config` with its path after the
+image's name:
 
 ```sh
-./dbtablesketch --config settings.toml
+docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data -v "$PWD/settings.toml":/settings.toml:ro ghcr.io/shibbirweb/dbtablesketch:beta --config /settings.toml
 ```
 
-In Docker, mount the file and add `--config` with its path after the image's
-name. The image sets the host, the port and the data folder as environment
+The user the server runs as, number 65532, must be able to read it. The image sets the host, the port and the data folder as environment
 variables, so those three lines of a file have no effect there. To use another
 port, change the first number of `-p 8080:8080`.
 

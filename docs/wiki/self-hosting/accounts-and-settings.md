@@ -41,8 +41,12 @@ refuses more tries for up to 15 minutes. The page says how long to wait.
 
 ## Your account
 
-**Settings > Account** has:
+Your avatar, in the top right corner of the list of your diagrams and of the
+settings, opens a menu with **Profile settings** and **Sign out**. The first leads
+to **Settings > Account**, which has:
 
+- **Photo**: a picture in place of your initials. See
+  [below](#your-photo).
 - **Profile**: your name and email. A new email needs your current password.
   On a server that sends email, it also says whether your address is
   [confirmed](./email.md#confirm-your-address).
@@ -59,6 +63,23 @@ signs in at the provider again where the page would ask for one.
 On a server that sends email, **Settings > Notifications** has a switch for
 each kind of [email about diagrams, discussions and
 invitations](./email.md#which-emails-go-out).
+
+### Your photo
+
+1. Under **Photo**, click **Upload photo** and choose a PNG, JPEG, WebP or GIF
+   file of up to 5 MB.
+2. Look at how it will be shown, and click **Save photo**.
+
+People who are signed in see it wherever your avatar is: in an open diagram, in
+discussions, in your teams, in **Manage access**, on the **Users** page and beside
+your decision about a proposal. Public links, embeds and emails never show it.
+
+Your browser cuts out the middle of the picture and makes it small. Only that is
+sent to the server. The original stays on your computer, and with it what the file
+says of the place where it was taken.
+
+**Change photo** and **Remove photo** are in the same place. An admin of the server
+can [remove a photo](./users.md#remove-a-photo) too.
 
 ### Delete your account
 
@@ -89,9 +110,7 @@ It asks for the new password twice, and signs that person out everywhere. They
 can then change it under **Settings > Account**. The app has no page where an
 admin sets the password of somebody else.
 
-With Compose, use `docker compose exec` in place of `docker exec -it`. Without
-Docker, run `./dbtablesketch reset-password --email ana@example.com` in the
-folder you start the server from, with the same settings. In a script, add
+With Compose, use `docker compose exec` in place of `docker exec -it`. In a script, add
 `--password-stdin` and send the password as one line.
 
 ## The dashboard
@@ -106,7 +125,7 @@ above them switches between:
   [guest](../working-together/access.md#guests) on. It is there once somebody
   shared one with you.
 
-The server opens the place you used last. Within a place:
+The list opens at the place you used last. Within a place:
 
 - Sort the cards by **Last edited**, **Created** or **Name**.
 - Click the star on a card to find it under **Favorites**.

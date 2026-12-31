@@ -141,4 +141,5 @@ open invitations included. In a team, the groups get their
 [default level](./teams.md#default-level) on it, as on a new diagram, and you
 keep **Can manage access**. In **Personal**, only you can open it.
 
-Before you click **Move**, the dialog says how many people lose access.
+Before you click **Move**, the dialog says how many people lose access and how many
+proposals go along.

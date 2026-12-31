@@ -76,6 +76,7 @@ there too, or are the defaults.
 | The password was changed or reset | The address of the account | No |
 | The email address was changed | The earlier address | No |
 | The account was connected to a [sign-in provider](./single-sign-on.md#connect-the-account-you-have), or disconnected | The address of the account | No |
+| An [API token](../ai-and-programs/api-tokens.md) was made | The address of the account | No |
 | **Diagrams shared with you** | Whoever is given access to a diagram by name | Yes |
 | **Accepted invitations** | Whoever invited to the team or the diagram | Yes |
 | **Mentions** | Whoever is [mentioned](../working-together/discussions.md#mention-somebody) and has not read it | Yes |
@@ -86,7 +87,7 @@ person turns them on and off under **Settings > Notifications**, which is there
 while the server sends email. Each of these emails also ends with a link that
 turns its kind off, without signing in.
 
-Nobody gets an email about what they did themselves.
+None of these four is about something you did yourself.
 
 ### What emails never hold
 

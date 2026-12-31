@@ -76,7 +76,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 API tokens, the REST API and agents (2026-12-31; committed, not pushed, so no test has run)
 - [x] Part 2 Proposals, your own AI, and an agent in the browser (2026-12-31; committed, not pushed, so no test has run)
 - [x] Part 3 The assistant, for people and for the admin (2026-12-31; committed, not pushed, so no test has run)
-- [ ] Part 4 The rest, and one reading of the whole
+- [ ] Part 4 The rest, and one reading of the whole (the docs are done and committed 2026-12-31, not pushed; the small fixes of the app wait for #1490)
 
 ## Decisions
 
@@ -88,23 +88,26 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D6 (2026-12-31, part 2): the review of changes is explained once, in `your-own-ai.md#the-review`, and what only a proposal has (Edited since, a change that does not fit, the version from before) on `proposals.md`. Reason: the review is in both ways to run the app, proposals only in Self-Hosted.
 - D7 (2026-12-31, part 2): who may read, send, delete and decide about proposals has four rows in the table of `working-together/access.md`, a page the part did not name. Reason: that table is the one place for levels (D4 of docs-for-beta-3), and `proposals.md` links it.
 - D8 (2026-12-31, part 3): `configuration.md` lists the `DBTABLESKETCH_ASSISTANT_*` variables, and `configuration-page.test.ts` no longer leaves them out. Reason: that exception was there until the app has an assistant to turn on.
+- D9 (2026-12-31, part 4): `backup-and-upgrade.md` tells how a server that runs from a file moves to Docker, in place of a new file to swap in. Reason: a beta after 0.1.0-beta.3 has no file, so swapping one in is no longer an upgrade.
 
 ## Handoff
 
-- **The owner paused the work on 2026-12-31, after this part.** Part 4 starts only when the adviser says so. Nothing of parts 1 to 3 is pushed.
-- Done: parts 1 to 3. Part 3 made `self-hosting/assistant.md` (what is sent, the kinds of provider, a model of one's own, the fields, the key, the test and its steps, from outside, limits, the last failure and 30 days, off) and `ai-and-programs/assistant.md` (asking, quick actions, where messages go, a suggestion, findings, Arrange tables, where the chat is kept, failures), both in `meta.json`. Changed: `configuration.md` (seven variables, D8), `accounts-and-settings.md` (the section), `email.md` (the secret key), `access.md` (a row for asking), `your-own-ai.md` (the AI button, and These would be lost in the review).
-- **The docs need `feat/assistant-findings` (#1490) in `develop` before this branch merges.** It had not merged; the pages were written from its commit `df04caaa`. Only there are: the quick actions, findings and their badges, Apply on a card, Review selected, Arrange tables, These would be lost, the issues at a suggestion, and the names and issues sent with a review. If it changes before it merges, compare `assistant.md` with `answer-card-messages.ts`, `assistant-command-messages.ts` and `change-loss-messages.ts`.
-- Every field of the Assistant section was compared by hand with `assistant-section.svelte` and `assistant-settings-messages.ts`, and the variables with `config.rs`. The steps of the test are those of `test_request.rs`, the limits those of `answering.rs`, `open_answers.rs`, `question.rs` and `usage.rs`. Two sentences are general knowledge and not in the code: that `localhost` in Docker is the container itself, and that many servers for a local model read only a few thousand tokens unless allowed more.
-- Not run: any test, lint or type check (rules). Ran: prettier on the two `meta.json` and the changed test (it passes over `docs/wiki/*.md`), and `bun scripts/ci/links.ts`. To run in CI for the first time: `website/lib/docs/connect-an-agent-page.test.ts` (part 1) and the changed `website/lib/docs/configuration-page.test.ts` (part 3).
-- To link: `ai-and-programs/assistant.md#where-your-messages-go`, `#findings-of-a-review`, `#arrange-tables`, `#where-the-chat-is-kept`; `self-hosting/assistant.md#what-is-sent`, `#send-a-test-request`, `#limits`; from the parts before `your-own-ai.md#the-review`, `#take-to-your-ai`, `#an-agent-in-your-browser`, `proposals.md#go-back`, `api-tokens.md#make-a-token`, `#limits`, `connect-an-agent.md#connect-it`, `accounts-and-settings.md#programs-and-agents`.
-- For part 4: `self-hosting/audit-log.md` does not list API tokens (made and revoked: personal ones in the server's log, a team's in the team's), `self-hosting/email.md` lacks the email about a new token, the roles table of `working-together/teams.md` lacks seeing and revoking the team's tokens, and `index.md` does not name the new folder. `canvas.md`, Lay out everything again, could link Arrange tables. `docs/wiki/meta.json` has `ai-and-programs` since part 1.
-- WebMCP, looked at on 2026-12-31 by part 2: the repository variable `ORIGIN_TRIAL_TOKEN` is not set and the live app has no trial token, so `your-own-ai.md` says that Chrome needs it turned on in `chrome://flags`. Once the owner has set the variable, that is no longer so on the website, and the page has to say it.
-- Seen in the app, for the adviser:
-  - from part 1: the texts on `/settings/tokens` (`description`, `scopeHints.read`), on a team's tokens and at API for programs in the instance settings still say that a program can list diagrams and read "what each of them is". A token with Read also reads the whole schema;
-  - from part 3: with #1490, a review also sends the counted names and the issues of the diagram (`review_facts.rs`), which neither the consent in the panel (`assistant-messages.ts`, `consent.sent`) nor the description of the Assistant section names. The docs say it.
-- Which test shows what `proposals.md`, `your-own-ai.md` and `api-tokens.md` say is in this file at the commit `9e98aaf8`.
-- Checked by the adviser on the commit ade83bae (part 3), read whole; the settings were compared with `config.example.toml` and the consent with `assistant-messages.ts`: the pages are right, and two texts of the app are not (part 4).
-- Left: part 4.
-- Decisions: D1 to D8, D8 new.
-- Files: of part 3 `docs/wiki/ai-and-programs/` (`assistant.md`, `your-own-ai.md`, `meta.json`), `docs/wiki/self-hosting/` (`assistant.md`, `accounts-and-settings.md`, `configuration.md`, `email.md`, `meta.json`), `docs/wiki/working-together/access.md`, `website/lib/docs/configuration-page.test.ts`.
+- **Part 4 is stopped before its push, waiting for #1490** (`feat/assistant-findings`), which was open on 2026-12-31 with only the job `performance` running. Nothing of this branch is pushed since part 1 began.
+- Done: part 4 without its fixes of the app. Every page of `docs/wiki/` was read once, and these corrected:
+  - `self-hosting/binaries.md` is gone, with its links and its line in `meta.json`. `backup-and-upgrade.md` has From a file to Docker (D9) and how far back a backup goes. The examples of an older version are `0.1.0-beta.3`. `configuration.md` starts with a settings file in Docker;
+  - `index.md` names Browser and Self-Hosted, and it and `getting-started.md` lead to `ai-and-programs/` and to setting up the assistant;
+  - `accounts-and-settings.md`: the menu of the avatar and Your photo. `users.md`: Remove a photo;
+  - `audit-log.md`: API tokens and removed photos. `email.md`: the email about a new token. `teams.md`: tokens in the table of roles. `access.md`: the proposals that go along with a move;
+  - `editor/canvas.md`: the tools of presenting, the tabs Proposals and AI, Arrange tables. `editor/indexes.md`: Expressions. `editor/saving.md`: the app starts with the list;
+  - the other pages needed no change.
+- How it was checked: a script searched every bold phrase and quoted message of the pages in the app's texts at `origin/feat/assistant-findings` (`929161826f94`); what it did not find are the pages' own words and messages filled in at run time. The new sentences were read in the code (`presentation-drawing.svelte.ts`, `index-section.ts`, `small-photo.ts`, `audit/kind.rs`, `mail_text.rs`, `Dockerfile`).
+- Not run: any test, lint or type check (rules), and the commands of From a file to Docker and of the settings file in Docker. Ran: `bun scripts/ci/links.ts`, which passes. For the first time in CI: `website/lib/docs/connect-an-agent-page.test.ts` (part 1) and the changed `website/lib/docs/configuration-page.test.ts` (part 3).
+- Left: once #1490 is in `develop`, as the part file says:
+  1. merge `develop`, and compare `assistant.md` with the texts of the app if #1490 changed after `929161826f94`;
+  2. one commit `fix:[#281]` with tests and changelog: the texts about what a program reads (`api-token-messages.ts`: `description`, `scopeHints.read`, `team.description`; `apiOpenHint` in `en.ts`), the consent (`consent.sent`) and the description of the Assistant section, and the address of Anthropic in `config.rs` and `config.example.toml`;
+  3. push once, wait for every check, write the pull request description, `gh pr ready 1498`.
+- WebMCP: `ORIGIN_TRIAL_TOKEN` is still not set as a repository variable (2026-12-31), so `your-own-ai.md` rightly says that Chrome needs it turned on in `chrome://flags`. Once the owner has set it, the page has to say so.
+- Which test shows what `proposals.md`, `your-own-ai.md` and `api-tokens.md` say is in this file at the commit `9e98aaf8`; what part 3 checked is in it at `082a089c`.
+- Decisions: D1 to D9, D9 new.
+- Files: of part 4 `docs/wiki/` (`index.md`, `getting-started.md`, `editor/`, `self-hosting/`, `working-together/`).
 - Open questions: none.
