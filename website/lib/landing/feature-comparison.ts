@@ -223,7 +223,7 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
         "Only a group or the selected tables",
       ),
       ...mergedAfter(
-        "0.1.0-beta.3",
+        "0.1.0-beta.4",
         inBoth(
           "PNG and SVG images that open as the diagram again",
           "One HTML file that opens the app with the diagram, for people without an account",
