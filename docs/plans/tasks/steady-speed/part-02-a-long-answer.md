@@ -16,6 +16,10 @@ A text of 128,000 tokens is drawn without a task over 50 ms in every sample, sin
 - `AnswerSection.nodes` keeps the parsed nodes of each finished section for good.
 - `textToDrawNext`, `text.startsWith` and `AnswerSectionReader.read` look at the whole text each time; `seenText` is there since each look makes one text of all the pieces.
 - The cause that part 1 found goes before every guess here.
+- What to aim at, from part 1: the length of the longest full collection and of the marking in steps, not only passed or missed. Report it for each attempt before and after a change.
+- Compare a change with the code before it in one and the same run of the sampling workflow (both builds on each runner), since two sets of the same code differed a lot.
+- Keep the sampling short: only AI-03.4's text while this part works on it, the runners side by side; all three tests once at the end.
+- Begin with the check runs of `b540bd92`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
