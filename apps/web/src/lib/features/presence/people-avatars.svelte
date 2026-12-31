@@ -8,7 +8,8 @@
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
   import * as Tooltip from "@dbtablesketch/ui/components/ui/tooltip/index.js";
 
-  import { personSurfaceStyle } from "./person-colors.ts";
+  import PersonAvatar from "#lib/components/person-avatar.svelte";
+
   import { presenceMessages } from "./presence-messages.ts";
   import type { PresentPerson } from "./present-people-list.ts";
 
@@ -28,8 +29,6 @@
   /** From which width on there is room for the avatars beside the diagram's name. */
   const isFewPeople = $derived(people.length <= 3);
 
-  const avatarShape =
-    "flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] leading-none font-semibold";
   const focusOutline =
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
   const menuButton = `flex h-6 shrink-0 items-center gap-1 rounded-full border bg-muted px-1.5 text-xs font-medium whitespace-nowrap text-foreground hover:bg-accent ${focusOutline}`;
@@ -48,6 +47,10 @@
   }
 </script>
 
+{#snippet avatar({ name, initials, colorNumber, photoAddress }: PresentPerson)}
+  <PersonAvatar {name} {initials} {colorNumber} photoAddress={photoAddress ?? null} size="small" />
+{/snippet}
+
 {#snippet peopleMenu(listedPeople: readonly PresentPerson[])}
   <DropdownMenu.Content align="end" class="w-60" aria-label={presenceMessages.peopleHere}>
     {#each listedPeople as person (person.userId)}
@@ -58,9 +61,7 @@
         <span class="sr-only"
           >{[accessibleName(person), detailsOf(person), reason].filter(Boolean).join(", ")}</span
         >
-        <span aria-hidden="true" class={avatarShape} style={personSurfaceStyle(person.colorNumber)}
-          >{person.initials}</span
-        >
+        {@render avatar(person)}
         <span aria-hidden="true" class="flex min-w-0 flex-1 flex-col">
           <span class="truncate">{person.name}</span>
           {#if reason !== null}
@@ -87,8 +88,7 @@
           <Tooltip.Root>
             <!-- Not `disabled`: it is still reached by Tab and says who it is and why. -->
             <Tooltip.Trigger
-              class="relative {avatarShape} {focusOutline} aria-disabled:cursor-default"
-              style={personSurfaceStyle(person.colorNumber)}
+              class="relative flex shrink-0 rounded-full {focusOutline} aria-disabled:cursor-default"
               aria-disabled={reason !== null}
               data-person-avatar={person.userId}
               onclick={() => {
@@ -97,7 +97,7 @@
                 }
               }}
             >
-              <span aria-hidden="true" data-person-initials>{person.initials}</span>
+              <span aria-hidden="true" data-person-initials>{@render avatar(person)}</span>
               <span class="sr-only">{accessibleName(person)}</span>
             </Tooltip.Trigger>
             <!-- In the header, not at the end of the page, so it stays inside a landmark. -->

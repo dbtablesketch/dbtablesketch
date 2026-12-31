@@ -7,7 +7,7 @@ import type { InstanceRole, ListedUser, UserPage } from "#lib/server-api/users-c
 import { leaveAfterRefusal, type LeavingPorts } from "./leave-users-page.ts";
 
 /** What an admin does to an account from its menu. */
-export type UserChange = "suspend" | "unsuspend" | "make-admin" | "remove-admin";
+export type UserChange = "suspend" | "unsuspend" | "make-admin" | "remove-admin" | "remove-photo";
 
 export type UsersView =
   | { kind: "loading" }
@@ -30,16 +30,38 @@ export type UsersPorts = LeavingPorts & {
   readPage(searchedText: string, cursor: string | null): Promise<UserPage>;
   setSuspended(userId: string, isSuspended: boolean): Promise<void>;
   setRole(userId: string, role: InstanceRole): Promise<void>;
+  removePhoto(userId: string): Promise<void>;
 };
 
 /** The name to call an account by. */
 export const nameOf = (user: ListedUser): string => (user.name === "" ? user.email : user.name);
 
-/** The two changes an account's menu offers, by what it is now. */
-export const changesOf = (user: ListedUser): UserChange[] => [
+const hasPhoto = ({ photoAddress }: ListedUser): boolean =>
+  photoAddress !== undefined && photoAddress !== null;
+
+/**
+ * The changes an account's menu offers, by what it is now. One's own photo is removed on
+ * /settings/account (AC-07.1).
+ */
+export const changesOf = (user: ListedUser, ownUserId: string): UserChange[] => [
   user.isSuspended ? "unsuspend" : "suspend",
   user.role === "admin" ? "remove-admin" : "make-admin",
+  ...(hasPhoto(user) && user.id !== ownUserId ? (["remove-photo"] as const) : []),
 ];
+
+/** The account as it is after the change. */
+function changedUser(user: ListedUser, change: UserChange): ListedUser {
+  switch (change) {
+    case "suspend":
+    case "unsuspend":
+      return { ...user, isSuspended: change === "suspend" };
+    case "make-admin":
+    case "remove-admin":
+      return { ...user, role: change === "make-admin" ? "admin" : "member" };
+    case "remove-photo":
+      return { ...user, photoAddress: null };
+  }
+}
 
 export class UsersState {
   view = $state.raw<UsersView>({ kind: "loading" });
@@ -213,6 +235,8 @@ export class UsersState {
   async #send({ id }: ListedUser, change: UserChange): Promise<void> {
     if (change === "suspend" || change === "unsuspend") {
       await this.#ports.setSuspended(id, change === "suspend");
+    } else if (change === "remove-photo") {
+      await this.#ports.removePhoto(id);
     } else {
       await this.#ports.setRole(id, change === "make-admin" ? "admin" : "member");
     }
@@ -236,14 +260,9 @@ export class UsersState {
     if (this.view.kind !== "ready") {
       return;
     }
-    const users = this.view.users.map((user): ListedUser => {
-      if (user.id !== userId) {
-        return user;
-      }
-      return change === "suspend" || change === "unsuspend"
-        ? { ...user, isSuspended: change === "suspend" }
-        : { ...user, role: change === "make-admin" ? "admin" : "member" };
-    });
+    const users = this.view.users.map((user) =>
+      user.id === userId ? changedUser(user, change) : user,
+    );
     this.view = { ...this.view, users };
   }
 

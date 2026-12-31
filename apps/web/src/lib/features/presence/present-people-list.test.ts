@@ -32,6 +32,15 @@ describe("who else is here", () => {
     });
   });
 
+  test("AC-07.6 who has a photo is there with its address, and who has none without one", () => {
+    const people = listPresentPeople(
+      [tabOf("sara-1", "sara", { avatar_id: "a1" }), tabOf("omar-1", "omar")],
+      "own",
+    );
+    expect(people[0]?.photoAddress).toBe("/api/avatars/a1");
+    expect(people[1]).not.toHaveProperty("photoAddress");
+  });
+
   test("RT-02.9 everybody sees a person in the same color, whoever looks", () => {
     const colorsSeenBy = (userId: string) =>
       Object.fromEntries(

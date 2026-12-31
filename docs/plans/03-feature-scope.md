@@ -224,6 +224,7 @@ task, and ticked once the task named here has added the rest:
 - AI assistant with the admin's own provider: AI-01 to AI-11; with a person's
   own key: AI-13 (owner, 2026-12-30), in milestone 1.0.0
 - AI links: AL-01 to AL-03
+- Accounts: AC-07 a photo for the avatar (D40, owner 2026-12-31)
 - Speed: PF-04 the pictures of a very large diagram are drawn without stopping
   the page (#1245)
 
@@ -272,6 +273,7 @@ Milestone 0.5.0:
 | A5 | `proposals-server`: sending, applying and declining, without the panel | AP-07, PR-01, PR-04.1, PR-04.2, PR-04.5 to PR-04.7, PR-05.1, PR-05.3, PR-05.4, PR-06, PR-07.1, PR-07.2, PR-07.5, VH-07.1, VH-07.2 | A4, B3 | 8 |
 | A6 | `mcp-server`: the endpoint and its eight tools | MC-01, MC-02, MC-03, MC-04, MC-05.1, MC-05.2, MC-06, MC-07 | A5, B3 | 10 |
 | A7 | `mcp-setup-and-reference`: Connect an agent, the website's `/api/` and `/mcp/` | MC-05.3 to MC-05.5, WS-08, AL-02.2, AL-02.3 | A6 | 5 |
+| A13 | `profile-photo`: a photo for the avatar, on a server | AC-07 | | 4 |
 | B1 | `large-diagram-pictures` (#1245) | PF-04 | | 3 |
 | B2 | `release-upgrades`: every published release upgraded, a backup restored, its files opened | DR-08.1 to DR-08.3 | | 4 |
 | B3 | `change-review`: a patch drawn on the canvas before it is applied, the text with ids, Take to your AI; serves static mode too | AI-08, AI-10, PR-03.5 | A1 | 9 |

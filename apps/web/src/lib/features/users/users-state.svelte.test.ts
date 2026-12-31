@@ -5,7 +5,7 @@ import { expect, test, vi } from "vitest";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 import type { ListedUser, UserPage } from "#lib/server-api/users-client.ts";
 
-import { UsersState, type UserChange, type UsersPorts } from "./users-state.svelte.ts";
+import { UsersState, changesOf, type UserChange, type UsersPorts } from "./users-state.svelte.ts";
 
 const userOf = (id: string, changes: Partial<ListedUser> = {}): ListedUser => ({
   id,
@@ -38,6 +38,7 @@ function stateWith(changes: Partial<UsersPorts> = {}) {
     readPage: vi.fn(changes.readPage ?? (async () => pageOf([ada, bea]))),
     setSuspended: vi.fn(changes.setSuspended ?? (async () => {})),
     setRole: vi.fn(changes.setRole ?? (async () => {})),
+    removePhoto: vi.fn(changes.removePhoto ?? (async () => {})),
   };
   return { ports, state: new UsersState(ports, "Not understood.") };
 }
@@ -111,6 +112,20 @@ test("SV-10.3 a suspended account keeps its place and says so", async () => {
   expect(shownIds(state)).toEqual(["ada", "bea"]);
   expect(state.isQuestionOpen).toBe(false);
   expect(state.lastChange).toEqual({ change: "suspend", name: "bea" });
+});
+
+test("AC-07.7 a photo is removed from an account that has one, and not from one's own", async () => {
+  const withPhoto = userOf("bea", { photoAddress: "/api/avatars/a1" });
+  const { ports, state } = stateWith({ readPage: async () => pageOf([ada, withPhoto]) });
+  expect(changesOf(withPhoto, "ada")).toContain("remove-photo");
+  expect(changesOf(withPhoto, "bea")).not.toContain("remove-photo");
+  expect(changesOf(bea, "ada")).not.toContain("remove-photo");
+  await state.load();
+  await change(state, withPhoto, "remove-photo");
+  expect(ports.removePhoto).toHaveBeenCalledWith("bea");
+  expect(ports.setRole).not.toHaveBeenCalled();
+  expect(shownUser(state, "bea")).toEqual({ ...withPhoto, photoAddress: null });
+  expect(state.lastChange).toEqual({ change: "remove-photo", name: "bea" });
 });
 
 test("SV-10.4 what the last admin may not do is not asked, and is once there is another", async () => {

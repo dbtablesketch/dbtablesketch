@@ -17,6 +17,8 @@ import type { PendingEmailStatus } from "#lib/server-api/invitation-email.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 import type { ClaimValue } from "#lib/server-api/single-sign-on-client.ts";
 
+import { previewPhotoOf } from "./preview-photos.ts";
+
 export const previewTeamName = "Online shop";
 
 export const previewTeams: Team[] = [
@@ -26,9 +28,27 @@ export const previewTeams: Team[] = [
 ];
 
 const previewMembers: TeamMember[] = [
-  { userId: "ada", name: "Ada Admin", email: "ada@example.com", role: "owner" },
-  { userId: "bea", name: "Bea Member", email: "bea@example.com", role: "member" },
-  { userId: "cleo", name: "Cleo Example", email: "cleo@example.com", role: "admin" },
+  {
+    userId: "ada",
+    name: "Ada Admin",
+    email: "ada@example.com",
+    role: "owner",
+    photoAddress: previewPhotoOf("ada"),
+  },
+  {
+    userId: "bea",
+    name: "Bea Member",
+    email: "bea@example.com",
+    role: "member",
+    photoAddress: previewPhotoOf("bea"),
+  },
+  {
+    userId: "cleo",
+    name: "Cleo Example",
+    email: "cleo@example.com",
+    role: "admin",
+    photoAddress: previewPhotoOf("cleo"),
+  },
 ];
 
 /** Who looks at the team, by their role in it. */

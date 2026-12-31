@@ -1179,6 +1179,30 @@ Sharing (SH-01, D21, server mode only) has these requests:
   `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`. `/s/`,
   `/embed/` and `/api/shared/` send `X-Robots-Tag: noindex`
 
+A photo for the avatar (AC-07, D40, server mode only) has these requests, each with a session:
+
+| Request | Who | Answer |
+| --- | --- | --- |
+| `PUT /api/account/avatar` with an `image/jpeg` body of at most 64 KiB, 256 by 256 pixels | anybody with an account, for themselves | 200 `{ avatar_id }`, new with each photo; checked in this order: 415 `unsupported_media_type`; 413 `body_too_large`; 422 `invalid_fields`; 429 `too_many_avatar_changes` with `Retry-After` |
+| `DELETE /api/account/avatar` | anybody with an account, for themselves | 204, also without a photo; 429 `too_many_avatar_changes` |
+| `GET /api/avatars/{avatar_id}` | anybody signed in | 200 the JPEG with `Cache-Control: private, max-age=31536000, immutable`; 404 `not_found` for an id that was replaced, removed or never there |
+| `DELETE /api/instance/users/{user_id}/avatar` | an instance admin | 204, also without a photo; 403 `forbidden`; 404 `not_found` for no such account |
+
+- Setting and removing one's own photo share a limit of 30 changes an hour for
+  each account, counted in memory
+- The admin's request writes `account_photo_removed` to the instance's audit log
+  when there was a photo; what people do to their own writes no event
+- `avatar_id` stands beside the name, null without a photo, wherever the app shows an avatar: in
+  the `user` of `/api/auth/*` and `/api/account`, a team's members, the people of the access list,
+  the Users page, everybody a discussion or a proposal names (`author`, `mentions`, `started_by`,
+  `resolved_by`, `sent_by`, `closed_by`), and `joined` and `presence` of the live connection. It is
+  read with the name, by a join and no request more
+- A name that only stands in a sentence or a plain list has none: `user_name` of a live message, a
+  version's author, the audit log, a token's owner, an invitation and the new owners of a team
+- A new or removed photo is told to the person's live connections as a changed level is, so the
+  others get it with the next `presence`
+- The shared view, the embeds, `/v1`, MCP and mails tell no photo and no id of one (AC-07.8)
+
 API tokens (AP-01, D29, server mode only) have these requests, each with a session and none with a
 token (AP-01.5):
 
@@ -1441,7 +1465,7 @@ connection with 1008.
 | `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `user_name` (their name when it is told, also for the missing ones after `join`; null for a deleted account), `operations` or `schema_change`, `code_changes`, `is_code_written_again`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
 | `refused` | `batch_id`, `code`, `message`, `details` (with `user_id` when somebody else's change is the reason) |
 | `access` | `access`, the new level; the same one again when somebody made the diagram public or private or gave it a new link, which the editor then asks for, and after a `refused` with `forbidden` |
-| `presence` | `people`, every other connection that came or changed, whole: `connection_id`, `user_id`, `name`, `access`, `is_guest` and the five fields of the editor's `presence`; `left`, the `connection_id` of each that is gone |
+| `presence` | `people`, every other connection that came or changed, whole: `connection_id`, `user_id`, `name`, `avatar_id` (A photo for the avatar, above), `access`, `is_guest` and the five fields of the editor's `presence`; `left`, the `connection_id` of each that is gone |
 | `discussion` | something in a discussion changed (below) |
 | `discussion_count` | `discussion_count` alone: another server on the same database stored something in the discussions (below) |
 | `discussion_read` | `thread_id`, `last_read_number`, both null after Mark all as read: only to the same person's connections (below) |
@@ -1594,12 +1618,12 @@ connection with 1008.
   others. One's own entry is only in `joined`. A connection in both `left` and `people` has joined
   again, so `left` goes first. A connection is here from `joined` until it ends, joins again or is
   told `reload_needed`, whatever its level and also when it sends no `presence`, as the docs do;
-  it has an empty position until then. The name and `is_guest` are read with `joined` and when
-  the server is told of a change of access, and the level is the one the connection was told.
+  it has an empty position until then. The name, the photo's id and `is_guest` are read with
+  `joined` and when the server is told of a change of access or of the photo, and the level is the one the connection was told.
   The server names no color
 - **Session and level** are asked again every 30 seconds, and the level with each
   `join` and `batch`. An open connection does not renew the session. Whatever changes a
-  level or ends a session on this server tells its connections to ask at once, by one
+  level or a photo or ends a session on this server tells its connections to ask at once, by one
   call of the port `AccessChanges` after its transaction (`features/access/access_changes.rs`)
 - **Without edit** the editor sends nothing: what waits when the level drops, or is
   `refused` with `forbidden`, stays in the document after `live.stop`, while `live.receive`
@@ -1685,13 +1709,13 @@ without passing them to the worker.
   the document lacks; one without the other is 422 `invalid_fields`. The list
   and a thread have `last_anchor_name` beside `anchor`, null until the object
   was deleted once; it counts only while the document lacks the object
-- A message has `mentions`, a list of `id` and `name` for the ids that stand in
-  its text as `@{<id>}`; the id of a deleted account is `@{deleted}` in the text.
+- A message has `mentions`, a list of `id`, `name` and `avatar_id` for the ids that
+  stand in its text as `@{<id>}`; the id of a deleted account is `@{deleted}` in the text.
   A thread in the list has `first_message_mentions` for its
   `first_message_beginning`, which never ends inside a mention, so it can be a
   little shorter than 300 characters
 - `GET .../discussions/people` answers whom the person may mention, a list of
-  `id` and `name` by name (DS-09.2); it needs comment. A new or changed message
+  `id`, `name` and `avatar_id` by name (DS-09.2); it needs comment. A new or changed message
   that newly mentions anybody else is 422 `mention_not_allowed`, the person
   themself and a suspended account too, and never says whom or why
 - A changed text can mention somebody who has read the message: the thread is

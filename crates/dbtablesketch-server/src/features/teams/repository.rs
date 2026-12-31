@@ -43,6 +43,8 @@ pub struct TeamMember {
     pub role: TeamRole,
     /// Whether they are in it because of the sign-in provider (TM-10.4).
     pub is_from_provider: bool,
+    /// The id of their photo, `None` without one (AC-07.6).
+    pub avatar_id: Option<String>,
 }
 
 /// A value of the provider's claim whose people a team takes (TM-10.1).

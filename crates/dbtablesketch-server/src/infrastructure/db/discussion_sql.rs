@@ -97,11 +97,12 @@ pub(super) const COUNT_MESSAGES_OF_OTHERS: &str = "SELECT COUNT(*) FROM discussi
 /// Deletes the thread `$1`; its messages and read marks go by `ON DELETE CASCADE`.
 pub(super) const DELETE_THREAD: &str = "DELETE FROM discussion_threads WHERE id = $1";
 
-/// The id and the name of everybody the person `$2` may mention in the diagram `$1` (DS-09.2): whoever
+/// The [`PersonRow`] of everybody the person `$2` may mention in the diagram `$1` (DS-09.2): whoever
 /// can open it, but not themself and nobody who is suspended. A guest, who is neither its owner nor in
 /// its team, may mention only those who have written in its discussions.
 pub(super) const SELECT_MENTIONABLE_PEOPLE: &str = concat!(
-    "SELECT users.id, users.name FROM users WHERE users.id IN (",
+    "SELECT users.id, users.name, user_avatars.avatar_id FROM users \
+     LEFT JOIN user_avatars ON user_avatars.user_id = users.id WHERE users.id IN (",
     people_with_level_sql!(),
     ") AND users.id <> $2 AND users.suspended_at IS NULL \
      AND (EXISTS (SELECT 1 FROM diagrams \
@@ -127,24 +128,30 @@ pub(super) const DELETE_MENTION: &str =
 pub(super) const DELETE_MENTIONS: &str = "DELETE FROM discussion_mentions WHERE message_id = $1";
 
 /// The [`MentionRow`]s of the message `$1`, by the message's id.
-pub(super) const SELECT_MENTIONS: &str = "SELECT discussion_mentions.message_id, users.id, users.name \
+pub(super) const SELECT_MENTIONS: &str = "SELECT discussion_mentions.message_id, users.id, users.name, \
+     user_avatars.avatar_id \
      FROM discussion_mentions JOIN users ON users.id = discussion_mentions.user_id \
+     LEFT JOIN user_avatars ON user_avatars.user_id = users.id \
      WHERE discussion_mentions.message_id = $1 ORDER BY users.id";
 
 /// The [`MentionRow`]s of the messages of [`SELECT_MESSAGE_PAGE`], which takes the same values, by the
 /// messages' ids.
 pub(super) const SELECT_MENTIONS_OF_PAGE: &str = "SELECT discussion_mentions.message_id, users.id, \
-     users.name FROM discussion_mentions JOIN users ON users.id = discussion_mentions.user_id \
+     users.name, user_avatars.avatar_id \
+     FROM discussion_mentions JOIN users ON users.id = discussion_mentions.user_id \
+     LEFT JOIN user_avatars ON user_avatars.user_id = users.id \
      WHERE discussion_mentions.message_id IN (SELECT id FROM discussion_messages \
      WHERE thread_id = $1 AND number < $2 ORDER BY number DESC LIMIT $3) ORDER BY users.id";
 
 /// The [`MentionRow`]s of the first messages of the diagram `$1`, by their threads' ids, for the
 /// threads whose place in the list is from `$2` to `$3`.
-pub(super) const SELECT_MENTIONS_OF_LIST: &str = "SELECT discussion_threads.id, users.id, users.name \
+pub(super) const SELECT_MENTIONS_OF_LIST: &str = "SELECT discussion_threads.id, users.id, users.name, \
+     user_avatars.avatar_id \
      FROM discussion_threads JOIN discussion_messages \
      ON discussion_messages.thread_id = discussion_threads.id AND discussion_messages.number = 1 \
      JOIN discussion_mentions ON discussion_mentions.message_id = discussion_messages.id \
      JOIN users ON users.id = discussion_mentions.user_id \
+     LEFT JOIN user_avatars ON user_avatars.user_id = users.id \
      WHERE discussion_threads.diagram_id = $1 \
      AND discussion_threads.newest_stored_at_count BETWEEN $2 AND $3 ORDER BY users.id";
 
@@ -163,11 +170,15 @@ pub(super) const MARK_ALL_MENTIONS_READ: &str = "UPDATE discussion_mentions SET 
 /// The [`ThreadRow`] of the thread `$1`.
 pub(super) const SELECT_THREAD: &str = "SELECT discussion_threads.id, \
      discussion_threads.anchor_kind, discussion_threads.anchor_id, \
-     discussion_threads.started_by, starter.name, discussion_threads.created_at, \
-     discussion_threads.resolved_by, resolver.name, discussion_threads.resolved_at, \
+     discussion_threads.started_by, starter.name, starter_avatar.avatar_id, \
+     discussion_threads.created_at, \
+     discussion_threads.resolved_by, resolver.name, resolver_avatar.avatar_id, \
+     discussion_threads.resolved_at, \
      discussion_threads.last_anchor_name FROM discussion_threads \
      LEFT JOIN users AS starter ON starter.id = discussion_threads.started_by \
      LEFT JOIN users AS resolver ON resolver.id = discussion_threads.resolved_by \
+     LEFT JOIN user_avatars AS starter_avatar ON starter_avatar.user_id = starter.id \
+     LEFT JOIN user_avatars AS resolver_avatar ON resolver_avatar.user_id = resolver.id \
      WHERE discussion_threads.id = $1";
 
 /// The [`MessageRow`]s of the messages for which the condition holds.
@@ -175,10 +186,12 @@ macro_rules! select_messages_sql {
     ($condition:literal) => {
         concat!(
             "SELECT discussion_messages.id, discussion_messages.number, \
-             discussion_messages.author_user_id, author.name, discussion_messages.text, \
+             discussion_messages.author_user_id, author.name, author_avatar.avatar_id, \
+             discussion_messages.text, \
              discussion_messages.created_at, discussion_messages.edited_at \
              FROM discussion_messages \
              LEFT JOIN users AS author ON author.id = discussion_messages.author_user_id \
+             LEFT JOIN user_avatars AS author_avatar ON author_avatar.user_id = author.id \
              WHERE ",
             $condition
         )
@@ -328,7 +341,8 @@ macro_rules! list_threads_sql {
              discussion_threads.anchor_id, SUBSTR(first_message.text, 1, 300), \
              (SELECT COUNT(*) FROM discussion_messages AS answers \
              WHERE answers.thread_id = discussion_threads.id AND answers.number > 1), \
-             newest_message.author_user_id, author.name, newest_message.created_at, ",
+             newest_message.author_user_id, author.name, author_avatar.avatar_id, \
+             newest_message.created_at, ",
             is_unread_sql!(),
             ", discussion_threads.newest_stored_at_count, discussion_threads.last_anchor_name \
              FROM discussion_threads \
@@ -338,6 +352,7 @@ macro_rules! list_threads_sql {
              ON newest_message.thread_id = discussion_threads.id \
              AND newest_message.stored_at_count = discussion_threads.newest_stored_at_count \
              LEFT JOIN users AS author ON author.id = newest_message.author_user_id \
+             LEFT JOIN user_avatars AS author_avatar ON author_avatar.user_id = author.id \
              WHERE discussion_threads.diagram_id = $1 AND discussion_threads.resolved_at ",
             $status,
             $condition,
@@ -380,45 +395,54 @@ pub(super) type KnownThreadRow = (String, Option<String>);
 /// A message's thread, its author and its number.
 pub(super) type KnownMessageRow = (String, Option<String>, i64);
 
-/// A thread as [`SELECT_THREAD`] reads it: `id`, `anchor_kind`, `anchor_id`, the starter's id and
-/// name, `created_at`, the resolver's id and name, `resolved_at` and `last_anchor_name`.
+/// A thread as [`SELECT_THREAD`] reads it: `id`, `anchor_kind`, `anchor_id`, the starter's id,
+/// name and photo, `created_at`, the resolver's id, name and photo, `resolved_at` and
+/// `last_anchor_name`.
 pub(super) type ThreadRow = (
     String,
     String,
     Option<String>,
     Option<String>,
     Option<String>,
+    Option<String>,
     String,
+    Option<String>,
     Option<String>,
     Option<String>,
     Option<String>,
     Option<String>,
 );
 
-/// A message as [`SELECT_MESSAGE`] reads it: `id`, `number`, the author's id and name, `text`,
-/// `created_at` and `edited_at`.
+/// A message as [`SELECT_MESSAGE`] reads it: `id`, `number`, the author's id, name and photo,
+/// `text`, `created_at` and `edited_at`.
 pub(super) type MessageRow = (
     String,
     i64,
     Option<String>,
     Option<String>,
     Option<String>,
+    Option<String>,
     String,
     Option<String>,
 );
 
-/// Somebody who is mentioned: the id of the message or the thread it is in, their id and their name.
-pub(super) type MentionRow = (String, String, String);
+/// Somebody's id, their name and the id of their photo.
+pub(super) type PersonRow = (String, String, Option<String>);
+
+/// Somebody who is mentioned: the id of the message or the thread it is in, their id, their name and the
+/// id of their photo.
+pub(super) type MentionRow = (String, String, String, Option<String>);
 
 /// A thread as [`list_threads_statement`] reads it: `id`, `anchor_kind`, `anchor_id`, the beginning of
-/// its first message, the number of answers, the newest message's author's id and name and its
-/// `created_at`, whether it is unread, `newest_stored_at_count` and `last_anchor_name`.
+/// its first message, the number of answers, the newest message's author's id, name and photo and
+/// its `created_at`, whether it is unread, `newest_stored_at_count` and `last_anchor_name`.
 pub(super) type ListedThreadRow = (
     String,
     String,
     Option<String>,
     Option<String>,
     i64,
+    Option<String>,
     Option<String>,
     Option<String>,
     String,
@@ -524,11 +548,11 @@ pub(super) fn new_mentions<'a>(
 /// nothing of who it is or why.
 pub(super) fn check_mentions(
     mentioned_user_ids: &[&str],
-    mentionable_people: &[(String, String)],
+    mentionable_people: &[PersonRow],
 ) -> Result<(), AppError> {
     let is_allowed = mentioned_user_ids
         .iter()
-        .all(|user_id| mentionable_people.iter().any(|(id, _)| id == user_id));
+        .all(|user_id| mentionable_people.iter().any(|(id, ..)| id == user_id));
     if is_allowed {
         Ok(())
     } else {
@@ -537,10 +561,14 @@ pub(super) fn check_mentions(
 }
 
 /// The people of rows of [`SELECT_MENTIONABLE_PEOPLE`] by their names.
-pub(super) fn people_by_name(rows: Vec<(String, String)>) -> Vec<Participant> {
+pub(super) fn people_by_name(rows: Vec<PersonRow>) -> Vec<Participant> {
     let mut people: Vec<_> = rows
         .into_iter()
-        .map(|(id, name)| Participant { id, name })
+        .map(|(id, name, avatar_id)| Participant {
+            id,
+            name,
+            avatar_id,
+        })
         .collect();
     people.sort_by_cached_key(|person| (person.name.to_lowercase(), person.id.clone()));
     people
@@ -549,9 +577,13 @@ pub(super) fn people_by_name(rows: Vec<(String, String)>) -> Vec<Participant> {
 /// The mentioned people of the rows, by the id each row begins with.
 fn mentions_by_id(rows: Vec<MentionRow>) -> HashMap<String, Vec<Participant>> {
     let mut mentions: HashMap<String, Vec<Participant>> = HashMap::new();
-    for (place_id, id, name) in rows {
+    for (place_id, id, name, avatar_id) in rows {
         let people = mentions.entry(place_id).or_default();
-        people.push(Participant { id, name });
+        people.push(Participant {
+            id,
+            name,
+            avatar_id,
+        });
     }
     mentions
 }
@@ -609,19 +641,21 @@ pub(super) fn stored_thread(
         anchor_id,
         starter_id,
         starter_name,
+        starter_avatar_id,
         started_at,
         resolver_id,
         resolver_name,
+        resolver_avatar_id,
         resolved_at,
         last_anchor_name,
     ) = row;
     Ok(StoredThread {
         id,
         anchor: stored_anchor(&anchor_kind, anchor_id)?,
-        started_by: participant(starter_id, starter_name),
+        started_by: participant(starter_id, starter_name, starter_avatar_id),
         started_at: read_time(&started_at)?,
         resolved_at: resolved_at.as_deref().map(read_time).transpose()?,
-        resolved_by: participant(resolver_id, resolver_name),
+        resolved_by: participant(resolver_id, resolver_name, resolver_avatar_id),
         last_anchor_name,
         messages,
     })
@@ -629,12 +663,12 @@ pub(super) fn stored_thread(
 
 /// The message of a row, without the people it mentions.
 pub(super) fn stored_message(
-    (id, number, author_id, author_name, text, created_at, edited_at): MessageRow,
+    (id, number, author_id, author_name, author_avatar_id, text, created_at, edited_at): MessageRow,
 ) -> Result<StoredMessage, AppError> {
     Ok(StoredMessage {
         id,
         number,
-        author: participant(author_id, author_name),
+        author: participant(author_id, author_name, author_avatar_id),
         text,
         created_at: read_time(&created_at)?,
         edited_at: edited_at.as_deref().map(read_time).transpose()?,
@@ -652,6 +686,7 @@ pub(super) fn listed_thread(row: ListedThreadRow) -> Result<ListedThread, AppErr
         answer_count,
         author_id,
         author_name,
+        author_avatar_id,
         newest_created_at,
         is_unread,
         newest_stored_at_count,
@@ -664,7 +699,7 @@ pub(super) fn listed_thread(row: ListedThreadRow) -> Result<ListedThread, AppErr
         first_message_beginning: first_message_beginning.map(without_cut_mention),
         first_message_mentions: Vec::new(),
         answer_count,
-        newest_author: participant(author_id, author_name),
+        newest_author: participant(author_id, author_name, author_avatar_id),
         newest_created_at: read_time(&newest_created_at)?,
         is_unread,
         newest_stored_at_count,
@@ -691,9 +726,14 @@ pub(super) fn stored_anchor(
         .ok_or_else(|| AppError::internal("a stored anchor is one of the four"))
 }
 
-fn participant(id: Option<String>, name: Option<String>) -> Option<Participant> {
+fn participant(
+    id: Option<String>,
+    name: Option<String>,
+    avatar_id: Option<String>,
+) -> Option<Participant> {
     Some(Participant {
         id: id?,
         name: name?,
+        avatar_id,
     })
 }

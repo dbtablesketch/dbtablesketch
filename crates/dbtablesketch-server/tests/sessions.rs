@@ -229,6 +229,7 @@ fn assert_is_admin(body: &Value) {
     assert_eq!(user["name"], ADMIN_NAME);
     assert_eq!(user["email"], ADMIN_EMAIL);
     assert_eq!(user["role"], "admin");
+    assert_eq!(user["avatar_id"], Value::Null);
     assert_eq!(
         user["id"].as_str().map(str::len),
         Some(36),
@@ -236,8 +237,8 @@ fn assert_is_admin(body: &Value) {
     );
     assert_eq!(
         user.as_object().map(|fields| fields.len()),
-        Some(4),
-        "only id, name, email and role: {user}"
+        Some(5),
+        "only id, name, email, role and avatar_id: {user}"
     );
 }
 

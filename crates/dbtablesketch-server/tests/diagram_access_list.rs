@@ -113,6 +113,7 @@ async fn tm_04_3_the_list_has_everybodys_real_level_and_where_it_comes_from() {
                 "granted_level": null,
                 "level": "admin",
                 "source": { "kind": "team_role", "role": "owner" },
+                "avatar_id": null,
             },
             {
                 "user_id": TEAM_ADMIN_USER_ID,
@@ -122,6 +123,7 @@ async fn tm_04_3_the_list_has_everybodys_real_level_and_where_it_comes_from() {
                 "granted_level": null,
                 "level": "admin",
                 "source": { "kind": "team_role", "role": "admin" },
+                "avatar_id": null,
             },
         ],
         "people": [
@@ -133,6 +135,7 @@ async fn tm_04_3_the_list_has_everybodys_real_level_and_where_it_comes_from() {
                 "granted_level": "view",
                 "level": "edit",
                 "source": { "kind": "group", "group_id": everyone_id, "name": "Everyone" },
+                "avatar_id": null,
             },
             {
                 "user_id": COLLEAGUE_USER_ID,
@@ -142,6 +145,7 @@ async fn tm_04_3_the_list_has_everybodys_real_level_and_where_it_comes_from() {
                 "granted_level": "admin",
                 "level": "admin",
                 "source": { "kind": "grant" },
+                "avatar_id": null,
             },
             {
                 "user_id": GUEST_USER_ID,
@@ -151,6 +155,7 @@ async fn tm_04_3_the_list_has_everybodys_real_level_and_where_it_comes_from() {
                 "granted_level": "comment",
                 "level": "comment",
                 "source": { "kind": "grant" },
+                "avatar_id": null,
             },
         ],
         "groups": [

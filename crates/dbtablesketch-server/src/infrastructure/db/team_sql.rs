@@ -30,12 +30,16 @@ pub(super) const UPDATE_TEAM_NAME: &str = "UPDATE teams SET name = $1 WHERE id =
 
 /// A [`TeamMemberRow`] for each member of the team `$1`.
 pub(super) const SELECT_MEMBERS: &str = "SELECT users.id, users.name, users.email, \
-     team_members.role, team_members.is_from_provider FROM team_members JOIN users ON users.id = team_members.user_id \
+     team_members.role, team_members.is_from_provider, user_avatars.avatar_id \
+     FROM team_members JOIN users ON users.id = team_members.user_id \
+     LEFT JOIN user_avatars ON user_avatars.user_id = users.id \
      WHERE team_members.team_id = $1";
 
 /// The [`TeamMemberRow`] of the person `$2` in the team `$1`.
 pub(super) const SELECT_MEMBER: &str = "SELECT users.id, users.name, users.email, \
-     team_members.role, team_members.is_from_provider FROM team_members JOIN users ON users.id = team_members.user_id \
+     team_members.role, team_members.is_from_provider, user_avatars.avatar_id \
+     FROM team_members JOIN users ON users.id = team_members.user_id \
+     LEFT JOIN user_avatars ON user_avatars.user_id = users.id \
      WHERE team_members.team_id = $1 AND team_members.user_id = $2";
 
 /// The [`DecidingMemberRow`]s that decide a change of a member: the person asking (`$2`), the member (`$3`)
@@ -80,8 +84,8 @@ pub(super) const DELETE_TEAM: [&str; 2] = [
 /// A team's id, its name and the role of the person asking.
 pub(super) type TeamRow = (String, String, String);
 
-/// A member's user id, name, email, role and whether they are from the provider.
-pub(super) type TeamMemberRow = (String, String, String, String, bool);
+/// A member's user id, name, email, role, whether they are from the provider and the id of their photo.
+pub(super) type TeamMemberRow = (String, String, String, String, bool, Option<String>);
 
 /// A member's user id, role and whether they are from the provider.
 pub(super) type DecidingMemberRow = (String, String, bool);
@@ -97,7 +101,7 @@ pub(super) fn team((id, name, role): TeamRow) -> Result<Team, AppError> {
 
 /// A member from their row.
 pub(super) fn team_member(
-    (user_id, name, email, role, is_from_provider): TeamMemberRow,
+    (user_id, name, email, role, is_from_provider, avatar_id): TeamMemberRow,
 ) -> Result<TeamMember, AppError> {
     Ok(TeamMember {
         user_id,
@@ -105,6 +109,7 @@ pub(super) fn team_member(
         email,
         role: stored_role(&role)?,
         is_from_provider,
+        avatar_id,
     })
 }
 

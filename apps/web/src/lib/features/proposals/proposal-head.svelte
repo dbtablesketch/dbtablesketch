@@ -6,6 +6,7 @@
 <script lang="ts">
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
+  import PersonAvatar from "#lib/components/person-avatar.svelte";
   import MessageTime from "#lib/features/discussions/message-time.svelte";
   import { proposalMessages } from "#lib/i18n/proposal-messages.ts";
 
@@ -62,13 +63,23 @@
     <!-- On the page before and after a decision, so that the new state is read out. -->
     <div role="status"><ProposalStateLine {proposal} {now} /></div>
     {#if state === "applied" || state === "declined"}
-      <p class="text-xs wrap-anywhere text-muted-foreground" data-proposal-closed-by>
-        {proposalMessages.closedBy[state]}
-        <bdi>{proposal.closedBy?.name ?? proposalMessages.deletedAccount}</bdi>
-        {#if proposal.closedAt !== null}
-          · <MessageTime at={proposal.closedAt} {now} />
-        {/if}
-      </p>
+      <div class="flex items-center gap-2" data-proposal-closer>
+        <PersonAvatar
+          name={proposal.closedBy?.name ?? ""}
+          photoAddress={proposal.closedBy?.photoAddress ?? null}
+          size="small"
+        />
+        <p
+          class="min-w-0 flex-1 text-xs wrap-anywhere text-muted-foreground"
+          data-proposal-closed-by
+        >
+          {proposalMessages.closedBy[state]}
+          <bdi>{proposal.closedBy?.name ?? proposalMessages.deletedAccount}</bdi>
+          {#if proposal.closedAt !== null}
+            · <MessageTime at={proposal.closedAt} {now} />
+          {/if}
+        </p>
+      </div>
       {#if state === "applied" && proposal.appliedVersionId !== undefined}
         <p class="text-xs text-muted-foreground" data-proposal-version>
           {#if proposal.appliedVersionId === null}

@@ -27,7 +27,6 @@ use crate::features::diagram_making::import_places::ImportPlaces;
 use crate::features::diagrams::dto::wire_time;
 use crate::features::diagrams::repository::DiagramListEntry;
 use crate::features::diagrams::service::DiagramService;
-use crate::features::discussions::dto::ParticipantBody;
 use crate::features::discussions::service::is_uuid_v7;
 use crate::features::live::service::LiveService;
 use crate::state::AppState;
@@ -546,7 +545,7 @@ pub(crate) fn proposal_closed(seen: SeenProposal) -> AppError {
         Ok(closed_at) => AppError::ProposalClosed {
             state: seen.state,
             closed_at,
-            closed_by: closed_by.map(ParticipantBody::from),
+            closed_by: closed_by.map(|person| Box::new(person.into())),
         },
         Err(error) => error,
     }

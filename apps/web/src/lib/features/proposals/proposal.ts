@@ -2,7 +2,12 @@
 // preview pretends one, the editor's asks the server.
 
 /** Somebody who sent or decided; null in their place when the account was deleted. */
-export type ProposalParticipant = { id: string; name: string };
+export type ProposalParticipant = {
+  id: string;
+  name: string;
+  /** Where the photo is; none leaves the initials (AC-07.6). */
+  photoAddress?: string | null;
+};
 
 export type ProposalState = "open" | "applied" | "declined" | "expired";
 

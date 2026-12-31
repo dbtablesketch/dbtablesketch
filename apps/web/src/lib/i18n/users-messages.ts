@@ -48,6 +48,13 @@ const changes: Record<UserChange, ChangeWords> = {
       "You can no longer change the settings of this server or manage accounts, and this page closes for you. Only another admin can make you an admin again.",
     done: (name) => `${name} is no longer an admin.`,
   },
+  "remove-photo": {
+    action: "Remove photo",
+    title: (name) => `Remove the photo of ${name}?`,
+    description:
+      "Their initials show in its place for everybody. They can upload another photo. The audit log says that you removed it.",
+    done: (name) => `The photo of ${name} is removed.`,
+  },
 };
 
 export const usersMessages = {
