@@ -72,7 +72,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2027-01-01.
-- [ ] Part 1 In the design preview
+- [x] Part 1 In the design preview (2027-01-01; Playwright, axe and the pictures run in CI, not read yet)
 - [ ] Part 2 Kept on the server
 - [ ] Part 3 Whose key a question uses
 - [ ] Part 4 In the app
@@ -85,12 +85,20 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D3 (2027-01-01, adviser): a person's row names its provider by an id of the list, `openai`, `anthropic` or the id of an admin's address, and never holds the address. The key is encrypted for the kind and the address it was entered for, as the instance's is, and for the account. Reason: an admin who changes an address would else send everybody's key to another host; now such a key does not decrypt and has to be entered again.
 - D4 (2027-01-01, adviser): a question names the host and whose key the person saw, `own` or `instance`, and 409 `provider_changed` answers when either is another one now. Reason: AI-13.4, and the consent is for both.
 - D5 (2027-01-01, adviser): the bounds of a question with one's own key (the longest answer, the reasoning effort) are the server's defaults, not the admin's values. Reason: those are chosen for the admin's model, and another model may refuse them.
+- D6 (2027-01-01, part 1): the states of the section are at `/design-preview/own-ai-key/[[state]]` and the admin's at `/design-preview/assistant/own-keys...`, not under `?show=`. Reason: every settings page of the preview has its states at addresses, and an unknown one is not found. The menu entry (`?show=own-ai-key`) and the panel (`?show=assistant-own-key...`) are on the preview's diagram, by `?show=`.
+- D7 (2027-01-01, part 1): the admin's switch and list are a card of their own below Assistant, "People's own keys", with a state of their own, and each change is saved at once. Reason: they work while the assistant is off, and Remove with its question would be odd if it then waited for Save.
+- D8 (2027-01-01, part 1): `AssistantProvider.keyOwner` is optional. With it the panel has a line above the messages with whose key, the model, the host and Change; without it the panel is as before. The switch for the server's AI shows only when a key is set too, since without one there is nothing to replace.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 5.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D5.
-- Files: none yet.
-- Open questions: none.
+- Done: part 1, in the design preview only. The person's section (`own-key-section.svelte`, `own-key-state.svelte.ts`), the admin's card (`own-key-rules.svelte`, `own-key-rules-state.svelte.ts`), the menu entry (`own-key-command.ts`, command `assistant.useOwnKey`) and the panel's line, consent and two failures with one's own key. The app itself shows none of it: `assistant-start-section.svelte` passes no `ownKeyRules`, no real page has the section, and nothing registers the command.
+- Checked on the laptop: the unit tests of `assistant-settings/`, `assistant/` and `i18n/` (158 passed) and eslint on the changed files pass. svelte-check has only the 5 errors of the WASM modules, which are not built in this worktree; tests that need the core (29 in `src/lib/commands` and `shell`) cannot run here for the same reason.
+- Not run yet: `tests/server/own-ai-key-preview.spec.ts` (every state in both themes, wide and at 360 px, axe, the keyboard), the size budgets (`totalGzipBytes`, `assistantPanelGzipBytes`) and every other CI check on part 1's commit. Part 2 reads them first. The pictures are in the artifacts `pictures-server-e2e-*`, named `own-ai-key-*` and `assistant-own-key*`.
+- The check runs of the commit before (`5475f562`) had no failure, with CodeQL still open. `02de9ecd` was only local and went out with this part.
+- Left: parts 2 to 5.
+- For part 2, what the page expects: `OwnKeySettings` in `own-key-state.svelte.ts` (the list as id, name and host; `restReason` is `own_keys_off`, `address_gone` or `key_required`; the admin's provider as host and model, or none; the last failure as the admin's section has it) and `OwnKeyRules` in `own-key-rules-state.svelte.ts` (allowed, the addresses with id, name, kind, address and the number of people, and which of the two the environment sets). Field errors of `PUT` are read under `provider`, `model` and `key`. A list is saved whole, with the ids of the addresses that stay.
+- For part 4: give `AssistantSection` its `ownKeyRules`, `AssistantPanel` its `keySettingsAddress`, and use `assistantMessages.ownKeyProblems` for failures with one's own key. While own keys are off and there is no key, the person's page should not have the section. The menu entry is only in the AI menu and the command palette, and a phone has no AI button. No CHANGELOG line yet, since no user sees it.
+- For the owner to look at: the words of the section, and the example models `gpt-6.2-sol` and `claude-sonnet-5-6` (the first from the provider's model page on 2027-01-01), which get old.
+- Decisions: D1 to D8.
+- Files: those above, `i18n/own-ai-key-messages.ts`, `test-request.svelte`, `last-failure.svelte` and `test-failure-lines.ts` (taken out of the admin's section, now shared), `confirm-dialog.svelte`, `scripts/design-preview-flag.ts` (the static build has none of the person's section).
+- Open questions: should a person see that an address of the admin begins with `http`, so that their key travels unencrypted? Now only the admin is warned, when adding it.

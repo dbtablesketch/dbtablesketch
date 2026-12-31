@@ -11,7 +11,6 @@
   import AccountFormField from "#lib/features/accounts/account-form-field.svelte";
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
   import SettingSwitch from "#lib/features/settings/setting-switch.svelte";
-  import { describeCheckTime } from "#lib/features/settings/update-check-text.ts";
   import { assistantSettingsMessages as labels } from "#lib/i18n/assistant-settings-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
   import {
@@ -21,8 +20,18 @@
   } from "#lib/server-api/assistant-settings-client.ts";
 
   import type { AssistantSettingsState } from "./assistant-settings-state.svelte.ts";
+  import LastFailure from "./last-failure.svelte";
+  import type { OwnKeyRulesState } from "./own-key-rules-state.svelte.ts";
+  import OwnKeyRules from "./own-key-rules.svelte";
+  import TestRequest from "./test-request.svelte";
 
-  let { assistantState }: { assistantState: AssistantSettingsState } = $props();
+  type Props = {
+    assistantState: AssistantSettingsState;
+    /** Whether people can use their own key, and where (AI-13.5); left out where a server cannot say. */
+    ownKeyRules?: OwnKeyRulesState;
+  };
+
+  let { assistantState, ownKeyRules }: Props = $props();
 
   let formElement = $state<HTMLFormElement | null>(null);
 
@@ -196,44 +205,17 @@
       </div>
     </form>
 
-    <div class="mt-6 grid gap-3 border-t pt-6">
-      <div class="flex flex-wrap items-center gap-3">
-        <Button
-          variant="outline"
-          onclick={() => void assistantState.sendTest()}
-          disabled={isBusy || assistantState.testObstacle !== null}
-          aria-busy={assistantState.isSendingTest}
-          aria-describedby="assistant-test-hint"
-        >
-          {#if assistantState.isSendingTest}
-            <LoaderCircleIcon aria-hidden="true" class="animate-spin" />{labels.sendingTest}
-          {:else}
-            {labels.sendTest}
-          {/if}
-        </Button>
-        <p id="assistant-test-hint" class="text-xs text-muted-foreground">
-          {assistantState.testObstacle ?? labels.testHint}
-        </p>
-      </div>
-      <p class="text-sm break-words" role="status" data-testid="assistant-test-passed">
-        {assistantState.testResult?.kind === "passed"
-          ? labels.testPassed(assistantState.testResult.model)
-          : ""}
-      </p>
-      {#if assistantState.testResult?.kind === "failed"}
-        <FormProblem lines={assistantState.testResult.lines} />
-      {/if}
-    </div>
+    <TestRequest
+      {isBusy}
+      isSending={assistantState.isSendingTest}
+      obstacle={assistantState.testObstacle}
+      hint={labels.testHint}
+      result={assistantState.testResult}
+      onSend={() => void assistantState.sendTest()}
+    />
 
     {#if lastFailure !== null}
-      <div class="mt-6 grid gap-1 border-t pt-6 text-sm" data-testid="assistant-last-failure">
-        <h3 class="font-medium">{labels.lastFailureHeading}</h3>
-        <p>{labels.failures[lastFailure.code] ?? labels.otherFailure}</p>
-        <p class="text-xs break-words text-muted-foreground">
-          <time datetime={lastFailure.at}>{describeCheckTime(lastFailure.at)}</time>.
-          {labels.failureStatusAndCode(lastFailure.status, lastFailure.code)}
-        </p>
-      </div>
+      <LastFailure failure={lastFailure} />
     {/if}
 
     {#if recentUsage !== null}
@@ -266,3 +248,7 @@
     </p>
   {/if}
 </section>
+
+{#if ownKeyRules}
+  <OwnKeyRules rulesState={ownKeyRules} />
+{/if}

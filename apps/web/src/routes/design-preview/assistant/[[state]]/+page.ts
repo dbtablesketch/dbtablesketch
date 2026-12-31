@@ -21,6 +21,10 @@ const viewNames = [
   "test-failed-model",
   "test-failed-tools",
   "test-failed-context",
+  "own-keys",
+  "own-keys-off",
+  "own-keys-no-addresses",
+  "own-keys-environment",
 ] as const;
 
 export const load: PageLoad = ({ params }) => {

@@ -9,7 +9,12 @@ import type {
 import type { AnswerLayout } from "#lib/server-api/assistant-client.ts";
 
 /** Where questions go now, as the admin set it. The app names no provider or model by itself. */
-export type AssistantProvider = { host: string; model: string };
+export type AssistantProvider = {
+  host: string;
+  model: string;
+  /** Whose key asks it (AI-13.4); left out by a server that knows only the instance's. */
+  keyOwner?: "own" | "instance";
+};
 
 export type ChangedKind =
   "schema" | "table" | "column" | "index" | "check" | "relationship" | "enum" | "group" | "note";

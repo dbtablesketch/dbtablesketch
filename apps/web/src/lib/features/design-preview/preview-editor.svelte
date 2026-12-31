@@ -150,7 +150,10 @@
   import type { EndedAccess } from "#lib/features/diagrams/diagram-storage-controller.svelte.ts";
   import type { AttachMode } from "#lib/features/discussions/attach-mode.svelte.ts";
   import type { DiscussionSummary } from "#lib/features/discussions/discussion-summary.svelte.ts";
-  import { createPreviewAssistantAccess } from "./load-preview-assistant.ts";
+  import {
+    createPreviewAssistantAccess,
+    createPreviewOwnKeyCommand,
+  } from "./load-preview-assistant.ts";
   import { createPreviewDiscussionsAccess } from "./load-preview-discussions.ts";
   import { createPreviewProposalsAccess } from "./load-preview-proposals.ts";
   import type { PreviewCanvasView } from "./preview-canvas-view.ts";
@@ -327,7 +330,8 @@
    * `&people` beside the three others, and `?show=live-discussions` has others who answer the open
    * discussion and delete it once something is typed (RT-03.4). `?show=changes` reviews changes
    * before they are applied (AI-08). `?show=assistant`, and the names that begin with it in
-   * `fake-chats.ts`, open the AI tab, which only they have, in a build for a server (AI-01.7), and
+   * `fake-chats.ts`, open the AI tab, which only they have, in a build for a server (AI-01.7),
+   * `?show=own-ai-key` has Use your own AI key in the AI menu in place of an assistant (AI-13.6), and
    * `?show=proposals` and those in `fake-proposals.ts` the Proposals tab (PR-02). Read once, when the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
@@ -439,6 +443,13 @@
             isReviewOpen = true;
           },
         })
+      : undefined;
+  /** Use your own AI key in the AI menu, where the admin has no provider (AI-13.6). */
+  const ownKeyCommand =
+    shownOnOpen === "own-ai-key"
+      ? createPreviewOwnKeyCommand?.(
+          () => void goto(resolve("/design-preview/own-ai-key/[[state]]", { state: "none" })),
+        )
       : undefined;
   /** The chat of the AI tab, whose findings have badges on the canvas (AI-04.2). */
   let assistantChat = $state.raw<PreviewAssistantChat | null>(null);
@@ -1161,6 +1172,7 @@
     { id: "help.about", label: labels.about, run: () => (editor.isAboutDialogOpen = true) },
     ...(discussions?.commands ?? []),
     ...(assistant?.commands ?? []),
+    ...(ownKeyCommand === undefined ? [] : [ownKeyCommand]),
   ];
   /** The commands that change the diagram, or save it, where the level allows only looking (TM-03.4). */
   const changingCommandIds: ReadonlySet<CommandId> = new Set<CommandId>([

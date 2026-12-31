@@ -31,9 +31,11 @@
     onLocateTable: (tableId: string) => void;
     /** What opened the panel, which can want the focus in it, or a quick action done. */
     opening: AssistantOpening;
+    /** The section of the person's settings with their own key (AI-13.1), where there is one. */
+    keySettingsAddress?: string;
   };
 
-  let { chat, tables, groups, onLocateTable, opening }: Props = $props();
+  let { chat, tables, groups, onLocateTable, opening, keySettingsAddress }: Props = $props();
 
   /** This near to the end the list follows the answer that is written. */
   const nearEndPixels = 24;
@@ -298,6 +300,28 @@
 <!-- The key ends an answer from anywhere in the panel (AI-07.5). -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="flex h-full min-h-0 flex-col" onkeydown={stopWithEscape} data-assistant-panel>
+  {#if chat.provider.keyOwner !== undefined && chat.closedReason === null}
+    <!-- Above the messages and the consent alike: who pays, and where questions go (AI-13.4). -->
+    <p
+      class="shrink-0 border-b px-3 py-2 text-xs wrap-anywhere text-muted-foreground"
+      data-assistant-key-owner
+    >
+      <span class="font-medium text-foreground"
+        >{assistantMessages.keyOwners[chat.provider.keyOwner]}</span
+      >
+      {assistantMessages.provider(chat.provider.host, chat.provider.model)}
+      {#if keySettingsAddress !== undefined}
+        <!-- eslint-disable svelte/no-navigation-without-resolve -- resolved by whoever gives it -->
+        ·
+        <a
+          href={keySettingsAddress}
+          class="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
+          >{assistantMessages.changeKey}</a
+        >
+        <!-- eslint-enable svelte/no-navigation-without-resolve -->
+      {/if}
+    </p>
+  {/if}
   <!-- It scrolls, so the keyboard has to reach it. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div
@@ -379,9 +403,12 @@
       />
       <div class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <p class="min-w-0 wrap-anywhere" data-assistant-provider>
-          {assistantMessages.provider(chat.provider.host, chat.provider.model)}
+          {#if chat.provider.keyOwner === undefined}
+            {assistantMessages.provider(chat.provider.host, chat.provider.model)}
+          {/if}
           {#if chat.messagesLeft !== null && chat.messagesLeft > 0}
-            · {assistantMessages.messagesLeft(chat.messagesLeft)}
+            {chat.provider.keyOwner === undefined ? "·" : ""}
+            {assistantMessages.messagesLeft(chat.messagesLeft)}
           {/if}
         </p>
         {#if chat.messages.length > 0}

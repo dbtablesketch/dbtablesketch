@@ -24,7 +24,7 @@ export const designPreviewMarkers = [
 
 /**
  * Text that only a server has, and the file it is written in: the assistant's settings, its panel and
- * what opens that (AI-01), the same of the Proposals panel (PR-02), and the photo on the account page
+ * what opens that (AI-01), a person's own AI key (AI-13), the same of the Proposals panel (PR-02), and the photo on the account page
  * (AC-07). A static build without the preview has none of it (AI-01.4); the settings are in the preview
  * of a static build too.
  */
@@ -38,6 +38,11 @@ export const serverTexts = [
     text: "The AI provider that answers questions about a diagram",
     source: "src/lib/i18n/assistant-settings-messages.ts",
     isInStaticPreview: true,
+  },
+  {
+    text: "Ask the assistant with a key that you pay for yourself.",
+    source: "src/lib/i18n/own-ai-key-messages.ts",
+    isInStaticPreview: false,
   },
   {
     text: "Ask a question, or say what to add or change.",
