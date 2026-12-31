@@ -22,6 +22,7 @@ import {
 import { pageInAnotherBrowser } from "./diagram-steps";
 import { startNetworkBetween } from "./network-between";
 import {
+  accountMenuAvatar,
   accountMenuButton,
   choosePhoto,
   expectPhoto,
@@ -104,7 +105,7 @@ test("AC-07.1 a photo is uploaded, changed and removed by keyboard, and the acco
   await expect(photoSection(page).getByRole("status")).toHaveText("Your photo is removed.");
   await expect(photoSection(page).locator("img")).toHaveCount(0);
   await expect(accountMenuButton(page).locator("img")).toHaveCount(0);
-  await expect(accountMenuButton(page)).toHaveText("AL");
+  await expect(accountMenuAvatar(page)).toHaveText("AL");
   await expect(photoButton(page, "Upload photo")).toBeFocused();
   expect(await storedAvatarId(page)).toBeNull();
 });
@@ -299,7 +300,7 @@ test("AC-07.7 an admin removes somebody's photo after a question, and the audit 
   expect((await memberPage.request.get(`/api/avatars/${avatarId}`)).status()).toBe(404);
   await openAccountPage(memberPage);
   await expect(photoButton(memberPage, "Upload photo")).toBeVisible();
-  await expect(accountMenuButton(memberPage)).toHaveText("BM");
+  await expect(accountMenuAvatar(memberPage)).toHaveText("BM");
   await page.goto("/settings/audit");
   await expect(auditEvents(page).first()).toContainText(
     `${admin.name} removed the photo of ${member.name}`,
