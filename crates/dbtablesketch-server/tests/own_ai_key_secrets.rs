@@ -105,15 +105,15 @@ async fn ai_13_2_no_answer_event_log_line_or_table_holds_a_person_s_key() {
         ("a table", &tables),
         ("a table after the deletion", &tables_after),
     ] {
-        for (secret_name, secret) in [
+        for (text_name, secret) in [
             ("the key", provider_key()),
             ("the refused key", refused_key.clone()),
             ("the instance key", instance_key_text.clone()),
         ] {
-            assert!(!text.contains(&secret), "{place} holds {secret_name}");
+            assert!(!text.contains(&secret), "{place} holds {text_name}");
             assert!(
                 !text.contains(&STANDARD.encode(&secret)),
-                "{place} holds {secret_name} in base64"
+                "{place} holds {text_name} in base64"
             );
         }
     }
