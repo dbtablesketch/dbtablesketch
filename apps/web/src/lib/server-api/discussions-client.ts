@@ -2,6 +2,7 @@
 // crates/dbtablesketch-server/src/features/discussions/routes.rs. Every answer is checked field by
 // field, so what the panel gets has the shape its types say. Every failure is an `AuthRequestError`
 // (server-api-request.ts).
+import { photoOf } from "#lib/server-api/person-photo.ts";
 import {
   bodyOf,
   listIn,
@@ -24,7 +25,12 @@ export type DiscussedObjectId = { kind: "table" | "group" | "note"; id: string }
 export type DiscussionStatus = "open" | "resolved";
 
 /** Somebody who wrote, started or resolved; null in their place when the account was deleted. */
-export type DiscussionParticipant = { id: string; name: string };
+export type DiscussionParticipant = {
+  id: string;
+  name: string;
+  /** Where the person's photo is (AC-07); null or left out without one. */
+  photoAddress?: string | null;
+};
 
 export type DiscussionMessage = {
   id: string;
@@ -263,6 +269,7 @@ export class DiscussionsClient implements DiscussionRequests {
 const participantOf = (body: Body): DiscussionParticipant => ({
   id: textIn(body, "id"),
   name: textIn(body, "name"),
+  ...photoOf(body.avatar_id === undefined ? null : optionalTextIn(body, "avatar_id")),
 });
 
 const participantIn = (body: Body, field: string): DiscussionParticipant | null =>

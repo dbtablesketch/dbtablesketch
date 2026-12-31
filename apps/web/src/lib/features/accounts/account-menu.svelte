@@ -12,16 +12,23 @@
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
-  import { initials } from "#lib/features/presence/initials.ts";
+  import PersonAvatar from "#lib/components/person-avatar.svelte";
   import { messages } from "#lib/i18n/en.ts";
   import { AccountClient, type ProviderSignOut } from "#lib/server-api/account-client.ts";
   import { AuthClient, type AuthUser } from "#lib/server-api/auth-client.ts";
+  import { photoOf } from "#lib/server-api/person-photo.ts";
   import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
   import { signOutHere } from "./sign-out-here.ts";
 
-  /** The person when the page knows who it is; else the menu asks the server. */
-  let { user: knownUser = null }: { user?: AuthUser | null } = $props();
+  type Props = {
+    /** The person when the page knows who it is; else the menu asks the server. */
+    user?: AuthUser | null;
+    /** Where the photo is when it is not on the server, as in the design preview (AC-07). */
+    photoAddress?: string | null;
+  };
+
+  let { user: knownUser = null, photoAddress = null }: Props = $props();
 
   const labels = messages.settingsPages;
   const authClient = new AuthClient(messages.accountPages);
@@ -64,7 +71,11 @@
     <!-- Named by its content, not a label, which would have to hold the initials it shows. -->
     <span class="sr-only">{labels.accountMenu}</span>
     {#if user}
-      <span aria-hidden="true">{initials(user.name)}</span>
+      <PersonAvatar
+        name={user.name}
+        photoAddress={photoAddress ?? photoOf(user.avatar_id).photoAddress ?? null}
+        size="medium"
+      />
     {:else}
       <UserRoundIcon aria-hidden="true" class="size-4" />
     {/if}

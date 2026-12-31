@@ -215,6 +215,7 @@ mod tests {
             name: name.to_owned(),
             access: AccessLevel::Edit,
             is_guest: false,
+            avatar_id: None,
             position: PersonPosition::default(),
         }
     }

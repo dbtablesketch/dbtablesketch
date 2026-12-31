@@ -75,6 +75,7 @@ mod tests {
                 name: "Shibbir".to_owned(),
                 email: "shibbir@example.com".to_owned(),
                 role: "member".to_owned(),
+                avatar_id: None,
             },
             team_id: None,
         }

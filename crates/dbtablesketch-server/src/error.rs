@@ -167,6 +167,8 @@
 //!   has `Retry-After` in seconds (AC-05.6).
 //! - `reset_link_not_found` (404): no reset link that works has this token, whether it was used or
 //!   replaced, has expired or never was (AC-05.4).
+//! - `too_many_avatar_changes` (429): too many changes of this account's photo; the answer has
+//!   `Retry-After` in seconds (AC-07.4).
 //! - `email_off` (409): a test mail while email is turned off (SV-11.4).
 //! - `email_failed` (502): the test mail was not sent; the answer adds `step` (`connect`, `tls`,
 //!   `sign_in` or `send`) and `reply`, the mail server's reply or null (SV-11.4).
@@ -450,7 +452,7 @@ pub enum AppError {
         /// When somebody decided, as RFC 3339 text, `None` for an expired one.
         closed_at: Option<String>,
         /// Who decided, `None` for an expired one and when the account is deleted.
-        closed_by: Option<ParticipantBody>,
+        closed_by: Option<Box<ParticipantBody>>,
     },
     /// Applying the proposal would do something else than the person saw: 409, code `review_outdated`
     /// (PR-05.4).
@@ -666,6 +668,13 @@ pub enum AppError {
         /// Whole seconds until this account may ask again, at least 1.
         retry_after_seconds: u64,
     },
+    /// Too many changes of one account's photo: 429, code `too_many_avatar_changes`, with `Retry-After`
+    /// (AC-07.4).
+    #[error("too many avatar changes")]
+    TooManyAvatarChanges {
+        /// Whole seconds until this account may change it again, at least 1.
+        retry_after_seconds: u64,
+    },
     /// No confirmation that works for this account has this token: 404, code
     /// `confirmation_not_found`, the same whatever became of it and whoever it is for (AC-06.1).
     #[error("confirmation not found")]
@@ -833,6 +842,7 @@ impl AppError {
             Self::ResetLinkNotFound => "reset_link_not_found",
             Self::EmailAlreadyConfirmed => "email_already_confirmed",
             Self::TooManyEmailConfirmations { .. } => "too_many_email_confirmations",
+            Self::TooManyAvatarChanges { .. } => "too_many_avatar_changes",
             Self::ConfirmationNotFound => "confirmation_not_found",
             Self::UnsubscribeLinkNotFound => "unsubscribe_link_not_found",
             Self::EmailOff => "email_off",
@@ -944,6 +954,7 @@ impl AppError {
             | Self::TooManySnapshots { .. }
             | Self::TooManyPasswordResets { .. }
             | Self::TooManyEmailConfirmations { .. }
+            | Self::TooManyAvatarChanges { .. }
             | Self::AssistantLimitReached { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::ImportsBusy { .. } | Self::AnswersBusy { .. } => StatusCode::SERVICE_UNAVAILABLE,
             Self::SnapshotExpired => StatusCode::GONE,
@@ -1160,6 +1171,9 @@ impl AppError {
             Self::TooManyEmailConfirmations { .. } => {
                 "Too many confirmation emails. Try again later."
             }
+            Self::TooManyAvatarChanges { .. } => {
+                "You changed your photo too often. Try again later."
+            }
             Self::EmailOff => "Turn email on first.",
             Self::EmailFailed { message, .. } => message,
             Self::Assistant(failure) => failure.message(),
@@ -1299,6 +1313,9 @@ impl IntoResponse for AppError {
             retry_after_seconds,
         }
         | Self::TooManyEmailConfirmations {
+            retry_after_seconds,
+        }
+        | Self::TooManyAvatarChanges {
             retry_after_seconds,
         } = self
         {

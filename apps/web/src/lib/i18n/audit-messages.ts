@@ -90,6 +90,7 @@ export const auditMessages = {
     account_suspended: "Account suspended",
     account_unsuspended: "Account no longer suspended",
     account_role_changed: "Server admin made or removed",
+    account_photo_removed: "Photo removed by an admin",
     account_invitation_created: "Invited to this server",
     account_invitation_revoked: "Server invitation revoked",
     account_api_token_created: "Personal API token made",
@@ -213,6 +214,9 @@ export const auditMessages = {
     accountUnsuspended: (actor: string, person: string) =>
       `${actor} ended the suspension of the account of ${person}`,
     ownAccountSuspended: (person: string) => `${person} suspended their own account`,
+    accountPhotoRemoved: (actor: string, person: string) =>
+      `${actor} removed the photo of ${person}`,
+    ownAccountPhotoRemoved: (person: string) => `${person} removed their own photo as an admin`,
     instanceRoleChanged: (actor: string, person: string, oldRole: string, newRole: string) =>
       `${actor} changed ${person}'s role on this server from ${oldRole} to ${newRole}`,
     ownInstanceRoleChanged: (actor: string, oldRole: string, newRole: string) =>

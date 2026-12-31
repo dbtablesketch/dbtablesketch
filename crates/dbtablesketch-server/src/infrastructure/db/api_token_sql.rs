@@ -195,6 +195,7 @@ impl FoundApiTokenRow {
                 name: self.person_name,
                 email: self.person_email,
                 role: self.person_role,
+                avatar_id: None,
             },
             token,
             has_password: self.has_password,

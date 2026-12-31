@@ -71,7 +71,9 @@ pub(super) const INSERT_IDENTITY: &str = "INSERT INTO external_identities \
 
 /// The person connected to the identity with this issuer (`$1`) and subject (`$2`).
 pub(super) const SELECT_USER_BY_IDENTITY: &str = "SELECT users.id, users.name, users.email, \
-     users.role FROM external_identities JOIN users ON users.id = external_identities.user_id \
+     users.role, user_avatars.avatar_id \
+     FROM external_identities JOIN users ON users.id = external_identities.user_id \
+     LEFT JOIN user_avatars ON user_avatars.user_id = users.id \
      WHERE external_identities.issuer = $1 AND external_identities.subject = $2";
 
 /// How many identities of the issuer `$2` the person `$1` has: one or none.

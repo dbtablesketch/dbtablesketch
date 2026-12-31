@@ -21,12 +21,25 @@ import type {
 import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
 import type { PreviewDiagram } from "./preview-diagram.svelte.ts";
+import { previewPhotoOf } from "./preview-photos.ts";
 
 // The people of preview-people-access.ts, and one whose account is deleted.
-const ada: DiscussionParticipant = { id: "ada", name: "Ada Admin" };
+const ada: DiscussionParticipant = {
+  id: "ada",
+  name: "Ada Admin",
+  photoAddress: previewPhotoOf("ada"),
+};
 const ana: DiscussionParticipant = { id: "ana", name: "Ana Example" };
-const bea: DiscussionParticipant = { id: "bea", name: "Bea Member" };
-const cleo: DiscussionParticipant = { id: "cleo", name: "Cleo Example" };
+const bea: DiscussionParticipant = {
+  id: "bea",
+  name: "Bea Member",
+  photoAddress: previewPhotoOf("bea"),
+};
+const cleo: DiscussionParticipant = {
+  id: "cleo",
+  name: "Cleo Example",
+  photoAddress: previewPhotoOf("cleo"),
+};
 const finn: DiscussionParticipant = { id: "finn", name: "Finn Sample" };
 
 const minute = 60 * 1000;

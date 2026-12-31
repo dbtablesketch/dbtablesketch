@@ -192,6 +192,11 @@ const kinds: Record<AuditKind, AuditKindEntry> = {
   account_unsuspended: ofInstance((event) =>
     sentences.accountUnsuspended(actorOf(event), subjectOf(event)),
   ),
+  account_photo_removed: ofInstance((event) =>
+    isAboutActor(event, event.subject.id)
+      ? sentences.ownAccountPhotoRemoved(actorOf(event))
+      : sentences.accountPhotoRemoved(actorOf(event), subjectOf(event)),
+  ),
   account_role_changed: ofInstance((event) =>
     isAboutActor(event, event.subject.id)
       ? sentences.ownInstanceRoleChanged(actorOf(event), oldRoleOf(event), newRoleOf(event))

@@ -189,6 +189,7 @@ async fn the_members_are_listed_by_name_with_their_email_and_role() {
                 "email": OWNER_EMAIL,
                 "role": "owner",
                 "is_from_provider": false,
+                "avatar_id": null,
             },
             {
                 "user_id": MEMBER_USER_ID,
@@ -196,6 +197,7 @@ async fn the_members_are_listed_by_name_with_their_email_and_role() {
                 "email": "grace@example.com",
                 "role": "member",
                 "is_from_provider": false,
+                "avatar_id": null,
             },
         ])
     );
