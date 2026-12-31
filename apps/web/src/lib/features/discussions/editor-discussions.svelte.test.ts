@@ -38,7 +38,7 @@ function startEditor() {
   const discussions = new EditorDiscussions({
     layout,
     selection: { selectedIds: [] },
-    index: { get: (id) => diagram.entries.get(id) },
+    index: { get: (id) => diagram.entries.get(id), groupRegionOf: () => null },
     isIndexLoaded: () => diagram.isLoaded,
     level: () => "comment",
     isAccessEnded: () => access.isEnded,
@@ -49,6 +49,7 @@ function startEditor() {
     tellOfThreadTool: { notLoaded: vi.fn(), cannotPlace },
     loadThreadBubble: async () => {},
     tellThreadNotLoaded: vi.fn(),
+    tellOfPin: vi.fn(),
     open,
   });
   return {
@@ -217,6 +218,29 @@ test("DS-05.1 DS-05.2 an object is there, deleted with its last name, and there 
   expect(find()).toEqual({ state: "deleted", lastName: "users", deletedBy: null });
   diagram.entries.set("users", { ...usersEntry, name: "people" });
   expect(find()).toEqual({ state: "there", name: "people" });
+});
+
+test("DS-13.2 without the canvas a pin's spot is noted when its table is deleted", async () => {
+  const { diagram, discussions, requests } = startEditor();
+  const thread: PinnedThread = {
+    id: newObjectId(),
+    anchor: usersTable,
+    lastAnchorName: null,
+    pin: { x: 20, y: 30 },
+    lastSpot: null,
+    status: "open",
+    startedBy: null,
+    answerCount: 0,
+    isUnread: false,
+  };
+  const answered = await requests.readSummary();
+  vi.mocked(requests.readSummary).mockResolvedValue({ ...answered, canvasThreads: [thread] });
+  await discussions.summary.read();
+  const drawnEntry = { ...usersEntry, x: 100, y: 200, w: 240, h: 180 } as IndexEntry;
+  diagram.entries.set("users", drawnEntry);
+  discussions.noteDeleted([drawnEntry]);
+  diagram.entries.delete("users");
+  expect(discussions.pinMoves.seenSpots.spotOf(thread)).toEqual({ x: 120, y: 230 });
 });
 
 test("DS-05.1 nothing is called deleted while the diagram is being loaded", () => {

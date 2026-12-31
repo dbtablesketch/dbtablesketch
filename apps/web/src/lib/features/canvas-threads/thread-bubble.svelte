@@ -13,11 +13,16 @@
     /** The pin on the canvas, in pixels from its top left corner. */
     pinBox: Box;
     canvasSize: { width: number; height: number };
+    /**
+     * While something is done on the canvas that it would cover. It stays as it is meanwhile, and is
+     * not hidden by `visibility`: its buttons have a transition of that, and could not be focused at once.
+     */
+    isHidden?: boolean;
     onClose: () => void;
     children: Snippet;
   };
 
-  let { label, pinBox, canvasSize, onClose, children }: Props = $props();
+  let { label, pinBox, canvasSize, isHidden = false, onClose, children }: Props = $props();
 
   let bubble = $state<HTMLElement | null>(null);
   let height = $state(0);
@@ -48,8 +53,11 @@
   aria-label={label}
   tabindex="-1"
   data-thread-bubble
+  inert={isHidden}
   data-canvas-control
-  class="nowheel absolute top-0 left-0 z-30 flex flex-col overflow-hidden rounded-lg border bg-card text-card-foreground shadow-lg outline-none"
+  class="nowheel absolute top-0 left-0 z-30 flex flex-col overflow-hidden rounded-lg border bg-card text-card-foreground shadow-lg outline-none {isHidden
+    ? 'opacity-0'
+    : ''}"
   style="width: {bubbleWidth}px; max-height: {place.mostHeight}px; transform: translate({place.x}px, {place.y}px);"
   onkeydown={handleKey}
 >

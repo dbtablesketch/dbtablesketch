@@ -139,3 +139,44 @@ export async function expectPinInMiddle(page: Page, pin: Locator): Promise<void>
     })
     .toBeLessThanOrEqual(2);
 }
+
+/** Where the point of a pin is on the screen. */
+export async function pointOfPin(pin: Locator): Promise<{ x: number; y: number }> {
+  const { x, y, width, height } = await boxOf(pin);
+  return { x: x + width / 2, y: y + height };
+}
+
+/** The point of the pin is there, but for what is rounded. */
+export async function expectPinAt(
+  pin: Locator,
+  place: { x: number; y: number },
+  where: string,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const { x, y } = await pointOfPin(pin);
+        return Math.max(Math.abs(x - place.x), Math.abs(y - place.y));
+      },
+      { message: where },
+    )
+    .toBeLessThanOrEqual(2);
+}
+
+/** A press on a pin that is taken to a place, where the pointer stays down. */
+export async function holdPinOver(
+  page: Page,
+  pin: Locator,
+  place: { x: number; y: number },
+): Promise<void> {
+  const { x, y, width } = await boxOf(pin);
+  await page.mouse.move(x + width / 2, y + 12);
+  await page.mouse.down();
+  await page.mouse.move(place.x, place.y, { steps: 6 });
+}
+
+export const threadMenuItem = (page: Page, name: string): Locator =>
+  page.getByRole("menuitem", { name, exact: true });
+
+/** The line over the canvas while a table or a group is chosen for a pin. */
+export const connectingLine = (page: Page): Locator => page.locator("[data-choosing-line]");

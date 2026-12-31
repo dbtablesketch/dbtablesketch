@@ -52,6 +52,9 @@
     onShowOnCanvas: (anchor: DiscussionAnchor, threadId: string) => void;
     /** Calls back once the page has a canvas, where an object can be chosen (DS-05.3). */
     whenCanvasShown?: (then: () => void) => void;
+    /** Connects and frees the pin of a canvas thread (DS-13.3), in place of attaching a discussion. */
+    onConnect?: (thread: ThreadState) => void;
+    onDetach?: (thread: ThreadState) => void;
     onCopyLink: (threadId: string) => void;
   };
 
@@ -68,6 +71,8 @@
     newThreadAnchor,
     onShowOnCanvas,
     whenCanvasShown,
+    onConnect = whenCanvasShown && attachElsewhere,
+    onDetach = whenCanvasShown && ((thread) => void discussions.attachMode.detach(thread)),
     onCopyLink,
   }: Props = $props();
 
@@ -215,8 +220,8 @@
         onBack={goBack}
         onShowOnCanvas={(anchor) => onShowOnCanvas(anchor, thread.id)}
         {onCopyLink}
-        onAttachElsewhere={whenCanvasShown ? () => attachElsewhere(thread) : undefined}
-        onDetach={whenCanvasShown ? () => void discussions.attachMode.detach(thread) : undefined}
+        onAttachElsewhere={onConnect && (() => onConnect(thread))}
+        onDetach={onDetach && (() => onDetach(thread))}
         onFocusShown={focusShown}
       />
     {/key}

@@ -22,7 +22,14 @@
     connecting?: { threadId: string; box: Box } | null;
     describeObject: DescribeObject;
     colorNumberOf: (person: DiscussionParticipant | null) => number;
+    /** The thread whose pin follows the pointer. */
+    draggedThreadId?: string | null;
+    /** Whether clicks go through the pins, to what is under them. */
+    arePassedThrough?: boolean;
     onOpen: (pin: ShownPin) => void;
+    /** A press on the pin of one thread, which can become a drag (DS-13.3). */
+    onPress?: ((threadId: string, press: PointerEvent) => void) | undefined;
+    onMenu?: ((pin: ShownPin) => void) | undefined;
   };
 
   let {
@@ -33,7 +40,11 @@
     connecting = null,
     describeObject,
     colorNumberOf,
+    draggedThreadId = null,
+    arePassedThrough = false,
     onOpen,
+    onPress,
+    onMenu,
   }: Props = $props();
 
   const shownPins = $derived(pinsInView(pins, view, zoom));
@@ -93,6 +104,10 @@
     isResolved={pin.threads.every(({ isResolved }) => isResolved)}
     isOpen={pin.threads.some(({ threadId }) => threadId === openThreadId)}
     isConnecting={connecting !== null && connecting.threadId === thread.threadId}
+    isDragged={draggedThreadId === thread.threadId}
+    isPassedThrough={arePassedThrough}
     onOpen={() => onOpen(pin)}
+    onPress={onPress && isSingle ? (press) => onPress(thread.threadId, press) : undefined}
+    onMenu={onMenu && (() => onMenu(pin))}
   />
 {/each}

@@ -15,7 +15,7 @@ import type {
   ThreadKind,
 } from "#lib/server-api/discussions-client.ts";
 
-import { AttachMode, type TellOfAttaching } from "./attach-mode.svelte.ts";
+import { AttachMode, type AttachWords, type TellOfAttaching } from "./attach-mode.svelte.ts";
 import { discussionProblemOf, type DiscussionProblem } from "./discussion-problem.ts";
 import { MessageDrafts, type NewThreadDraft } from "./message-drafts.svelte.ts";
 import { MentionablePeople } from "./mentionable-people.svelte.ts";
@@ -49,6 +49,8 @@ export type DiscussionsPorts = {
   whenDiagramStored?: () => Promise<void>;
   /** Says what came of attaching a thread elsewhere, nothing without it. */
   tellOfAttaching?: TellOfAttaching;
+  /** What the mode says in which something is chosen for a thread, as of a discussion without it. */
+  words?: AttachWords;
   /** What ends the offer to undo a Resolve, a timer without it. */
   runLater?: RunLater;
 };
@@ -108,7 +110,7 @@ export class DiscussionsState {
       mentionable: this.#mentionable,
       unexpectedAnswer,
     });
-    this.attachMode = new AttachMode(ports.tellOfAttaching ?? (() => {}));
+    this.attachMode = new AttachMode(ports.tellOfAttaching ?? (() => {}), ports.words);
     this.#threadTools = {
       requests,
       drafts: this.drafts,
@@ -279,6 +281,25 @@ export class DiscussionsState {
     this.#putBesidePin(null);
   }
 
+  /**
+   * Stores where the pin of a canvas thread is and what it is connected to, whether the thread is open or
+   * not (DS-13.3). Answers why it was not, null once it is.
+   */
+  movePin(
+    threadId: string,
+    anchor: DiscussionAnchor,
+    pin: PinPlace,
+  ): Promise<DiscussionProblem | null> {
+    const openThread = this.#openThreads.find(({ id }) => id === threadId);
+    if (openThread !== undefined) {
+      return openThread.attach(anchor, pin);
+    }
+    const thread = new ThreadState(threadId, this.#threadTools);
+    // Nothing shows it, so its messages are not read.
+    thread.leave();
+    return thread.attach(anchor, pin);
+  }
+
   /** The state of a thread, the one that is open already when there is one. */
   #threadWith(threadId: string): ThreadState {
     return (
@@ -291,6 +312,9 @@ export class DiscussionsState {
     const before = this.threadBesidePin;
     if (before !== thread && before !== this.openThread) {
       before?.leave();
+      if (before !== null && this.attachMode.thread === before) {
+        this.attachMode.cancel();
+      }
     }
     this.threadBesidePin = thread;
   }

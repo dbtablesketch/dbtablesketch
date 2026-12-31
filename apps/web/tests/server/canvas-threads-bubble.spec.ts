@@ -185,7 +185,10 @@ test("DS-12.2 everything of a thread is done in the bubble, and shows in the Thr
   expect(await storedTexts(request, threadId)).toEqual([question]);
   // Somebody else's message, and a thread with one, are not theirs to delete (DS-06).
   await expect(bubble(page).getByRole("button", { name: /^Actions for / })).toHaveCount(0);
-  await expect(bubbleButton(page, "Thread actions")).toHaveCount(0);
+  await bubbleButton(page, "Thread actions").click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Connect to", "Disconnect"]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
 });
 
 test("DS-12.2 an own thread is deleted from its bubble, with its pin and its row", async ({

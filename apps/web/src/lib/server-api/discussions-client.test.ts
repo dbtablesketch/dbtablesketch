@@ -271,6 +271,19 @@ describe("each request and its answer", () => {
     ]);
   });
 
+  test("DS-13.3 a canvas thread is connected and freed with the place of its pin", async () => {
+    const { client, requests } = clientAnswering(threadBody);
+    const pin = { x: 12.5, y: -3 };
+    await client.attachThread("thread", { kind: "table", id: "users" }, pin);
+    expect(requests).toEqual([
+      {
+        method: "PUT",
+        path: `${discussionsPath}/thread/anchor`,
+        body: { anchor: { kind: "table", id: "users" }, pin },
+      },
+    ]);
+  });
+
   test("DS-03.5 DS-03.6 DS-06.5 marks and deletions have no answer", async () => {
     const { client, requests } = clientAnswering(null, 204);
     await client.markThreadRead("thread", "message");

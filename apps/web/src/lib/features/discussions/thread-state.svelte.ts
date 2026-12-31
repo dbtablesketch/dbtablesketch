@@ -10,6 +10,7 @@ import {
   type DiscussionRequests,
   type DiscussionStatus,
   type DiscussionThread,
+  type PinPlace,
   type StartedThread,
   type ThreadPage,
 } from "#lib/server-api/discussions-client.ts";
@@ -357,17 +358,21 @@ export class ThreadState {
   }
 
   /**
-   * Attaches the thread to another object, or to the whole diagram (DS-05.3). Answers why it was not,
-   * null once it is.
+   * Attaches the thread to another object, or to the whole diagram (DS-05.3), a canvas thread with the
+   * place of its pin (DS-13.3). Answers why it was not, null once it is.
    */
-  async attach(anchor: DiscussionAnchor): Promise<DiscussionProblem | null> {
+  async attach(anchor: DiscussionAnchor, pin?: PinPlace): Promise<DiscussionProblem | null> {
     this.isAttaching = true;
     try {
       if (anchor.kind !== "diagram") {
         // A table that was just drawn is not there before.
         await this.#tools.whenDiagramStored?.();
       }
-      const thread = await this.#tools.requests.attachThread(this.id, anchor);
+      const thread = await this.#tools.requests.attachThread(
+        this.id,
+        anchor,
+        ...(pin === undefined ? [] : [pin]),
+      );
       this.#store((view) => ({ ...view, thread }));
       return null;
     } catch (error) {

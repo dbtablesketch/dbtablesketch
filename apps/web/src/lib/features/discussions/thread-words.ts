@@ -13,6 +13,7 @@ export type ThreadWords = Pick<
   | "threadActions"
   | "deleteThread"
   | "deleteDialog"
+  | "attaching"
   | "answerReopens"
   | "viewOnly"
   | "ended"

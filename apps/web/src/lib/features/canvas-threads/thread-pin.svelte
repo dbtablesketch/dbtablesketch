@@ -28,7 +28,15 @@
     isOpen: boolean;
     /** Whether it is held over a table or a group that it would be connected to. */
     isConnecting?: boolean;
+    /** Whether it follows the pointer. */
+    isDragged?: boolean;
+    /** Whether clicks go through it, to what is under it. */
+    isPassedThrough?: boolean;
     onOpen: () => void;
+    /** A press that can become a drag; without it the pin cannot be moved. */
+    onPress?: ((press: PointerEvent) => void) | undefined;
+    /** A right-click, or the key for the menu. */
+    onMenu?: (() => void) | undefined;
   };
 
   let {
@@ -42,7 +50,11 @@
     isResolved,
     isOpen,
     isConnecting = false,
+    isDragged = false,
+    isPassedThrough = false,
     onOpen,
+    onPress,
+    onMenu,
   }: Props = $props();
 
   const outline = "M14 33C10.5 28 1.5 22.5 1.5 14a12.5 12.5 0 1 1 25 0C26.5 22.5 17.5 28 14 33Z";
@@ -75,12 +87,28 @@
   aria-haspopup="dialog"
   aria-expanded={isOpen}
   class="nodrag nopan pointer-events-auto absolute block rounded-t-full font-sans select-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none {isOpen ||
-  isConnecting
+  isConnecting ||
+  isDragged
     ? 'z-30'
     : 'z-20'}"
-  style="cursor: pointer !important; left: {place.x}px; top: {place.y}px; width: {pinWidth}px; height: {pinHeight}px; transform: scale({1 /
+  inert={isPassedThrough}
+  style="cursor: {isDragged ? 'grabbing' : 'pointer'} !important; touch-action: {onPress
+    ? 'none'
+    : 'auto'}; left: {place.x}px; top: {place.y}px; width: {pinWidth}px; height: {pinHeight}px; transform: scale({1 /
     zoom}) translate(-50%, -100%); transform-origin: top left;"
-  onpointerdown={(event) => event.stopPropagation()}
+  onpointerdown={(event) => {
+    event.stopPropagation();
+    if (event.button === 0 && !event.ctrlKey) {
+      onPress?.(event);
+    }
+  }}
+  oncontextmenu={(event) => {
+    if (onMenu) {
+      event.preventDefault();
+      event.stopPropagation();
+      onMenu();
+    }
+  }}
   ondblclick={(event) => event.stopPropagation()}
   onclick={(event) => {
     event.stopPropagation();

@@ -30,6 +30,8 @@
     end={discussions.end}
     newThreadAnchor={() => null}
     onShowOnCanvas={(_anchor, threadId) => discussions.openCanvasThread.showPin(threadId)}
+    onConnect={(thread) => discussions.pinMoves.startConnecting(thread)}
+    onDetach={(thread) => discussions.pinMoves.disconnect(thread.id)}
     onCopyLink={(threadId) => void copyLink(threadId)}
   />
 {/snippet}

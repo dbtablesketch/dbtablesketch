@@ -29,6 +29,9 @@ export class OpenCanvasThread {
   /** The thread whose pin the canvas is to move to, null once it has. */
   threadIdToShow = $state.raw<string | null>(null);
 
+  /** Whether the menu of the thread is to be open with it, until it is. */
+  isMenuWanted = $state(false);
+
   readonly #ports: OpenCanvasThreadPorts;
   /** Counts what was asked for, since only the last one opens once the bubble is loaded. */
   #askedCount = 0;
@@ -67,6 +70,12 @@ export class OpenCanvasThread {
     return this.#openOnceLoaded((threads) => void threads.showBesidePin(threadId));
   }
 
+  /** Opens the thread of a pin with its menu, which is the one in the bubble (D36). */
+  async openMenu(threadIds: readonly string[]): Promise<void> {
+    await this.openPin(threadIds);
+    this.isMenuWanted = this.thread !== null && this.thread.id === threadIds[0];
+  }
+
   /** Opens a thread that was just stored, where its field was. */
   openStarted(started: StartedThread): void {
     void this.#openOnceLoaded((threads) => threads.showStartedBesidePin(started));
@@ -97,6 +106,7 @@ export class OpenCanvasThread {
   close(): void {
     this.#askedCount += 1;
     this.gatheredIds = null;
+    this.isMenuWanted = false;
     this.#ports.threads()?.closeBesidePin();
   }
 
@@ -114,6 +124,7 @@ export class OpenCanvasThread {
     }
     this.#ports.closeNewThread();
     this.gatheredIds = null;
+    this.isMenuWanted = false;
     this.lastSpot = null;
     show(threads);
   }

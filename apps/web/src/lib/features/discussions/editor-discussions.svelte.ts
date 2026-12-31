@@ -9,11 +9,13 @@ import { SvelteMap } from "svelte/reactivity";
 
 import type { EditorCommand } from "#lib/commands/command-registry.ts";
 import { shownNameOf } from "#lib/features/canvas-ui/name-with-schema.ts";
+import { PinMoves } from "#lib/features/canvas-threads/move-pin.svelte.ts";
 import { OpenCanvasThread } from "#lib/features/canvas-threads/open-canvas-thread.svelte.ts";
 import {
   ThreadTool,
   type ThreadToolPorts,
 } from "#lib/features/canvas-threads/thread-tool.svelte.ts";
+import { spotOfPin } from "#lib/features/canvas-threads/pin-places.ts";
 import { threadToolCommand } from "#lib/features/canvas-threads/thread-tool-command.ts";
 import { threadsTabCommand } from "#lib/features/canvas-threads/threads-tab-command.ts";
 import type { FindDiscussMenuItem } from "#lib/features/canvas-ui/discuss-menu-item.ts";
@@ -28,6 +30,7 @@ import type { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
 import type { SelectionState } from "#lib/state/selection-state.svelte.ts";
 import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
+import type { AttachMode, TellOfAttaching } from "./attach-mode.svelte.ts";
 import {
   anchorOfSelection,
   createDiscussionCommands,
@@ -44,7 +47,7 @@ import type { OpenedDiscussions } from "./open-discussions.ts";
 export type EditorDiscussionsPorts = {
   layout: DiscussionCommandPorts["layout"];
   selection: Pick<SelectionState, "selectedIds">;
-  index: Pick<DiagramIndex, "get">;
+  index: Pick<DiagramIndex, "get" | "groupRegionOf">;
   /** Whether the index is that of the open diagram, which it is not while one is being loaded. */
   isIndexLoaded: () => boolean;
   /** The person's level on the diagram, null while the server does not have it. */
@@ -61,6 +64,8 @@ export type EditorDiscussionsPorts = {
   /** Loads the bubble beside a pin. */
   loadThreadBubble: () => Promise<unknown>;
   tellThreadNotLoaded: () => void;
+  /** Says what came of moving a pin. */
+  tellOfPin: TellOfAttaching;
   /** Loads the panel and who reads it. `onChange` is to be called after each own write and read mark. */
   open: (onChange: () => void) => Promise<OpenedDiscussions>;
 };
@@ -83,6 +88,8 @@ export class EditorDiscussions {
   readonly threadTool: ThreadTool;
   /** What is open beside a pin (DS-12). */
   readonly openCanvasThread: OpenCanvasThread;
+  /** Moves, connects and frees pins (DS-13). */
+  readonly pinMoves: PinMoves;
 
   readonly #ports: EditorDiscussionsPorts;
   /** What was deleted since the page was opened, by its id. One that came back is in the index again. */
@@ -141,6 +148,15 @@ export class EditorDiscussions {
       whenCanvasShown: ports.whenCanvasShown,
       tellNotLoaded: ports.tellThreadNotLoaded,
     });
+    this.pinMoves = new PinMoves({
+      load: async () => ((await this.#loadWith()) ? this.opened : null),
+      opened: () => this.opened,
+      summary: this.summary,
+      findObject: (kind, objectId) => this.findObject(kind, objectId),
+      whenCanvasShown: ports.whenCanvasShown,
+      tell: ports.tellOfPin,
+      tellNotLoaded: ports.tellThreadNotLoaded,
+    });
     this.commands = [
       ...createDiscussionCommands(commandPorts),
       threadsTabCommand(ports.layout, () => this.isOffered),
@@ -163,10 +179,16 @@ export class EditorDiscussions {
     return this.isOffered ? this.summary.canvasThreads : [];
   }
 
-  /** The loaded panel while an object is chosen for one of its discussions (DS-05.3), else null. */
+  /** The loaded panel while an object is chosen for a discussion or a pin (DS-05.3, DS-13.3), else null. */
   get choosing(): OpenedDiscussions | null {
+    return this.choosingMode === null ? null : this.opened;
+  }
+
+  /** The mode in which that is done. */
+  get choosingMode(): AttachMode | null {
     const { opened } = this;
-    return opened === null || opened.discussions.attachMode.thread === null ? null : opened;
+    const modes = [opened?.canvasThreads.attachMode, opened?.discussions.attachMode];
+    return modes.find((mode) => mode !== undefined && mode.thread !== null) ?? null;
   }
 
   get isOffered(): boolean {
@@ -272,11 +294,34 @@ export class EditorDiscussions {
     return { state: "deleted", lastName, deletedBy };
   }
 
-  /** Remembers the names of objects that the diagram does not have any more. */
+  /** Remembers the names of objects that the diagram does not have any more, and where their pins were. */
   noteDeleted(entries: readonly IndexEntry[]): void {
     for (const entry of entries) {
+      this.#noteSpotsOn(entry);
       // With its schema, as the server keeps it.
       this.#deletedObjects.set(entry.id, { lastName: shownNameOf(entry), deletedBy: null });
+    }
+  }
+
+  /**
+   * While the canvas shows no pins it does not note where they are, as in the view Code. The object is
+   * still in the index when its own change is what deletes it.
+   */
+  #noteSpotsOn(entry: IndexEntry): void {
+    if (this.pinMoves.hasCanvas || entry.kind === "note") {
+      return;
+    }
+    const region = entry.kind === "group" ? this.#ports.index.groupRegionOf(entry.id) : entry;
+    for (const thread of this.summary.canvasThreads) {
+      if (thread.anchor.kind === "diagram" || thread.anchor.id !== entry.id) {
+        continue;
+      }
+      if (region === null) {
+        this.pinMoves.seenSpots.forget(thread.id);
+      } else {
+        const { x, y, w: width, h: height } = region;
+        this.pinMoves.seenSpots.note(thread, spotOfPin(thread.pin, { x, y, width, height }));
+      }
     }
   }
 

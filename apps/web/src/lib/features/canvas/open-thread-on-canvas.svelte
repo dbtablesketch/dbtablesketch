@@ -54,8 +54,8 @@
   const findObject: FindObject = (kind, objectId) => discussions.findObject(kind, objectId);
   /** The pin that the bubble is beside, null while the canvas does not have it. */
   const pin = $derived(
-    pinsOnCanvas(discussions.pinnedThreads, findObject, boxOf).find(({ threads }) =>
-      threads.some(({ threadId }) => threadId === open.threadIds[0]),
+    pinsOnCanvas(discussions.pinnedThreads, findObject, boxOf, discussions.pinMoves.seenSpots).find(
+      ({ threads }) => threads.some(({ threadId }) => threadId === open.threadIds[0]),
     ) ?? null,
   );
   // The numbers can be from before the thread, and somebody else can delete it: the bubble stays then.
@@ -169,6 +169,7 @@
         : canvasThreadMessages.threadsHere(gatheredThreads.length)}
       pinBox={boxOfPin(spotOnScreen, 1)}
       {canvasSize}
+      isHidden={discussions.pinMoves.draggedThreadId !== null || discussions.pinMoves.isConnecting}
       onClose={() => open.close()}
     >
       {#if open.gatheredIds !== null}
@@ -194,6 +195,10 @@
           onBack={() => open.close()}
           onShowOnCanvas={() => {}}
           onCopyLink={(threadId) => void copyLink(threadId)}
+          onAttachElsewhere={() => discussions.pinMoves.startConnecting(thread)}
+          onDetach={() => discussions.pinMoves.disconnect(thread.id)}
+          isMenuWanted={open.isMenuWanted}
+          onMenuShown={() => (open.isMenuWanted = false)}
           onFocusShown={focusBubble}
         />
       {/if}

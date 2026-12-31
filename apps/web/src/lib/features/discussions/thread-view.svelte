@@ -67,6 +67,10 @@
     onAttachElsewhere?: () => void;
     /** Puts the thread on the whole diagram; not offered without it. */
     onDetach?: () => void;
+    /** Whether its menu is to be open, as after a right-click on its pin. */
+    isMenuWanted?: boolean;
+    /** The menu was opened then, or there is none. */
+    onMenuShown?: () => void;
     /** Puts the focus on what the panel shows after this thread is gone from it. */
     onFocusShown: () => void;
     /** The name of the button that closes the bubble. */
@@ -90,6 +94,8 @@
     onCopyLink,
     onAttachElsewhere,
     onDetach,
+    isMenuWanted = false,
+    onMenuShown,
     onFocusShown,
     closeLabel = discussionMessages.back,
   }: Props = $props();
@@ -285,6 +291,15 @@
     mayWrite && (onAttachElsewhere !== undefined || canDeleteThread(reader, view)),
   );
 
+  let isMenuOpen = $state(false);
+  $effect(() => {
+    // Before the thread is read it is not known what the menu has.
+    if (isMenuWanted && view.kind !== "loading") {
+      isMenuOpen = view.kind === "ready" && hasThreadMenu;
+      onMenuShown?.();
+    }
+  });
+
   let isDeleteOpen = $state(false);
   /** The message to delete, null for the whole discussion. */
   let messageToDelete = $state.raw<DiscussionMessage | null>(null);
@@ -405,7 +420,7 @@
           <LinkIcon aria-hidden="true" />
         </Button>
         {#if hasThreadMenu}
-          <DropdownMenu.Root>
+          <DropdownMenu.Root bind:open={isMenuOpen}>
             <DropdownMenu.Trigger>
               {#snippet child({ props })}
                 <Button
@@ -439,12 +454,12 @@
                     onAttachElsewhere();
                   }}
                 >
-                  {discussionMessages.attaching.attachElsewhere}
+                  {words.attaching.attachElsewhere}
                 </DropdownMenu.Item>
               {/if}
               {#if onDetach && anchor.kind !== "diagram"}
                 <DropdownMenu.Item disabled={thread.isAttaching} onSelect={onDetach}>
-                  {discussionMessages.attaching.detach}
+                  {words.attaching.detach}
                 </DropdownMenu.Item>
               {/if}
               {#if canDeleteThread(reader, view)}

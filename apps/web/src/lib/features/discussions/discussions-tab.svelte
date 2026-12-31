@@ -29,7 +29,11 @@
     end={discussions.end}
     newThreadAnchor={() => discussions.selectedAnchor}
     {onShowOnCanvas}
-    {whenCanvasShown}
+    whenCanvasShown={(then) => {
+      // One thing is chosen at a time.
+      opened.canvasThreads.attachMode.cancel();
+      whenCanvasShown(then);
+    }}
     onCopyLink={(threadId) => void copyLink(threadId)}
   />
 {/snippet}

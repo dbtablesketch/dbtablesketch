@@ -4,6 +4,9 @@ import type { ThreadWords } from "#lib/features/discussions/thread-words.ts";
 
 import { discussionMessages } from "./discussion-messages.ts";
 
+/** "table users", or "table" without a name. */
+const named = (kind: string, name: string | null) => (name === null ? kind : `${kind} ${name}`);
+
 const answers = (answerCount: number) =>
   answerCount === 0 ? "no replies" : discussionMessages.answers(answerCount);
 
@@ -69,6 +72,18 @@ export const canvasThreadMessages = {
         title: "Delete this thread?",
         text: discussionMessages.deleteDialog.thread.text,
       },
+    },
+    /** Connect to and Disconnect (DS-13.3), and what came of moving a pin. */
+    attaching: {
+      attachElsewhere: "Connect to",
+      detach: "Disconnect",
+      choose: "Choose the table or group for this thread.",
+      attached: (kind, name) => `The thread is connected to the ${named(kind, name)}`,
+      detached: "The thread is not connected any more",
+      objectGone: (kind, name) =>
+        `The saved diagram does not have the ${named(kind, name)}. The thread stays where it was.`,
+      notAllowed: "You can no longer write here. The thread stays where it was.",
+      offline: "The connection was lost. The thread stays where it was.",
     },
     answerReopens: "Your reply opens this thread again.",
     viewOnly: "You can read threads here. Ask for comment access to write.",

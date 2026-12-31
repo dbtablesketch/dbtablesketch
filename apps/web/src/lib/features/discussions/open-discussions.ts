@@ -53,6 +53,7 @@ export async function openDiscussions(
       unexpectedAnswer: discussionMessages.requests.unexpectedAnswer,
       whenDiagramStored,
       tellOfAttaching,
+      ...(kind === "canvas_thread" && { words: canvasThreadMessages.words }),
     });
   };
   return {

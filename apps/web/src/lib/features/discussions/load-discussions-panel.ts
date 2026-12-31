@@ -16,6 +16,7 @@ import { createDiscussionShortcutSection } from "./discussion-commands.ts";
 import DiscussionsTab from "./discussions-tab.svelte";
 import LeaveUnsentTextDialog from "./leave-unsent-text-dialog.svelte";
 import { EditorDiscussions, type EditorDiscussionsPorts } from "./editor-discussions.svelte.ts";
+import { tellOfAttaching } from "./tell-of-attaching.ts";
 
 /** Loaded when the Thread tool is first chosen (DS-13.6). */
 const loadNewThread = async () =>
@@ -71,6 +72,7 @@ export const discussionsInEditor =
             | "tellOfThreadTool"
             | "loadThreadBubble"
             | "tellThreadNotLoaded"
+            | "tellOfPin"
           >,
         ) =>
           new EditorDiscussions({
@@ -82,6 +84,7 @@ export const discussionsInEditor =
             },
             loadThreadBubble,
             tellThreadNotLoaded: () => toast.error(canvasThreadCommandMessages.threadNotLoaded),
+            tellOfPin: tellOfAttaching,
             readSummary: async () =>
               (await import("./read-discussion-summary.ts")).readDiscussionSummary(diagramId),
             open: async (onChange) =>

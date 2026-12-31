@@ -167,7 +167,12 @@ export interface DiscussionRequests {
   readThread(threadId: string, cursor: string | null): Promise<ThreadPage>;
   markThreadRead(threadId: string, messageId: string): Promise<void>;
   setThreadStatus(threadId: string, status: DiscussionStatus): Promise<DiscussionThread>;
-  attachThread(threadId: string, anchor: DiscussionAnchor): Promise<DiscussionThread>;
+  /** With where its pin is from then on, for a canvas thread alone (DS-13.3). */
+  attachThread(
+    threadId: string,
+    anchor: DiscussionAnchor,
+    pin?: PinPlace,
+  ): Promise<DiscussionThread>;
 }
 
 /**
@@ -284,9 +289,14 @@ export class DiscussionsClient implements DiscussionRequests {
     return this.#read(await this.#requester.send<unknown>("PUT", path, { status }), threadOf);
   }
 
-  async attachThread(threadId: string, anchor: DiscussionAnchor): Promise<DiscussionThread> {
+  async attachThread(
+    threadId: string,
+    anchor: DiscussionAnchor,
+    pin?: PinPlace,
+  ): Promise<DiscussionThread> {
     const path = `${this.#threadPath(threadId)}/anchor`;
-    return this.#read(await this.#requester.send<unknown>("PUT", path, { anchor }), threadOf);
+    // A discussion is sent without the field.
+    return this.#read(await this.#requester.send<unknown>("PUT", path, { anchor, pin }), threadOf);
   }
 
   #threadPath(threadId: string): string {

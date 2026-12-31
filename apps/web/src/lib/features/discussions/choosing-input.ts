@@ -5,8 +5,13 @@
 import type { DiscussedObjectId } from "#lib/server-api/discussions-client.ts";
 
 export type ChoosingPorts = {
-  choose(object: DiscussedObjectId): void;
+  /** `clicked` is the click on the canvas that chose it, null for a key and for the list. */
+  choose(object: DiscussedObjectId, clicked: MouseEvent | null): void;
   cancel(): void;
+  /** What a click on the canvas chooses, in place of the element under it, as for a pin. */
+  objectAtPoint?: ((clicked: MouseEvent) => DiscussedObjectId | null) | undefined;
+  /** Whether it can be chosen, everything without it. */
+  canChoose?: ((object: DiscussedObjectId) => boolean) | undefined;
   /** The table at a point where tables are drawn as rectangles, without elements of their own. */
   tableAtPoint?(clientX: number, clientY: number): string | null;
 };
@@ -162,16 +167,24 @@ export function listenForChoice(ports: ChoosingPorts): () => void {
   stopLastChoice();
   let isChosen = false;
 
-  function chooseAt(target: Element, { clientX, clientY }: MouseEvent) {
+  const canChoose = (object: DiscussedObjectId) => ports.canChoose?.(object) ?? true;
+
+  function objectOnCanvas(target: Element, event: MouseEvent): DiscussedObjectId | null {
+    // A click by a key has no place.
+    return ports.objectAtPoint !== undefined && event.detail > 0
+      ? ports.objectAtPoint(event)
+      : (canvasObjectAt(target) ?? rectangleAt(target, event.clientX, event.clientY));
+  }
+
+  function chooseAt(target: Element, event: MouseEvent) {
     if (isChosen) {
       return;
     }
-    const object = isOnDiagram(target)
-      ? (canvasObjectAt(target) ?? rectangleAt(target, clientX, clientY))
-      : listedObjectAt(target);
-    if (object !== null) {
+    const isOnCanvas = isOnDiagram(target);
+    const object = isOnCanvas ? objectOnCanvas(target, event) : listedObjectAt(target);
+    if (object !== null && canChoose(object)) {
       isChosen = true;
-      ports.choose(object);
+      ports.choose(object, isOnCanvas && event.detail > 0 ? event : null);
     }
   }
 
@@ -208,9 +221,9 @@ export function listenForChoice(ports: ChoosingPorts): () => void {
     const object = canvasObjectOfStop(target);
     if (object !== null) {
       swallow(event);
-      if (!event.repeat) {
+      if (!event.repeat && canChoose(object)) {
         isChosen = true;
-        ports.choose(object);
+        ports.choose(object, null);
       }
     }
   }

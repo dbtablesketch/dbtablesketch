@@ -2821,7 +2821,12 @@
             {#snippet threadPins(canvasView: CanvasLayerView)}
               {#await discussionsInEditor?.loadThreadPins() then ThreadPins}
                 {#if ThreadPins && discussions}
-                  <ThreadPins {discussions} {colorsHere} {canvasView} />
+                  <ThreadPins
+                    {discussions}
+                    {colorsHere}
+                    {canvasView}
+                    isOffline={liveSaving?.isOffline ?? false}
+                  />
                 {/if}
               {/await}
             {/snippet}
@@ -2858,13 +2863,23 @@
             {#snippet choosingLine()}
               {#await choosingDiscussions?.loadChoosingLine() then ChoosingLine}
                 {#if ChoosingLine && discussions && choosingDiscussions}
-                  <ChoosingLine.default
-                    attachMode={choosingDiscussions.discussions.attachMode}
-                    findObject={(kind, objectId) => discussions.findObject(kind, objectId)}
-                    mayWrite={discussions.level !== "view"}
-                    isOffline={liveSaving?.isOffline ?? false}
-                    {tableAtPoint}
-                  />
+                  <!-- Another mode takes the input anew. -->
+                  {#key discussions.choosingMode}
+                    <ChoosingLine.default
+                      attachMode={discussions.choosingMode ??
+                        choosingDiscussions.discussions.attachMode}
+                      words={discussions.pinMoves.isConnecting
+                        ? choosingDiscussions.canvasThreadWords
+                        : undefined}
+                      pinMoves={discussions.pinMoves.isConnecting
+                        ? discussions.pinMoves
+                        : undefined}
+                      findObject={(kind, objectId) => discussions.findObject(kind, objectId)}
+                      mayWrite={discussions.level !== "view"}
+                      isOffline={liveSaving?.isOffline ?? false}
+                      {tableAtPoint}
+                    />
+                  {/key}
                 {/if}
               {/await}
             {/snippet}
