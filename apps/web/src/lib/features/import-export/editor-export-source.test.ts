@@ -765,7 +765,8 @@ describe("editor export source", () => {
       }
       const [file] = await Promise.all(files.splice(0));
       expect(file!.fileName).toBe("every-field.dbts.html");
-      expect(file!.mediaType).toBe("text/html");
+      // Bun, which runs the tests, adds the character set.
+      expect(file!.mediaType).toMatch(/^text\/html\b/);
       expect(file!.text).toContain('<a href="https://example.test/app/" ');
       expect(file!.text).toContain('data-saves-diagram-as="every-field.dbts.json"');
       const data = /<template [^>]+>([\w-]+)<\/template>/.exec(file!.text)![1]!;

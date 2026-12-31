@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/files-with-the-diagram` | 2026-12-30 |
 | Branch | `feat/files-with-the-diagram` from `feat/docs-in-the-palette` (local) at `49a807fd` | 2026-12-30 |
 | Commits | `<type>:[#419] summary` | 2026-12-30 |
-| Pull request | draft into `develop`, opened by part 7 | 2026-12-31 |
+| Pull request | #1483, a draft into `develop`; merges after 0.5.0, #1437 and #1442 | 2026-12-31 |
 | CI | every part | 2026-12-30 |
 | Issues | #419 (EX-13) and #420 (EX-14); part sub-issues #1465 to #1471 (label `part`) | 2026-12-30 |
 | Criteria | EX-13.1 to EX-13.7, EX-14.1 to EX-14.6 (tests name them; the adviser ticks them at the fold) | 2026-12-30 |
@@ -115,9 +115,11 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Handoff
 
 - Done: parts 1 to 7, all on `feat/files-with-the-diagram`, pushed with develop and #1442's last commit in it (2026-12-31). Part 7: a `.dbts.html` opens in the app from Open file, File > Open, a drop, the launchpad's Open a file and the Import dialog's Upload a file, as an image does, whatever its size up to the bound; another HTML file says "This file holds no diagram." Open, the launchpad, the start page and the Import dialog name HTML files in their texts.
-- Left: read the first CI run of the whole plan and fix what it finds, run the measurement of D7, then `gh pr ready`. The merge waits for 0.5.0. Of part 7's Done when, "every check passes" and `firstLoadGzipBytes` are open until then.
-- Local checks of part 7: Prettier and ESLint find nothing in the changed files. The type check has only the 5 errors of before in `apps/web/src/lib/core/` (the WebAssembly modules are not built in this worktree). No Rust changed.
-- **Which test proves which criterion** (none has run):
+- Left: every check on the head commit of #1483, then `gh pr ready`. The adviser merges, after 0.5.0, #1437 and #1442.
+- Local checks: Prettier, ESLint and the type check find nothing (with CI's WebAssembly modules in `apps/web/src/lib/core/wasm-modules/`, which git ignores). No Rust changed.
+- **CI**: the first run of the whole plan, on `9b89dc63`, failed in 12 tests, and nothing of them was wrong in the feature. Seven unit tests read `text/html`, to which Bun adds a character set. Three server tests waited for "not saved yet", which a server never says: a draft there has "unsaved changes", and Create in the launchpad stores at once, so EX-13.1's test opens a draft from a link now. DS-03.3 showed an old rounding error of the design preview: the glide of its zoom could end just below 25%, where columns' names are not drawn (6.7% of the starts), and it now ends at the zoom asked for. AI-09.1 (performance) is a slow runner: `develop`'s passing run had a task of 100 ms in its first attempt too.
+- Sizes, measured with CI's WebAssembly modules: first load 182,049 of 190,000 bytes, total 1,134,502 of 1,160,000. No budget changed.
+- **Which test proves which criterion** (first run 2026-12-31, see CI above):
   - EX-13.1: `export-with-diagram-preview.spec.ts` (both pages, the keyboard and axe too), `tests/server/export-with-diagram.spec.ts`, `editor-export-source.test.ts`.
   - EX-13.2: `png-chunks.test.ts`, `write-diagram-into-image.test.ts`, `editor-export-source.test.ts`, `tests/e2e/export-with-diagram.spec.ts`.
   - EX-13.3: `editor-export-source.test.ts`, `tests/e2e/export-with-diagram.spec.ts`.
@@ -131,12 +133,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - EX-14.4: `write-diagram-html.test.ts`, `tests/e2e/open-html-file.spec.ts`.
   - EX-14.5: `read-diagram-html.test.ts`, `files-with-diagram.test.ts`, `tests/e2e/open-html-file-in-the-app.spec.ts`, `tests/server/open-html-file.spec.ts`.
   - EX-14.6: `write-diagram-html.test.ts`, `tests/e2e/export-html-file.spec.ts` (axe on the page in both themes is there too).
-- **Not run yet, by file**. Everything named above, and the existing tests that go through changed code:
-  - Vitest in `apps/web/src/lib/`: `snapshot-link.test.ts` (its reader of base64url is new), `preview-export-source.test.ts`, `import-flow.svelte.test.ts`, `diagram-storage-controller.svelte.test.ts`; `crates/dbtablesketch-wasm/tests/wasm-core.test.ts` (EX-11.4); the website's `product-facts.test.ts`, `feature-comparison.test.ts` and `landing-page.spec.ts`.
-  - Playwright in `apps/web/tests/e2e/`: `export-dialog-formats.spec.ts`, `export-design-preview.spec.ts`, `core-wasm-export-loading.spec.ts` (PG-10.2), `export-every-format.spec.ts`, `export-images.spec.ts`, `offline-feature-tour.spec.ts`, and every spec that uses `dropFile`.
-  - Playwright in `apps/web/tests/server/`: `diagrams-launchpad.spec.ts` (the label of Open a file is longer), `export-every-format.spec.ts`, `sharing-image.spec.ts`, `discussions-badges-hidden.spec.ts`, `discussions-in-documents.spec.ts`.
-  - Not measured: `firstLoadGzipBytes` and `totalGzipBytes`, for any part. Part 7 adds one entry of the registry and longer texts to the first load; the reader and its messages are loaded on demand and by the idle prefetch.
-- Look first at: the times of 1 second in `read-diagram-html.test.ts`, `read-diagram-from-image.test.ts` and EX-13.6 on a slow runner; the test with 2,000 tables in `open-html-file-in-the-app.spec.ts`; "unpacking stops at 64 MiB"; the Back test of `open-html-file.spec.ts`, which needs the navigation type `back_forward` for a `file://` page; `navigator.onLine` in an offline context; the attack fixture of `export-html-file.spec.ts`; and pixel comparisons of the start page, whose hint for a drop is longer.
 - **What rests on D7, which is still not measured** (all in `page-script.ts`): going to an `http:` address from the disk, a long hash that arrives whole (open for WebKit; if not, lower the bound in `write-diagram-html.ts`, `fitsInLink`), a download from a `blob:` address (open for WebKit), and a script allowed by its hash from `file://`. The measurement in three browsers is in `~/prefetch/dbtablesketch/files-with-the-diagram/from-the-disk/`; `job.yml` there says how. Write its answers into D7. Playwright's WebKit on Linux is not Safari.
 - For a change of the page: after every change of its script or style make the hashes again (D17). A kind of file that holds a diagram is one entry of `fileWithDiagramKinds` in `storage/files-with-diagram.ts`.
 - Decisions: D7 to D25.

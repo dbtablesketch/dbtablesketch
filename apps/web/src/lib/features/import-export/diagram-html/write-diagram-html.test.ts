@@ -34,7 +34,8 @@ async function pageOf(documentText: string, page: Partial<DiagramHtmlPage> = {})
     documentFileName: "shop.dbts.json",
     ...page,
   });
-  expect(file.type).toBe("text/html");
+  // Bun, which runs the tests, adds the character set.
+  expect(file.type).toMatch(/^text\/html\b/);
   return file.text();
 }
 

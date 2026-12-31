@@ -89,7 +89,8 @@ test("EX-14.5 Open file opens the HTML file as a draft that only Save puts on th
   const openChooser = () => page.getByRole("button", { name: "Open file" }).click();
   await chooseImage(page, openChooser, { name: "shop.dbts.html", bytes: html });
   const diagramId = await openedDiagramId(page, onlineShopId);
-  await expect(page.getByTestId("saved-state")).toHaveText("not saved yet");
+  // On a server Save never asks where, so its status has no "not saved yet".
+  await expect(page.getByTestId("saved-state")).toHaveText("unsaved changes");
   expect(await idsOnServer(page)).toEqual([onlineShopId]);
   await page.keyboard.press("ControlOrMeta+s");
   await expect.poll(() => idsOnServer(page)).toContain(diagramId);

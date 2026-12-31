@@ -3,6 +3,7 @@
 // pictures the editor sends by itself never hold the diagram (EX-13.7).
 import type { Page } from "@playwright/test";
 
+import { linkHash, linkSql } from "../e2e/diagram-links-pages";
 import { downloadBytes, exportDialog, openExportWithFormat } from "../e2e/export-images-pages";
 import {
   chunkTypesOf,
@@ -11,6 +12,7 @@ import {
   includeDiagramOption,
   wordsFoundIn,
 } from "../e2e/images-with-diagram";
+import { expectTablesInStatusBar } from "../e2e/import-dialog-pages";
 import {
   accessChoice,
   accessDialog,
@@ -70,10 +72,11 @@ test("EX-13.1 it starts off for a diagram that is not saved on the server yet", 
   page,
 }) => {
   await setUpThroughApi(page.request);
-  await page.goto("/?new");
-  await page.getByRole("dialog").getByRole("button", { name: "Create" }).click();
+  // A link opens a draft that only Save creates on the server.
+  await page.goto(`/${linkHash("ddl", linkSql)}`);
   await expect(page).toHaveURL(/\/d\/[^/?#]+$/);
-  await expect(page.getByTestId("saved-state")).toHaveText("not saved yet");
+  await expectTablesInStatusBar(page, 2);
+  await expect(page.getByTestId("saved-state")).toHaveText("unsaved changes");
   await expectOptionAtFirst(page, false);
 });
 
