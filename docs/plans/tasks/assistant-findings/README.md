@@ -2,7 +2,7 @@
 
 Task B7 of the building order (`docs/plans/03-feature-scope.md`, Building order of Phase 4 and Phase 4b), milestone 0.5.0, server mode only (decision D32). After it the assistant offers the four things people ask first, a review of the schema comes as cards that can be applied one by one or together, and a suggestion says first what gets lost.
 
-The work is six parts. Run each one in its own new session so the context stays small.
+The work is seven parts. Run each one in its own new session so the context stays small.
 
 ## How to start a part
 
@@ -34,7 +34,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Commits | `<type>:[#194] summary` | 2026-12-30 |
 | Pull request | none yet, see Local only below | 2026-12-30 |
 | CI | every part | 2026-12-30 |
-| Issues | #194 (AI-04), with #192 (AI-02), #195 (AI-05) and #196 (AI-06); part sub-issues #1459 to #1464 (label `part`) | 2026-12-30 |
+| Issues | #194 (AI-04), with #192 (AI-02), #195 (AI-05) and #196 (AI-06); part sub-issues #1459 to #1464 and #1489 (label `part`) | 2026-12-30 |
 | Criteria | AI-02.1 to AI-02.3, AI-04.1 to AI-04.6, AI-05.2, AI-05.3 and AI-06.7 (tests name them; the adviser ticks them at the fold) | 2026-12-30 |
 
 ## Rules for every part
@@ -52,7 +52,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - Tests use the fake provider inside of the test; none needs the network or a key.
 - A sentence for people is counted by the core and not taken from the model's words.
 - Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
-- **Local only for now** (owner, 2026-12-31): GitHub gives the account no runners, so nothing is pushed, no pull request is opened and no workflow is started until the adviser writes here that it is over. This goes before every other line about pushing, pulling, pull requests and CI in this plan and its parts. A part commits locally, runs the local checks, ticks itself in Status, names in Handoff each test that has not run, and ends. The last part writes the pull request's description to `~/prefetch/dbtablesketch/assistant-findings/body.md`.
+- **Local only for now** (owner, 2026-12-31; it ends for part 7 as its file says, once #1431 has merged): nothing is pushed, no pull request is opened and no workflow is started until the adviser writes here that it is over. This goes before every other line about pushing, pulling, pull requests and CI in this plan and its parts. A part commits locally, runs the local checks, ticks itself in Status, names in Handoff each test that has not run, and ends. The last part writes the pull request's description to `~/prefetch/dbtablesketch/assistant-findings/body.md`.
 
 ## Shared result files
 
@@ -68,6 +68,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 | 4 | `part-04-apply-cards.md` | opus | #1462 | Apply on a card, Review selected, and cards that follow the diagram (AI-04.4, AI-04.5) |
 | 5 | `part-05-what-gets-lost.md` | opus | #1463 | Losses first, and issues added and solved, in message, card and review (AI-05.2, AI-05.3) |
 | 6 | `part-06-arrange-and-ready.md` | opus | #1464 | The layout card, keyboard and attacks over everything new, the pull request ready (AI-06.7) |
+| 7 | `part-07-smaller-and-ready.md` | opus | #1489 | The panel within its budget, every test of the plan run, and the pull request ready |
 
 ## Status
 
@@ -78,6 +79,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 4 Apply one, or several together (2026-12-31, local only: its tests have not run, and nobody has looked at it in a browser)
 - [x] Part 5 What gets lost, and new issues (2026-12-31, local only: its tests have not run, and nobody has looked at it in a browser)
 - [x] Part 6 Arrange tables, and ready (2026-12-31, local only: its tests have not run, nobody has looked at it in a browser, and there is no pull request yet)
+- [ ] Part 7 A smaller panel, every test run, and ready
 
 ## Decisions
 
