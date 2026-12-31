@@ -217,3 +217,17 @@ export async function withMachineSpeed(
     await logSpeed("after");
   }
 }
+
+/** What the page holds once what can go is gone: the collector walks through all of it each time. */
+export async function describeKeptMemory(page: Page): Promise<string> {
+  await page.requestGC();
+  const session = await page.context().newCDPSession(page);
+  await session.send("Performance.enable");
+  const { metrics } = await session.send("Performance.getMetrics");
+  await session.detach();
+  const valueOf = (name: string) => metrics.find((metric) => metric.name === name)?.value ?? NaN;
+  return (
+    `kept: ${(valueOf("JSHeapUsedSize") / 1_000_000).toFixed(1)} MB of the scripts, ` +
+    `${valueOf("Nodes")} nodes, ${valueOf("JSEventListeners")} listeners`
+  );
+}

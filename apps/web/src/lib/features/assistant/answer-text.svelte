@@ -5,26 +5,61 @@
 <script lang="ts">
   import { untrack, type Snippet } from "svelte";
 
-  import MessageText from "#lib/features/discussions/message-text/message-text.svelte";
-
+  import AnswerSection from "./answer-section.svelte";
+  import {
+    elementOfTemplate,
+    pressedButtonIn,
+    type AnswerButtons,
+  } from "./answer-section-drawing.ts";
   import { AnswerSectionReader, mostNewCharacters, textToDrawNext } from "./answer-sections.ts";
+  import type { TableNames } from "./named-table.ts";
   import { likelyHeight, skippedOutOfView } from "./skipped-out-of-view.ts";
+  import TableNameButton from "./table-name-button.svelte";
 
   type Props = {
     text: string;
-    codeBlockActions: Snippet<[code: string]>;
-    inlineCode: Snippet<[code: string]>;
+    /** The button below a block of code. Its copies in the answer call `onCopyCode`. */
+    copyCodeButton: Snippet;
+    onCopyCode: (code: string) => void;
+    /** The diagram's tables, whose names locate them (AI-06.6). */
+    tableNames: TableNames;
+    onLocateTable: (tableId: string) => void;
     /** Changes what is above everything that was drawn, without moving that. */
     growAbove: (change: () => void) => void;
     /** Called once all of the text that was there from the start is on the page. */
     onDrawn: () => void;
   };
 
-  let { text, codeBlockActions, inlineCode, growAbove, onDrawn }: Props = $props();
+  let { text, copyCodeButton, onCopyCode, tableNames, onLocateTable, growAbove, onDrawn }: Props =
+    $props();
 
   const sectionsPerFrame = 1;
   /** New pieces wait so long after the last ones were drawn: each time the last section is read again. */
   const drawingPauseMilliseconds = 50;
+
+  let copyCodeTemplate: HTMLTemplateElement;
+  let locateTableTemplate: HTMLTemplateElement;
+  let buttons: AnswerButtons | null = null;
+
+  function getButtons(): AnswerButtons {
+    buttons ??= {
+      copyCode: elementOfTemplate(copyCodeTemplate),
+      locateTable: elementOfTemplate(locateTableTemplate),
+    };
+    return buttons;
+  }
+
+  function pressButton(event: MouseEvent) {
+    const pressed = pressedButtonIn(event);
+    if (pressed === null) {
+      return;
+    }
+    if ("tableId" in pressed) {
+      onLocateTable(pressed.tableId);
+    } else {
+      onCopyCode(pressed.copiedCode);
+    }
+  }
 
   const reader = new AnswerSectionReader();
   let drawnText = $state(untrack(() => text));
@@ -97,14 +132,21 @@
   });
 </script>
 
-<div class="flex min-w-0 flex-col gap-2">
+<!-- Before the sections, which make copies of what is in them. -->
+<template bind:this={copyCodeTemplate}>{@render copyCodeButton()}</template>
+<template bind:this={locateTableTemplate}
+  ><TableNameButton name="" tableId="" {onLocateTable} /></template
+>
+<!-- The buttons in the text have the keyboard's way to press them, and this hears of it. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div class="flex min-w-0 flex-col gap-2" onclick={pressButton}>
   {#each sections.slice(firstShownSection, drawnSectionsEnd) as section, index (firstShownSection + index)}
     <!-- Without this each new piece has the browser lay out all of a long text again. -->
     <div
       class={sections.length > 1 ? skippedOutOfView : ""}
       style:contain-intrinsic-block-size={likelyHeight(section.text.length)}
     >
-      <MessageText nodes={section.nodes} {codeBlockActions} {inlineCode} />
+      <AnswerSection {section} {tableNames} {getButtons} />
     </div>
   {/each}
 </div>

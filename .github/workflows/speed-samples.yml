@@ -16,8 +16,13 @@ defaults:
     shell: bash
 
 jobs:
+  # Part 2 compares a change with the app before it, on the same runners: `before` has the app's code of
+  # the commit in APP_BEFORE, and all else is the same.
   build:
-    name: speed samples build
+    name: speed samples build (${{ matrix.app }})
+    strategy:
+      matrix:
+        app: [before, after]
     # The system of the jobs that run the binary.
     runs-on: ubuntu-24.04
     outputs:
@@ -36,6 +41,11 @@ jobs:
           fi
         env:
           BEFORE: ${{ github.event.before }}
+      - if: steps.changes.outputs.measures == 'true' && matrix.app == 'before'
+        name: The app as it was
+        run: git checkout "$APP_BEFORE" -- apps/web/src
+        env:
+          APP_BEFORE: b540bd92625e998c9904871e78b298b4c66659eb
       - if: steps.changes.outputs.measures == 'true'
         name: Install the pinned toolchain (rust-toolchain.toml)
         run: rustup toolchain install
@@ -62,12 +72,15 @@ jobs:
       - if: steps.changes.outputs.measures == 'true'
         name: Pack the binary and the modules for the runners that measure
         run: |
+          mv target/release/dbtablesketch "target/release/dbtablesketch-$APP"
           tar --create --zstd --file "$RUNNER_TEMP/speed-samples-build.tar.zst" \
-            target/release/dbtablesketch apps/web/src/lib/core/wasm-modules
+            "target/release/dbtablesketch-$APP" apps/web/src/lib/core/wasm-modules
+        env:
+          APP: ${{ matrix.app }}
       - if: steps.changes.outputs.measures == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: speed-samples-build
+          name: speed-samples-build-${{ matrix.app }}
           path: ${{ runner.temp }}/speed-samples-build.tar.zst
           retention-days: 1
           compression-level: 0
@@ -101,11 +114,14 @@ jobs:
       - if: needs.build.outputs.measures == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: speed-samples-build
+          pattern: speed-samples-build-*
           path: ${{ runner.temp }}
       - if: needs.build.outputs.measures == 'true'
         name: Unpack them where a build puts them
-        run: tar --extract --zstd --file "$RUNNER_TEMP/speed-samples-build.tar.zst"
+        run: |
+          for app in before after; do
+            tar --extract --zstd --file "$RUNNER_TEMP/speed-samples-build-$app/speed-samples-build.tar.zst"
+          done
       # The app's tsconfig extends one that SvelteKit writes, and Playwright reads it.
       - if: needs.build.outputs.measures == 'true'
         working-directory: apps/web
@@ -118,14 +134,22 @@ jobs:
         name: The processor of this runner
         run: lscpu | grep -E "^(Model name|CPU\(s\)|CPU max MHz|BogoMIPS|L3 cache)"
       # The trace of the collections lengthened no task (README of the plan, Handoff), so it stays on.
+      # Every other runner begins with the other app, so that neither always has the warmer machine.
       - if: needs.build.outputs.measures == 'true'
-        name: The three tests, three times each
+        name: The long text three times with each app
         working-directory: apps/web
         run: |
-          bunx playwright test -c playwright.performance.config.ts --repeat-each=3 \
-            -g "AI-03.4 a text|PR-03.7|PF-01.5" 2>&1 | tee "$RUNNER_TEMP/samples-on.log" || true
+          apps="before after"
+          if [ $((RUNNER_NUMBER % 2)) -eq 0 ]; then
+            apps="after before"
+          fi
+          for app in $apps; do
+            DBTABLESKETCH_BINARY="$GITHUB_WORKSPACE/target/release/dbtablesketch-$app" \
+              bunx playwright test -c playwright.performance.config.ts --repeat-each=3 \
+              -g "AI-03.4 a text" 2>&1 | tee "$RUNNER_TEMP/samples-$app.log" || true
+          done
         env:
-          DBTABLESKETCH_BINARY: ${{ github.workspace }}/target/release/dbtablesketch
+          RUNNER_NUMBER: ${{ matrix.runner }}
       - if: always() && needs.build.outputs.measures == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

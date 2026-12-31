@@ -78,8 +78,11 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D2 (2027-01-01, adviser): the sampling job of part 1 is temporary: it is on this branch only and part 4 takes it out before `gh pr ready`. Reason: about one `performance` job in five failed, so a cure can only be seen in many runs, and the required checks must not change.
 - D3 (2027-01-01, adviser): no line in the changelog unless people can notice a change. Reason: the changelog is written for users.
 - D4 (2027-01-01, part 1): the sampling job is a workflow of its own, `.github/workflows/speed-samples.yml`, and not a job in `ci.yml`. Reason: `scripts/ci/workflow-gates.test.ts` (DR-02.3) lets no job of `ci.yml` stay out of the `passed` gate. It runs on a push to this branch that changes more than `docs/`, and a miss does not turn it red. Part 4 deletes the file and sets the count of Chromium jobs in that test back to 6.
+- D5 (2027-01-01, part 2): the text of an answer is drawn by a script (`answer-section-drawing.ts`) and not by components, with one listener for all of its buttons; `message-text.svelte` stays for the discussions and for what the person wrote. Reason: a component for each word in code, item and block keeps effects and closures for thousands of elements for good, and each is work for the frame that draws it. A unit test compares the two after every piece of a growing text, so they cannot drift apart.
 
 ## Handoff
+
+- Part 2 under way: D5 is in, its samples (the app before and after it on the same eight runners) are not read yet.
 
 - Done: part 1. The log of each counted attempt of AI-03.4 (the text), PR-03.7 and PF-01.5 names the collections in its long tasks and the longest one outside them (`apps/web/tests/performance/garbage-collections.ts`), and a fixed piece of work is timed before and after each test. No limit, number of attempts or size of a measurement changed.
 - Checked by the adviser on the commits, the table of samples against its two runs' numbers, and that no limit changed

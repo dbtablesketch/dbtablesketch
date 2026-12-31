@@ -1,7 +1,7 @@
 <!-- One message of the chat, of the person or of the assistant. Both texts show as DS-10.1's Markdown
   without links (AI-01.8). An answer goes on with its suggestion and with how it ended. -->
 <script lang="ts" module>
-  /** Made once: a long chat has thousands of these buttons. */
+  /** Made once for all messages. */
   const copyCodeClass = buttonVariants({ variant: "ghost", size: "xs" });
 </script>
 
@@ -25,7 +25,6 @@
   import type { FindingActions } from "./finding-list.svelte";
   import type { NamedGroup, TableNames } from "./named-table.ts";
   import { likelyHeight, skippedOutOfView } from "./skipped-out-of-view.ts";
-  import TableNameButton from "./table-name-button.svelte";
 
   type Props = {
     message: ChatMessage;
@@ -79,6 +78,8 @@
     }
   });
 
+  const copyCode = (code: string) => void copyText(code, assistantMessages.codeCopy);
+
   let answer = $state<HTMLElement | null>(null);
 
   /** The button goes away once the cards are there, and the focus goes to the first of them. */
@@ -93,21 +94,15 @@
   }
 </script>
 
-{#snippet copyCode(code: string)}
+{#snippet copyCodeButton(code?: string)}
   <button
     type="button"
     data-slot="button"
     class={copyCodeClass}
-    onclick={() => void copyText(code, assistantMessages.codeCopy)}
+    onclick={code === undefined ? undefined : () => copyCode(code)}
   >
     <CopyIcon aria-hidden="true" />{assistantMessages.copyCode}
   </button>
-{/snippet}
-
-{#snippet codeOrTable(code: string)}
-  {@const tableId = tableNames.find(code)}
-  {#if tableId === null}<code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs">{code}</code
-    >{:else}<TableNameButton name={code} {tableId} {onLocateTable} />{/if}
 {/snippet}
 
 {#if message.author === "person"}
@@ -117,7 +112,7 @@
     data-chat-message="person"
   >
     <p class="text-xs font-medium text-muted-foreground">{assistantMessages.you}</p>
-    <div data-chat-text><MessageText nodes={personNodes} codeBlockActions={copyCode} /></div>
+    <div data-chat-text><MessageText nodes={personNodes} codeBlockActions={copyCodeButton} /></div>
   </li>
 {:else}
   <li
@@ -131,8 +126,10 @@
       <div data-chat-text>
         <AnswerText
           text={message.text}
-          codeBlockActions={copyCode}
-          inlineCode={codeOrTable}
+          {copyCodeButton}
+          onCopyCode={copyCode}
+          {tableNames}
+          {onLocateTable}
           {growAbove}
           {onDrawn}
         />

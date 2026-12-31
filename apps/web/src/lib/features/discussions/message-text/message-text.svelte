@@ -15,18 +15,16 @@
     nodes: MessageNode[];
     /** What can be done with a code block, below it. */
     codeBlockActions?: Snippet<[code: string]>;
-    /** Draws code inside a line in place of the usual element. */
-    inlineCode?: Snippet<[code: string]>;
   };
 
-  let { nodes, codeBlockActions, inlineCode }: Props = $props();
+  let { nodes, codeBlockActions }: Props = $props();
 </script>
 
 <div class="flex min-w-0 flex-col gap-2 text-sm wrap-anywhere">
   {#each nodes as node, index (index)}
     {#if node.type === "paragraph"}
       <p dir="auto" class="whitespace-pre-wrap">
-        <MessageInline nodes={node.children} {inlineCode} />
+        <MessageInline nodes={node.children} />
       </p>
     {:else if node.type === "codeBlock"}
       <!-- A wide one scrolls, so the keyboard has to reach it. -->
@@ -44,7 +42,7 @@
       {/if}
     {:else if node.type === "quote"}
       <blockquote dir="auto" class="border-s-2 ps-3 text-muted-foreground">
-        <MessageText nodes={node.children} {codeBlockActions} {inlineCode} />
+        <MessageText nodes={node.children} {codeBlockActions} />
       </blockquote>
     {:else if node.type === "list" && node.start !== null}
       <ol dir="auto" start={node.start} class="list-decimal ps-6">
@@ -60,6 +58,6 @@
 
 {#snippet listItems(items: MessageNode[][])}
   {#each items as item, index (index)}
-    <li dir="auto"><MessageText nodes={item} {codeBlockActions} {inlineCode} /></li>
+    <li dir="auto"><MessageText nodes={item} {codeBlockActions} /></li>
   {/each}
 {/snippet}

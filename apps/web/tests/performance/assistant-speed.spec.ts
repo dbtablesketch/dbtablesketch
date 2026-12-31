@@ -41,7 +41,7 @@ import {
   takeLongTasks,
 } from "../server/long-task-steps";
 import { expect, test } from "../server/server-fixture";
-import { traceCollections, withMachineSpeed } from "./garbage-collections";
+import { describeKeptMemory, traceCollections, withMachineSpeed } from "./garbage-collections";
 
 const { assistant: budget } = JSON.parse(
   readFileSync(new URL("../../../../performance-budgets.json", import.meta.url), "utf8"),
@@ -88,16 +88,20 @@ async function expectNoLongTask(
     await prepare(page);
     // What the attempt before left behind is collected now, and not in the middle of this one.
     await page.requestGC();
+    const keptBefore = namesCollections ? [await describeKeptMemory(page)] : [];
     const collectionTrace = namesCollections ? await traceCollections(page) : undefined;
     await takeLongTasks(page);
     await measure(page);
     const longTasks = await takeLongTasks(page);
     const longFrames = await describeLongFrames(page);
     const collections = (await collectionTrace?.stop(await longTaskSpansTaken(page))) ?? [];
+    const keptAfter = namesCollections ? [await describeKeptMemory(page)] : [];
     longest = Math.max(0, ...longTasks);
     lines.push(
       `${what}, attempt ${attempt}, tasks over 50 ms: ${longTasks.join(", ") || "none"}`,
-      ...[...collections, ...longFrames.slice(0, 8)].map((line) => `  ${line}`),
+      ...[...keptBefore, ...collections, ...keptAfter, ...longFrames.slice(0, 8)].map(
+        (line) => `  ${line}`,
+      ),
     );
   }
   const summary = lines.join("\n");
