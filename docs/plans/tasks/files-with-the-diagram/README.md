@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/files-with-the-diagram` | 2026-12-30 |
 | Branch | `feat/files-with-the-diagram` from `feat/docs-in-the-palette` (local) at `49a807fd` | 2026-12-30 |
 | Commits | `<type>:[#419] summary` | 2026-12-30 |
-| Pull request | none yet, see Local only below | 2026-12-30 |
+| Pull request | draft into `develop`, opened by part 7 | 2026-12-31 |
 | CI | every part | 2026-12-30 |
 | Issues | #419 (EX-13) and #420 (EX-14); part sub-issues #1465 to #1471 (label `part`) | 2026-12-30 |
 | Criteria | EX-13.1 to EX-13.7, EX-14.1 to EX-14.6 (tests name them; the adviser ticks them at the fold) | 2026-12-30 |
@@ -51,7 +51,6 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - The dialog is one component that the design preview and the editor share: the preview shows the option and the format first, and nothing waits for the owner's look.
 - New code that only an export or an opened file needs is loaded with it, so `firstLoadGzipBytes` holds without a change of its budget.
 - Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
-- **Local only for now** (owner, 2026-12-31): GitHub gives the account no runners, so nothing is pushed, no pull request is opened and no workflow is started until the adviser writes here that it is over. This goes before every other line about pushing, pulling, pull requests and CI in this plan and its parts. A part commits locally, runs the local checks, ticks itself in Status, names in Handoff each test that has not run, and ends. The last part writes the pull request's description to `~/prefetch/dbtablesketch/files-with-the-diagram/body.md`.
 
 ## Shared result files
 
@@ -78,7 +77,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 4 Opened everywhere (2026-12-31, no test has run yet, see Handoff)
 - [x] Part 5 One HTML file (2026-12-31, no test has run yet, see Handoff)
 - [x] Part 6 From the disk to the app (2026-12-31, no test has run yet, see Handoff)
-- [x] Part 7 Opened in the app, and ready (2026-12-31, local only: no test has run yet, not pushed, no pull request, see Handoff)
+- [x] Part 7 Opened in the app, and ready (2026-12-31, in its first CI run, see Handoff)
 
 ## Decisions
 
@@ -115,8 +114,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 to 7, all committed on `feat/files-with-the-diagram`. Part 7 is not pushed, by Local only. Part 7: a `.dbts.html` opens in the app from Open file, File > Open, a drop, the launchpad's Open a file and the Import dialog's Upload a file, as an image does, whatever its size up to the bound; another HTML file says "This file holds no diagram." Open, the launchpad, the start page and the Import dialog name HTML files in their texts.
-- Left: for the adviser, push, open the pull request with `~/prefetch/dbtablesketch/files-with-the-diagram/body.md`, read the first CI run of the whole plan and fix what it finds, run the measurement of D7, then `gh pr ready`. The merge waits for 0.5.0. Of part 7's Done when, "every check passes" and `firstLoadGzipBytes` are open until then.
+- Done: parts 1 to 7, all on `feat/files-with-the-diagram`, pushed with develop and #1442's last commit in it (2026-12-31). Part 7: a `.dbts.html` opens in the app from Open file, File > Open, a drop, the launchpad's Open a file and the Import dialog's Upload a file, as an image does, whatever its size up to the bound; another HTML file says "This file holds no diagram." Open, the launchpad, the start page and the Import dialog name HTML files in their texts.
+- Left: read the first CI run of the whole plan and fix what it finds, run the measurement of D7, then `gh pr ready`. The merge waits for 0.5.0. Of part 7's Done when, "every check passes" and `firstLoadGzipBytes` are open until then.
 - Local checks of part 7: Prettier and ESLint find nothing in the changed files. The type check has only the 5 errors of before in `apps/web/src/lib/core/` (the WebAssembly modules are not built in this worktree). No Rust changed.
 - **Which test proves which criterion** (none has run):
   - EX-13.1: `export-with-diagram-preview.spec.ts` (both pages, the keyboard and axe too), `tests/server/export-with-diagram.spec.ts`, `editor-export-source.test.ts`.
