@@ -16,6 +16,12 @@ Nobody removes something with one click without having read its name.
 - `patch.review` works on a copy: the issues before and after are what `validate` gives for both. For 2,000 tables look at what that costs before it is done with every review.
 - Take to your AI, proposals and the agent's tools open the same review: the losses are of use there too and show there as well; their pictures change then, so look at them.
 - `core.wasm` and `live-core.wasm` have budgets (`docs/plans/tasks/README.md` says how one is raised).
+- `listed.reviewed.answer` in `finding-card.svelte` is the core's answer for the open card, and `reviewedChanges` has the rows of new and solved issues already: look first at what AI-05.3 still lacks, and add only that.
+- The cards ask the core for a review after every change of the diagram, up to 30 of them on 2,000 tables (`finding-checks.svelte.ts`). What this part adds to `patch.review` is paid each time: measure or count what it costs, and leave it out where nobody shows it if it is more than a little.
+- `core.wasm` has about 1,600 bytes left of its budget. Make the addition small first; the budget may rise when the feature needs it, with the numbers in Handoff. The modules are not built in this worktree, so name the size as open until CI has said it.
+- `patch.review` is the answer of proposals, Take to your AI and the agent's tools too, with golden files and types: find them with `git grep -ln layout_changes`.
+- Work locally: nothing is pushed yet (README, Local only for now), though GitHub has runners again: the branches below this one are tested first. One `cargo` command at a time, `cargo clean` at the end. Another session works on the export dialog and the files: leave those alone.
+- No test of parts 1 to 4 has run.
 
 ## Code
 
