@@ -19,6 +19,13 @@ A double click, and the diagram is there.
 - Without a network the browser shows its own error page after `location.replace`. EX-14.4 wants our page instead: ask `navigator.onLine` first, and leave the page with a link "Open in DBTableSketch" where it says no.
 - Save the diagram makes the `.dbts.json` from the data in the file: `DecompressionStream` and a `blob:` download, whose behavior from `file://` part 1 measured.
 - Without JavaScript the page says so in a `<noscript>`, with the name and the number of tables visible all the same.
+- Work locally: do not push. The adviser pushes the branch after each part it has read; no pull request is open, so no CI runs on it.
+- The measurement of D7 has not run. Write the way to the app so that a no costs little: when `location.replace` from the disk does nothing, the button of part 5 still opens the app with the diagram, and when a `blob:` download does nothing, the page has said what else to do. Say in Handoff which lines rest on which answer of D7.
+- D17: the hashes are constants. After the last change of the script or the style make them again with `page-hashes.ts` and compare them with what stands in `page-script.ts`.
+- The page goes to the app by itself only when the diagram fits a link and the browser says it is online. A person who comes back with Back must not be sent on again: `location.replace` leaves no entry, but a restored page (`pageshow` with `persisted`) or a click on the button does.
+- `navigator.onLine` can say yes without a network. The button and Save the diagram are on the page all the while, so the person is never left with nothing.
+- The `<noscript>` says that the diagram opens only with JavaScript, and the button without it must not promise the diagram.
+- Another session works on the canvas and the right panel (`canvas-threads`): leave those alone. This part needs no `cargo` command.
 
 ## Code
 
