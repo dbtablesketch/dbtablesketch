@@ -197,6 +197,39 @@ discussions, account) is not rendered in static mode.
     - The design preview has every state at `?show=proposals` and the names in
       `fake-proposals.ts`, the question before Apply without a live connection
       at `proposals-without-live` and `proposals-without-live-unsaved`
+  - Threads (DS-12.5, D36, server mode): the panel of the discussions with the
+    canvas threads and words of their own (`ThreadWords`). The bubble beside a
+    pin has the same `ThreadView`, with `frame="bubble"`. Where a pin and the
+    bubble are is worked out in `canvas-threads/pin-places.ts`. The design
+    preview has them at `?show=threads`, `?show=threads-connecting` for a pin
+    held over a table, `&badges` for the discussion badges beside the pins and
+    `&view-only` for somebody who may only look
+  - The Thread tool (DS-11, `canvas-threads/thread-tool.svelte.ts`) is there from
+    the level comment on. What takes its input and draws the new pin
+    (`canvas/new-thread-on-canvas.svelte`) is loaded when it is first chosen, and
+    until then the tool is not chosen, since a click would select what is under
+    it. A click is taken on the window before the canvas has it; a drag pans in
+    the canvas itself. After C a pin shows where Enter would put one, until the
+    pointer is used
+  - Pins and the bubble (DS-12, DS-13): one `DrawnPlaces` for each canvas
+    (`canvas/drawn-places.svelte.ts`) says where the objects and the pins are, for
+    the badges, the pins, the bubble and a new thread. Pins that would cover each
+    other are gathered there by `gathered-pins.ts`, and badges keep clear of pins.
+    The canvas threads have a `DiscussionsState` of their own, which the Threads tab
+    and the bubble share: a thread that is open in both is one `ThreadState` with
+    one draft, and only the bubble tells a screen reader of new messages
+    - `PinMoves` (`move-pin.svelte.ts`) moves a pin, by a drag (`pin-drag.ts`), by
+      Connect to, which is the `AttachMode` of the discussions, and by Disconnect.
+      Both canvases have the drag from `DraggedPin` (`dragged-pin.svelte.ts`), and the
+      design preview gives `PinMoves` its pretend server.
+      `seen-spots.ts` keeps where a pin was drawn last, for when its object is
+      deleted
+    - Show threads is `LayoutState.areThreadsShown`, remembered in the browser. While
+      it is off, an opened thread shows its own pin
+    - By keyboard: Tab goes from the tables through the pins in view to the canvas's
+      tools. Enter opens a pin and the focus is on the bubble, whose first stop is
+      Resolve. Esc closes it, but in a field with text, and the focus is on the pin
+      again
   - AI (AI-01, D32, server mode, only while the admin has a provider set and
     for people with edit): the messages, the field with Stop, the quick actions
     in an empty chat, finding cards, and View changes, which opens the

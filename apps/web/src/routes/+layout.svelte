@@ -20,6 +20,7 @@
     provideAppStorage,
     provideDiagramPlace,
   } from "#lib/storage/storage-context.ts";
+  import { storageName } from "#lib/storage/storage-names.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -43,6 +44,10 @@
   });
 </script>
 
-<ModeWatcher />
+<!-- The names mode-watcher has by itself, but for the beta beside a stable app (WS-04.2). -->
+<ModeWatcher
+  modeStorageKey={storageName("mode-watcher-mode")}
+  themeStorageKey={storageName("mode-watcher-theme")}
+/>
 <Toaster position="bottom-center" />
 {@render children()}

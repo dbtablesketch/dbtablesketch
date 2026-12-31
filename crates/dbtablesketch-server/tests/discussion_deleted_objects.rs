@@ -501,6 +501,7 @@ async fn ds_05_1_a_change_that_is_not_stored_writes_no_name() {
                 id: TABLE_ID.to_owned(),
             },
             name: "written anew".to_owned(),
+            drawn_box: None,
         }],
         created_at: fixed_now(),
         applied_proposal: None,

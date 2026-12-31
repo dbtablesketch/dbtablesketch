@@ -1,8 +1,10 @@
 // Keeps a tools page's text in this tab while a signed-out visitor signs in on a server (IM-12.3).
 // It is in the tab's session storage only from Create diagram until the page reads it back.
+import { storageName } from "#lib/storage/storage-names.ts";
+
 import { toolDialects, type TextToDiagramPageName, type ToolText } from "./tool-pages.ts";
 
-export const keptToolTextStorageKey = "dbtablesketch.tool-text";
+export const keptToolTextStorageKey = storageName("dbtablesketch.tool-text");
 
 type TabStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 

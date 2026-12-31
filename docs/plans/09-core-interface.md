@@ -1713,6 +1713,23 @@ without passing them to the worker.
   the document lacks; one without the other is 422 `invalid_fields`. The list
   and a thread have `last_anchor_name` beside `anchor`, null until the object
   was deleted once; it counts only while the document lacks the object
+- A canvas thread (D36) is started as a discussion is, with `pin`, `{ x, y }`, beside
+  `anchor` (DS-11.3). Every answer and event with a thread has `pin`, null for a
+  discussion, and `last_spot`, null until its object was deleted once: where the pin
+  was on the canvas then, which counts only while the document lacks the object, as
+  `last_anchor_name` does. No event tells of a new `last_spot`
+- `PUT .../discussions/{thread_id}/anchor` moves, connects and frees a pin with
+  `anchor` and `pin`, told as `anchor_changed`. A `pin` that is no place on the canvas
+  or is on a note, a canvas thread without one and a discussion with one are 422
+  `invalid_fields` (DS-13.3)
+- `GET .../discussions` and Mark all as read are for the discussions, and with
+  `kind`, `canvas_thread`, for the canvas threads (DS-12.6), in the query and in the
+  body. `GET .../discussions/summary` has the numbers of the discussions in `anchors`
+  and `unread_count`, every canvas thread in `canvas_threads` (`id`, `anchor`,
+  `last_anchor_name`, `pin`, `last_spot`, `status`, `started_by`, `answer_count`,
+  `is_unread`; the first started first) and their `unread_canvas_thread_count`
+- `GET /api/diagrams/{diagram_id}/place` has `canvas_thread_count` beside
+  `thread_count`, which counts the discussions alone
 - A message has `mentions`, a list of `id`, `name` and `avatar_id` for the ids that
   stand in its text as `@{<id>}`; the id of a deleted account is `@{deleted}` in the text.
   A thread in the list has `first_message_mentions` for its

@@ -1,7 +1,7 @@
 <script lang="ts">
   // The control bar at the bottom right of the canvas: select and pan tools, undo and redo,
   // zoom out, the zoom level (its menu: steps, fit and zoom to selection, CV-17.4), zoom in and
-  // fit to view (CV-17), Show comments (CO-12.3) and, as in the design preview, a menu for the
+  // fit to view (CV-17), Show comments (CO-12.3), Show threads on a server (DS-13.5) and, as in the design preview, a menu for the
   // minimap (CV-04), snap to grid (CV-14), focus mode (CV-21), the column display (CV-22), line
   // labels (RL-10.3), collapsing or expanding every table (CV-12), zoom to selection (SE-08.2)
   // and Reset all positions (CV-05.1). The buttons run the same registry commands as the menus
@@ -28,6 +28,10 @@
 
   import { canvasControlButton } from "./canvas-control-button.ts";
   import { useCanvasState } from "./canvas-state.svelte.ts";
+  import type { CanvasSwitch } from "./canvas-switch.ts";
+
+  /** The switch of the pins, where the editor has canvas threads. */
+  let { threadsSwitch }: { threadsSwitch?: CanvasSwitch | undefined } = $props();
 
   const commands = useCommandRegistry();
   const canvas = useCanvasState();
@@ -163,6 +167,18 @@
   >
     <MessageSquareTextIcon aria-hidden="true" class="size-4" />
   </button>
+  {#if threadsSwitch}
+    <button
+      type="button"
+      class={canvasControlButton}
+      aria-pressed={layout.areThreadsShown}
+      aria-label={threadsSwitch.label}
+      title={threadsSwitch.label}
+      onclick={() => commands.run("view.threadPins")}
+    >
+      <threadsSwitch.Icon aria-hidden="true" class="size-4" />
+    </button>
+  {/if}
   <!-- The design preview's menu. -->
   <DropdownMenu.Root>
     <DropdownMenu.Trigger class={canvasControlButton} aria-label={messages.moreCanvasOptions}>

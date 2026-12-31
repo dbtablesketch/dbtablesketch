@@ -216,22 +216,57 @@ As in SendMock:
 | Path | Built from | Banner |
 | --- | --- | --- |
 | `/` | newest stable tag | none |
-| `/next/` | `develop` | "Beta docs" with a link to stable |
+| `/next/` | `develop` | "Beta", with a link to the same page of the stable site |
 | `/vX.Y/` | newest tag of each older minor | "Older release" with a link to latest |
 | `/` before the first stable tag | `develop` | "Preview" |
 
 - WS-04 (Phase 4b, D33) builds `/` and, once a stable tag exists, `/next/`; the
   older minors at `/vX.Y/` come later. `/api/` and `/mcp/` exist only at the root
+- Each version's website build is told its channel (`SITE_CHANNEL`), the docs
+  pages the other version has (`SITE_OTHER_DOCS_PAGES`) and, for a tag, its name
+  (`SITE_CONTENT_TAG`), which the docs' links to files on GitHub use. The Beta
+  banner leads to the stable site's first page when that site lacks the page.
+  Without a stable tag none of them is set
+- `/next/download/` shows the newest beta with the stable release beside it, and
+  the stable release while no beta is newer
 - The version list comes from git tags through one unit-tested function
-- Each tag builds in a temporary `git worktree` with today's `website/`
-  code copied over it, so old versions get the current look and switcher
+- The website's code is always today's, so an older version gets the current
+  look and switcher; `SITE_CONTENT_ROOT` names the checkout its content comes
+  from (docs, changelog, patch contract), a temporary `git worktree` of the
+  tag. Only the app is built inside that worktree, with the tag's own packages.
+  Nothing of a tag is patched: when it cannot be built, the build fails and
+  names it, and the site that is up stays up
 - Each version has its own search index and its own `/app/` build
+- The app of a tag is built with the packages, Rust and `wasm-bindgen` the tag
+  pins (`scripts/build-tagged-app.ts`) and kept in CI's cache by the tag's
+  commit and the build's settings, since it never changes
+- The apps are on one origin, so the beta at `/next/app/` puts `next-` in front
+  of every name it keeps something under in the browser
+  (`apps/web/src/lib/storage/storage-names.ts`), and a diagram goes from one app
+  to the other as a file or through the system clipboard
 - The site's root `404.html` is the only one Pages serves, so it redirects
   any path under a version's `/app/` to that app with the rest of the path
   in `?route=` (deep links into the app, `11-ui-architecture.md`)
-- Version switcher at the top of the docs sidebar keeps the same page
+- Search engines find the stable site alone: every page under `/next/` and its app
+  has a `noindex` element (`website/app/layout.tsx`, `apps/web/src/lib/page-robots.ts`),
+  `/next/` has no sitemap and no `robots.txt`, and `/sitemap.xml` and `/llms.txt`
+  name the root's pages. Nothing at the root leads to `/next/` but the docs' switch
+- The switch at the top of the docs' sidebar (Stable, Beta) keeps the page and the
+  heading in its address, or goes to the first docs page when the other version
+  lacks the page. Without a stable tag there is none
+- An app's Help leads to the docs of its own version (`siteAddressFor` in
+  `apps/web/src/lib/site-address.ts`): a static app to those of the site it is on,
+  a server to `/docs/` for a stable release and every beta up to 1.0.0, and to
+  `/next/docs/` for the betas after it
 - Every deploy rebuilds every version; Playwright tests the versioned output
-  under the Pages base path before upload
+  under the Pages base path before upload. A second site from a fixture
+  repository with a stable tag (`website/scripts/build-versioned-fixture-site.ts`)
+  shows both versions before a real stable release exists
+- The website's tests that compare the site with `develop` (docs, patch contract,
+  app) run on the part built from it, the whole site before the first stable tag
+  and `/next/` after it (`website/tests/e2e/checkout-site.ts`), so a change on
+  `develop` never fails for what the older tag has. `both-versions.spec.ts` tests
+  both versions, on the deployed site too, once it has two
 
 ## Deploys
 
@@ -240,6 +275,9 @@ As in SendMock:
   has uploaded a release's assets (so `/download/` shows them, WS-07.6),
   or by hand
 - Pull requests build and test the site without deploying
+- A stable release needs no step by hand: `release.yml` starts `website.yml` on
+  `develop`, which finds the new tag, and the job `website live` then tests both
+  versions
 - One-time setup: Settings > Pages > Source: GitHub Actions; allow
   `develop`, `main` and `v*` tags in the `github-pages` environment
 

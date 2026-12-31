@@ -5,7 +5,12 @@ import { expect, test } from "vitest";
 import type { ObjectNumbers } from "#lib/features/discussions/editor-discussions.svelte.ts";
 import { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
 
-import { areColumnNamesDrawn, discussedBoxesOf, objectBoxes } from "./discussed-boxes.ts";
+import {
+  areColumnNamesDrawn,
+  connectableObjects,
+  discussedBoxesOf,
+  objectBoxes,
+} from "./discussed-boxes.ts";
 import type { CanvasNode } from "./flow-elements.ts";
 
 const entry = (id: string, changes: Partial<IndexEntry> = {}): IndexEntry => ({
@@ -115,4 +120,22 @@ test("DS-03.3 a box is as the canvas draws it, also with key columns only and du
     width: 240,
     height: 120,
   });
+});
+
+test("DS-11.2 pins go on tables and groups as they are drawn, the selected ones on top", () => {
+  const index = indexOf(
+    entry("users", { group_id: "people" }),
+    entry("orders", { x: 100 }),
+    entry("people", { kind: "group", name: "People" }),
+    entry("remark", { kind: "note", h: 120 }),
+  );
+  const boxes = objectBoxes(index, [], "compact", "all");
+  const objects = connectableObjects(index, boxes, (objectId) => objectId === "users");
+  expect(objects.map(({ kind, id }) => [kind, id])).toEqual([
+    ["table", "orders"],
+    ["group", "people"],
+    ["table", "users"],
+  ]);
+  // Zoomed far out a table is its header.
+  expect(objects.at(-1)?.box.height).toBe(34);
 });

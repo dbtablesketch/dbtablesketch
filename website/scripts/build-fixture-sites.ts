@@ -11,7 +11,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { normalizeBasePath } from "../../scripts/build-pages-site";
+import { normalizeBasePath } from "../../scripts/site-versions";
 import type { ReleasesFixture } from "./fetch-shown-release";
 import { htmlInDescription } from "./fixtures/html-in-description";
 import {

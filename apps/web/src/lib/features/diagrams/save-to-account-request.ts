@@ -2,8 +2,10 @@
 // opens it again with `?move=1`. The address alone moves nothing, since it can come from someone
 // else's link: the tab also needs the mark that Save to account left in it (D6 of the playground
 // plan), which counts once.
+import { storageName } from "#lib/storage/storage-names.ts";
+
 export const moveSearchParameter = "move";
-export const moveMarkKey = "dbtablesketch.save-to-account";
+export const moveMarkKey = storageName("dbtablesketch.save-to-account");
 
 type MarkStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 

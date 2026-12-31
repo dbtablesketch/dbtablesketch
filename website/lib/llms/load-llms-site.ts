@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { basePath } from "@/lib/base-path";
+import { wikiFolder } from "@/lib/content-root";
 import { docsPageOrder } from "@/lib/docs/docs-page-order";
 import { installWithAiPrompt } from "@/lib/download/install-with-ai";
 import { loadShownRelease } from "@/lib/download/load-shown-release";
@@ -10,8 +11,7 @@ import { source } from "@/lib/source";
 
 import type { LlmsSite } from "./llms-text";
 
-/** The docs folders, read when the site is built (the build runs in website/). */
-const wikiFolder = join(process.cwd(), "..", "docs", "wiki");
+/** The synced docs, read when the site is built (the build runs in website/). */
 const contentFolder = join(process.cwd(), "content", "docs");
 
 /** `/docs/getting-started` and `/docs/getting-started/` are the same page. */
@@ -24,7 +24,7 @@ export function loadLlmsSite(): LlmsSite {
   const pagesByUrl = new Map(
     source.getPages().map((docsPage) => [withTrailingSlash(docsPage.url), docsPage]),
   );
-  const pages = docsPageOrder(wikiFolder).map((docsUrl) => {
+  const pages = docsPageOrder(wikiFolder()).map((docsUrl) => {
     const docsPage = pagesByUrl.get(docsUrl);
     if (docsPage === undefined) {
       throw new Error(`meta.json lists ${docsUrl}, but the docs source has no such page.`);

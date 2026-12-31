@@ -4,8 +4,7 @@
 import type { Page } from "@playwright/test";
 
 import { attackTexts } from "../../src/lib/features/discussions/message-text/attack-texts";
-import { setUpThroughApi } from "./account-steps";
-import { onlineShopId, onlineShopText, openOnlineShop } from "./diagram-steps";
+import { openOnlineShop } from "./diagram-steps";
 import {
   answerThroughApi,
   discussionRows,
@@ -15,6 +14,7 @@ import {
   startDiscussionThroughApi,
 } from "./discussion-steps";
 import { expect, test } from "./server-fixture";
+import { foreignPartsIn, nameAuthors, storeShopWithTables } from "./thread-attack-steps";
 
 const rowOf = (page: Page, threadId: string) =>
   discussionsPanel(page).locator(`[data-discussion-row="${threadId}"]`);
@@ -22,91 +22,6 @@ const rowOf = (page: Page, threadId: string) =>
 async function openThread(page: Page, threadId: string): Promise<void> {
   await rowOf(page, threadId).getByRole("button").click();
   await expect(messagesShown(page).first()).toBeVisible();
-}
-
-/** Stores the online shop with one more table for each name, and answers the tables' ids. */
-async function storeShopWithTables(page: Page, tableNames: string[]): Promise<string[]> {
-  await setUpThroughApi(page.request);
-  const shop = JSON.parse(onlineShopText);
-  const users = shop.schema.tables.find((table: { id: string }) => table.id === "users");
-  const tableIds = tableNames.map((_, position) => `named_table_${position}`);
-  for (const [position, tableName] of tableNames.entries()) {
-    const tableId = tableIds[position]!;
-    shop.schema.tables.push({
-      ...users,
-      id: tableId,
-      name: tableName,
-      group_id: null,
-      columns: [{ ...users.columns[0], id: `${tableId}_id` }],
-      indexes: [],
-      checks: [],
-    });
-    shop.layout.tables[tableId] = {
-      ...shop.layout.tables.users,
-      x: 3000 + (position % 8) * 400,
-      y: Math.floor(position / 8) * 200,
-    };
-  }
-  const created = await page.request.post("/api/diagrams", {
-    data: JSON.stringify(shop),
-    headers: { "Content-Type": "application/json" },
-  });
-  expect(created.status()).toBe(201);
-  return tableIds;
-}
-
-type WrittenMessage = { author: { name: string } };
-
-/** Gives each author in the answers another name of the list, in the order they come. */
-async function nameAuthors(page: Page, authorNames: string[]): Promise<void> {
-  await page.route(`**/api/diagrams/${onlineShopId}/discussions**`, async (route) => {
-    if (route.request().method() !== "GET") {
-      await route.fallback();
-      return;
-    }
-    const response = await route.fetch();
-    const body = (await response.json()) as {
-      messages?: WrittenMessage[];
-      threads?: { newest_message: WrittenMessage }[];
-    };
-    const written = body.messages ?? body.threads?.map((thread) => thread.newest_message);
-    for (const [position, message] of (written ?? []).entries()) {
-      message.author.name = authorNames[position % authorNames.length] ?? "";
-    }
-    await route.fulfill({ response, json: body });
-  });
-}
-
-/** What a text could have made in the panel that the app did not draw. */
-function readForeignParts(page: Page): Promise<string[]> {
-  return discussionsPanel(page).evaluate((panel) => {
-    const inMessages = "A BLOCKQUOTE BR CODE DIV EM LI OL P PRE STRONG UL".split(" ");
-    const inPanel = [...inMessages, ..."BDI BUTTON FORM H2 LABEL SPAN TEXTAREA TIME".split(" ")];
-    const found: string[] = [];
-    for (const element of panel.querySelectorAll("*")) {
-      // The app's own icons.
-      if (element.closest("svg.lucide-icon")) {
-        continue;
-      }
-      const message = element.closest("[data-discussion-message]");
-      const isInText = message?.lastElementChild?.contains(element) ?? false;
-      if (!(isInText ? inMessages : inPanel).includes(element.tagName)) {
-        found.push(`<${element.tagName}>`);
-      }
-      for (const { name, value } of element.attributes) {
-        if (/^on/i.test(name) || ["src", "srcdoc", "action", "formaction"].includes(name)) {
-          found.push(`${element.tagName} ${name}="${value}"`);
-        }
-      }
-      if (element instanceof HTMLAnchorElement) {
-        const isSafe = ["http:", "https:", "mailto:"].includes(element.protocol);
-        if (!isSafe || element.rel !== "noopener noreferrer nofollow") {
-          found.push(`link to ${element.getAttribute("href")}`);
-        }
-      }
-    }
-    return found;
-  });
 }
 
 test.describe("attacks", () => {
@@ -158,7 +73,7 @@ test.describe("attacks", () => {
     expect(rows.map(({ authorName }) => authorName)).toEqual(attackTexts);
     const namesByThread = new Map(rows.map(({ threadId, tableName }) => [threadId, tableName]));
     expect(threadIds.map((threadId) => namesByThread.get(threadId))).toEqual(attackTexts);
-    expect(await readForeignParts(page)).toEqual([]);
+    expect(await foreignPartsIn(discussionsPanel(page))).toEqual([]);
 
     await openThread(page, longThreadId);
     await expect(messagesShown(page)).toHaveCount(attackTexts.length + 1);
@@ -169,7 +84,7 @@ test.describe("attacks", () => {
     await expect(discussionsPanel(page).locator("h2 [title]")).toHaveText(
       attackTexts[imagePosition]!,
     );
-    expect(await readForeignParts(page)).toEqual([]);
+    expect(await foreignPartsIn(discussionsPanel(page))).toEqual([]);
 
     // What was to run or load would have by now.
     await page.waitForLoadState("networkidle");

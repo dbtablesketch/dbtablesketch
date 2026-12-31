@@ -9,6 +9,8 @@
   import { initials as initialsOf } from "#lib/features/presence/initials.ts";
   import { personSurfaceStyle } from "#lib/features/presence/person-colors.ts";
 
+  import PersonPhoto from "./person-photo.svelte";
+
   type Props = {
     /** Empty for somebody without a name, who gets a sign instead of initials. */
     name: string;
@@ -28,10 +30,6 @@
     medium: "size-8 text-xs",
     large: "size-20 text-2xl",
   };
-
-  /** Kept by its address, so that a new photo is tried again. */
-  let failedAddress = $state<string | null>(null);
-  const isPhotoShown = $derived(photoAddress !== null && photoAddress !== failedAddress);
 </script>
 
 <span
@@ -44,13 +42,5 @@
   style={colorNumber === undefined ? undefined : personSurfaceStyle(colorNumber)}
 >
   {initials}
-  {#if isPhotoShown}
-    <img
-      src={photoAddress}
-      alt=""
-      draggable="false"
-      class="absolute inset-0 size-full object-cover"
-      onerror={() => (failedAddress = photoAddress)}
-    />
-  {/if}
+  <PersonPhoto {photoAddress} />
 </span>

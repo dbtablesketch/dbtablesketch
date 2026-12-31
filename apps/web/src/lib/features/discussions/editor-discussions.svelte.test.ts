@@ -3,6 +3,9 @@ import type { IndexEntry } from "@dbtablesketch/core-protocol";
 import { expect, test, vi } from "vitest";
 
 import { newObjectId } from "#lib/core";
+import type { CanvasWithTool } from "#lib/features/canvas-threads/thread-tool.svelte.ts";
+import type { PinnedThread } from "#lib/server-api/discussions-client.ts";
+import type { RightPanelTab } from "#lib/state/layout-state.svelte.ts";
 
 import {
   settle,
@@ -19,28 +22,52 @@ function startEditor() {
   const { omarsRequests, panel, requests } = startPanel();
   const access = { isEnded: false };
   const diagram = { entries: new Map<string, IndexEntry>(), isLoaded: true };
-  const opened = { discussions: panel, userId: "ada" } as OpenedDiscussions;
+  const { panel: canvasThreads } = startPanel("comment", { kind: "canvas_thread" });
+  const opened = { discussions: panel, canvasThreads, userId: "ada" } as OpenedDiscussions;
   const open = vi.fn<(onChange: () => void) => Promise<OpenedDiscussions>>(async () => opened);
   const showRightPanelTab = vi.fn();
+  const canvas: CanvasWithTool = { tool: "select" };
+  const cannotPlace = vi.fn();
   const layout = {
     isRightPanelOpen: false,
-    rightPanelTab: "issues" as const,
+    rightPanelTab: "issues" as RightPanelTab,
     setRightPanelOpen: vi.fn(),
     showRightPanelTab,
     areDiscussionBadgesShown: true,
     toggleDiscussionBadges: vi.fn(),
+    areThreadsShown: true,
+    setThreadsShown: vi.fn((areShown: boolean) => (layout.areThreadsShown = areShown)),
   };
   const discussions = new EditorDiscussions({
     layout,
     selection: { selectedIds: [] },
-    index: { get: (id) => diagram.entries.get(id) },
+    index: { get: (id) => diagram.entries.get(id), groupRegionOf: () => null },
     isIndexLoaded: () => diagram.isLoaded,
     level: () => "comment",
     isAccessEnded: () => access.isEnded,
     readSummary: requests.readSummary,
+    canvas: () => canvas,
+    whenCanvasShown: (then) => then(),
+    loadNewThread: async () => {},
+    tellOfThreadTool: { notLoaded: vi.fn(), cannotPlace },
+    loadThreadBubble: async () => {},
+    tellThreadNotLoaded: vi.fn(),
+    tellOfPin: vi.fn(),
     open,
   });
-  return { access, diagram, discussions, omarsRequests, open, panel, requests, showRightPanelTab };
+  return {
+    access,
+    canvas,
+    canvasThreads,
+    diagram,
+    discussions,
+    layout,
+    omarsRequests,
+    open,
+    panel,
+    requests,
+    showRightPanelTab,
+  };
 }
 
 test("DS-10.6 the panel is loaded when it is first asked for, and once", async () => {
@@ -106,6 +133,7 @@ test("RT-04.4 another account can write nothing, and the same person goes on whe
 
   open.mockResolvedValueOnce({
     discussions: startPanel().panel,
+    canvasThreads: startPanel().panel,
     userId: "ada",
   } as OpenedDiscussions);
   discussions.followAccount(false);
@@ -121,7 +149,11 @@ test("RT-04.4 an account that stays gets a panel of its own, without what the ot
   panel.newThread.text = "Why?";
   discussions.followAccount(true);
   const omarsPanel = startPanel().panel;
-  open.mockResolvedValueOnce({ discussions: omarsPanel, userId: "omar" } as OpenedDiscussions);
+  open.mockResolvedValueOnce({
+    discussions: omarsPanel,
+    canvasThreads: startPanel().panel,
+    userId: "omar",
+  } as OpenedDiscussions);
   discussions.followAccount(false);
   await vi.waitFor(() => expect(discussions.opened?.userId).toBe("omar"));
   expect(discussions.opened?.discussions).toBe(omarsPanel);
@@ -192,6 +224,29 @@ test("DS-05.1 DS-05.2 an object is there, deleted with its last name, and there 
   expect(find()).toEqual({ state: "there", name: "people" });
 });
 
+test("DS-13.2 without the canvas a pin's spot is noted when its table is deleted", async () => {
+  const { diagram, discussions, requests } = startEditor();
+  const thread: PinnedThread = {
+    id: newObjectId(),
+    anchor: usersTable,
+    lastAnchorName: null,
+    pin: { x: 20, y: 30 },
+    lastSpot: null,
+    status: "open",
+    startedBy: null,
+    answerCount: 0,
+    isUnread: false,
+  };
+  const answered = await requests.readSummary();
+  vi.mocked(requests.readSummary).mockResolvedValue({ ...answered, canvasThreads: [thread] });
+  await discussions.summary.read();
+  const drawnEntry = { ...usersEntry, x: 100, y: 200, w: 240, h: 180 } as IndexEntry;
+  diagram.entries.set("users", drawnEntry);
+  discussions.noteDeleted([drawnEntry]);
+  diagram.entries.delete("users");
+  expect(discussions.pinMoves.seenSpots.spotOf(thread)).toEqual({ x: 120, y: 230 });
+});
+
 test("DS-05.1 nothing is called deleted while the diagram is being loaded", () => {
   const { diagram, discussions } = startEditor();
   diagram.isLoaded = false;
@@ -218,4 +273,98 @@ test("DS-05.5 who deleted the object of a first message is known", async () => {
     lastName: "users",
     deletedBy: "Omar",
   });
+});
+
+test("DS-11.1 a canvas thread shows its pin as soon as it is stored, and its text is asked about before", async () => {
+  const { canvas, canvasThreads, discussions, requests } = startEditor();
+  await discussions.summary.read();
+  await discussions.threadTool.choose();
+  expect(canvas.tool).toBe("thread");
+  expect(requests.startThread).not.toHaveBeenCalled();
+  const pin = { x: 20, y: 30 };
+  discussions.threadTool.put({ anchor: usersTable, pin }, { x: 120, y: 230 });
+  expect(discussions.newCanvasThreadObjectId).toBe("users");
+  discussions.threadTool.draft!.text = "Who is in here?";
+  expect(discussions.hasUnsentText).toBe(true);
+
+  const started = await discussions.threadTool.send();
+  expect(discussions.pinnedThreads).toEqual([
+    expect.objectContaining({ id: started?.thread.id, anchor: usersTable, pin, isUnread: false }),
+  ]);
+  expect(discussions.hasUnsentText).toBe(false);
+  expect(discussions.newCanvasThreadObjectId).toBeNull();
+  await vi.waitFor(() => expect(canvasThreads.threadBesidePin?.id).toBe(started?.thread.id));
+});
+
+test("DS-12.6 a link opens a canvas thread at its pin, and anything else in the Discussions tab", async () => {
+  const { canvasThreads, discussions, panel, requests, showRightPanelTab } = startEditor();
+  const pinnedThread: PinnedThread = {
+    id: newObjectId(),
+    anchor: wholeDiagram,
+    lastAnchorName: null,
+    pin: { x: 1, y: 2 },
+    lastSpot: null,
+    status: "open",
+    startedBy: null,
+    answerCount: 0,
+    isUnread: true,
+  };
+  vi.mocked(requests.readSummary).mockResolvedValueOnce({
+    anchors: [],
+    unreadCount: 0,
+    canvasThreads: [pinnedThread],
+    unreadCanvasThreadCount: 1,
+    discussionCount: 1,
+  });
+  await discussions.showLinked(pinnedThread.id);
+  expect(discussions.openCanvasThread.threadIdToShow).toBe(pinnedThread.id);
+  await vi.waitFor(() => expect(canvasThreads.threadBesidePin?.id).toBe(pinnedThread.id));
+  expect(showRightPanelTab).not.toHaveBeenCalled();
+
+  const discussionId = newObjectId();
+  await discussions.showLinked(discussionId);
+  expect(showRightPanelTab).toHaveBeenCalledWith("discussions");
+  expect(panel.openThread?.id).toBe(discussionId);
+  // The numbers that the editor has already say which it is.
+  expect(requests.readSummary).toHaveBeenCalledTimes(1);
+});
+
+test("DS-12.5 a command shows and hides the Threads tab", () => {
+  const { discussions, showRightPanelTab } = startEditor();
+  const command = discussions.commands.find(({ id }) => id === "view.threads");
+  expect(command?.label).toBe("Threads");
+  command?.run?.();
+  expect(showRightPanelTab).toHaveBeenCalledWith("threads");
+});
+
+test("DS-13.5 a command hides and shows the pins", () => {
+  const { discussions, layout } = startEditor();
+  const command = discussions.commands.find(({ id }) => id === "view.threadPins");
+  expect(command?.label).toBe("Show threads");
+  expect(command?.isChecked?.()).toBe(true);
+  command?.run?.();
+  expect(layout.areThreadsShown).toBe(false);
+  expect(command?.isChecked?.()).toBe(false);
+  command?.run?.();
+  expect(layout.areThreadsShown).toBe(true);
+});
+
+test("DS-13.5 choosing the Thread tool shows hidden pins", async () => {
+  const { discussions, layout } = startEditor();
+  layout.areThreadsShown = false;
+  await discussions.threadTool.choose();
+  expect(layout.areThreadsShown).toBe(true);
+});
+
+test("DS-13.5 a thread counts as opened beside its pin, and in the Threads tab while that shows", async () => {
+  const { canvasThreads, discussions, layout } = startEditor();
+  await discussions.load();
+  expect(discussions.openedThreadIds).toEqual([]);
+  void canvasThreads.showThread("in-the-tab");
+  expect(discussions.openedThreadIds).toEqual([]);
+  layout.isRightPanelOpen = true;
+  layout.rightPanelTab = "threads";
+  expect(discussions.openedThreadIds).toEqual(["in-the-tab"]);
+  await discussions.openCanvasThread.open("beside-its-pin");
+  expect(discussions.openedThreadIds).toEqual(["beside-its-pin", "in-the-tab"]);
 });

@@ -16,6 +16,7 @@ import { defineConfig, type Plugin } from "vite";
 
 import { appModeFromBuildSetting } from "./src/lib/app-mode.ts";
 import { withOriginTrialToken } from "./src/lib/origin-trial.ts";
+import { withRobotsOfSite } from "./src/lib/page-robots.ts";
 
 const appPackage = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as {
   version: string;
@@ -143,7 +144,10 @@ function buildSourceValues(): { commit: string; releaseTag: string } {
   return { commit, releaseTag };
 }
 
-/** The static files with one page for every address, which gets the origin trial's token if set. */
+/**
+ * The static files with one page for every address, which gets the origin trial's token if set, and
+ * `noindex` in the beta's site.
+ */
 function staticFilesAdapter(): Adapter {
   const staticFiles = adapter({ fallback: "index.html" });
   return {
@@ -151,9 +155,11 @@ function staticFilesAdapter(): Adapter {
     async adapt(builder) {
       await staticFiles.adapt(builder);
       const token = process.env.PUBLIC_ORIGIN_TRIAL_TOKEN ?? "";
-      if (token !== "") {
-        const pageFile = fileURLToPath(new URL("./build/index.html", import.meta.url));
-        writeFileSync(pageFile, withOriginTrialToken(readFileSync(pageFile, "utf8"), token));
+      const pageFile = fileURLToPath(new URL("./build/index.html", import.meta.url));
+      const writtenPage = readFileSync(pageFile, "utf8");
+      const page = withOriginTrialToken(withRobotsOfSite(writtenPage, basePath), token);
+      if (page !== writtenPage) {
+        writeFileSync(pageFile, page);
       }
     },
   };
@@ -202,6 +208,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(appPackage.version),
     __APP_CHANNEL__: JSON.stringify(process.env.PUBLIC_APP_CHANNEL ?? "dev"),
+    __APP_BASE_PATH__: JSON.stringify(basePath),
     __APP_MODE__: JSON.stringify(appMode),
     __APP_COMMIT__: JSON.stringify(sourceValues.commit),
     __APP_RELEASE_TAG__: JSON.stringify(sourceValues.releaseTag),

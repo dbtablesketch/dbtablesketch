@@ -72,6 +72,12 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
         "Resolve and reopen discussions",
         "Badges on the canvas where people are talking",
         "Unread marks and links to a discussion",
+      ),
+      ...mergedAfter(
+        "0.1.0-beta.4",
+        onServer("Threads pinned on the canvas, free or on a table or group"),
+      ),
+      ...onServer(
         "Teams, with owners, admins and members",
         "Groups inside a team, with a default level",
         "Folders for diagrams",

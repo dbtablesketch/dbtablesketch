@@ -59,7 +59,11 @@ pub(super) const COUNT_LOSING_ACCESS: &str = concat!(
 /// How many discussions the diagram `$1` has, open and resolved. `diagrams.discussion_count` counts
 /// their events instead.
 pub(super) const COUNT_THREADS: &str =
-    "SELECT COUNT(*) FROM discussion_threads WHERE diagram_id = $1";
+    "SELECT COUNT(*) FROM discussion_threads WHERE diagram_id = $1 AND pin_x IS NULL";
+
+/// How many canvas threads the diagram `$1` has, open and resolved.
+pub(super) const COUNT_CANVAS_THREADS: &str =
+    "SELECT COUNT(*) FROM discussion_threads WHERE diagram_id = $1 AND pin_x IS NOT NULL";
 
 /// How many proposals the diagram `$1` has, open and closed.
 pub(super) const COUNT_PROPOSALS: &str = "SELECT COUNT(*) FROM proposals WHERE diagram_id = $1";

@@ -8,6 +8,7 @@ import { fileMimeType } from "@dbtablesketch/file-format/format";
 
 import { stampOf, type FileLink, type FileStamp } from "./file-links.ts";
 import { importedFileExtensions } from "./imported-files.ts";
+import { storageName } from "./storage-names.ts";
 
 /** A file the user opened, with the handle to write back to where the browser gives one. */
 export type OpenedFile = {
@@ -113,7 +114,7 @@ export class FileStorage {
     }
     try {
       return await this.#access.showDirectoryPicker({
-        id: "dbtablesketch-save",
+        id: storageName("dbtablesketch-save"),
         mode: "readwrite",
       });
     } catch (error) {

@@ -3,7 +3,9 @@
 
 use std::collections::HashSet;
 
-use dbtablesketch_core::model::Diagram;
+use dbtablesketch_core::defaults::DEFAULT_TABLE_WIDTH;
+use dbtablesketch_core::geometry::{ViewOptions, drawn_group_boxes, table_height};
+use dbtablesketch_core::model::{Diagram, GroupLayout, Table};
 use dbtablesketch_core::schema_names::shown_table_name;
 use serde::{Deserialize, Serialize};
 
@@ -78,13 +80,28 @@ impl Anchor {
     }
 }
 
+/// Where the canvas draws a table or a group.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawnBox {
+    /// Its left edge.
+    pub x: f64,
+    /// Its top edge.
+    pub y: f64,
+    /// Its width.
+    pub width: f64,
+    /// Its height.
+    pub height: f64,
+}
+
 /// An object that a thread can hang on, with the name people know it by.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct NamedObject {
     /// The object.
     pub anchor: Anchor,
     /// Its name: a table's with its schema when people see one, the beginning of a note's text.
     pub name: String,
+    /// Where it is, which places the pins on it; `None` for a note, which has none.
+    pub drawn_box: Option<DrawnBox>,
 }
 
 /// The tables, groups and notes of the diagram.
@@ -102,28 +119,56 @@ pub fn objects_of(diagram: &Diagram) -> HashSet<Anchor> {
     tables.chain(groups).chain(notes).collect()
 }
 
-/// The tables, groups and notes of the diagram with their names.
+/// The tables, groups and notes of the diagram with their names and places.
 pub fn named_objects(diagram: &Diagram) -> Vec<NamedObject> {
     let schema = &diagram.schema;
+    let drawn_groups = drawn_group_boxes(schema, &diagram.layout, ViewOptions::default());
     let tables = schema.tables.iter().map(|table| NamedObject {
         anchor: Anchor::Table {
             id: table.id.clone(),
         },
         name: shown_table_name(diagram, table).into_owned(),
+        drawn_box: Some(table_box(diagram, table)),
     });
     let groups = schema.groups.iter().map(|group| NamedObject {
         anchor: Anchor::Group {
             id: group.id.clone(),
         },
         name: group.name.clone(),
+        // A group without tables is not drawn, so all there is for it is its stored box.
+        drawn_box: drawn_groups
+            .get(&group.id)
+            .or_else(|| diagram.layout.groups.get(&group.id))
+            .map(group_box),
     });
     let notes = schema.notes.iter().map(|note| NamedObject {
         anchor: Anchor::Note {
             id: note.id.clone(),
         },
         name: note_name(&note.content),
+        drawn_box: None,
     });
     tables.chain(groups).chain(notes).collect()
+}
+
+fn table_box(diagram: &Diagram, table: &Table) -> DrawnBox {
+    let place = diagram.layout.tables.get(&table.id);
+    let is_collapsed = place.is_some_and(|place| place.collapsed);
+    DrawnBox {
+        x: place.map_or(0.0, |place| place.x),
+        y: place.map_or(0.0, |place| place.y),
+        width: place.map_or(DEFAULT_TABLE_WIDTH, |place| place.width),
+        height: table_height(table, is_collapsed, ViewOptions::default()),
+    }
+}
+
+fn group_box(place: &GroupLayout) -> DrawnBox {
+    DrawnBox {
+        x: place.x,
+        y: place.y,
+        width: place.width,
+        height: place.height,
+    }
 }
 
 /// The objects of `before` that are not in `after`, each with the name it had.
@@ -216,6 +261,7 @@ mod tests {
         let named = |anchor: Anchor, name: &str| NamedObject {
             anchor,
             name: name.to_owned(),
+            drawn_box: None,
         };
         let before = vec![
             named(table("first"), "users"),
