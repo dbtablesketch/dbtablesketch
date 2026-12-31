@@ -48,6 +48,7 @@ test("AI-01.6 nothing is sent before Continue, which this browser remembers for 
     await expect(consent(page)).toContainText("with the model example-model");
     await expect(consent(page)).toContainText("the messages of this chat");
     await expect(consent(page)).toContainText("tables, relationships, enums, groups and notes");
+    await expect(consent(page)).toContainText("the issues of the diagram and how its names are");
     await expect(assistantField(page)).toHaveCount(0);
     expect(provider.requests).toHaveLength(0);
 
@@ -161,7 +162,7 @@ test("AI-01.7 the panel's code comes only when the panel is opened, by the first
   try {
     expect(await hasPanelCode()).toBe(false);
     const items = await openAiMenu(page);
-    await expect(items).toHaveCount(3);
+    await expect(items).toHaveCount(7);
     await expect(items.first()).toContainText(/^Ask the assistant/);
     await items.first().click();
     // The heading and not Continue, so no key agrees by accident.

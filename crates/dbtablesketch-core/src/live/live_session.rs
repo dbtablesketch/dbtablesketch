@@ -52,6 +52,8 @@ pub struct LiveSession {
     pub(super) is_connected: bool,
     /// Own batches that the server has not confirmed, oldest first. The document has them all.
     pub(super) waiting: Vec<WaitingBatch>,
+    /// Batches that the server makes for this tab and that have not come yet.
+    expected: Vec<ExpectedBatch>,
     /// Whether the server's diagram keeps a DBML text.
     pub(super) keeps_text: bool,
     /// Whether that text says something else than the diagram, so it takes no code before it is
@@ -75,6 +77,14 @@ impl LiveSession {
     pub(crate) fn has_everything_sent(&self, code: &CodeSession) -> bool {
         self.waiting.is_empty() && code.unsent_code().is_empty()
     }
+}
+
+/// A batch that the server makes for this tab, such as an applied proposal (PR-04.4).
+#[derive(Debug)]
+struct ExpectedBatch {
+    batch_id: Id,
+    /// The label of the undo step it becomes.
+    label: String,
 }
 
 /// The `live.waiting` event.
@@ -440,6 +450,7 @@ pub(super) fn start(
         can_edit,
         is_connected: true,
         waiting: Vec::new(),
+        expected: Vec::new(),
         keeps_text: has_text,
         is_text_behind: false,
         told: LiveWaiting::default(),
@@ -461,6 +472,33 @@ pub(super) fn stop(state: &mut CoreState) {
         state.code.compare_with_document();
     }
     note_who_follows(state);
+}
+
+/// Makes the batch with this id an own undo step with the label once it comes, or no longer without a
+/// label. One that never comes changes nothing.
+pub(super) fn expect_own(
+    state: &mut CoreState,
+    batch_id: &str,
+    label: Option<&str>,
+) -> Result<(), CoreFailure> {
+    let live = state.live.as_mut().ok_or_else(no_live_document)?;
+    live.expected.retain(|batch| batch.batch_id != batch_id);
+    if let Some(label) = label {
+        live.expected.push(ExpectedBatch {
+            batch_id: batch_id.to_string(),
+            label: label.to_string(),
+        });
+    }
+    Ok(())
+}
+
+/// The label for the batch, when it is one that was expected. It is not expected any more.
+fn take_expected(state: &mut CoreState, batch_id: &str) -> Option<String> {
+    let expected = &mut state.live.as_mut()?.expected;
+    let position = expected
+        .iter()
+        .position(|batch| batch.batch_id == batch_id)?;
+    Some(expected.remove(position).label)
 }
 
 /// Every own batch that the server has not confirmed, oldest first, as a recovery draft keeps it.
@@ -1066,6 +1104,9 @@ pub(super) struct Received {
     /// Whether the batch is an own one, which is confirmed with it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     is_own: bool,
+    /// The number of the undo step that an expected batch became.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    own_step: Option<u64>,
     /// The values of `replaced` in the message, in words.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     replaced: Vec<ReplacedChange>,
@@ -1268,6 +1309,7 @@ fn run_received(
     let is_reason = own_position.is_none() && !taken.is_empty();
     let deleted = is_reason.then(|| DeletedObjects::of(document, received.revision, &run.changes));
     let mut gone = None;
+    let mut own_step = None;
     if let Some(position) = own_position {
         let mut own = taken.remove(position);
         own.run.add_to(change);
@@ -1283,8 +1325,14 @@ fn run_received(
                 written,
             });
         }
-        let user_id = received.user_id.as_ref();
-        state.history.note_received(user_id, &run.touched);
+        if let Some(label) = take_expected(state, &received.batch_id) {
+            // Somebody reviewed all of it, so no part of it goes back alone.
+            let entry = new_entry(&label, None, RevertMode::Whole, &run);
+            own_step = Some(state.history.record_own(entry).number);
+        } else {
+            let user_id = received.user_id.as_ref();
+            state.history.note_received(user_id, &run.touched);
+        }
     }
     let mut taken: Vec<Taken> = taken.into_iter().map(Box::new).map(Taken::Waits).collect();
     if let Some((position, layer)) = gone {
@@ -1295,7 +1343,8 @@ fn run_received(
     show_text(state, before, ran.difference, Unsent::Moves);
     Ok(Received {
         not_applied: ran.not_applied,
-        is_own: own_position.is_some(),
+        is_own: own_position.is_some() || own_step.is_some(),
+        own_step,
         replaced,
         ..Received::default()
     })

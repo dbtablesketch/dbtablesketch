@@ -741,7 +741,7 @@ from the canvas, which only holds what is on screen
 | Request | Payload | Result |
 | --- | --- | --- |
 | `catalog.get` | `{ dialect }` | `{ dialect, types, functions }`: the dialect's type catalog (`06-data-model.md`, Type catalog), each type `{ name, aliases, params: [{ name, required, default }], family, supports, description, is_listed? }` (`is_listed: false` marks a search only type, which the type picker shows only when the typed text matches its name or an alias, so its unfiltered list stays the design preview's; left out means listed; added 2026-12-10, DB-06.2), and the functions a default value may call (lowercase, without parentheses). Needs no document; a dialect without a catalog yet gives empty lists (added 2026-12-01, CO-03) |
-| `layout.auto` | `{ scope: "all" or { ids }, label, snap_step? }` | `{ revision }`: Reset all positions (CV-05.2), applied as one undoable change named `label`. Every table and note moves to the design preview's tidy layout by relationships (shared code, `features/canvas-ui/auto-layout.ts`; table heights as in the light index, with the session's view options), each position rounded to `snap_step` (whole units when null or left out); locked tables (TB-14) stay where they are and every line with a bend or a route goes back to its automatic route. The batch is its `layout.move` and `layout.route` operations. The TypeScript core lays out scope `"all"` only and refuses `{ ids }` with `unsupported` (updated 2026-12-04) |
+| `layout.auto` | `{ scope: "all" or { ids }, label, snap_step? }` | `{ revision }`: Reset all positions (CV-05.2), applied as one undoable change named `label`. Every table and note moves to the design preview's tidy layout by relationships (shared code, `features/canvas-ui/auto-layout.ts`; table heights as in the light index, with the session's view options), each position rounded to `snap_step` (whole units when null or left out); locked tables (TB-14) stay where they are and every line with a bend or a route goes back to its automatic route. The batch is its `layout.move` and `layout.route` operations. Scope `{ ids }` takes tables, and groups for their tables (AI-06.7, 2026-12-31): only those move and only their lines go back, while every other table, every note and what is locked stays. They keep the place where they began when nothing else is there, else they go as one block beside the tables they are linked to, as an import does (CV-06). An id of anything else is refused with `not_found`, and when none of them can move there is no step. The TypeScript core lays out scope `"all"` only and refuses `{ ids }` with `unsupported` |
 | `validate` | | current issues (also pushed as `issues`) |
 | `clipboard.copy` | `{ ids }` | `{ json, dbml }`: the UI writes both to the system clipboard (our JSON as a web custom format for exact pasting where the browser supports it, DBML as plain text for text editors and chats; fallback in `11-ui-architecture.md`, Clipboard) |
 | `diff` | `{ base: bytes, other: bytes }` | `{ added, changed, removed }`: what differs from the older file `base` to the newer file `other` (version compare, VH-05; settled below) |
@@ -811,6 +811,10 @@ history and its revision stay as they are, and no event goes out.
 - `bytes` is the document with them applied, without its code mode text.
   `added`, `changed` and `removed` are those of `diff` from the document to
   `bytes`; a patch that changes nothing has all three empty
+- What gets lost (AI-05.2) is what `removed` lists of the kinds `table`,
+  `column`, `relationship` and `enum`: a removed table brings its columns and
+  relationships along there, and a renamed object is in `changed`. So there is
+  no list of its own (2026-12-31)
 - `schemas` has the same three lists for named schemas, with the kind `schema`
 - `layout_changes` lists what `diff` leaves out, for objects the document has
   before and after: `{ kind, id, table_id?, name, change }`, one entry for each
@@ -1179,6 +1183,30 @@ Sharing (SH-01, D21, server mode only) has these requests:
   `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`. `/s/`,
   `/embed/` and `/api/shared/` send `X-Robots-Tag: noindex`
 
+A photo for the avatar (AC-07, D40, server mode only) has these requests, each with a session:
+
+| Request | Who | Answer |
+| --- | --- | --- |
+| `PUT /api/account/avatar` with an `image/jpeg` body of at most 64 KiB, 256 by 256 pixels | anybody with an account, for themselves | 200 `{ avatar_id }`, new with each photo; checked in this order: 415 `unsupported_media_type`; 413 `body_too_large`; 422 `invalid_fields`; 429 `too_many_avatar_changes` with `Retry-After` |
+| `DELETE /api/account/avatar` | anybody with an account, for themselves | 204, also without a photo; 429 `too_many_avatar_changes` |
+| `GET /api/avatars/{avatar_id}` | anybody signed in | 200 the JPEG with `Cache-Control: private, max-age=31536000, immutable`; 404 `not_found` for an id that was replaced, removed or never there |
+| `DELETE /api/instance/users/{user_id}/avatar` | an instance admin | 204, also without a photo; 403 `forbidden`; 404 `not_found` for no such account |
+
+- Setting and removing one's own photo share a limit of 30 changes an hour for
+  each account, counted in memory
+- The admin's request writes `account_photo_removed` to the instance's audit log
+  when there was a photo; what people do to their own writes no event
+- `avatar_id` stands beside the name, null without a photo, wherever the app shows an avatar: in
+  the `user` of `/api/auth/*` and `/api/account`, a team's members, the people of the access list,
+  the Users page, everybody a discussion or a proposal names (`author`, `mentions`, `started_by`,
+  `resolved_by`, `sent_by`, `closed_by`), and `joined` and `presence` of the live connection. It is
+  read with the name, by a join and no request more
+- A name that only stands in a sentence or a plain list has none: `user_name` of a live message, a
+  version's author, the audit log, a token's owner, an invitation and the new owners of a team
+- A new or removed photo is told to the person's live connections as a changed level is, so the
+  others get it with the next `presence`
+- The shared view, the embeds, `/v1`, MCP and mails tell no photo and no id of one (AC-07.8)
+
 API tokens (AP-01, D29, server mode only) have these requests, each with a session and none with a
 token (AP-01.5):
 
@@ -1339,7 +1367,8 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
 | Core request / event | Payload |
 | --- | --- |
 | `live.start` | `{ revision, access }`: the open document is the server's at that revision (`access` is `view`, `comment`, `edit` or `admin`). From here `apply`, `undo`, `redo`, `import.apply` and code that reads without errors also make `live.send`. An editor that shows the code of a diagram with a text asks for it again (`dbml.get`) |
-| `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it. Answers `{ revision, not_applied, is_own, replaced }`, below |
+| `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it. Answers `{ revision, not_applied, is_own, own_step, replaced }`, below |
+| `live.expect_own` | `{ batch_id, label }`: the server makes the batch with this id for this tab (an applied proposal, PR-04.4). Once it comes by `live.receive`, it is an own undo step with the label that goes back only whole, and the answer has `is_own` and the step's number as `own_step`. A `label` of null takes it back. A batch that never comes changes nothing, and opening a document forgets it |
 | `live.stop` | keeps the document and the waiting batches, for Save as a copy and for coming back |
 | `live.read_waiting` | the waiting batches for the recovery draft, oldest first: `{ changes }`, each `{ message, label, turned, written_text }` with the `message` as `live.send` has it and the rest as in `not_applied`. Typed code that no batch has is beside them as `unsent_code`: `{ text, changes }`, the text it was typed in and its changes of that text; left out without any |
 | `live.read_code_edits` | how the text in the editor differs from the server's, by which a place in one is found in the other (RT-02.4): `{ revision, text_revision, changes }`, the revision of the server's text, that of the editor's as in `dbml.get`, and what makes the second of the first: the waiting batches and the code that no batch has. `changes` is null while nobody can tell, since the diagram keeps no text behind a waiting batch |
@@ -1440,7 +1469,7 @@ connection with 1008.
 | `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `user_name` (their name when it is told, also for the missing ones after `join`; null for a deleted account), `operations` or `schema_change`, `code_changes`, `is_code_written_again`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
 | `refused` | `batch_id`, `code`, `message`, `details` (with `user_id` when somebody else's change is the reason) |
 | `access` | `access`, the new level; the same one again when somebody made the diagram public or private or gave it a new link, which the editor then asks for, and after a `refused` with `forbidden` |
-| `presence` | `people`, every other connection that came or changed, whole: `connection_id`, `user_id`, `name`, `access`, `is_guest` and the five fields of the editor's `presence`; `left`, the `connection_id` of each that is gone |
+| `presence` | `people`, every other connection that came or changed, whole: `connection_id`, `user_id`, `name`, `avatar_id` (A photo for the avatar, above), `access`, `is_guest` and the five fields of the editor's `presence`; `left`, the `connection_id` of each that is gone |
 | `discussion` | something in a discussion changed (below) |
 | `discussion_count` | `discussion_count` alone: another server on the same database stored something in the discussions (below) |
 | `discussion_read` | `thread_id`, `last_read_number`, both null after Mark all as read: only to the same person's connections (below) |
@@ -1593,12 +1622,12 @@ connection with 1008.
   others. One's own entry is only in `joined`. A connection in both `left` and `people` has joined
   again, so `left` goes first. A connection is here from `joined` until it ends, joins again or is
   told `reload_needed`, whatever its level and also when it sends no `presence`, as the docs do;
-  it has an empty position until then. The name and `is_guest` are read with `joined` and when
-  the server is told of a change of access, and the level is the one the connection was told.
+  it has an empty position until then. The name, the photo's id and `is_guest` are read with
+  `joined` and when the server is told of a change of access or of the photo, and the level is the one the connection was told.
   The server names no color
 - **Session and level** are asked again every 30 seconds, and the level with each
   `join` and `batch`. An open connection does not renew the session. Whatever changes a
-  level or ends a session on this server tells its connections to ask at once, by one
+  level or a photo or ends a session on this server tells its connections to ask at once, by one
   call of the port `AccessChanges` after its transaction (`features/access/access_changes.rs`)
 - **Without edit** the editor sends nothing: what waits when the level drops, or is
   `refused` with `forbidden`, stays in the document after `live.stop`, while `live.receive`
@@ -1645,8 +1674,8 @@ connection with 1008.
 - The TypeScript core answers `unsupported`, `core.wasm` knows no such request,
   and the static build has neither the adapter nor the requests in its first load.
   The build for a server runs `live-core.wasm` in place of `core.wasm` (D11), whose
-  `hello` lists `live.start`, `live.receive`, `live.stop`, `live.read_waiting` and
-  `live.read_code_edits`
+  `hello` lists `live.start`, `live.receive`, `live.stop`, `live.expect_own`,
+  `live.read_waiting` and `live.read_code_edits`
 - The types are in `packages/core-protocol/src/live.ts`, with an example of each
   message in `packages/core-protocol/fixtures/live-messages.json` that a test there
   and one of the server hold to
@@ -1684,13 +1713,13 @@ without passing them to the worker.
   the document lacks; one without the other is 422 `invalid_fields`. The list
   and a thread have `last_anchor_name` beside `anchor`, null until the object
   was deleted once; it counts only while the document lacks the object
-- A message has `mentions`, a list of `id` and `name` for the ids that stand in
-  its text as `@{<id>}`; the id of a deleted account is `@{deleted}` in the text.
+- A message has `mentions`, a list of `id`, `name` and `avatar_id` for the ids that
+  stand in its text as `@{<id>}`; the id of a deleted account is `@{deleted}` in the text.
   A thread in the list has `first_message_mentions` for its
   `first_message_beginning`, which never ends inside a mention, so it can be a
   little shorter than 300 characters
 - `GET .../discussions/people` answers whom the person may mention, a list of
-  `id` and `name` by name (DS-09.2); it needs comment. A new or changed message
+  `id`, `name` and `avatar_id` by name (DS-09.2); it needs comment. A new or changed message
   that newly mentions anybody else is 422 `mention_not_allowed`, the person
   themself and a suspended account too, and never says whom or why
 - A changed text can mention somebody who has read the message: the thread is
@@ -1708,15 +1737,13 @@ without passing them to the worker.
 
 Not built yet. The tables above name only what the core answers today, which a
 test compares with `packages/core-protocol` (CR-01.1). The task that builds one
-of these moves its row to the table it belongs to: `live.expect_own` to Live
-editing, the others to Tools.
+of these moves its row to the table it belongs to, Tools.
 
 | Request | Payload | Result |
 | --- | --- | --- |
 | `merge.review` | `{ base: bytes, other: bytes }` | `{ merged, conflicts }`: how many changes of `other` the open document would take, and what needs a choice, each with its object, field and three values (PG-19, Phase 4b, D33). Changes nothing |
 | `merge.apply` | `{ base: bytes, other: bytes, choices, label }` | as `apply`: the merge as one undo step, `choices` naming mine or theirs for each conflict; one left out fails with `invalid_request` (PG-19, Phase 4b) |
 | `naming.count` | | the naming styles of tables, columns and foreign keys with how many follow each, for the assistant's review (AI-04.1, Phase 4) |
-| `live.expect_own` | `{ batch_id, label }` | the batch with this id will come from the server, made there for this tab (an applied proposal, PR-04.4, Phase 4). It becomes an own undo step that goes back only whole |
 
 `patch.review` and `patch.apply` with `digest` (D30, D32) are built, in Tools.
 For a proposal `first_changes` are the listed changes when it was sent.

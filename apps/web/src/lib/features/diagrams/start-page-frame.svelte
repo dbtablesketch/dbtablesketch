@@ -45,6 +45,8 @@
     isLinkProblemHeld?: boolean;
     /** The bar's button before the theme toggle. */
     barButton: Snippet;
+    /** The bar's last one, in the corner. */
+    cornerButton?: Snippet;
     /** Shown under the heading's buttons. */
     note?: Snippet;
     /** The list. */
@@ -60,6 +62,7 @@
     onTemplateChosen,
     isLinkProblemHeld = false,
     barButton,
+    cornerButton,
     note,
     children,
   }: Props = $props();
@@ -109,6 +112,7 @@
       >
       {@render barButton()}
       <ThemeToggle label={messages.toggleTheme} />
+      {@render cornerButton?.()}
     </div>
   </header>
 

@@ -12,36 +12,14 @@ import {
 } from "../e2e/import-dialog-pages";
 import { admin, openInstanceSettings, setUpThroughApi, signInPage } from "./account-steps";
 import { makeToken } from "./api-token-steps";
+import { callAgentTool, type ToolAnswer } from "./mcp-steps";
 import { expect, test } from "./server-fixture";
 
-const revision = "2025-11-25";
-
-type ToolAnswer = { status: number; text: string };
-
-/** Calls the tool as an agent's program does; the cookie of the page is not sent. */
-async function visualizeSchema(
+const visualizeSchema = (
   origin: string,
   schema: Record<string, unknown>,
   tokenText: string | null,
-): Promise<ToolAnswer> {
-  const answer = await fetch(`${origin}/mcp`, {
-    method: "POST",
-    headers: {
-      Accept: "application/json, text/event-stream",
-      "Content-Type": "application/json",
-      "MCP-Protocol-Version": revision,
-      ...(tokenText === null ? {} : { Authorization: `Bearer ${tokenText}` }),
-    },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: { name: "visualize_schema", arguments: schema },
-    }),
-  });
-  const body = (await answer.json()) as { result?: { content: { text: string }[] } };
-  return { status: answer.status, text: body.result?.content[0]?.text ?? "" };
-}
+): Promise<ToolAnswer> => callAgentTool(origin, tokenText, "visualize_schema", schema);
 
 /** The link of an answer; the server has no public address here, so it is a path. */
 function linkOf({ status, text }: ToolAnswer): string {

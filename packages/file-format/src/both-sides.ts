@@ -72,8 +72,22 @@ export function documentOfBothSides(
   other: Diagram,
   removed: DiffResult["removed"],
 ): BothSides {
-  const older = knownDiagramParts(base);
-  const document = structuredClone(knownDiagramParts(other));
+  return putBackRemoved(
+    knownDiagramParts(base),
+    structuredClone(knownDiagramParts(other)),
+    removed,
+  );
+}
+
+/**
+ * The same in the newer side's own document, which becomes the one to draw. Neither side may have
+ * parts of a newer app's format. The older one stays as it is, and the document shares parts with it.
+ */
+export function putBackRemoved(
+  older: Diagram,
+  document: Diagram,
+  removed: DiffResult["removed"],
+): BothSides {
   document.format_version = currentFormatVersion;
   // The code mode text is of the newer side alone, not of what is drawn.
   document.dbml_text = null;

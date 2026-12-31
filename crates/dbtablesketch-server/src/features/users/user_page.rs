@@ -125,6 +125,7 @@ mod tests {
             is_suspended: false,
             created_at: OffsetDateTime::UNIX_EPOCH,
             last_sign_in_at: None,
+            avatar_id: None,
         }
     }
 

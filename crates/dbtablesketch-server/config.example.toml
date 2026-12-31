@@ -130,7 +130,7 @@
 # Environment variable: DBTABLESKETCH_ASSISTANT_KIND. Default: openai_compatible.
 # assistant_kind = "openai_compatible"
 
-# The address of the assistant's provider, up to the part before /chat/completions or /v1/messages; setting it turns the assistant on.
+# The address of the assistant's provider, usually with /v1 at its end (always for Anthropic) and without /chat/completions or /messages; setting it turns the assistant on.
 # Environment variable: DBTABLESKETCH_ASSISTANT_ADDRESS. Default: not set, so the assistant is set up on the instance settings page.
 # assistant_address = "https://api.example.com/v1"
 

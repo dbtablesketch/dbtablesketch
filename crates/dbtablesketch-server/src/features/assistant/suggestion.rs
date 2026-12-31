@@ -30,6 +30,9 @@ pub const LARGEST_SUGGESTION_BYTES: usize = LARGEST_IMPORT_BYTES;
 /// How often parts that failed go back to the model in one answer (AI-03.3).
 pub const MOST_FAILED_TURNS: usize = 3;
 
+/// Why a part without any effect is refused.
+const CHANGES_NOTHING: &str = "It changes nothing.";
+
 /// The most characters of a reason, which can quote what the model wrote.
 const LONGEST_REASON: usize = 2_000;
 
@@ -175,6 +178,30 @@ impl SuggestionSoFar {
         })
     }
 
+    /// Tries a patch alone on the stored diagram, as if this suggestion had no part, and gives it with the
+    /// ids of what it makes. It is refused for whatever a part is refused for, and is no part itself.
+    pub async fn check_alone(
+        &self,
+        patch: Value,
+    ) -> Result<Result<CheckedSuggestion, RefusedPart>, AppError> {
+        let operations = match operations_of_patch(patch) {
+            Ok(operations) => operations,
+            Err(refused_part) => return Ok(Err(refused_part)),
+        };
+        let review = match self.review(operations, true).await? {
+            Ok(review) => review,
+            Err(failure) => return Ok(Err(refused_by_the_core(failure, 0))),
+        };
+        let added_table_count = added_table_count(&review);
+        if added_table_count > MOST_ADDED_TABLES {
+            return Ok(Err(too_many_tables(added_table_count)));
+        }
+        if review["bytes"] == self.stored_document() {
+            return Ok(Err(RefusedPart::whole(CHANGES_NOTHING)));
+        }
+        checked_suggestion(review).map(Ok)
+    }
+
     /// The operations of the parts that were kept by now, in order, with the ids the model gave.
     pub fn operations(&self) -> &[Value] {
         &self.operations
@@ -201,17 +228,11 @@ impl SuggestionSoFar {
         if self.operations.is_empty() || self.document_with_parts == self.stored_document() {
             return Ok(None);
         }
-        let mut review = self
+        let review = self
             .review(self.operations.clone(), true)
             .await?
             .map_err(|_| AppError::internal("parts that fitted do not fit together"))?;
-        let Value::Array(operations) = review["ops"].take() else {
-            return Err(AppError::internal("the core's review has no operations"));
-        };
-        Ok(Some(CheckedSuggestion {
-            operations,
-            added_table_count: added_table_count(&review),
-        }))
+        checked_suggestion(review).map(Some)
     }
 
     fn stored_document(&self) -> Value {
@@ -238,14 +259,11 @@ impl SuggestionSoFar {
         };
         let added_table_count = added_table_count(&review);
         if added_table_count > MOST_ADDED_TABLES {
-            return Ok(Err(RefusedPart::whole(format!(
-                "One answer can add at most {MOST_ADDED_TABLES} tables, and with this part it would \
-                 add {added_table_count}."
-            ))));
+            return Ok(Err(too_many_tables(added_table_count)));
         }
         let document_with_part = review["bytes"].take();
         if document_with_part == self.document_with_parts {
-            return Ok(Err(RefusedPart::whole("It changes nothing.")));
+            return Ok(Err(RefusedPart::whole(CHANGES_NOTHING)));
         }
         self.operations = operations;
         self.operation_bytes = operation_bytes;
@@ -353,6 +371,24 @@ fn refused_by_the_core(failure: CoreFailure, earlier_count: usize) -> RefusedPar
         operation_index,
         reason,
     }
+}
+
+fn too_many_tables(added_table_count: usize) -> RefusedPart {
+    RefusedPart::whole(format!(
+        "One answer can add at most {MOST_ADDED_TABLES} tables, and with this part it would add \
+         {added_table_count}."
+    ))
+}
+
+/// The operations of a review that gave ids.
+fn checked_suggestion(mut review: Value) -> Result<CheckedSuggestion, AppError> {
+    let Value::Array(operations) = review["ops"].take() else {
+        return Err(AppError::internal("the core's review has no operations"));
+    };
+    Ok(CheckedSuggestion {
+        operations,
+        added_table_count: added_table_count(&review),
+    })
 }
 
 fn added_table_count(review: &Value) -> usize {

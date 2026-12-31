@@ -59,17 +59,20 @@ export function compareSides(
   return compareDocuments(readSide(base), readSide(other), difference);
 }
 
-/** The same for two documents that were read already. */
+/**
+ * The same for two documents that were read already, and for the one to draw when the caller has made
+ * it, since that takes most of the time.
+ */
 export function compareDocuments(
   baseDocument: BothSides["document"],
   otherDocument: BothSides["document"],
   difference: Difference,
-): Comparison {
-  const { document, drawnIdOf } = documentOfBothSides(
+  { document, drawnIdOf }: BothSides = documentOfBothSides(
     baseDocument,
     otherDocument,
     difference.removed,
-  );
+  ),
+): Comparison {
   const tablesById = new Map(document.schema.tables.map((table) => [table.id, table]));
   const marks = marksOf(difference, drawnIdOf);
   const checksCountedWithColumn = checksOfNewOrGoneColumns(document.schema.tables, marks.column);

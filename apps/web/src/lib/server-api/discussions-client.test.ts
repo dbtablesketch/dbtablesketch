@@ -21,16 +21,16 @@ const time = "2026-12-28T09:30:00Z";
 const messageBody = {
   id: "message",
   number: 1,
-  author: { id: "ada", name: "Ada" },
+  author: { id: "ada", name: "Ada", avatar_id: "a1" },
   text: "Why, @{omar}?",
-  mentions: [{ id: "omar", name: "Omar" }],
+  mentions: [{ id: "omar", name: "Omar", avatar_id: null }],
   created_at: time,
   edited_at: null,
 };
 const message = {
   id: "message",
   number: 1,
-  author: { id: "ada", name: "Ada" },
+  author: { id: "ada", name: "Ada", photoAddress: "/api/avatars/a1" },
   text: "Why, @{omar}?",
   mentions: [{ id: "omar", name: "Omar" }],
   createdAt: time,
@@ -143,7 +143,7 @@ describe("each request and its answer", () => {
     ]);
   });
 
-  test("DS-02.6 a thread is read from its newest page backwards", async () => {
+  test("DS-02.6 AC-07.6 a thread is read from its newest page backwards", async () => {
     const { client, requests } = clientAnswering({
       ...threadBody,
       messages: [messageBody],
@@ -218,6 +218,11 @@ describe("an answer with another shape is refused", () => {
     ["an unknown anchor", readThread, { ...threadPageBody, anchor: { kind: "column", id: "a" } }],
     ["a table without its id", readThread, { ...threadPageBody, anchor: { kind: "table" } }],
     ["an author without a name", readThread, withMessage({ author: { id: "ada" } })],
+    [
+      "a photo that is none",
+      readThread,
+      withMessage({ author: { id: "ada", name: "Ada", avatar_id: 1 } }),
+    ],
     ["a missing author", readThread, withMessage({ author: undefined })],
     ["a number as text", readThread, withMessage({ number: "1" })],
     ["a text that is none", readThread, withMessage({ text: 1 })],

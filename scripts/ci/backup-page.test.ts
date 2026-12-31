@@ -87,7 +87,11 @@ describe("DR-08.2 reading the backup page", () => {
 
   test("DR-08.2 the backup page without any one of its blocks fails", () => {
     const backupPage = readPage("backup-and-upgrade.md");
-    const blocks = backupPage.match(/^ *```sh\n[\s\S]*?^ *```$/gm) ?? [];
+    // Nobody follows this section here: it starts from the file of an old beta, not from an image.
+    const fromFileSection = /^### From a file to Docker\n[\s\S]*?(?=^#{2,3} )/m;
+    const shellBlocks = /^ *```sh\n[\s\S]*?^ *```$/gm;
+    expect(backupPage.match(fromFileSection)?.[0].match(shellBlocks)).toHaveLength(2);
+    const blocks = backupPage.replace(fromFileSection, "").match(shellBlocks) ?? [];
     expect(blocks).toHaveLength(8);
     for (const block of blocks) {
       const pageWithout = backupPage.replace(block, () => "");

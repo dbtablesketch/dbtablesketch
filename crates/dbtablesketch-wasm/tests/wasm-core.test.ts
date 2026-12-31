@@ -218,6 +218,7 @@ test("live-core.wasm names the requests of live editing in hello, and core.wasm 
     "live.start",
     "live.receive",
     "live.stop",
+    "live.expect_own",
     "live.read_waiting",
     "live.read_code_edits",
   ];

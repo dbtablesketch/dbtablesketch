@@ -1,12 +1,13 @@
 // Reset all positions (CV-05.2, 09-core-interface.md, Tools): layout.auto moves every table as
-// one undoable change. The TypeScript core lays out scope "all" only and refuses ids.
+// one undoable change. Scope ids is in the Rust core only (AI-06.7), whose tests cover it
+// (crates/dbtablesketch-core/tests/auto_layout_some_tables.rs).
 import { expect } from "../conformance-session";
 import { blogDiagram, encodeDocument, sameJson } from "../documents";
 import type { ConformanceCheck } from "./conformance-check";
 
 export const layoutChecks: ConformanceCheck[] = [
   {
-    name: "layout.auto lays every table out as one change; undo restores every position, redo applies it again, and scope ids is refused with unsupported",
+    name: "layout.auto lays every table out as one change; undo restores every position and redo applies it again",
     requires: [
       "open",
       "open:dbtablesketch",
@@ -46,11 +47,6 @@ export const layoutChecks: ConformanceCheck[] = [
       expect(
         sameJson((await session.document()).layout, after.layout),
         "redo did not lay the tables out again",
-      );
-      await session.refuse(
-        "layout.auto",
-        { scope: { ids: ["t-users"] }, label: "Reset" },
-        "unsupported",
       );
     },
   },

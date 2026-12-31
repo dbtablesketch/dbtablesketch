@@ -528,7 +528,7 @@ impl Conversation {
     }
 
     /// Asks for the access after a change of it, and for what the others are told of the person: who
-    /// joins the team is no guest any more, whatever their level.
+    /// joins the team is no guest any more, whatever their level, and a photo can be new.
     async fn hear_of_access(&mut self, is_visibility_new: bool) -> Result<(), ConnectionEnd> {
         self.check_access(is_visibility_new).await?;
         let Some(presence) = &self.presence else {

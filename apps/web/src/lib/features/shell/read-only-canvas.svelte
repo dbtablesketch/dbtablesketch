@@ -13,7 +13,7 @@
   // the minimap and selection, and nothing that edits it. The caller starts the session, opens the
   // document in it and closes it. It writes nothing to this browser: neither the view nor the
   // layout is remembered. Only the canvas's view commands are registered, so no shortcut edits.
-  import { onDestroy, onMount, type Snippet } from "svelte";
+  import { onDestroy, onMount, untrack, type Snippet } from "svelte";
 
   import {
     createCanvasViewCommands,
@@ -55,6 +55,8 @@
     session: CoreSession;
     /** What to mark as added, changed or removed (VH-05.2), the same while this is on the page. */
     changeMarks?: ChangeMarks;
+    /** What is left out of the drawing, while everything else stays where it is (PR-03.3). */
+    hiddenObjectIds?: ReadonlySet<string>;
     /** Whether something is over it: its shortcuts then do nothing but move between the regions. */
     isCovered?: boolean;
     /** Where to look at first; without it the whole diagram is fitted. */
@@ -68,6 +70,7 @@
   let {
     session,
     changeMarks,
+    hiddenObjectIds,
     isCovered = false,
     startView = null,
     beside,
@@ -125,6 +128,15 @@
       { isViewOnly: true, changeMarks },
     ),
   );
+
+  const nothingHidden: ReadonlySet<string> = new Set();
+  $effect.pre(() => {
+    const hiddenIds = hiddenObjectIds ?? nothingHidden;
+    untrack(() => {
+      canvas.hiddenObjectIds = hiddenIds;
+      selection.forget([...hiddenIds]);
+    });
+  });
 
   /** The core sizes the tables with comments shown or not, before the index is read (CO-12.3). */
   async function loadIndex(): Promise<void> {

@@ -115,12 +115,7 @@
   }
   :global(
     body[data-choosing-object]
-      :is(
-        [data-column-row],
-        [data-relationship-hit],
-        .relationship-hit-area,
-        [data-discussion-badge]
-      )
+      :is([data-column-row], [data-relationship-hit], .relationship-hit-area, [data-canvas-badge])
   ),
   :global(body[data-choosing-object] [data-column-row] *) {
     cursor: not-allowed !important;

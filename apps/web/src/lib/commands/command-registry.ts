@@ -82,8 +82,13 @@ export type CommandId =
   | "view.discussions"
   | "view.discussionBadges"
   | "discussions.new"
+  | "view.proposals"
   | "view.assistant"
   | "assistant.ask"
+  | "assistant.generateSchema"
+  | "assistant.reviewSchema"
+  | "assistant.explainSchema"
+  | "assistant.addTables"
   | "view.nextRegion"
   | "view.previousRegion"
   | "view.present"
@@ -124,6 +129,8 @@ export type EditorCommand = {
   isAvailable?: () => boolean;
   /** Why it cannot run now, told when its key is pressed; null when there is nothing to say. */
   unavailableReason?: () => string | null;
+  /** Whether the command palette lists it with that reason, and not only while it can run. */
+  isListedWhileUnavailable?: boolean;
   /**
    * Whether menus enable the item, when that is stricter than `isAvailable`: the key still runs
    * and says why.

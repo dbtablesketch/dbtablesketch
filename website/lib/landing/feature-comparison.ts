@@ -276,9 +276,11 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
         ),
         ...onServer(
           "Ask an AI assistant in the editor, with your own provider",
+          "Let the assistant review a schema, and apply its findings one by one",
           "API to list and read diagrams, with tokens",
           "API to make a diagram from SQL, DBML or JSON",
           "AI agents connect to list, read and make diagrams (MCP)",
+          "Programs and AI agents propose changes, a person applies them",
         ),
       ]),
     ],

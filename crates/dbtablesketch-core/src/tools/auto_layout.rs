@@ -4,12 +4,15 @@
 //! the document into it and turns its answer into operations. Table heights are the light
 //! index's, with the session's view options (comments shown or not).
 
+use std::collections::HashSet;
+
 use serde_json::{Value, json};
 
 use super::tidy_layout::{
     LayoutInput, LayoutNote, LayoutRelationship, LayoutTable, Point, javascript_round, tidy_layout,
 };
 use crate::defaults::DEFAULT_TABLE_WIDTH;
+use crate::editing::move_some_tables;
 use crate::geometry::{DEFAULT_NOTE_SIZE, ViewOptions, table_height};
 use crate::model::{Diagram, Id, Layout, SchemaSection};
 
@@ -133,12 +136,45 @@ pub fn auto_layout_operations(
     if !moves.is_empty() {
         operations.push(json!({ "op": "layout.move", "moves": moves }));
     }
+    operations.extend(automatic_routes(document, |_| true));
+    operations
+}
+
+/// Lays only these tables out, while every other table, every note and what is locked stays
+/// (AI-06.7), and resets the lines of those that move. Empty when none of them can move.
+pub(super) fn some_tables_operations(
+    document: &Diagram,
+    table_ids: &HashSet<&str>,
+    view: ViewOptions,
+    snap_step: Option<f64>,
+) -> Vec<Value> {
+    let Some(moving) = move_some_tables(document, table_ids, view, snap_step) else {
+        return Vec::new();
+    };
+    let moved_ids: HashSet<String> = moving["moves"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|table_move| table_move["id"].as_str().map(str::to_owned))
+        .collect();
+    let mut operations = vec![moving];
+    operations.extend(automatic_routes(document, |table_id| {
+        moved_ids.contains(table_id)
+    }));
+    operations
+}
+
+/// Resets each line with a bend or a route that begins or ends at such a table.
+fn automatic_routes(document: &Diagram, is_moved: impl Fn(&str) -> bool) -> Vec<Value> {
+    let Diagram { schema, layout, .. } = document;
+    let mut operations = Vec::new();
     for relationship in &schema.relationships {
         let is_shaped = layout
             .relationships
             .get(&relationship.id)
             .is_some_and(|entry| entry.bend.is_some() || entry.route.is_some());
-        if is_shaped {
+        let (from, to) = (&relationship.from.table_id, &relationship.to.table_id);
+        if is_shaped && (is_moved(from) || is_moved(to)) {
             operations.push(json!({ "op": "layout.route", "id": relationship.id, "route": null }));
         }
     }

@@ -2,8 +2,13 @@
 import type { Operation } from "@dbtablesketch/core-protocol";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { answerCardMessages } from "#lib/i18n/answer-card-messages.ts";
 import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
-import type { AnswerEvent, AssistantQuestion } from "#lib/server-api/assistant-client.ts";
+import type {
+  AnswerEvent,
+  AnswerFinding,
+  AssistantQuestion,
+} from "#lib/server-api/assistant-client.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 import type { HistoryCause } from "#lib/state/core-session.svelte.ts";
 
@@ -14,7 +19,13 @@ import {
   type AssistantChatPorts,
 } from "./assistant-chat-state.svelte.ts";
 import type { AppliedChanges, NextSteps, UndoHistory } from "./applied-suggestions.ts";
-import type { AssistantAnswer, AssistantProvider, SuggestionCounts } from "./assistant-chat.ts";
+import type {
+  AssistantAnswer,
+  AssistantProvider,
+  FindingCheck,
+  ListedChanges,
+  SuggestionCounts,
+} from "./assistant-chat.ts";
 
 const provider: AssistantProvider = { host: "api.example.com", model: "example-model" };
 const counts: SuggestionCounts = {
@@ -29,6 +40,7 @@ const openSuggestion = {
   undoProblem: null,
 };
 const rename = (id: string): Operation => ({ op: "table.update", id, set: { name: `new ${id}` } });
+const reviewMessage = { text: "Review this schema.", aboutTableIds: [], isReview: true };
 const ended: AnswerEvent = { type: "ended", messagesLeft: null };
 const text = (words: string): AnswerEvent => ({ type: "text", text: words });
 const part = (id: string, addedTableCount = 1): AnswerEvent => ({
@@ -138,7 +150,12 @@ function openChat(changedPorts: Partial<AssistantChatPorts> = {}) {
       reviewed.push(changes);
       return { operations: changes.operations, counts };
     },
+    checkFinding: async () => ({ state: "unfit", problem: "Not checked here." }),
+    runChanges: async () => null,
+    applyListed: async () => ({ problem: "Not applied here.", isOutdated: false }),
+    followDiagram: () => () => {},
     showChanges: async () => null,
+    arrange: async () => true,
     undoHistory: history,
     chatPlace: noChatPlace,
     ...changedPorts,
@@ -189,8 +206,288 @@ test("AI-06.1 a question waits for the editor's changes and has the revision wit
     revision: 12,
     messages: [{ author: "person", text: "Explain it." }],
     selectedTableIds: ["posts"],
+    isReview: false,
     suggestedOperations: [],
   });
+  chat.close();
+});
+
+test("AI-02.3 a message about certain tables names them whatever is selected later, also when asked again", async () => {
+  let selectedTableIds = ["users", "orders"];
+  const { answers, chat, send } = openChat({ selectedTableIds: () => selectedTableIds });
+  chat.draft = "Half a sentence";
+  chat.sendQuickMessage({
+    text: "Explain the 2 selected tables.",
+    aboutTableIds: ["users", "orders"],
+    isReview: false,
+  });
+  selectedTableIds = ["posts"];
+  await settle();
+  expect(chat.draft).toBe("Half a sentence");
+  expect(answers[0]?.question.selectedTableIds).toEqual(["users", "orders"]);
+  expect(answers[0]?.question.messages).toEqual([
+    { author: "person", text: "Explain the 2 selected tables." },
+  ]);
+  await answers[0]!.give(text("They are."), ended, "end");
+
+  chat.askAgain();
+  await settle();
+  expect(answers[1]?.question.selectedTableIds).toEqual(["users", "orders"]);
+  await answers[1]!.give(text("They are."), ended, "end");
+  expect((await send("And this one?")).question.selectedTableIds).toEqual(["posts"]);
+  chat.close();
+});
+
+test("AI-02.3 a message that came back into the field is still about its tables", async () => {
+  const { answers, chat } = openChat();
+  chat.sendQuickMessage({ text: "Explain this schema.", aboutTableIds: [], isReview: false });
+  await settle();
+  await answers[0]!.give(new Error("away"));
+  expect(chat.draft).toBe("Explain this schema.");
+  chat.send();
+  await settle();
+  expect(answers[1]?.question.selectedTableIds).toEqual([]);
+  chat.close();
+});
+
+test("AI-04.1 a review says that it is one, also when asked again or sent from the field", async () => {
+  const { answers, chat, send } = openChat();
+  chat.sendQuickMessage(reviewMessage);
+  await settle();
+  expect(answers[0]?.question.isReview).toBe(true);
+  // During an answer it waits in the field.
+  chat.prepareQuickMessage({ ...reviewMessage, aboutTableIds: ["users"] });
+  expect(chat.draft).toBe(reviewMessage.text);
+  await answers[0]!.give(text("It is fine."), ended, "end");
+
+  chat.askAgain();
+  await settle();
+  expect(answers[1]?.question.isReview).toBe(true);
+  await answers[1]!.give(text("It is fine."), ended, "end");
+
+  chat.send();
+  await settle();
+  expect(answers[2]?.question).toMatchObject({ isReview: true, selectedTableIds: ["users"] });
+  await answers[2]!.give(new Error("away"));
+  expect(chat.draft).toBe(reviewMessage.text);
+  chat.send();
+  await settle();
+  expect(answers[3]?.question).toMatchObject({ isReview: true, selectedTableIds: ["users"] });
+  await answers[3]!.give(text("It is fine."), ended, "end");
+
+  expect((await send("And why?")).question.isReview).toBe(false);
+  chat.close();
+});
+
+test("AI-02.1 a message that has to wait leaves what is typed in the field", () => {
+  const { chat } = openChat();
+  chat.draft = "Half a sentence";
+  chat.prepareQuickMessage(reviewMessage);
+  expect(chat.draft).toBe("Half a sentence");
+  chat.close();
+});
+
+test("AI-02.2 without the consent a message of a quick action is not sent", async () => {
+  const { answers, chat } = openChat({ hasConsent: () => false });
+  chat.sendQuickMessage(reviewMessage);
+  await settle();
+  expect(answers).toHaveLength(0);
+  expect(chat.messages).toEqual([]);
+});
+
+const noIndex: AnswerFinding = {
+  title: "No index",
+  reason: "Slow.",
+  tableIds: ["posts", "users"],
+  unknownTables: [],
+  operations: [rename("a")],
+};
+const noOwner: AnswerFinding = {
+  title: "No owner",
+  reason: "Somebody has to decide.",
+  tableIds: ["posts"],
+  unknownTables: [],
+};
+const foundThings = (...findings: AnswerFinding[]): AnswerEvent => ({ type: "findings", findings });
+
+const openCheck = { state: "open", listed: null } as const;
+const listed = { reviewed: {}, changes: {} } as unknown as ListedChanges;
+/** Waits for the checks of every finding, one after the other. */
+const checksDone = () => vi.advanceTimersByTimeAsync(5);
+
+test("AI-04.2 the findings of every message are cards of one list, whose changes are listed on demand", async () => {
+  const checked: [AnswerChanges, boolean][] = [];
+  const { chat, send, lastAnswer } = openChat({
+    checkFinding: async (changes, isListed) => {
+      checked.push([changes, isListed]);
+      return isListed ? { state: "open", listed } : openCheck;
+    },
+  });
+  const answer = await send("Review it.");
+  await answer.give(foundThings(noIndex));
+  await answer.give(foundThings(noOwner), ended, "end");
+  expect(lastAnswer().findings).toMatchObject([
+    { title: "No index", hasChange: true, isDismissed: false },
+    { title: "No owner", hasChange: false, isDismissed: false },
+  ]);
+  // The core is asked for nothing before the panel is shown, and lists nothing before a card is open.
+  expect(checked).toEqual([]);
+  const place = { answerId: lastAnswer().id, position: 0 };
+  const changes = { operations: [rename("a")], needsIds: false, names };
+  const stopFollowing = chat.followFindings();
+  await checksDone();
+  expect(checked).toEqual([[changes, false]]);
+  expect(chat.findingCheckOf(place)).toEqual(openCheck);
+  const stopListing = chat.listFindingChanges(place);
+  await checksDone();
+  expect(checked.slice(1)).toEqual([[changes, true]]);
+  expect(chat.findingCheckOf(place)).toEqual({ state: "open", listed });
+  // Findings are no suggestion.
+  expect(lastAnswer().suggestion).toBeNull();
+  stopListing();
+  stopFollowing();
+  chat.close();
+});
+
+test("AI-04.4 a card is applied once, also with two clicks, and is done then", async () => {
+  let isInDiagram = false;
+  const applyListed = vi.fn<AssistantChatPorts["applyListed"]>(async () => {
+    isInDiagram = true;
+    return { undoStep: 3 };
+  });
+  const { chat, send, lastAnswer } = openChat({
+    checkFinding: async () => (isInDiagram ? { state: "done" } : { state: "open", listed }),
+    applyListed,
+  });
+  const answer = await send("Review it.");
+  await answer.give(foundThings(noIndex), ended, "end");
+  const place = { answerId: lastAnswer().id, position: 0 };
+  // Nobody has seen its changes yet.
+  expect(await chat.applyFinding(place)).toBeNull();
+  expect(applyListed).not.toHaveBeenCalled();
+
+  const stopListing = chat.listFindingChanges(place);
+  await checksDone();
+  expect(await Promise.all([chat.applyFinding(place), chat.applyFinding(place)])).toEqual([
+    null,
+    null,
+  ]);
+  expect(applyListed).toHaveBeenCalledExactlyOnceWith(listed);
+  expect(chat.findingCheckOf(place)).toEqual({ state: "done" });
+  expect(chat.tablesWithFindings).toEqual([]);
+  await chat.applyFinding(place);
+  expect(applyListed).toHaveBeenCalledOnce();
+  stopListing();
+  chat.close();
+});
+
+test("AI-04.4 when the diagram has changed nothing is applied, and the card lists the changes anew", async () => {
+  let check: FindingCheck = { state: "open", listed };
+  let applied: Awaited<ReturnType<AssistantChatPorts["applyListed"]>> = {
+    problem: "Not the ones that were reviewed",
+    isOutdated: true,
+  };
+  const { chat, send, lastAnswer } = openChat({
+    checkFinding: async () => check,
+    applyListed: async () => applied,
+  });
+  const answer = await send("Review it.");
+  await answer.give(foundThings(noIndex), ended, "end");
+  const place = { answerId: lastAnswer().id, position: 0 };
+  chat.listFindingChanges(place);
+  await checksDone();
+  const listedNow = { ...listed };
+  check = { state: "open", listed: listedNow };
+  expect(await chat.applyFinding(place)).toBe(assistantMessages.findings.diagramChanged);
+  expect(chat.findingCheckOf(place)).toEqual({ state: "open", listed: listedNow });
+  applied = { problem: "The code has errors.", isOutdated: false };
+  expect(await chat.applyFinding(place)).toBe("The code has errors.");
+  // The card itself says why it does not fit.
+  applied = { problem: "Gone", isOutdated: true };
+  check = { state: "unfit", problem: "Gone" };
+  expect(await chat.applyFinding(place)).toBeNull();
+  chat.close();
+});
+
+test("AI-04.4 several findings are one review in the order of their cards, and none is shown when they clash", async () => {
+  const shown: AnswerChanges[] = [];
+  let closeReview = () => {};
+  const { chat, send, lastAnswer } = openChat({
+    showChanges: (changes) => {
+      shown.push(changes);
+      return new Promise((resolve) => {
+        closeReview = () => resolve(null);
+      });
+    },
+  });
+  const answer = await send("Review it.");
+  const otherName: AnswerFinding = {
+    ...noIndex,
+    title: "Another name",
+    operations: [{ op: "table.update", id: "a", set: { name: "another" } }],
+  };
+  const second: AnswerFinding = { ...noIndex, title: "Second", operations: [rename("b")] };
+  await answer.give(foundThings(noIndex, noOwner, second, otherName), ended, "end");
+  const answerId = lastAnswer().id;
+
+  const reviewing = chat.reviewFindings(answerId, [2, 0]);
+  const again = chat.reviewFindings(answerId, [2, 0]);
+  await vi.dynamicImportSettled();
+  await settle();
+  expect(await again).toBeNull();
+  expect(shown).toMatchObject([{ operations: [rename("a"), rename("b")] }]);
+  closeReview();
+  expect(await reviewing).toBeNull();
+
+  expect(await chat.reviewFindings(answerId, [0, 3])).toBe(
+    answerCardMessages.findings.doNotGoTogether("No index", "Another name"),
+  );
+  // One without a change is no part of it.
+  expect(await chat.reviewFindings(answerId, [1])).toBeNull();
+  expect(shown).toHaveLength(1);
+  chat.close();
+});
+
+test("AI-04.4 a review of findings closes when the person may not ask any more", async () => {
+  const signals: AbortSignal[] = [];
+  const { chat, send, lastAnswer } = openChat({
+    showChanges: (_changes, signal) => {
+      signals.push(signal);
+      return new Promise((resolve) => signal.addEventListener("abort", () => resolve(null)));
+    },
+  });
+  const answer = await send("Review it.");
+  await answer.give(foundThings(noIndex), ended, "end");
+  const reviewing = chat.reviewFindings(lastAnswer().id, [0]);
+  await vi.dynamicImportSettled();
+  await settle();
+  chat.dropAnswer();
+  expect(await reviewing).toBeNull();
+  expect(signals.map(({ aborted }) => aborted)).toEqual([true]);
+  chat.close();
+});
+
+test("AI-04.6 Dismiss takes a finding from the tables with a badge, and Show dismissed brings it back", async () => {
+  const { chat, send, lastAnswer } = openChat();
+  const answer = await send("Review it.");
+  await answer.give(foundThings(noIndex, noOwner), ended, "end");
+  const answerId = lastAnswer().id;
+  const badges = () =>
+    chat.tablesWithFindings.map(({ tableId, findingCount, first }) => [
+      tableId,
+      findingCount,
+      first.position,
+    ]);
+  expect(badges()).toEqual([
+    ["posts", 2, 0],
+    ["users", 1, 0],
+  ]);
+  chat.dismissFinding({ answerId, position: 0 });
+  expect(badges()).toEqual([["posts", 1, 1]]);
+  chat.showDismissedFindings(answerId);
+  expect(badges()).toHaveLength(2);
+  chat.startNewChat();
+  expect(badges()).toEqual([]);
   chat.close();
 });
 
@@ -796,6 +1093,25 @@ test("AI-11.6 without a message left nothing is sent until the day ends", async 
   expect(chat.limitEndsAt).toBeNull();
   await send("A shop");
   expect(answers).toHaveLength(2);
+});
+
+test("AI-06.7 an answer offers to arrange what it named last, and nothing is arranged before the click", async () => {
+  const arrange = vi.fn<AssistantChatPorts["arrange"]>(async () => true);
+  const { chat, send, lastAnswer } = openChat({ arrange });
+  const answer = await send("Organize the layout.");
+  await answer.give({ type: "layout", layout: { tableIds: [], groupIds: [] } });
+  const layout = { tableIds: ["posts"], groupIds: ["writing"] };
+  await answer.give({ type: "layout", layout }, ended, "end");
+  expect(lastAnswer()).toMatchObject({ status: "finished", layout });
+  expect(arrange).not.toHaveBeenCalled();
+
+  const objects = { ids: ["posts", "writing"] };
+  expect(await chat.arrangeTables(objects)).toBe("arranged");
+  expect(arrange).toHaveBeenCalledExactlyOnceWith(objects, "Tables arranged");
+  arrange.mockResolvedValueOnce(false);
+  expect(await chat.arrangeTables("all")).toBe("nothing_moves");
+  arrange.mockRejectedValueOnce(new Error("Not editable"));
+  expect(await chat.arrangeTables("all")).toBe("failed");
 });
 
 test("AI-11.6 what is left today is known before the first question, also that nothing is", async () => {

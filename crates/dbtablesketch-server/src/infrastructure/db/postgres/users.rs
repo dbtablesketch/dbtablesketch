@@ -10,12 +10,13 @@ use crate::error::AppError;
 use crate::features::audit::event::{AuditDetails, AuditEvent, AuditSource};
 use crate::features::audit::kind::AuditKind;
 use crate::features::users::admin_count::{
-    AccountChange, AccountStanding, account_not_found, judge_account_change,
+    AccountChange, AccountStanding, account_not_found, judge_account_change, judge_photo_removal,
 };
 use crate::features::users::instance_role::InstanceRole;
 use crate::features::users::repository::{
     DeletionByAdmin, DeletionOutlook, InstanceUserRepository, ListedUser,
 };
+use crate::infrastructure::db::avatar_sql;
 use crate::infrastructure::db::stored_time;
 use crate::infrastructure::db::user_list_sql::{
     self, AccountStandingRow, ListedUserRow, account_standings, listed_users,
@@ -127,6 +128,32 @@ impl InstanceUserRepository for PostgresDatabase {
             .map_err(AppError::internal)?;
         let details = AuditDetails::instance_role(account.role, role);
         let event = AuditEvent::of_instance(AuditKind::AccountRoleChanged, user_id, details);
+        insert_audit_event(&mut transaction, audit_source, event).await?;
+        transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn remove_avatar(
+        &self,
+        admin_user_id: &str,
+        user_id: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
+        let accounts = lock_and_read_standings(&mut transaction, [admin_user_id, user_id]).await?;
+        judge_photo_removal(admin_user_id, user_id, &accounts)?;
+        let deleted = sqlx::query(avatar_sql::DELETE_AVATAR)
+            .bind(user_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if deleted.rows_affected() == 0 {
+            return Ok(());
+        }
+        let event = AuditEvent::of_instance(
+            AuditKind::AccountPhotoRemoved,
+            user_id,
+            AuditDetails::none(),
+        );
         insert_audit_event(&mut transaction, audit_source, event).await?;
         transaction.commit().await.map_err(AppError::internal)
     }

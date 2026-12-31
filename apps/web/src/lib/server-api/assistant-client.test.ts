@@ -17,6 +17,7 @@ const question: AssistantQuestion = {
   revision: 7,
   messages: [{ author: "person", text: "Rename posts." }],
   selectedTableIds: ["posts-id"],
+  isReview: false,
   suggestedOperations: [],
 };
 
@@ -70,6 +71,14 @@ test("AI-06.1 a question goes out once, with the revision, the selected tables a
   expect(secondBody).toEqual({ ...sent, suggested_ops: [renamePosts] });
 });
 
+test("AI-04.1 a question for a review says so", async () => {
+  const { client, requests } = clientAnswering(() =>
+    eventStream(streamOf({ type: "ended", messages_left: null })),
+  );
+  await readAnswer(client, { ...question, isReview: true });
+  expect(JSON.parse(String(requests[0]?.init?.body))).toMatchObject({ is_review: true });
+});
+
 test("every event comes in its order, and one that is not known is passed over", async () => {
   const finding = { title: "No index", reason: "Slow.", table_ids: ["posts-id"] };
   const { client } = clientAnswering(() =>
@@ -78,7 +87,14 @@ test("every event comes in its order, and one that is not known is passed over",
         { type: "text", text: "Yes" },
         { type: "of_a_newer_server", anything: 1 },
         { type: "part", ops: [renamePosts], part_count: 1, added_table_count: 0 },
-        { type: "findings", findings: [{ ...finding, unknown_tables: ["blogs"] }] },
+        {
+          type: "findings",
+          findings: [
+            { ...finding, unknown_tables: ["blogs"] },
+            { ...finding, unknown_tables: [], ops: [renamePosts] },
+            { ...finding, unknown_tables: [], change_problem: "It changes nothing." },
+          ],
+        },
         { type: "layout", table_ids: [], group_ids: ["a-group"] },
         { type: "suggestion", ops: [renamePosts], added_table_count: 0, revision: 7 },
         { type: "left_out", reasons: ["No such table."] },
@@ -97,6 +113,20 @@ test("every event comes in its order, and one that is not known is passed over",
         type: "findings",
         findings: [
           { title: "No index", reason: "Slow.", tableIds: ["posts-id"], unknownTables: ["blogs"] },
+          {
+            title: "No index",
+            reason: "Slow.",
+            tableIds: ["posts-id"],
+            unknownTables: [],
+            operations: [renamePosts],
+          },
+          {
+            title: "No index",
+            reason: "Slow.",
+            tableIds: ["posts-id"],
+            unknownTables: [],
+            changeProblem: "It changes nothing.",
+          },
         ],
       },
       { type: "layout", layout: { tableIds: [], groupIds: ["a-group"] } },

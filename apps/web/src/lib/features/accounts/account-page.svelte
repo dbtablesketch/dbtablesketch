@@ -1,6 +1,7 @@
 <script lang="ts">
   // The account section (/settings/account), every signed-in user's own settings (AC-01.5 to
-  // AC-01.8): the profile (name and email; a new email needs the current password, decision D8 of
+  // AC-01.8): the photo (AC-07, profile-photo-section.svelte), the profile (name and email; a new
+  // email needs the current password, decision D8 of
   // the instance-settings-and-accounts plan), the password (this session stays, every other one
   // ends) and the session (Sign out, and Sign out everywhere after a confirmation, both ending on
   // /login) and Delete account (AC-02.1: a dialog that counts the diagrams and asks for the
@@ -28,6 +29,8 @@
     type ProviderSignOut,
   } from "#lib/server-api/account-client.ts";
   import { AuthClient } from "#lib/server-api/auth-client.ts";
+  import { photoOf } from "#lib/server-api/person-photo.ts";
+  import { ProfilePhotoClient } from "#lib/server-api/profile-photo-client.ts";
   import { ProviderClient } from "#lib/server-api/provider-client.ts";
   import { AuthRequestError, type FieldError } from "#lib/server-api/server-api-request.ts";
   import { UsersClient } from "#lib/server-api/users-client.ts";
@@ -37,6 +40,7 @@
   import { AccountProviderState } from "./account-provider-state.svelte.ts";
   import DeleteAccountDialog from "./delete-account-dialog.svelte";
   import FormProblem from "./form-problem.svelte";
+  import ProfilePhotoSection from "./profile-photo-section.svelte";
   import ProviderConnection from "./provider-connection.svelte";
   import SignInAgain from "./sign-in-again.svelte";
 
@@ -53,10 +57,19 @@
     onSessionEnded: () => Promise<void> | void;
     /** The design preview's answers in place of a server's. */
     fetchFunction?: typeof fetch;
+    /** Where the photo with an id is; the design preview has its own. */
+    addressOfPhoto?: (avatarId: string | null | undefined) => string | null;
   };
 
-  let { refusalCode, ownAddress, leaveTo, onSignedOut, onSessionEnded, fetchFunction }: Props =
-    $props();
+  let {
+    refusalCode,
+    ownAddress,
+    leaveTo,
+    onSignedOut,
+    onSessionEnded,
+    fetchFunction,
+    addressOfPhoto = (avatarId) => photoOf(avatarId).photoAddress ?? null,
+  }: Props = $props();
 
   const labels = messages.settingsPages;
   const accountLabels = messages.accountPages;
@@ -68,6 +81,7 @@
   const accountClient = new AccountClient(accountLabels, requestFetch);
   const authClient = new AuthClient(accountLabels, requestFetch);
   const providerClient = new ProviderClient(accountLabels, requestFetch);
+  const photoClient = new ProfilePhotoClient(accountLabels, requestFetch);
   const confirmationState = serverEmailConfirmation();
 
   const providerState = new AccountProviderState(
@@ -206,6 +220,32 @@
   /** As the server compares emails: ASCII letters without case, every other character as is. */
   function lowercaseAscii(text: string): string {
     return text.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+  }
+
+  async function savePhoto(photo: Blob) {
+    await changePhoto(() => photoClient.savePhoto(photo));
+  }
+
+  async function removePhoto() {
+    await changePhoto(async () => {
+      await photoClient.removePhoto();
+      return null;
+    });
+  }
+
+  /** The session has the new photo, so the account menu shows it too. The section says a failure. */
+  async function changePhoto(request: () => Promise<string | null>) {
+    let avatarId: string | null;
+    try {
+      avatarId = await request();
+    } catch (error) {
+      await leaveWhenSignedOut(error);
+      const imageError = error instanceof AuthRequestError ? error.fields.image : undefined;
+      throw imageError === undefined ? error : new Error(imageError.message, { cause: error });
+    }
+    if (session.user !== null) {
+      session.user = { ...session.user, avatar_id: avatarId };
+    }
   }
 
   async function saveProfile(event: SubmitEvent) {
@@ -415,6 +455,12 @@
   {#if refusal !== null}
     <FormProblem lines={[refusal]} />
   {/if}
+  <ProfilePhotoSection
+    name={session.user?.name ?? ""}
+    photoAddress={addressOfPhoto(session.user?.avatar_id)}
+    onSave={savePhoto}
+    onRemove={removePhoto}
+  />
   <section class="rounded-lg border bg-card p-5 shadow-xs sm:p-6" aria-labelledby="profile-heading">
     <h2 id="profile-heading" class="text-lg font-semibold tracking-tight">{labels.profile}</h2>
     <p class="mt-1 text-sm text-muted-foreground">{labels.profileDescription}</p>

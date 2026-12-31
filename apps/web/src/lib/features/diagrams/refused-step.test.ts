@@ -44,9 +44,17 @@ describe("the notice of a refused step", () => {
     expect(describeRefusedStep("undo", error, { nameOfUser })).toBe(
       "Cannot undo the restore: Omar has changed the diagram since.",
     );
-    const versionBeforeRestore = "Before restoring First draft";
-    expect(describeRefusedStep("undo", error, { nameOfUser, versionBeforeRestore })).toBe(
+    const versionBefore = "Before restoring First draft";
+    expect(describeRefusedStep("undo", error, { nameOfUser, versionBefore })).toBe(
       'Cannot undo the restore: Omar has changed the diagram since. The diagram before it is the version "Before restoring First draft".',
+    );
+  });
+
+  test("PR-04.4 an applied proposal that stays names the version tagged before it", () => {
+    const error = conflict({ id: "users", user_id: "user-omar", whole: "step" });
+    const versionBefore = "Before applying: Add tags";
+    expect(describeRefusedStep("undo", error, { nameOfUser, versionBefore })).toBe(
+      'Cannot undo this step: Omar has changed part of it since. The diagram before it is the version "Before applying: Add tags".',
     );
   });
 

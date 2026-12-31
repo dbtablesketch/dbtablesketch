@@ -16,6 +16,7 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
+  import AccountMenu from "#lib/features/accounts/account-menu.svelte";
   import {
     createServerDiagram,
     createServerDiagramFromFile,
@@ -390,9 +391,12 @@
     <!-- The account and instance settings (SV-05.1). Preferences, which holds only View here, opens
          from the editor's File menu (D2). -->
     <Button variant="ghost" size="sm" href={resolve("/settings")}>
-      <UserCogIcon aria-hidden="true" />{messages.settingsPages.open}
+      <UserCogIcon aria-hidden="true" /><span class="max-sm:sr-only"
+        >{messages.settingsPages.open}</span
+      >
     </Button>
   {/snippet}
+  {#snippet cornerButton()}<AccountMenu />{/snippet}
   <div class="mb-4">
     <PlaceSwitcher
       place={dashboard.place}

@@ -8,6 +8,7 @@ import {
   changeReview,
   closeReview,
   expectReview,
+  hideUnchanged,
   nextReviewStep,
   previousReviewStep,
   reviewBar,
@@ -165,6 +166,8 @@ test.describe("the review of changes on the design preview", () => {
     await showLayoutChanges(page).focus();
     await page.keyboard.press("Space");
     await expect(showLayoutChanges(page)).toBeChecked();
+    await page.keyboard.press("Tab");
+    await expect(hideUnchanged(page)).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(previousReviewStep(page)).toBeFocused();
     await page.keyboard.press("Tab");

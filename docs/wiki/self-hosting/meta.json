@@ -3,7 +3,6 @@
   "defaultOpen": true,
   "pages": [
     "docker",
-    "binaries",
     "configuration",
     "https-and-proxy",
     "database",
@@ -12,6 +11,7 @@
     "users",
     "email",
     "single-sign-on",
+    "assistant",
     "audit-log"
   ]
 }

@@ -1,5 +1,5 @@
-<!-- The discussion badges on the preview's canvas (`?show=discussion-badges`, DS-03), with the numbers of
-     its pretend server. -->
+<!-- The badges on the preview's canvas: of discussions (`?show=discussion-badges`, DS-03), with the numbers of
+     its pretend server, and of the assistant's findings (`?show=assistant-findings`, AI-04.2). -->
 <script lang="ts">
   import { untrack } from "svelte";
 
@@ -19,17 +19,28 @@
   import { usePreviewDiagram } from "./preview-diagram.svelte.ts";
   import { nameInPreview, previewDiscussionsOf } from "./preview-discussions.ts";
 
-  let { canvas, level }: { canvas: PreviewCanvasView; level: AccessLevel } = $props();
+  type Props = {
+    canvas: PreviewCanvasView;
+    level: AccessLevel;
+    hasDiscussions: boolean;
+    /** The tables of the assistant's findings, with how many each has (AI-04.2). */
+    findingCounts: ReadonlyMap<string, number>;
+    onOpenFindings: (tableId: string) => void;
+  };
+
+  let { canvas, level, hasDiscussions, findingCounts, onOpenFindings }: Props = $props();
 
   const editor = useEditorPreviewState();
   const diagram = usePreviewDiagram();
 
   let summary = $state.raw<DiscussionSummary | null>(null);
-  void previewDiscussionsOf(
-    diagram,
-    untrack(() => level),
-    true,
-  ).then((discussions) => (summary = discussions.summary));
+  if (untrack(() => hasDiscussions)) {
+    void previewDiscussionsOf(
+      diagram,
+      untrack(() => level),
+      true,
+    ).then((discussions) => (summary = discussions.summary));
+  }
 
   const obstacles = $derived<BadgeObstacle[]>([
     ...canvas.tables.map(({ id, box }) => ({ objectId: id, ...box })),
@@ -42,7 +53,9 @@
     })),
   ]);
 
-  function discussedBoxOf({ anchor, openCount, unreadCount }: AnchorNumbers): DiscussedBox[] {
+  type Numbers = Pick<AnchorNumbers, "anchor" | "openCount" | "unreadCount">;
+
+  function discussedBoxOf({ anchor, openCount, unreadCount }: Numbers): DiscussedBox[] {
     if (anchor.kind === "diagram") {
       return [];
     }
@@ -68,16 +81,28 @@
         ...{ x, y, width, height },
         openCount,
         unreadCount,
+        findingCount: findingCounts.get(objectId) ?? 0,
         isTopTaken: hasToolsAbove,
         isDimmed: table?.isDimmed ?? false,
       },
     ];
   }
 
+  const onlyFindings = $derived.by(() => {
+    const discussedIds = new Set(
+      (summary?.anchors ?? []).flatMap(({ anchor }) =>
+        anchor.kind === "diagram" ? [] : [anchor.id],
+      ),
+    );
+    return [...findingCounts.keys()]
+      .filter((id) => !discussedIds.has(id))
+      .map((id): Numbers => ({ anchor: { kind: "table", id }, openCount: 0, unreadCount: 0 }));
+  });
+
   /** None while presenting (DS-08.3), and none where tables are names alone (DS-03.3). */
   const discussedBoxes = $derived(
     canvas.areColumnNamesDrawn && editor.areDiscussionBadgesShown && !editor.isPresenting
-      ? (summary?.anchors ?? []).flatMap(discussedBoxOf)
+      ? [...(summary?.anchors ?? []), ...onlyFindings].flatMap(discussedBoxOf)
       : [],
   );
 
@@ -110,6 +135,7 @@
   zoom={canvas.zoom}
   tabStops={{ tables: canvas.tableStops, objectIdAt, stopOf }}
   onOpen={openDiscussionsOf}
+  {onOpenFindings}
   onFocusTable={canvas.focusTable}
   onShowCorner={({ x, y, width }) => canvas.centerOn(x + width, y)}
 />

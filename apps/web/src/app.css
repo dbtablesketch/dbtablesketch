@@ -27,3 +27,11 @@
     animation: none;
   }
 }
+
+/* Presenting (CV-20.10): the chosen tool's cursor (presentation-cursors.ts) over every part of the
+   canvas, and over the layer on which Svelte Flow shows a hand. */
+.presentation-cursor,
+.presentation-cursor *,
+.presentation-cursor *::before {
+  cursor: var(--presentation-cursor) !important;
+}

@@ -264,6 +264,7 @@ const sampleEvents: Record<AuditKind, SampleEvent[]> = {
   ],
   account_suspended: [{ person: ada, subject: account(gustav) }],
   account_unsuspended: [{ person: ada, subject: account(gustav) }],
+  account_photo_removed: [{ person: ada, subject: account(gustav) }],
   account_role_changed: [
     { person: ada, subject: account(bea), details: { role: { old: "member", new: "admin" } } },
   ],

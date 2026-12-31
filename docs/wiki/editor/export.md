@@ -129,6 +129,9 @@ notes. Paste it into a chat, or keep it in your repository.
 
 Moving tables or changing colors does not change the text.
 
+To ask a chat a question and bring its changes back into the diagram, use
+[Take to your AI](../ai-and-programs/your-own-ai.md#take-to-your-ai).
+
 To have a chat design a new database, use
 [AI prompts](./links-and-tools.md#ai-prompts).
 

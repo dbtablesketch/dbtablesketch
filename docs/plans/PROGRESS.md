@@ -5,7 +5,7 @@ Where DBTableSketch stands, what is done and what is left. The plan is in
 [03-feature-scope.md](03-feature-scope.md); this file only tracks status.
 Format copied from our SendMock project.
 
-**Last updated:** 2026-12-30
+**Last updated:** 2026-12-31
 
 ## Current position
 
@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | a beta at the end of milestone 0.5.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 278 / 336 features accepted, 1306 / 1423 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 278 / 339 features accepted, 1352 / 1450 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -241,24 +241,31 @@ storage model (D7), memory panel (D12, details 2026-12-10), rendering (D11, 2026
 Only what is open or needed next. Finished work and older log lines are
 in [HISTORY.md](HISTORY.md).
 
-- Milestone 0.4.0 is out as `0.1.0-beta.3`, and the user docs describe all of it
-  (#1293 for #281). Now milestone 0.5.0, in the order of `03-feature-scope.md`,
-  Building order of Phase 4 and Phase 4b, independent tasks side by side, at most
-  two part sessions (owner, 2026-12-27). Merged: `patch-contract-and-prompts`,
-  `release-upgrades`, `api-tokens`, `change-review`, `api-reading`, `webmcp`,
-  `api-creating`, `assistant-server`, `proposals-server`, `mcp-server`,
-  `assistant-panel` and `mcp-setup-and-reference`. Running: `proposals-panel` (#1431 for
-  #185, eight parts), and of milestone 1.0.0 `stable-and-beta-site` (#1437 for #282, five
-  parts), which merges only once 0.5.0 is released. **No beta is released
-  before `proposals-panel` has merged**: a program can send a proposal, and nobody
-  could see it.
-- Open: `fix/index-expressions` for #1386, small fixes: the Tables list shows an index's
-  expression and keeps it, the order and the prefix length when columns are picked, and the
-  website's structured data names the Apache-2.0. With them AI-03.4's speed, which failed
-  on `develop` at `8fce031f` (52 ms, then 56 and 61, of 50): a running answer keeps the
-  blocks that did not change, a frame draws at most 500 new characters, not 800, and
-  no section keeps a copy of the whole text any more, whose garbage was the longest
-  part of those tasks (#1438). It waits for CI.
+- Milestone 0.4.0 is out as `0.1.0-beta.3`. **Every feature of milestone 0.5.0 has merged,
+  and the user docs describe them** (#1498 for #281); next is its beta, `0.1.0-beta.4`. Of
+  milestone 1.0.0 these are built and merge once it is released, in this order:
+  `stable-and-beta-site` (#1437 for #282), `docs-in-the-palette` (#1442 for #1263),
+  `files-with-the-diagram` (#1483 for #419), `follow-and-draw-together` (#1482 for #1446) and
+  `canvas-threads` (#1351, no pull request yet). Independent tasks run side by side, at most
+  two part sessions (owner, 2026-12-27).
+- For the beta after this one: its notes have 107,000 of the 125,000 characters a release may
+  have, since they hold everything since the beginning until 1.0.0. **For the owner**: once
+  `ORIGIN_TRIAL_TOKEN` is set, `docs/wiki/ai-and-programs/your-own-ai.md` has to stop saying
+  that WebMCP is turned on in `chrome://flags`.
+- Findings and quick actions of the assistant merged and folded (#1490 for #194, part issues
+  #1459 to #1464 and #1489; plan in `archive/assistant-findings/`): a review of the schema
+  comes as cards that are applied one by one or together, a suggestion says first what gets
+  lost, and Arrange tables lays out what it lists. **For the owner**, nothing waits: a look at
+  `/d/online-shop?show=assistant-findings` and `?show=assistant-arrange`.
+- The Proposals panel merged and folded (#1431 for #185, part issues #1425 to #1430;
+  plan in `archive/proposals-panel/`): whoever may edit a diagram sees what a program
+  proposed, looks at it on the canvas and applies, declines or reopens it, as one undo
+  step and with a version before it. PR-03.7 passed on fast runners and failed on slow
+  ones, on the same commit (#1485); the limits are the owner's. **For the owner**, nothing
+  waits: a look at `/d/online-shop?show=proposals`, `?show=proposals-without-live` and
+  `?show=proposals-without-live-unsaved`.
+- Small fixes merged (#1438 for #1386): the Tables list shows an index's expression and
+  keeps it, and a running answer of the assistant draws less in each frame (AI-03.4).
 - Connect an agent and the reference pages merged and folded (#1420 for #221, part
   issues #1415 to #1419; plan in `archive/mcp-setup-and-reference/`): the page of one's
   API tokens has the settings for four programs, a release carries `openapi-v1.json` and
@@ -270,22 +277,19 @@ in [HISTORY.md](HISTORY.md).
   whoever may edit a diagram asks for changes beside it, looks at the suggestion on the
   canvas and applies it as one undo step. The chat stays in the browser. A text of
   128,000 tokens passes its 50 ms with no room (52 and 71 ms, then 50): when the
-  `performance` job fails on it again, it is a task; the limit is the owner's. Not ticked:
-  AI-01.8, AI-07.2 and AI-09.1, which name findings (`assistant-findings`). **For the
+  `performance` job fails on it again, it is a task; the limit is the owner's. **For the
   owner**, nothing waits: a look at the panel in a server build, `/draw/d/online-shop?show=assistant`.
 - The MCP server merged and folded (#1412 for #216, part issues #1402 to #1411; plan
   in `archive/mcp-server/`): an agent connects to a server at `/mcp` with an API token
   and has eight tools, which list and read diagrams, make new ones and links, and
   propose changes; none applies, shares or deletes. An admin can let programs without
   a token make links, off at first. Two official clients and the conformance suite run
-  in CI. Not ticked: MC-04.3 (`proposals-panel`). The changelog and the landing page say nothing of
-  proposals through MCP yet: `proposals-panel` adds it.
+  in CI. MC-04.3 came with `proposals-panel`.
 - Proposals on the server merged and folded (#1381 for #184, part issues #1373 to
   #1380; plan in `archive/proposals-server/`): a program with a `read_write` token
   sends a change, and a signed-in person reads, applies, declines, reopens or deletes
   it through `/api`. Applying stores a version, the change and the new state
-  together. No page shows any of it until `proposals-panel`. Not ticked: PR-05.2
-  (`proposals-panel`).
+  together. PR-05.2 came with `proposals-panel`.
 - The landing, download and changelog pages are new (#1383 for #280, 2026-12-30, the
   owner's own work with a session). In its comparison of Browser and Self-Hosted the
   Browser picture names nobody and the other one has User 1 to User 3 (owner,
@@ -316,9 +320,7 @@ in [HISTORY.md](HISTORY.md).
 - The review of changes and Take to your AI merged and folded (#1323 for #200,
   #198 and #186, part issues #1314 to #1322; plan in `archive/change-review/`):
   Edit > Take to your AI copies the schema and a question for any chat, and the
-  chat's answer is reviewed on the canvas before one undoable Apply. For
-  `proposals-panel`: opening a review of 2,000 tables still has a task of about
-  190 ms (PR-03.7). For the owner: a look at Take to your AI in
+  chat's answer is reviewed on the canvas before one undoable Apply. For the owner: a look at Take to your AI in
   `/d/online-shop`.
 - API tokens and the first routes of `/v1` merged and folded (#1310 for #205,
   part issues #1301 to #1309; plan in `archive/api-tokens/`): `/settings/tokens`,
@@ -332,9 +334,9 @@ in [HISTORY.md](HISTORY.md).
 - **The files for Linux, macOS and Windows come last** (owner, 2026-12-29, #1349;
   D33): until 1.0.0 the server comes with Docker alone. No pull request and no
   push to `develop` tests on Windows, and no beta has server files.
-  `stable-release` brings them back. **With the next beta**
-  `docs/wiki/self-hosting/binaries.md` goes until then; the website leaves the
-  binaries out by itself when the shown release has none (#1383).
+  `stable-release` brings them back. `docs/wiki/self-hosting/binaries.md` is
+  gone until then (#1498); the website leaves the binaries out by itself when the shown
+  release has none (#1383).
 - The third beta, `0.1.0-beta.3`, is published (#1313, 2026-12-29): notes, files,
   checksums, attestations, the image and the live app checked. The 40 features it
   completes are Accepted, CM-03 too: 45 `performance` runs on `develop` passed
@@ -347,8 +349,7 @@ in [HISTORY.md](HISTORY.md).
   applies; the assistant is on servers only; an exported PNG or SVG holds the
   diagram, but not for a private diagram on a server; ChatGPT cannot connect
   before 1.0.0, since it wants OAuth; the lock of a diagram guards against slips
-  only; from 1.0.0 on the newest work is at `/next/`. No beta between the merges
-  of `proposals-server` and `proposals-panel`.
+  only; from 1.0.0 on the newest work is at `/next/`.
 - The Rust tests have a CI job of their own, `rust tests (SQLite)` (#1384), since the
   lints, the release builds and 184 test programs filled one runner's disk. Each Rust
   job prints the room left on its disk. When `rust tests (SQLite)` or `server tests
@@ -360,6 +361,21 @@ in [HISTORY.md](HISTORY.md).
 - A person's own AI key on a self-hosted server is planned (owner, 2026-12-30):
   AI-13, D37, task `own-ai-key` in milestone 1.0.0, after `assistant-panel` and
   `assistant-findings`, not started.
+- A photo for the avatar merged and folded (#1487 for #1448, part issues #1449 to #1452
+  and #1486; plan in `archive/profile-photo/`): on a server a person uploads a photo of
+  up to 5 MB, which the browser makes small, and people who are signed in see it wherever
+  the avatar is. An admin can remove one. **For the owner**, nothing waits: a look at
+  `/design-preview/profile-photo/none`, and at messages, team members, Manage access and the
+  Users page, which have an avatar before the name now.
+- Following a person and drawing together while presenting are planned (owner,
+  2026-12-31): RT-08 and RT-09 with 15 criteria and D39, task
+  `follow-and-draw-together` in milestone 1.0.0, about 6 parts, not started. It is
+  lane B's first after `proposals-panel`.
+- Presentation mode (#1443, the owner's findings of 2026-12-31) merged: the pointer looks
+  like the chosen tool, the laser starts thick (#1444), and the Move tool (#1484), on both
+  canvases. To do once `follow-and-draw-together` has merged: near an edge of the view the
+  preview scrolls while something is drawn or a drawing is moved, and the editor does not
+  (CV-19).
 - Threads pinned on the canvas are planned (owner, 2026-12-29: keep the
   discussions and add threads on the canvas beside them): DS-11 to DS-13 with 17
   criteria and D36, task `canvas-threads` in 7 parts, not started. A canvas thread is
@@ -775,6 +791,23 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   twice on #1422. Its speed is measured until all of it is drawn, not only until it ended.
 - 2026-12-30: Merged Connect an agent and the reference pages (#1420, five parts):
   12 criteria ticked, 1306 / 1423; archived.
+- 2026-12-31: The pointer of each tool and the laser's size while presenting (#1443):
+  2 criteria ticked. Planned RT-08 and RT-09 (D39). An avatar with a menu in the
+  corner of the dashboard and the settings (#1445, AC-01.9): 1309 / 1441.
+- 2026-12-31: Its first checks after GitHub gave runners again (#1444): the button of the
+  account menu is named by its content, as axe asks, and a test knows that the laser starts
+  thick.
 - 2026-12-30: Small fixes on `fix/index-expressions` (#1386): expressions of an
   index in the Tables list, the license in the website's structured data, and
   less work in each frame of a long answer (AI-03.4).
+- 2026-12-31: Merged the small fixes (#1438) and the owner's findings (#1444); planned
+  a photo for the avatar (AC-07, D40) and wrote the plan of `follow-and-draw-together`.
+- 2026-12-31: A Move tool for drawings while presenting (#1484, CV-20.12): 1310 / 1442.
+- 2026-12-31: The `performance` job prints its runner's processor (#1485): one commit passed twice and failed twice.
+- 2026-12-31: Merged the Proposals panel (#1431, eight parts):
+  19 criteria ticked, 1329 / 1442; archived.
+- 2026-12-31: Merged the photo for the avatar (#1487, five parts):
+  8 criteria ticked, 1337 / 1450; archived.
+- 2026-12-31: Merged the assistant's findings (#1490, seven parts):
+  15 criteria ticked, 1352 / 1450; archived. Started `docs-for-beta-4` (#1498).
+- 2026-12-31: Merged the user docs of 0.5.0 (#1498, four parts); archived.

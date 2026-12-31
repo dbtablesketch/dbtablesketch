@@ -213,7 +213,7 @@ async fn ds_02_6_the_list_tells_what_a_thread_is_about_and_its_newest_message() 
         .await;
 
     let wire_time = |time: time::OffsetDateTime| time.format(&Rfc3339).expect("a time is written");
-    let owner = json!({ "id": owner_user_id, "name": OWNER_NAME });
+    let owner = json!({ "id": owner_user_id, "name": OWNER_NAME, "avatar_id": null });
     let expected_open = json!({
         "threads": [{
             "id": long_thread_id,

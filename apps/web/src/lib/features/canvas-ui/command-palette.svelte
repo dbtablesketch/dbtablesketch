@@ -58,6 +58,7 @@
     /** What a screen reader says in place of the visible text. */
     spokenName?: string;
     shortcut?: string;
+    problem?: string;
     run: () => void;
   };
 
@@ -173,7 +174,7 @@
   let pendingEntry: PaletteEntry | null = null;
 
   function runEntry(entry: PaletteEntry | undefined) {
-    if (!entry) {
+    if (!entry || entry.problem !== undefined) {
       return;
     }
     pendingEntry = entry;
@@ -259,9 +260,10 @@
           id="command-palette-{index}"
           role="option"
           aria-selected={index === activeIndex}
+          aria-disabled={entry.problem === undefined ? undefined : "true"}
           aria-label={entry.spokenName}
           data-palette-group={entry.group}
-          class="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm aria-selected:bg-accent"
+          class="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm aria-disabled:cursor-default aria-disabled:text-muted-foreground aria-selected:bg-accent"
           onpointermove={() => (activeIndex = index)}
           onclick={() => runEntry(entry)}
         >
@@ -278,6 +280,9 @@
               ]}
               dir={entry.group === "diagrams" ? "auto" : undefined}>{entry.label}</span
             >
+          {/if}
+          {#if entry.problem}
+            <span class="shrink-0 text-xs text-muted-foreground">{entry.problem}</span>
           {/if}
           {#if entry.detail}
             <span class="shrink-0 font-mono text-xs text-muted-foreground">{entry.detail}</span>

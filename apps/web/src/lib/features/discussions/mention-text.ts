@@ -1,14 +1,12 @@
 // Mentions in the text of a message (DS-09.1). It is stored with `@{account id}` for each, so the name
 // that shows is the one the account has now. In the field a mention is `@Name`, and what was chosen is
 // known by its place: a name can hold any character, and two people can have the same one.
-import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
 import type {
   DiscussionMessage,
   DiscussionParticipant,
 } from "#lib/server-api/discussions-client.ts";
 
-/** Stands in the text in place of the id of an account that was deleted. */
-const deletedAccountId = "deleted";
+import { shownMention, splitAtMentions } from "./message-text/stored-mentions.ts";
 
 /** As many characters of a first message as the server's list has. */
 const beginningLength = 300;
@@ -21,38 +19,7 @@ export type FieldText = { text: string; mentions: readonly PlacedMention[] };
 
 export const emptyFieldText: FieldText = { text: "", mentions: [] };
 
-const shownMention = (person: DiscussionParticipant): string => `@${person.name}`;
-
 const endOf = ({ start, person }: PlacedMention): number => start + shownMention(person).length;
-
-/** The people a stored text mentions, among those that came with it, and the text between them. */
-export function splitAtMentions(
-  storedText: string,
-  people: readonly DiscussionParticipant[],
-): (string | DiscussionParticipant)[] {
-  const pieces: (string | DiscussionParticipant)[] = [];
-  let pieceStart = 0;
-  for (const found of storedText.matchAll(/@\{([^{}\s]+)\}/g)) {
-    const [mention, id] = found;
-    const person =
-      id === deletedAccountId
-        ? { id, name: discussionMessages.deletedAccount }
-        : people.find((known) => known.id === id);
-    // An id that did not come with the text is text like any other.
-    if (person !== undefined) {
-      pieces.push(storedText.slice(pieceStart, found.index), person);
-      pieceStart = found.index + mention.length;
-    }
-  }
-  pieces.push(storedText.slice(pieceStart));
-  return pieces.filter((piece) => piece !== "");
-}
-
-/** A stored text with names in place of the ids, where only text can stand. */
-export const withNames = (storedText: string, people: readonly DiscussionParticipant[]): string =>
-  splitAtMentions(storedText, people)
-    .map((piece) => (typeof piece === "string" ? piece : shownMention(piece)))
-    .join("");
 
 /** A stored text as a field shows it. */
 export function fieldTextOf(
