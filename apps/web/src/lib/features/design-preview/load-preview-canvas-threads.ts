@@ -21,11 +21,13 @@ function createAccess(
   diagram: PreviewDiagram,
   level: AccessLevel,
   isConnectingShown: boolean,
+  /** Ends the choice of an object for a discussion, before one is chosen for a pin. */
+  endOtherChoice: () => void,
 ) {
   /** One state for the page, which stays while another tab is open. */
   const loaded = Promise.all([
     import("./preview-canvas-thread-samples.ts").then(({ createPreviewCanvasThreads }) =>
-      createPreviewCanvasThreads(diagram, level, isConnectingShown),
+      createPreviewCanvasThreads(diagram, level, isConnectingShown, { editor, endOtherChoice }),
     ),
     import("./preview-thread-pins.svelte"),
     import("./preview-thread-bubble.svelte"),

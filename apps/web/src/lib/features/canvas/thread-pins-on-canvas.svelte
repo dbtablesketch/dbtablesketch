@@ -7,9 +7,9 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
 
+  import { DraggedPin } from "#lib/features/canvas-threads/dragged-pin.svelte.ts";
   import { pinColorNumber } from "#lib/features/canvas-threads/pin-colors.ts";
   import { areaWherePinsPart } from "#lib/features/canvas-threads/gathered-pins.ts";
-  import { followPinPress, type PointerPlace } from "#lib/features/canvas-threads/pin-drag.ts";
   import {
     newPinAt,
     type NewPin,
@@ -54,38 +54,13 @@
 
   const pinAt = (spot: Place): NewPin => newPinAt(spot, places.connectable, places.noteBoxes);
 
-  /** Where the pointer has the dragged pin, and what it would be connected to there. */
-  let pointer = $state.raw<PointerPlace | null>(null);
-  // Worked out anew when the canvas is zoomed under a pointer that lies still.
-  const draggedSpot = $derived(pointer && diagramSpot(pointer));
-  const aim = $derived(draggedSpot && pinAt(draggedSpot));
-  const connecting = $derived.by(() => {
-    const { draggedThreadId } = pinMoves;
-    const box = aim === null || !isOnCanvas(pointer) ? null : places.boxOf(aim.anchor);
-    return draggedThreadId === null || box === null ? null : { threadId: draggedThreadId, box };
-  });
-
-  /**
-   * A dragged pin is free for as long, with its point at the pointer, and joins no other. It keeps its
-   * place in the list, since an element that is moved in the page loses the pointer.
-   */
-  const pins = $derived.by((): readonly ShownPin[] => {
-    const { draggedThreadId } = pinMoves;
-    const spot = draggedSpot;
-    if (draggedThreadId === null || spot === null) {
-      return places.pins;
-    }
-    return places.pins.flatMap((pin): ShownPin[] => {
-      const dragged = pin.threads.find(({ threadId }) => threadId === draggedThreadId);
-      if (dragged === undefined) {
-        return [pin];
-      }
-      const [first, ...others] = pin.threads.filter((thread) => thread !== dragged);
-      return [
-        { ...spot, threads: [{ ...dragged, anchor: { kind: "diagram" }, pin: spot }] },
-        ...(first === undefined ? [] : [{ ...pin, threads: [first, ...others] } as const]),
-      ];
-    });
+  const draggedPin = new DraggedPin({
+    pinMoves: () => pinMoves,
+    canvas: () => canvasView,
+    pins: () => places.pins,
+    boxOf: (anchor) => places.boxOf(anchor),
+    pinAt,
+    hasThread: (threadId) => discussions.pinnedThreads.some(({ id }) => id === threadId),
   });
 
   // When an object is deleted its pin stays where it was drawn last (DS-13.2).
@@ -97,74 +72,23 @@
     }
   });
 
-  function diagramSpot({ clientX, clientY }: PointerPlace): Place | null {
-    const corner = canvasView.container?.getBoundingClientRect();
-    return corner === undefined
-      ? null
-      : {
-          x: canvasView.viewRectangle.x + (clientX - corner.left) / canvasView.zoom,
-          y: canvasView.viewRectangle.y + (clientY - corner.top) / canvasView.zoom,
-        };
-  }
-
-  function isOnCanvas(place: PointerPlace | null): boolean {
-    const edges = canvasView.container?.getBoundingClientRect();
-    return (
-      place !== null &&
-      edges !== undefined &&
-      place.clientX >= edges.left &&
-      place.clientX <= edges.right &&
-      place.clientY >= edges.top &&
-      place.clientY <= edges.bottom
-    );
-  }
-
   onMount(() =>
     pinMoves.useCanvas({
       spotOfThread: (threadId) => places.spotOfThread(threadId),
       boxOfObject: (objectId) => places.boxes.get(objectId) ?? null,
-      spotAt: (place) => (isOnCanvas(place) ? diagramSpot(place) : null),
+      spotAt: (place) => draggedPin.spotAt(place),
       pinAt,
       viewCenter: () => viewport.viewCenter(),
     }),
   );
 
-  let cancelDrag = () => {};
-  onDestroy(() => cancelDrag());
-
-  function endDrag() {
-    pinMoves.draggedThreadId = null;
-    pointer = null;
-  }
-
-  function followPress(threadId: string, press: PointerEvent) {
-    const pinElement = press.currentTarget;
-    cancelDrag = followPinPress(press, {
-      start: () => {
-        pinMoves.draggedThreadId = threadId;
-        if (pinElement instanceof Element && pinElement.isConnected) {
-          // The pointer looks the same over everything then.
-          pinElement.setPointerCapture(press.pointerId);
-        }
-      },
-      moveTo: ({ clientX, clientY }) => (pointer = { clientX, clientY }),
-      drop: (place) => {
-        const spot = isOnCanvas(place) ? diagramSpot(place) : null;
-        const isStillThere = discussions.pinnedThreads.some(({ id }) => id === threadId);
-        endDrag();
-        if (spot !== null && isStillThere) {
-          void pinMoves.move(threadId, pinAt(spot));
-        }
-      },
-      cancel: endDrag,
-    });
-  }
+  onDestroy(() => draggedPin.cancel());
 
   const mayMove = $derived(discussions.level !== "view");
   $effect(() => {
     if (pinMoves.draggedThreadId !== null && (!mayMove || isOffline)) {
       const { notAllowed, offline } = canvasThreadMessages.words.attaching;
-      cancelDrag();
+      draggedPin.cancel();
       // Why the access ended is said elsewhere.
       if (discussions.end === null) {
         discussions.pinMoves.tellProblem(mayMove ? offline : notAllowed);
@@ -233,16 +157,16 @@
 </script>
 
 <ThreadPinsLayer
-  {pins}
+  pins={draggedPin.pins}
   view={canvasView.viewRectangle}
   zoom={canvasView.zoom}
   openThreadIds={openThread.threadIds}
   {describeObject}
   colorNumberOf={(person) => pinColorNumber(person?.id ?? null, colorsHere)}
-  {connecting}
+  connecting={draggedPin.connecting}
   draggedThreadId={pinMoves.draggedThreadId}
   arePassedThrough={pinMoves.isConnecting}
-  onPress={mayMove ? followPress : undefined}
+  onPress={mayMove ? (threadId, press) => draggedPin.followPress(threadId, press) : undefined}
   onMenu={openMenu}
   onOpen={openPin}
 />

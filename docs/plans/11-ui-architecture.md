@@ -220,6 +220,8 @@ discussions, account) is not rendered in static mode.
     one draft, and only the bubble tells a screen reader of new messages
     - `PinMoves` (`move-pin.svelte.ts`) moves a pin, by a drag (`pin-drag.ts`), by
       Connect to, which is the `AttachMode` of the discussions, and by Disconnect.
+      Both canvases have the drag from `DraggedPin` (`dragged-pin.svelte.ts`), and the
+      design preview gives `PinMoves` its pretend server.
       `seen-spots.ts` keeps where a pin was drawn last, for when its object is
       deleted
     - Show threads is `LayoutState.areThreadsShown`, remembered in the browser. While

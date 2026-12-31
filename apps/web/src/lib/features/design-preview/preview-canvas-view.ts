@@ -5,6 +5,8 @@ import type { PlacedSelection } from "#lib/features/presence/selected-place.ts";
 import type { Rectangle } from "./canvas/table-geometry.ts";
 
 export type PreviewCanvasView = {
+  /** What shows the view, null before it is on the page. */
+  container: HTMLElement | null;
   zoom: number;
   /** What shows, in diagram units. */
   viewRectangle: Rectangle;

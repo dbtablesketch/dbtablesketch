@@ -12,6 +12,7 @@ import {
   deletedTableName,
   PreviewCanvasThreads,
   type KnownThread,
+  type PreviewThreadPorts,
 } from "./preview-canvas-threads.svelte.ts";
 import type { PreviewDiagram } from "./preview-diagram.svelte.ts";
 
@@ -29,6 +30,8 @@ const day = 24 * hour;
 type SampleThread = {
   anchor: DiscussionAnchor;
   pin: Place;
+  /** Where the pin was when its object was deleted. */
+  lastSpot?: Place | null;
   /** The one who starts it, then those who answer. */
   messages: [author: DiscussionParticipant, text: string][];
   /** How long ago it was started. */
@@ -63,7 +66,8 @@ const readThreads: SampleThread[] = [
   },
   {
     anchor: { kind: "table", id: "removed-table" },
-    pin: { x: 960, y: 330 },
+    pin: { x: 120, y: 60 },
+    lastSpot: { x: 960, y: 330 },
     messages: [
       [minhaz, "Are gift cards sold in more than one currency?"],
       [raihan, "Not yet."],
@@ -114,6 +118,7 @@ export async function createPreviewCanvasThreads(
   diagram: PreviewDiagram,
   level: AccessLevel,
   isConnectingShown: boolean,
+  ports: PreviewThreadPorts,
 ): Promise<PreviewCanvasThreads> {
   const viewer = level === "admin" ? shibbir : raihan;
   // Set back while the samples are written, so each has a time of its own.
@@ -123,13 +128,20 @@ export async function createPreviewCanvasThreads(
   const requests = server.requestsOf(viewer, level);
   const known = new Map<string, KnownThread>();
 
-  async function store({ anchor, pin, messages, before, isResolved }: SampleThread) {
+  async function store({
+    anchor,
+    pin,
+    lastSpot = null,
+    messages,
+    before,
+    isResolved,
+  }: SampleThread) {
     const threadId = newObjectId();
     for (const [position, [author, text]] of messages.entries()) {
       writtenBefore = before - position * 10 * minute;
       const message = { messageId: newObjectId(), text };
       if (position === 0) {
-        known.set(threadId, { pin, startedBy: author });
+        known.set(threadId, { pin, lastSpot, startedBy: author });
         await requestsOf(author).startThread({ threadId, anchor, ...message });
       } else {
         await requestsOf(author).addMessage(threadId, message);
@@ -155,6 +167,7 @@ export async function createPreviewCanvasThreads(
     diagram,
     { viewer, level, everybody: people },
     { requests, known, isConnectingShown },
+    ports,
   );
   await canvasThreads.read();
   return canvasThreads;

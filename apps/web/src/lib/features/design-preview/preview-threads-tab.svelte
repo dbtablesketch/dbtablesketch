@@ -32,5 +32,7 @@
   newThreadAnchor={() => ({ kind: "diagram" })}
   onShowOnCanvas={(_anchor, threadId) =>
     void withCanvasShown(editor, () => threads.askToShowPin(threadId))}
+  onConnect={(thread) => threads.pinMoves.startConnecting(thread)}
+  onDetach={(thread) => threads.pinMoves.disconnect(thread.id)}
   {onCopyLink}
 />

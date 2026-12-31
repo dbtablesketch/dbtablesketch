@@ -467,10 +467,15 @@
           diagram,
           page.url.searchParams.has("view-only") ? "view" : shownLevel,
           shownOnOpen === "threads-connecting",
+          () => attachMode?.cancel(),
         )
       : undefined;
   let loadedThreads = $state.raw<Awaited<NonNullable<typeof threads>["loaded"]> | null>(null);
   void threads?.loaded.then((loaded) => (loadedThreads = loaded));
+  /** The threads while a table or a group is chosen for a pin (DS-13.3), else null. */
+  const connectingThreads = $derived(
+    loadedThreads?.threads.pinMoves.isConnecting ? loadedThreads.threads : null,
+  );
   const copyThreadLink = (threadId: string) =>
     void import("#lib/features/discussions/copy-discussion-link.ts").then(
       ({ copyDiscussionLink }) =>
@@ -1765,9 +1770,7 @@
                       assistant?.opening.showFinding(found.first);
                     }
                   }}
-                  pinBoxes={loadedThreads && editor.areThreadsShown
-                    ? loadedThreads.threads.pinBoxesOn(canvasView)
-                    : []}
+                  pinBoxes={loadedThreads?.threads.pinBoxesOn(canvasView) ?? []}
                 />
               {/if}
             {/await}
@@ -1792,8 +1795,16 @@
           {/snippet}
           {#snippet choosingLine()}
             {#await discussions?.loadChoosingLine() then PreviewChoosingLine}
-              {#if PreviewChoosingLine && attachMode}
-                <PreviewChoosingLine.default {attachMode} level={shownLevel} />
+              {@const choosingMode = connectingThreads?.state.attachMode ?? attachMode}
+              {#if PreviewChoosingLine && choosingMode}
+                <!-- Another mode takes the input anew. -->
+                {#key choosingMode}
+                  <PreviewChoosingLine.default
+                    attachMode={choosingMode}
+                    level={connectingThreads?.reader.level ?? shownLevel}
+                    pinMoves={connectingThreads?.pinMoves}
+                  />
+                {/key}
               {/if}
             {/await}
           {/snippet}
@@ -1814,7 +1825,9 @@
             threadsSwitch={threads?.showSwitch}
             bubbleOverCanvas={threads ? threadBubble : undefined}
             onEmptyCanvasClick={() => loadedThreads?.threads.close()}
-            lineOverCanvas={attachMode?.thread && !editor.isPresenting && !comparedVersion
+            lineOverCanvas={(attachMode?.thread || connectingThreads) &&
+            !editor.isPresenting &&
+            !comparedVersion
               ? choosingLine
               : undefined}
           />
@@ -1848,7 +1861,10 @@
               {now}
               hasBadges={areBadgesShown}
               {areOthersWriting}
-              onStartChoosing={(startedMode) => (attachMode = startedMode)}
+              onStartChoosing={(startedMode) => {
+                loadedThreads?.threads.state.attachMode.cancel();
+                attachMode = startedMode;
+              }}
             />
           {/if}
         {/await}

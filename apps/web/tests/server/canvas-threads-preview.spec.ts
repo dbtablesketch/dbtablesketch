@@ -6,23 +6,37 @@ import type { Page } from "@playwright/test";
 import {
   boxOf,
   card,
+  columnRowOnCanvas,
   emptyCanvasPoint,
   groupHeader,
   note,
   selectedTables,
 } from "../e2e/canvas-behavior-pages";
+import { tablesList } from "../e2e/columns-checks-pages";
 import { setUpThroughApi } from "./account-steps";
 import {
   bubble,
+  bubbleButton,
+  bubbleMessages,
   canvas,
+  connectingLine,
+  distanceFrom,
   expectBubbleBesidePin,
+  expectPinAt,
+  expectStillOn,
+  holdPinOver,
   newPin,
   newThreadField,
+  openPin,
+  openThreadInTab,
   openThreadsPreview,
+  openThreadsTab,
   pinNamed,
   pins,
+  pointOfPin,
   rightPanel,
   selectTool,
+  threadMenuItem,
   threadsPanel,
   threadsTab,
   threadTool,
@@ -36,6 +50,16 @@ test.use({ viewport: { width: 1600, height: 1000 } });
 test.beforeEach(({ request }) => setUpThroughApi(request));
 
 const pinOnOrders = /^Thread by Rezaul about table orders/;
+const pinOnUsers = /^Thread by Rezaul about table users/;
+const freePin = /^Thread by Rezaul on the canvas/;
+const mark = (page: Page) => page.locator("[data-connecting-to]");
+
+async function startConnecting(page: Page): Promise<void> {
+  await bubbleButton(page, "Thread actions").click();
+  await threadMenuItem(page, "Connect to").click();
+  await expect(connectingLine(page)).toContainText("Choose the table or group for this thread.");
+  await expect(connectingLine(page).getByRole("button", { name: "Cancel" })).toBeFocused();
+}
 
 async function clickWithTool(page: Page, point: { x: number; y: number }): Promise<void> {
   await page.keyboard.press("c");
@@ -266,6 +290,202 @@ test("DS-13.5 Show threads hides and shows the pins, and the tool shows them", a
   await page.keyboard.press("c");
   await expect(pins(page)).toHaveCount(countBefore);
   await expect(showThreads).toHaveAttribute("aria-pressed", "true");
+});
+
+test("DS-13.5 with the pins hidden a thread that is open beside its pin or in the tab shows its own", async ({
+  page,
+}) => {
+  await openThreadsPreview(page);
+  await page.getByRole("button", { name: "Show threads", exact: true }).click();
+  await expect(pins(page)).toHaveCount(0);
+  await openThreadsTab(page);
+  await openThreadInTab(page, "Which time zone");
+  await expect(pins(page)).toHaveCount(1);
+  await expect(pinNamed(page, pinOnOrders)).toBeVisible();
+  await threadsPanel(page).getByRole("button", { name: "Back" }).click();
+  await expect(pins(page)).toHaveCount(0);
+
+  // One of several at a spot is there alone.
+  await openThreadInTab(page, "Two teams want this corner.");
+  await expect(pins(page)).toHaveCount(1);
+  await openPin(page, /^Thread by Rezaul on the canvas/);
+  await threadsPanel(page).getByRole("button", { name: "Back" }).click();
+  await expect(pins(page)).toHaveCount(1);
+  await bubbleButton(page, "Close").click();
+  await expect(pins(page)).toHaveCount(0);
+});
+
+test("DS-13.3 a pin is connected by dropping it on a table, which is marked before it", async ({
+  page,
+}) => {
+  await openThreadsPreview(page);
+  await openPin(page, pinOnOrders);
+  const tableBefore = await boxOf(card(page, "users"));
+  const place = { x: tableBefore.x + 60, y: tableBefore.y + 50 };
+  await holdPinOver(page, pinNamed(page, /^Thread by Rezaul/), place);
+  await expect(mark(page)).toHaveCount(1);
+  const markBox = await boxOf(mark(page));
+  expect(Math.abs(markBox.x - tableBefore.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(markBox.width - tableBefore.width)).toBeLessThanOrEqual(4);
+  await expect(bubble(page)).toHaveAttribute("inert");
+  await page.mouse.up();
+
+  await expect(mark(page)).toHaveCount(0);
+  await expectPinAt(pinNamed(page, pinOnUsers), place, "where it was dropped");
+  await expect(bubble(page)).not.toHaveAttribute("inert");
+  await expect(bubble(page).getByRole("heading")).toHaveText(/users/);
+  await expect(bubbleMessages(page)).toHaveCount(3);
+  // Neither the canvas nor the table went along, and nothing was selected.
+  expect((await boxOf(card(page, "users"))).x).toBeCloseTo(tableBefore.x, 0);
+  await expect(selectedTables(page)).toHaveCount(0);
+});
+
+test("DS-13.3 on the empty canvas and on a note a pin is free, and Escape puts it back", async ({
+  page,
+}) => {
+  await openThreadsPreview(page);
+  const before = await pointOfPin(pinNamed(page, pinOnOrders));
+  const emptyPlace = await emptyCanvasPoint(page);
+  await holdPinOver(page, pinNamed(page, /^Thread by Rezaul/), emptyPlace);
+  await page.keyboard.press("Escape");
+  await expectPinAt(pinNamed(page, pinOnOrders), before, "after Escape");
+  await page.mouse.up();
+  await expect(bubble(page)).toHaveCount(0);
+
+  // Outside of the canvas a drop does nothing.
+  await holdPinOver(page, pinNamed(page, pinOnOrders), { x: before.x, y: 5 });
+  await page.mouse.up();
+  await expectPinAt(pinNamed(page, pinOnOrders), before, "after a drop on the top bar");
+
+  await holdPinOver(page, pinNamed(page, pinOnOrders), emptyPlace);
+  await expect(mark(page)).toHaveCount(0);
+  await page.mouse.up();
+  await expectPinAt(pinNamed(page, freePin), emptyPlace, "on the empty canvas");
+
+  const noteBox = await boxOf(note(page, "note-ungrouped"));
+  const notePlace = { x: noteBox.x + 20, y: noteBox.y + 40 };
+  await holdPinOver(page, pinNamed(page, freePin), notePlace);
+  await expect(mark(page)).toHaveCount(0);
+  await page.mouse.up();
+  await expectPinAt(pinNamed(page, freePin), notePlace, "on the note");
+  // A press that does not move still opens it.
+  await openPin(page, freePin);
+});
+
+test("DS-13.3 Connect to takes a click on a table, also on a column, and Disconnect leaves the pin there", async ({
+  page,
+}) => {
+  await openThreadsPreview(page);
+  await openPin(page, pinOnOrders);
+  await startConnecting(page);
+  await expect(bubble(page)).toHaveAttribute("inert");
+  // A note and the empty canvas do nothing.
+  await note(page, "note-ungrouped").click();
+  const emptyPlace = await emptyCanvasPoint(page);
+  await page.mouse.click(emptyPlace.x, emptyPlace.y);
+  await expect(connectingLine(page)).toBeVisible();
+
+  const row = await boxOf(columnRowOnCanvas(page, "users", "users.id"));
+  const place = { x: row.x + row.width / 2, y: row.y + row.height / 2 };
+  await page.mouse.click(place.x, place.y);
+  await expect(connectingLine(page)).toHaveCount(0);
+  await expect(page.getByText("The thread is connected to the table users")).toBeVisible();
+  await expectPinAt(pinNamed(page, pinOnUsers), place, "where the click was");
+  await expect(bubbleButton(page, "Thread actions")).toBeFocused();
+  await expect(selectedTables(page)).toHaveCount(0);
+
+  await bubbleButton(page, "Thread actions").click();
+  await threadMenuItem(page, "Disconnect").click();
+  await expectPinAt(pinNamed(page, freePin), place, "where it was");
+  await expect(bubble(page).getByRole("heading")).toHaveText("On the canvas");
+});
+
+test("DS-13.3 with the keyboard alone a pin is put on a group, and Escape ends Connect to", async ({
+  page,
+}) => {
+  await openThreadsPreview(page);
+  await pinNamed(page, pinOnOrders).focus();
+  await page.keyboard.press("Enter");
+  await expect(bubbleMessages(page).first()).toBeVisible();
+  await bubbleButton(page, "Thread actions").focus();
+  await page.keyboard.press("Enter");
+  await expect(threadMenuItem(page, "Connect to")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(connectingLine(page).getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(connectingLine(page)).toHaveCount(0);
+  await expect(bubbleButton(page, "Thread actions")).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(threadMenuItem(page, "Connect to")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(connectingLine(page)).toBeVisible();
+  await groupHeader(page, "fulfillment").focus();
+  await page.keyboard.press("Enter");
+  await expect(pinNamed(page, /^Thread by Rezaul about group Fulfillment/)).toBeVisible();
+  await expect(bubbleButton(page, "Thread actions")).toBeFocused();
+});
+
+test("DS-13.3 the tab has the same menu, and a table is chosen in the Tables list", async ({
+  page,
+}) => {
+  await openThreadsPreview(page);
+  await openThreadsTab(page);
+  await openThreadInTab(page, "Which time zone");
+  await threadsPanel(page).getByRole("button", { name: "Thread actions" }).click();
+  await threadMenuItem(page, "Connect to").click();
+  await expect(connectingLine(page)).toBeVisible();
+  await tablesList(page).locator('[data-list-table="users"]').click();
+  await expect(threadsPanel(page).getByRole("heading")).toHaveText(/users/);
+  await expect(pinNamed(page, pinOnUsers)).toBeVisible();
+  await expect(bubble(page)).toHaveCount(0);
+});
+
+test("DS-13.3 a right-click on a pin opens its menu", async ({ page }) => {
+  await openThreadsPreview(page);
+  await pinNamed(page, pinOnOrders).click({ button: "right" });
+  await expect(threadMenuItem(page, "Connect to")).toBeVisible();
+  await expect(threadMenuItem(page, "Disconnect")).toBeVisible();
+  await expect(bubble(page)).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(bubble(page)).toBeVisible();
+});
+
+test("DS-13.3 with view no pin can be moved", async ({ page }) => {
+  await openThreadsPreview(page, "?show=threads&view-only");
+  const pin = pinNamed(page, pinOnOrders);
+  const before = await pointOfPin(pin);
+  await holdPinOver(page, pin, await emptyCanvasPoint(page));
+  await expectPinAt(pin, before, "with view");
+  await page.mouse.up();
+  await openPin(page, pinOnOrders);
+  await expect(bubbleButton(page, "Thread actions")).toHaveCount(0);
+});
+
+test("DS-13.2 a moved pin goes with its new table, and stays where it was when that is deleted", async ({
+  page,
+}) => {
+  await openThreadsPreview(page);
+  const table = await boxOf(card(page, "users"));
+  await holdPinOver(page, pinNamed(page, pinOnOrders), { x: table.x + 60, y: table.y + 50 });
+  await page.mouse.up();
+  const pin = pinNamed(page, pinOnUsers);
+  await expect(pin).toBeVisible();
+  const distance = await distanceFrom(card(page, "users"), pin);
+  await card(page, "users").focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowRight");
+  await expectStillOn(card(page, "users"), pin, distance, "after an arrow key");
+
+  const before = await pointOfPin(pin);
+  await page.keyboard.press("Delete");
+  await expect(card(page, "users")).toHaveCount(0);
+  await expectPinAt(
+    pinNamed(page, /^Thread by Rezaul about deleted table users/),
+    before,
+    "after its table was deleted",
+  );
 });
 
 test("DS-12.3 the bubble closes with Escape, its button and a click on the empty canvas", async ({

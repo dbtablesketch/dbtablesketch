@@ -41,9 +41,16 @@
   const hasRoom = $derived(hasRoomForThread(canvasSize));
   const openThread = $derived(threads.state.threadBesidePin);
 
-  // On a canvas too narrow or too low for it the thread is in the Threads tab (DS-12.3).
+  /** As on a group whose tables are gone; a thread that was just stored is not known yet. */
+  const isWithoutPlace = $derived(
+    openThread !== null &&
+      threads.threads.some(({ id }) => id === openThread.id) &&
+      threads.spotOn(canvas, openThread.id) === null,
+  );
+
+  // On a canvas too narrow or too low for it, or without a place, it is in the Threads tab (DS-12.3).
   $effect(() => {
-    if (openThread !== null && !hasRoom) {
+    if (openThread !== null && (!hasRoom || isWithoutPlace)) {
       const { id } = openThread;
       threads.state.askForThread(id);
       threads.close();
@@ -72,7 +79,7 @@
     y: (y - canvas.viewRectangle.y) * canvas.zoom,
   });
   const gatheredThreads = $derived(
-    threads.threads.filter(({ threadId }) => threads.gatheredIds?.includes(threadId)),
+    threads.threadsOn(canvas).filter(({ threadId }) => threads.gatheredIds?.includes(threadId)),
   );
 
   /** Another one is measured and gets the focus anew. */
@@ -87,7 +94,7 @@
   );
 
   function threadLabel(threadId: string): string {
-    const starter = threads.threads.find((thread) => thread.threadId === threadId)?.startedBy;
+    const starter = threads.threads.find(({ id }) => id === threadId)?.startedBy;
     return canvasThreadMessages.threadBy(starter?.name ?? "");
   }
 
@@ -165,6 +172,7 @@
         label={shown.label}
         pinBox={boxOfPin(onScreen(openSpot), 1)}
         {canvasSize}
+        isHidden={threads.pinMoves.draggedThreadId !== null || threads.pinMoves.isConnecting}
         onClose={() => threads.close()}
       >
         {#if threads.newPin !== null}
@@ -196,6 +204,10 @@
             onBack={() => threads.close()}
             onShowOnCanvas={() => {}}
             {onCopyLink}
+            onAttachElsewhere={() => threads.pinMoves.startConnecting(openThread)}
+            onDetach={() => threads.pinMoves.disconnect(openThread.id)}
+            isMenuWanted={threads.isMenuWanted}
+            onMenuShown={() => (threads.isMenuWanted = false)}
             onFocusShown={focusBubble}
           />
         {/if}

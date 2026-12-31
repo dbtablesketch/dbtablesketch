@@ -2165,6 +2165,7 @@
 
   const viewForLayer = $derived.by((): PreviewCanvasView => {
     return {
+      container: viewport,
       zoom: renderZoom,
       viewRectangle,
       areColumnNamesDrawn: columnDisplay !== "names",

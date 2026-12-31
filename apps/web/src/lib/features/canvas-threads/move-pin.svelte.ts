@@ -4,7 +4,7 @@
 // editor; what the canvas knows of places comes from the layer of the pins, while that is on the page.
 import { SvelteMap } from "svelte/reactivity";
 
-import type { TellOfAttaching } from "#lib/features/discussions/attach-mode.svelte.ts";
+import type { AttachMode, TellOfAttaching } from "#lib/features/discussions/attach-mode.svelte.ts";
 import { anchorNotFoundCode } from "#lib/features/discussions/discussion-problem.ts";
 import type { FindObject } from "#lib/features/discussions/discussion-object.ts";
 import type { DiscussionSummary } from "#lib/features/discussions/discussion-summary.svelte.ts";
@@ -32,7 +32,12 @@ export type PlacesOnCanvas = {
 export type PinMovesPorts = {
   /** The state of the canvas threads and their words, loaded with the first move; null when it did not come. */
   load: () => Promise<Pick<OpenedDiscussions, "canvasThreads" | "canvasThreadWords"> | null>;
-  opened: () => Pick<OpenedDiscussions, "discussions" | "canvasThreads"> | null;
+  opened: () =>
+    | (Pick<OpenedDiscussions, "canvasThreads"> & {
+        /** Whose own choice of an object ends when one is chosen for a pin. */
+        discussions: { attachMode: Pick<AttachMode, "cancel"> };
+      })
+    | null;
   summary: Pick<DiscussionSummary, "showMoved">;
   findObject: FindObject;
   /** Calls back once the page has a canvas. */
