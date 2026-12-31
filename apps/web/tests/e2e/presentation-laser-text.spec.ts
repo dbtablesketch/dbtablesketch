@@ -68,6 +68,19 @@ for (const side of sides) {
       );
     });
 
+    test("CV-20.11 the laser starts with Thick chosen, and the pen with Medium", async ({
+      page,
+    }) => {
+      await openSample(page, side);
+      await present(page);
+      const size = (name: string) => bar(page).getByRole("radio", { name, exact: true });
+      await expect(size("Thick")).toHaveAttribute("aria-checked", "true");
+      await pickTool(page, "Pen");
+      await expect(size("Medium")).toHaveAttribute("aria-checked", "true");
+      await pickTool(page, "Laser pointer");
+      await expect(size("Thick")).toHaveAttribute("aria-checked", "true");
+    });
+
     test("CV-20.4 the laser shows a dot and a fading trail and leaves nothing behind", async ({
       page,
     }) => {

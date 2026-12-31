@@ -102,7 +102,7 @@ function notShown(outcome: ReviewOutcome, operations: readonly Operation[]): Age
 async function answerOf(reviewed: ReviewedPatch): Promise<string> {
   // The review has loaded this file already, and counts the changes with it.
   const { reviewedChanges } = await import("#lib/features/change-review/reviewed-changes.ts");
-  const { counts, layoutChangeCount, isEmpty } = reviewedChanges(reviewed);
+  const { counts, layoutChangeCount, isEmpty } = await reviewedChanges(reviewed);
   if (isEmpty) {
     return messages.shownWithoutChanges;
   }

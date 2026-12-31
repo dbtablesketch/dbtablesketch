@@ -8,6 +8,7 @@ use crate::model::{
     Column, ColumnType, Diagram, Dialect, IndexKind, IndexPart, Relationship, RelationshipEnd,
     RelationshipKind, Table,
 };
+use crate::naming_styles::table_names_for;
 use crate::operations::check_expressions::unknown_column_names;
 use crate::schema_names::{has_schemas, shown_table_name};
 use crate::type_catalog::{
@@ -505,16 +506,7 @@ fn suggested_link_target<'document>(
     if is_primary_key_column(table, column) || linked_column_ids.contains(column.id.as_str()) {
         return None;
     }
-    let with_ies = match base_name.strip_suffix('y') {
-        Some(stem) => format!("{stem}ies"),
-        None => base_name.to_string(),
-    };
-    let candidate_names = [
-        base_name.to_string(),
-        format!("{base_name}s"),
-        format!("{base_name}es"),
-        with_ies,
-    ];
+    let candidate_names = table_names_for(base_name);
     // `parent_id` is the usual self-reference (a tree of categories, comments, ...).
     let target_table = if base_name == "parent" {
         table

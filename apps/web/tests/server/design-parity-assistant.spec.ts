@@ -33,6 +33,7 @@ test.use({ launchOptions: { args: ["--disable-lcd-text"] } });
 const viewNames = [
   "assistant",
   "assistant-empty",
+  "assistant-no-tables",
   "assistant-consent",
   "assistant-words",
   "assistant-counting",
@@ -111,16 +112,34 @@ for (const theme of themes) {
     await expect(assistantButton(real, "Continue")).toBeVisible();
     await compare("the consent", panel);
     // Its own tab only: Issues counts what the core finds, and the preview's sample has a list of its own.
-    await compare(
+    // The editor has Proposals too, so without the other tabs both begin at the same part of a pixel.
+    const tabInPanel = '[data-editor-region="right-panel"] [role="tab"]';
+    const compareWithStyle = async (content: string, label: string, selector: string) => {
+      const addedStyles = await Promise.all(
+        [preview, real].map((page) => page.addStyleTag({ content })),
+      );
+      await compare(label, selector);
+      for (const addedStyle of addedStyles) {
+        await addedStyle.evaluate((style) => (style as HTMLStyleElement).remove());
+      }
+    };
+    await compareWithStyle(
+      `${tabInPanel}[aria-selected="false"] { display: none !important; }`,
       "the tab",
-      '[data-editor-region="right-panel"] [role="tab"][aria-selected="true"]',
+      `${tabInPanel}[aria-selected="true"]`,
     );
 
     for (const page of [preview, real]) {
       await page.bringToFront();
       await openAiMenu(page);
     }
-    await compare("the AI menu", '[role="menu"]');
+    // Outside of the menu's round corners its picture has the canvas behind it, which is another one here.
+    await compareWithStyle(
+      // By opacity, which nothing inside of an element can take back for itself.
+      `body *:not([role="menu"], [role="menu"] *, :has([role="menu"])) { opacity: 0 !important; }`,
+      "the AI menu",
+      '[role="menu"]',
+    );
     for (const page of [preview, real]) {
       await page.bringToFront();
       await page.keyboard.press("Escape");

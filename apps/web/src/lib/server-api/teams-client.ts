@@ -8,6 +8,7 @@ import {
   type MadeEmailStatus,
   type PendingEmailStatus,
 } from "#lib/server-api/invitation-email.ts";
+import { photoOf } from "#lib/server-api/person-photo.ts";
 import {
   AuthRequestError,
   ServerApiRequester,
@@ -31,6 +32,8 @@ export type TeamMember = {
   role: TeamRole;
   /** Set for somebody the sign-in provider put into the team, whose role it decides (TM-10.4). */
   isFromProvider?: true;
+  /** Where the person's photo is (AC-07); null or left out without one. */
+  photoAddress?: string | null;
 };
 
 /** A user group of a team (TM-05), with the ids of the people in it. */
@@ -310,6 +313,8 @@ type TeamMemberBody = {
   email: string;
   role: TeamRole;
   is_from_provider?: boolean;
+  /** The id of their photo, null without one (AC-07.6). */
+  avatar_id?: string | null;
 };
 
 type UserGroupBody = {
@@ -363,8 +368,8 @@ export function madeInvitationOf(body: MadeInvitationBody): MadeInvitation {
 }
 
 function teamMemberOf(body: TeamMemberBody): TeamMember {
-  const { user_id, name, email, role, is_from_provider } = body;
-  const member = { userId: user_id, name, email, role };
+  const { user_id, name, email, role, is_from_provider, avatar_id } = body;
+  const member = { userId: user_id, name, email, role, ...photoOf(avatar_id) };
   return is_from_provider === true ? { ...member, isFromProvider: true } : member;
 }
 

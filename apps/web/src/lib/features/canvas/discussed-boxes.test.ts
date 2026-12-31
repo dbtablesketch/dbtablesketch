@@ -65,11 +65,36 @@ test("DS-03.1 a deleted object, a collapsed table and a group without tables hav
       numbersOf("group", "empty"),
       numbersOf("note", "remark"),
     ],
+    new Map(),
     index,
     boxes,
     looks,
   );
   expect(discussed.map(({ objectId }) => objectId)).toEqual(["users", "people", "remark"]);
+});
+
+test("AI-04.2 a table with findings has a badge, with or without discussions", () => {
+  const index = indexOf(entry("users"), entry("orders"), entry("folded", { collapsed: true }));
+  const boxes = objectBoxes(index, [], "full", "all");
+  const findingCounts = new Map([
+    ["orders", 2],
+    ["users", 1],
+    ["folded", 4],
+    ["gone", 3],
+  ]);
+  const discussed = discussedBoxesOf(
+    [numbersOf("table", "users")],
+    findingCounts,
+    index,
+    boxes,
+    looks,
+  );
+  expect(
+    discussed.map(({ objectId, openCount, findingCount }) => [objectId, openCount, findingCount]),
+  ).toEqual([
+    ["users", 1, 1],
+    ["orders", 0, 2],
+  ]);
 });
 
 test("DS-03.3 a box is as the canvas draws it, also with key columns only and during a drag", () => {

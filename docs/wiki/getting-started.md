@@ -125,9 +125,8 @@ volume.
 Until the admin account exists, anyone who can open the address can create
 it. Do the setup right away, and before other people can reach the server.
 
-Without Docker, use the [single file](./self-hosting/binaries.md) for your
-system. **Self-host** on this site's home page opens the Download page, which
-has the files of the newest release, how to check them and how to start them.
+**Self-host** on this site's home page opens the Download page, which has the
+command for the newest release.
 
 Then:
 
@@ -139,6 +138,8 @@ Then:
   people in, and [Users](./self-hosting/users.md) invites and manages them.
 - [Email](./self-hosting/email.md) sends invitations and links for forgotten
   passwords.
+- [Set up the assistant](./self-hosting/assistant.md) lets people ask an AI about
+  their diagrams.
 - [Backup and upgrade](./self-hosting/backup-and-upgrade.md) keeps it safe.
 
 <InstallWithAi />
@@ -156,6 +157,17 @@ On a server, people work on the same diagrams:
 
 [Access to a diagram](./working-together/access.md) says who can view, comment,
 edit or manage, and how to invite a guest to a single diagram.
+
+## Work with an AI
+
+- **Anywhere**, click **AI** in the editor's top bar and choose **Take to your
+  AI**. It copies your question with the diagram for any AI chat, and shows the
+  changes in the answer [before you apply
+  them](./ai-and-programs/your-own-ai.md).
+- **On a server**, [the assistant](./ai-and-programs/assistant.md) answers beside
+  the diagram once an admin has set it up. An AI agent
+  [with a token](./ai-and-programs/connect-an-agent.md) can read your diagrams,
+  make new ones and [propose changes](./ai-and-programs/proposals.md).
 
 ## Get help
 

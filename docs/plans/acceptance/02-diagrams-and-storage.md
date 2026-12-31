@@ -368,7 +368,7 @@ Phase 4, server mode; static mode has no proposals. Plan: [02-feature-inventory.
 
 - [x] VH-07.1 Applying a proposal tags the diagram first as "Before applying: <title>", without a choice to leave it out: the version holds the document of the revision just before, every confirmed change of others included, and its author is the person who applied (a Rust test compares the bytes). (#1381)
 - [x] VH-07.2 A refused or failed Apply leaves no version, and a proposal applied, undone, reopened and applied again leaves two (a Rust test). (#1381)
-- [ ] VH-07.3 It is a version like any other: the History panel lists it, and Preview, Compare with current, Restore and Delete version work on it. The applied proposal in the Proposals panel links to its preview, and says "The version was deleted." after that (Playwright on the server build).
+- [x] VH-07.3 It is a version like any other: the History panel lists it, and Preview, Compare with current, Restore and Delete version work on it. The applied proposal in the Proposals panel links to its preview, and says "The version was deleted." after that (Playwright on the server build). (#1431)
 
 ## VH-08 Compare two versions side by side
 
@@ -392,6 +392,7 @@ Phase 1b (server mode). Plan: [02-feature-inventory.md](../02-feature-inventory.
 - [x] AC-01.6 Changing the password (`POST /api/account/password`) needs the current password (422 `wrong_password` otherwise) and a new one that meets SV-04.10; it keeps the session that made the change and deletes every other session of the user, so a second browser's cookie answers 401 afterwards. (#757)
 - [x] AC-01.7 A wrong `current_password` on `/settings/account` counts as a failed sign-in for SV-04.11, so 5 wrong tries answer 429 there as on `/login`. (#757)
 - [x] AC-01.8 `/settings/account` has Sign out (SV-04.9's sign-out) and Sign out everywhere (SV-04.9's request, after a confirmation); both end on `/login` (Playwright on the server build). (#757)
+- [x] AC-01.9 The dashboard and every settings page have the person's avatar with their initials in the top right corner, on a phone too; its menu shows their name and email and has Profile settings, which opens `/settings/account`, and Sign out, which ends as AC-01.8's does. When the server does not answer, the person reads that they are still signed in (owner, 2026-12-31; Playwright on the server build). (#1444)
 
 Later: a confirmed email and password reset by email (Phase 3, AC-05 and AC-06). Later: user management by the instance admin (Phase 3, SV-10).
 
@@ -431,3 +432,16 @@ Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 - [x] AC-06.7 A changed or reset password, a changed email (to the old address) and a connected or disconnected provider (TM-08.6) always send a notice, to unconfirmed addresses too, without a switch or an unsubscribe link; it names the instance and what happened, and holds no token (a Rust test). (#1223)
 
 Later: notifications about discussions (Phase 3, DS-09).
+
+## AC-07 A photo for the avatar
+
+Phase 4, server mode (owner, 2026-12-31). Plan: [02-feature-inventory.md](../02-feature-inventory.md#29-accounts), decision: [D40](../04-decisions.md#d40-a-photo-for-the-avatar). The design preview gets it first for the owner's look.
+
+- [x] AC-07.1 `/settings/account` has the avatar with Upload photo, or Change photo and Remove photo; a chosen file shows as it will look, round, before Save. Without a photo the initials stay (Playwright on the server build). (#1487)
+- [x] AC-07.2 A file of up to 5 MB that the browser can show (PNG, JPEG, WebP, GIF) is taken; a larger one is refused with "The photo can be 5 MB at most.", and an SVG, a file that is no picture and a damaged one with a reason, before anything is sent. (#1487)
+- [x] AC-07.3 The browser cuts the middle square, turned as the camera held it, and sends a JPEG of 256 by 256 pixels and at most 64 KiB. The original, its name and its metadata, such as the place where it was taken, are in no request and nowhere on the server (Playwright reads the request of a photo that has a place). (#1487)
+- [x] AC-07.4 `PUT /api/account/avatar` takes only `image/jpeg` (else 415) of at most 64 KiB (else 413) whose header says JPEG and 256 by 256 (else 422), replaces the photo before, and answers its new id; `DELETE` removes it. Both need the session and are bounded by the rate limit (Rust tests on SQLite and PostgreSQL). (#1487)
+- [x] AC-07.5 `GET /api/avatars/{avatar_id}` needs a session, answers the stored bytes with `nosniff` and a private cache for a year, and 404 for an id that was replaced or removed. An id is random and told only where the person's name is told. (#1487)
+- [x] AC-07.6 The photo stands wherever the avatar or the author's initials do: the account menu, the people in a diagram, discussions, proposals, a team's members, Manage access and the Users page, also for a guest (Playwright with three people). It changes for the others with their next answer, in a live diagram within 5 seconds. A photo that cannot be loaded leaves the initials. (#1487)
+- [x] AC-07.7 Deleting the account deletes the photo. An admin can remove a person's photo on the Users page, which the audit log records; nobody can set another person's (Rust tests). (#1487)
+- [x] AC-07.8 The shared view, the embeds, public docs, mails, `/v1` and MCP tell neither a photo nor its id (a Rust test reads each answer). The avatar's name for a screen reader stays the person's name, and axe finds no violations in both themes. (#1487)

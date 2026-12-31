@@ -2,6 +2,7 @@
 import { expect, test } from "vitest";
 
 import { assistantMessages } from "./assistant-messages.ts";
+import { assistantSettingsMessages } from "./assistant-settings-messages.ts";
 
 test("AI-07.1 the counts are one line: added, changed, removed, then the layout", () => {
   expect(
@@ -19,4 +20,10 @@ test("AI-07.1 the counts are one line: added, changed, removed, then the layout"
 
 test("AI-07.1 a suggestion that only moves things says so", () => {
   expect(assistantMessages.counts({ changes: [], layoutChangeCount: 1 })).toBe("1 layout change");
+});
+
+test("AI-01.6 the person and the admin read that a review also sends the issues and how names are written", () => {
+  const sentWithReview = "the issues of the diagram and how its names are written";
+  expect(assistantMessages.consent.sent.join("\n")).toContain(sentWithReview);
+  expect(assistantSettingsMessages.description).toContain(sentWithReview);
 });

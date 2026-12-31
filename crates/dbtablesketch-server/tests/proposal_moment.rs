@@ -116,8 +116,8 @@ async fn pr_04_7_two_decisions_at_the_same_moment_make_one() {
         for is_one_server in [false, true] {
             let case = format!("{decisions:?}, one server: {is_one_server}");
             let server = start("two").await;
-            let owner = json!({ "id": owner_user_id(&server).await, "name": OWNER_NAME });
-            let member = json!({ "id": MEMBER_USER_ID, "name": "Grace Hopper" });
+            let owner = json!({ "id": owner_user_id(&server).await, "name": OWNER_NAME, "avatar_id": null });
+            let member = json!({ "id": MEMBER_USER_ID, "name": "Grace Hopper", "avatar_id": null });
             let first_state = server.state();
             let second_state = if is_one_server {
                 first_state.clone()
@@ -176,8 +176,8 @@ async fn pr_04_7_a_server_that_was_not_told_of_the_first_decision_yet_hears_of_i
         let first = decide(server.state(), server.owner_token.clone(), first_decision).await;
         let second = decide(second_state, server.member_token.clone(), second_decision).await;
         assert_eq!(first.status, StatusCode::OK, "{case}");
-        let owner = json!({ "id": owner_id, "name": OWNER_NAME });
-        let member = json!({ "id": MEMBER_USER_ID, "name": "Grace Hopper" });
+        let owner = json!({ "id": owner_id, "name": OWNER_NAME, "avatar_id": null });
+        let member = json!({ "id": MEMBER_USER_ID, "name": "Grace Hopper", "avatar_id": null });
         assert_one_decision(
             &server,
             [

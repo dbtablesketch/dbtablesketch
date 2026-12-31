@@ -410,6 +410,11 @@ export type ChangeWords = {
   sideText: (object: ListedObject, side: "base" | "other") => SideText | null;
   /** A line for each thing that changed in an object both sides have. */
   changeLines: (object: DifferentObject) => string[];
+  /**
+   * The same for changes that were not made: the object is as it is on the older side, or gone. What
+   * only its table or another object could name is left out then.
+   */
+  meantLines: (object: DifferentObject) => string[];
 };
 
 export function createChangeWords({
@@ -424,12 +429,27 @@ export function createChangeWords({
   }
 
   function changeLines(object: DifferentObject): string[] {
-    const changes = "changes" in object ? (object.changes as FieldChange[]) : [];
     const before = names.base.find(object);
     const after = names.other.find(object);
-    if (!before || !after) {
-      return [];
+    return before && after ? linesOf(object, fieldChangesOf(object), before, after) : [];
+  }
+
+  function meantLines(object: DifferentObject): string[] {
+    const found = names.base.find(object);
+    if (found) {
+      return linesOf(object, fieldChangesOf(object), found, found);
     }
+    const named = { id: object.id, name: object.name ?? "" } as ObjectOfKind[ObjectKind];
+    const changes = fieldChangesOf(object).filter(({ field }) => !fieldsWithIds.has(field));
+    return linesOf(object, changes, named, named);
+  }
+
+  function linesOf(
+    object: DifferentObject,
+    changes: readonly FieldChange[],
+    before: ObjectOfKind[ObjectKind],
+    after: ObjectOfKind[ObjectKind],
+  ): string[] {
     const objects = { before, after, ...names, tableId: object.table_id ?? "" };
     const wordsByField = fieldWords[object.kind] as Record<
       string,
@@ -449,8 +469,23 @@ export function createChangeWords({
       );
   }
 
-  return { sideText, changeLines };
+  return { sideText, changeLines, meantLines };
 }
+
+const fieldChangesOf = (object: DifferentObject): FieldChange[] =>
+  "changes" in object ? (object.changes as FieldChange[]) : [];
+
+/** The fields whose words need the names of other objects. */
+const fieldsWithIds: ReadonlySet<string> = new Set([
+  "column_order",
+  "parts",
+  "from",
+  "to",
+  "from_optional",
+  "to_optional",
+  "group_id",
+  "schema_id",
+]);
 
 function wholeSideText(object: ListedObject, names: SideNames): SideText | null {
   const { unnamed, ends } = editorMessages.versionHistory.compare;

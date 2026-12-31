@@ -2,7 +2,7 @@
 // anywhere, has the open diagram's core try it, and resolves once the person has applied or closed
 // it. While it is open it follows the diagram, so what is on the screen is what Apply does. Nothing
 // is changed, saved or sent before that.
-import type { Id, Operation, RequestPayload } from "@dbtablesketch/core-protocol";
+import type { Id, Operation } from "@dbtablesketch/core-protocol";
 import { tick, untrack } from "svelte";
 
 import { CoreRequestError } from "#lib/core";
@@ -15,6 +15,8 @@ import type { ViewportState } from "#lib/state/viewport-state.svelte.ts";
 
 import { loadChangeReview } from "./load-change-review.ts";
 import { namesIn } from "./object-names.ts";
+import type { ChangesThatDoNotFit, ListedChanges } from "./meant-changes.ts";
+import { ReviewOutdatedError } from "./review-outdated-error.ts";
 import type { PatchReview, ReviewedPatch } from "./reviewed-changes.ts";
 
 /** The diagram behind an open review is tried again at most this often. */
@@ -29,9 +31,19 @@ export type ChangesToReview = {
    */
   hasOwnIds?: boolean;
   /** What an earlier review of the patch listed, for the answer's `edited_since` (PR-05.3). */
-  firstChanges?: RequestPayload<"patch.review">["first_changes"];
+  firstChanges?: ListedChanges;
   /** The name of an object the diagram may not have any more. */
   nameOf?: (id: Id) => string | null;
+  /** Says why an operation does not run, in place of the review's own words (PR-05.2). */
+  describeMisfit?: (misfit: Misfit) => string;
+};
+
+/** An operation that does not run on the diagram as it is. */
+export type Misfit = {
+  operation: Operation;
+  error: CoreRequestError;
+  /** The name an object has, or had when it was seen last. */
+  nameOf: (id: Id) => string | null;
 };
 
 export type ReviewRequest = ChangesToReview & {
@@ -39,11 +51,24 @@ export type ReviewRequest = ChangesToReview & {
   title: string;
   /** The undo step's name. */
   undoLabel: string;
-  /** Changes that do not fit the diagram are shown with the reason too, and can fit later (PR-05.2). */
+  /** What is said when the diagram has changed what is listed. */
+  changedNotice?: string;
+  /** Whether the person may apply the changes; asked again whenever something it reads changes. */
+  isApplyOffered?: () => boolean;
+  /**
+   * Changes that do not fit the diagram are shown with the reason too, and can fit later (PR-05.2).
+   * With `firstChanges` the diagram is drawn as it is, and that list says what was meant.
+   */
   isShownWithoutFit?: boolean;
   /** Closes the review when it ends, and nothing can be applied from it any more. */
   signal?: AbortSignal;
-  /** Applies what was reviewed in place of the open diagram's core, such as at the server (PR-05.4). */
+  /** Asks the person what has to be asked before Apply. After a no all stays as it is. */
+  askBeforeApplying?: () => Promise<boolean>;
+  /**
+   * Applies what was reviewed in place of the open diagram's core, such as at the server (PR-05.4).
+   * After a `ReviewOutdatedError` the diagram is looked at again; any other failure is said, and the
+   * person can try once more. It may open the diagram again, which the review waits for.
+   */
   applyReviewed?: (reviewed: ReviewedPatch) => Promise<void>;
   /**
    * Called with what was applied, before `show` resolves, and the number of its undo step
@@ -62,6 +87,19 @@ export type ReviewOutcome =
 
 /** What the core says of changes, or why they do not fit the diagram, in words. */
 export type TriedChanges = { reviewed: ReviewedPatch } | { problem: string };
+
+/** The operation that does not run, by its place from 0, and the object that the core named. */
+export type FailedOperation = { index: number; code: string; objectId: unknown };
+
+/** As `TriedChanges`, without the diagram as it is; `failed` is null when no operation is to blame. */
+export type CheckedChanges =
+  { answer: PatchReview } | { problem: string; failed: FailedOperation | null };
+
+/** What became of changes that were applied without a review on the screen. */
+export type AppliedAtOnce =
+  | { undoStep: number | null }
+  /** Nothing was changed. `isOutdated`: they would do something else by now, so they are to be tried again. */
+  | { problem: string; isOutdated: boolean };
 
 /** Which diagram is open, and whether this tab edits it. */
 type OpenDiagram = { openCount: number; isEditingHere: boolean };
@@ -105,11 +143,19 @@ export class ChangeReviewState {
   /** The review over the editor; null until the core has tried the changes. */
   screen = $state.raw<ReviewScreen | null>(null);
   reviewed = $state.raw<ReviewedPatch | null>(null);
-  /** That what is listed is not what was listed before. */
+  /** In place of `reviewed` while the changes do not fit and a list of them is known. */
+  unfitting = $state.raw<ChangesThatDoNotFit | null>(null);
+  /** That what is listed is not what was listed before, or why Apply did not work and may next time. */
   notice = $state<string | null>(null);
   /** Why the changes do not fit the diagram as it is now. */
   #problem = $state<string | null>(null);
-  readonly refusal = $derived.by(() => this.#ports.changeRefusal() ?? this.#problem);
+  readonly isApplyOffered = $derived.by(() => this.#visit?.request.isApplyOffered?.() ?? true);
+  /** To whom Apply is not offered nobody says why it would be off. */
+  readonly refusal = $derived.by(
+    () => (this.isApplyOffered ? this.#ports.changeRefusal() : null) ?? this.#problem,
+  );
+  /** The diagram of the last review that fitted, for the names of what was deleted since. */
+  #lastBase: ArrayBuffer | null = null;
 
   #isLooking = false;
   #isApplying = false;
@@ -151,6 +197,57 @@ export class ChangeReviewState {
     } catch (error) {
       return { problem: this.#wordsOf(error, changes) };
     }
+  };
+
+  /** The same for who asks often and shows no more than whether the changes fit (AI-04.5). */
+  checkChanges = async (changes: ChangesToReview): Promise<CheckedChanges> => {
+    const { session } = this.#ports;
+    try {
+      await session.whenEditsSettle();
+      return { answer: await this.#askForReview(changes, this.#ports.gridStep()) };
+    } catch (error) {
+      const index = operationIndexOf(error);
+      return {
+        problem: this.#wordsOf(error, changes),
+        failed:
+          error instanceof CoreRequestError && index !== null
+            ? { index, code: error.code, objectId: error.details.id }
+            : null,
+      };
+    }
+  };
+
+  /**
+   * Applies what `tryChanges` gave, for who listed all of it to the person already (AI-04.4). As in a
+   * review the core compares the digest, so what was listed is applied, or nothing.
+   */
+  applyListed = async (
+    { answer }: Pick<ReviewedPatch, "answer">,
+    undoLabel: string,
+  ): Promise<AppliedAtOnce> => {
+    const isCovered = this.#ports.openDiagram() === null || this.#ports.isCanvasCovered();
+    const refusal =
+      (this.isOpen ? labels.alreadyOpen : isCovered ? labels.covered : null) ??
+      this.#ports.changeRefusal();
+    if (refusal !== null) {
+      return { problem: refusal, isOutdated: false };
+    }
+    let undoStep: number | null;
+    try {
+      undoStep = await this.#ports.session.applyReviewed(
+        undoLabel,
+        { ops: answer.ops, digest: answer.digest },
+        this.#ports.gridStep(),
+      );
+    } catch (error) {
+      return {
+        problem: this.#wordsOf(error, { operations: answer.ops }),
+        isOutdated: error instanceof CoreRequestError && error.code !== "unsupported",
+      };
+    }
+    await tick();
+    this.#ports.showApplied(answer);
+    return { undoStep };
   };
 
   #start(request: ReviewRequest, diagram: OpenDiagram, resolve: Visit["resolve"]): void {
@@ -224,10 +321,26 @@ export class ChangeReviewState {
       if (!visit.request.isShownWithoutFit || operationIndexOf(error) === null) {
         throw error;
       }
-      if (visit === this.#visit) {
-        this.#problem = this.#wordsOf(error, visit.changes);
-      }
+      await this.#showMisfit(error, visit);
       return null;
+    }
+  }
+
+  /** Says why the changes do not fit, and shows what was meant where that is known. */
+  async #showMisfit(error: unknown, visit: Visit): Promise<void> {
+    const { firstChanges: listed } = visit.changes;
+    const base =
+      listed === undefined || operationIndexOf(error) === null
+        ? null
+        : await this.#ports.session.serialize({ markSaved: false }).catch(() => null);
+    if (visit !== this.#visit) {
+      return;
+    }
+    this.#problem = this.#wordsOf(error, visit.changes, base);
+    if (listed !== undefined && base !== null) {
+      this.unfitting = { base, listed };
+      this.reviewed = null;
+      this.notice = null;
     }
   }
 
@@ -236,26 +349,32 @@ export class ChangeReviewState {
       visit.hasAnswer = true;
       visit.changes = { ...visit.changes, operations: reviewed.answer.ops, hasOwnIds: true };
     }
+    this.#lastBase = reviewed.base;
     this.reviewed = reviewed;
+    this.unfitting = null;
   }
 
   /** The diagram as it is and what the changes do to it: asked together, so nothing comes between. */
-  async #tryOnDiagram(
-    { operations, hasOwnIds = false, firstChanges }: ChangesToReview,
-    snapStep: number | null,
-  ): Promise<ReviewedPatch> {
+  async #tryOnDiagram(changes: ChangesToReview, snapStep: number | null): Promise<ReviewedPatch> {
     const { session } = this.#ports;
     await session.whenEditsSettle();
     const [base, answer] = await Promise.all([
       session.serialize({ markSaved: false }),
-      session.reviewPatch({
-        ops: operations,
-        gives_ids: !hasOwnIds,
-        ...(firstChanges === undefined ? {} : { first_changes: firstChanges }),
-        snap_step: snapStep,
-      }),
+      this.#askForReview(changes, snapStep),
     ]);
     return { base, answer };
+  }
+
+  #askForReview(
+    { operations, hasOwnIds = false, firstChanges }: ChangesToReview,
+    snapStep: number | null,
+  ): Promise<PatchReview> {
+    return this.#ports.session.reviewPatch({
+      ops: operations,
+      gives_ids: !hasOwnIds,
+      ...(firstChanges === undefined ? {} : { first_changes: firstChanges }),
+      snap_step: snapStep,
+    });
   }
 
   // --- Following the diagram ---
@@ -290,15 +409,13 @@ export class ChangeReviewState {
         return;
       }
       if (this.reviewed?.answer.digest !== reviewed.answer.digest) {
-        this.notice = labels.diagramChanged;
+        this.notice = visit.request.changedNotice ?? labels.diagramChanged;
       }
       this.#problem = null;
       this.#take(reviewed, visit);
     } catch (error) {
-      if (visit === this.#visit) {
-        // The last review stays on the screen, and says why it cannot be applied.
-        this.#problem = this.#wordsOf(error, visit.changes);
-      }
+      // Without a list of what was meant the last review stays on the screen, and says why.
+      await this.#showMisfit(error, visit);
     } finally {
       if (visit === this.#visit) {
         this.#isLooking = false;
@@ -308,7 +425,11 @@ export class ChangeReviewState {
   }
 
   /** An error in words: an operation that does not run by its place, with names where there are any. */
-  #wordsOf(error: unknown, { nameOf }: ChangesToReview): string {
+  #wordsOf(
+    error: unknown,
+    { operations, nameOf, describeMisfit }: ChangesToReview,
+    base: ArrayBuffer | null = null,
+  ): string {
     const message = error instanceof Error ? error.message : String(error);
     const operationIndex = operationIndexOf(error);
     if (!(error instanceof CoreRequestError) || operationIndex === null) {
@@ -316,12 +437,21 @@ export class ChangeReviewState {
     }
     // The core names what the diagram has. What was deleted since is in the last review's diagram, or
     // known to whoever handed the changes over.
+    const lastNameOf = (id: Id): string | null => {
+      for (const file of [base, this.#lastBase]) {
+        const name = file && namesIn(file, [id]).get(id);
+        if (name) {
+          return name;
+        }
+      }
+      return nameOf?.(id) ?? null;
+    };
+    const operation = operations[operationIndex];
+    if (describeMisfit && operation) {
+      return describeMisfit({ operation, error, nameOf: lastNameOf });
+    }
     const { id } = error.details;
-    const lastBase = this.reviewed?.base;
-    const name =
-      typeof id === "string"
-        ? ((lastBase && namesIn(lastBase, [id]).get(id)) ?? nameOf?.(id) ?? null)
-        : null;
+    const name = typeof id === "string" ? lastNameOf(id) : null;
     const reason = name === null ? message : message.replaceAll(id as string, () => name);
     return labels.doesNotFit(operationIndex + 1, reason);
   }
@@ -345,6 +475,11 @@ export class ChangeReviewState {
   noteEditor(diagram: OpenDiagram | null, isChangeRefused: boolean): void {
     if (this.#visit === null) {
       this.#wasHeldBack = false;
+      return;
+    }
+    if (this.#isApplying && this.#visit.request.applyReviewed) {
+      // Without a live connection the diagram is loaded again for it (PR-04.8). When nothing was applied,
+      // `#goOn` looks at the editor.
       return;
     }
     const before = this.#visit.diagram;
@@ -374,14 +509,21 @@ export class ChangeReviewState {
   /** Applies what the person saw, or nothing: the core compares the digest (AI-07.3). */
   apply = async (reviewed: ReviewedPatch): Promise<void> => {
     const visit = this.#visit;
-    if (visit === null || this.#isApplying || this.refusal !== null) {
+    if (visit === null || this.#isApplying || !this.isApplyOffered || this.refusal !== null) {
       return;
     }
     this.#isApplying = true;
     clearTimeout(this.#timer);
     let undoStep: number | null = null;
     try {
+      if (visit.request.askBeforeApplying && !(await visit.request.askBeforeApplying())) {
+        if (visit === this.#visit && this.#goOn(visit)) {
+          this.#lookLater();
+        }
+        return;
+      }
       if (visit.request.applyReviewed) {
+        this.notice = null;
         await visit.request.applyReviewed(reviewed);
       } else {
         undoStep = await this.#ports.session.applyReviewed(
@@ -394,18 +536,20 @@ export class ChangeReviewState {
       if (visit !== this.#visit) {
         return;
       }
-      this.#isApplying = false;
-      if (visit.request.signal?.aborted) {
-        this.#end({ outcome: "closed" });
+      if (!this.#goOn(visit)) {
         return;
       }
-      if (error instanceof CoreRequestError && error.code !== "unsupported") {
+      const isOutdated = error instanceof ReviewOutdatedError;
+      if (isOutdated || (error instanceof CoreRequestError && error.code !== "unsupported")) {
         // The diagram is another one by now: the new review says what the changes do to it.
         this.#isOutdated = true;
         await this.#look();
-        if (visit === this.#visit && error.code === "conflict") {
-          this.notice = labels.diagramChanged;
+        if (visit === this.#visit && (isOutdated || error.code === "conflict")) {
+          this.notice = visit.request.changedNotice ?? labels.diagramChanged;
         }
+      } else if (visit.request.applyReviewed) {
+        this.notice = this.#wordsOf(error, visit.changes);
+        this.#lookLater();
       } else {
         this.#problem = this.#wordsOf(error, visit.changes);
         this.#lookLater();
@@ -419,6 +563,17 @@ export class ChangeReviewState {
       this.#ports.showApplied(reviewed.answer);
     }
   };
+
+  /** Nothing was applied: does what waited for it, and answers whether the review is still open. */
+  #goOn(visit: Visit): boolean {
+    this.#isApplying = false;
+    if (visit.request.signal?.aborted) {
+      this.#end({ outcome: "closed" });
+      return false;
+    }
+    this.noteEditor(this.#ports.openDiagram(), this.#ports.changeRefusal() !== null);
+    return visit === this.#visit;
+  }
 
   close = (): void => {
     if (!this.#isApplying) {
@@ -449,6 +604,8 @@ export class ChangeReviewState {
     this.#visit = null;
     this.screen = null;
     this.reviewed = null;
+    this.unfitting = null;
+    this.#lastBase = null;
     this.notice = null;
     this.#problem = null;
     this.#isLooking = false;

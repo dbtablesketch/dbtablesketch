@@ -660,7 +660,7 @@ struct CommandLine {
     /// How the assistant's provider is spoken to: openai_compatible (Chat Completions) or anthropic.
     #[arg(long, global = true, value_name = "KIND")]
     assistant_kind: Option<String>,
-    /// The address of the assistant's provider, up to the part before /chat/completions or /v1/messages; setting it turns the assistant on.
+    /// The address of the assistant's provider, usually with /v1 at its end (always for Anthropic) and without /chat/completions or /messages; setting it turns the assistant on.
     #[arg(long, global = true, value_name = "URL")]
     assistant_address: Option<String>,
     /// The model the assistant's provider is asked for.

@@ -2328,3 +2328,59 @@ credit to the original repository.
   `scripts/ci/licenses.ts` refuses them for packages and crates
 - `NOTICE` goes with the release files and into the image. The links to the source
   stay (SV-09), as a service
+
+## D39. Following and presenting together
+
+Decided 2026-12-31: the owner asked for both ("if any one lead the design other
+person automatically follow the screen", and a toggle that shares the drawings of
+presentation mode live); the details are the adviser's. Criteria: RT-08 and RT-09
+in `acceptance/05-sharing-teams.md`. On a server alone, over the connection of D26.
+
+**Following** (RT-08)
+- A click on an avatar follows. Before, it went there once (RT-02.5): following
+  begins with the same move, and any pan or zoom of one's own ends it, so nobody
+  loses the old way
+- The view is in every presence message already, so the follower's editor does the
+  work. New in the message: whether the person presents, and whom they follow
+- What the leader sees is wholly in view, also when that means a smaller zoom.
+  Reason: a leader points at things near the edge too
+- Presenting is followed as well, since a leader who presents would else be lost
+  to their followers. That is why following is always one's own choice: nobody
+  can make others follow
+
+**Drawing together** (RT-09)
+- The toggle shares one's own drawings, and is off at each start: who presents on
+  a beamer should not draw on the screens of others by accident. Whoever presents
+  sees what is shared, without a toggle of their own
+- Drawings go over the live connection as messages of their own, beside presence.
+  The server keeps what is shared in memory, for those who come later, with a
+  bound for each person, and never stores it, as CV-20.7 says of all drawings
+- Everybody with a level may share, viewers too, as they are seen too (D26). A
+  drawing changes nothing, has a name beside it and is only on the screens of
+  people who present
+- Nobody changes another person's drawings, so undo stays simple and there are no
+  conflicts
+
+Open, (verify) when built: how often a stroke has to be sent so that it looks
+drawn and not in steps, within 10 messages a second.
+
+## D40. A photo for the avatar
+
+Decided 2026-12-31: the owner asked for it on a self-hosted server, with 5 MB at
+most, made small, and without keeping the original. The details are the
+adviser's. Criteria: AC-07 in `acceptance/02-diagrams-and-storage.md`.
+
+- The browser makes the picture small, and only that is sent. Reason: the original
+  never leaves the person's computer, its metadata goes with it, and the server
+  needs no code that opens pictures from strangers, as with the share image (D21)
+- 256 by 256 pixels: the largest avatar is 80 on screen, times three for sharp
+  screens. JPEG, since every browser writes it; what is see-through becomes white
+- The 5 MB are the browser's rule for the file. The server's own is 64 KiB, about
+  four times what such a picture needs
+- The picture is in the database, so a backup has it and no folder is needed
+- Its address has a random id and no account's id. Whoever is told a name is told
+  the id beside it, so no rule of its own says who may see a photo, and a new photo
+  has a new address, which a browser may keep for good
+- An admin can remove a photo, since other people have to look at it
+- Not taken from a sign-in provider: the server would have to fetch an address that
+  somebody else gives it (after 1.0.0, if anybody asks)

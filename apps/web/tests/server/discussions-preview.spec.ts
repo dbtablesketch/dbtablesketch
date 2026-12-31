@@ -57,6 +57,18 @@ test("DS-02.3 the preview lists open discussions by their newest message, and Ba
   await expect(newest.getByRole("button")).toBeFocused();
 });
 
+test("AC-07.6 in the preview each message has its author's photo, or their initials", async ({
+  page,
+}) => {
+  await openPreview(page);
+  await openDiscussion(page, "The order total");
+  const messageOf = (name: string) =>
+    messagesShown(page).filter({ has: page.locator("[data-message-author]", { hasText: name }) });
+  await expect(messageOf("Cleo Example").first().locator("img")).toBeVisible();
+  await expect(messageOf("Ana Example").first().locator("img")).toHaveCount(0);
+  await expect(messageOf("Ana Example").first()).toContainText("AE");
+});
+
 test("DS-03.5 DS-03.6 in the preview a discussion is read once it was opened, or with Mark all as read", async ({
   page,
 }) => {

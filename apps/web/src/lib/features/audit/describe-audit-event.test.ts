@@ -228,6 +228,12 @@ test.each<[string, Partial<AuditEvent>, string]>([
   ],
   ["account_suspended", {}, "Mara suspended the account of Ben"],
   ["account_unsuspended", {}, "Mara ended the suspension of the account of Ben"],
+  ["account_photo_removed", {}, "Mara removed the photo of Ben"],
+  [
+    "account_photo_removed",
+    { subject: { type: "user", ...mara, isDeleted: false } },
+    "Mara removed their own photo as an admin",
+  ],
   [
     "account_role_changed",
     { details: { role: { old: "member", new: "admin" } } },

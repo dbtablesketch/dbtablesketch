@@ -7,9 +7,9 @@ A server needs no configuration to start. These settings are read once, when
 it starts, so restart it after a change.
 
 Who can sign up, the playground and the update check are not here. An admin
-sets those [in the app](./accounts-and-settings.md#instance-settings). [Email](./email.md)
-and [single sign-on](./single-sign-on.md) can be set in both places, and what is
-set here wins.
+sets those [in the app](./accounts-and-settings.md#instance-settings). [Email](./email.md),
+[single sign-on](./single-sign-on.md) and the [assistant](./assistant.md) can be set
+in both places, and what is set here wins.
 
 ## Three ways to set a value
 
@@ -58,6 +58,13 @@ environment variable, then the file.
 | `DBTABLESKETCH_SSO_GROUPS_CLAIM` | Not set | The claim whose values teams can take their members from |
 | `DBTABLESKETCH_SSO_SESSION_HOURS` | Not set | How many hours somebody stays signed in after signing in at the provider, 1 to 720. Without it, 24 |
 | `DBTABLESKETCH_SSO_PASSWORD_SIGN_IN` | Not set | `false` lets only the server's admins sign in with a password. Without it, `true` |
+| `DBTABLESKETCH_ASSISTANT_KIND` | Not set | The kind of provider of the [assistant](./assistant.md): `openai_compatible` or `anthropic`. Without it, `openai_compatible` |
+| `DBTABLESKETCH_ASSISTANT_ADDRESS` | Not set | The address of the provider, such as `https://api.example.com/v1`. It turns the assistant on, which also needs a model |
+| `DBTABLESKETCH_ASSISTANT_MODEL` | Not set | The model the provider is asked for |
+| `DBTABLESKETCH_ASSISTANT_KEY` | Not set | The key of the provider. With it, the kind and the address are read from here only |
+| `DBTABLESKETCH_ASSISTANT_MAX_ANSWER_TOKENS` | Not set | The longest answer in tokens, 1000 to 128000. Without it, 16000 |
+| `DBTABLESKETCH_ASSISTANT_REASONING_EFFORT` | Not set | The reasoning effort an `openai_compatible` provider is asked for, such as `low`. Without it, none is sent |
+| `DBTABLESKETCH_ASSISTANT_MESSAGES_PER_DAY` | Not set | How many messages each person can send in a day, 1 to 10000. Without it, there is no limit |
 | `DBTABLESKETCH_LOG_FORMAT` | `text` | `text`, or `json` for one JSON object per line |
 | `DBTABLESKETCH_LOG_LEVEL` | `info` | How much is logged: `error`, `warn`, `info`, `debug` or `trace`, from least to most |
 | `DBTABLESKETCH_CONFIG` | Not set | The path of a settings file |
@@ -70,19 +77,19 @@ setting.
 The file is TOML. Leave out what you do not want to change:
 
 ```toml
-port = 9000
 public_url = "https://diagrams.example.com"
 trust_proxy = true
+log_format = "json"
 ```
 
-Start the server with it:
+Mount the file into the container, and add `--config` with its path after the
+image's name:
 
 ```sh
-./dbtablesketch --config settings.toml
+docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data -v "$PWD/settings.toml":/settings.toml:ro ghcr.io/shibbirweb/dbtablesketch:beta --config /settings.toml
 ```
 
-In Docker, mount the file and add `--config` with its path after the image's
-name. The image sets the host, the port and the data folder as environment
+The user the server runs as, number 65532, must be able to read it. The image sets the host, the port and the data folder as environment
 variables, so those three lines of a file have no effect there. To use another
 port, change the first number of `-p 8080:8080`.
 

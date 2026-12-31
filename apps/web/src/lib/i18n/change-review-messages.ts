@@ -14,6 +14,17 @@ export const changeReviewMessages = {
   layoutChangeCount: (count: number) =>
     `and ${count} ${count === 1 ? "layout change" : "layout changes"}`,
   showLayoutChanges: "Show layout changes",
+  /** Leaves only what changes, and the tables that its lines end at, on the canvas (PR-03.3). */
+  hideUnchanged: "Hide unchanged",
+  /** A change whose old value is another one than when the changes were written (PR-05.3). */
+  editedSince: "Edited since",
+  editedSinceNote: "Edited since: some of these values were changed after this was sent.",
+  /** The value then and now; the line below it has the value now and the proposed one. */
+  sinceSent: (changeLine: string) => `Since it was sent, ${changeLine}`,
+  /** Above the list of changes that do not run (PR-05.2). */
+  asSent: "The diagram is shown as it is now. These are the changes as they were sent.",
+  /** Of a new table, which no other row says. */
+  sampleRowCount: (count: number) => `${count} sample ${count === 1 ? "row" : "rows"}`,
   nothingToApply: "There is nothing to apply: the diagram has all of this already.",
   apply: "Apply",
   applying: "Applying...",

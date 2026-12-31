@@ -15,7 +15,13 @@
   import { messages } from "#lib/i18n/en.ts";
   import { useAnnouncer } from "#lib/state/announcer.svelte.ts";
 
-  import { indexColumnIds, indexKinds, indexLabel, type IndexKind } from "./index-section.ts";
+  import {
+    indexColumnIds,
+    indexKinds,
+    indexLabel,
+    indexPartTexts,
+    type IndexKind,
+  } from "./index-section.ts";
 
   type Props = {
     table: Table;
@@ -126,9 +132,7 @@
         data-index-columns={index.id}
       >
         <span class="truncate">
-          ({columnIds
-            .map((columnId) => table.columns.find((column) => column.id === columnId)?.name ?? "")
-            .join(", ")})
+          ({indexPartTexts(table, index).join(", ")})
         </span>
       </DropdownMenu.Trigger>
       <DropdownMenu.Content class="w-56" align="start">

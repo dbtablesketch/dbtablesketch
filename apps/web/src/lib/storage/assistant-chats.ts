@@ -81,7 +81,13 @@ const isSameContents = (first: KeptContents, second: KeptContents) =>
 function withoutChanges({ contents, continued }: KeptContents): KeptContents {
   const hadChanges = continued !== null && continued.changes !== null;
   return {
-    contents: { ...contents, changes: null },
+    contents: {
+      ...contents,
+      changes: null,
+      findings: contents.findings.map(({ operations, ...finding }) =>
+        operations === undefined ? finding : { ...finding, isChangeLost: true },
+      ),
+    },
     continued: hadChanges
       ? { ...continued, changes: { operations: [], needsIds: false, names: {} } }
       : continued,

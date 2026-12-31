@@ -244,6 +244,22 @@ export class CanvasState {
    */
   readonly changeMarks: ChangeMarks | null;
 
+  /**
+   * The tables, notes, groups and lines that are left out of the drawing (PR-03.3). What is drawn is
+   * worked out with them all the same, so nothing else moves.
+   */
+  // Replaced as a whole, never changed.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  hiddenObjectIds = $state.raw<ReadonlySet<Id>>(new Set());
+
+  /** A list of drawn objects without the hidden ones. */
+  withoutHidden<Drawn extends { id: string }>(drawnObjects: Drawn[]): Drawn[] {
+    const { hiddenObjectIds } = this;
+    return hiddenObjectIds.size === 0
+      ? drawnObjects
+      : drawnObjects.filter(({ id }) => !hiddenObjectIds.has(id));
+  }
+
   constructor(
     callbacks: CanvasCallbacks,
     {

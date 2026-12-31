@@ -6,6 +6,9 @@ import { shownNameOf } from "#lib/features/canvas-ui/name-with-schema.ts";
 
 export type NamedTable = Pick<IndexEntry, "id" | "name" | "schema_name">;
 
+/** A group that an answer offers to arrange (AI-06.7). */
+export type NamedGroup = Pick<IndexEntry, "id" | "name">;
+
 /** A part of a sentence; `tableId` is null for the words between the tables. */
 export type SentencePiece = { text: string; tableId: string | null };
 
@@ -36,6 +39,11 @@ export class TableNames {
    */
   find(name: string): string | null {
     return this.#idsByShownName.get(name) ?? this.#idsByName.get(name) ?? null;
+  }
+
+  /** The name of a table as the diagram shows it, null when the diagram does not have it any more. */
+  nameOf(tableId: string): string | null {
+    return this.#shownNamesById.get(tableId) ?? null;
   }
 
   /**

@@ -7,8 +7,9 @@ use crate::features::users::instance_role::InstanceRole;
 use crate::features::users::repository::ListedUser;
 
 /// Selects a [`ListedUserRow`] for every account. The page is cut in `features/users/user_page.rs`.
-pub(super) const SELECT_USERS: &str = "SELECT id, name, email, role, suspended_at IS NOT NULL, \
-     created_at, last_sign_in_at FROM users";
+pub(super) const SELECT_USERS: &str = "SELECT users.id, users.name, users.email, users.role, \
+     users.suspended_at IS NOT NULL, users.created_at, users.last_sign_in_at, user_avatars.avatar_id \
+     FROM users LEFT JOIN user_avatars ON user_avatars.user_id = users.id";
 
 /// Selects an [`AccountStandingRow`] for the people `$1` and `$2` and for every admin who is not
 /// suspended.
@@ -31,9 +32,18 @@ pub(super) const RECORD_SIGN_IN: &str =
 /// How many people have the id `$1`: one or none.
 pub(super) const COUNT_PERSON: &str = "SELECT COUNT(*) FROM users WHERE id = $1";
 
-/// An account's id, name, email, role, whether it is suspended, and when it was made and last used to
-/// sign in.
-pub(super) type ListedUserRow = (String, String, String, String, bool, String, Option<String>);
+/// An account's id, name, email, role, whether it is suspended, when it was made and last used to sign
+/// in, and the id of its photo.
+pub(super) type ListedUserRow = (
+    String,
+    String,
+    String,
+    String,
+    bool,
+    String,
+    Option<String>,
+    Option<String>,
+);
 
 /// An account's id, role and whether it is suspended.
 pub(super) type AccountStandingRow = (String, String, bool);
@@ -51,7 +61,7 @@ pub(super) fn sign_in_refusal(person_count: i64) -> AppError {
 pub(super) fn listed_users(rows: Vec<ListedUserRow>) -> Result<Vec<ListedUser>, AppError> {
     rows.into_iter()
         .map(
-            |(id, name, email, role, is_suspended, created_at, last_sign_in_at)| {
+            |(id, name, email, role, is_suspended, created_at, last_sign_in_at, avatar_id)| {
                 Ok(ListedUser {
                     id,
                     name,
@@ -60,6 +70,7 @@ pub(super) fn listed_users(rows: Vec<ListedUserRow>) -> Result<Vec<ListedUser>, 
                     is_suspended,
                     created_at: read_time(&created_at)?,
                     last_sign_in_at: last_sign_in_at.as_deref().map(read_time).transpose()?,
+                    avatar_id,
                 })
             },
         )

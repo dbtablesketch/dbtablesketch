@@ -168,6 +168,7 @@ impl PresencePlace {
         self.change(|person| {
             person.name = new_person.name;
             person.is_guest = new_person.is_guest;
+            person.avatar_id = new_person.avatar_id;
         });
     }
 
@@ -249,6 +250,7 @@ mod tests {
             name: name.to_owned(),
             access: AccessLevel::Edit,
             is_guest: false,
+            avatar_id: None,
             position: PersonPosition::default(),
         }
     }

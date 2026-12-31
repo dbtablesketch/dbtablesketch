@@ -25,6 +25,9 @@ they are not in. Of a deleted team, the server's log has only the id.
   to the server;
 - changed passwords and emails, and accounts connected to the provider or
   disconnected;
+- [API tokens](../ai-and-programs/api-tokens.md) for personal diagrams that were
+  made or revoked;
+- photos that an admin removed;
 - changed settings of the server, and deleted teams.
 
 Each event has the network address it came from. Behind a proxy, that is the
@@ -37,6 +40,7 @@ is there as done by **The operator of the server**.
 
 - who joined, left, was removed, was invited or got another role;
 - changes of the team's name, its groups and who is in them;
+- API tokens for the team that were made or revoked;
 - who got access to a diagram, lost it or got another level, guests too;
 - diagrams made public or private, and public links that were replaced;
 - diagrams moved into the team or out of it, or deleted, and deleted versions of
@@ -46,7 +50,7 @@ A team's log has no network addresses.
 
 ### What is never in it
 
-- Passwords, links and secrets. When one changes, the log says only that.
+- Passwords, links, tokens and other secrets. When one changes, the log says only that.
 - Anything from inside a diagram. The log is not a history of edits: that is
   what [versions](../editor/versions.md) are for.
 - What happens with personal diagrams.

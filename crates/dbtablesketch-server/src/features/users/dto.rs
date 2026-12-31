@@ -26,6 +26,8 @@ pub struct ListedUserBody {
     pub created_at: String,
     /// When the person last signed in, null when that was never stored.
     pub last_sign_in_at: Option<String>,
+    /// The id of their photo for `GET /api/avatars/{avatar_id}`, `null` without one (AC-07.6).
+    pub avatar_id: Option<String>,
 }
 
 impl ListedUserBody {
@@ -38,6 +40,7 @@ impl ListedUserBody {
             suspended: user.is_suspended,
             created_at: wire_time(user.created_at)?,
             last_sign_in_at: user.last_sign_in_at.map(wire_time).transpose()?,
+            avatar_id: user.avatar_id,
         })
     }
 }

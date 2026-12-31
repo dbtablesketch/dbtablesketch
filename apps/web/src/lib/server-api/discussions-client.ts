@@ -2,12 +2,19 @@
 // crates/dbtablesketch-server/src/features/discussions/routes.rs. Every answer is checked field by
 // field, so what the panel gets has the shape its types say. Every failure is an `AuthRequestError`
 // (server-api-request.ts).
+import { photoOf } from "#lib/server-api/person-photo.ts";
 import {
-  AuthRequestError,
-  ServerApiRequester,
-  unexpectedAnswerCode,
-  type AuthClientMessages,
-} from "#lib/server-api/server-api-request.ts";
+  bodyOf,
+  listIn,
+  numberIn,
+  optionalTextIn,
+  readAnswer,
+  textIn,
+  WrongShapeError,
+  yesOrNoIn,
+  type Body,
+} from "#lib/server-api/answer-fields.ts";
+import { ServerApiRequester, type AuthClientMessages } from "#lib/server-api/server-api-request.ts";
 
 /** What a thread is about: an object of the diagram by its id, or the whole diagram. */
 export type DiscussionAnchor = DiscussedObjectId | { kind: "diagram" };
@@ -18,7 +25,12 @@ export type DiscussedObjectId = { kind: "table" | "group" | "note"; id: string }
 export type DiscussionStatus = "open" | "resolved";
 
 /** Somebody who wrote, started or resolved; null in their place when the account was deleted. */
-export type DiscussionParticipant = { id: string; name: string };
+export type DiscussionParticipant = {
+  id: string;
+  name: string;
+  /** Where the person's photo is (AC-07); null or left out without one. */
+  photoAddress?: string | null;
+};
 
 export type DiscussionMessage = {
   id: string;
@@ -249,74 +261,15 @@ export class DiscussionsClient implements DiscussionRequests {
     return `${this.#threadPath(threadId)}/messages/${encodeURIComponent(messageId)}`;
   }
 
-  /** The answer in the panel's words; an `unexpected_answer` when a field is not what it must be. */
   #read<Answer>(answer: unknown, answerOf: (body: Body) => Answer): Answer {
-    try {
-      return answerOf(bodyOf(answer));
-    } catch (error) {
-      if (!(error instanceof WrongShapeError)) {
-        throw error;
-      }
-      throw new AuthRequestError({
-        code: unexpectedAnswerCode,
-        message: this.#messages.unexpectedAnswer,
-        status: 200,
-      });
-    }
+    return readAnswer(answer, answerOf, this.#messages);
   }
 }
-
-/** A JSON object whose fields nobody has looked at. */
-type Body = Record<string, unknown>;
-
-/** Names the field that is not what it must be, never what was in it. */
-class WrongShapeError extends Error {}
-
-function bodyOf(value: unknown): Body {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new WrongShapeError("not an object");
-  }
-  return value as Body;
-}
-
-function textIn(body: Body, field: string): string {
-  const value = body[field];
-  if (typeof value !== "string") {
-    throw new WrongShapeError(field);
-  }
-  return value;
-}
-
-function numberIn(body: Body, field: string): number {
-  const value = body[field];
-  if (typeof value !== "number") {
-    throw new WrongShapeError(field);
-  }
-  return value;
-}
-
-function yesOrNoIn(body: Body, field: string): boolean {
-  const value = body[field];
-  if (typeof value !== "boolean") {
-    throw new WrongShapeError(field);
-  }
-  return value;
-}
-
-function listIn<Entry>(body: Body, field: string, entryOf: (body: Body) => Entry): Entry[] {
-  const value = body[field];
-  if (!Array.isArray(value)) {
-    throw new WrongShapeError(field);
-  }
-  return value.map((entry) => entryOf(bodyOf(entry)));
-}
-
-const optionalTextIn = (body: Body, field: string): string | null =>
-  body[field] === null ? null : textIn(body, field);
 
 const participantOf = (body: Body): DiscussionParticipant => ({
   id: textIn(body, "id"),
   name: textIn(body, "name"),
+  ...photoOf(body.avatar_id === undefined ? null : optionalTextIn(body, "avatar_id")),
 });
 
 const participantIn = (body: Body, field: string): DiscussionParticipant | null =>

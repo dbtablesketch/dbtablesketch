@@ -15,9 +15,10 @@
 // and the first two together. `live-core.wasm` is in the build for a server alone, so it is measured
 // where `bun run build:wasm` wrote it, and a static build with any trace of it fails.
 //
-// The build for a server has the Discussions panel (DS-10.6) and the assistant's (AI-01.7), each with a
-// budget of its own: its scripts with the Markdown parser and the requests, loaded when its tab is
-// first shown. A static build with any trace of them fails (DS-07.6, AI-01.4).
+// The build for a server has the Discussions panel (DS-10.6), the assistant's (AI-01.7) and the Proposals
+// panel (PR-02.5), each with a budget of its own: its scripts with the requests and, in the first two, the
+// Markdown parser, loaded when its tab is first shown. A static build with any trace of them fails
+// (DS-07.6, AI-01.4).
 //
 //     (cd apps/web && bunx --bun vite build)
 //     bun scripts/bundle-size.ts   # measures apps/web/build, exits 1 over any budget
@@ -174,7 +175,7 @@ export function bundleSizes(buildFolder: string): BundleSizes {
 /** A panel that only the build for a server has, loaded when it is first shown. */
 export type ServerPanel = {
   name: string;
-  /** What only the panel, its requests and the Markdown parser have in their scripts. */
+  /** What only the panel, its requests and what else it needs have in their scripts. */
   marks: Record<string, string>;
   /** The criterion that keeps it out of what the pages load. */
   loadingCriterion: string;
@@ -192,6 +193,16 @@ export const assistantPanel: ServerPanel = {
   name: "assistant's panel",
   marks: { panel: "data-assistant-panel", requests: "/assistant/answers`", parser: parserMark },
   loadingCriterion: "AI-01.7",
+};
+
+export const proposalsPanel: ServerPanel = {
+  name: "Proposals panel",
+  marks: {
+    panel: "data-proposals-panel",
+    requests: "/proposals`",
+    state: "Nobody is signed in to read proposals.",
+  },
+  loadingCriterion: "PR-02.5",
 };
 
 function scriptsWith(buildFolder: string, allScripts: string[], mark: string): string[] {
@@ -364,6 +375,7 @@ if (import.meta.main) {
     bundle: BundleBudget & {
       discussionsPanelGzipBytes: number;
       assistantPanelGzipBytes: number;
+      proposalsPanelGzipBytes: number;
     };
     wasm: WasmBudget & { liveCoreGzipBytes: number };
   };
@@ -378,6 +390,7 @@ if (import.meta.main) {
     const panelBudgets: [ServerPanel, number][] = [
       [discussionsPanel, budgets.bundle.discussionsPanelGzipBytes],
       [assistantPanel, budgets.bundle.assistantPanelGzipBytes],
+      [proposalsPanel, budgets.bundle.proposalsPanelGzipBytes],
     ];
     const panelProblems = panelBudgets.flatMap(([panel, budgetBytes]) => {
       const panelGzipBytes = serverPanelGzipBytes(buildFolder, panel);
@@ -429,6 +442,7 @@ if (import.meta.main) {
     ...liveCoreProblems(buildFolder),
     ...serverPanelTraces(buildFolder, discussionsPanel),
     ...serverPanelTraces(buildFolder, assistantPanel),
+    ...serverPanelTraces(buildFolder, proposalsPanel),
   ];
   if (problems.length > 0) {
     console.error(problems.join("\n"));

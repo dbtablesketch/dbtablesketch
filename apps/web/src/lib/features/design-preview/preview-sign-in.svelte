@@ -13,7 +13,11 @@
   import { AuthClient } from "#lib/server-api/auth-client.ts";
   import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
-  import { previewAccountFetch, previewProviderAddress } from "./preview-sign-in.ts";
+  import {
+    previewAccountFetch,
+    previewPhotoAddress,
+    previewProviderAddress,
+  } from "./preview-sign-in.ts";
 
   let { viewName }: { viewName: string } = $props();
 
@@ -82,6 +86,7 @@
         onSignedOut={() => open("signed-out")}
         onSessionEnded={() => open("provider")}
         {fetchFunction}
+        addressOfPhoto={previewPhotoAddress}
       />
     {/if}
   </SettingsFrame>

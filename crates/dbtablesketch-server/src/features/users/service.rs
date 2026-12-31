@@ -87,6 +87,24 @@ impl InstanceUserService {
             .await
     }
 
+    /// Removes somebody's photo, since other people have to look at it (AC-07.7). Nobody can set one for
+    /// another person.
+    pub async fn remove_avatar(
+        &self,
+        admin: &User,
+        user_id: &str,
+        client_address: IpAddr,
+    ) -> Result<(), AppError> {
+        require_admin(admin)?;
+        let audit_source = self.audit_source(admin, client_address);
+        self.instance_users
+            .remove_avatar(&admin.id, user_id, audit_source)
+            .await?;
+        self.access_changes
+            .tell(AccessChange::OfPerson(user_id.to_owned()));
+        Ok(())
+    }
+
     /// What deleting somebody else's account would do (SV-10.5).
     pub async fn read_deletion_outlook(
         &self,

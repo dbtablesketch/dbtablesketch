@@ -74,6 +74,19 @@ pub async fn set_user_role(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// `DELETE /api/instance/users/{user_id}/avatar` (AC-07.7): 204, the account has no photo.
+pub async fn remove_user_avatar(
+    State(instance_user_service): State<InstanceUserService>,
+    ClientAddress(client_address): ClientAddress,
+    current_user: CurrentUser,
+    Path(user_id): Path<String>,
+) -> Result<StatusCode, AppError> {
+    instance_user_service
+        .remove_avatar(&current_user.user, &user_id, client_address)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// `GET /api/instance/users/{user_id}/deletion` (SV-10.5): 200 with what deleting the account would do;
 /// 409 `own_account`.
 pub async fn read_deletion_outlook(

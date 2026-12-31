@@ -13,6 +13,7 @@ pub mod open_answers;
 pub mod provider;
 pub mod question;
 pub mod repository;
+pub mod review_facts;
 pub mod routes;
 pub mod schema_for_a_model;
 pub mod service;

@@ -436,24 +436,36 @@ export class CoreSession {
   }
 
   /**
-   * Reset all positions (`layout.auto`, CV-05.2): the core lays the whole diagram out as one undo
-   * step, positions on `snapStep` (whole units when null). Tracked like an `apply`.
+   * Reset all positions (`layout.auto`, CV-05.2): the core lays the whole diagram, or these tables and
+   * the tables of these groups (AI-06.7), out as one undo step, positions on `snapStep` (whole units when
+   * null). Tracked like an `apply`. Gives whether there was anything to move.
    */
-  async layOutDiagram(label: string, snapStep: number | null): Promise<void> {
+  async layOutDiagram(
+    label: string,
+    snapStep: number | null,
+    scope: RequestPayload<"layout.auto">["scope"] = "all",
+  ): Promise<boolean> {
     this.codeWriter?.sendNow();
+    const stepBefore = this.history.undoStep;
+    let isMoved: boolean;
     const layingOut = this.#client.request("layout.auto", {
-      scope: "all",
+      scope,
       label,
       snap_step: snapStep,
     });
     this.#editStarted(layingOut);
     try {
       await layingOut;
+      // Its history event came just before the answer.
+      isMoved = this.history.undoStep !== stepBefore;
     } finally {
       this.#editEnded(layingOut);
     }
     await this.#refreshSummary();
-    this.#announceChange(label, null);
+    if (isMoved) {
+      this.#announceChange(label, null);
+    }
+    return isMoved;
   }
 
   /** Sends a change at once, or through the table cap when there is one and it adds tables. */

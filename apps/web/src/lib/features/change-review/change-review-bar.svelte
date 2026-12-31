@@ -16,17 +16,26 @@
   type Props = {
     title: string;
     /** Null until they are worked out. */
-    changes: Pick<ReviewedChanges, "counts" | "layoutChangeCount" | "isEmpty"> | null;
+    changes: Pick<
+      ReviewedChanges,
+      "counts" | "layoutChangeCount" | "isEmpty" | "isEditedSince"
+    > | null;
     isLoading: boolean;
     /** The change stepped to last, from 0, with its words; null before the first step. */
     currentStep: { index: number; text: string } | null;
     stepCount: number;
     areLayoutChangesShown: boolean;
     onShowLayoutChanges: (areShown: boolean) => void;
+    /** Whether what does not change can be hidden (PR-03.3). */
+    isHidingOffered?: boolean;
+    isUnchangedHidden?: boolean;
+    onHideUnchanged?: (isHidden: boolean) => void;
     /** Why Apply is disabled; null when it is not, or only for a moment. */
     refusal: string | null;
     /** What to know beside the changes, such as that the diagram has changed. */
     notice: string | null;
+    /** Without it there is no Apply at all, for somebody who may not decide. */
+    isApplyOffered?: boolean;
     canApply: boolean;
     isApplying: boolean;
     onPrevious: () => void;
@@ -43,8 +52,12 @@
     stepCount,
     areLayoutChangesShown,
     onShowLayoutChanges,
+    isHidingOffered = false,
+    isUnchangedHidden = false,
+    onHideUnchanged,
     refusal,
     notice,
+    isApplyOffered = true,
     canApply,
     isApplying,
     onPrevious,
@@ -84,6 +97,22 @@
         />
         {labels.showLayoutChanges}
       </label>
+    {/if}
+    {#if isHidingOffered}
+      <label class="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          class="size-4 shrink-0 accent-blueprint"
+          checked={isUnchangedHidden}
+          onchange={(event) => onHideUnchanged?.(event.currentTarget.checked)}
+        />
+        {labels.hideUnchanged}
+      </label>
+    {/if}
+    {#if changes.isEditedSince}
+      <p class="text-sm font-medium" data-testid="change-review-edited-since">
+        {labels.editedSinceNote}
+      </p>
     {/if}
   {/if}
 
@@ -142,13 +171,15 @@
     <Button variant="outline" size="sm" disabled={isApplying} onclick={onClose}>
       {labels.close}
     </Button>
-    <Button
-      size="sm"
-      disabled={!canApply}
-      aria-describedby={refusal === null ? undefined : refusalId}
-      onclick={onApply}
-    >
-      {isApplying ? labels.applying : labels.apply}
-    </Button>
+    {#if isApplyOffered}
+      <Button
+        size="sm"
+        disabled={!canApply}
+        aria-describedby={refusal === null ? undefined : refusalId}
+        onclick={onApply}
+      >
+        {isApplying ? labels.applying : labels.apply}
+      </Button>
+    {/if}
   </div>
 </header>

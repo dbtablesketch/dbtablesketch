@@ -13,10 +13,12 @@
   type Props = {
     /** The navigation's links; null while nobody knows who is signed in, for no navigation. */
     sections: { href: string; label: string; isCurrent: boolean }[] | null;
+    /** The bar's last one, in the corner. */
+    cornerButton?: Snippet;
     children: Snippet;
   };
 
-  let { sections, children }: Props = $props();
+  let { sections, cornerButton, children }: Props = $props();
 
   const labels = messages.settingsPages;
 </script>
@@ -28,7 +30,7 @@
       class="flex items-center gap-2 rounded-md focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
     >
       <AppLogo />
-      <span class="font-semibold tracking-tight">{messages.appName}</span>
+      <span class="font-semibold tracking-tight max-sm:sr-only">{messages.appName}</span>
     </a>
     <div class="ml-auto flex items-center gap-2">
       <a
@@ -37,6 +39,7 @@
         >{labels.backToDiagrams}</a
       >
       <ThemeToggle label={messages.toggleTheme} />
+      {@render cornerButton?.()}
     </div>
   </header>
 
