@@ -19,8 +19,11 @@ apps/web/src/lib/core/wasm-modules
 website/*
 !website/package.json
 
-# Docs and test outputs
-docs
+# Docs, apart from the user docs, which the app's build makes into one file (NV-12.1)
+docs/*
+!docs/wiki
+
+# Test outputs
 **/test-results
 **/playwright-report
 **/coverage

@@ -27,6 +27,7 @@ import {
   sumsFileName,
 } from "../../scripts/release/release-assets";
 import {
+  betaShownFirst,
   type GitHubRelease,
   olderReleasesFrom,
   pickNewerBeta,
@@ -39,6 +40,7 @@ import {
   type ReferenceTexts,
   referenceTextsFilePath,
 } from "../lib/reference/load-reference-files";
+import { siteChannel, type SiteChannel } from "../lib/site-channel";
 
 export const shownReleaseFilePath = join(
   import.meta.dir,
@@ -178,10 +180,13 @@ async function readCheckedRelease(
 /**
  * The checked shown release, with the newer beta beside a stable one and the older releases, null
  * when no release has a manifest, or the problems that fail the build. With it come the shown
- * release's own descriptions of the API and the tools, never those of the newer beta.
+ * release's own descriptions of the API and the tools, never those of the newer beta. The beta's own
+ * site shows the beta first and has no descriptions, since `/api/` and `/mcp/` are at the root alone
+ * (WS-04.1).
  */
 export async function readShownRelease(
   source: ReleaseSource,
+  channel: SiteChannel | null = null,
 ): Promise<
   { shownRelease: ShownRelease | null; referenceTexts: ReferenceTexts } | { problems: string[] }
 > {
@@ -215,6 +220,9 @@ export async function readShownRelease(
   if (olderReleases.length > 0) {
     shownRelease.olderReleases = olderReleases;
   }
+  if (channel === "beta") {
+    return { shownRelease: betaShownFirst(shownRelease), referenceTexts: noReferenceTexts };
+  }
   return { shownRelease, referenceTexts: referenceResult.referenceTexts };
 }
 
@@ -232,6 +240,7 @@ export async function runFetchShownRelease({
   token,
   apiUrl,
   isCi,
+  channel = null,
 }: {
   filePath: string;
   referenceFilePath: string;
@@ -239,6 +248,8 @@ export async function runFetchShownRelease({
   token: string;
   apiUrl: string;
   isCi: boolean;
+  /** The version of the site that is built, null while there is one alone. */
+  channel?: SiteChannel | null;
 }): Promise<number> {
   // Written first, so the type check and every import find the files even when the step fails, and
   // no page is made from those of an earlier build.
@@ -250,7 +261,7 @@ export async function runFetchShownRelease({
       fixturePath === ""
         ? gitHubReleaseSource({ token, apiUrl })
         : fixtureReleaseSource(fixturePath);
-    result = await readShownRelease(source);
+    result = await readShownRelease(source, channel);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (isCi || fixturePath !== "") {
@@ -285,5 +296,6 @@ if (import.meta.main) {
     token: process.env.GITHUB_TOKEN ?? "",
     apiUrl: process.env.GITHUB_API_URL ?? "https://api.github.com",
     isCi: (process.env.CI ?? "") !== "" && process.env.CI !== "false",
+    channel: siteChannel(),
   });
 }

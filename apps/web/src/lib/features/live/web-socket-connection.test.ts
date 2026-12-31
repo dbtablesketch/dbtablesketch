@@ -10,6 +10,7 @@ import { liveAddress, WebSocketConnection } from "./web-socket-connection.ts";
 class PlayedSocket extends EventTarget {
   readyState: number = WebSocket.CONNECTING;
   readonly sentTexts: string[] = [];
+  bufferedAmount = 0;
   isClosed = false;
 
   constructor(readonly address: string) {
@@ -118,4 +119,15 @@ describe("the live connection over a WebSocket", () => {
     sockets[1]!.end(1000);
     expect(heard).toEqual([]);
   });
+});
+
+test("RT-09.7 is behind while the browser holds what was sent, and not without a socket", () => {
+  const { connection, listeners, sockets } = connectionWithPlayedSockets();
+  expect(connection.isBehind).toBe(false);
+  connection.open("shop", listeners);
+  expect(connection.isBehind).toBe(false);
+  sockets[0]!.bufferedAmount = 12;
+  expect(connection.isBehind).toBe(true);
+  connection.close();
+  expect(connection.isBehind).toBe(false);
 });

@@ -9,6 +9,8 @@ export type DrawingColorName = "red" | "blue" | "green" | "amber" | "ink";
 export type StrokeSize = "thin" | "medium" | "thick";
 
 export type Point = { x: number; y: number };
+/** A place of the laser and when it was there, in milliseconds. */
+export type LaserPoint = Point & { time: number };
 
 export type DrawingStroke = {
   id: string;
@@ -151,11 +153,12 @@ export class PresentationDrawing {
   laserSize = $state<StrokeSize>("thick");
   /** The size of what every other tool draws and writes. */
   private drawingSize = $state<StrokeSize>("medium");
-  strokes = $state<DrawingStroke[]>([]);
+  /** A stroke and its points are never changed, only replaced, so nothing looks into those that rest. */
+  strokes = $state.raw<DrawingStroke[]>([]);
   /** The stroke being drawn, shown before it is added. */
-  draftStroke = $state<DrawingStroke | null>(null);
+  draftStroke = $state.raw<DrawingStroke | null>(null);
   /** The laser's recent points with the time they were reached. */
-  laserTrail = $state<(Point & { time: number })[]>([]);
+  laserTrail = $state.raw<LaserPoint[]>([]);
 
   /** Whether the pointer is over a drawing that Move would take. */
   isOverStroke = $state(false);
@@ -168,8 +171,8 @@ export class PresentationDrawing {
     hasMoved: boolean;
   } | null = null;
 
-  private undoStack = $state<DrawingStroke[][]>([]);
-  private redoStack = $state<DrawingStroke[][]>([]);
+  private undoStack = $state.raw<DrawingStroke[][]>([]);
+  private redoStack = $state.raw<DrawingStroke[][]>([]);
   canUndo = $derived(this.undoStack.length > 0);
   canRedo = $derived(this.redoStack.length > 0);
 
@@ -193,7 +196,7 @@ export class PresentationDrawing {
   }
 
   private record() {
-    this.undoStack = [...this.undoStack, $state.snapshot(this.strokes) as DrawingStroke[]];
+    this.undoStack = [...this.undoStack, this.strokes];
     this.redoStack = [];
   }
 
@@ -215,12 +218,12 @@ export class PresentationDrawing {
     }
     const [start] = stroke.points;
     if ((stroke.tool === "arrow" || stroke.tool === "box") && start) {
-      stroke.points = [start, point];
+      this.draftStroke = { ...stroke, points: [start, point] };
       return;
     }
     const last = stroke.points.at(-1);
     if (!last || Math.hypot(point.x - last.x, point.y - last.y) > 0.5) {
-      stroke.points.push(point);
+      this.draftStroke = { ...stroke, points: [...stroke.points, point] };
     }
   }
 
@@ -237,7 +240,7 @@ export class PresentationDrawing {
       return;
     }
     this.record();
-    this.strokes = [...this.strokes, $state.snapshot(stroke) as DrawingStroke];
+    this.strokes = [...this.strokes, stroke];
   }
 
   /**
@@ -295,7 +298,7 @@ export class PresentationDrawing {
     this.isOverStroke = true;
     this.movedStroke = {
       id: stroke.id,
-      points: $state.snapshot(stroke.points) as Point[],
+      points: stroke.points,
       start: point,
       threshold: reach / 2,
       hasMoved: false,
@@ -400,7 +403,7 @@ export class PresentationDrawing {
     }
     this.finishMove();
     this.undoStack = this.undoStack.slice(0, -1);
-    this.redoStack = [...this.redoStack, $state.snapshot(this.strokes) as DrawingStroke[]];
+    this.redoStack = [...this.redoStack, this.strokes];
     this.strokes = previous;
   }
 
@@ -411,7 +414,7 @@ export class PresentationDrawing {
     }
     this.finishMove();
     this.redoStack = this.redoStack.slice(0, -1);
-    this.undoStack = [...this.undoStack, $state.snapshot(this.strokes) as DrawingStroke[]];
+    this.undoStack = [...this.undoStack, this.strokes];
     this.strokes = next;
   }
 

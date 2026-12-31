@@ -15,7 +15,7 @@ export {
   type LeftPanelTab,
 } from "#lib/state/layout-state.svelte.ts";
 
-export type CanvasTool = "select" | "pan";
+export type CanvasTool = "select" | "pan" | "thread";
 export type Selection = { kind: "table" | "note" | "group" | "relationship"; id: string };
 
 /** Zoom steps for the buttons and keys (CV-17.2); pinch and wheel zoom anywhere from 10% to 200%. */

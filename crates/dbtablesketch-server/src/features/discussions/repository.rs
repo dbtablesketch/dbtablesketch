@@ -5,6 +5,7 @@ use serde::Serialize;
 use time::OffsetDateTime;
 
 use super::anchor::Anchor;
+use super::pin::PinPlace;
 use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
 
@@ -52,6 +53,8 @@ pub struct NewThread {
     pub diagram_id: String,
     /// What it is about.
     pub anchor: Anchor,
+    /// Where its pin is; `None` makes it a discussion and not a canvas thread.
+    pub pin: Option<PinPlace>,
     /// Whether the diagram has the anchor's object. It is judged only after a thread sent again was
     /// looked for, which answers also when the object is gone meanwhile.
     pub is_anchor_in_diagram: bool,
@@ -64,6 +67,8 @@ pub struct NewThread {
 pub struct NewAnchor {
     /// What the thread is about from now on.
     pub anchor: Anchor,
+    /// Where its pin is from now on, `None` for a discussion.
+    pub pin: Option<PinPlace>,
     /// Whether the diagram has the anchor's object. It is judged only after the thread was looked for.
     pub is_in_diagram: bool,
 }
@@ -105,6 +110,11 @@ pub struct StoredThread {
     /// The name its object had when it was last deleted, `None` for never. It stays when the object
     /// comes back, so it says nothing while the document has the object.
     pub last_anchor_name: Option<String>,
+    /// Where its pin is on its object or on the canvas, `None` for a discussion.
+    pub pin: Option<PinPlace>,
+    /// Where its pin was on the canvas when its object was last deleted, `None` for never. As
+    /// `last_anchor_name` it says nothing while the document has the object.
+    pub last_spot: Option<PinPlace>,
     /// Messages of it in their order.
     pub messages: Vec<StoredMessage>,
 }
@@ -130,9 +140,38 @@ impl ThreadStatus {
     }
 }
 
+/// The two kinds of threads, each with a list and unread numbers of its own (D36). A thread is one or
+/// the other from its start.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ThreadKind {
+    /// Without a pin.
+    #[default]
+    Discussion,
+    /// With a pin.
+    CanvasThread,
+}
+
+impl ThreadKind {
+    /// The kind this text names, `None` for any other text.
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "discussion" => Some(Self::Discussion),
+            "canvas_thread" => Some(Self::CanvasThread),
+            _ => None,
+        }
+    }
+
+    /// Whether threads of this kind have a pin.
+    pub fn has_pin(self) -> bool {
+        self == Self::CanvasThread
+    }
+}
+
 /// Which threads of a diagram the list has.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ThreadFilter {
+    /// Only those of this kind.
+    pub kind: ThreadKind,
     /// Only those with this status.
     pub status: ThreadStatus,
     /// Only those about this object, which the document may lack; `None` for every thread.
@@ -144,8 +183,20 @@ pub struct ThreadFilter {
 pub struct ReadingPosition {
     /// The diagram's `discussion_count`.
     pub discussion_count: i64,
-    /// Every message stored at a count up to this one counts as read.
+    /// Every message of a discussion stored at a count up to this one counts as read.
     pub read_before: i64,
+    /// The same for the messages of canvas threads.
+    pub canvas_threads_read_before: i64,
+}
+
+impl ReadingPosition {
+    /// Up to which count the messages of this kind of threads count as read.
+    pub fn read_before_of(&self, kind: ThreadKind) -> i64 {
+        match kind {
+            ThreadKind::Discussion => self.read_before,
+            ThreadKind::CanvasThread => self.canvas_threads_read_before,
+        }
+    }
 }
 
 /// What a write answers, and where it stands among the writes of the diagram's discussions.
@@ -173,7 +224,7 @@ pub enum DeletedMessage {
 pub struct Reader<'a> {
     /// The person.
     pub user_id: &'a str,
-    /// Their [`ReadingPosition::read_before`] in the diagram.
+    /// Their [`ReadingPosition::read_before_of`] the threads that are read.
     pub read_before: i64,
 }
 
@@ -195,6 +246,10 @@ pub struct ListedThread {
     pub anchor: Anchor,
     /// As [`StoredThread::last_anchor_name`].
     pub last_anchor_name: Option<String>,
+    /// As [`StoredThread::pin`].
+    pub pin: Option<PinPlace>,
+    /// As [`StoredThread::last_spot`].
+    pub last_spot: Option<PinPlace>,
     /// The beginning of its first message, `None` when that one is deleted. No mention is cut in two.
     pub first_message_beginning: Option<String>,
     /// Whom that beginning mentions, as [`StoredMessage::mentions`].
@@ -211,16 +266,39 @@ pub struct ListedThread {
     pub newest_stored_at_count: i64,
 }
 
-/// How many threads one anchor has.
+/// A canvas thread as its pin shows it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PinnedThread {
+    /// The thread's id.
+    pub id: String,
+    /// What it is about: a connected pin is on this table or group.
+    pub anchor: Anchor,
+    /// As [`StoredThread::last_anchor_name`].
+    pub last_anchor_name: Option<String>,
+    /// As [`StoredThread::pin`].
+    pub pin: PinPlace,
+    /// As [`StoredThread::last_spot`].
+    pub last_spot: Option<PinPlace>,
+    /// Whether it is open.
+    pub status: ThreadStatus,
+    /// Who started it, `None` when the account is deleted.
+    pub started_by: Option<Participant>,
+    /// How many messages came after the first.
+    pub answer_count: i64,
+    /// Whether the reader has not seen a message of somebody else in it.
+    pub is_unread: bool,
+}
+
+/// How many discussions one anchor has.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AnchorNumbers {
     /// The anchor.
     pub anchor: Anchor,
-    /// Its open threads.
+    /// Its open discussions.
     pub open_count: i64,
     /// Those of them the reader has not read to the end.
     pub unread_open_count: i64,
-    /// Its unread threads, open or resolved.
+    /// Its unread discussions, open or resolved.
     pub unread_count: i64,
 }
 
@@ -270,9 +348,11 @@ pub trait DiscussionRepository: Send + Sync {
         changed_at: OffsetDateTime,
     ) -> Result<StoredWrite<StoredThread>, AppError>;
 
-    /// Attaches the thread to the anchor and answers it without its messages. Its status, its place in
-    /// the list and what anybody has read stay (DS-05.4), and the last name of its old object goes.
-    /// `NotFound` when the diagram has no such thread, then `AnchorNotFound` when it lacks the object.
+    /// Attaches the thread to the anchor, with its pin there, and answers it without its messages. Its
+    /// status, its place in the list and what anybody has read stay (DS-05.4), and the last name and
+    /// the last spot of its old object go. `NotFound` when the diagram has no such thread,
+    /// `InvalidFields` when a canvas thread gets no pin or a discussion one (DS-13.3), then
+    /// `AnchorNotFound` when the diagram lacks the object.
     async fn attach_thread(
         &self,
         level_check: LevelCheck<'_>,
@@ -356,12 +436,19 @@ pub trait DiscussionRepository: Send + Sync {
         place: PagePlace,
     ) -> Result<Option<StoredThread>, AppError>;
 
-    /// The numbers of every anchor of the diagram that has a thread.
+    /// The numbers of every anchor of the diagram that has a discussion.
     async fn count_threads(
         &self,
         diagram_id: &str,
         reader: Reader<'_>,
     ) -> Result<Vec<AnchorNumbers>, AppError>;
+
+    /// Every canvas thread of the diagram, open or resolved, in the order they were started.
+    async fn list_pinned_threads(
+        &self,
+        diagram_id: &str,
+        reader: Reader<'_>,
+    ) -> Result<Vec<PinnedThread>, AppError>;
 
     /// Marks the thread, and what mentions them in it, as read up to this message for the person of
     /// `level_check`, and answers the message's number. `None` when both were read as far already.
@@ -374,13 +461,14 @@ pub trait DiscussionRepository: Send + Sync {
         message_id: &str,
     ) -> Result<Option<i64>, AppError>;
 
-    /// Marks every message and every mention stored up to this count as read for the person of `level_check`, and none
-    /// after the diagram's own count. Answers whether that moved their mark: one that is as far already
+    /// Marks every message and every mention in the threads of this kind that was stored up to this
+    /// count as read for the person of `level_check`, and none after the diagram's own count. Answers whether that moved their mark: one that is as far already
     /// stays.
     async fn mark_all_read(
         &self,
         level_check: LevelCheck<'_>,
         diagram_id: &str,
+        kind: ThreadKind,
         seen_count: i64,
     ) -> Result<bool, AppError>;
 

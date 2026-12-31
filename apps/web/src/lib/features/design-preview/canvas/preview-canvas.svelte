@@ -68,6 +68,11 @@
     presentationCursorOf,
     presentationCursors,
   } from "../../canvas-ui/presentation/presentation-cursors.ts";
+  import type {
+    DrawingSharing,
+    PersonDrawings,
+  } from "../../canvas-ui/presentation/drawing-sharing.ts";
+  import { loadSharingViews } from "../../canvas-ui/presentation/load-sharing-views.ts";
   import PresentationLayer from "../../canvas-ui/presentation/presentation-layer.svelte";
   import PresentationTextField from "../../canvas-ui/presentation/presentation-text-field.svelte";
   import type {
@@ -101,6 +106,7 @@
     tableHeight,
     tableMinimumWidthFor,
   } from "./table-geometry.ts";
+  import type { AddedCanvasButton } from "../load-preview-canvas-threads.ts";
   import type { PreviewCanvasView } from "../preview-canvas-view.ts";
   import { searchedNameOf } from "../searched-name.ts";
   import RelationshipPopup from "./relationship-popup.svelte";
@@ -117,7 +123,15 @@
 
   type Point = { x: number; y: number };
   type Gesture =
-    | { kind: "pan"; pointer: Point; scrollLeft: number; scrollTop: number; hasMoved: boolean }
+    | {
+        kind: "pan";
+        pointer: Point;
+        scrollLeft: number;
+        scrollTop: number;
+        hasMoved: boolean;
+        /** With the Thread tool a press that does not move puts a pin (DS-11.1). */
+        isPlacingThread?: boolean;
+      }
     | {
         kind: "move-table" | "move-note";
         id: string;
@@ -209,10 +223,36 @@
     /** Where the others point and what they have selected (RT-02.2, RT-02.3). */
     otherPointers?: readonly OtherPointer[];
     otherSelections?: readonly OtherSelection[];
+    /** What somebody who is followed sees, wholly in view while it is given (RT-08.2). */
+    followedView?: Rectangle | null;
+    /** Called when this person pans or zooms by themselves, which ends following (RT-08.3). */
+    onOwnMove?: () => void;
+    /** Around the canvas, over everything on it (RT-08.3). */
+    frameAroundCanvas?: Snippet;
+    /** What the others draw while presenting, and the time their lasers fade by (RT-09.2). */
+    othersDrawings?: { drawings: readonly PersonDrawings[]; now: number };
+    /** The presentation bar's toggle and who shares (RT-09.1, RT-09.5). */
+    sharing?: DrawingSharing;
+    /** In the presentation bar: how many follow this person (RT-08.5). */
+    followersInBar?: Snippet;
+    /** Called by Stop presenting in that bar. */
+    onStopPresenting: () => void;
     /** Drawn over the objects, in diagram units (the discussion badges, DS-03). */
     layerOverObjects?: Snippet<[PreviewCanvasView]>;
     /** A line at the top of the canvas, while an object is chosen for a discussion (DS-05.3). */
     lineOverCanvas?: Snippet;
+    /** The Thread tool (DS-11.1), where the editor has canvas threads and the person may write. */
+    threadTool?: AddedCanvasButton & {
+      title: string;
+      /** A value of CSS `cursor`. */
+      cursor: string;
+      choose: () => void;
+      placeAt: (spot: Point, canvas: PreviewCanvasView) => void;
+    };
+    threadsSwitch?: AddedCanvasButton;
+    /** What is open beside a pin, over the canvas and in its pixels. */
+    bubbleOverCanvas?: Snippet<[PreviewCanvasView]>;
+    onEmptyCanvasClick?: () => void;
   };
 
   let {
@@ -221,8 +261,19 @@
     findDiscussMenuItem,
     otherPointers = [],
     otherSelections = [],
+    followedView = null,
+    onOwnMove,
+    frameAroundCanvas,
+    othersDrawings,
+    sharing,
+    followersInBar,
+    onStopPresenting,
     layerOverObjects,
     lineOverCanvas,
+    threadTool,
+    threadsSwitch,
+    bubbleOverCanvas,
+    onEmptyCanvasClick,
   }: Props = $props();
 
   const editor = useEditorPreviewState();
@@ -1054,6 +1105,8 @@
       if (Math.abs(targetZoom - renderZoom) < 0.0001) {
         return;
       }
+      // The buttons and keys: every other zoom is drawn at once.
+      onOwnMove?.();
       cancelAnimationFrame(zoomAnimationFrame);
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         applyZoom(targetZoom);
@@ -1065,17 +1118,61 @@
       const step = (now: number) => {
         const progress = Math.min(1, (now - startTime) / duration);
         const eased = 1 - (1 - progress) ** 3;
-        applyZoom(startZoom * (targetZoom / startZoom) ** eased);
-        if (progress < 1) {
-          zoomAnimationFrame = requestAnimationFrame(step);
+        if (progress === 1) {
+          // The zoom asked for itself: the power may round to just below 25%, which draws less.
+          applyZoom(targetZoom);
+          return;
         }
+        applyZoom(startZoom * (targetZoom / startZoom) ** eased);
+        zoomAnimationFrame = requestAnimationFrame(step);
       };
       zoomAnimationFrame = requestAnimationFrame(step);
     });
   });
 
+  // Following a person (RT-08.2): what they see is wholly in view and centered, whatever the shape of
+  // this canvas. Each new view of theirs is glided to from where the canvas is by then.
+  $effect(() => {
+    const { width, height } = viewportSize;
+    const view = followedView;
+    if (!view || width === 0 || height === 0) {
+      return;
+    }
+    const isReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const glideMilliseconds = isReducedMotion ? 0 : 180;
+    const targetX = view.x + view.width / 2;
+    const targetY = view.y + view.height / 2;
+    const targetZoom = Math.min(
+      2,
+      Math.max(0.1, Math.min(width / view.width, height / view.height)),
+    );
+    let frame = 0;
+    let start: { x: number; y: number; zoom: number; time: number } | null = null;
+    const step = (now: number) => {
+      start ??= { ...editor.viewCenter, zoom: renderZoom, time: now };
+      const progress =
+        glideMilliseconds === 0 ? 1 : Math.min(1, (now - start.time) / glideMilliseconds);
+      cancelAnimationFrame(zoomAnimationFrame);
+      editor.setZoom(start.zoom * (targetZoom / start.zoom) ** progress);
+      renderZoom = editor.zoom;
+      flushSync();
+      centerOn(
+        start.x + (targetX - start.x) * progress,
+        start.y + (targetY - start.y) * progress,
+        false,
+      );
+      updateViewRectangle();
+      if (progress < 1) {
+        frame = requestAnimationFrame(step);
+      }
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  });
+
   /** Zooms to `zoom` at once around a point: pinch, Ctrl/Cmd + wheel and mouse wheel steps. */
   function zoomAroundPointer(zoom: number, clientX: number, clientY: number) {
+    onOwnMove?.();
     cancelAnimationFrame(zoomAnimationFrame);
     editor.setZoom(zoom);
     applyZoom(editor.zoom, { clientX, clientY });
@@ -1106,6 +1203,8 @@
     const handleWheel = (event: WheelEvent) => {
       const isPinchOrZoomKey = event.ctrlKey || event.metaKey;
       if (!isPinchOrZoomKey && !isMouseWheel(event)) {
+        // The browser pans.
+        onOwnMove?.();
         return;
       }
       event.preventDefault();
@@ -1158,13 +1257,14 @@
     if (!table) {
       return;
     }
-    untrack(() =>
+    untrack(() => {
+      onOwnMove?.();
       centerOn(
         table.x + table.width / 2,
         table.y + tableHeight(table, editor.areCommentsShown) / 2,
         true,
-      ),
-    );
+      );
+    });
   });
 
   // Locate a group from the Tables list: its region in the middle of the view.
@@ -1177,7 +1277,10 @@
     if (!region) {
       return;
     }
-    untrack(() => centerOn(region.x + region.width / 2, region.y + region.height / 2, true));
+    untrack(() => {
+      onOwnMove?.();
+      centerOn(region.x + region.width / 2, region.y + region.height / 2, true);
+    });
   });
 
   // Fit to view (CV-17): the zoom that shows everything with a margin, then the diagram in the
@@ -1186,7 +1289,13 @@
     if (editor.fitToViewRequest === requestsBefore.fitToView || !viewport) {
       return;
     }
-    untrack(() => void fitBounds(contentBounds));
+    untrack(() => {
+      // The first one is the editor's own, at its opening.
+      if (editor.fitToViewRequest > 1) {
+        onOwnMove?.();
+      }
+      void fitBounds(contentBounds);
+    });
   });
 
   // Zoom to selection (feature 22, Shift+2): the selected tables, group, note or line fill the
@@ -1198,6 +1307,7 @@
     untrack(() => {
       const bounds = selectionBounds();
       if (bounds) {
+        onOwnMove?.();
         void fitBounds(bounds);
       } else {
         toast(messages.selectSomethingToZoom);
@@ -1259,13 +1369,26 @@
     updateViewRectangle();
   }
 
+  async function showArea(area: Rectangle) {
+    if (!viewport) {
+      return;
+    }
+    onOwnMove?.();
+    cancelAnimationFrame(zoomAnimationFrame);
+    editor.setZoom(viewport.clientWidth / area.width);
+    renderZoom = editor.zoom;
+    await tick();
+    centerOn(area.x + area.width / 2, area.y + area.height / 2, false);
+    updateViewRectangle();
+  }
+
   // Gestures
 
   function isPanGesture(event: PointerEvent): boolean {
     return editor.tool === "pan" || isSpaceHeld || event.button === 1;
   }
 
-  function startPan(event: PointerEvent) {
+  function startPan(event: PointerEvent, isPlacingThread = false) {
     if (!viewport) {
       return;
     }
@@ -1275,6 +1398,7 @@
       scrollLeft: viewport.scrollLeft,
       scrollTop: viewport.scrollTop,
       hasMoved: false,
+      isPlacingThread,
     };
     viewport.setPointerCapture(event.pointerId);
   }
@@ -1381,10 +1505,35 @@
     viewport.setPointerCapture(event.pointerId);
   }
 
+  const isThreadToolChosen = $derived(
+    threadTool !== undefined && editor.tool === "thread" && !editor.isPresenting,
+  );
+
+  /** With the Thread tool every press is taken before an object has it (DS-11.2): a drag pans. */
+  function handleThreadToolPress(event: PointerEvent) {
+    if (!isThreadToolChosen || (event.target as Element).closest("[data-canvas-control]")) {
+      return;
+    }
+    event.stopPropagation();
+    event.preventDefault();
+    startPan(event, event.button === 0 && !isSpaceHeld);
+  }
+
   /** While presenting, every part of the canvas shows the tool's cursor. */
   const presentationCursor = $derived(
     editor.isPresenting ? presentationCursorOf(editor.presentation) : null,
   );
+
+  /** So does every part with the Thread tool, but while a drag pans. No line can be started then. */
+  const threadToolLook = $derived.by(() => {
+    if (!isThreadToolChosen) {
+      return "";
+    }
+    const withoutDots = "**:data-[connection-handle]:invisible";
+    return gesture?.kind === "pan" && gesture.hasMoved
+      ? withoutDots
+      : `${withoutDots} **:cursor-(--thread-tool-cursor)! cursor-(--thread-tool-cursor)!`;
+  });
 
   /** Keeps the laser's trail fading while it has points. */
   function fadeLaserTrail() {
@@ -1402,7 +1551,7 @@
 
   function handleContextMenu(event: MouseEvent) {
     const element = event.target as Element;
-    if (editor.isPresenting) {
+    if (editor.isPresenting || isThreadToolChosen) {
       event.preventDefault();
       return;
     }
@@ -1804,6 +1953,9 @@
       pointerToCaptureOnDrag = null;
     }
     if (gesture.kind === "pan") {
+      if (!gesture.hasMoved) {
+        onOwnMove?.();
+      }
       gesture.hasMoved = true;
       viewport.scrollLeft = gesture.scrollLeft - screenDeltaX;
       viewport.scrollTop = gesture.scrollTop - screenDeltaY;
@@ -2006,10 +2158,16 @@
     }
     if (finishedGesture.kind === "draw") {
       editor.presentation.finishStroke();
+    } else if (finishedGesture.kind === "pan" && isThreadToolChosen) {
+      if (finishedGesture.isPlacingThread && !finishedGesture.hasMoved) {
+        const { x, y } = finishedGesture.pointer;
+        threadTool?.placeAt(diagramPoint(x, y), viewForLayer);
+      }
     } else if (finishedGesture.kind === "move-drawing") {
       editor.presentation.finishMove();
     } else if (finishedGesture.kind === "pan" && !finishedGesture.hasMoved && !lineOverCanvas) {
       editor.select(null);
+      onEmptyCanvasClick?.();
     } else if (finishedGesture.kind === "move-tables" && !finishedGesture.hasMoved) {
       selectTableForEditing(finishedGesture.id);
     } else if (finishedGesture.kind === "lasso" && finishedGesture.hasMoved) {
@@ -2105,6 +2263,7 @@
       table.x + table.width <= viewRectangle.x + viewRectangle.width &&
       table.y + height <= viewRectangle.y + viewRectangle.height;
     if (!isInView) {
+      onOwnMove?.();
       centerOn(table.x + table.width / 2, table.y + height / 2, true);
     }
     tableCard.focus({ preventScroll: true });
@@ -2112,6 +2271,7 @@
 
   const viewForLayer = $derived.by((): PreviewCanvasView => {
     return {
+      container: viewport,
       zoom: renderZoom,
       viewRectangle,
       areColumnNamesDrawn: columnDisplay !== "names",
@@ -2131,7 +2291,11 @@
       placedSelections,
       tableStops,
       focusTable: focusTableCard,
-      centerOn: (diagramX, diagramY) => centerOn(diagramX, diagramY, true),
+      centerOn: (diagramX, diagramY) => {
+        onOwnMove?.();
+        centerOn(diagramX, diagramY, true);
+      },
+      showArea: (area) => void showArea(area),
     };
   });
 
@@ -2180,10 +2344,18 @@
       ? 'cursor-grabbing!'
       : ''} {gesture?.kind === 'connect' ? 'cursor-crosshair!' : ''} {presentationCursor === null
       ? ''
-      : 'presentation-cursor'}"
+      : 'presentation-cursor'} {threadToolLook}"
     style:--presentation-cursor={presentationCursor}
-    onpointerdowncapture={handlePresentationPointerDown}
+    style:--thread-tool-cursor={threadTool?.cursor}
+    onpointerdowncapture={(event) => {
+      handlePresentationPointerDown(event);
+      handleThreadToolPress(event);
+    }}
     ondblclickcapture={(event) => {
+      if (isThreadToolChosen) {
+        event.stopPropagation();
+        return;
+      }
       if (!editor.isPresenting) {
         return;
       }
@@ -2409,6 +2581,15 @@
 
           {@render layerOverObjects?.(viewForLayer)}
 
+          {#if editor.isPresenting && othersDrawings && loadSharingViews}
+            {#await loadSharingViews() then { OthersDrawings }}
+              <OthersDrawings
+                drawings={othersDrawings.drawings}
+                now={othersDrawings.now}
+                zoom={renderZoom}
+              />
+            {/await}
+          {/if}
           {#if editor.isPresenting}
             <PresentationLayer
               strokes={editor.presentation.strokes}
@@ -2510,7 +2691,12 @@
   {/if}
 
   {#if editor.isPresenting}
-    <PresentationBar drawing={editor.presentation} onStop={() => editor.stopPresenting()} />
+    <PresentationBar
+      drawing={editor.presentation}
+      onStop={onStopPresenting}
+      {sharing}
+      followersCount={followersInBar}
+    />
   {:else}
     <div
       data-canvas-control
@@ -2545,6 +2731,17 @@
       >
         <FolderPlusIcon aria-hidden="true" class="size-3.5" />{messages.addGroup}
       </button>
+      {#if threadTool}
+        <button
+          type="button"
+          class="{toolbarButton} aria-pressed:bg-blueprint-soft aria-pressed:text-blueprint"
+          title={threadTool.title}
+          aria-pressed={isThreadToolChosen}
+          onclick={threadTool.choose}
+        >
+          <threadTool.Icon aria-hidden="true" class="size-3.5" />{threadTool.label}
+        </button>
+      {/if}
     </div>
     {#if diagram.schemaPauseReason !== null}
       <SchemaPauseNotice reason={diagram.schemaPauseReason} />
@@ -2561,15 +2758,20 @@
             tables={minimapTables}
             notes={minimapNotes}
             viewRectangle={minimapFrame}
-            onNavigate={(diagramX, diagramY) => centerOn(diagramX, diagramY, false)}
+            onNavigate={(diagramX, diagramY) => {
+              onOwnMove?.();
+              centerOn(diagramX, diagramY, false);
+            }}
           />
         </div>
       {/if}
       <div class="pointer-events-auto">
-        <CanvasControls />
+        <CanvasControls {threadsSwitch} />
       </div>
     </div>
   {/if}
+
+  {@render bubbleOverCanvas?.(viewForLayer)}
 
   {#if selectedRelationshipLine && popupEnds && popupPosition}
     <RelationshipPopup
@@ -2584,4 +2786,5 @@
       onTidyLine={tidySelectedLine}
     />
   {/if}
+  {@render frameAroundCanvas?.()}
 </section>

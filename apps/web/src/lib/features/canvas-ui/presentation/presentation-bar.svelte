@@ -18,11 +18,15 @@
   import Undo2Icon from "@lucide/svelte/icons/undo-2";
   import XIcon from "@lucide/svelte/icons/x";
 
+  import type { Snippet } from "svelte";
+
   import * as Tooltip from "@dbtablesketch/ui/components/ui/tooltip/index.js";
 
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
 
   import BarTooltip from "./bar-tooltip.svelte";
+  import type { DrawingSharing } from "./drawing-sharing.ts";
+  import { loadSharingViews } from "./load-sharing-views.ts";
   import {
     drawingColorNames,
     drawingColorTokens,
@@ -34,11 +38,17 @@
   let {
     drawing,
     onStop,
+    sharing,
+    followersCount,
   }: {
     /** The drawing state the bar reads and changes (tool, color, size, strokes, undo, clear). */
     drawing: PresentationDrawing;
     /** Called by Stop presenting; the editor leaves presentation mode. */
     onStop: () => void;
+    /** Drawing together (RT-09), on a server with a live connection; without it there is no toggle. */
+    sharing?: DrawingSharing;
+    /** How many follow this person (RT-08.5), on a server with a live connection. */
+    followersCount?: Snippet | undefined;
   } = $props();
   const labels = editorMessages.presentation;
 
@@ -178,6 +188,12 @@
       {/snippet}
     </BarTooltip>
     <span aria-hidden="true" class="mx-0.5 h-6 w-px bg-border"></span>
+    {#if sharing && loadSharingViews}
+      {#await loadSharingViews() then { SharingToggle }}
+        <SharingToggle isOn={sharing.isOn} onToggle={sharing.onToggle} buttonClass={barButton} />
+      {/await}
+    {/if}
+    {@render followersCount?.()}
     <BarTooltip label={isFullScreen ? labels.exitFullScreen : labels.fullScreen}>
       {#snippet children(triggerProps)}
         <button
@@ -209,5 +225,13 @@
         </button>
       {/snippet}
     </BarTooltip>
+    {#if sharing && loadSharingViews}
+      {#await loadSharingViews() then { DrawingSharers }}
+        <DrawingSharers
+          sharerNames={sharing.sharerNames}
+          tooManyDrawings={sharing.tooManyDrawings}
+        />
+      {/await}
+    {/if}
   </div>
 </Tooltip.Provider>

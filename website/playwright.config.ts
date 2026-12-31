@@ -4,7 +4,7 @@
 // site instead (the deploy job sets it after each deploy). Playwright runs on Node (.nvmrc).
 import { defineConfig, devices } from "@playwright/test";
 
-import { answeredStorageState } from "../apps/web/tests/e2e/first-visit-answered";
+import { answeredInBothApps } from "./tests/e2e/first-visit-in-both-apps";
 
 // Parallel worktrees each pass their own E2E_PORT, so no run tests another worktree's build.
 const port = Number(process.env.E2E_PORT ?? 4174);
@@ -23,10 +23,15 @@ export const siteOrigin = siteUrl.origin;
 // The live site has no fixture builds, so with SITE_URL these projects are left out. The builds
 // with the descriptions of the API and the tools (WS-08) have spec files of their own.
 const releaseSpecs =
-  /(download-page|install-with-ai|landing-self-host|reference-absent)\.spec\.ts$/;
+  /(docs-one-version|download-page|install-with-ai|landing-self-host|reference-absent)\.spec\.ts$/;
 const referenceSpecs = /reference-pages\.spec\.ts$/;
 const oneReferenceSpecs = /reference-one-file\.spec\.ts$/;
-const fixtureSpecs = [releaseSpecs, referenceSpecs, oneReferenceSpecs];
+// The whole site with a stable release at the root and the beta at /next/ (WS-04), apps included
+// (scripts/build-versioned-fixture-site.ts).
+const versionedSiteSpecs = /versioned-(docs|site)\.spec\.ts$/;
+// Runs on that build, and on the site itself from the first stable release on (WS-04.4).
+const bothVersionsSpecs = /both-versions\.spec\.ts$/;
+const fixtureSpecs = [releaseSpecs, referenceSpecs, oneReferenceSpecs, versionedSiteSpecs];
 const fixtureSites = [
   {
     name: "with-release",
@@ -49,6 +54,14 @@ const fixtureSites = [
     port: port + 4,
     specs: oneReferenceSpecs,
   },
+  {
+    name: "versioned-site",
+    folder: "out-versioned-site",
+    port: port + 5,
+    specs: [versionedSiteSpecs, bothVersionsSpecs],
+    // Built by its own server's command, whose time limit it then has to itself.
+    buildCommand: "bun scripts/build-versioned-fixture-site.ts",
+  },
 ];
 
 export default defineConfig({
@@ -66,7 +79,7 @@ export default defineConfig({
     baseURL: siteUrl.origin,
     trace: "retain-on-failure",
     // The app's first-visit question (PG-11.4) is answered, so it never covers the app's pages.
-    storageState: answeredStorageState(siteUrl.origin),
+    storageState: answeredInBothApps(siteUrl.origin),
   },
   projects: [
     {
@@ -86,7 +99,11 @@ export default defineConfig({
           name: fixtureSite.name,
           testMatch: fixtureSite.specs,
           grepInvert: "skippedTag" in fixtureSite ? fixtureSite.skippedTag : undefined,
-          use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${fixtureSite.port}` },
+          use: {
+            ...devices["Desktop Chrome"],
+            baseURL: `http://127.0.0.1:${fixtureSite.port}`,
+            storageState: answeredInBothApps(`http://127.0.0.1:${fixtureSite.port}`),
+          },
         }))),
   ],
   webServer: liveSiteUrl
@@ -102,7 +119,8 @@ export default defineConfig({
           timeout: 600_000,
         },
         ...fixtureSites.map((fixtureSite) => ({
-          command: `bun scripts/serve-pages-site.ts ${fixtureSite.folder} ${fixtureSite.port} ${basePath}`,
+          command: `${"buildCommand" in fixtureSite ? `${fixtureSite.buildCommand} && ` : ""}bun scripts/serve-pages-site.ts ${fixtureSite.folder} ${fixtureSite.port} ${basePath}`,
+          env: { PAGES_BASE_PATH: basePath },
           url: `http://127.0.0.1:${fixtureSite.port}${basePath}/`,
           reuseExistingServer: false,
           timeout: 600_000,

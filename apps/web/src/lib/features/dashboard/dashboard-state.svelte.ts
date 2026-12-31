@@ -19,6 +19,7 @@ import {
   type StorageError,
   type StorageProblem,
 } from "#lib/storage/storage-adapter.ts";
+import { storageName } from "#lib/storage/storage-names.ts";
 import { messages } from "#lib/i18n/en.ts";
 
 import type { FoldersState } from "./folders-state.svelte.ts";
@@ -37,7 +38,7 @@ export type DashboardClient = Pick<
 type RememberingStorage = Pick<Storage, "getItem" | "setItem">;
 
 /** Where the chosen sort is kept in this browser (DM-01.2). */
-export const dashboardSortStorageKey = "dbtablesketch:dashboard-sort";
+export const dashboardSortStorageKey = storageName("dbtablesketch:dashboard-sort");
 
 const dashboardSorts: DashboardSort[] = ["edited", "created", "name"];
 const defaultSort: DashboardSort = "edited";

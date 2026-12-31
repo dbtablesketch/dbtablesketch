@@ -15,6 +15,7 @@ use super::open_connections::ConnectionPlace;
 use super::open_diagrams::OpenDiagrams;
 use super::present_people::PresencePlace;
 use super::sent_batch::SentBatch;
+use super::shared_drawings::DrawingPlace;
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::repository::{AccessRepository, PersonOnDiagram};
@@ -88,6 +89,13 @@ impl LiveService {
             is_guest: person.is_guest,
             position: PersonPosition::default(),
         }))
+    }
+
+    /// A place among those who draw for each other, for as long as it is held. Only for a connection that
+    /// has joined.
+    pub(super) fn drawing_place(&self, diagram_id: &str, connection_id: &str) -> DrawingPlace {
+        let diagram = self.open_diagrams.diagram(diagram_id);
+        diagram.shared_drawings.join(connection_id)
     }
 
     /// What the others are told of the person.

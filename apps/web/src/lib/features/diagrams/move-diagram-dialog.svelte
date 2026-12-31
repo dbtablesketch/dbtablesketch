@@ -112,9 +112,12 @@
           {#if moveState.outlook.isPublic}
             <p class="text-muted-foreground">{labels.publicLinkStays}</p>
           {/if}
-          {#if moveState.outlook.threadCount > 0}
+          {#if moveState.outlook.threadCount + moveState.outlook.canvasThreadCount > 0}
             <p class="text-muted-foreground">
-              {labels.discussionsGoAlong(moveState.outlook.threadCount)}
+              {labels.discussionsGoAlong(
+                moveState.outlook.threadCount,
+                moveState.outlook.canvasThreadCount,
+              )}
             </p>
           {/if}
           {#if moveState.outlook.proposalCount > 0}

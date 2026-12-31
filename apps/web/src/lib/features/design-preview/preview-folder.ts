@@ -2,6 +2,7 @@
 // browser window, so the owner sees their own folder's name. It only looks whether a file name is
 // already in the folder; it never creates or writes anything.
 import { isPickerCancelled } from "#lib/storage/file-storage.ts";
+import { storageName } from "#lib/storage/storage-names.ts";
 
 import type { PreviewFolder } from "./preview-saving.svelte.ts";
 
@@ -31,7 +32,10 @@ export async function choosePreviewFolder(
   }
   let folder: FolderHandle;
   try {
-    folder = await showDirectoryPicker({ id: "dbtablesketch-save", mode: "readwrite" });
+    folder = await showDirectoryPicker({
+      id: storageName("dbtablesketch-save"),
+      mode: "readwrite",
+    });
   } catch (error) {
     if (isPickerCancelled(error)) {
       return null;

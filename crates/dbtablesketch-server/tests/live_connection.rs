@@ -342,7 +342,8 @@ async fn a_message_that_cannot_be_read_closes_the_connection_with_1008() {
     // One that can is no reason.
     let mut owner = live.owner_joins(1).await;
     let presence = json!({ "type": "presence", "cursor": { "x": 1, "y": 2 }, "selection": [],
-        "code_selection": null, "code_revision": null, "view": null });
+        "code_selection": null, "code_revision": null, "view": null,
+        "place": "canvas", "is_presenting": false, "following": null });
     owner.send(presence).await;
     owner.assert_was_told_nothing(1).await;
 }

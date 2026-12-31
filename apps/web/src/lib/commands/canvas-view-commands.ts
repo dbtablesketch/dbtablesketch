@@ -158,6 +158,12 @@ export function createCanvasViewCommands(dependencies: CanvasViewDependencies): 
       label: messages.canvas.clearSelection,
       shortcut: "Escape",
       run: () => {
+        const isNothingSelected =
+          selection.selectedIds.length === 0 && selection.selectedRelationshipId === null;
+        // The first Escape is the selection's, the next one ends following (RT-08.3).
+        if (isNothingSelected && viewport.endFollowing()) {
+          return;
+        }
         selection.clear();
         // From inside the canvas, Escape also focuses the canvas region (TH-04.5).
         focusCanvasRegionFromInside();
