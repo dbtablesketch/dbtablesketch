@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/own-ai-key` | 2027-01-01 |
 | Branch | `feat/own-ai-key` from `origin/develop` at `da571397`; each part pulls it first | 2027-01-01 |
 | Commits | `<type>:[#1368] summary` | 2027-01-01 |
-| Pull request | PULL_REQUEST (draft; part 5 marks it ready) | 2027-01-01 |
+| Pull request | #1512 (draft; part 5 marks it ready) | 2027-01-01 |
 | CI | every part | 2027-01-01 |
 | Issues | #1368 (AI-13); part sub-issues #1507 to #1511 (label `part`) | 2027-01-01 |
 | Criteria | AI-13.1 to AI-13.8 (tests name them; the adviser ticks them at the fold) | 2027-01-01 |
