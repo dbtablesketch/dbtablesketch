@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/docs-for-beta-4` | 2026-12-31 |
 | Branch | `docs/docs-for-beta-4` from `origin/develop` at `843c0005`; each part pulls it first | 2026-12-31 |
 | Commits | `<type>:[#281] summary` | 2026-12-31 |
-| Pull request | PULL_REQUEST (draft; part 4 marks it ready) | 2026-12-31 |
+| Pull request | #1498 (draft; part 4 marks it ready) | 2026-12-31 |
 | CI | every part | 2026-12-31 |
 | Issues | #281; part sub-issues #1494 to #1497 (label `part`) | 2026-12-31 |
 | Criteria | none is ticked here; WS-03.4 (every feature in the docs) is ticked at 1.0.0 (tests name them; the adviser ticks them at the fold) | 2026-12-31 |
