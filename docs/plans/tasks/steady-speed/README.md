@@ -80,8 +80,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 1 is under way. The log of each counted attempt of AI-03.4 (the text), PR-03.7 and PF-01.5 names the collections in its long tasks (`apps/web/tests/performance/garbage-collections.ts`), and the machine's speed is logged before and after each.
-- Left: read the samples of `speed-samples.yml` and put their table here (part 1), then parts 2 to 4.
+- Done: part 1 is under way. The log of each counted attempt of AI-03.4 (the text), PR-03.7 and PF-01.5 names the collections in its long tasks (`apps/web/tests/performance/garbage-collections.ts`), and the machine's speed is logged before and after each. The first samples (`cf743023`, 8 runners, 24 repeats with the trace and 24 without) are read; the second ones, with the trace alone, are open.
+- The trace lengthens no task that can be seen: AI-03.4 and PR-03.7 together had 2 of 50 attempts over 50 ms with it, and 5 of 52 without.
+- Left: the table of the second samples (part 1), then parts 2 to 4.
 - Decisions: D1 to D4.
 - Files: see Done; the workflow and its count in `scripts/ci/workflow-gates.test.ts` are temporary (D4).
 - Open questions: none.

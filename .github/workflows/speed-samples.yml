@@ -117,24 +117,14 @@ jobs:
       - if: needs.build.outputs.measures == 'true'
         name: The processor of this runner
         run: lscpu | grep -E "^(Model name|CPU\(s\)|CPU max MHz|BogoMIPS|L3 cache)"
-      # With the trace of the collections and without it, to see what the trace costs. Every other
-      # runner begins without it, so the order is not what makes the difference.
+      # The trace of the collections lengthened no task (README of the plan, Handoff), so it stays on.
       - if: needs.build.outputs.measures == 'true'
-        name: The three tests, three times with the trace of the collections and three times without
+        name: The three tests, three times each
         working-directory: apps/web
         run: |
-          order="on off"
-          if [ $((RUNNER_NUMBER % 2)) -eq 0 ]; then
-            order="off on"
-          fi
-          for tracing in $order; do
-            echo "COLLECTION_TRACING=$tracing"
-            COLLECTION_TRACING=$tracing bunx playwright test \
-              -c playwright.performance.config.ts --repeat-each=3 \
-              -g "AI-03.4 a text|PR-03.7|PF-01.5" 2>&1 | tee "$RUNNER_TEMP/samples-$tracing.log" || true
-          done
+          bunx playwright test -c playwright.performance.config.ts --repeat-each=3 \
+            -g "AI-03.4 a text|PR-03.7|PF-01.5" 2>&1 | tee "$RUNNER_TEMP/samples-on.log" || true
         env:
-          RUNNER_NUMBER: ${{ matrix.runner }}
           DBTABLESKETCH_BINARY: ${{ github.workspace }}/target/release/dbtablesketch
       - if: always() && needs.build.outputs.measures == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,6 +1,7 @@
 // What the log says of the garbage collections in a long task (#1485), read from a few events of a
 // trace of 2026-12-31 (an open review that follows changes), with the times counted from its full
-// collection. It needs no page.
+// collection. It needs no page, and is
+// not a `.spec.ts`, since each of those holds a budget (scripts/performance-budgets.test.ts).
 import { expect, test } from "@playwright/test";
 
 import { type CollectionEvent, describeCollections } from "./garbage-collections";
@@ -42,8 +43,10 @@ const savedEvents: CollectionEvent[] = [
   { ...event("MajorGC", 100, 90_000, "idle task"), pid: 7001, tid: 7001 },
 ];
 
-const summary =
-  "collections of the attempt: 1 MajorGC, the longest 16.9 ms; 1 MinorGC, the longest 18.2 ms";
+const summaryWith = (place: "in" | "outside") =>
+  `collections of the attempt: 1 MajorGC, the longest ${place} a long task: MajorGC 16.9 ms ` +
+  "(finalize incremental marking via task; clearing 1.8 ms, moving 10.3 ms); " +
+  `1 MinorGC, the longest ${place} a long task: MinorGC 18.2 ms (allocation failure)`;
 
 test("a long task names its collections, and what is left without them", () => {
   // The first begins 5 ms before the full collection, the second has the young collection in it.
@@ -55,16 +58,19 @@ test("a long task names its collections, and what is left without them", () => {
     "long task of 60 ms: MajorGC 16.9 ms (finalize incremental marking via task; clearing 1.8 ms, " +
       "moving 10.3 ms), 2 steps of marking 1.2 ms; without collecting 41.9 ms",
     "long task of 55 ms: MinorGC 18.2 ms (allocation failure); without collecting 36.8 ms",
-    summary,
+    summaryWith("in"),
   ]);
 });
 
 test("a long task without a collection says so, and so does an attempt without a long task", () => {
   expect(describeCollections(savedEvents, [{ startTime: 1200, duration: 54 }], markedAt)).toEqual([
     "long task of 54 ms: no collection; without collecting 54.0 ms",
-    summary,
+    summaryWith("outside"),
   ]);
-  expect(describeCollections(savedEvents, [], markedAt)).toEqual(["no long task", summary]);
+  expect(describeCollections(savedEvents, [], markedAt)).toEqual([
+    "no long task",
+    summaryWith("outside"),
+  ]);
 });
 
 test("a trace without the page's clock says that nothing is known", () => {

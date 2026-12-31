@@ -102,9 +102,13 @@ export function describeCollections(
   const collections = ofCollector.filter(isWholeCollection);
   // The marking done in small steps between the page's own work, before a full collection ends it.
   const markingSteps = ofCollector.filter(({ name }) => name === "V8.GC_MC_INCREMENTAL");
-  const taskLines = longTasks.map(({ startTime, duration }) => {
+  const taskSpanOf = ({ startTime, duration }: LongTaskSpan): Span => {
     const start = mark.ts + (startTime - markedAt) * 1000;
-    const task = { start, end: start + duration * 1000 };
+    return { start, end: start + duration * 1000 };
+  };
+  const taskLines = longTasks.map((longTask) => {
+    const { duration } = longTask;
+    const task = taskSpanOf(longTask);
     const isInTask = (event: CollectionEvent) => overlapOf(spanOf(event), task) > 0;
     const found = collections
       .filter(isInTask)
@@ -121,8 +125,19 @@ export function describeCollections(
     );
   });
   const summaryOf = (name: string) => {
-    const lengths = collections.filter((event) => event.name === name).map(({ dur }) => dur!);
-    return `${lengths.length} ${name}, the longest ${milliseconds(Math.max(0, ...lengths))}`;
+    const ofKind = collections
+      .filter((event) => event.name === name)
+      .toSorted((one, other) => other.dur! - one.dur!);
+    const longest = ofKind[0];
+    if (longest === undefined) {
+      return `no ${name}`;
+    }
+    // The browser tells of no long task when a collection runs as a task of its own.
+    const isInLongTask = longTasks.some((task) => overlapOf(spanOf(longest), taskSpanOf(task)) > 0);
+    return (
+      `${ofKind.length} ${name}, the longest ${isInLongTask ? "in" : "outside"} a long task: ` +
+      describeCollection(longest, ofCollector)
+    );
   };
   return [
     ...(taskLines.length > 0 ? taskLines : ["no long task"]),
