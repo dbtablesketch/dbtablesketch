@@ -53,6 +53,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - The three documents have the same names everywhere: `base` (what this tab last read from or wrote to that place), `mine` (the open one) and `other` (what is there now). A person reads Mine and Theirs.
 - Live editing and the server stay as they are: SV-06.10's and RT-04.6's choices are not touched.
 - The names of files and functions below are those of 2026-12-30, before `proposals-panel`, `canvas-threads` and `diagram-lock`: look for them again before using them.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
