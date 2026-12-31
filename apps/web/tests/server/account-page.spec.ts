@@ -200,8 +200,11 @@ for (const [pageName, address] of [
     await setUpThroughApi(request);
     await signInPageAsAdmin(page);
     await page.goto(address);
-    const avatar = page.getByRole("banner").getByRole("button", { name: "Your account" });
-    await expect(avatar).toHaveText(initials(admin.name));
+    const avatar = page
+      .getByRole("banner")
+      .getByRole("button", { name: "Your account", exact: true });
+    // A screen reader hears the name alone, and the initials are what shows.
+    await expect(avatar.locator("[aria-hidden=true]")).toHaveText(initials(admin.name));
     for (const width of [1280, 360]) {
       await page.setViewportSize({ width, height: 800 });
       await expect(avatar).toBeInViewport({ ratio: 1 });

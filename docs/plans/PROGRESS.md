@@ -787,6 +787,9 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2026-12-31: The pointer of each tool and the laser's size while presenting (#1443):
   2 criteria ticked. Planned RT-08 and RT-09 (D39). An avatar with a menu in the
   corner of the dashboard and the settings (#1445, AC-01.9): 1309 / 1441.
+- 2026-12-31: Its first checks after GitHub gave runners again (#1444): the button of the
+  account menu is named by its content, as axe asks, and a test knows that the laser starts
+  thick.
 - 2026-12-30: Small fixes on `fix/index-expressions` (#1386): expressions of an
   index in the Tables list, the license in the website's structured data, and
   less work in each frame of a long answer (AI-03.4).
