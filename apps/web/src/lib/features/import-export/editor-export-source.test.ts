@@ -767,6 +767,7 @@ describe("editor export source", () => {
       expect(file!.fileName).toBe("every-field.dbts.html");
       expect(file!.mediaType).toBe("text/html");
       expect(file!.text).toContain('<a href="https://example.test/app/" ');
+      expect(file!.text).toContain('data-saves-diagram-as="every-field.dbts.json"');
       const data = /<template [^>]+>([\w-]+)<\/template>/.exec(file!.text)![1]!;
       const json = jsonFiles.pop()!.text;
       expect(inflateRawSync(Buffer.from(data, "base64url")).toString("utf8"), scope.scope).toBe(

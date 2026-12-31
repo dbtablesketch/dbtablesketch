@@ -1,27 +1,22 @@
 // A diagram's HTML file, written by the editor (EX-14.1, EX-14.6): what the dialog says, what is in the
 // file, that exporting asks the network for nothing, and that nothing a diagram has in it runs when the
-// file is opened from the disk. Its dialog on a server is in `tests/server/export-html-file.spec.ts`.
-import { writeFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+// file is opened from the disk. Those pages are offline, since the file goes on to the app otherwise
+// (`open-html-file.spec.ts`). Its dialog on a server is in `tests/server/export-html-file.spec.ts`.
 import { inflateRawSync } from "node:zlib";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import { appOrigin, basePath } from "../../playwright.config";
 
 import { openSample } from "./canvas-behavior-pages";
 import { generateDiagram, openDiagramFile } from "./canvas-diagrams";
 import { downloadBytes, openExportWithFormat } from "./export-images-pages";
+import { exportAs, openFromDiskOffline } from "./html-file-pages";
 import { isInMemoryUrl } from "./offline-pages";
 
 const appAddress = `${appOrigin}${basePath}/`;
 const attack = `</script></template></title><img src="https://outside.example/x.png" onerror="globalThis.hasFileRun = true">'"`;
-
-/** Exports the open diagram in a format. */
-async function exportAs(page: Page, formatLabel: "HTML file" | "JSON"): Promise<Buffer> {
-  return downloadBytes(page, await openExportWithFormat(page, formatLabel));
-}
 
 /** Two tables with the attack in every name and comment. */
 function attackingDiagram(): { id: string; text: string } {
@@ -42,34 +37,6 @@ function attackingDiagram(): { id: string; text: string } {
     });
   });
   return { id: generated.id, text: JSON.stringify(diagram) };
-}
-
-/**
- * Opens the file from the disk in a page of its own, and lists what it asks for besides itself and
- * what its policy refuses.
- */
-async function openFromDisk(page: Page, testInfo: TestInfo, html: Buffer) {
-  const filePath = testInfo.outputPath("diagram.dbts.html");
-  writeFileSync(filePath, html);
-  const fileAddress = pathToFileURL(filePath).href;
-  const filePage = await page.context().newPage();
-  const requests: string[] = [];
-  filePage.on("request", (request) => {
-    if (request.url() !== fileAddress) {
-      requests.push(request.url());
-    }
-  });
-  await filePage.addInitScript(() => {
-    const refused: string[] = [];
-    Object.assign(globalThis, { refused });
-    document.addEventListener("securitypolicyviolation", (event) => {
-      refused.push(`${event.violatedDirective} ${event.blockedURI}`);
-    });
-  });
-  await filePage.goto(fileAddress);
-  const refused = () =>
-    filePage.evaluate(() => (globalThis as unknown as { refused: string[] }).refused);
-  return { filePage, requests, refused };
 }
 
 test("EX-14.1 the editor writes one small HTML file with the diagram, and asks the network for nothing", async ({
@@ -108,7 +75,7 @@ test("EX-14.1 the page's link takes the diagram behind the # of the address the 
   await openDiagramFile(page, generateDiagram(3, { name: "Three tables" }));
   const html = await exportAs(page, "HTML file");
   const json = await exportAs(page, "JSON");
-  const { filePage, requests, refused } = await openFromDisk(page, testInfo, html);
+  const { filePage, requests, refused } = await openFromDiskOffline(page, testInfo, html);
   await expect(filePage).toHaveTitle("Three tables - DBTableSketch");
   await expect(filePage.getByRole("heading", { name: "Three tables" })).toBeVisible();
   await expect(filePage.getByText("A database diagram with 3 tables")).toBeVisible();
@@ -130,7 +97,7 @@ test("EX-14.6 nothing of the diagram runs in the file: its texts are letters and
   page,
 }, testInfo) => {
   await openDiagramFile(page, attackingDiagram());
-  const { filePage, requests, refused } = await openFromDisk(
+  const { filePage, requests, refused } = await openFromDiskOffline(
     page,
     testInfo,
     await exportAs(page, "HTML file"),
@@ -161,7 +128,7 @@ test("EX-14.6 the file's policy refuses every other script, style, image and req
       `<img alt="" src="https://outside.example/x.png" onerror="globalThis.hasFileRun = true">`,
   );
   expect(attacked).not.toBe(html);
-  const { filePage, refused } = await openFromDisk(page, testInfo, Buffer.from(attacked));
+  const { filePage, refused } = await openFromDiskOffline(page, testInfo, Buffer.from(attacked));
   await expect(filePage.getByRole("heading")).toBeVisible();
   await expect
     .poll(async () => (await refused()).map((refusal) => refusal.split("-src")[0]).sort())
@@ -174,7 +141,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await openDiagramFile(page, generateDiagram(1));
     const html = (await exportAs(page, "HTML file")).toString("utf8");
     // axe runs in the page, which the file's own policy would not let it.
-    const { filePage } = await openFromDisk(
+    const { filePage } = await openFromDiskOffline(
       page,
       testInfo,
       Buffer.from(html.replace(/<meta http-equiv[^>]+>/, "")),

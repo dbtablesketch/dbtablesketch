@@ -322,6 +322,7 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
         appAddress: staticAppAddress,
         name: diagramName,
         tableCount,
+        documentFileName: fileName.replace(/\.html$/, ".json"),
       });
     } catch (error) {
       throw new Error(labels.diagramHtmlNotWritten, { cause: error });

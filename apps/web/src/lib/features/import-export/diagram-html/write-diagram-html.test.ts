@@ -7,6 +7,7 @@ import { inflateRawSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
 
 import { longestLinkLength } from "#lib/features/diagram-links/longest-link.ts";
+import { largestSnapshotBytes } from "#lib/features/diagram-links/snapshot-link.ts";
 import { diagramHtmlMessages } from "#lib/i18n/diagram-html-messages.ts";
 
 import { writeDiagramHtml, type DiagramHtmlPage } from "./write-diagram-html.ts";
@@ -30,6 +31,7 @@ async function pageOf(documentText: string, page: Partial<DiagramHtmlPage> = {})
     appAddress,
     name: "Shop",
     tableCount: 3,
+    documentFileName: "shop.dbts.json",
     ...page,
   });
   expect(file.type).toBe("text/html");
@@ -95,13 +97,26 @@ describe("the HTML file of a diagram", () => {
     const html = await pageOf("{}", { tableCount: 1200 });
     expect(html).toContain("A database diagram with 1,200 tables<");
     expect(html).toContain(`<span>${appAddress}</span>`);
-    expect(html).toContain(`<a href="${appAddress}" data-takes-diagram>`);
+    expect(html).toContain(
+      `<a href="${appAddress}" data-takes-diagram="Open in DBTableSketch">Open DBTableSketch</a>`,
+    );
   });
 
-  test("a diagram too large for a link has a page that says what to do", async () => {
-    const html = await pageOf(noise(longestLinkLength));
-    expect(html).toContain(diagramHtmlMessages.tooLargeForLink);
-    expect(html).toContain(`<a href="${appAddress}">`);
+  test("EX-14.4 a diagram too large for a link has a page that says what to do", async () => {
+    // The second has a short link, but the app does not unpack that much from one.
+    for (const documentText of [noise(longestLinkLength), " ".repeat(largestSnapshotBytes + 1)]) {
+      const html = await pageOf(documentText);
+      expect(html).toContain(diagramHtmlMessages.tooLargeForLink);
+      expect(html).toContain(`<a href="${appAddress}">`);
+    }
     expect(await pageOf("{}")).not.toContain(diagramHtmlMessages.tooLargeForLink);
+  });
+
+  test("EX-14.4 without its script the page says why, and hides what only the script can do", async () => {
+    const html = await pageOf("{}");
+    expect(contentOf(html, "noscript")).toBe(`<p>${diagramHtmlMessages.noJavaScript}</p>`);
+    const hiddenIds = [...html.matchAll(/<\w+ id="([\w-]+)"[^>]* hidden>/g)].map(([, id]) => id);
+    expect(hiddenIds).toEqual(["opens-by-itself", "no-network", "save", "save-failed"]);
+    expect(html).toContain('data-saves-diagram-as="shop.dbts.json"');
   });
 });
