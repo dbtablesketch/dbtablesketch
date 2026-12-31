@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/steady-speed` | 2027-01-01 |
 | Branch | `feat/steady-speed` from `origin/develop` at `5ef705f8`; each part pulls it first | 2027-01-01 |
 | Commits | `<type>:[#1485] summary` | 2027-01-01 |
-| Pull request | PULL_REQUEST (draft; part 4 marks it ready) | 2027-01-01 |
+| Pull request | #1503 (draft; part 4 marks it ready) | 2027-01-01 |
 | CI | every part | 2027-01-01 |
 | Issues | feature issue #1485; part sub-issues #1499 to #1502 (label `part`) | 2027-01-01 |
 | Criteria | AI-03.4, PR-03.7, PF-01.5 (ticked already; they stay so, and hold with room) (tests name them; the adviser ticks them at the fold) | 2027-01-01 |
