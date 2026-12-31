@@ -300,6 +300,26 @@
   -webkit-line-clamp: 2;
 }
 
+/* The grid behind the hero (components/landing/hero-diagram.tsx), around the canvas it belongs to.
+   It reaches out by whole 120px squares, so its lines are the canvas's own lines at any width. It
+   fades towards the sides of the page and below the canvas. Beside the text, the canvas starts at
+   about the middle of the page; below the text it is in the middle itself. */
+.hero-grid {
+  --page-middle: 50%;
+  inset: -720px -600px -3rem;
+  mask-image:
+    radial-gradient(71vw 100rem at var(--page-middle) 0, black 40%, transparent 80%),
+    linear-gradient(black calc(100% - 16rem), transparent);
+  mask-composite: intersect;
+}
+
+@media (width >= 64rem) {
+  .hero-grid {
+    --page-middle: 1920px;
+    inset: -240px -1920px -3rem;
+  }
+}
+
 /* The comparison of both editions (components/landing/feature-comparison.tsx): the rows of a closed
    group. A plain class, so the page can undo it for browsers without JavaScript. */
 .comparison-closed {
