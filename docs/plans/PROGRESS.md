@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | a beta at the end of milestone 0.5.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 278 / 339 features accepted, 1337 / 1450 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 278 / 339 features accepted, 1352 / 1450 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -241,15 +241,18 @@ storage model (D7), memory panel (D12, details 2026-12-10), rendering (D11, 2026
 Only what is open or needed next. Finished work and older log lines are
 in [HISTORY.md](HISTORY.md).
 
-- Milestone 0.4.0 is out as `0.1.0-beta.3`, and the user docs describe all of it
-  (#1293 for #281). Now milestone 0.5.0, in the order of `03-feature-scope.md`,
-  Building order of Phase 4 and Phase 4b, independent tasks side by side, at most
-  two part sessions (owner, 2026-12-27). Merged: every task of 0.5.0 but
-  `assistant-findings` (#194), which is built and waits for its checks. A beta may be released again, since
-  `proposals-panel` has merged. Of milestone 1.0.0 these are built and merge once 0.5.0 is
-  released, in this order: `stable-and-beta-site` (#1437 for #282), `docs-in-the-palette`
-  (#1442 for #1263), `files-with-the-diagram` (#1483 for #419),
-  `follow-and-draw-together` (#1482 for #1446) and `canvas-threads` (#1351).
+- Milestone 0.4.0 is out as `0.1.0-beta.3`. **Every feature of milestone 0.5.0 has merged**,
+  and its beta follows once the user docs describe it (`docs-for-beta-4`, #1498 for #281, four
+  parts). Of milestone 1.0.0 these are built and merge once 0.5.0 is released, in this order:
+  `stable-and-beta-site` (#1437 for #282), `docs-in-the-palette` (#1442 for #1263),
+  `files-with-the-diagram` (#1483 for #419), `follow-and-draw-together` (#1482 for #1446) and
+  `canvas-threads` (#1351, no pull request yet). Independent tasks run side by side, at most
+  two part sessions (owner, 2026-12-27).
+- Findings and quick actions of the assistant merged and folded (#1490 for #194, part issues
+  #1459 to #1464 and #1489; plan in `archive/assistant-findings/`): a review of the schema
+  comes as cards that are applied one by one or together, a suggestion says first what gets
+  lost, and Arrange tables lays out what it lists. **For the owner**, nothing waits: a look at
+  `/d/online-shop?show=assistant-findings` and `?show=assistant-arrange`.
 - The Proposals panel merged and folded (#1431 for #185, part issues #1425 to #1430;
   plan in `archive/proposals-panel/`): whoever may edit a diagram sees what a program
   proposed, looks at it on the canvas and applies, declines or reopens it, as one undo
@@ -270,8 +273,7 @@ in [HISTORY.md](HISTORY.md).
   whoever may edit a diagram asks for changes beside it, looks at the suggestion on the
   canvas and applies it as one undo step. The chat stays in the browser. A text of
   128,000 tokens passes its 50 ms with no room (52 and 71 ms, then 50): when the
-  `performance` job fails on it again, it is a task; the limit is the owner's. Not ticked:
-  AI-01.8, AI-07.2 and AI-09.1, which name findings (`assistant-findings`). **For the
+  `performance` job fails on it again, it is a task; the limit is the owner's. **For the
   owner**, nothing waits: a look at the panel in a server build, `/draw/d/online-shop?show=assistant`.
 - The MCP server merged and folded (#1412 for #216, part issues #1402 to #1411; plan
   in `archive/mcp-server/`): an agent connects to a server at `/mcp` with an API token
@@ -802,3 +804,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   19 criteria ticked, 1329 / 1442; archived.
 - 2026-12-31: Merged the photo for the avatar (#1487, five parts):
   8 criteria ticked, 1337 / 1450; archived.
+- 2026-12-31: Merged the assistant's findings (#1490, seven parts):
+  15 criteria ticked, 1352 / 1450; archived. Started `docs-for-beta-4` (#1498).

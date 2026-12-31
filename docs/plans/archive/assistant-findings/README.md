@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue assistant-findings part N from docs/plans/tasks/assistant-findings/README.md.
+Continue assistant-findings part N from docs/plans/archive/assistant-findings/README.md.
 ```
 
 The session then:
@@ -79,7 +79,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 4 Apply one, or several together (2026-12-31, local only: its tests have not run, and nobody has looked at it in a browser)
 - [x] Part 5 What gets lost, and new issues (2026-12-31, local only: its tests have not run, and nobody has looked at it in a browser)
 - [x] Part 6 Arrange tables, and ready (2026-12-31, local only: its tests have not run, nobody has looked at it in a browser, and there is no pull request yet)
-- [ ] Part 7 A smaller panel, every test run, and ready (2026-12-31: the panel is within its budget and the draft is open; its checks and the merge of `develop` after #1431 are left)
+- [x] Part 7 A smaller panel, every test run, and ready (2026-12-31, #1490 merged; all 68 checks passed on `0f157c5d`)
 
 ## Decisions
 
@@ -118,7 +118,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Handoff
 
 - **Part 7 is under way**, pull request #1490, with `develop` at `c3f043e9` (#1431) merged in. The first run, on `c683a062`, failed in `js` (`core.wasm`, D31) and in 15 tests of the server e2e shards 1 and 5. The cards' titles were `h3` below an `h1` and are `h2` now. The preview drops the id of an index of one column, so the made-up finding has one of two. The rest were mistakes of the tests: a click on a button that is marked as disabled, `.svelte-flow__node` in the preview, a review too high to show a table at first, and the canvas behind the round corners of the AI menu.
-- Left: read the check runs of the newest commit and mend what failed, then `gh pr ready`.
+- The second run, on `df04caaa` (52939223265), had two jobs that failed, server e2e shards 1 and 5; all else passed, `js` with the sizes, `performance` and CodeQL among it. Mended in `096cfd49`, tests only, and **not run yet**: the second review of the attack texts steps to its first change like the first one; what is around the AI menu is hidden by opacity, since `visibility` left the same pixels at its corner (why was not proven); the routes of `assistant-cards-loading.spec.ts` end with each test, which was flaky.
+- **Paused by the owner on 2026-12-31**, after the push of `92916182`, which has `develop` with #1487 merged in. Nobody waits for its checks.
+- Left: read the check runs of `92916182`. When all have passed, `gh pr ready 1490` at once with no further commit, and tick part 7 in Status. Else mend what failed in one push. If the AI menu still differs, look at `the-AI-menu-*-difference.png` in the artifact `playwright-results-server-e2e-4`.
 - **The panel: 54,038 bytes gzip before, 44,448 after, of 45,000, also in CI. Its budget was not changed; the one of `core.wasm` was (D31).** Measured on a local build before the owner ended those, with the WASM modules of `canvas-threads`. The other sizes fit too: Discussions panel 46,781 of 51,000, Proposals panel 17,114 of 18,000, first load 180,807 of 190,000, total 1,128,988 of 1,160,000, `core.wasm` 486,435 there and 488,580 in CI, `live-core.wasm` 567,491 of 600,000.
 - What was in the panel before, gzip: the Markdown parser 21,395 (needed for every message, and there before this plan), the panel with every card 13,669, the chat with the review of suggestions 8,570, the texts 3,533, checks and findings together 1,959, the chat's storage 1,516, words of discussions 1,430, `change-losses` 1,026, `mention-text` 940. The parser and the storage are as they were; the others are smaller, or gone from the panel.
 - Files of part 7, in `apps/web/src/lib`: new `features/assistant/answer-cards.ts`, `answer-cards-loading.svelte.ts`, `suggestion-review-loading.ts`, `without-places.ts`, `features/discussions/message-text/stored-mentions.ts`, `i18n/answer-card-messages.ts`, `i18n/message-text-messages.ts`; changed `assistant-message.svelte`, `assistant-panel.svelte`, `open-assistant.ts`, `assistant-chat-state.svelte.ts`. New test `apps/web/tests/server/assistant-cards-loading.spec.ts`; `assistant-chat-state.svelte.test.ts` waits for the import (`vi.dynamicImportSettled`). None of it has run.

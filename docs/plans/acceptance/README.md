@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 278 / 339 features, 1337 / 1450 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 278 / 339 features, 1352 / 1450 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release with threads pinned on the canvas, a person's own AI key, and following and drawing together (Phase 4b); later phases get theirs before they start.
 
@@ -391,9 +391,9 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [AL-02](06-ai-api.md#al-02-files-for-agents) | Files for agents | Phase 4 | 4 | In progress |
 | [AL-03](06-ai-api.md#al-03-the-published-patch-format) | The published patch format | Phase 4 | 5 | In progress |
 | [AI-01](06-ai-api.md#ai-01-the-assistants-panel) | The assistant's panel | Phase 4 | 8 | In progress |
-| [AI-02](06-ai-api.md#ai-02-quick-actions) | Quick actions | Phase 4 | 3 | Not started |
+| [AI-02](06-ai-api.md#ai-02-quick-actions) | Quick actions | Phase 4 | 3 | In progress |
 | [AI-03](06-ai-api.md#ai-03-generating-a-schema) | Generating a schema | Phase 4 | 6 | In progress |
-| [AI-04](06-ai-api.md#ai-04-reviewing-a-schema) | Reviewing a schema | Phase 4 | 6 | Not started |
+| [AI-04](06-ai-api.md#ai-04-reviewing-a-schema) | Reviewing a schema | Phase 4 | 6 | In progress |
 | [AI-05](06-ai-api.md#ai-05-changing-what-is-there) | Changing what is there | Phase 4 | 4 | In progress |
 | [AI-06](06-ai-api.md#ai-06-questions-and-what-the-model-sees) | Questions and what the model sees | Phase 4 | 7 | In progress |
 | [AI-07](06-ai-api.md#ai-07-seeing-applying-and-undoing-changes) | Seeing, applying and undoing changes | Phase 4 | 6 | In progress |
