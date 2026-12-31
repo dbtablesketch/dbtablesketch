@@ -241,13 +241,17 @@ storage model (D7), memory panel (D12, details 2026-12-10), rendering (D11, 2026
 Only what is open or needed next. Finished work and older log lines are
 in [HISTORY.md](HISTORY.md).
 
-- Milestone 0.4.0 is out as `0.1.0-beta.3`. **Every feature of milestone 0.5.0 has merged**,
-  and its beta follows once the user docs describe it (`docs-for-beta-4`, #1498 for #281, four
-  parts). Of milestone 1.0.0 these are built and merge once 0.5.0 is released, in this order:
+- Milestone 0.4.0 is out as `0.1.0-beta.3`. **Every feature of milestone 0.5.0 has merged,
+  and the user docs describe them** (#1498 for #281); next is its beta, `0.1.0-beta.4`. Of
+  milestone 1.0.0 these are built and merge once it is released, in this order:
   `stable-and-beta-site` (#1437 for #282), `docs-in-the-palette` (#1442 for #1263),
   `files-with-the-diagram` (#1483 for #419), `follow-and-draw-together` (#1482 for #1446) and
   `canvas-threads` (#1351, no pull request yet). Independent tasks run side by side, at most
   two part sessions (owner, 2026-12-27).
+- For the beta after this one: its notes have 107,000 of the 125,000 characters a release may
+  have, since they hold everything since the beginning until 1.0.0. **For the owner**: once
+  `ORIGIN_TRIAL_TOKEN` is set, `docs/wiki/ai-and-programs/your-own-ai.md` has to stop saying
+  that WebMCP is turned on in `chrome://flags`.
 - Findings and quick actions of the assistant merged and folded (#1490 for #194, part issues
   #1459 to #1464 and #1489; plan in `archive/assistant-findings/`): a review of the schema
   comes as cards that are applied one by one or together, a suggestion says first what gets
@@ -330,9 +334,9 @@ in [HISTORY.md](HISTORY.md).
 - **The files for Linux, macOS and Windows come last** (owner, 2026-12-29, #1349;
   D33): until 1.0.0 the server comes with Docker alone. No pull request and no
   push to `develop` tests on Windows, and no beta has server files.
-  `stable-release` brings them back. **With the next beta**
-  `docs/wiki/self-hosting/binaries.md` goes until then; the website leaves the
-  binaries out by itself when the shown release has none (#1383).
+  `stable-release` brings them back. `docs/wiki/self-hosting/binaries.md` is
+  gone until then (#1498); the website leaves the binaries out by itself when the shown
+  release has none (#1383).
 - The third beta, `0.1.0-beta.3`, is published (#1313, 2026-12-29): notes, files,
   checksums, attestations, the image and the live app checked. The 40 features it
   completes are Accepted, CM-03 too: 45 `performance` runs on `develop` passed
@@ -806,3 +810,4 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   8 criteria ticked, 1337 / 1450; archived.
 - 2026-12-31: Merged the assistant's findings (#1490, seven parts):
   15 criteria ticked, 1352 / 1450; archived. Started `docs-for-beta-4` (#1498).
+- 2026-12-31: Merged the user docs of 0.5.0 (#1498, four parts); archived.
