@@ -1,0 +1,158 @@
+# Temporary (#1485, D2 of docs/plans/tasks/steady-speed): the three speed tests that missed without a
+# reason, repeated on many runners. Only on this branch, and gone before the pull request is ready.
+# A missed limit fails nothing here: the logs are what it is for. Not in ci.yml, since the `passed`
+# gate there waits for every job.
+name: Speed samples
+
+on:
+  push:
+    branches: [feat/steady-speed]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: speed samples build
+    # The system of the jobs that run the binary.
+    runs-on: ubuntu-24.04
+    outputs:
+      measures: ${{ steps.changes.outputs.measures }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: changes
+        name: Only the docs changed, or the app or its tests too
+        run: |
+          if git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep --invert-match --quiet '^docs/'; then
+            echo "measures=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "measures=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          BEFORE: ${{ github.event.before }}
+      - if: steps.changes.outputs.measures == 'true'
+        name: Install the pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - if: steps.changes.outputs.measures == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: steps.changes.outputs.measures == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: steps.changes.outputs.measures == 'true'
+        run: bun install --frozen-lockfile
+      - if: steps.changes.outputs.measures == 'true'
+        name: Install the pinned wasm-bindgen CLI, sha256 checked (CR-04.1)
+        run: bun scripts/ci/install-wasm-bindgen.ts "$RUNNER_TEMP/wasm-bindgen"
+      - if: steps.changes.outputs.measures == 'true'
+        name: The WebAssembly modules, then the server binary with the app's server build
+        run: |
+          (cd apps/web && bun run build:wasm && bun run build:server)
+          cargo build --release -p dbtablesketch-server --locked
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          DBTABLESKETCH_COMMIT: ${{ github.sha }}
+      # In a tar file, since an artifact does not keep that the binary can be run.
+      - if: steps.changes.outputs.measures == 'true'
+        name: Pack the binary and the modules for the runners that measure
+        run: |
+          tar --create --zstd --file "$RUNNER_TEMP/speed-samples-build.tar.zst" \
+            target/release/dbtablesketch apps/web/src/lib/core/wasm-modules
+      - if: steps.changes.outputs.measures == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: speed-samples-build
+          path: ${{ runner.temp }}/speed-samples-build.tar.zst
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  samples:
+    name: speed samples (${{ matrix.runner }})
+    needs: [build]
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3, 4, 5, 6, 7, 8]
+    # ubuntu-24.04, not ubuntu-latest (26.04): Playwright's --with-deps fonts are missing there (#548).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - if: needs.build.outputs.measures != 'true'
+        run: echo "Only docs changed, nothing to measure."
+      - if: needs.build.outputs.measures == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: needs.build.outputs.measures == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: needs.build.outputs.measures == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - if: needs.build.outputs.measures == 'true'
+        run: bun install --frozen-lockfile
+      - if: needs.build.outputs.measures == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: speed-samples-build
+          path: ${{ runner.temp }}
+      - if: needs.build.outputs.measures == 'true'
+        name: Unpack them where a build puts them
+        run: tar --extract --zstd --file "$RUNNER_TEMP/speed-samples-build.tar.zst"
+      # The app's tsconfig extends one that SvelteKit writes, and Playwright reads it.
+      - if: needs.build.outputs.measures == 'true'
+        working-directory: apps/web
+        run: bunx --bun svelte-kit sync
+      - if: needs.build.outputs.measures == 'true'
+        name: Install Chromium for Playwright
+        working-directory: apps/web
+        run: bunx playwright install --with-deps chromium
+      - if: needs.build.outputs.measures == 'true'
+        name: The processor of this runner
+        run: lscpu | grep -E "^(Model name|CPU\(s\)|CPU max MHz|BogoMIPS|L3 cache)"
+      # With the trace of the collections and without it, to see what the trace costs. Every other
+      # runner begins without it, so the order is not what makes the difference.
+      - if: needs.build.outputs.measures == 'true'
+        name: The three tests, three times with the trace of the collections and three times without
+        working-directory: apps/web
+        run: |
+          order="on off"
+          if [ $((RUNNER_NUMBER % 2)) -eq 0 ]; then
+            order="off on"
+          fi
+          for tracing in $order; do
+            echo "COLLECTION_TRACING=$tracing"
+            COLLECTION_TRACING=$tracing bunx playwright test \
+              -c playwright.performance.config.ts --repeat-each=3 \
+              -g "AI-03.4 a text|PR-03.7|PF-01.5" 2>&1 | tee "$RUNNER_TEMP/samples-$tracing.log" || true
+          done
+        env:
+          RUNNER_NUMBER: ${{ matrix.runner }}
+          DBTABLESKETCH_BINARY: ${{ github.workspace }}/target/release/dbtablesketch
+      - if: always() && needs.build.outputs.measures == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: speed-samples-${{ matrix.runner }}
+          path: ${{ runner.temp }}/samples-*.log
+          retention-days: 7
+
+  passed:
+    name: speed samples passed
+    if: always()
+    needs: [build, samples]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun scripts/ci/gate.ts
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}

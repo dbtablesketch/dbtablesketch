@@ -76,12 +76,12 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D1 (2027-01-01, adviser): standing approvals apply (owner, 2026-12-03, 2026-12-05): parts commit and push to `feat/steady-speed`, CI on every part, a draft pull request and part issues; the adviser merges on green. Reason: delivery mode.
 - D2 (2027-01-01, adviser): the sampling job of part 1 is temporary: it is on this branch only and part 4 takes it out before `gh pr ready`. Reason: about one `performance` job in five failed, so a cure can only be seen in many runs, and the required checks must not change.
 - D3 (2027-01-01, adviser): no line in the changelog unless people can notice a change. Reason: the changelog is written for users.
+- D4 (2027-01-01, part 1): the sampling job is a workflow of its own, `.github/workflows/speed-samples.yml`, and not a job in `ci.yml`. Reason: `scripts/ci/workflow-gates.test.ts` (DR-02.3) lets no job of `ci.yml` stay out of the `passed` gate. It runs on a push to this branch that changes more than `docs/`, and a miss does not turn it red. Part 4 deletes the file and sets the count of Chromium jobs in that test back to 6.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 4.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D3.
-- Files: none yet.
+- Done: part 1 is under way. The log of each counted attempt of AI-03.4 (the text), PR-03.7 and PF-01.5 names the collections in its long tasks (`apps/web/tests/performance/garbage-collections.ts`), and the machine's speed is logged before and after each.
+- Left: read the samples of `speed-samples.yml` and put their table here (part 1), then parts 2 to 4.
+- Decisions: D1 to D4.
+- Files: see Done; the workflow and its count in `scripts/ci/workflow-gates.test.ts` are temporary (D4).
 - Open questions: none.

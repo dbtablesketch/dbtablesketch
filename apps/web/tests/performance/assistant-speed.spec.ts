@@ -34,8 +34,14 @@ import {
   waitForEndOfLongText,
   waitInPage,
 } from "../server/long-answer-steps";
-import { describeLongFrames, recordLongTasks, takeLongTasks } from "../server/long-task-steps";
+import {
+  describeLongFrames,
+  longTaskSpansTaken,
+  recordLongTasks,
+  takeLongTasks,
+} from "../server/long-task-steps";
 import { expect, test } from "../server/server-fixture";
+import { traceCollections, withMachineSpeed } from "./garbage-collections";
 
 const { assistant: budget } = JSON.parse(
   readFileSync(new URL("../../../../performance-budgets.json", import.meta.url), "utf8"),
@@ -61,7 +67,8 @@ test.afterEach(() => provider.close());
 
 /**
  * Measures until an attempt has no task that is too long, or no attempt is left. Each attempt has the page
- * loaded anew by `prepare`, so that none pays for the garbage of the one before.
+ * loaded anew by `prepare`, so that none pays for the garbage of the one before. With
+ * `namesCollections` the log also has the garbage collections in each long task (#1485).
  */
 async function expectNoLongTask(
   page: Page,
@@ -69,6 +76,7 @@ async function expectNoLongTask(
   what: string,
   prepare: (page: Page) => Promise<void>,
   measure: (page: Page) => Promise<void>,
+  { namesCollections = false }: { namesCollections?: boolean } = {},
 ): Promise<void> {
   const lines: string[] = [];
   let longest = Infinity;
@@ -80,14 +88,16 @@ async function expectNoLongTask(
     await prepare(page);
     // What the attempt before left behind is collected now, and not in the middle of this one.
     await page.requestGC();
+    const collectionTrace = namesCollections ? await traceCollections(page) : undefined;
     await takeLongTasks(page);
     await measure(page);
     const longTasks = await takeLongTasks(page);
     const longFrames = await describeLongFrames(page);
+    const collections = (await collectionTrace?.stop(await longTaskSpansTaken(page))) ?? [];
     longest = Math.max(0, ...longTasks);
     lines.push(
       `${what}, attempt ${attempt}, tasks over 50 ms: ${longTasks.join(", ") || "none"}`,
-      ...longFrames.slice(0, 8).map((line) => `  ${line}`),
+      ...[...collections, ...longFrames.slice(0, 8)].map((line) => `  ${line}`),
     );
   }
   const summary = lines.join("\n");
@@ -162,9 +172,13 @@ test(`AI-03.5 two Continues after 300 tables make no main-thread task over ${bud
 
 test(`AI-03.4 a text of 128,000 tokens makes no main-thread task over ${budget.longestTaskMilliseconds} ms`, async ({
   page,
+  browser,
 }, testInfo) => {
   test.setTimeout(300_000);
-  await expectNoLongTask(page, testInfo, "A text of 128,000 tokens", startNewChat, readLongText);
+  const what = "A text of 128,000 tokens";
+  await withMachineSpeed(browser, what, () =>
+    expectNoLongTask(page, testInfo, what, startNewChat, readLongText, { namesCollections: true }),
+  );
 });
 
 /** Has the long chat kept, on a page that was just loaded, with the panel closed. */
