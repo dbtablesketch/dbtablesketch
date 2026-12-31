@@ -108,6 +108,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D21 (2026-12-31, part 8, in place of D15's glide): each message says when it was sent, on a clock of the editor's own, and what comes is played 140 ms later beside the time that messages take, and up to 150 ms more when some come later than others. After a gap it goes on from where it stopped, faster until it is there. Reason: a delay that stays the same looks smooth, and one glide for each message that comes stops whenever the next one is late.
 - D22 (2026-12-31, part 8): the points of a stroke have no times of their own and are spread over the time since the message before; the laser's places have one each. Reason: a time for each point would be half as much memory again for the server, and the hand's pace within 100 ms is not seen.
 - D23 (2026-12-31, part 8): the laser's trail stays straight pieces between places 24 ms apart or more, and no curve is worked out. Reason: a circle of 150 px in a second then stays within a pixel, where 3 are allowed.
+- D24 (2026-12-31, part 9): a stroke by hand is drawn in pieces of 64 lines at any time, not only while it grows; one's own drawings are raw state whose strokes are replaced and never changed; the laser's glow is a gradient with the strengths of the blur, and the trail fades by `stroke-opacity`. Reason: nothing is drawn anew when a stroke ends, undo and what is sent keep the same objects, and an element with `opacity` or a filter is painted apart in each frame.
 
 ## Handoff
 
@@ -159,8 +160,50 @@ None: the output is the code and its tests. Handoff carries what the next part n
   others and oneself draw, 4 times slower       32.6%  5.5%    0.8%   0.6%    0.93 ms       5.46 ms    60        17 ms          0 ms
   ```
 
-- The run of the push with the smoothing gives the "after". Part 9 sets them side by side here before it changes
-  anything. The page is not busy: with five people drawing 9.1%, and no task over 50 ms. What was seen as lag are the
+- **After part 8 and before part 9**, the same tables of run 52913777845 on `1f595aa9`, all 46 tests passed:
+
+  ```text
+  What the watcher sees
+                                     frames  moved   longest stop  longest jump  delay, middle  delay, 95 of 100  trail off by  the pen itself
+  stroke                             239     100.0%  17 ms         7.5 px        158 ms         159 ms            0.0 px        60 moves/s, longest pause 21 ms
+  laser                              239     100.0%  18 ms         17.6 px       159 ms         160 ms            1.2 px        60 moves/s, longest pause 20 ms
+  stroke, messages up to 80 ms late  239     100.0%  18 ms         8.1 px        268 ms         307 ms            0.0 px        60 moves/s, longest pause 24 ms
+  laser, messages up to 80 ms late   239     100.0%  24 ms         20.6 px       223 ms         224 ms            1.4 px        60 moves/s, longest pause 24 ms
+
+  From the pen to the other screen
+          frames  moved   longest stop  longest jump  delay, middle  delay, 95 of 100  trail off by  the pen itself
+  stroke  239     100.0%  26 ms         8.0 px        156 ms         158 ms            0.0 px        60 moves/s, longest pause 23 ms
+  laser   239     100.0%  19 ms         17.3 px       158 ms         158 ms            1.3 px        60 moves/s, longest pause 20 ms
+
+  What drawing together costs
+                                                 busy   script  style  layout  script/frame  all/frame  frames/s  longest frame  longest task  server
+  nobody shares                                  0.5%   0.1%    0.0%   0.0%    0.02 ms       0.09 ms    60        17 ms          0 ms          0.0%
+  nobody shares, 4 times slower                  1.2%   0.2%    0.0%   0.0%    0.03 ms       0.20 ms    60        17 ms          0 ms          0.0%
+  five move their pointers                       4.8%   0.8%    0.8%   0.0%    0.13 ms       0.80 ms    60        17 ms          0 ms          1.2%
+  five move their pointers, 4 times slower       23.8%  2.6%    2.8%   0.0%    0.44 ms       4.11 ms    58        67 ms          0 ms          1.2%
+  five draw                                      12.0%  3.2%    0.3%   0.3%    0.54 ms       2.01 ms    60        17 ms          0 ms          1.6%
+  five draw, 4 times slower                      44.8%  12.9%   0.9%   1.1%    2.23 ms       7.72 ms    58        33 ms          0 ms          1.6%
+  five use the laser                             20.3%  5.6%    2.2%   0.2%    0.94 ms       3.41 ms    60        17 ms          0 ms          1.2%
+  five use the laser, 4 times slower             76.6%  23.8%   9.9%   1.0%    4.01 ms       12.91 ms   59        17 ms          0 ms          1.6%
+  a stroke of 100 points grows                   7.1%   1.2%    0.1%   0.2%    0.20 ms       1.19 ms    60        17 ms          0 ms          0.0%
+  a stroke of 100 points grows, 4 times slower   28.9%  5.7%    0.5%   0.9%    0.96 ms       4.86 ms    60        17 ms          0 ms          0.0%
+  a stroke of 3000 points grows                  10.4%  3.4%    0.1%   0.5%    0.58 ms       1.76 ms    60        17 ms          0 ms          0.4%
+  a stroke of 3000 points grows, 4 times slower  41.3%  15.2%   0.5%   2.1%    2.55 ms       6.96 ms    60        17 ms          0 ms          0.4%
+
+  The design preview
+                 frames  moved   longest stop  longest jump
+  Omar's laser   0       0.0%    0 ms          0.0 px
+  Sara's stroke  239     100.0%  20 ms         3.3 px
+                                                busy   script  style  layout  script/frame  all/frame  frames/s  longest frame  longest task  server
+  others' drawings stand still                  0.5%   0.1%    0.0%   0.0%    0.01 ms       0.08 ms    60        17 ms          0 ms
+  others' drawings stand still, 4 times slower  0.8%   0.2%    0.0%   0.0%    0.03 ms       0.13 ms    60        17 ms          0 ms
+  others draw                                   10.1%  2.5%    0.9%   0.2%    0.42 ms       1.70 ms    60        17 ms          0 ms
+  others draw, 4 times slower                   37.7%  7.8%    3.5%   0.5%    1.31 ms       6.35 ms    60        17 ms          0 ms
+  others and oneself draw                       14.3%  3.6%    1.0%   0.2%    0.60 ms       2.39 ms    60        17 ms          0 ms
+  others and oneself draw, 4 times slower       54.2%  12.8%   4.4%   0.6%    2.17 ms       9.14 ms    60        17 ms          0 ms
+  ```
+
+- The page was not busy before part 8: with five people drawing 9.1%, and no task over 50 ms. What was seen as lag are the
   stops and corners of the laser, and the preview's ten pictures a second.
 - Why there were none: the first run (52902253477 on `730ec9d4`) stopped in the tests of RT-09.9 to RT-09.11, which
   pressed Ctrl/Cmd+0, and that does nothing while presenting. They zoom with `=` now. "100%" in
@@ -176,7 +219,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
   | others and oneself draw, 4 times slower | 64.2% | 1.99 ms | 10.89 ms | 59 |
 
   Sara's stroke moved in 16.3% of 240 frames, stood still for up to 149 ms and jumped up to 17.6 px. Omar's laser
-  has no numbers: that recording had 0 frames. The cause is not known; look whether it has some in the next run.
+  has no numbers in either run: the recorder looked for Svelte Flow's viewport, which the preview does not have. Part 9
+  mended it.
   Now the preview draws with each frame, so more frames move and the page is busier than in this table.
 - New in part 8 (D21 to D23, `09-core-interface.md`): `drawing` and each person in `drawings` have `at`; the step
   `laser` has `at` and `way`; the server keeps the laser's last 32 places for the editors that lack them;
@@ -316,7 +360,7 @@ of `presence-crowd-steps.ts` (`presence-crowd.spec.ts`, `presence-speed.spec.ts`
   icon. Dragging a table to the canvas's edge scrolls and does not end following. A table that is being
   dragged when the leader begins to present goes back to its place, since presenting is read-only (read in the
   code, not tried).
-- Decisions: D1 to D23.
+- Decisions: D1 to D24.
 - Files: `apps/web/src/lib/features/canvas-ui/presentation/` (`drawing-together.svelte.ts`, `drawing-sender.ts`,
   `drawing-steps.ts`, `shared-drawings.svelte.ts`, `drawing-glide.ts`, `drawing-server-copy.ts` for the tests),
   `apps/web/src/lib/features/canvas/other-people-layer.svelte`, `apps/web/src/lib/features/live/live-session.svelte.ts`,

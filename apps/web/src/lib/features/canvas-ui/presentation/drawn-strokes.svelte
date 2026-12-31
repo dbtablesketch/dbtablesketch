@@ -6,9 +6,10 @@
   import {
     drawingColorTokens,
     type DrawingStroke,
-    type Point,
     textLineHeight,
   } from "./presentation-drawing.svelte.ts";
+  import HandStroke from "./hand-stroke.svelte";
+  import { linePath } from "./stroke-pieces.ts";
 
   type Props = {
     strokes: readonly DrawingStroke[];
@@ -18,16 +19,6 @@
   };
 
   let { strokes, zoom, editingStrokeId = null }: Props = $props();
-
-  function polyline(points: Point[]): string {
-    const [first, ...rest] = points;
-    if (!first) {
-      return "";
-    }
-    // A single click draws a dot: a zero-length segment with a round cap.
-    const tail = rest.length > 0 ? rest : [first];
-    return `M${first.x} ${first.y} ${tail.map((point) => `L${point.x} ${point.y}`).join(" ")}`;
-  }
 
   /** The two sides of an arrowhead at the end of a straight arrow. */
   function arrowHead(stroke: DrawingStroke): string {
@@ -85,18 +76,10 @@
     {/if}
   {:else if stroke.tool === "arrow"}
     <g data-drawing={stroke.tool} stroke={color} stroke-width={stroke.width}>
-      <path d={polyline(stroke.points)} stroke-linecap="round" />
+      <path d={linePath(stroke.points)} stroke-linecap="round" />
       <path d={arrowHead(stroke)} stroke-linecap="round" stroke-linejoin="round" />
     </g>
   {:else}
-    <path
-      data-drawing={stroke.tool}
-      d={polyline(stroke.points)}
-      stroke={color}
-      stroke-width={stroke.width}
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      opacity={stroke.tool === "highlighter" ? 0.35 : 1}
-    />
+    <HandStroke {stroke} {color} />
   {/if}
 {/each}

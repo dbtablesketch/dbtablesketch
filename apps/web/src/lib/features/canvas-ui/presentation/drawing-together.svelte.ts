@@ -54,9 +54,8 @@ export class DrawingTogether implements DrawingSharing {
         if (!this.isOn) {
           return;
         }
-        const { draftStroke } = drawing;
-        void [drawing.strokes, drawing.laserTrail, drawing.color, drawing.laserSize];
-        void [draftStroke?.points, draftStroke?.points.length];
+        void [drawing.strokes, drawing.draftStroke, drawing.laserTrail];
+        void [drawing.color, drawing.laserSize];
         untrack(() => this.noteDrawing());
       });
     });

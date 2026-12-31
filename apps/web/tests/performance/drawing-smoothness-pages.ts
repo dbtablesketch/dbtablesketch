@@ -187,9 +187,12 @@ async function startSeeing(page: Page, thing: DrawnThing, userId?: string): Prom
       const seen: SeenDrawing = { frames: [], trailPlaces: [] };
       const recorder = { seen, isRecording: true };
       (window as unknown as { drawingRecorder: typeof recorder }).drawingRecorder = recorder;
-      const viewport = document.querySelector<HTMLElement>(".svelte-flow__viewport")!;
       const strokeEnd = (): Place | null => {
-        const path = [...document.querySelectorAll(`${layerSelector} path[data-drawing]`)].at(-1);
+        // A long stroke is drawn in pieces, the newest last.
+        const paths = document.querySelectorAll(
+          `${layerSelector} path[data-drawing], ${layerSelector} [data-drawing] path`,
+        );
+        const path = [...paths].at(-1);
         // Every command of a path with absolute places ends with the place it goes to.
         const numbers = path
           ?.getAttribute("d")
@@ -199,17 +202,10 @@ async function startSeeing(page: Page, thing: DrawnThing, userId?: string): Prom
         return x === undefined || y === undefined ? null : { x, y };
       };
       const laserPlace = (): Place | null => {
-        const dot = document.querySelector(`${layerSelector} [data-laser-dot]`);
-        if (dot === null) {
-          return null;
-        }
-        const box = dot.getBoundingClientRect();
-        const origin = viewport.getBoundingClientRect();
-        const zoom = origin.width / viewport.offsetWidth;
-        return {
-          x: (box.left + box.width / 2 - origin.left) / zoom,
-          y: (box.top + box.height / 2 - origin.top) / zoom,
-        };
+        const dot = document.querySelector<SVGGraphicsElement>(`${layerSelector} [data-laser-dot]`);
+        // Where it is in its svg, which has the places of the diagram.
+        const placed = dot?.getCTM();
+        return placed ? { x: placed.e, y: placed.f } : null;
       };
       const noteTrail = (at: number) => {
         const pieces = document.querySelectorAll<SVGGeometryElement>(

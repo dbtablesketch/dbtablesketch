@@ -599,6 +599,14 @@ core, except the live position of a node during and right after a gesture
   and `SharedDrawings` keeps what the others share, by connection and apart
   from one's own drawings, so undo, Clear all and the eraser cannot reach it.
   With a new connection all is told anew
+- What the others draw is played a little later than it was drawn
+  (`drawing-glide.ts`): each message has its time on the clock of whoever
+  draws, so strokes and lasers go on without a stop when one comes late
+- A stroke and its points are never changed, only replaced. A stroke by hand
+  is drawn in pieces of 64 lines (`stroke-pieces.ts`), of which only the last
+  changes while it grows, so a frame costs the same however long it is. A
+  piece of the laser's trail fades by its `stroke-opacity`, and its glow is a
+  gradient: `opacity` and a blur are painted apart, again in every frame
 - The code editor knows only a `CodeEditorFollower`. `CodePresence` asks the
   core how the editor's text differs from the server's
   (`live.read_code_edits`), once for each pair of revisions, and moves places

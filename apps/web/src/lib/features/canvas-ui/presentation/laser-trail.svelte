@@ -26,34 +26,55 @@
   const laserDotRadius: Record<StrokeSize, number> = { thin: 4, medium: 6, thick: 10 };
   const laserTrailWidth: Record<StrokeSize, number> = { thin: 2, medium: 4, thick: 8 };
 
+  /**
+   * The glow around the dot: how strong it is at each part of its radius. It is the dot blurred by its
+   * own radius, worked out once, since a blur would be made anew in every frame that the dot moves.
+   */
+  const glowStrengths: readonly (readonly [part: number, strength: number])[] = [
+    [0, 0.393],
+    [0.111, 0.37],
+    [0.222, 0.307],
+    [0.333, 0.225],
+    [0.444, 0.145],
+    [0.556, 0.082],
+    [0.667, 0.04],
+    [0.778, 0.017],
+    [0.889, 0.007],
+    [1, 0],
+  ];
+  /** The glow's radius, in radii of the dot. */
+  const glowReach = 3.6;
+  const glowId = $props.id();
+
+  const color = $derived(drawingColorTokens[laserColor]);
+  const dotRadius = $derived(laserDotRadius[laserSize] / zoom);
   const laserDot = $derived(laserTrail.at(-1));
 </script>
 
-{#each laserTrail.slice(1) as trailPoint, index (trailPoint.time)}
-  {@const previous = laserTrail[index]}
-  {#if previous}
-    <line
-      x1={previous.x}
-      y1={previous.y}
-      x2={trailPoint.x}
-      y2={trailPoint.y}
-      stroke={drawingColorTokens[laserColor]}
-      stroke-width={laserTrailWidth[laserSize] / zoom}
-      stroke-linecap="round"
-      opacity={Math.min(1, Math.max(0, 1 - (now - trailPoint.time) / laserTrailLifetime)) * 0.8}
-    />
-  {/if}
-{/each}
+<g stroke={color} stroke-width={laserTrailWidth[laserSize] / zoom} stroke-linecap="round">
+  {#each laserTrail.slice(1) as trailPoint, index (trailPoint.time)}
+    {@const previous = laserTrail[index]}
+    {#if previous}
+      <!-- The stroke fades and not the element: an element that is see-through is painted apart. -->
+      <line
+        x1={previous.x}
+        y1={previous.y}
+        x2={trailPoint.x}
+        y2={trailPoint.y}
+        stroke-opacity={Math.min(1, Math.max(0, 1 - (now - trailPoint.time) / laserTrailLifetime)) *
+          0.8}
+      />
+    {/if}
+  {/each}
+</g>
 {#if laserDot}
-  <circle
-    data-laser-dot
-    data-laser-color={laserColor}
-    cx={laserDot.x}
-    cy={laserDot.y}
-    r={laserDotRadius[laserSize] / zoom}
-    fill={drawingColorTokens[laserColor]}
-    style="filter: drop-shadow(0 0 {laserDotRadius[laserSize] / zoom}px {drawingColorTokens[
-      laserColor
-    ]});"
-  />
+  <radialGradient id={glowId}>
+    {#each glowStrengths as [part, strength] (part)}
+      <stop offset={part} stop-color={color} stop-opacity={strength} />
+    {/each}
+  </radialGradient>
+  <g transform="translate({laserDot.x} {laserDot.y})">
+    <circle r={dotRadius * glowReach} fill="url(#{glowId})" />
+    <circle data-laser-dot data-laser-color={laserColor} r={dotRadius} fill={color} />
+  </g>
 {/if}
