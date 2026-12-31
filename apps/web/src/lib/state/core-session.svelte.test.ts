@@ -92,7 +92,8 @@ describe("CoreSession", () => {
 
     await session.apply("Diagram locked", [{ op: "diagram.lock", locked: true }]);
     expect(session.isDiagramLocked).toBe(true);
-    expect(session.announcer.message).toContain("Diagram locked");
+    // The announcer clears its message and sets the new one on the next turn.
+    await expect.poll(() => session.announcer.message).toBe("Diagram locked");
     const lockedBytes = await session.serialize();
 
     const ops = [{ op: "diagram.lock" as const, locked: false }];
