@@ -222,6 +222,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
   has no numbers in either run: the recorder looked for Svelte Flow's viewport, which the preview does not have. Part 9
   mended it.
   Now the preview draws with each frame, so more frames move and the page is busier than in this table.
+- Run 52913777845 on `1f595aa9` had one failure, `acceptance`: `avatars`, `avatars_beside_names`, `avatars_not_in_public`
+  and `live_drawings` were not in the list of `scripts/ci/server-tests-on-both-databases.ts`. Part 9 added them, and
+  the check passes with the reports of that run. Every other test there passed, the server e2e shards too.
 - New in part 8 (D21 to D23, `09-core-interface.md`): `drawing` and each person in `drawings` have `at`; the step
   `laser` has `at` and `way`; the server keeps the laser's last 32 places for the editors that lack them;
   `drawing-glide.ts` has the clock (`playAfterNews`, `playedUntil`); a message the network could not take is tried
