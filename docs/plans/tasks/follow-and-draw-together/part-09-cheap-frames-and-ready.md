@@ -20,6 +20,11 @@ A long talk with many drawings is as light as its first stroke.
 - The numbers from before part 8 are of run 52910322359, and those after it of the run on this branch's newest push. The adviser puts the first ones into Handoff; set the second ones beside them before anything is changed.
 - `glidingStroke` copies the points of a growing stroke in each frame, also while it only waits for its time (`[...from]`), and `polyline` writes the whole path anew: that is the cost that grows with the length.
 - `b9980fbf` is in `develop` now with all of #1444 (`706e9e25`). Bring `develop` in with your first push.
+- **After part 8**, the `performance` job of run 52913777845 on `1f595aa9`, all 46 tests passed (its log: `~/prefetch/dbtablesketch/follow-and-draw-together/performance-after.txt`, the one before: `before-clean.txt`). First attempts, before and after: the laser moved in 86.6% and 100% of the frames, its longest stop 200 and 18 ms, its trail 61.7 and 1.2 px off; with messages up to 80 ms late 72.8% and 100%, 150 and 24 ms. A stroke 100% and 100%. The delay in the middle 117 to 121 and 158 to 159 ms: the price of the smoothing. The preview's stroke 16.2% and 100%, 185 and 20 ms.
+- **What it costs now**, before and after part 8: five draw 9.1 and 12.0% busy, 30.5 and 44.8% on a processor four times slower; five use the laser 11.3 and 20.3%, 45.4 and 76.6%; a stroke of 100 points 5.8 and 7.1%, of 3000 points 8.7 and 10.4% (34.9 and 41.3%); the server 1.2 and 1.6% of a core. The two runs may have had different processors, so read them as a direction. **Begin with the laser of others**, the dearest line, then the growing stroke.
+- The same commit can pass and fail on two runners (#1485). From #1484 on the job prints its processor: compare numbers of the same processor when you can.
+- Hold your first push until the three jobs `server e2e (1/5)`, `(2/5)` and `(3/5)` of run 52913777845 have ended, and mend what they find in a commit of its own.
+- It belongs to 1.0.0: mark it ready, the adviser merges it after 0.5.0.
 
 ## Code
 
