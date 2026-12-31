@@ -67,7 +67,7 @@ describe("design preview export source", () => {
       noCode,
       appAddress,
     );
-    expect(source.includesDiagramAtFirst?.()).toBe(true);
+    expect(source.includesDiagramAtFirst()).toBe(true);
     expect(source.htmlFileAddress?.()).toBe("https://example.com/app/");
     expect(source.canWrite(formatNamed("diagramHtml"))).toBe(false);
   });

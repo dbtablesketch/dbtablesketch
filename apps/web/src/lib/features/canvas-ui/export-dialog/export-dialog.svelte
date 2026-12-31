@@ -98,9 +98,7 @@
   const isPixelImage = $derived(
     format.optionsKind === "lossyImage" || format.optionsKind === "png",
   );
-  const hasDiagramOption = $derived(
-    format.holdsDiagramOption === true && source.includesDiagramAtFirst !== undefined,
-  );
+  const hasDiagramOption = $derived(format.holdsDiagramOption === true);
   const imageSize = $derived(
     isPixelImage ? source.imageSize(scopeChoice, scaleFactors[imageScale] ?? 1.25) : null,
   );
@@ -165,7 +163,7 @@
     if (isOpen) {
       source.prepare();
       // Untracked: what the page says changes nothing while the dialog is open.
-      includeDiagram = untrack(() => source.includesDiagramAtFirst?.() ?? false);
+      includeDiagram = untrack(() => source.includesDiagramAtFirst());
     }
   });
 

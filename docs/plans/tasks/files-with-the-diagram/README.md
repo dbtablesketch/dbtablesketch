@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-30.
 - [x] Part 1 In the dialog of the preview (2026-12-31, no test and no measurement has run yet, see Handoff)
-- [ ] Part 2 A picture that holds it
+- [x] Part 2 A picture that holds it (2026-12-31, no test has run yet, see Handoff)
 - [ ] Part 3 Read with suspicion
 - [ ] Part 4 Opened everywhere
 - [ ] Part 5 One HTML file
@@ -95,18 +95,20 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - A download from a `blob:` address works there. Firefox: yes since version 54 (https://bugzilla.mozilla.org/show_bug.cgi?id=1329822, fixed and verified). Chromium: probably (verify), that report only says that its `blob:` addresses of a file are `blob:null/...`. WebKit: open (verify), nothing was found about it.
   - Part 6's way stays as planned, since no source says no. The two open ones are WebKit's: the long hash and the download.
 - D8 (2026-12-31, part 1): the dialog shows the option only when its source has `includesDiagramAtFirst`, and the address only when it has `htmlFileAddress`. The editor has neither yet; parts 2 and 5 add them and then make both required. Reason: no unfinished option in the editor, and no name of a page in the dialog.
+- D9 (2026-12-31, part 2): the names in the files, which never change once released (`diagram-in-image-format.ts`): the PNG chunk's keyword is `dbtablesketch`, with no language and no translated keyword; the SVG's element is `<dbtablesketch:diagram xmlns:dbtablesketch="https://github.com/shibbirweb/dbtablesketch">`, in one `<metadata>` right before `</svg>`, holding plain base64 of the zlib bytes. Reason: the repository's address is ours and outlives a move of the website.
+- D10 (2026-12-31, part 2): the writer is loaded with the first export that needs it and by the idle prefetch (`app-prefetch.ts`). Reason: PG-10.2, PNG and SVG are downloaded with the network gone too.
 
 ## Handoff
 
-- Done: part 1, committed and not pushed. The preview's export dialog has "Include the diagram" for PNG and SVG (on each time it opens) and HTML file under Code with its line and address. The editor lists HTML file and says "HTML file export is not available yet."; it shows no option.
-- Local checks: Prettier, ESLint and the type check found nothing in what changed. `bun run check` as a whole still ends with 5 errors in `apps/web/src/lib/core/`, all "Cannot find module './wasm-modules/...'": the WebAssembly modules are not built in this worktree. No Rust changed.
-- **Not run yet**: `export-with-diagram-preview.spec.ts` (new, 7 tests), the changed `export-dialog-formats.spec.ts` (EX-11.1), `export-design-preview.spec.ts`, `preview-export-source.test.ts`, `editor-export-source.test.ts` (EX-11.3) and `crates/dbtablesketch-wasm/tests/wasm-core.test.ts` (EX-11.4). `firstLoadGzipBytes` was not measured: the texts and the new format are in the first load.
+- Done: parts 1 and 2, committed and not pushed. In the editor PNG and SVG hold the diagram when Include the diagram is on: on in static mode, on `/draw` and for a public diagram, off for one that is private, not saved on the server yet, or no longer this person's. The document and the drawing are asked for together. When the diagram cannot be put in, nothing is downloaded and the dialog says so. The HTML file is still "not available yet" in the editor.
+- Local checks: Prettier and ESLint find nothing. The type check has only the 5 errors of before in `apps/web/src/lib/core/` ("Cannot find module './wasm-modules/...'"): the WebAssembly modules are not built in this worktree. No Rust changed.
+- **Not run yet**, of part 2: `png-chunks.test.ts`, `write-diagram-into-image.test.ts`, the three new tests of `editor-export-source.test.ts` (EX-13.1 to EX-13.3), `tests/e2e/export-with-diagram.spec.ts`, `tests/server/export-with-diagram.spec.ts` (new) and `export-with-diagram-preview.spec.ts`, whose option tests now run on both pages. Existing tests that go through the changed code: `core-wasm-export-loading.spec.ts` (PG-10.2, every format offline), `export-every-format.spec.ts`, `export-images.spec.ts`, `sharing-image.spec.ts`, `discussions-badges-hidden.spec.ts`.
+- **Not run yet**, of part 1: `export-dialog-formats.spec.ts` (EX-11.1), `export-design-preview.spec.ts`, `preview-export-source.test.ts`, `editor-export-source.test.ts` (EX-11.3) and `crates/dbtablesketch-wasm/tests/wasm-core.test.ts` (EX-11.4). `firstLoadGzipBytes` and `totalGzipBytes` were not measured for either part.
 - **For the adviser, before part 6**: the measurement in three browsers is ready in `~/prefetch/dbtablesketch/files-with-the-diagram/from-the-disk/` and has never run; `job.yml` there says how. Write its answers and the run into D7. Playwright's WebKit on Linux is not Safari: a yes there is a strong hint, no proof.
-- Checked by the adviser on the commit `e370bcda` (part 1) read against the looks of EX-13.1 and EX-14.1, nothing found; no test of it has run, and neither has the measurement of D7.
-- Left: parts 2 to 7.
-- For part 2: `ExportOptions.includeDiagram` reaches `write` already, false for every other format. Give the editor's source `includesDiagramAtFirst`, make it required in `export-source.ts`, and take the option's half out of the test "the editor shows no option yet ..." in `export-with-diagram-preview.spec.ts`.
-- For part 5: the format's id is `diagramHtml`. Give the editor's source `htmlFileAddress`. These say today that the editor does not write it and change with part 5: the exception in `editor-export-source.test.ts` (EX-11.3), the other half of the test named above, `export-every-format-pages.ts` (add the format; its pattern for file names allows one ending, `.dbts.html` has two), and `website/lib/landing/product-facts.ts` with the comparison, which follow `editor-written-formats.ts`.
-- CHANGELOG has no line yet, since nobody can use either in the editor: parts 2 and 5 add theirs.
-- Decisions: D7, D8. EX-11.1 and EX-11.4 now name the HTML file, since the dialog lists it.
-- Files: `export-dialog.svelte`, `export-source.ts`, `export-formats.ts`, `editor-messages.ts`, `preview-export-source.ts`, `preview-editor.svelte` and the tests above.
+- Left: parts 3 to 7.
+- For part 3: `pngChunks` checks the bounds and throws on a file that is no PNG or was cut; it does not check checksums, `checksumOfChunk(type, data)` against `chunk.checksum` does. Its errors are for developers: the reader gives its own messages. The names are in `diagram-in-image-format.ts` (D9). `tests/e2e/images-with-diagram.ts` has readers for tests that are not ours.
+- For part 4: the changelog line for PNG and SVG is in, and says nothing of opening them; add that there. The landing page's comparison (`website/lib/landing/feature-comparison.ts`) has no row yet: add it once images can be opened, wrapped in `mergedAfter`.
+- For part 5: the format's id is `diagramHtml`. Give the editor's source `htmlFileAddress` and make it required in `export-source.ts`. These say today that the editor does not write it and change with part 5: the exception in `editor-export-source.test.ts` (EX-11.3), the test "the editor says that the HTML file is not available yet" in `export-with-diagram-preview.spec.ts`, `export-every-format-pages.ts` (add the format; its pattern for file names allows one ending, `.dbts.html` has two), and `website/lib/landing/product-facts.ts` with the comparison, which follow `editor-written-formats.ts`. Its changelog line is part 5's.
+- Decisions: D7 to D10.
+- Files of part 2: `apps/web/src/lib/features/import-export/diagram-in-image/` (new), `editor-export-source.ts`, `export-source.ts`, `export-dialog.svelte`, `diagram-editor.svelte`, `app-prefetch.ts`, `editor-messages.ts`, `CHANGELOG.md` and the tests above.
 - Open questions: none.

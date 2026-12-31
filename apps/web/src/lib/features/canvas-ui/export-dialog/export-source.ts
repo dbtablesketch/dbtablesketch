@@ -55,11 +55,8 @@ export type ExportSource = {
   downloadNote: (format: ExportFormat, formatLabel: string) => string;
   /** The image's size at a scale for the scope, or null when the scope has no tables. */
   imageSize: (scope: ExportScopeChoice, scale: number) => ImageSize | null;
-  /**
-   * Whether "Include the diagram" is on when the dialog opens (EX-13.1), asked each time. Left out
-   * by a page that cannot put the diagram into an image yet: it shows no option.
-   */
-  includesDiagramAtFirst?: () => boolean;
+  /** Whether "Include the diagram" is on when the dialog opens (EX-13.1), asked each time. */
+  includesDiagramAtFirst: () => boolean;
   /** The app's address that the HTML file opens (EX-14.1); left out by a page that names none yet. */
   htmlFileAddress?: () => string;
   /**

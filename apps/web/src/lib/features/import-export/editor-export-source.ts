@@ -43,6 +43,7 @@ import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 import type { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
 import type { GridStyle } from "#lib/state/layout-state.svelte.ts";
 
+import { loadDiagramIntoImage } from "./diagram-in-image/load-diagram-into-image.ts";
 import { downloadBlob, downloadFile } from "./download-file.ts";
 import {
   coreWrittenFormats,
@@ -104,6 +105,11 @@ export type EditorExportDependencies = {
   canvasLook: () => CanvasLook;
   /** The open diagram as it is now, with what is not saved yet. */
   readDocument: () => Promise<Diagram>;
+  /**
+   * Whether the diagram is on a server and not public there as far as this page knows, so that an
+   * image holds it only when the person says so (EX-13.1).
+   */
+  isPrivateOnServer: () => boolean;
 };
 
 const rasterMediaTypes: Record<string, RasterMediaType> = {
@@ -206,12 +212,32 @@ function coreOptionsFor(format: ExportFormat, options: ExportOptions): Record<st
 }
 
 export function createEditorExportSource(dependencies: EditorExportDependencies): ExportSource {
-  const { session, index, canvasLook, readDocument } = dependencies;
+  const { session, index, canvasLook, readDocument, isPrivateOnServer } = dependencies;
   const labels = editorMessages.exportDialog;
   const canWrite = (format: ExportFormat) =>
     isImageFormat(format) ||
     pageWrittenFormats.includes(format.id) ||
     coreFormatFor(format, session.dialect) !== null;
+
+  /** The scope's document as the JSON export writes it (EX-06.1), to be put into an image. */
+  async function readScopeDocument(scope: ExportScopeChoice): Promise<ArrayBuffer> {
+    try {
+      return (await session.exportFile("json", coreScopeFor(scope), {})).bytes;
+    } catch (error) {
+      throw new Error(labels.diagramNotIncluded, { cause: error });
+    }
+  }
+
+  /** The image with the document in it; the person hears it when that fails, and gets no file. */
+  async function putDiagramInto<Image>(
+    write: (writer: Awaited<ReturnType<typeof loadDiagramIntoImage>>) => Promise<Image>,
+  ): Promise<Image> {
+    try {
+      return await write(await loadDiagramIntoImage());
+    } catch (error) {
+      throw new Error(labels.diagramNotIncluded, { cause: error });
+    }
+  }
 
   async function writeImage(
     format: ExportFormat,
@@ -227,7 +253,12 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
     if (size.isTooLarge) {
       throw new Error(labels.imageTooLargeToWrite);
     }
-    const render = await session.renderScope(renderScopeFor(scope, index));
+    const holdsDiagram = format.holdsDiagramOption === true && options.includeDiagram;
+    // Asked for together, so no edit comes between what is drawn and what the image holds.
+    const [render, diagramDocument] = await Promise.all([
+      session.renderScope(renderScopeFor(scope, index)),
+      holdsDiagram ? readScopeDocument(scope) : null,
+    ]);
     const isPrint = options.imageStyle === "print";
     const colors = readImageColors();
     const drawn = drawDiagramSvg({
@@ -243,7 +274,13 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
       throw new Error(labels.emptyScope);
     }
     if (format.optionsKind === "svg") {
-      downloadBlob(fileName, new Blob([drawn.svg], { type: "image/svg+xml" }));
+      const svg =
+        diagramDocument === null
+          ? drawn.svg
+          : await putDiagramInto((writer) =>
+              writer.writeDiagramIntoSvg(drawn.svg, diagramDocument),
+            );
+      downloadBlob(fileName, new Blob([svg], { type: "image/svg+xml" }));
       return;
     }
     const mediaType = rasterMediaTypes[format.id];
@@ -254,7 +291,13 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
       format.optionsKind === "lossyImage" ? imageQualities[options.imageQuality] : undefined;
     // JPG has no transparency: the style's page color goes under it.
     const fill = mediaType === "image/jpeg" ? (isPrint ? "#ffffff" : colors.background) : null;
-    downloadBlob(fileName, await rasterizeSvg(drawn, mediaType, quality, fill));
+    const image = await rasterizeSvg(drawn, mediaType, quality, fill);
+    downloadBlob(
+      fileName,
+      diagramDocument === null
+        ? image
+        : await putDiagramInto((writer) => writer.writeDiagramIntoPng(image, diagramDocument)),
+    );
   }
 
   async function writePdf({
@@ -296,6 +339,7 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
       }
       return labels.notInEditorYet(formatLabel);
     },
+    includesDiagramAtFirst: () => !isPrivateOnServer(),
     imageSize: (scope, scale) => imageSizeOf(boundsOfEntries(entriesInScope(scope, index)), scale),
     write: async (request) => {
       const { format, fileName, scope, options } = request;

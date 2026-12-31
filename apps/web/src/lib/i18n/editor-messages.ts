@@ -250,6 +250,8 @@ export const editorMessages = {
     includeDiagram: "Include the diagram",
     includeDiagramHint:
       "Whoever has the image can open the diagram, with its comments, notes and sample data.",
+    diagramNotIncluded:
+      "The diagram could not be put into the image, so nothing was downloaded. Try again, or turn off Include the diagram.",
     imageSize: (width: number, height: number) =>
       `About ${width.toLocaleString("en")} by ${height.toLocaleString("en")} px`,
     pageSize: "Page size",

@@ -17,6 +17,7 @@ import {
   loadOpenedLinkLog,
   loadPatchAsFile,
 } from "#lib/features/diagram-links/load-diagram-links.ts";
+import { loadDiagramIntoImage } from "#lib/features/import-export/diagram-in-image/load-diagram-into-image.ts";
 import {
   loadPreviewDocument,
   loadPreviewEditor,
@@ -78,6 +79,8 @@ export async function prefetchAppCode(): Promise<void> {
     loadOpenedLinkLog(),
     // Changes pasted into the Import dialog (AL-01.4).
     loadPatchAsFile(),
+    // Images that hold the diagram (EX-13).
+    loadDiagramIntoImage(),
     // The check editors in the Tables list (CO-20).
     loadCheckEditor(),
     // The Schema field in the Inspector (DB-09).
