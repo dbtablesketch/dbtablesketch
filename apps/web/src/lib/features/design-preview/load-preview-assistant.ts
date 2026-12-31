@@ -8,10 +8,20 @@ import {
 } from "#lib/features/assistant/assistant-opening.svelte.ts";
 import { assistantCommandMessages } from "#lib/i18n/assistant-command-messages.ts";
 
+import type { EditorPreviewState } from "./editor-preview-state.svelte.ts";
 import type { PreviewAssistantPorts } from "./preview-assistant-chat.svelte.ts";
+import type { PreviewDiagram } from "./preview-diagram.svelte.ts";
 
-function createAccess(viewName: string, layout: AssistantLayout, ports: PreviewAssistantPorts) {
-  const opening = new AssistantOpening(layout);
+function createAccess(
+  viewName: string,
+  editor: AssistantLayout & Pick<EditorPreviewState, "selectedTableIds">,
+  ports: PreviewAssistantPorts & { diagram: Pick<PreviewDiagram, "tables"> },
+) {
+  const opening = new AssistantOpening(editor, {
+    // How the panel looks on an empty diagram, beside the sample.
+    tableCount: () => (viewName === "assistant-no-tables" ? 0 : ports.diagram.tables.length),
+    selectedTableIds: () => editor.selectedTableIds,
+  });
   /** One chat for the page, which stays while another tab is open. */
   const loaded = Promise.all([
     import("./preview-assistant-chat.svelte.ts"),
@@ -23,6 +33,7 @@ function createAccess(viewName: string, layout: AssistantLayout, ports: PreviewA
   }));
   return {
     label: assistantCommandMessages.tab,
+    opening,
     loadTab: () => loaded,
     commands: createAssistantCommands(opening, () => true),
   };

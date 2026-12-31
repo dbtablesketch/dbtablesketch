@@ -5,4 +5,7 @@ export const discussionBadgeMessages = {
     `${objectName}, ${shownCount} open ${shownCount === "1" ? "discussion" : "discussions"}${
       unreadCount > 0 ? `, ${unreadCount} unread` : ""
     }`,
+  /** The badge of what the assistant found (AI-04.2): "users, 2 findings of the assistant". */
+  findingsLabel: (objectName: string, shownCount: string) =>
+    `${objectName}, ${shownCount} ${shownCount === "1" ? "finding" : "findings"} of the assistant`,
 };

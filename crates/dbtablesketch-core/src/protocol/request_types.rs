@@ -738,7 +738,8 @@ pub struct CatalogGetPayload {
 /// `layout.auto`: reset all positions (CV-05.2). Lays the diagram out by relationships as one
 /// undo step named `label`, every position rounded to `snap_step` (whole units when `null` or
 /// left out), locked tables left where they are and every line put back on its automatic route.
-/// Only scope `"all"` for now.
+/// A scope of ids takes tables, and groups for their tables: only those move, as one block, and only
+/// their lines are put back (AI-06.7).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
 #[serde(deny_unknown_fields)]

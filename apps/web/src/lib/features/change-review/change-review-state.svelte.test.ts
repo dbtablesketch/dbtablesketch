@@ -105,6 +105,67 @@ afterEach(async () => {
 });
 
 describe("the review over the editor", () => {
+  test("AI-04.5 checking changes shows nothing, and says which operation does not run", async () => {
+    const { review, core, session } = openEditor();
+    expect(await review.checkChanges({ operations, hasOwnIds: true })).toEqual({
+      answer: answerWith("first"),
+    });
+    expect(session.serialize).not.toHaveBeenCalled();
+    core.failure = goneError();
+    expect(
+      await review.checkChanges({ operations, hasOwnIds: true, nameOf: () => "posts" }),
+    ).toEqual({
+      problem: labels.doesNotFit(1, "Table posts does not exist"),
+      failed: { index: 0, code: "not_found", objectId: "posts-id" },
+    });
+    core.failure = new Error("The core stopped");
+    expect(await review.checkChanges({ operations })).toEqual({
+      problem: "The core stopped",
+      failed: null,
+    });
+    expect(review.screen).toBeNull();
+  });
+
+  test("AI-04.4 what a card listed is applied with its digest, or nothing", async () => {
+    const { review, editor, session, showApplied } = openEditor();
+    const listed = { answer: answerWith("first") };
+    expect(await review.applyListed(listed, "Apply")).toEqual({ undoStep: 7 });
+    expect(session.applyReviewed).toHaveBeenCalledExactlyOnceWith(
+      "Apply",
+      { ops: givenOperations, digest: "first" },
+      12,
+    );
+    expect(showApplied).toHaveBeenCalledExactlyOnceWith(listed.answer);
+
+    session.applyReviewed.mockRejectedValueOnce(
+      new CoreRequestError("conflict", "Not the ones that were reviewed", "patch.apply"),
+    );
+    expect(await review.applyListed(listed, "Apply")).toEqual({
+      problem: "Not the ones that were reviewed",
+      isOutdated: true,
+    });
+    editor.refusal = "The code has errors.";
+    expect(await review.applyListed(listed, "Apply")).toEqual({
+      problem: "The code has errors.",
+      isOutdated: false,
+    });
+    editor.refusal = null;
+    editor.isCovered = true;
+    expect(await review.applyListed(listed, "Apply")).toEqual({
+      problem: labels.covered,
+      isOutdated: false,
+    });
+    editor.isCovered = false;
+    void review.show(request);
+    await settle();
+    expect(await review.applyListed(listed, "Apply")).toEqual({
+      problem: labels.alreadyOpen,
+      isOutdated: false,
+    });
+    expect(session.applyReviewed).toHaveBeenCalledTimes(2);
+    expect(showApplied).toHaveBeenCalledOnce();
+  });
+
   test("AI-10.4 what handed the changes over is told when the review is there, and not when they are refused", async () => {
     const { review, core } = openEditor();
     const onShown = vi.fn(() => expect(review.screen).toBeNull());
