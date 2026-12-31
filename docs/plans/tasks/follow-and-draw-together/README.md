@@ -2,7 +2,7 @@
 
 Task B14 of the building order (`docs/plans/03-feature-scope.md`, Building order of Phase 4 and Phase 4b), milestone 1.0.0, on a server alone. After it somebody can lead others through a diagram, and people who present the same diagram can draw for each other.
 
-The work is six parts. Run each one in its own new session so the context stays small.
+The work is nine parts: six built it, and three make it smooth (owner, 2026-12-31). Run each one in its own new session so the context stays small.
 
 ## How to start a part
 
@@ -32,10 +32,10 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/follow-and-draw-together` | 2026-12-31 |
 | Branch | `feat/follow-and-draw-together` from `feat/profile-photo` and `feat/move-presentation-drawings` together (both local, on top of #1444) at `487c3a4d` | 2026-12-31 |
 | Commits | `<type>:[#1446] summary` | 2026-12-31 |
-| Pull request | none yet, see Local only below | 2026-12-31 |
+| Pull request | none yet; the adviser opens the draft after part 7 | 2026-12-31 |
 | CI | every part | 2026-12-31 |
-| Issues | #1446 (RT-08), #1447 (RT-09); part sub-issues #1453 to #1458 (label `part`) | 2026-12-31 |
-| Criteria | RT-08.1 to RT-08.7, RT-09.1 to RT-09.8 (tests name them; the adviser ticks them at the fold) | 2026-12-31 |
+| Issues | #1446 (RT-08), #1447 (RT-09); part sub-issues #1453 to #1458 and #1479 to #1481 (label `part`) | 2026-12-31 |
+| Criteria | RT-08.1 to RT-08.7, RT-09.1 to RT-09.8, with RT-09.9 to RT-09.11 from part 7 (tests name them; the adviser ticks them at the fold) | 2026-12-31 |
 
 ## Rules for every part
 
@@ -49,7 +49,8 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - Presence keeps its limits (RT-02.7): 10 messages a second from an editor, 20 a second to each.
 - Nothing of it is in the first load: it comes with the live connection's code. Static mode, `/draw`, the shared view and the embeds have none of it.
 - Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
-- **Local only for now** (owner, 2026-12-31): GitHub gives the account no runners, so nothing is pushed, no pull request is opened and no workflow is started until the adviser writes here that it is over. This goes before every other line about pushing, pulling, pull requests and CI in this plan and its parts. A part commits locally, runs the local checks, ticks itself in Status, names in Handoff each test that has not run, and ends.
+- Parts 7 to 9 push at their end (owner, 2026-12-31: GitHub has runners again). The adviser opens the draft pull request after part 7, so that the first CI run has the measurements in it. Until then nothing runs on a push.
+- The owner found the shared drawing slow and laggy. A test that passes is not enough for these parts: Handoff gets the numbers before and after, side by side, in the same measurement.
 
 ## Shared result files
 
@@ -65,6 +66,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 | 4 | `part-04-drawings-on-the-server.md` | opus | #1456 | The `drawing` message, its bounds and who is told (the server's half of RT-09.2, .3, RT-09.6, RT-09.7) |
 | 5 | `part-05-drawing-together.md` | opus | #1457 | The toggle, sending and showing in the editor (RT-09.1, RT-09.2, RT-09.4, RT-09.5) |
 | 6 | `part-06-late-lost-fast-and-ready.md` | opus | #1458 | Who comes later, a lost network, five people, the keyboard, and the pull request ready (RT-09.3, RT-09.6 to RT-09.8) |
+| 7 | `part-07-measure-smoothness-and-cost.md` | opus | #1479 | Numbers for smoothness, delay and CPU, in the page and on the server, and their criteria (RT-09.9 to RT-09.11) |
+| 8 | `part-08-smooth-for-whoever-watches.md` | opus | #1480 | Strokes and lasers of others that move without a stop and without corners (RT-09.9, RT-09.10) |
+| 9 | `part-09-cheap-frames-and-ready.md` | opus | #1481 | A frame costs the same however much is drawn, and the pull request ready (RT-09.11) |
 
 ## Status
 
@@ -75,6 +79,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 4 Drawings on the server (2026-12-31, committed locally; its tests have not run)
 - [x] Part 5 Drawing together (2026-12-31, committed locally; its tests have not run)
 - [x] Part 6 Late, lost, fast, and ready (2026-12-31, committed locally; its tests have not run, and the pull request is not open)
+- [ ] Part 7 Measure how smooth and how costly it is
+- [ ] Part 8 Smooth for whoever watches
+- [ ] Part 9 Cheap frames, and ready
 
 ## Decisions
 
@@ -95,6 +102,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D15 (2026-12-31, part 5): the glide of D8 is worked out from the time alone (`drawing-glide.ts`): 100 ms from where a stroke or a laser shows to where it goes. What is new or comes with `is_first` is just there. Reason: the preview and the editor share it, and nothing is drawn again once it is where it goes.
 - D16 (2026-12-31, part 5): what the server has is worked out by applying each sent step to a copy, by the function that the receiver uses. Reason: a large drawing goes out in several messages with no case of its own.
 - D17 (2026-12-31, part 5): while nobody else is here nothing of the drawings is sent, but the toggle going off is. Reason: RT-02.7, and whoever comes must not find old drawings.
+- D18 (2026-12-31, adviser, for the owner): three more parts, since the owner found the shared drawing "too slow and laggy" and wants its speed and CPU measured. Measuring comes first and changes nothing of the feature. Reason: RT-09.8 only asks for no task over 50 ms, which a picture that stops ten times a second passes.
 
 ## Handoff
 
@@ -109,7 +117,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Local checks on part 6: prettier and eslint pass on every changed file, the typecheck of every package too, but
   for the 5 errors "Cannot find module './wasm-modules/...'" of the unbuilt core in `svelte-check`. No Rust changed.
 - Checked by the adviser on the commit `b85d5d9b` read against RT-09.3 and RT-09.6 to RT-09.8, and the description; nothing found. No test of the plan has run.
-- Left: for the adviser, once there are runners: push, open the pull request with
+- Left: parts 7 to 9 (D18). Still true from before: no test of the plan has run. To look at first once CI runs:
   `~/prefetch/dbtablesketch/follow-and-draw-together/body.md`, read every check, `gh pr ready`. To look at first:
   `firstLoadGzipBytes` (the build was not made), RT-08.7 and RT-09.8, and `design-preview-flag.test.ts`.
 - Preview and editor use the same bar, frame, avatars and `others-drawings.svelte` (read in the code). They were
