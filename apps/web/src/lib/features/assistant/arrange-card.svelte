@@ -81,7 +81,7 @@
   class="flex flex-col gap-2 rounded-md border px-3 py-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
   data-arrange
 >
-  <h3 id="{cardId}-title" class="font-medium">{labels.title}</h3>
+  <h2 id="{cardId}-title" class="font-medium">{labels.title}</h2>
   {#if isWholeDiagram || named.length > 0}
     <p class="text-xs text-muted-foreground">{isWholeDiagram ? labels.all : labels.some}</p>
     {#if named.length > 0}

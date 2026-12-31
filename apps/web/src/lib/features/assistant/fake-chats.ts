@@ -121,7 +121,11 @@ export const fakeFindings: readonly AnswerFinding[] = [
           kind: "index",
           method: null,
           comment: "",
-          parts: [{ column_id: "orders.placed_at", order: "asc" }],
+          // Two columns, since the preview keeps an index of one as a mark of its column, without its id.
+          parts: [
+            { column_id: "orders.placed_at", order: "asc" },
+            { column_id: "orders.id", order: "asc" },
+          ],
         },
       },
     ],

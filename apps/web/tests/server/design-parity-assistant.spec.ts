@@ -114,23 +114,31 @@ for (const theme of themes) {
     // Its own tab only: Issues counts what the core finds, and the preview's sample has a list of its own.
     // The editor has Proposals too, so without the other tabs both begin at the same part of a pixel.
     const tabInPanel = '[data-editor-region="right-panel"] [role="tab"]';
-    const hidingStyles = await Promise.all(
-      [preview, real].map((page) =>
-        page.addStyleTag({
-          content: `${tabInPanel}[aria-selected="false"] { display: none !important; }`,
-        }),
-      ),
+    const compareWithStyle = async (content: string, label: string, selector: string) => {
+      const addedStyles = await Promise.all(
+        [preview, real].map((page) => page.addStyleTag({ content })),
+      );
+      await compare(label, selector);
+      for (const addedStyle of addedStyles) {
+        await addedStyle.evaluate((style) => (style as HTMLStyleElement).remove());
+      }
+    };
+    await compareWithStyle(
+      `${tabInPanel}[aria-selected="false"] { display: none !important; }`,
+      "the tab",
+      `${tabInPanel}[aria-selected="true"]`,
     );
-    await compare("the tab", `${tabInPanel}[aria-selected="true"]`);
-    for (const hidingStyle of hidingStyles) {
-      await hidingStyle.evaluate((style) => (style as HTMLStyleElement).remove());
-    }
 
     for (const page of [preview, real]) {
       await page.bringToFront();
       await openAiMenu(page);
     }
-    await compare("the AI menu", '[role="menu"]');
+    // Outside of the menu's round corners its picture has the canvas behind it, which is another one here.
+    await compareWithStyle(
+      'body > div:not(:has([role="menu"])) { visibility: hidden !important; }',
+      "the AI menu",
+      '[role="menu"]',
+    );
     for (const page of [preview, real]) {
       await page.bringToFront();
       await page.keyboard.press("Escape");

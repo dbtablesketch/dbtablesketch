@@ -19,6 +19,7 @@ import {
   suggestionReviewTitle,
   viewChanges,
 } from "./assistant-steps";
+import { card } from "../e2e/canvas-behavior-pages";
 import { applyChanges, changeReview, expectReview } from "../e2e/change-review-pages";
 import { onlineShopText, openOnlineShop, storedDocument } from "./diagram-steps";
 import {
@@ -178,11 +179,13 @@ test("AI-06.7 the preview's card moves what it lists too, and one undo puts it b
   await openAssistantPreview(page, "assistant-arrange");
   // Only what is in view is drawn.
   await page.keyboard.press("Shift+1");
-  await expect(page.locator('.svelte-flow__node[data-id="suppliers"]')).toBeVisible();
+  await expect(card(page, "suppliers")).toBeVisible();
+  // The preview's own canvas puts each card by its style.
   const placeOf = (tableId: string) =>
-    page
-      .locator(`.svelte-flow__node[data-id="${tableId}"]`)
-      .evaluate((node) => (node as HTMLElement).style.transform);
+    card(page, tableId).evaluate((shown) => {
+      const { left, top } = (shown as HTMLElement).style;
+      return `${left} ${top}`;
+    });
   const [orders, suppliers] = [await placeOf("orders"), await placeOf("suppliers")];
   const coupons = await placeOf("coupons");
   await arrangeButton(page).click();

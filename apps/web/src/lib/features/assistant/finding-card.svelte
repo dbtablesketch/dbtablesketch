@@ -151,7 +151,7 @@
   data-finding-state={check?.state}
 >
   <div class="flex items-start">
-    <h3 class="min-w-0 flex-1">
+    <h2 class="min-w-0 flex-1">
       <button
         bind:this={titleButton}
         id="{cardId}-title"
@@ -170,7 +170,7 @@
         />
         <span class="min-w-0 wrap-anywhere" dir="auto">{finding.title}</span>
       </button>
-    </h3>
+    </h2>
     {#if check?.state === "done" || check?.state === "unfit"}
       <p
         id="{cardId}-state"
