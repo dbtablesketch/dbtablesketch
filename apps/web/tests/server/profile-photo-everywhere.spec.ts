@@ -26,6 +26,16 @@ import {
   removePhotoThroughApi,
   setPhotoThroughApi,
 } from "./profile-photo-steps";
+import {
+  makeProposingToken,
+  openProposal,
+  openProposalsTab,
+  proposalHead,
+  proposalListTab,
+  proposalRow,
+  proposalsAddress,
+  sendProposal,
+} from "./proposal-steps";
 import { expect, test } from "./server-fixture";
 import { cleo, makeTeamOfThree } from "./team-steps";
 
@@ -110,6 +120,57 @@ test("AC-07.6 AC-07.8 discussions and Manage access have the photos, and axe fin
   await expectPhoto(accessEntry(adminPage, member.name), memberPhoto);
   await expectPhoto(accessEntry(adminPage, cleo.name), guestPhoto);
   await expectNoAxeViolationsInBothThemes(adminPage, "Manage access with photos");
+  await adminPage.context().close();
+  await guestPage.context().close();
+});
+
+test("AC-07.6 AC-07.8 a proposal has the photo of who closed it, and none for the program that sent it", async ({
+  page,
+  request,
+  browser,
+  server,
+}) => {
+  const people = { page, request, browser, server };
+  const { adminPage } = await openForMemberAndAdmin(people);
+  const guestPage = await openForGuest(people);
+  const memberPhoto = await setPhotoThroughApi(page, page.request, "#be185d");
+  await setPhotoThroughApi(adminPage, adminPage.request, "#166534");
+  const token = await makeProposingToken(request);
+  const titles = { member: "Add the day of birth", admin: "Add it once more" };
+  const decline = async (decider: typeof request, title: string) => {
+    const proposalId = await sendProposal(server.origin, token, title);
+    const declined = await decider.post(`${proposalsAddress}/${proposalId}/decline`, {
+      data: { reason: null },
+    });
+    expect(declined.status()).toBe(200);
+  };
+  await decline(page.request, titles.member);
+  await decline(request, titles.admin);
+
+  for (const viewer of [adminPage, guestPage]) {
+    await openProposalsTab(viewer);
+    await proposalListTab(viewer, "Closed").click();
+    await expect(proposalRow(viewer, titles.member)).toContainText(admin.name);
+    await expect(proposalRow(viewer, titles.member).locator("img")).toHaveCount(0);
+    await openProposal(viewer, titles.member);
+    const closer = proposalHead(viewer).locator("[data-proposal-closer]");
+    await expect(closer).toContainText(member.name);
+    await expectPhoto(closer, memberPhoto);
+    await expect(proposalHead(viewer).locator("img")).toHaveCount(1);
+  }
+  for (const colorScheme of ["light", "dark"] as const) {
+    await guestPage.emulateMedia({ colorScheme });
+    await expectNoAxeViolationsInPanel(guestPage, `the proposal with a photo (${colorScheme})`);
+  }
+  // Who has none keeps the initials.
+  await removePhotoThroughApi(request);
+  await adminPage.reload();
+  await openProposalsTab(adminPage);
+  await proposalListTab(adminPage, "Closed").click();
+  await openProposal(adminPage, titles.admin);
+  const closerWithoutPhoto = proposalHead(adminPage).locator("[data-proposal-closer]");
+  await expect(closerWithoutPhoto).toContainText("AA");
+  await expect(closerWithoutPhoto.locator("img")).toHaveCount(0);
   await adminPage.context().close();
   await guestPage.context().close();
 });

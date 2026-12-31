@@ -118,6 +118,21 @@ test("PR-02.1 the head says who closed a proposal, when and why", async ({ page 
   }
 });
 
+test("AC-07.6 in the preview who closed a proposal has a photo or initials, and who sent it none", async ({
+  page,
+}) => {
+  await openProposalsPreview(page);
+  await proposalListTab(page, "Closed").click();
+  await expect(proposalRows(page).locator("img")).toHaveCount(0);
+  const closer = proposalHead(page).locator("[data-proposal-closer]");
+  await openProposal(page, "Keep the price at the time of the order");
+  await expect(closer.locator("img")).toHaveCount(1);
+  await proposalButton(page, "Back").click();
+  await openProposal(page, "Remove the reviews");
+  await expect(closer.locator("> span")).toHaveText("R");
+  await expect(closer.locator("img")).toHaveCount(0);
+});
+
 test("VH-07.3 an applied proposal leads to the preview of the version before it", async ({
   page,
 }) => {
