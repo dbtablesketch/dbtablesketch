@@ -103,6 +103,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - from part 1: the texts on `/settings/tokens` (`description`, `scopeHints.read`), on a team's tokens and at API for programs in the instance settings still say that a program can list diagrams and read "what each of them is". A token with Read also reads the whole schema;
   - from part 3: with #1490, a review also sends the counted names and the issues of the diagram (`review_facts.rs`), which neither the consent in the panel (`assistant-messages.ts`, `consent.sent`) nor the description of the Assistant section names. The docs say it.
 - Which test shows what `proposals.md`, `your-own-ai.md` and `api-tokens.md` say is in this file at the commit `9e98aaf8`.
+- Checked by the adviser on the commit ade83bae (part 3), read whole; the settings were compared with `config.example.toml` and the consent with `assistant-messages.ts`: the pages are right, and two texts of the app are not (part 4).
 - Left: part 4.
 - Decisions: D1 to D8, D8 new.
 - Files: of part 3 `docs/wiki/ai-and-programs/` (`assistant.md`, `your-own-ai.md`, `meta.json`), `docs/wiki/self-hosting/` (`assistant.md`, `accounts-and-settings.md`, `configuration.md`, `email.md`, `meta.json`), `docs/wiki/working-together/access.md`, `website/lib/docs/configuration-page.test.ts`.
