@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | a beta at the end of milestone 0.5.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 278 / 339 features accepted, 1309 / 1449 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 278 / 339 features accepted, 1310 / 1453 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -369,9 +369,11 @@ in [HISTORY.md](HISTORY.md).
   lane B's first after `proposals-panel`.
 - Presentation mode (#1443, the owner's findings of 2026-12-31): the pointer looks
   like the chosen tool, and the laser starts thick (CV-20.10, CV-20.11).
-  The owner also asked to move what is drawn: the Move tool (CV-20.12) is on
-  `feat/move-presentation-drawings`, on top of #1444, no test run yet: GitHub gives the
-  account no runners since 00:50 on 2026-12-31. The preview has it too.
+  Merged with #1444. The owner also asked to move what is drawn: the Move tool
+  (CV-20.12) is #1484, on both canvases, and merges once every check has passed.
+  Found with its tests, to do once `follow-and-draw-together` has merged: near an
+  edge of the view the preview scrolls while something is drawn or a drawing is moved,
+  and the editor does not (CV-19).
 - Threads pinned on the canvas are planned (owner, 2026-12-29: keep the
   discussions and add threads on the canvas beside them): DS-11 to DS-13 with 17
   criteria and D36, task `canvas-threads` in 7 parts, not started. A canvas thread is
@@ -798,4 +800,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   less work in each frame of a long answer (AI-03.4).
 - 2026-12-31: Merged the small fixes (#1438) and the owner's findings (#1444); planned
   a photo for the avatar (AC-07, D40) and wrote the plan of `follow-and-draw-together`.
-- 2026-12-31: A Move tool for drawings while presenting (#1443, CV-20.12), not merged.
+- 2026-12-31: A Move tool for drawings while presenting (#1484, CV-20.12): 1310 / 1442.
+- 2026-12-31: The `performance` job prints its runner's processor (#1485): one commit passed twice and failed twice.
