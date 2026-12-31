@@ -21,6 +21,9 @@ Two people ask at the same moment, and each provider sees only what was meant fo
 - `test_request.rs` runs the admin's test through `provider_for_test`. It names steps and failures and never the provider's words: the person's test is the same with another provider value and a route of its own, one at a time for a person.
 - What the editor asks to learn whether there is an assistant (`shown-provider-client.ts` in the app, its route on the server) says `own` or `instance` too, and, without any provider, whether a key of one's own could be used.
 - The tests' fake providers are in the tests of `assistant-server`; two of them at once, each with its requests recorded, is what AI-13.3 asks for.
+- Part 2's Rust was never compiled. Hold your first push until the jobs `rust (ubuntu-latest)`, `rust tests (SQLite)` and `server tests (PostgreSQL 15)` on `f279f076` have ended or have shown their errors, and mend those first, in a commit of its own. Work on this part while they run.
+- `server tests (PostgreSQL 15)` ends with a step that upgrades from each release. Until 0.1.0-beta.4 is fully published that step fails ("has no SHA256SUMS" or a missing image) with every test passed: no fault of yours.
+- Begin with the check runs of `f279f076`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
