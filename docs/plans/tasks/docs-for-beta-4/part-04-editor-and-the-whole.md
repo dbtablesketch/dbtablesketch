@@ -17,6 +17,8 @@ No page is older than the app, and the first pages lead to the new ones.
 - `self-hosting/binaries.md` goes (D3 above): `getting-started.md`, `index.md` and `backup-and-upgrade.md` link it, and its line is in `meta.json`. Upgrading a server that runs from an older file has to stay possible: `backup-and-upgrade.md` keeps the step without the link, for the betas that had files.
 - `scripts/` and `website/lib/docs/` have tests that read some pages by name: `git grep -n binaries -- scripts website apps crates`.
 - New for people since beta 3, beside parts 1 to 3: the photo of the avatar, the account menu, the Move tool and the pointers while presenting, the laser's size, an index on an expression in the Tables list, the start page in place of the last diagram, how far back a server can go.
+- Part 1's Handoff (`git log -p` of the plan's README) names four pages for this part: the audit log, email, the roles table of teams, and `index.md`.
+- A small fix of the app belongs to this part, in a commit of its own (`fix:[#281] ...`) with its tests and a line in `CHANGELOG.md`: `api-token-messages.ts` (`description`, `scopeHints.read`, a team's tokens) and the setting API for programs say that a program reads "what each of them is", though a token with Read also reads the whole schema. `git grep` the old words in `apps/web/tests` too.
 
 ## Code
 
