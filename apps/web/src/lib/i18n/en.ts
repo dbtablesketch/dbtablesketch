@@ -26,7 +26,8 @@ export const messages = {
   openFile: "Open file",
   /** The link to /tools (IM-12.4); the pages' own words are in tools-messages.ts. */
   tools: "Tools",
-  dropFileHint: "or drop a .dbts.json diagram file anywhere on the page",
+  dropFileHint:
+    "or drop a .dbts.json file, or an image or HTML file exported with its diagram, anywhere on the page",
   storageNote:
     "This browser may clear diagrams saved here when the disk runs low. To keep a copy, use Save as > This device or Download in the editor.",
   tableCount: (count: number) => `${count} ${count === 1 ? "table" : "tables"}`,
@@ -83,7 +84,7 @@ export const messages = {
     starts: {
       empty: "Empty",
       import_sql: "Import SQL, DBML or schema.rb",
-      open_file: "Open a file (.dbts.json)",
+      open_file: "Open a file (.dbts.json, .html, .png or .svg)",
     },
     notCreated: "The diagram was not created.",
     chooseFile: "Choose a file",
@@ -133,7 +134,7 @@ export const messages = {
   },
   fileOpening: {
     notOpenable: (fileName: string) =>
-      `${fileName} is not a file DBTableSketch opens. Open a .dbts.json, .sql, .dbml or schema.rb file.`,
+      `${fileName} is not a file DBTableSketch opens. Open a .dbts.json, .sql, .dbml or schema.rb file, or a PNG, SVG or HTML file that holds a diagram.`,
     notRecognized: (fileName: string) =>
       `Nothing in ${fileName} was recognized. Open a .dbts.json diagram, SQL with CREATE TABLE statements, DBML or a Rails schema.rb.`,
     openedWithWarnings: (diagramName: string, warningCount: number) =>

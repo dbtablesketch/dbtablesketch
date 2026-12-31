@@ -38,3 +38,14 @@ export function siteAddressFor(build: SiteAddressBuild): string {
   const isBetaSite = build.channel !== "stable" && isAfterFirstStableRelease(build.version);
   return isBetaSite ? `${publishedSiteAddress}next/` : publishedSiteAddress;
 }
+
+/**
+ * The address of the static app of the running app's own version, with a slash at the end, which a
+ * diagram's HTML file opens (EX-14.3): a static app is that app itself, wherever it is, and a server
+ * has the app of its site, since whoever gets the file may not reach the server (D33).
+ */
+export function staticAppAddressFor(build: SiteAddressBuild): string {
+  return build.mode === "static"
+    ? `${build.origin}${build.basePath}/`
+    : `${siteAddressFor(build)}${appFolder.slice(1)}/`;
+}

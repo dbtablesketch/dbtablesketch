@@ -4,7 +4,6 @@
 import type { ExportSource } from "#lib/features/canvas-ui/export-dialog/export-source.ts";
 import { exportDataDictionary } from "#lib/features/docs/download-data-dictionary.ts";
 import { downloadFile } from "#lib/features/import-export/download-file.ts";
-import { pageWrittenFormats } from "#lib/features/import-export/editor-written-formats.ts";
 import { editorMessages } from "#lib/i18n/editor-messages.ts";
 
 import type { PreviewCodeSource } from "./preview-code-source.ts";
@@ -21,6 +20,7 @@ import {
 export function createPreviewExportSource(
   diagram: PreviewDiagram,
   codeSource: Pick<PreviewCodeSource, "dbmlFile">,
+  appAddress: () => string,
 ): ExportSource {
   const labels = editorMessages.exportDialog;
   const contents = () => ({
@@ -38,9 +38,12 @@ export function createPreviewExportSource(
       }
       return format.id === "json" ? labels.jsonPreviewNote : labels.editorNote;
     },
+    // The sample is nobody's private diagram, so the option starts on (EX-13.1).
+    includesDiagramAtFirst: () => true,
+    htmlFileAddress: appAddress,
     imageSize: (scope, scale) => estimateImageSize(contentsInScope(contents(), scope), scale),
     write: async ({ format, fileName, diagramName, scope }) => {
-      if (pageWrittenFormats.includes(format.id)) {
+      if (format.id === "dataDictionaryPdf") {
         const copy = diagram.copyDiagram();
         await exportDataDictionary(
           documentFromSample(copy, { ...copy.settings, id: "design-preview" }),

@@ -43,6 +43,8 @@ import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 import type { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
 import type { GridStyle } from "#lib/state/layout-state.svelte.ts";
 
+import { loadDiagramHtmlWriter } from "./diagram-html/load-diagram-html.ts";
+import { loadDiagramIntoImage } from "./diagram-in-image/load-diagram-into-image.ts";
 import { downloadBlob, downloadFile } from "./download-file.ts";
 import {
   coreWrittenFormats,
@@ -104,6 +106,13 @@ export type EditorExportDependencies = {
   canvasLook: () => CanvasLook;
   /** The open diagram as it is now, with what is not saved yet. */
   readDocument: () => Promise<Diagram>;
+  /**
+   * Whether the diagram is on a server and not public there as far as this page knows, so that an
+   * image holds it only when the person says so (EX-13.1).
+   */
+  isPrivateOnServer: () => boolean;
+  /** The static app of this version, which the HTML file opens (EX-14.3). */
+  staticAppAddress: string;
 };
 
 const rasterMediaTypes: Record<string, RasterMediaType> = {
@@ -206,12 +215,38 @@ function coreOptionsFor(format: ExportFormat, options: ExportOptions): Record<st
 }
 
 export function createEditorExportSource(dependencies: EditorExportDependencies): ExportSource {
-  const { session, index, canvasLook, readDocument } = dependencies;
+  const { session, index, canvasLook, readDocument, isPrivateOnServer, staticAppAddress } =
+    dependencies;
   const labels = editorMessages.exportDialog;
   const canWrite = (format: ExportFormat) =>
     isImageFormat(format) ||
     pageWrittenFormats.includes(format.id) ||
     coreFormatFor(format, session.dialect) !== null;
+
+  /** The scope's document as the JSON export writes it (EX-06.1), for a file that holds it. */
+  async function scopeDocument(scope: ExportScopeChoice): Promise<ArrayBuffer> {
+    return (await session.exportFile("json", coreScopeFor(scope), {})).bytes;
+  }
+
+  /** The same for an image; the person hears it when that fails. */
+  async function readScopeDocument(scope: ExportScopeChoice): Promise<ArrayBuffer> {
+    try {
+      return await scopeDocument(scope);
+    } catch (error) {
+      throw new Error(labels.diagramNotIncluded, { cause: error });
+    }
+  }
+
+  /** The image with the document in it; the person hears it when that fails, and gets no file. */
+  async function putDiagramInto<Image>(
+    write: (writer: Awaited<ReturnType<typeof loadDiagramIntoImage>>) => Promise<Image>,
+  ): Promise<Image> {
+    try {
+      return await write(await loadDiagramIntoImage());
+    } catch (error) {
+      throw new Error(labels.diagramNotIncluded, { cause: error });
+    }
+  }
 
   async function writeImage(
     format: ExportFormat,
@@ -227,7 +262,12 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
     if (size.isTooLarge) {
       throw new Error(labels.imageTooLargeToWrite);
     }
-    const render = await session.renderScope(renderScopeFor(scope, index));
+    const holdsDiagram = format.holdsDiagramOption === true && options.includeDiagram;
+    // Asked for together, so no edit comes between what is drawn and what the image holds.
+    const [render, diagramDocument] = await Promise.all([
+      session.renderScope(renderScopeFor(scope, index)),
+      holdsDiagram ? readScopeDocument(scope) : null,
+    ]);
     const isPrint = options.imageStyle === "print";
     const colors = readImageColors();
     const drawn = drawDiagramSvg({
@@ -243,7 +283,13 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
       throw new Error(labels.emptyScope);
     }
     if (format.optionsKind === "svg") {
-      downloadBlob(fileName, new Blob([drawn.svg], { type: "image/svg+xml" }));
+      const svg =
+        diagramDocument === null
+          ? drawn.svg
+          : await putDiagramInto((writer) =>
+              writer.writeDiagramIntoSvg(drawn.svg, diagramDocument),
+            );
+      downloadBlob(fileName, new Blob([svg], { type: "image/svg+xml" }));
       return;
     }
     const mediaType = rasterMediaTypes[format.id];
@@ -254,7 +300,34 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
       format.optionsKind === "lossyImage" ? imageQualities[options.imageQuality] : undefined;
     // JPG has no transparency: the style's page color goes under it.
     const fill = mediaType === "image/jpeg" ? (isPrint ? "#ffffff" : colors.background) : null;
-    downloadBlob(fileName, await rasterizeSvg(drawn, mediaType, quality, fill));
+    const image = await rasterizeSvg(drawn, mediaType, quality, fill);
+    downloadBlob(
+      fileName,
+      diagramDocument === null
+        ? image
+        : await putDiagramInto((writer) => writer.writeDiagramIntoPng(image, diagramDocument)),
+    );
+  }
+
+  /** One HTML file with the scope's document in it (EX-14). */
+  async function writeHtmlFile({ fileName, diagramName, scope }: ExportRequest): Promise<void> {
+    const tableCount = entriesInScope(scope, index).filter(({ kind }) => kind === "table").length;
+    let file: Blob;
+    try {
+      const [{ writeDiagramHtml }, diagramDocument] = await Promise.all([
+        loadDiagramHtmlWriter(),
+        scopeDocument(scope),
+      ]);
+      file = await writeDiagramHtml(diagramDocument, {
+        appAddress: staticAppAddress,
+        name: diagramName,
+        tableCount,
+        documentFileName: fileName.replace(/\.html$/, ".json"),
+      });
+    } catch (error) {
+      throw new Error(labels.diagramHtmlNotWritten, { cause: error });
+    }
+    downloadBlob(fileName, file);
   }
 
   async function writePdf({
@@ -296,6 +369,8 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
       }
       return labels.notInEditorYet(formatLabel);
     },
+    includesDiagramAtFirst: () => !isPrivateOnServer(),
+    htmlFileAddress: () => staticAppAddress,
     imageSize: (scope, scale) => imageSizeOf(boundsOfEntries(entriesInScope(scope, index)), scale),
     write: async (request) => {
       const { format, fileName, scope, options } = request;
@@ -306,7 +381,11 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
         await writeImage(format, fileName, scope, options);
         return null;
       }
-      if (pageWrittenFormats.includes(format.id)) {
+      if (format.optionsKind === "diagramHtml") {
+        await writeHtmlFile(request);
+        return null;
+      }
+      if (format.id === "dataDictionaryPdf") {
         await exportDataDictionary(await readDocument(), tableIdsInScope(scope, index), fileName);
         return null;
       }

@@ -216,19 +216,28 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
   },
   {
     name: "Export",
-    features: inBoth(
-      "SQL of the diagram's database",
-      "DBML",
-      "JSON, the whole diagram",
-      "Laravel migrations",
-      "Laravel Blueprint",
-      "AdonisJS migrations",
-      "Markdown for AI",
-      "Data dictionary as PDF",
-      "Images: WebP, PNG, JPG and SVG",
-      "The diagram as PDF",
-      "Only a group or the selected tables",
-    ),
+    features: [
+      ...inBoth(
+        "SQL of the diagram's database",
+        "DBML",
+        "JSON, the whole diagram",
+        "Laravel migrations",
+        "Laravel Blueprint",
+        "AdonisJS migrations",
+        "Markdown for AI",
+        "Data dictionary as PDF",
+        "Images: WebP, PNG, JPG and SVG",
+        "The diagram as PDF",
+        "Only a group or the selected tables",
+      ),
+      ...mergedAfter(
+        "0.1.0-beta.4",
+        inBoth(
+          "PNG and SVG images that open as the diagram again",
+          "One HTML file that opens the app with the diagram, for people without an account",
+        ),
+      ),
+    ],
   },
   {
     name: "Documentation and presenting",

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { siteAddressFor } from "./site-address.ts";
+import { siteAddressFor, staticAppAddressFor } from "./site-address.ts";
 
 const publishedSite = "https://shibbir.me/dbtablesketch/";
 
@@ -55,5 +55,30 @@ describe("siteAddressFor", () => {
     expect(siteAddressFor({ ...build, version: "0.5.0", basePath: "/diagrams" })).toBe(
       publishedSite,
     );
+  });
+});
+
+describe("staticAppAddressFor", () => {
+  const server = { mode: "server", basePath: "", origin: "https://diagrams.example" } as const;
+
+  test.each([
+    { version: "0.5.0-beta.3", channel: "beta", address: `${publishedSite}app/` },
+    { version: "1.0.0-beta.1", channel: "beta", address: `${publishedSite}app/` },
+    { version: "1.0.0", channel: "stable", address: `${publishedSite}app/` },
+    { version: "1.0.1", channel: "stable", address: `${publishedSite}app/` },
+    { version: "1.0.1-beta.1", channel: "beta", address: `${publishedSite}next/app/` },
+    { version: "1.1.0-beta.1", channel: "beta", address: `${publishedSite}next/app/` },
+  ])("EX-14.3 a server with $version names $address", ({ version, channel, address }) => {
+    expect(staticAppAddressFor({ ...server, version, channel })).toBe(address);
+  });
+
+  test("EX-14.3 a static app names itself, whatever its version and wherever it is", () => {
+    const origin = "https://pages.example";
+    for (const version of ["0.5.0-beta.3", "1.0.0", "1.0.1-beta.1"]) {
+      for (const basePath of ["", "/diagrams", "/dbtablesketch/app", "/dbtablesketch/next/app"]) {
+        const build = { version, channel: "beta", mode: "static", origin, basePath } as const;
+        expect(staticAppAddressFor(build)).toBe(`${origin}${basePath}/`);
+      }
+    }
   });
 });

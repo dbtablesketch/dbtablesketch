@@ -275,14 +275,15 @@
   });
   onDestroy(() => codeSource.stop());
   /** File > Export (EX-01): the preview writes JSON itself, and DBML is its code (CM-10.1). */
-  const exportSource = createPreviewExportSource(diagram, codeSource);
+  const appAddress = () => new URL(resolve("/"), location.origin).href;
+  const exportSource = createPreviewExportSource(diagram, codeSource, appAddress);
   /** Share where it gives a snapshot link; a DBML link that is too long offers that (CM-11.2). */
   let snapshotShare = $state.raw<{ openDialog: () => Promise<void> } | null>(null);
   const codeActions = new CodeActions(codePaneState.sync, {
     diagramName: () => diagram.settings.name,
     dialect: () => diagram.dialect,
     isEditable: () => !editor.isPresenting && !diagram.isReadOnly,
-    appAddress: () => new URL(resolve("/"), location.origin).href,
+    appAddress,
     saveToFile: () => saving.openSaveAs(),
     snapshotLink: () => snapshotShare?.openDialog ?? null,
   });
