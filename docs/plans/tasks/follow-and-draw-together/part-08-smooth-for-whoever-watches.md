@@ -18,6 +18,11 @@ What others draw flows like the hand that draws it.
 - A delay that is always the same looks smooth, and one that changes looks laggy. Playing a little behind on purpose is better than stopping.
 - A change of the messages goes into the server, `packages/core-protocol` with `live-messages.json`, the fake connection, the preview and `09-core-interface.md` together. Nothing of it is released, so no older editor has to be thought of.
 - One's own drawing never waits for anything.
+- Begin with what the owner saw: the design preview gives its made-up people a time that goes on every 100 ms (`elapsedMilliseconds` in `preview-editor.svelte`), so nothing glides there. Give it the time of each frame, and only while somebody draws, as in the editor. This needs no number first.
+- The "before" numbers come from the `performance` job of the first CI run of the pull request. Work locally meanwhile, and hold your first push until that job has ended, since a push cancels it. Copy its four tables into Handoff before you push. If it is not over when your work is, end the part without a push, say so in the end report, and the adviser pushes.
+- `b9980fbf` (the test of the account button) is merged in.
+- Other failures of that first run, of parts 1 to 6, are yours too: collect all of them and fix them in as few pushes as you can, before the smoothing or after it.
+- The session of `canvas-threads` uses cargo now. Before a cargo command look that no other one runs (`pgrep -l cargo`), and wait for it.
 
 ## Code
 
