@@ -17,6 +17,11 @@ Dropping the picture is all a person has to know.
 - `openFileInEditor` keeps the opened file's handle for Save: for an image there is none (D5). `copyDocument` (`apps/web/src/lib/features/diagram-links/document-copy.ts`) gives a document a new id and marks it as not saved.
 - On an open diagram a dropped `.dbts.json` goes to the Import dialog, and with Shift into a new tab (`importDroppedFile` in `diagram-editor.svelte`). An image does the same: the dialog gets the document that was in it, so nothing new is asked. EX-13.4's "asks as a `.dbts.json` does" is this.
 - An SVG that is opened must not reach `<img>`, `innerHTML` or a `blob:` address on any way.
+- Nothing bounds the size of the image file itself, and the reader takes it whole into memory: look at `file.size` before a byte is read, and refuse with a message of its own what is larger than any image the export dialog can write with a diagram of 64 MiB in it. Write the number and how it came about into Decisions.
+- A file that is refused changes nothing on the page: no tab, no diagram in the browser, no handle kept.
+- The landing page's row goes in with this part, in `mergedAfter("0.1.0-beta.3", ...)`; read what the comparison says of export and files first.
+- `diagram-editor.svelte` is changed by other branches that wait for their tests: keep what you add there small and in one place.
+- Work locally: nothing is pushed yet (README, Local only for now). Another session works on the assistant's panel and the review of changes: leave those alone. This part needs no `cargo` command.
 
 ## Code
 
