@@ -18,6 +18,11 @@ A pin is where its canvas thread belongs, whatever happens to the diagram.
 - Show on canvas and `?discussion=` are in `showDiscussedObject` and `editor-discussions.svelte.ts`.
 - A drag of a pin ends on what lies under the pointer, a table before its group, and marks it on the way; the bubble closes while it lasts.
 - Connect to is the mode of Attach to another object (`apps/web/src/lib/features/discussions/attach-mode.svelte.ts`, `choosing-line.svelte`), with the canvas and the Tables list, without notes for a pin. By a click the pin goes where the click was, by the list or Enter to the top right corner.
+- Work locally: do not push. The adviser pushes the branch after it has read a part; no pull request is open, so no CI runs on it. No other session changes the discussions or the pins.
+- Known from part 4: with the bubble open, a table that is deleted leaves its pin at a wrong spot until the summary is read again. DS-13.2 wants no jump, neither here nor for the others: settle it in this part.
+- DS-12.5's Show on canvas has to move to the pin of a deleted object too: test it here with the object deleted by somebody else.
+- An answer of the summary that was on its way before a pin was moved still has the old spot. The pin must not go back to it for a moment.
+- Run tools from `apps/web` or the root of this worktree only. In part 4 a tool that ran in another folder damaged an installed package.
 
 ## Code
 
