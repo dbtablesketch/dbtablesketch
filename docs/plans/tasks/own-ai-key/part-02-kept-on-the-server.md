@@ -20,6 +20,10 @@ A key goes in and never comes out.
 - The migration takes the number after the newest on `develop`, for both databases. `ON DELETE CASCADE` deletes the key with the account; look whether the account's deletion on both databases runs with foreign keys on, as `assistant_usage` relies on.
 - The audit events of the instance's settings show how a change of a secret is written (that it was set, never what). Here: set, changed, deleted, with the provider's name from the list, by the person themself.
 - The list in the environment: one variable with JSON is hard to write; the settings file may hold a list of tables. Look at how `config.rs` reads a list today, and keep the rule of AI-01.3 that what the environment sets is shown and cannot be changed on the page.
+- The open question of part 1 is decided (adviser): a person is told too when their provider's address begins with `http`, in one line in the section and beside the choice, since it is their key that travels unencrypted. The server answers for each entry of the list whether its address is encrypted (`GET /api/account/assistant-key`), never the address itself; part 4 shows it. Write it down as a decision.
+- The modules of the WebAssembly core from CI (`da571397`) are in `apps/web/src/lib/core/wasm-modules/` now, which git ignores, so svelte-check and the tests that need the core run here.
+- The laptop has three sessions at work: no cargo here but `cargo fmt`; CI compiles and tests the Rust. Read its errors before the next push, and push rarely.
+- Begin with the check runs of `1b182f23`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
