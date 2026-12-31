@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue docs-for-beta-4 part N from docs/plans/tasks/docs-for-beta-4/README.md.
+Continue docs-for-beta-4 part N from docs/plans/archive/docs-for-beta-4/README.md.
 ```
 
 The session then:
@@ -76,7 +76,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 API tokens, the REST API and agents (2026-12-31; committed, not pushed, so no test has run)
 - [x] Part 2 Proposals, your own AI, and an agent in the browser (2026-12-31; committed, not pushed, so no test has run)
 - [x] Part 3 The assistant, for people and for the admin (2026-12-31; committed, not pushed, so no test has run)
-- [ ] Part 4 The rest, and one reading of the whole (the docs are done and committed 2026-12-31, not pushed; the small fixes of the app are made; CI is open)
+- [x] Part 4 The rest, and one reading of the whole (2026-12-31, #1498 merged with every check passed)
 
 ## Decisions
 

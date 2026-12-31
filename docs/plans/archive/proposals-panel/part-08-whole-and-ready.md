@@ -8,7 +8,7 @@ A program proposes, two people see it, one applies it, and everybody can use it 
 
 1. This plan's README and part 7's Handoff.
 2. PR-02.4, PR-02.5 and VH-02.4.
-3. The Handoffs of parts 1 to 7 (`git log -p docs/plans/tasks/proposals-panel/README.md`).
+3. The Handoffs of parts 1 to 7 (`git log -p docs/plans/archive/proposals-panel/README.md`).
 4. The files the Code section names.
 
 ## Known facts

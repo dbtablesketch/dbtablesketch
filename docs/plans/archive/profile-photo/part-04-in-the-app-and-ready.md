@@ -8,7 +8,7 @@ A person uploads a photo once and is known by it everywhere on the server.
 
 1. This plan's README and part 3's Handoff.
 2. AC-07 in `docs/plans/acceptance/02-diagrams-and-storage.md` (`grep -n`).
-3. Parts 1 to 3 in Handoff (`git log -p docs/plans/tasks/profile-photo/README.md`).
+3. Parts 1 to 3 in Handoff (`git log -p docs/plans/archive/profile-photo/README.md`).
 4. The files the Code section names.
 
 ## Known facts
