@@ -18,6 +18,10 @@ A picture carries the diagram when the person says so, and never otherwise.
 - `apps/web/src/lib/features/diagram-links/snapshot-link.ts` compresses with `CompressionStream` already.
 - Whether the diagram is private: `serverStorage.accessOf(diagramId)?.visibility` in `apps/web/src/lib/features/shell/diagram-editor.svelte`. A diagram on a server that is not saved yet is private too. `/draw` has no server storage.
 - What draws a thumbnail or a share image uses `rasterizeSvgLayers`, which no option reaches; EX-13.7's test guards that.
+- The option starts from what the diagram is at that moment: read the visibility when the dialog opens, and take private whenever it is not known (a server that did not answer, a diagram not saved yet).
+- When the diagram cannot be put into the image, nothing is downloaded and the dialog says so: never a picture without what the person asked for, and never one with it unasked.
+- Leave the changelog line for what works in the editor after this part (PNG and SVG hold the diagram), and say nothing of opening them yet: part 4 adds that.
+- Work locally: nothing is pushed yet (README, Local only for now), though GitHub has runners again: the branches below this one are tested first. Another session works on the core's `patch.review`, the review of changes and the assistant's cards: leave those alone, and run no `cargo` command, since this part needs none.
 
 ## Code
 
