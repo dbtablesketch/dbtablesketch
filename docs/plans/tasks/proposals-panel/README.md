@@ -124,9 +124,10 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Done: parts 1 to 8. The first push of parts 7 and 8 (`8a7c9d89`, run 52896126501) ran to its end: `js` and `server e2e (4/5)` failed, every other check passed, all browser tests of part 6 among them. Mended in one commit:
   - `compareReviewedPatch` handed a file of another format version on as it was. It takes compare mode's way now, which brings an older one up to this version, as D30 says. The core writes no such file, so nobody has seen it.
   - The rest was in the tests: `both-sides.test.ts` gave `putBackRemoved` parts of a newer format, which it does not take; the keyboard test went through the canvas with Tab, whose objects are all stops, and takes F6 now; the attack test waited for a table where the view has only notes.
-- Left: the check runs of the head commit, two more runs of the `performance` job on it, then `gh pr ready 1431`. The adviser checks and merges.
+- Left: every check of the head commit, which has `develop` with #1444 and #1484 merged in, then `gh pr ready 1431`. One full green run is enough (adviser, 2026-12-31). The adviser checks and merges.
 - The panel is 17,167 of 18,000 bytes, and the budget stays. The pictures of the two questions (`proposals-without-live*`) were looked at in both themes: nothing overlaps or is cut off.
-- PR-03.7, first run (`8a7c9d89`): opening the review twice and following 10 changes a second had no task over 50 ms at all (longest frames 33, 33 and 50 ms). The three runs that count are on the head commit.
+- PR-03.7 on `06751855`, four runs of `performance`. Two passed, in 15.1 and 15.4 minutes, with no long task at all while opening a review twice and following 10 changes a second (longest frame 33 ms). Two failed, in 20.4 and 20.6 minutes, with a longest task of 117 and 68 ms, beside AI-03.4 in both, PF-04.1 in one, and CM-03.6, DC-05.5 and CV-25.4 in the other. A slower runner is the likely reason and not proven, so the job prints its processor since #1484. No code and no limit was changed for it.
+- If it should hold on slow runners too: most of the script time in the long frames is `Worker.onmessage`, the answers of the core worker.
 
 Part 8:
 
