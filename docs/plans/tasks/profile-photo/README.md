@@ -49,6 +49,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - It runs beside the tasks of lane B, which change the editor: keep the changes in `diagram-editor.svelte` to none if that is possible.
 - Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 - Local only is over (adviser, 2026-12-31): there are runners again. Push, and read CI.
+- Run no test, lint, type check or build on the laptop (owner, 2026-12-31; this goes before every other rule here, in the part files and in AGENTS.md): no `bun run check`, `eslint`, `svelte-check`, `cargo check`, `clippy` or `cargo fmt --check`, no tests. CI does them all. Only `prettier --write` on the few files that changed.
 
 ## Shared result files
 
@@ -93,6 +94,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Handoff
 
 - Part 5 is under way: the code and its tests are pushed at `be06c80c`, and CI run 52924472761 of it is being read. So far: the Rust tests on SQLite passed but for four that counted the fields of the signed-in user, which has `avatar_id` too now (`sessions.rs`, `setup.rs`, mended), and four checks of the initials in the account menu read its hidden name too (mended). That and the list of `server-tests-on-both-databases.ts` are committed and wait for the end of that run before they are pushed.
+- Not checked on the laptop, so CI is the first to look: the type check of `7b460346` (the initials in the account menu), and `cargo check` and `clippy` of `6193b37e` (`sessions.rs`, `setup.rs`). The changed tests of the three waiting commits have not run.
 
 - Done: all four parts, committed locally on `feat/profile-photo`, not pushed. Part 4: the section Photo above Profile on `/settings/account` with the real requests (`server-api/profile-photo-client.ts`); a saved or removed photo goes into the settings' session, so the account menu shows it at once, and on the dashboard the menu reads it with the user; Remove photo with a question in the menu of a person who has one on the Users page, in the design preview too (`/design-preview/users/remove-photo`); the changelog line. The other places of AC-07.6 had their avatars from part 1 and the addresses from part 3.
 - To look at: `/design-preview/profile-photo/` with `none`, `photo`, `refused`, `not-loaded` (now the whole account page); `/design-preview/users/few` and `remove-photo`; `/d/online-shop?show=people` and `?show=sharing-team`; `/design-preview/teams/owner`; `/d/online-shop?show=discussions` in a server build.
