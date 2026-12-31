@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::failure::LastFailure;
+use super::own_keys::key_choice::KeyOwner;
 use super::own_keys::provider_list::{ListedProvider, is_address_name};
 use super::provider::AskedProvider;
 use super::question::ChatMessage;
@@ -26,12 +27,17 @@ use crate::features::instance::settings::unknown_setting_error;
 pub type AssistantSettingsRequest = Map<String, Value>;
 
 /// The body of `POST /api/diagrams/{diagram_id}/assistant/answers`. It names no address, model or key:
-/// those are the admin's. Not `Debug`: it holds what the person wrote.
+/// those are the admin's or in the person's settings. Not
+/// `Debug`: it holds what the person wrote.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct QuestionRequest {
     /// The host the person agreed to send their messages to (AI-01.6).
     pub provider_host: String,
+    /// Whose key they agreed to use (AI-13.4). Left out by an app from before own keys, whose person
+    /// agreed to the instance's.
+    #[serde(default)]
+    pub key_owner: KeyOwner,
     /// The last revision the editor has confirmed.
     pub revision: i64,
     /// The chat, oldest first. The last message is the question.
@@ -55,6 +61,8 @@ pub struct ShownProviderBody {
     pub host: String,
     /// The model that answers.
     pub model: String,
+    /// Whose key pays for them, as a question names it.
+    pub key_owner: KeyOwner,
     /// How many messages the person has left today (AI-11.6). Left out when there is no limit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub messages_left: Option<u32>,
@@ -62,10 +70,11 @@ pub struct ShownProviderBody {
 
 impl ShownProviderBody {
     /// What is told about this provider to somebody who has so many messages left today.
-    pub fn of(provider: &AskedProvider, messages_left: Option<u32>) -> Self {
+    pub fn of(provider: &AskedProvider, key_owner: KeyOwner, messages_left: Option<u32>) -> Self {
         Self {
             host: provider.server.host().to_owned(),
             model: provider.model.clone(),
+            key_owner,
             messages_left,
         }
     }

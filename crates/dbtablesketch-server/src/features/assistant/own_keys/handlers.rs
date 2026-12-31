@@ -9,6 +9,8 @@ use axum::http::StatusCode;
 use super::dto::{OwnKeyBody, OwnKeyRequest};
 use super::service::OwnKeyService;
 use crate::error::AppError;
+use crate::features::assistant::dto::TestRequestBody;
+use crate::features::assistant::test_request::TestRequestService;
 use crate::features::auth::client_address::ClientAddress;
 use crate::features::auth::current_user::CurrentUser;
 
@@ -46,4 +48,19 @@ pub async fn delete_own_key(
         .delete(&current_user.user, client_address)
         .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// `POST /api/account/assistant-key/test` (AI-13.8): 200 with the model once it passed the test that the
+/// admin's provider gets (AI-11.1), sent with the person's own key; 409 `own_keys_off`, or
+/// `assistant_answering` while another test or a question of theirs is open; 422 `key_required` without a
+/// key that can be used, or `invalid_fields` when its provider is off the list; 502 `assistant_failed`
+/// with the step; 503 `busy`. The body is never read.
+pub async fn test_own_key(
+    State(test_request_service): State<TestRequestService>,
+    current_user: CurrentUser,
+) -> Result<Json<TestRequestBody>, AppError> {
+    let model = test_request_service
+        .send_with_own_key(&current_user.user)
+        .await?;
+    Ok(Json(TestRequestBody { model }))
 }

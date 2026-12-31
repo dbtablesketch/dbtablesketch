@@ -1,4 +1,5 @@
-//! A person's own AI key stays secret (AI-13.2): it is saved, kept, refused, read and deleted over the
+//! A person's own AI key stays secret (AI-13.2): it is saved, kept, refused, used, read
+//! and deleted over the
 //! real router and a real database, with every log line at `trace` captured from every thread. No answer
 //! to the person, an admin or somebody else, no event, log line or table may hold it, as it is or in
 //! base64. No assertion message prints it.
@@ -13,10 +14,12 @@ use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
 use dbtablesketch_server::logging::{REQUEST_LOG_TARGET, log_subscriber};
 use serde_json::json;
 
+use common::assistant_answers::answers_path;
 use common::assistant_server::{ASSISTANT_PATH, AssistantServer, provider_key};
 use common::captured_logs::CapturedLogs;
-
-const OWN_KEY_PATH: &str = "/api/account/assistant-key";
+use common::own_key_steps::{OWN_KEY_PATH, OWN_KEY_TEST_PATH};
+use common::sharing_server::LIBRARY_ID;
+use common::team_server::MEMBER_USER_ID;
 
 // AC: AI-13.2
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -63,6 +66,34 @@ async fn ai_13_2_no_answer_event_log_line_or_table_holds_a_person_s_key() {
             .await;
         assert_eq!(answer.status, status);
     }
+    // The key is used: for the test request, and for a question about a diagram.
+    let tested = server
+        .send(Method::POST, OWN_KEY_TEST_PATH, None, person)
+        .await;
+    assert_eq!(tested.status, StatusCode::OK);
+    server
+        .people
+        .database
+        .execute(
+            "INSERT INTO diagram_user_grants (diagram_id, user_id, level) VALUES (?, ?, ?)",
+            &[LIBRARY_ID, MEMBER_USER_ID, "edit"],
+        )
+        .await;
+    let question = json!({
+        "provider_host": "api.openai.com",
+        "key_owner": "own",
+        "revision": 1,
+        "messages": [{ "author": "person", "text": "Which tables are there?" }],
+    });
+    let answered = server
+        .send(
+            Method::POST,
+            &answers_path(),
+            Some(&question.to_string()),
+            person,
+        )
+        .await;
+    assert_eq!(answered.status, StatusCode::OK);
     let rows = server
         .people
         .database

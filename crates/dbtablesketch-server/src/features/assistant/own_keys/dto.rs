@@ -102,11 +102,7 @@ impl OwnKeyFields {
             request.get("provider").and_then(Value::as_str) == Some(provider.id.as_str())
         });
         if provider.is_none() {
-            field_errors.push(field_error(
-                "provider",
-                "provider_invalid",
-                "Choose a provider from the list.",
-            ));
+            field_errors.push(provider_not_listed_error());
         }
         let model = request
             .get("model")
@@ -150,6 +146,15 @@ impl OwnKeyFields {
             _ => Err(field_errors),
         }
     }
+}
+
+/// The refusal of a provider that is not in the list, or not any more.
+pub fn provider_not_listed_error() -> FieldError {
+    field_error(
+        "provider",
+        "provider_invalid",
+        "Choose a provider from the list.",
+    )
 }
 
 fn field_error(field: &'static str, code: &'static str, message: &'static str) -> FieldError {

@@ -58,14 +58,6 @@ impl AssistantSettingsService {
         Ok(self.settings_in_use(&self.assistant_settings.read_settings().await?))
     }
 
-    /// The settings to ask the provider with, `None` while the assistant is off or something keeps it
-    /// from working, which counts as off.
-    pub async fn working_settings(&self) -> Result<Option<AssistantSettings>, AppError> {
-        let settings = self.settings_in_use(&self.assistant_settings.read_settings().await?);
-        let is_working = settings.is_on && settings.problems().is_empty();
-        Ok(is_working.then_some(settings))
-    }
-
     /// The provider of the saved settings for a test request, also while the assistant is off (AI-11.1),
     /// for the instance admin only. Settings that cannot work are refused as a save refuses them.
     pub async fn provider_for_test(&self, admin: &User) -> Result<AskedProvider, AppError> {

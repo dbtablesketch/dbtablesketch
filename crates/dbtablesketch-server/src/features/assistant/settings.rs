@@ -400,6 +400,11 @@ impl AssistantSettings {
         .collect()
     }
 
+    /// Whether the instance's provider can be asked. Off, or with a problem, it is as if there were none.
+    pub fn is_working(&self) -> bool {
+        self.is_on && self.problems().is_empty()
+    }
+
     /// Everything that would keep the assistant from working, the first to solve first.
     pub fn problems(&self) -> Vec<AssistantProblem> {
         [

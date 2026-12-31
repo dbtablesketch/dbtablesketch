@@ -1,7 +1,8 @@
-//! The admin's test request (AI-11.1): one request as long as a real one, to find out before anybody
-//! else whether a provider will do. A random word stands at its very beginning, and the model is asked
-//! to call a tool with it: a model that cannot call tools fails, and so does one whose server drops the
-//! beginning of a request that is too long for it, which it does without an error.
+//! The test request of the admin (AI-11.1) and of a person with their own key (AI-13.8): one request as
+//! long as a real one, to find out before anybody else whether a provider will do. A random word stands
+//! at its very beginning, and the model is asked to call a tool with it: a model that cannot call tools
+//! fails, and so does one whose server drops the beginning of a request that is too long for it, which
+//! it does without an error.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -13,6 +14,8 @@ use serde_json::{Value, json};
 use tokio::time::timeout;
 
 use super::failure::AssistantFailure;
+use super::open_answers::OpenAnswers;
+use super::own_keys::service::OwnKeyService;
 use super::provider::{
     AnswerEnd, AnswerEvent, AskedProvider, AssistantMessage, AssistantProvider, AssistantRequest,
     AssistantTool, FailureKind, ProviderFailure, ToolCall,
@@ -197,14 +200,18 @@ fn is_too_long(failure: &ProviderFailure) -> bool {
 #[derive(Clone)]
 pub struct TestRequestService {
     assistant_settings: AssistantSettingsService,
+    own_keys: OwnKeyService,
     assistant_provider: Arc<dyn AssistantProvider>,
+    open_answers: Arc<OpenAnswers>,
 }
 
 impl FromRef<AppState> for TestRequestService {
     fn from_ref(state: &AppState) -> Self {
         Self {
             assistant_settings: AssistantSettingsService::from_ref(state),
+            own_keys: OwnKeyService::from_ref(state),
             assistant_provider: state.assistant_provider.clone(),
+            open_answers: state.open_answers.clone(),
         }
     }
 }
@@ -213,6 +220,16 @@ impl TestRequestService {
     /// Tests the saved settings for the instance admin and answers the model that passed.
     pub async fn send(&self, admin: &User) -> Result<String, AppError> {
         let provider = self.assistant_settings.provider_for_test(admin).await?;
+        test_provider(self.assistant_provider.as_ref(), &provider, TEST_TIME_LIMIT).await?;
+        Ok(provider.model)
+    }
+
+    /// Tests the person's own key and answers the model that passed (AI-13.8). It takes a place among
+    /// the open answers, since everybody with an account can send one: one at a time for a person, and
+    /// never more connections than answers.
+    pub async fn send_with_own_key(&self, user: &User) -> Result<String, AppError> {
+        let provider = self.own_keys.provider_for_test(&user.id).await?;
+        let _place = self.open_answers.take_place(&user.id)?;
         test_provider(self.assistant_provider.as_ref(), &provider, TEST_TIME_LIMIT).await?;
         Ok(provider.model)
     }

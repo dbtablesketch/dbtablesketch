@@ -21,6 +21,7 @@ use common::provider_questions::{
 };
 use dbtablesketch_server::error::AppError;
 use dbtablesketch_server::features::assistant::failure::AssistantFailure;
+use dbtablesketch_server::features::assistant::own_keys::key_choice::KeyOwner;
 use dbtablesketch_server::features::assistant::provider::AssistantProvider;
 use dbtablesketch_server::features::assistant::settings::ProviderKind;
 use dbtablesketch_server::infrastructure::assistant_providers::ProviderOfEachKind;
@@ -365,4 +366,23 @@ async fn ai_11_3_each_failure_answers_with_its_own_code_and_sentence() {
     assert_eq!(codes, BTreeSet::from(documented));
     assert_eq!(sentences.len(), documented.len());
     assert_eq!(AssistantFailure::from_code("assistant_failed"), None);
+}
+
+// AC: AI-13.4
+#[test]
+fn ai_13_4_what_the_person_can_help_with_is_told_as_their_own_key_s() {
+    for failure in AssistantFailure::ALL {
+        let of_instance = failure.message_for(KeyOwner::Instance);
+        assert_eq!(of_instance, failure.message());
+        let of_person = failure.message_for(KeyOwner::Own);
+        let is_for_the_person = matches!(
+            failure,
+            AssistantFailure::KeyRefused
+                | AssistantFailure::OutOfCredit
+                | AssistantFailure::ModelMissing
+                | AssistantFailure::RequestRefused
+        );
+        assert_eq!(of_person != of_instance, is_for_the_person, "{failure:?}");
+        assert!(!is_for_the_person || !of_person.contains("admin"));
+    }
 }

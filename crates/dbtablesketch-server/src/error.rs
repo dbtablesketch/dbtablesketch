@@ -172,7 +172,7 @@
 //! - `email_off` (409): a test mail while email is turned off (SV-11.4).
 //! - `email_failed` (502): the test mail was not sent; the answer adds `step` (`connect`, `tls`,
 //!   `sign_in` or `send`) and `reply`, the mail server's reply or null (SV-11.4).
-//! - `assistant_failed` (502): the admin's test request failed; the answer adds `step` (`connect`, `tls`,
+//! - `assistant_failed` (502): a test request failed; the answer adds `step` (`connect`, `tls`,
 //!   `sign_in`, `model`, `tools` or `context`), `status` and `provider_code`, the provider's HTTP status
 //!   and error code or null (AI-11.1).
 //! - `assistant_key_refused`, `assistant_out_of_credit`, `assistant_busy`, `assistant_model_missing`,
@@ -180,8 +180,9 @@
 //!   (502): the assistant's provider gave no answer; the list with what each means is in
 //!   `features/assistant/failure.rs` (AI-11.3).
 //! - `provider_changed` (409): a question to the assistant names another host than the one it would go to
-//!   now, so the person is asked again (AI-01.6).
-//! - `assistant_answering` (409): the assistant still answers another question of this person (AI-11.7).
+//!   now, or another owner of the key, so the person is asked again (AI-01.6, AI-13.4).
+//! - `assistant_answering` (409): the assistant still answers another question of this person, or tests
+//!   their own key (AI-11.7, AI-13.8).
 //! - `internal` (500): an unexpected failure, whose cause only the log holds.
 //!
 //! Later features add theirs here.
@@ -704,7 +705,8 @@ pub enum AppError {
     /// that the provider said (AI-11.3).
     #[error("the assistant failed: {}", .0.code())]
     Assistant(AssistantFailure),
-    /// The question names another host than the provider's: 409, code `provider_changed` (AI-01.6).
+    /// The question names another host than the provider's or another owner of its key: 409, code
+    /// `provider_changed` (AI-01.6, AI-13.4).
     #[error("the assistant's provider changed")]
     ProviderChanged,
     /// The person's last question is still being answered: 409, code `assistant_answering` (AI-11.7).
@@ -1187,8 +1189,8 @@ impl AppError {
             Self::EmailFailed { message, .. } => message,
             Self::Assistant(failure) => failure.message(),
             Self::ProviderChanged => {
-                "The admin of this instance changed where the assistant's messages go. Read the notice \
-                 again before you ask."
+                "Where the assistant's messages go, or whose key pays for them, has changed. Read the \
+                 notice again before you ask."
             }
             Self::AssistantAnswering => "The assistant is still answering your last message.",
             Self::AssistantLimitReached { .. } => {

@@ -3,6 +3,7 @@
 
 pub mod dto;
 pub mod handlers;
+pub mod key_choice;
 pub mod provider_list;
 pub mod repository;
 pub mod routes;

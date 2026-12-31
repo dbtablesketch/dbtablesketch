@@ -31,6 +31,7 @@ pub mod mcp_answers;
 pub mod mcp_requests;
 pub mod notification_steps;
 pub mod openapi_answers;
+pub mod own_key_steps;
 pub mod proposal_steps;
 pub mod provider_answers;
 pub mod provider_questions;

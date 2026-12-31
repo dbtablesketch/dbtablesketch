@@ -16,6 +16,8 @@ use super::answer_events::{AnswerMessage, AnswerSender, answer_channel};
 use super::dto::{QuestionRequest, ShownProviderBody};
 use super::failure::AssistantFailure;
 use super::open_answers::{AnswerPlace, OpenAnswers};
+use super::own_keys::key_choice::{KeyChoice, KeyOwner, KeySituation};
+use super::own_keys::service::OwnKeyService;
 use super::provider::{
     AnswerEnd, AnswerEvent, AskedProvider, AssistantMessage, AssistantProvider, AssistantRequest,
     FailureKind, ProviderFailure, TokenUsage, ToolCall, ToolResult,
@@ -61,12 +63,33 @@ const SUGGESTION_DOES_NOT_FIT: FieldError = FieldError {
     message: "The changes so far do not fit the diagram any more. Ask again without them.",
 };
 
+/// Where a person's questions go now.
+pub enum AssistantNow {
+    /// To this provider.
+    Asks(ProviderNow),
+    /// Nowhere, as if there were no assistant.
+    Off {
+        /// Whether the person could use one with a key of their own (AI-13.6).
+        can_use_own_key: bool,
+    },
+}
+
 /// Where a question goes now.
 pub struct ProviderNow {
     /// The provider, with its bounds.
     pub provider: AskedProvider,
+    /// Whose key it is asked with.
+    pub key_owner: KeyOwner,
     /// How many messages a person has in a day there, `None` for no limit (AI-11.6).
     pub messages_per_day: Option<u32>,
+}
+
+/// What a person is told before they ask.
+pub struct ShownAssistant {
+    /// The provider their questions go to, `None` when there is no assistant for them.
+    pub provider: Option<ShownProviderBody>,
+    /// Whether there is none, and a key of their own would change that (AI-13.6).
+    pub can_use_own_key: bool,
 }
 
 /// A question that was read, with the diagram it is about.
@@ -80,6 +103,7 @@ struct PreparedQuestion {
 #[derive(Clone)]
 pub struct AnsweringService {
     settings: AssistantSettingsService,
+    own_keys: OwnKeyService,
     usage: UsageService,
     assistant_provider: Arc<dyn AssistantProvider>,
     access: AccessService,
@@ -97,6 +121,7 @@ impl FromRef<AppState> for AnsweringService {
     fn from_ref(state: &AppState) -> Self {
         Self {
             settings: AssistantSettingsService::from_ref(state),
+            own_keys: OwnKeyService::from_ref(state),
             usage: UsageService::from_ref(state),
             assistant_provider: state.assistant_provider.clone(),
             access: AccessService::from_ref(state),
@@ -112,35 +137,70 @@ impl FromRef<AppState> for AnsweringService {
 }
 
 impl AnsweringService {
-    /// The provider a question goes to now, `None` while the assistant is off.
-    pub async fn provider_now(&self) -> Result<Option<ProviderNow>, AppError> {
-        let Some(settings) = self.settings.working_settings().await? else {
-            return Ok(None);
+    /// Where a question of this person goes now, and with whose key. Every question begins here, and
+    /// nothing else chooses a key for one.
+    pub async fn assistant_now(&self, user_id: &str) -> Result<AssistantNow, AppError> {
+        let settings = self.settings.settings_now().await?;
+        let own_key = self.own_keys.key_now(user_id, &settings).await?;
+        let uses_instance = own_key
+            .as_ref()
+            .is_some_and(|own_key| own_key.uses_instance);
+        let own_provider = own_key.and_then(|own_key| own_key.provider.ok());
+        let instance_provider = settings
+            .is_working()
+            .then(|| AskedProvider::of_instance(&settings))
+            .flatten();
+        let choice = KeySituation {
+            is_own_key_usable: own_provider.is_some(),
+            uses_instance,
+            is_instance_usable: instance_provider.is_some(),
+            are_own_keys_allowed: settings.own_keys_allowed,
+        }
+        .choose();
+        let (key_owner, provider, messages_per_day) = match choice {
+            KeyChoice::Of(KeyOwner::Own) => (KeyOwner::Own, own_provider, None),
+            KeyChoice::Of(KeyOwner::Instance) => (
+                KeyOwner::Instance,
+                instance_provider,
+                settings.messages_per_day,
+            ),
+            KeyChoice::Nobody { can_use_own_key } => {
+                return Ok(AssistantNow::Off { can_use_own_key });
+            }
         };
-        Ok(
-            AskedProvider::of_instance(&settings).map(|provider| ProviderNow {
-                provider,
-                messages_per_day: settings.messages_per_day,
-            }),
-        )
+        let provider = provider.ok_or_else(|| AppError::internal("the chosen key is not there"))?;
+        Ok(AssistantNow::Asks(ProviderNow {
+            provider,
+            key_owner,
+            messages_per_day,
+        }))
     }
 
-    /// What this person is told about the assistant before they ask, `None` while it is off.
-    pub async fn shown_provider(
-        &self,
-        user_id: &str,
-    ) -> Result<Option<ShownProviderBody>, AppError> {
-        let Some(provider_now) = self.provider_now().await? else {
-            return Ok(None);
+    /// What this person is told before they ask: the provider, or whether they could use one with a key
+    /// of their own.
+    pub async fn shown_assistant(&self, user_id: &str) -> Result<ShownAssistant, AppError> {
+        let provider_now = match self.assistant_now(user_id).await? {
+            AssistantNow::Asks(provider_now) => provider_now,
+            AssistantNow::Off { can_use_own_key } => {
+                return Ok(ShownAssistant {
+                    provider: None,
+                    can_use_own_key,
+                });
+            }
         };
         let messages_left = self
             .usage
             .messages_left(user_id, provider_now.messages_per_day)
             .await?;
-        Ok(Some(ShownProviderBody::of(
+        let provider = ShownProviderBody::of(
             &provider_now.provider,
+            provider_now.key_owner,
             messages_left,
-        )))
+        );
+        Ok(ShownAssistant {
+            provider: Some(provider),
+            can_use_own_key: false,
+        })
     }
 
     /// Whether the person may ask about this diagram: 404 without a level, 403 below edit.
@@ -168,15 +228,17 @@ impl AnsweringService {
     ) -> Result<impl Stream<Item = Result<Bytes, Infallible>> + Send + 'static, AppError> {
         let ProviderNow {
             provider,
+            key_owner,
             messages_per_day,
         } = provider_now;
-        if request.provider_host != provider.server.host() {
+        if request.provider_host != provider.server.host() || request.key_owner != key_owner {
             return Err(AppError::ProviderChanged);
         }
-        let message = self
-            .usage
-            .begin_message(&current_user.user.id, messages_per_day)
-            .await?;
+        let user_id = &current_user.user.id;
+        let message = match key_owner {
+            KeyOwner::Own => self.usage.begin_message_with_own_key(user_id),
+            KeyOwner::Instance => self.usage.begin_message(user_id, messages_per_day).await?,
+        };
         // Before the document is read: an open answer holds it in memory.
         let place = self.open_answers.take_place(&current_user.user.id)?;
         let preparing = self.clone().prepare(diagram_id.clone(), request);
@@ -192,6 +254,7 @@ impl AnsweringService {
             current_user,
             diagram_id,
             provider,
+            key_owner,
             message,
             revision,
             tools,
@@ -297,7 +360,9 @@ struct Answer {
     service: AnsweringService,
     current_user: CurrentUser,
     diagram_id: String,
+    /// Asked with one key until the answer ends, whatever is changed meanwhile.
     provider: AskedProvider,
+    key_owner: KeyOwner,
     /// The person's message, which counts once the browser gets something of the answer.
     message: AskedMessage,
     /// The revision of the diagram the question is about.
@@ -538,12 +603,24 @@ impl Answer {
         Ok(())
     }
 
-    /// Tells the person, and keeps the failure for the admin (AI-11.3).
+    /// Tells the person, and keeps the failure for whom it concerns: the admin (AI-11.3), or the person
+    /// alone when it was their key (AI-13.8).
     async fn fail(&self, failure: AssistantFailure, status: Option<u16>) {
-        if let Err(error) = self.service.settings.keep_failure(failure, status).await {
+        let user_id = &self.current_user.user.id;
+        let kept = match self.key_owner {
+            KeyOwner::Own => {
+                let own_keys = &self.service.own_keys;
+                own_keys.keep_failure(user_id, failure, status).await
+            }
+            KeyOwner::Instance => self.service.settings.keep_failure(failure, status).await,
+        };
+        if let Err(error) = kept {
             tracing::warn!(%error, "the last failure of the assistant could not be stored");
         }
-        self.tell_failure(&AppError::Assistant(failure));
+        self.tell(&AnswerMessage::Failed {
+            code: failure.code(),
+            message: failure.message_for(self.key_owner),
+        });
     }
 
     fn tell_failure(&self, error: &AppError) {

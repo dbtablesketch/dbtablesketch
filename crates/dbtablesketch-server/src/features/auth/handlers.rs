@@ -114,19 +114,21 @@ pub async fn sign_in(
     ))
 }
 
-/// `GET /api/auth/session` (SV-04.2): 200 with the signed-in user, and while the assistant is on with
-/// the host and the model it asks (AI-01.4) and the messages this person has left today (AI-11.6); 401
+/// `GET /api/auth/session` (SV-04.2): 200 with the signed-in user, and while there is an assistant for
+/// them with the host and the model it asks (AI-01.4), whose key that is (AI-13.4) and the messages they
+/// have left today (AI-11.6); without one, whether a key of their own could be used (AI-13.6); 401
 /// `unauthenticated`.
 pub async fn current_session(
     State(answering_service): State<AnsweringService>,
     current_user: CurrentUser,
 ) -> Result<Json<SessionBody>, AppError> {
-    let assistant = answering_service
-        .shown_provider(&current_user.user.id)
+    let shown_assistant = answering_service
+        .shown_assistant(&current_user.user.id)
         .await?;
     Ok(Json(SessionBody {
         user: current_user.user.into(),
-        assistant,
+        assistant: shown_assistant.provider,
+        can_use_own_ai_key: shown_assistant.can_use_own_key,
     }))
 }
 
