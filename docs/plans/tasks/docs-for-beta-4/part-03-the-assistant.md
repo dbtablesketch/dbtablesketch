@@ -17,6 +17,8 @@ An admin sets a provider up knowing what is sent to it, and people ask for chang
 - `feat/assistant-findings` (#1490) adds quick actions, findings as cards, what gets lost, and Arrange tables. When it has not merged into `develop` when this part begins, read it with `git show origin/feat/assistant-findings:<file>`, write the pages for it, and say so in Handoff.
 - The chat is in the browser alone, until New chat or signing out; what is sent to the provider is in the consent (`assistant-messages.ts`).
 - `config.example.toml` and `assistant-settings-messages.ts` have the settings; `configuration-page.test.ts` compares the table of variables with the code.
+- `feat/assistant-findings` has not merged yet (run 52939223265 found two tests to mend, no missing feature): read what it adds from `origin/feat/assistant-findings`, whose newest code can still be in its worktree unpushed. Its plan's Handoff and `body.md` in `~/prefetch/dbtablesketch/assistant-findings/` say what is new.
+- Part 2's Handoff says where `assistant.md` is linked from and its place in `meta.json`. The review is explained in `your-own-ai.md#the-review`: link it.
 
 ## Code
 

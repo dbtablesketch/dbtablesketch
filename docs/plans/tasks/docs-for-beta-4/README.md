@@ -107,7 +107,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - For part 4: `self-hosting/audit-log.md` does not list API tokens (made and revoked: personal ones in the server's log, a team's in the team's), `self-hosting/email.md` lacks the email about a new token, the roles table of `working-together/teams.md` lacks seeing and revoking the team's tokens, and `index.md` does not name the new folder.
 - WebMCP, looked at on 2026-12-31: the repository variable `ORIGIN_TRIAL_TOKEN` is not set and the live app has no trial token, so the page says that Chrome needs it turned on in `chrome://flags`. Once the owner has set the variable, that is no longer so on the website, and `your-own-ai.md` has to say it.
 - Seen in the app, for the adviser: the texts on `/settings/tokens` (`description`, `scopeHints.read`), on a team's tokens and at API for programs in the instance settings still say that a program can list diagrams and read "what each of them is". A token with Read also reads the whole schema. Part 2 found nothing new.
-- Checked by the adviser on the commit a20c5f20 (part 1), read whole against the app's setup texts and the routes: nothing was found.
+- Checked by the adviser on the commit 48972ee0 (part 2), read whole; who may do what was compared with `features/proposals/service.rs`: nothing was found.
 - Left: parts 3 and 4.
 - Decisions: D1 to D7, D6 and D7 new.
 - Files: of part 2 `docs/wiki/ai-and-programs/` (all five), `docs/wiki/editor/` (`export.md`, `import.md`, `links-and-tools.md`, `versions.md`), `docs/wiki/working-together/` (`access.md`, `live-editing.md`).
