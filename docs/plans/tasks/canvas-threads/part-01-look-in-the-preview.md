@@ -19,6 +19,11 @@ The owner can try it before anything is stored.
 - The button Show threads is in the preview too, beside Show comments on the canvas: the owner should see both.
 - The Select and Hand tools (V, H) are the pattern of a tool that is chosen; C is free (looked at on 2026-12-29).
 - The panel's thread view is made for the panel's width: the bubble needs one of about 320 pixels, and a height that scrolls.
+- Since the plan was written `assistant-findings` came below this branch: the layer of the discussion badges also draws the badges of findings (`findingCounts`, `onOpenFindings` on the canvas), side by side with a mark of its own. It is mounted when either is there. A pin must be told apart from both, and `placeBadges` places both around it.
+- The right panel has six tabs with Threads: with Proposals its tabs show icons but for the open one (D7 of `proposals-panel`). Look at how that one does it before adding the tab.
+- Two branches that wait for their tests change the tools: `fix/presentation-cursors` (#1444) gives each tool a pointer of its own and Select the arrow, and `feat/move-presentation-drawings` adds a Move tool while presenting. Read them with `git show fix/presentation-cursors:<file>` when you need to know, do not merge them, and keep the change to the toolbar and the cursors small.
+- `fix/presentation-cursors` also has avatars with initials (`PersonAvatar` and the account menu). The pin takes initials and colors from `features/presence/`, as the facts above say.
+- Another session works on the export dialog, the import dialog and files that hold a diagram: leave those alone. This part needs no `cargo` command.
 
 ## Code
 
