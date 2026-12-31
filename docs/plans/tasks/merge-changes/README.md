@@ -75,7 +75,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2027-01-01.
-- [ ] Part 1 In the design preview
+- [x] Part 1 In the design preview (2027-01-01; Playwright and the build run in CI only, still open)
 - [ ] Part 2 What both sides changed
 - [ ] Part 3 One merge, one step
 - [ ] Part 4 A thousand pairs, and the code
@@ -94,12 +94,19 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D6 (2027-01-01, adviser): once a merge is applied, `other` is the new base of that place, with its stamp, before anything is written. Reason: when the write fails or the file changes once more, the next try starts from what the document really holds.
 - D7 (2027-01-01, adviser): the number in "Merged 3 changes" is what compare's View counts from my document before the merge to the merged one, so the message and View never disagree. A merge of places and colors alone says so in words, without a number.
 - D8 (2027-01-01, adviser): the kept bytes of a linked file are in a store of their own, written in one transaction with the link's stamp. Without room for them the save goes on, there is no base, and the old question stands. The base of the browser's own copy is with the tab and in its recovery draft.
+- D9 (2027-01-01, part 1): the merge dialog itself has Overwrite and Open the file's version, under "Or keep one version whole:", so its props also have `onOverwrite` and `onOpenFileVersion`. Reason: PG-19.8 says the dialog keeps the old choice; the part's list of props had left it out.
+- D10 (2027-01-01, part 1): no `design-parity-merge.spec.ts` yet. A pixel comparison needs the real editor beside the preview, and the editor uses the dialog from part 6 on, so part 6 writes it (the dialog and the old choice with a reason, light and dark). Reason: until then there is nothing to compare with.
+- D11 (2027-01-01, part 1): where the file can be merged, autosave shows only the save status, not PG-17.4's notice, whose words ask which version to keep. Part 7 decides for the real editor, which may not know yet whether the file can be merged.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 8.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D8.
-- Files: none yet.
+- Done: part 1. The design preview shows what a merge asks and says; the real editor does not use the new dialog. To look at: `/d/online-shop?show=merge` (five conflicts: two fields, a delete on each side, a broken rule), `?show=merge-many` (60), `?show=merge-refused` with `&reason=newer_format`, `unreadable` or `other_is_locked` (another diagram without it), and `?show=file-changed-status` (the status, whose click merges without a question, then the message with View and Undo).
+- Checked on the laptop: eslint, prettier, svelte-check, and the unit tests of the design preview and of `save-places`. Not run yet: `merge-dialog-preview.spec.ts` (keyboard, 360 px, both themes, axe), every other Playwright test, the build and its size budgets. Nobody has looked at the dialog in a browser yet.
+- CI: open on part 1's commit; part 2 reads its check runs first. It is the first push that holds the merge of `feat/diagram-lock`, so a failure may come from there: name it, do not fix it here.
+- Left: parts 2 to 8.
+- For part 2: the app's words for the core's answer are in `merge-view.ts`. `MergeSide` is `mine` or `other`, `MergeRefusal` has the four reasons of `merge.review` (`other_diagram`, `newer_format`, `unreadable`, `other_is_locked`), and `key` finds a conflict again. A conflict is a `field`, a `delete` (which side deleted it, and what the other did in it, by name) or, for part 3, a `rule` (a reason, mine and theirs, no value before). The core sends values and names; the sentences are made in the app.
+- For part 6: `merge-dialog.svelte` and `merge-messages.ts` are loaded on demand; the reasons, the message and the label of the undo step are in `messages.fileChanged`, since the editor may need them first. `showMergedNotice` and `dismissMergedNotice` are in `file-changed-notice.ts`; the preview dismisses the message at the next step, so that Undo never takes back something else. It also writes the parity test (D10). In the preview View opens the pretend pair of compare mode, not the merge.
+- For part 7: `SaveStatus` has `changed_elsewhere`, and `saveStatusTip` of the top bar is its tooltip and makes it stand out (D11). Below 1024 px the top bar shows no save status, as before; Save does the same there.
+- Decisions: D1 to D11.
+- Files: in `apps/web/src/lib/features/diagrams/`: `merge-dialog.svelte`, `merge-conflict-row.svelte`, `merge-view.ts` (new), `file-changed-dialog.svelte`, `file-changed-notice.ts`, `save-places.ts`; `shell/editor-top-bar.svelte`; `design-preview/preview-merge.ts` (new), `preview-saving.svelte.ts`, `preview-editor.svelte`; `i18n/merge-messages.ts` (new), `en.ts`; `apps/web/tests/e2e/merge-dialog-preview.spec.ts` (new).
 - Open questions: none.

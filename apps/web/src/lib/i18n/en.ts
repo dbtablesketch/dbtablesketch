@@ -202,6 +202,9 @@ export const messages = {
     inBrowserAndDownloaded: "in this browser and downloaded",
     onThisDevice: "on this device",
     onServer: "on this server",
+    /** The linked file has changes that are not here; a click merges them (PG-19.7). */
+    changedElsewhere: "The file changed elsewhere.",
+    clickToMerge: "Merge the changes and save",
     clickToSave: "Save now",
     clickToAllowFile: "click to let the browser save to the file",
   },
@@ -384,6 +387,22 @@ export const messages = {
       "Autosave does not write over it. Your changes are saved in this browser only, until you decide which version to keep.",
     openedBrowserCopy: "You see the copy in this browser, without the changes in the file.",
     decide: "Decide...",
+    saveAsCopy: "Save as a copy",
+    /** Why the changes of the file cannot be merged with those here (PG-19.8). */
+    refusals: {
+      other_diagram: "The file now holds another diagram, so the changes cannot be merged.",
+      newer_format:
+        "The file was saved by a newer version of the app, so the changes cannot be merged.",
+      unreadable: "The file cannot be read as a diagram, so the changes cannot be merged.",
+      other_is_locked:
+        "The diagram in the file is locked, so it cannot be overwritten. Save as a copy keeps your version beside it.",
+    },
+    /** After a merge (PG-19.2). */
+    merged: (count: number, fileName: string) =>
+      `Merged ${count} ${count === 1 ? "change" : "changes"} from ${fileName}.`,
+    /** The merge as an undo step (PG-19.5). */
+    mergeStep: (fileName: string) => `Merge changes from ${fileName}`,
+    viewMerged: "View",
   },
   linkedFile: {
     label: (path: string) => `Linked file: ${path}`,
