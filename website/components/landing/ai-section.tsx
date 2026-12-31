@@ -86,7 +86,7 @@ export function AiSection({ shownRelease }: { shownRelease: ShownRelease | null 
       <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:py-20">
         <SectionHeading
           headingId="ai-heading"
-          query="-- works with any AI chat"
+          query="SELECT answer FROM any_ai_chat;"
           title="Bring your own AI, keep control"
           description="Ask the AI you already use about your schema. You see each change on the diagram before you accept it."
         />

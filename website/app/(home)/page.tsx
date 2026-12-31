@@ -7,7 +7,6 @@ import { HowItWorksSection } from "@/components/landing/how-it-works-section";
 import { OpenSourceSection } from "@/components/landing/open-source-section";
 import { PresentationSection } from "@/components/landing/presentation-section";
 import { ShowcaseSection } from "@/components/landing/showcase-section";
-import { TemplatesSection } from "@/components/landing/templates-section";
 import { TwoWaysSection } from "@/components/landing/two-ways-section";
 import { WorkTogetherSection } from "@/components/landing/work-together-section";
 import { WorksWithSection } from "@/components/landing/works-with-section";
@@ -39,7 +38,6 @@ export default function HomePage() {
       <PresentationSection />
       <WorksWithSection />
       <FeaturesSection />
-      <TemplatesSection />
       {shownRelease !== null && <WorkTogetherSection shownRelease={shownRelease} />}
       {shownRelease !== null && <CompareSection shownRelease={shownRelease} />}
       <OpenSourceSection shownRelease={shownRelease} />

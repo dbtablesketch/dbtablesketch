@@ -4,7 +4,6 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { exportFormats, importFormats, supportedDatabases } from "../../lib/landing/product-facts";
 import { aiSteps } from "../../lib/landing/ai-steps";
-import { diagramTemplates } from "../../lib/landing/diagram-templates";
 import { showcaseSlides } from "../../lib/landing/showcase-slides";
 import { basePath, siteOrigin } from "../../playwright.config";
 import { expectPathname } from "./app-deep-links";
@@ -51,7 +50,6 @@ test.describe("Landing page", () => {
       "presentation",
       "works-with",
       "features",
-      "templates",
       ...((await hasShownRelease(page)) ? ["work-together", "compare"] : []),
       "open-source",
     ]);
@@ -352,23 +350,11 @@ test.describe("Landing page", () => {
       showcase.getByRole("tab"),
       page.locator("[data-edition-card]"),
       page.locator("[data-feature-list] > li"),
-      page.locator("[data-template-list] > li"),
     ]) {
       const edges = await items.evaluateAll((elements) =>
         elements.map((element) => element.getBoundingClientRect().right),
       );
       expect(Math.max(...edges)).toBeLessThanOrEqual(390);
-    }
-  });
-
-  test("WS-02.1 the templates section shows the app's templates", async ({ page }) => {
-    await page.goto(`${basePath}/`);
-    const templates = page.locator("section#templates");
-    await expect(templates.getByRole("heading", { level: 2 })).toBeVisible();
-    const cards = templates.locator("[data-template-list] > li");
-    await expect(cards).toHaveCount(diagramTemplates.length);
-    for (const [index, template] of diagramTemplates.entries()) {
-      await expect(cards.nth(index).getByRole("heading", { level: 3 })).toHaveText(template.name);
     }
   });
 

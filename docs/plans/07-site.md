@@ -84,7 +84,6 @@ more than in words, for developers. In this order:
 | Explain your schema, live | A demo of presentation mode |
 | Works with your database | One table as each of the five databases has it, with the SQL the app exports |
 | What you can do today | Six cards with a small picture each |
-| Start from a template | The app's templates |
 | Self-host it, design together | A demo of two people on one diagram, and the Docker command or Compose file |
 | Every feature, side by side | All features of both editions, in groups that open and close, the basics open at first |
 | Free for everyone, every feature | License, price and limits |
@@ -92,8 +91,8 @@ more than in words, for developers. In this order:
 - **Names:** Browser is the app on this site, Self-Hosted a server of one's
   own. Self-Hosted sections show only while a release has a Docker image
   (WS-07.9).
-- **Nothing written twice by hand:** the formats, databases, templates and the
-  SQL examples come from the app's own lists or code, or a test compares them.
+- **Nothing written twice by hand:** the formats, databases and the SQL
+  examples come from the app's own lists or code, or a test compares them.
   The list of all features (`website/lib/landing/feature-comparison.ts`) is
   kept by hand, in the pull request that changes a feature (`AGENTS.md`). What
   no release has yet says Next release under Self-Hosted.

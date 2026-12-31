@@ -8,7 +8,7 @@ export function TwoWaysSection() {
       <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:py-20">
         <SectionHeading
           headingId="two-ways-heading"
-          query="-- two ways to design, one diagram"
+          query="CREATE TRIGGER sync AFTER UPDATE ON code;"
           title="Draw it or write it"
           description="Design on the canvas, or in code mode as DBML. Split shows both side by side: the diagram follows what you type, and a change on the canvas rewrites only its own lines, so your comments stay."
         />

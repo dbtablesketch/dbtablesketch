@@ -55,7 +55,7 @@
   --grid-line: rgb(29 78 216 / 0.06);
   --grid-line-strong: rgb(29 78 216 / 0.12);
 
-  /* The app's table colors (packages/ui/src/theme.css), for the template pictures. */
+  /* The app's table colors (packages/ui/src/theme.css), for the pictures it draws. */
   --table-blue: #2563eb;
   --table-sky: #0284c7;
   --table-cyan: #0891b2;
