@@ -2,7 +2,7 @@
 
 Task B12 of the building order (`docs/plans/03-feature-scope.md`, Building order of Phase 4 and Phase 4b), milestone 1.0.0. The owner asked on 2026-12-29 to keep the discussions as they are and to add threads on the canvas itself beside them. A canvas thread is a discussion with a place (decision D36): a Thread tool puts it there, a pin shows it, and a bubble beside the pin holds the thread. A pin is free on the canvas, or connected to a table or a group and moves with it (owner). Server mode only.
 
-The work is seven parts. Run each one in its own new session so the context stays small.
+The work is eight parts. Run each one in its own new session so the context stays small.
 
 ## How to start a part
 
@@ -68,6 +68,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 | 5 | `part-05-staying-in-place.md` | opus | #1476 | Moved, deleted and brought back objects, connecting by drop and by menu (DS-13.1 to DS-13.3) |
 | 6 | `part-06-many-pins.md` | opus | #1477 | Gathered pins, the switch, and the speed with 500 (DS-13.4 to DS-13.6) |
 | 7 | `part-07-whole-and-ready.md` | opus | #1478 | The way of two people and a guest, axe, the texts, the pull request ready |
+| 8 | `part-08-in-the-preview-too-and-ready.md` | opus | #1488 | The preview moves and connects pins as the editor does, every test run, and the pull request ready |
 
 ## Status
 
@@ -79,6 +80,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 5 Free and connected pins (2026-12-31, not pushed: its tests have not run, see Handoff)
 - [x] Part 6 Many pins, and hidden ones (2026-12-31, not pushed: its tests have not run, see Handoff)
 - [ ] Part 7 Keyboard, the whole way, and ready
+- [ ] Part 8 The same in the design preview, and ready
 
 ## Decisions
 
@@ -134,8 +136,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Tests of part 2 that have not run yet, on either database: `tests/discussion_pins.rs` (DS-11.3, DS-12.6, DS-13.2, DS-13.3, DS-13.6), those in `features/discussions/pin.rs`, DS-12.6 in `tests/discussion_mails_waiting.rs`. Changed for the new fields: `discussion_threads.rs`, `discussion_reading.rs`, `discussion_marks.rs`, `diagram_moves.rs`, `discussion_deleted_objects.rs`, `live-messages.json` with `live.test.ts` and `messages.rs`; `discuss_library` has a canvas thread among its five, for `discussions_in_public.rs` (DS-07.1) and `discussions_in_documents.rs`. The core's `link_layout.rs` gives the box of a group from `geometry.rs` now, so its tests count too.
 - Tests of part 1 that have not run yet: `src/lib/features/canvas-threads/pin-places.test.ts`; `tests/server/canvas-threads-preview.spec.ts` (DS-11.1, DS-12.1, DS-12.3), `tests/server/design-parity-canvas-threads.spec.ts` (pictures at 100%, 50% and 25%), `tests/e2e/canvas-threads-static.spec.ts` (DS-13.5). Also those of the discussions' panel, since `thread-view.svelte`, `thread-list.svelte`, `discussions-panel.svelte` and `delete-discussion-dialog.svelte` were changed, and the size check of the Discussions panel.
 - The migration is `0029_canvas_threads.sql`. `0028` is `0028_user_avatars.sql` of `feat/profile-photo`, so this branch has a gap until that one is in `develop`.
-- Checked by the adviser on the commit 7faaceaa (part 5), read against DS-13.1 to DS-13.3 and DS-12.5, with the drag, the order of moves, what a late summary does and the spots of deleted objects: nothing was found. No test of it has run.
-- Left: part 7.
+- Checked by the adviser on the commit f2c6a083 (part 6), read against DS-13.4 to DS-13.6 and DS-08, with the gathering, the shared places, the switch and what shows while pins are hidden: nothing was found. No test of it has run.
+- Left: parts 7 and 8.
 - For part 7, from part 6: the changelog has no line for canvas threads yet, and `website/lib/landing/feature-comparison.ts` no row. The generated files in `apps/web/src/lib/core/wasm-modules/` (not in git) had been formatted, which broke the local build; the line with `new URL` has its quotes back. Run Prettier from the root of the repository, since from `apps/web` it formats those and the templates too.
 - For part 7, from part 5: the design preview has no drag, no Connect to and no right-click on a pin, only the look of a held pin (`?show=threads-connecting`).
 - Decisions: D1 to D29.

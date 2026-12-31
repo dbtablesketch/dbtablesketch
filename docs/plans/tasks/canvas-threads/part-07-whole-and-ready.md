@@ -15,6 +15,10 @@ Everybody can use it, and nothing of the discussions is worse than before.
 
 - Tab goes through the pins in view, as it goes through the badges (`badge-tab-step.ts`).
 - The help page and the shortcuts sheet take their text from the registry.
+- Work locally: do not push. No pull request is open, so no CI runs on it. The preview's drag, Connect to, right-click and D27 are part 8's, and so are the pull request, CI and `gh pr ready`: steps 4 and 5 below do not count here.
+- The assistant's panel over its size comes from `feat/assistant-findings`, on which this branch stands, and is settled there. Leave it and its budget.
+- The changelog has no line for canvas threads and `website/lib/landing/feature-comparison.ts` no row: both are this part's. A feature that no release has goes into `mergedAfter(...)` with the newest release.
+- Run Prettier from the root of the repository only.
 
 ## Code
 
