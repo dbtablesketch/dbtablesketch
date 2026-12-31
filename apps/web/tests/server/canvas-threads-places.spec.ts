@@ -11,6 +11,7 @@ import {
   tagVersion,
 } from "../e2e/version-pages";
 import {
+  besidePin,
   bubble,
   bubbleMessage,
   bubbleReply,
@@ -23,6 +24,7 @@ import {
   openThreadsTab,
   pinNamed,
   pointOfPin,
+  selectTableBesidePin,
   startCanvasThreadThroughApi,
   storedCanvasThreads,
   threadsPanel,
@@ -36,7 +38,7 @@ import {
   shopWithoutThem,
   users,
 } from "./discussed-shop";
-import { openForMemberAndAdmin, selectTable } from "./presence-steps";
+import { openForMemberAndAdmin } from "./presence-steps";
 import { expect, test } from "./server-fixture";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
@@ -49,7 +51,7 @@ const pinOfDeletedUsers = /about deleted table users/;
 const freePin = /^Thread by Ada Admin on the canvas/;
 
 async function deleteUsers(page: Page): Promise<void> {
-  await selectTable(page, "users");
+  await selectTableBesidePin(page, "users");
   await page.keyboard.press("Delete");
   await expect(card(page, "users")).toHaveCount(0);
 }
@@ -66,9 +68,9 @@ test("DS-13.1 a connected pin goes with its table, also while that is dragged, a
   const freePlace = await pointOfPin(pinNamed(page, freePin));
 
   const { x, y } = await boxOf(card(page, "orders"));
-  await page.mouse.move(x + 40, y + 2);
+  await page.mouse.move(x + besidePin, y + 2);
   await page.mouse.down();
-  await page.mouse.move(x + 70, y - 100, { steps: 6 });
+  await page.mouse.move(x + besidePin + 30, y - 100, { steps: 6 });
   await expect.poll(async () => (await boxOf(card(page, "orders"))).y).toBeLessThan(y - 60);
   await expectStillOn(card(page, "orders"), pin, distance, "while the table is dragged");
   await page.mouse.up();
@@ -163,9 +165,9 @@ test("DS-13.1 DS-13.2 a table that somebody else moves takes the pin along, and 
   const { y } = await boxOf(card(page, "users"));
 
   const place = await boxOf(card(adminPage, "users"));
-  await adminPage.mouse.move(place.x + 40, place.y + 2);
+  await adminPage.mouse.move(place.x + besidePin, place.y + 2);
   await adminPage.mouse.down();
-  await adminPage.mouse.move(place.x + 40, place.y - 100, { steps: 6 });
+  await adminPage.mouse.move(place.x + besidePin, place.y - 100, { steps: 6 });
   await adminPage.mouse.up();
   await expect.poll(async () => (await boxOf(card(page, "users"))).y).toBeLessThan(y - 60);
   await expectStillOn(card(page, "users"), pin, distance, "after somebody else's move");

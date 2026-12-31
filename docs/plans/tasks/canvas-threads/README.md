@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/canvas-threads` | 2026-12-29 |
 | Branch | `feat/canvas-threads` from `feat/assistant-findings` (local) at `9ffb4337` | 2026-12-29 |
 | Commits | `<type>:[#1351] summary` | 2026-12-29 |
-| Pull request | none yet, see Local only below | 2026-12-29 |
+| Pull request | #1504 | 2027-01-01 |
 | CI | every part | 2026-12-29 |
 | Issues | #1351 (DS-11), with DS-12 and DS-13 (numbers in `scripts/roadmap/roadmap-issue-numbers.json`); part sub-issues #1472 to #1478 (label `part`) | 2026-12-29 |
 | Criteria | DS-11.1 to DS-11.5, DS-12.1 to DS-12.6 and DS-13.1 to DS-13.6 (tests name them; the adviser ticks them at the fold) | 2026-12-29 |
@@ -122,8 +122,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Handoff
 
 - **Step 4 of part 8, in progress (2027-01-01).** `develop` at `5ef705f8` is merged in: photos and pins, the Move tool and the Thread tool are both there, the migrations are `0028_user_avatars.sql` and `0029_canvas_threads.sql`, and a row of a thread has 16 columns now, the most that sqlx reads. A pin shows the photo of who started its thread (AC-07.6, D33; `person-photo.svelte`, `canvas-threads-photo.spec.ts`, a test in `avatars_beside_names.rs`). Nothing of the merge has been checked here but the format of the web files. Left:
-  1. Push once CI run 53016451478 on `develop` has ended, open the pull request as a draft with `~/prefetch/dbtablesketch/canvas-threads/body.md` and put its number into Base.
-  2. Mend what CI finds, all failures of a run in one push. The numbers of the size budgets come from what CI measures.
+  1. Pull request #1504. Its first CI run, on `7dcb8ade`, was the first of all eight parts: Rust on both databases, performance, the app's e2e and the pixel comparisons passed. `js` (types) and 19 tests of server e2e failed, each by a wrong expectation in a test and none by the app; all are mended. `js` had stopped at the types, so the sizes, the unit tests and `acceptance` run with the next push for the first time.
+  2. Mend what that run finds, all failures of a run in one push. The numbers of the size budgets come from what CI measures. Local lint, types and the touched unit tests are allowed again (owner, 2027-01-01); types need `wasm-modules`, so five errors in the workers are not real here.
   3. `gh pr ready` once every check on the head commit has passed. No commit of the plan alone after that: the last Status and Handoff stay uncommitted here, and the adviser takes them into the fold and merges later.
 
 - Done: part 1 (the design preview: `/d/online-shop?show=threads`), part 2 (the server), part 3 (the Thread tool in the editor), part 4 (the bubble and the Threads tab), part 5 (moving, connecting and freeing pins, and staying in place), part 6 (gathered pins, Show threads, and the speed) part 7 (the keyboard, the whole way, the changelog and the docs) and steps 1 to 3 of part 8 (the preview moves and connects pins as the editor does). No CI has run yet.

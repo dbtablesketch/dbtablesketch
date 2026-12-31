@@ -69,7 +69,11 @@ test("DS-12.2 a thread that the person deletes leaves the bubble and the tab", a
 });
 
 test("DS-12.4 the bubble marks the newest message as read once, and the list has it", async () => {
-  const { panel, requests, threadId } = await startWithThread();
+  const { omarsRequests, panel, requests, threadId } = await startWithThread();
+  // What is there at the first look counts as read.
+  await answer(omarsRequests, threadId, "One is a copy.");
+  panel.readAgain(true);
+  await settle();
   expect(panel.listedThreads[0]?.isUnread).toBe(true);
   await panel.showBesidePin(threadId);
   const newest = panel.threadBesidePin!.messages.at(-1)!;
@@ -82,7 +86,7 @@ test("DS-12.4 the bubble marks the newest message as read once, and the list has
   expect(panel.listedThreads[0]?.isUnread).toBe(false);
 });
 
-const omar = { id: "omar", name: "Omar" };
+const omar = { id: "omar", name: "Omar", avatar_id: null };
 const time = "2026-12-31T10:00:00Z";
 const messageBody = {
   id: newObjectId(),

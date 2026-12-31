@@ -48,7 +48,7 @@ const controls = (page: Page): Locator => page.getByRole("toolbar", { name: "Can
 const showThreads = (page: Page): Locator =>
   controls(page).getByRole("button", { name: "Show threads", exact: true });
 const showComments = (page: Page): Locator =>
-  controls(page).getByRole("button", { name: "Show comments", exact: true });
+  controls(page).getByRole("button", { name: /^Show comments/ });
 const viewItem = (page: Page): Locator =>
   page.getByRole("menuitemcheckbox", { name: "Show threads", exact: true });
 

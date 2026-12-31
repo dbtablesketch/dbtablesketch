@@ -4,7 +4,7 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 
 import { attackTexts } from "../../src/lib/features/discussions/message-text/attack-texts";
-import { card, emptyCanvasPoint } from "../e2e/canvas-behavior-pages";
+import { emptyCanvasPoint } from "../e2e/canvas-behavior-pages";
 import { shareShopWithMember, type Level } from "./access-steps";
 import { admin, member } from "./account-steps";
 import { followAttacks, imageText, readTracesOfAttacks } from "./attack-steps";
@@ -75,7 +75,10 @@ test("DS-12.1 a click and Enter open the thread beside its pin, and the right pa
   await expect(pin).toHaveAttribute("aria-expanded", "true");
   await expect(rightPanel(page).getByRole("tab", { selected: true })).toHaveText(/^Issues/);
   // The table under the pin is not selected.
-  await expect(card(page, "orders")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator('.svelte-flow__node[data-id="orders"]')).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   // DS-12.4: it is read now.
   await expect(pin).toHaveAccessibleName("Thread by Ada Admin about table orders, 1 reply");
   await page.keyboard.press("Escape");
@@ -253,8 +256,11 @@ test("DS-10.2 DS-12.2 no attack text runs or loads anything in the bubble", asyn
   await expect(bubble(page).locator("h2 [title]")).toHaveText(imageText);
   await expect(bubble(page).locator("[data-message-author]")).toHaveText(names);
   expect(await foreignPartsIn(bubble(page))).toEqual([]);
-  // The pin, with its name, is on the page too.
-  expect(await readTracesOfAttacks(page)).toEqual([]);
+  // The pin, with its name, is on the page too. The links are those of the messages, which were looked at
+  // above: an address of the web may have such a text in it.
+  const traces = await readTracesOfAttacks(page);
+  const messageLink = '<a target="_blank" rel="noopener noreferrer nofollow"';
+  expect(traces.filter((trace) => !trace.startsWith(messageLink))).toEqual([]);
 
   await page.waitForLoadState("networkidle");
   expect(dialogs).toEqual([]);
@@ -324,6 +330,8 @@ for (const [width, height] of [
       await page.waitForTimeout(100);
       await expectBubbleBesidePin(page, pin, `after a pan by ${x}, ${y}`);
     }
+    // The keys of the app do nothing inside a dialog, and zoomTo begins with one.
+    await page.getByRole("button", { name: "Zoom out" }).focus();
     for (const percent of [100, 50]) {
       await zoomTo(page, percent);
       await expect(bubble(page)).toBeVisible();

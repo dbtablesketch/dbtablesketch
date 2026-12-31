@@ -202,6 +202,8 @@ for (const colorScheme of ["light", "dark"] as const) {
 
     await openPin(page, pinOnUsers);
     await expectNoViolationsOnCanvas(page, "an open thread");
+    // It can lie over the other pin.
+    await page.keyboard.press("Escape");
     await openPin(page, pinOnOrders);
     await expect(bubble(page)).toContainText(`Resolved by ${admin.name}`);
     await expectNoViolationsOnCanvas(page, "a resolved thread");

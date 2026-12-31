@@ -53,6 +53,8 @@ async function expectInPalette(page: Page, optionCount: number): Promise<void> {
   await expect(page.getByRole("combobox")).toHaveCount(0);
 }
 
+/** In diagram units with the whole shop in view, at 45%: a browser tells a click in whole pixels. */
+const oneScreenPixel = 2.5;
 /** A place on a table, from its corner in diagram units. */
 const placeOnUsers = { x: 50, y: 60 };
 /** The corner of `users` in the shop. */
@@ -128,8 +130,8 @@ test("DS-11.1 a click puts a pin with an empty field, and only Send asks the ser
   const [stored, ...others] = await storedCanvasThreads(page.request);
   expect(others).toEqual([]);
   expect(stored?.anchor).toEqual({ kind: "table", id: "users" });
-  expect(Math.abs(stored!.pin.x - placeOnUsers.x)).toBeLessThanOrEqual(2);
-  expect(Math.abs(stored!.pin.y - placeOnUsers.y)).toBeLessThanOrEqual(2);
+  expect(Math.abs(stored!.pin.x - placeOnUsers.x)).toBeLessThanOrEqual(oneScreenPixel);
+  expect(Math.abs(stored!.pin.y - placeOnUsers.y)).toBeLessThanOrEqual(oneScreenPixel);
   await expect(undoButton(page)).toBeDisabled();
   await page.reload();
   await expect(pin).toBeVisible();
@@ -311,8 +313,12 @@ test("DS-05.5 DS-11.2 a pin whose table somebody else deletes goes out as a free
   await expect(pinNamed(page, "Thread by Bea Member on the canvas, no replies")).toBeVisible();
   const [stored] = await storedCanvasThreads(request);
   expect(stored?.anchor).toEqual({ kind: "diagram" });
-  expect(Math.abs(stored!.pin.x - usersCorner.x - placeOnUsers.x)).toBeLessThanOrEqual(2);
-  expect(Math.abs(stored!.pin.y - usersCorner.y - placeOnUsers.y)).toBeLessThanOrEqual(2);
+  expect(Math.abs(stored!.pin.x - usersCorner.x - placeOnUsers.x)).toBeLessThanOrEqual(
+    oneScreenPixel,
+  );
+  expect(Math.abs(stored!.pin.y - usersCorner.y - placeOnUsers.y)).toBeLessThanOrEqual(
+    oneScreenPixel,
+  );
   await adminPage.context().close();
 });
 

@@ -539,6 +539,8 @@ for (const [width, height] of [
       await page.waitForTimeout(100);
       await expectBubbleBesidePin(page, pin, `after a pan by ${x}, ${y}`);
     }
+    // The keys of the app do nothing inside a dialog, and zoomTo begins with one.
+    await page.getByRole("button", { name: "Zoom out" }).focus();
     for (const percent of [100, 50]) {
       await zoomTo(page, percent);
       await expect(bubble(page)).toBeVisible();

@@ -2,7 +2,7 @@
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
 import { newObjectId } from "../../src/lib/core/object-ids";
-import { boxOf, card } from "../e2e/canvas-behavior-pages";
+import { boxOf, card, header } from "../e2e/canvas-behavior-pages";
 import { onlineShopId } from "./diagram-steps";
 import { discussionsAddress } from "./discussion-steps";
 
@@ -65,6 +65,13 @@ export async function expectBubbleBesidePin(page: Page, pin: Locator, where: str
   expect(distance, where).toBeGreaterThan(0);
   expect(distance, where).toBeLessThan(12);
 }
+
+/** Across a table's header, in pixels of the whole shop in view: right of a pin at the table's left. */
+export const besidePin = 80;
+
+/** Selects a table that has a pin at its left. */
+export const selectTableBesidePin = (page: Page, tableId: string): Promise<void> =>
+  header(page, tableId).click({ position: { x: besidePin, y: 2 } });
 
 export type StoredCanvasThread = {
   id: string;

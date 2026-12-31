@@ -53,7 +53,8 @@ async function expectKeptAndReadOnly(page: Page): Promise<void> {
   await expect(status).toHaveText("not saved");
   await expect(status).not.toHaveRole("button");
   const tools = page.getByRole("toolbar", { name: "Canvas tools" });
-  for (const tool of await tools.getByRole("button").all()) {
+  // Whoever may comment may put a thread on the canvas (DS-11.4), which changes nothing in the diagram.
+  for (const tool of await tools.locator("button:not([data-thread-tool])").all()) {
     await expect(tool).toBeDisabled();
   }
   await page.keyboard.press("ControlOrMeta+s");

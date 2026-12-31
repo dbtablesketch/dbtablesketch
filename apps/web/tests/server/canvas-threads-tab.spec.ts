@@ -13,6 +13,7 @@ import {
   openThreadsTab,
   pinNamed,
   rightPanel,
+  selectTableBesidePin,
   startCanvasThreadThroughApi,
   threadRow,
   threadRows,
@@ -32,7 +33,6 @@ import {
   resolveThroughApi,
   startDiscussionThroughApi,
 } from "./discussion-steps";
-import { selectTable } from "./presence-steps";
 import { expect, test } from "./server-fixture";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
@@ -140,7 +140,7 @@ test("DS-12.5 Show on canvas moves the canvas to the pin, also when its table wa
   await expect(bubble(page)).toHaveCount(0);
 
   await page.keyboard.press("Shift+1");
-  await selectTable(page, "users");
+  await selectTableBesidePin(page, "users");
   await page.keyboard.press("Delete");
   await expect(card(page, "users")).toHaveCount(0);
   await expect(page.getByTestId("saved-state")).toHaveText(/^saved /);

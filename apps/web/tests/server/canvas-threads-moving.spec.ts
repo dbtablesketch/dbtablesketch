@@ -25,6 +25,7 @@ import {
   openThreadsTab,
   pinNamed,
   pointOfPin,
+  selectTableBesidePin,
   startCanvasThreadThroughApi,
   storedCanvasThreads,
   threadMenuItem,
@@ -274,7 +275,7 @@ test("DS-13.3 the tab has the same menu, a table is chosen in the Tables list, a
 }) => {
   await openShopWithThread(page, request, { level: "edit" });
   await openThreadsTab(page);
-  await selectTable(page, "users");
+  await selectTableBesidePin(page, "users");
   await page.keyboard.press("Delete");
   await expect(card(page, "users")).toHaveCount(0);
   await openThreadInTab(page, question);
