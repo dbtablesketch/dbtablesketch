@@ -24,6 +24,10 @@ The core says what a merge would take and what it has to ask, and changes nothin
 - Two objects of the same name both stay and are in Issues (RT-01.6).
 - `core.wasm` has about 1,600 bytes left of its budget (CR-04.10). Measure first: a build with the comparison alone, before the rest is written (`docs/plans/03-feature-scope.md`, What is unknown). `live-core.wasm`, which the app of a server runs for the server's diagrams, does not need it; look which module `/draw` runs. A cargo feature keeps it out of the one that does not.
 - The TypeScript core has neither `patch.review` nor this.
+- `feat/diagram-lock` at `fa4cf930` is merged in: format version 9 with `settings.locked` is there. Its refusals (`locked`, `diagram.lock`) are still being written on that branch, so do not build on them yet.
+- No cargo on the laptop but `cargo fmt`: CI compiles, tests and measures the modules. Push the comparison alone first and read the sizes from that run, as the facts ask.
+- Hold the first push until the browser tests on `8ccd00aa` have ended, since they are the first that see part 1's dialog; mend what failed there first.
+- Begin with the check runs of `8ccd00aa`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
