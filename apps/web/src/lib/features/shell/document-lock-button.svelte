@@ -43,7 +43,7 @@
     <button
       type="button"
       class={[markClass, buttonClass]}
-      aria-label={labels.unlock}
+      aria-label={labels.lockedUnlock}
       title={labels.unlockHint}
       data-diagram-lock
       onclick={(event) => void endAndKeepFocus(event.currentTarget, onUnlock)}

@@ -29,6 +29,8 @@ export const editorMessages = {
     unlock: "Unlock diagram",
     locked: "Locked",
     diagramIsLocked: "This diagram is locked.",
+    /** The name of the lock beside the save status, which begins with the word it shows. */
+    lockedUnlock: "Locked. Unlock diagram",
     unlockHint: "This diagram is locked. Click to unlock it.",
     announced: { locked: "Diagram locked", unlocked: "Diagram unlocked" },
     notLocked: "The diagram was not locked",

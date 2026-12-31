@@ -9,9 +9,9 @@ import { chooseMenuItem, fileMenuButton, saveStatus } from "./saving-editor-page
 
 export const topBar = (page: Page) => page.getByRole("banner");
 export const unlockButton = (page: Page) =>
-  topBar(page).getByRole("button", { name: "Unlock diagram" });
+  topBar(page).getByRole("button", { name: "Locked. Unlock diagram", exact: true });
 export const endReadOnlyButton = (page: Page) =>
-  topBar(page).getByRole("button", { name: "End read-only" });
+  topBar(page).getByRole("button", { name: "End read-only", exact: true });
 export const lockMark = (page: Page) => topBar(page).locator("[data-diagram-lock]");
 export const readOnlyMark = (page: Page) => topBar(page).locator("[data-tab-read-only]");
 export const diagramIsLocked = "This diagram is locked.";
