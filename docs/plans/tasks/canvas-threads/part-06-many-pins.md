@@ -16,6 +16,10 @@ A canvas full of threads can still be read and moved.
 - Which pins are gathered depends on the zoom alone and not on the pan, so nothing jumps while one pans.
 - The button stands beside Show comments on the canvas (CO-12.3, `apps/web/src/lib/features/canvas/canvas-controls.svelte`), which is about the comments of tables and columns: two icons and two names that nobody mixes up. DS-08's switch for badges is the pattern for remembering, and stays as it is.
 - DS-08.3's and DS-07.4's tests say where no badge is: each gets a canvas thread.
+- Work locally: do not push. The adviser pushes the branch after it has read a part; no pull request is open, so no CI runs on it.
+- Each step of a drag builds the boxes of all notes and objects anew (`pinAt` in `thread-pins-on-canvas.svelte`), and the pins, the bubble and a new thread each work out `objectBoxes`. With 500 pins on 2,000 tables measure panning, zooming and a dragged pin, and share what is worked out twice.
+- The speed job prints its processor once `develop` with #1484 is in the branch; one commit can pass on one runner and fail on another (#1485). Leave room under the budgets, and widen none.
+- No size check has run since part 1. Keep what every editor loads small: the bubble, the drag and the gathering are loaded, not in the first load.
 
 ## Code
 
