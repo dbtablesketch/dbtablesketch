@@ -24,6 +24,8 @@ pub struct DiagramListFields {
     pub dialect: String,
     /// How many tables the diagram has.
     pub table_count: i64,
+    /// Whether the diagram is locked against changes (DM-12), not one of its tables (TB-14).
+    pub is_locked: bool,
 }
 
 /// A diagram to store for the first time, its document already read and checked.
@@ -53,6 +55,9 @@ pub struct DiagramChange {
     /// The tables, groups and notes the document has. The threads of those that the stored one has
     /// beside them keep their names (DS-05.1).
     pub objects: HashSet<Anchor>,
+    /// Whether the document of the base revision is the same but for the lock, which is all that a
+    /// locked diagram takes (DM-12.6). With `false` a locked diagram is not saved.
+    pub is_same_but_for_lock: bool,
     /// When the diagram was saved.
     pub updated_at: OffsetDateTime,
 }
@@ -155,6 +160,9 @@ pub enum SaveOutcome {
         /// The revision stored now.
         stored_revision: i64,
     },
+    /// The diagram is locked at the base revision, and the change is not known to be the same but for
+    /// the lock (DM-12.6); nothing changed.
+    Locked,
 }
 
 /// What storing a thumbnail did.
@@ -201,7 +209,7 @@ pub trait DiagramRepository: Send + Sync {
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         base_revision: i64,
-        change: DiagramChange,
+        change: &DiagramChange,
     ) -> Result<SaveOutcome, AppError>;
 
     /// Deletes the diagram. A team's is in the team's log.

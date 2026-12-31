@@ -12,6 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use dbtablesketch_core::live::LiveDocument;
+use dbtablesketch_core::model::Diagram;
 use time::OffsetDateTime;
 use tokio::sync::Mutex;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -25,7 +26,7 @@ use super::repository::{
     AppendOutcome, AppliedProposal, BatchRepository, BatchesAfter, MOST_BATCH_BYTES, NewBatch,
     StoredBatch,
 };
-use super::sent_batch::{RefusalCode, RefusedBatch, SentBatch, SentChange, run_sent_batch};
+use super::sent_batch::{RefusedBatch, SentBatch, SentChange, run_sent_batch};
 use super::shared_drawings::SharedDrawings;
 use super::stored_document::{run_stored_batch, run_stored_batches};
 use crate::error::AppError;
@@ -442,14 +443,15 @@ impl LiveDiagram {
 
     /// Puts a document that was saved as a whole in the place of the diagram's, as one batch that
     /// everybody is told, when the diagram is still at `base_revision` (RT-07.4). Else it changes
-    /// nothing and answers with the stored revision. Must run to its end, as
-    /// [`LiveDiagram::accept`].
+    /// nothing and answers with the stored revision. On a locked diagram the core refuses it unless it is
+    /// the same but for the lock (DM-12.6). Must run to its end, as [`LiveDiagram::accept`].
     pub(super) async fn save_document(
         &self,
         storage: &LiveStorage,
         user_id: &str,
         base_revision: i64,
         document: String,
+        diagram: Diagram,
     ) -> Result<SavedDiagram, AppError> {
         let mut state = self.state.lock().await;
         self.open(&mut state, storage).await?;
@@ -461,10 +463,15 @@ impl LiveDiagram {
             return Err(revision_conflict(&state));
         }
         let now = storage.clock.now();
-        let sent = run_blocking(move || {
-            SentBatch::of_saved_document(base_revision, &document, now).map(Arc::new)
+        let open = state.open.take().ok_or_else(document_not_open)?;
+        let (open, sent) = run_blocking(move || {
+            let before = open.live_document.diagram();
+            let sent =
+                SentBatch::of_saved_document(base_revision, &document, &diagram, before, now)?;
+            Ok((open, Arc::new(sent)))
         })
         .await?;
+        state.open = Some(open);
         // The route has limited the document. As a batch it can be a little longer, and must not be
         // refused for that.
         let storage = &LiveStorage {
@@ -494,7 +501,9 @@ impl LiveDiagram {
                 self.look_for_changes(&mut state, storage).await?;
                 Err(revision_conflict(&state))
             }
-            StoreAnswer::Refused(_) => Err(AppError::InvalidDocument),
+            StoreAnswer::Refused(refused) => Err(refused
+                .request_answer()
+                .unwrap_or(AppError::InvalidDocument)),
             StoreAnswer::AlreadyStored(_) => {
                 Err(AppError::internal("a new batch has the id of another one"))
             }
@@ -546,6 +555,8 @@ impl LiveDiagram {
             .ok_or_else(proposal_not_found)?;
         let version_name = version_name_before(&proposal.entry.title);
         require_open(proposal.entry, now)?;
+        // Before the review, which says how the proposal fits, and not that nothing may change.
+        require_unlocked(state)?;
         let known_batch = storage
             .batches
             .find_batch(&self.diagram_id, &order.batch_id)
@@ -931,11 +942,20 @@ async fn document_of(state: &mut DiagramState) -> Result<String, AppError> {
     Ok(document)
 }
 
+/// Refuses what would change the open document while the diagram is locked (DM-12.7).
+fn require_unlocked(state: &DiagramState) -> Result<(), AppError> {
+    let open = state.open.as_ref().ok_or_else(document_not_open)?;
+    if open.live_document.diagram().settings.locked {
+        return Err(AppError::DiagramLocked);
+    }
+    Ok(())
+}
+
 /// Why a batch was refused whose operations have just run in a review: the diagram would be too large, or
 /// its code cannot follow.
 fn applying_refused(refused: RefusedBatch) -> AppError {
-    if refused.code == RefusalCode::Server("diagram_too_large") {
-        return AppError::DiagramTooLarge;
+    if let Some(answer) = refused.request_answer() {
+        return answer;
     }
     let operation_index = refused
         .details

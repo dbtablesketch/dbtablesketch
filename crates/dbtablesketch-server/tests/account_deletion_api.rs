@@ -203,6 +203,7 @@ team_id: None,
                     description: String::new(),
                     dialect: "postgresql".to_owned(),
                     table_count: 0,
+                    is_locked: false,
                 },
                 created_at: fixed_now(),
             })

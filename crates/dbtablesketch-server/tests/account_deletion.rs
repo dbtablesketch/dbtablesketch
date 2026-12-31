@@ -157,6 +157,7 @@ fn new_diagram(owner_user_id: &str, diagram_id: &str) -> NewDiagram {
             description: String::new(),
             dialect: "postgresql".to_owned(),
             table_count: 0,
+            is_locked: false,
         },
         created_at: fixed_now(),
     }

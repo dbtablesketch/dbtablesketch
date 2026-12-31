@@ -57,6 +57,7 @@ impl BatchRepository for PostgresDatabase {
             .bind(&list_fields.description)
             .bind(&list_fields.dialect)
             .bind(list_fields.table_count)
+            .bind(list_fields.is_locked)
             .bind(stored_time(new_batch.created_at)?)
             .bind(diagram_id)
             .fetch_optional(&mut *transaction)

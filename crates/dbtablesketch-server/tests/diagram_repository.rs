@@ -85,6 +85,7 @@ fn list_fields(name: &str, table_count: i64) -> DiagramListFields {
         description: format!("About {name}"),
         dialect: "postgresql".to_owned(),
         table_count,
+        is_locked: false,
     }
 }
 
@@ -111,6 +112,7 @@ fn renaming_change(name: &str, updated_at: OffsetDateTime) -> DiagramChange {
         document: document_text(DIAGRAM_ID, name),
         list_fields: list_fields(name, 2),
         objects: HashSet::new(),
+        is_same_but_for_lock: false,
         updated_at,
     }
 }
@@ -225,7 +227,7 @@ async fn saving_from_the_stored_revision_stores_revision_2_and_the_new_document(
             OWNER_EDITS,
             DIAGRAM_ID,
             1,
-            renaming_change("Online shop v2", saved_at),
+            &renaming_change("Online shop v2", saved_at),
         )
         .await
         .expect("the save runs");
@@ -268,7 +270,7 @@ async fn saving_from_an_old_revision_answers_the_stored_revision_and_changes_not
             OWNER_EDITS,
             DIAGRAM_ID,
             1,
-            renaming_change("Saved first", first_saved_at),
+            &renaming_change("Saved first", first_saved_at),
         )
         .await
         .expect("the first save runs");
@@ -278,7 +280,7 @@ async fn saving_from_an_old_revision_answers_the_stored_revision_and_changes_not
             OWNER_EDITS,
             DIAGRAM_ID,
             1,
-            renaming_change(
+            &renaming_change(
                 "Saved from an old revision",
                 fixed_now() + Duration::minutes(2),
             ),
@@ -314,13 +316,13 @@ async fn two_saves_started_together_from_the_same_revision_give_one_saved_and_on
             OWNER_EDITS,
             DIAGRAM_ID,
             1,
-            renaming_change("First tab", fixed_now() + Duration::seconds(1)),
+            &renaming_change("First tab", fixed_now() + Duration::seconds(1)),
         ),
         repository.save(
             OWNER_EDITS,
             DIAGRAM_ID,
             1,
-            renaming_change("Second tab", fixed_now() + Duration::seconds(2)),
+            &renaming_change("Second tab", fixed_now() + Duration::seconds(2)),
         ),
     );
     let outcomes = [
@@ -354,7 +356,7 @@ async fn another_users_diagram_is_missing_to_save_star_and_delete() {
             LevelCheck::new(OTHER_USER_ID, AccessLevel::Edit),
             DIAGRAM_ID,
             1,
-            renaming_change("Not mine", fixed_now() + Duration::minutes(1)),
+            &renaming_change("Not mine", fixed_now() + Duration::minutes(1)),
         )
         .await
         .expect_err("the save is refused");
@@ -404,7 +406,7 @@ async fn a_missing_diagram_is_not_found_to_save() {
             OWNER_EDITS,
             DIAGRAM_ID,
             1,
-            renaming_change("Never created", fixed_now()),
+            &renaming_change("Never created", fixed_now()),
         )
         .await
         .expect_err("the save is refused");
@@ -635,7 +637,7 @@ async fn a_thumbnail_is_replaced_by_its_own_revision_or_a_newer_one_and_never_by
             OWNER_EDITS,
             DIAGRAM_ID,
             1,
-            renaming_change("Renamed", fixed_now()),
+            &renaming_change("Renamed", fixed_now()),
         )
         .await
         .expect("the diagram is saved");

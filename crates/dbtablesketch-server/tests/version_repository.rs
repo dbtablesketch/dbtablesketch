@@ -97,6 +97,7 @@ fn list_fields() -> DiagramListFields {
         description: String::new(),
         dialect: "postgresql".to_owned(),
         table_count: 0,
+        is_locked: false,
     }
 }
 
@@ -136,10 +137,11 @@ async fn save_next_revision(database: &TestDatabase, base_revision: i64) {
             OWNER_EDITS,
             DIAGRAM_ID,
             base_revision,
-            DiagramChange {
+            &DiagramChange {
                 document: document_text(base_revision + 1),
                 list_fields: list_fields(),
                 objects: HashSet::new(),
+                is_same_but_for_lock: false,
                 updated_at: fixed_now() + Duration::seconds(base_revision),
             },
         )
