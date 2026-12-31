@@ -76,6 +76,7 @@ export const databaseTestFiles = [
   "discussion_mails",
   "discussion_mails_waiting",
   "discussion_marks",
+  "discussion_pins",
   "discussion_mentions",
   "discussion_reading",
   "discussion_rights",

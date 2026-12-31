@@ -113,8 +113,8 @@ use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
 use dbtablesketch_server::features::discussions::repository::{
     AnchorNumbers, DeletedMessage, DiscussionRepository, ListedThread, NewAnchor, NewMessage,
-    NewText, NewThread, PagePlace, Participant, Reader, ReadingPosition, StoredMessage,
-    StoredThread, StoredWrite, ThreadFilter, ThreadStatus,
+    NewText, NewThread, PagePlace, Participant, PinnedThread, Reader, ReadingPosition,
+    StoredMessage, StoredThread, StoredWrite, ThreadFilter, ThreadKind, ThreadStatus,
 };
 use dbtablesketch_server::features::email::mail_queue::MailQueue;
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
@@ -1389,6 +1389,14 @@ impl DiscussionRepository for NoDiscussionRepository {
         Ok(Vec::new())
     }
 
+    async fn list_pinned_threads(
+        &self,
+        _diagram_id: &str,
+        _reader: Reader<'_>,
+    ) -> Result<Vec<PinnedThread>, AppError> {
+        Ok(Vec::new())
+    }
+
     async fn mark_thread_read(
         &self,
         _level_check: LevelCheck<'_>,
@@ -1403,6 +1411,7 @@ impl DiscussionRepository for NoDiscussionRepository {
         &self,
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
+        _kind: ThreadKind,
         _seen_count: i64,
     ) -> Result<bool, AppError> {
         Err(diagram_not_found())

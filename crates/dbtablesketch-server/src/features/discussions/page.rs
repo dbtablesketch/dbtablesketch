@@ -7,7 +7,7 @@ use std::borrow::Cow;
 use serde::Deserialize;
 
 use super::anchor::Anchor;
-use super::repository::{PagePlace, ThreadFilter, ThreadStatus};
+use super::repository::{PagePlace, ThreadFilter, ThreadKind, ThreadStatus};
 use crate::error::{AppError, FieldError};
 use crate::features::audit::filter::CURSOR_INVALID;
 
@@ -15,6 +15,12 @@ const STATUS_UNKNOWN: FieldError = FieldError {
     field: Cow::Borrowed("status"),
     code: "status_unknown",
     message: "Choose open or resolved.",
+};
+
+const KIND_UNKNOWN: FieldError = FieldError {
+    field: Cow::Borrowed("kind"),
+    code: "kind_unknown",
+    message: "Choose discussion or canvas_thread.",
 };
 
 const ANCHOR_KIND_UNKNOWN: FieldError = FieldError {
@@ -40,6 +46,8 @@ const ANCHOR_ID_REQUIRED: FieldError = FieldError {
 pub struct ThreadListQuery {
     /// `open` or `resolved`, open without one.
     pub status: Option<String>,
+    /// `discussion` or `canvas_thread`, discussions without one.
+    pub kind: Option<String>,
     /// `table`, `group` or `note` for the threads of one object, only with `anchor_id`.
     pub anchor_kind: Option<String>,
     /// That object's id, only with `anchor_kind`.
@@ -63,11 +71,19 @@ impl ThreadListQuery {
             None => Ok(ThreadStatus::Open),
             Some(text) => ThreadStatus::parse(text).ok_or(STATUS_UNKNOWN),
         };
+        let kind = read_kind(self.kind.as_deref());
         let place = read_place(self.cursor.as_deref(), page_entry_count);
-        match (status, self.read_object(), place) {
-            (Ok(status), Ok(object), Ok(place)) => Ok((ThreadFilter { status, object }, place)),
-            (status, object, place) => Err(AppError::InvalidFields(
-                [status.err(), object.err(), place.err()]
+        match (status, kind, self.read_object(), place) {
+            (Ok(status), Ok(kind), Ok(object), Ok(place)) => {
+                let filter = ThreadFilter {
+                    kind,
+                    status,
+                    object,
+                };
+                Ok((filter, place))
+            }
+            (status, kind, object, place) => Err(AppError::InvalidFields(
+                [status.err(), kind.err(), object.err(), place.err()]
                     .into_iter()
                     .flatten()
                     .collect(),
@@ -95,6 +111,14 @@ impl ThreadQuery {
         read_place(self.cursor.as_deref(), page_entry_count)
             .map_err(|field_error| AppError::InvalidFields(vec![field_error]))
     }
+}
+
+/// The kind of threads a request names, discussions without one: a tab from before there were canvas
+/// threads knows nothing else.
+pub fn read_kind(kind: Option<&str>) -> Result<ThreadKind, FieldError> {
+    kind.map_or(Ok(ThreadKind::default()), |text| {
+        ThreadKind::parse(text).ok_or(KIND_UNKNOWN)
+    })
 }
 
 /// The place a cursor names, the newest entry without one.
@@ -150,6 +174,7 @@ mod tests {
             ..ThreadListQuery::default()
         };
         let every_thread = |status: ThreadStatus| ThreadFilter {
+            kind: ThreadKind::Discussion,
             status,
             object: None,
         };

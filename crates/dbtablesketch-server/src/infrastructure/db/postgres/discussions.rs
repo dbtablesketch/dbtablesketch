@@ -11,20 +11,22 @@ use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
 use crate::features::diagrams::service::diagram_not_found;
 use crate::features::discussions::anchor::{Anchor, NamedObject};
+use crate::features::discussions::pin::pin_change_error;
 use crate::features::discussions::repository::{
     AnchorNumbers, DeletedMessage, DiscussionRepository, ListedThread, NewAnchor, NewMessage,
-    NewText, NewThread, PagePlace, Participant, Reader, ReadingPosition, StoredMessage,
-    StoredThread, StoredWrite, ThreadFilter, ThreadStatus,
+    NewText, NewThread, PagePlace, Participant, PinnedThread, Reader, ReadingPosition,
+    StoredMessage, StoredThread, StoredWrite, ThreadFilter, ThreadKind, ThreadStatus,
 };
 use crate::features::discussions::service::{
     level_to_delete, message_not_found, not_the_author, thread_not_found,
 };
 use crate::infrastructure::db::discussion_sql::{
     self, AnchorNumbersRow, KnownMessageRow, KnownThreadRow, ListedThreadRow, MentionRow,
-    MessageRow, ThreadRow, anchor_numbers, check_mentions, insert_error, is_by,
-    is_message_sent_again, is_reply_mail_claimed, is_thread_sent_again, list_threads_statement,
-    listed_thread, mention_error, new_mentions, people_by_name, places_with_mentions,
-    stored_anchor, stored_message, stored_thread, with_first_mentions, with_mentions,
+    MessageRow, PinnedThreadRow, ReadingPositionRow, ThreadRow, anchor_numbers, check_mentions,
+    insert_error, is_by, is_message_sent_again, is_reply_mail_claimed, is_thread_sent_again,
+    list_threads_statement, listed_thread, mark_all_read_statement, mention_error, new_mentions,
+    people_by_name, pinned_thread, places_with_mentions, stored_anchor, stored_message,
+    stored_thread, with_first_mentions, with_mentions,
 };
 use crate::infrastructure::db::stored_time;
 
@@ -66,6 +68,8 @@ impl DiscussionRepository for PostgresDatabase {
                 .bind(user_id)
                 .bind(stored_time(first_message.created_at)?)
                 .bind(stored_at_count)
+                .bind(new_thread.pin.map(|pin| pin.x))
+                .bind(new_thread.pin.map(|pin| pin.y))
                 .execute(&mut *transaction)
                 .await
                 .map_err(insert_error)?;
@@ -176,18 +180,25 @@ impl DiscussionRepository for PostgresDatabase {
     ) -> Result<StoredWrite<StoredThread>, AppError> {
         let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
         require_thread(&mut transaction, diagram_id, thread_id).await?;
+        let thread_before = read_thread(&mut transaction, thread_id, Vec::new()).await?;
+        if let Some(field_error) = pin_change_error(thread_before.pin, new_anchor.pin) {
+            return Err(AppError::InvalidFields(vec![field_error]));
+        }
         if !new_anchor.is_in_diagram {
             return Err(AppError::AnchorNotFound);
         }
-        let thread_before = read_thread(&mut transaction, thread_id, Vec::new()).await?;
         sqlx::query(discussion_sql::ATTACH_THREAD)
             .bind(thread_id)
             .bind(new_anchor.anchor.kind())
             .bind(new_anchor.anchor.object_id())
+            .bind(new_anchor.pin.map(|pin| pin.x))
+            .bind(new_anchor.pin.map(|pin| pin.y))
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
-        let discussion_count = if thread_before.anchor == new_anchor.anchor {
+        let is_in_place =
+            thread_before.anchor == new_anchor.anchor && thread_before.pin == new_anchor.pin;
+        let discussion_count = if is_in_place {
             None
         } else {
             Some(raise_count(&mut transaction, diagram_id).await?)
@@ -197,6 +208,8 @@ impl DiscussionRepository for PostgresDatabase {
             answer: StoredThread {
                 anchor: new_anchor.anchor,
                 last_anchor_name: None,
+                pin: new_anchor.pin,
+                last_spot: None,
                 ..thread_before
             },
             discussion_count,
@@ -382,14 +395,10 @@ impl DiscussionRepository for PostgresDatabase {
     ) -> Result<ReadingPosition, AppError> {
         let user_id = level_check.user_id;
         let mut reader = self.pool.acquire().await.map_err(AppError::internal)?;
-        let (discussion_count, read_before) =
-            read_position(&mut reader, diagram_id, user_id).await?;
+        let known_position = read_position(&mut reader, diagram_id, user_id).await?;
         drop(reader);
-        if let Some(read_before) = read_before {
-            return Ok(ReadingPosition {
-                discussion_count,
-                read_before,
-            });
+        if let Some(position) = known_position {
+            return Ok(position);
         }
         let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
         sqlx::query(discussion_sql::INSERT_FIRST_LOOK)
@@ -399,14 +408,9 @@ impl DiscussionRepository for PostgresDatabase {
             .await
             .map_err(AppError::internal)?;
         // Another first look may have been a moment faster, and then its mark is the one.
-        let (discussion_count, read_before) =
-            read_position(&mut transaction, diagram_id, user_id).await?;
+        let position = read_position(&mut transaction, diagram_id, user_id).await?;
         transaction.commit().await.map_err(AppError::internal)?;
-        Ok(ReadingPosition {
-            discussion_count,
-            read_before: read_before
-                .ok_or_else(|| AppError::internal("the first look has just been stored"))?,
-        })
+        position.ok_or_else(|| AppError::internal("the first look has just been stored"))
     }
 
     async fn list_threads(
@@ -427,7 +431,8 @@ impl DiscussionRepository for PostgresDatabase {
             .bind(reader.user_id)
             .bind(reader.read_before)
             .bind(place.before)
-            .bind(place.most);
+            .bind(place.most)
+            .bind(filter.kind.has_pin());
         if let Some(object) = &filter.object {
             list = list.bind(object.kind()).bind(object.object_id());
         }
@@ -507,6 +512,23 @@ impl DiscussionRepository for PostgresDatabase {
             .collect()
     }
 
+    async fn list_pinned_threads(
+        &self,
+        diagram_id: &str,
+        reader: Reader<'_>,
+    ) -> Result<Vec<PinnedThread>, AppError> {
+        sqlx::query_as::<_, PinnedThreadRow>(discussion_sql::LIST_PINNED_THREADS)
+            .bind(diagram_id)
+            .bind(reader.user_id)
+            .bind(reader.read_before)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(AppError::internal)?
+            .into_iter()
+            .map(pinned_thread)
+            .collect()
+    }
+
     async fn mark_thread_read(
         &self,
         level_check: LevelCheck<'_>,
@@ -544,11 +566,12 @@ impl DiscussionRepository for PostgresDatabase {
         &self,
         level_check: LevelCheck<'_>,
         diagram_id: &str,
+        kind: ThreadKind,
         seen_count: i64,
     ) -> Result<bool, AppError> {
         let user_id = level_check.user_id;
         let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
-        let marked = sqlx::query(discussion_sql::MARK_ALL_READ)
+        let marked = sqlx::query(mark_all_read_statement(kind))
             .bind(diagram_id)
             .bind(user_id)
             .bind(seen_count)
@@ -559,6 +582,7 @@ impl DiscussionRepository for PostgresDatabase {
             .bind(diagram_id)
             .bind(user_id)
             .bind(seen_count)
+            .bind(kind.has_pin())
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
@@ -629,19 +653,28 @@ impl DiscussionRepository for PostgresDatabase {
     }
 }
 
-/// The diagram's count and the person's `read_before`, `None` before their first look.
+/// How far the person has read in the diagram, `None` before their first look.
 async fn read_position(
     connection: &mut PgConnection,
     diagram_id: &str,
     user_id: &str,
-) -> Result<(i64, Option<i64>), AppError> {
-    sqlx::query_as::<_, (i64, Option<i64>)>(discussion_sql::SELECT_READING_POSITION)
-        .bind(diagram_id)
-        .bind(user_id)
-        .fetch_optional(connection)
-        .await
-        .map_err(AppError::internal)?
-        .ok_or_else(diagram_not_found)
+) -> Result<Option<ReadingPosition>, AppError> {
+    let (discussion_count, read_before, canvas_threads_read_before) =
+        sqlx::query_as::<_, ReadingPositionRow>(discussion_sql::SELECT_READING_POSITION)
+            .bind(diagram_id)
+            .bind(user_id)
+            .fetch_optional(connection)
+            .await
+            .map_err(AppError::internal)?
+            .ok_or_else(diagram_not_found)?;
+    let marks = read_before.zip(canvas_threads_read_before);
+    Ok(marks.map(
+        |(read_before, canvas_threads_read_before)| ReadingPosition {
+            discussion_count,
+            read_before,
+            canvas_threads_read_before,
+        },
+    ))
 }
 
 async fn has_thread(
@@ -857,8 +890,8 @@ pub(super) async fn read_discussed_objects(
 }
 
 /// Keeps the names of the objects that the transaction takes out of the diagram, for their threads
-/// (DS-05.1). Most changes take nothing out and ask nothing.
-pub(super) async fn keep_last_names(
+/// (DS-05.1), and the spots of the pins on them (DS-13.2). Most changes take nothing out and ask nothing.
+pub(super) async fn keep_last_places(
     connection: &mut PgConnection,
     diagram_id: &str,
     removed_objects: &[NamedObject],
@@ -871,11 +904,16 @@ pub(super) async fn keep_last_names(
         if !discussed_objects.contains(&removed.anchor) {
             continue;
         }
-        sqlx::query(discussion_sql::KEEP_LAST_NAME)
+        let drawn_box = removed.drawn_box;
+        sqlx::query(discussion_sql::KEEP_LAST_PLACE)
             .bind(diagram_id)
             .bind(removed.anchor.kind())
             .bind(removed.anchor.object_id())
             .bind(&removed.name)
+            .bind(drawn_box.map(|drawn| drawn.x))
+            .bind(drawn_box.map(|drawn| drawn.y))
+            .bind(drawn_box.map(|drawn| drawn.width))
+            .bind(drawn_box.map(|drawn| drawn.height))
             .execute(&mut *connection)
             .await
             .map_err(AppError::internal)?;
