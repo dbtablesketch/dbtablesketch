@@ -796,3 +796,4 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   index in the Tables list, the license in the website's structured data, and
   less work in each frame of a long answer (AI-03.4).
 - 2026-12-31: A Move tool for drawings while presenting (#1484, CV-20.12): 1310 / 1442.
+- 2026-12-31: The `performance` job prints its runner's processor (#1485): one commit passed twice and failed twice.
