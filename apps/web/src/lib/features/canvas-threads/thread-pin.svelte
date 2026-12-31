@@ -1,12 +1,13 @@
 <!--
-  A pin on the canvas (DS-12.1): the initials and color of the person who started the thread, or the number
-  of open ones where several are at one spot. Its point is the pin's place, and it has one size on the
+  A pin on the canvas (DS-12.1): the initials or photo (AC-07.6) and color of the person who started the
+  thread, or the number of open ones where several are at one spot. Its point is the pin's place, and it has one size on the
   screen at every zoom. Every state has a sign or a shape beside its color.
 -->
 <script lang="ts">
   import CheckIcon from "@lucide/svelte/icons/check";
   import LinkIcon from "@lucide/svelte/icons/link-2";
 
+  import PersonPhoto from "#lib/components/person-photo.svelte";
   import { initials } from "#lib/features/presence/initials.ts";
   import { personColor } from "#lib/features/presence/person-colors.ts";
 
@@ -19,7 +20,7 @@
     zoom: number;
     label: string;
     /** Whose thread it is, null for several threads. */
-    person: { name: string; colorNumber: number } | null;
+    person: { name: string; colorNumber: number; photoAddress?: string | null } | null;
     /** How many of several threads are open. */
     openCount: number;
     isUnread: boolean;
@@ -147,6 +148,17 @@
     style="color: {textColor};"
     data-pin-text>{person === null ? openCount : initials(person.name)}</span
   >
+  {#if person?.photoAddress}
+    <!-- Inside the head, so the person's color stays around it. Resolved, it is gray and not see-through,
+         since the initials are under it. -->
+    <span
+      aria-hidden="true"
+      class="absolute top-1 left-1 size-5 overflow-hidden rounded-full {isFaded ? 'grayscale' : ''}"
+      data-pin-photo
+    >
+      <PersonPhoto photoAddress={person.photoAddress} />
+    </span>
+  {/if}
   {#if isUnread}
     <span
       class="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border border-card bg-blueprint"

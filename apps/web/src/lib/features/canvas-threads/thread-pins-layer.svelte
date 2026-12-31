@@ -97,7 +97,11 @@
     {zoom}
     label={labelOf(pin)}
     person={isSingle
-      ? { name: thread.startedBy?.name ?? "", colorNumber: colorNumberOf(thread.startedBy) }
+      ? {
+          name: thread.startedBy?.name ?? "",
+          colorNumber: colorNumberOf(thread.startedBy),
+          photoAddress: thread.startedBy?.photoAddress ?? null,
+        }
       : null}
     openCount={pin.threads.filter(({ isResolved }) => !isResolved).length}
     isUnread={pin.threads.some(({ isUnread }) => isUnread)}
