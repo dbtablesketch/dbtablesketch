@@ -1,6 +1,6 @@
 // Where the pins of canvas threads are while the diagram changes (DS-13.1, DS-13.2), against the real
 // binary: a connected pin goes with its table or group, and stays on its spot once that is deleted.
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { boxOf, card, groupHeaderPoint, groupRegion } from "../e2e/canvas-behavior-pages";
 import {
@@ -14,8 +14,10 @@ import {
   bubble,
   bubbleMessage,
   bubbleReply,
+  distanceFrom,
   expectPinAt,
   expectPinInMiddle,
+  expectStillOn,
   openPin,
   openThreadInTab,
   openThreadsTab,
@@ -45,29 +47,6 @@ const pinOnOrders = /about table orders/;
 const pinOnUsers = /about table users/;
 const pinOfDeletedUsers = /about deleted table users/;
 const freePin = /^Thread by Ada Admin on the canvas/;
-
-/** From the corner of a table or a group to the point of the pin, in pixels. */
-async function distanceFrom(object: Locator, pin: Locator) {
-  const [corner, point] = [await boxOf(object), await pointOfPin(pin)];
-  return { x: point.x - corner.x, y: point.y - corner.y };
-}
-
-async function expectStillOn(
-  object: Locator,
-  pin: Locator,
-  distance: { x: number; y: number },
-  where: string,
-) {
-  await expect
-    .poll(
-      async () => {
-        const now = await distanceFrom(object, pin);
-        return Math.max(Math.abs(now.x - distance.x), Math.abs(now.y - distance.y));
-      },
-      { message: where },
-    )
-    .toBeLessThanOrEqual(2);
-}
 
 async function deleteUsers(page: Page): Promise<void> {
   await selectTable(page, "users");

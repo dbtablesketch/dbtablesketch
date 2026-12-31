@@ -34,9 +34,16 @@ const arrows: Readonly<Record<string, Place>> = {
 /** As the keys that move a selected table. */
 const stepsWithShift = 4;
 
-/** Whether keys pressed there are meant for the canvas: nothing has the focus, or it, or the tool's button. */
+/**
+ * The buttons that can have the focus when the tool is chosen: its own, and a pin or a badge, as the pin
+ * whose bubble was just closed. Enter puts the new pin there too, and Space opens them.
+ */
+const buttonsAtCanvas =
+  "[data-thread-tool], [data-thread-pin], [data-discussion-badge], [data-finding-badge]";
+
+/** Whether keys pressed there are meant for the canvas: nothing has the focus, or it, or one of those. */
 const isAtCanvas = (target: Element): boolean =>
-  target === document.body || isOnDiagram(target) || target.closest("[data-thread-tool]") !== null;
+  target === document.body || isOnDiagram(target) || target.closest(buttonsAtCanvas) !== null;
 
 /** Takes the input until it is stopped. */
 export function listenForThreadTool(ports: ThreadToolInputPorts): () => void {

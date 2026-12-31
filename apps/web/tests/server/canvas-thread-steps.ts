@@ -148,6 +148,30 @@ export async function pointOfPin(pin: Locator): Promise<{ x: number; y: number }
   return { x: x + width / 2, y: y + height };
 }
 
+/** From the corner of a table or a group to the point of the pin, in pixels. */
+export async function distanceFrom(object: Locator, pin: Locator) {
+  const [corner, point] = [await boxOf(object), await pointOfPin(pin)];
+  return { x: point.x - corner.x, y: point.y - corner.y };
+}
+
+/** The pin is as far from the corner of its table or group as before. */
+export async function expectStillOn(
+  object: Locator,
+  pin: Locator,
+  distance: { x: number; y: number },
+  where: string,
+) {
+  await expect
+    .poll(
+      async () => {
+        const now = await distanceFrom(object, pin);
+        return Math.max(Math.abs(now.x - distance.x), Math.abs(now.y - distance.y));
+      },
+      { message: where },
+    )
+    .toBeLessThanOrEqual(2);
+}
+
 /** The point of the pin is there, but for what is rounded. */
 export async function expectPinAt(
   pin: Locator,
