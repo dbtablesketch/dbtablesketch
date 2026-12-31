@@ -353,7 +353,7 @@ fn a_digest_is_a_text_and_the_operations_are_those_of_a_review() {
 #[test]
 fn a_diagram_that_is_open_read_only_refuses_before_anything_is_tried() {
     let bytes =
-        include_bytes!("../../../packages/file-format/fixtures/newer/blog-version-9.dbts.json");
+        include_bytes!("../../../packages/file-format/fixtures/newer/blog-version-10.dbts.json");
     let mut session = Session::new();
     session.call(
         "open",

@@ -243,7 +243,7 @@ test("MC-08.4 a file from a newer version is read-only and does not offer it", a
     mimeType: "application/json",
     buffer: readFileSync(
       new URL(
-        "../../../../packages/file-format/fixtures/newer/blog-version-9.dbts.json",
+        "../../../../packages/file-format/fixtures/newer/blog-version-10.dbts.json",
         import.meta.url,
       ),
     ),

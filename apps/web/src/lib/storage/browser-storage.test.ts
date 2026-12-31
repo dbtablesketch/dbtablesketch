@@ -231,11 +231,11 @@ describe("renameDiagramDocument", () => {
   });
 
   test("keeps fields it does not know, so a newer file loses nothing", () => {
-    const newerDocument = `{\n  "format": "dbtablesketch",\n  "format_version": 9,\n  "name": "Old",\n  "future_field": [1, 2]\n}\n`;
+    const newerDocument = `{\n  "format": "dbtablesketch",\n  "format_version": 10,\n  "name": "Old",\n  "future_field": [1, 2]\n}\n`;
     const renamed = JSON.parse(textOf(renameDiagramDocument(bytesOf(newerDocument), "New")));
     expect(renamed).toEqual({
       format: "dbtablesketch",
-      format_version: 9,
+      format_version: 10,
       name: "New",
       future_field: [1, 2],
     });

@@ -192,7 +192,7 @@ describe("code mode in the WebAssembly core's workers", () => {
   test("CM-02.4 a file of a newer app shows its text, and no edit is taken", async () => {
     const client = startCoreWorker();
     const file = new URL(
-      "../../../../../packages/file-format/fixtures/newer/blog-version-9.dbts.json",
+      "../../../../../packages/file-format/fixtures/newer/blog-version-10.dbts.json",
       import.meta.url,
     );
     const bytes = new Uint8Array(readFileSync(file)).buffer;

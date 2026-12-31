@@ -1,6 +1,6 @@
 {
   "format": "dbtablesketch",
-  "format_version": 8,
+  "format_version": 9,
   "id": "01a2291d-7571-7999-9fe5-38a9bf9a5002",
   "name": "Shop in camel case",
   "description": "",
@@ -15,7 +15,8 @@
     "comments_collapsed": false,
     "autosave_seconds": 20,
     "relationship_style": "labels",
-    "code_relationships": "separate"
+    "code_relationships": "separate",
+    "locked": false
   },
   "schema": {
     "schemas": [],
