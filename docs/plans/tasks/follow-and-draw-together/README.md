@@ -81,7 +81,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 6 Late, lost, fast, and ready (2026-12-31, committed locally; its tests have not run, and the pull request is not open)
 - [x] Part 7 Measure how smooth and how costly it is (2026-12-31, pushed; its tests have not run, so there are no numbers yet)
 - [x] Part 8 Smooth for whoever watches (2026-12-31, committed and not pushed; RT-09.9 and RT-09.10 have not run on it, so they are not proven)
-- [ ] Part 9 Cheap frames, and ready
+- [x] Part 9 Cheap frames, and ready (2026-12-31, pushed; `gh pr ready` waits for every check on the head commit)
 
 ## Decisions
 
@@ -112,254 +112,47 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 to 8. Part 8 is two commits: `0c17207a`, pushed, mends tests alone and leaves the feature as it
-  was, and the one after it, **not pushed**, has the smoothing. No criterion is proven yet.
-- **Before part 8**, all four tables of the `performance` job of run 52910322359 on `0c17207a` (RT-09.9 failed there, by the
-  laser alone; RT-09.8, RT-09.10 and RT-09.11 passed, the long stroke right at its limit of 1.5):
+- Done: parts 1 to 9. Part 9 drew strokes by hand in pieces (`stroke-pieces.ts`, `hand-stroke.svelte`), made one's own
+  drawings raw state, and made the laser cheaper (D24). The whole tables of the runs from before are in this file at `ac1bab88`.
+- **The numbers, side by side**, first attempts of the `performance` job, runs 52910322359, 52913777845 and 52924872795:
 
-  ```text
-  What the watcher sees
-                                               frames  moved   longest stop  longest jump  delay, middle  delay, 95 of 100  trail off by  the pen itself
-  stroke                                       239     100.0%  19 ms         7.5 px        117 ms         118 ms            0.0 px        60 moves/s, longest pause 18 ms
-  laser                                        239     86.6%   200 ms        41.5 px       121 ms         264 ms            61.7 px       60 moves/s, longest pause 19 ms
-  laser, once more                             239     100.0%  21 ms         20.6 px       120 ms         122 ms            7.6 px        60 moves/s, longest pause 22 ms
-  stroke, messages up to 80 ms late            239     95.8%   50 ms         8.9 px        146 ms         182 ms            0.0 px        60 moves/s, longest pause 19 ms
-  laser, messages up to 80 ms late             239     72.8%   150 ms        31.5 px       201 ms         281 ms            28.6 px       60 moves/s, longest pause 19 ms
-  laser, messages up to 80 ms late, once more  239     95.8%   34 ms         19.8 px       150 ms         186 ms            7.7 px        60 moves/s, longest pause 20 ms
+  | | Before (`0c17207a`) | Smooth (part 8, `1f595aa9`) | Cheap (part 9, `704f6f43`) |
+  |---|---|---|---|
+  | The laser moves in so many frames | 86.6% | 100% | 100% |
+  | Its longest stop | 200 ms | 18 ms | 18 ms |
+  | Its trail is off by | 61.7 px | 1.2 px | 1.2 px |
+  | The same with messages up to 80 ms late | 72.8%, 150 ms, 28.6 px | 100%, 24 ms, 1.4 px | 100%, 21 ms, 1.2 px |
+  | From the pen to the other screen, stroke and laser, in the middle | 116 and 119 ms | 156 and 158 ms | 156 and 160 ms |
+  | Five move their pointers: busy, a frame | 4.0%, 0.67 ms | 4.8%, 0.80 ms | 7.2%, 1.21 ms |
+  | Five draw: busy, a frame | 9.1%, 1.53 ms | 12.0%, 2.01 ms | 22.1%, 3.72 ms |
+  | Five use the laser: busy, a frame | 11.3%, 1.90 ms | 20.3%, 3.41 ms | 23.3%, 3.90 ms |
+  | A frame with a stroke of 3,000 points over one of 100 | 1.50 | 1.48 | 0.98 |
+  | The same, 4 times slower | 1.49 | 1.43 | 1.14 |
+  | The server, of one core, while five draw | 1.2% | 1.6% | 2.8% |
 
-  From the pen to the other screen
-          frames  moved   longest stop  longest jump  delay, middle  delay, 95 of 100  trail off by  the pen itself
-  stroke  239     100.0%  20 ms         7.6 px        116 ms         119 ms            0.0 px        60 moves/s, longest pause 25 ms
-  laser   239     100.0%  20 ms         19.0 px       119 ms         120 ms            7.7 px        60 moves/s, longest pause 24 ms
+  The last run was on a slower processor (Intel Xeon Platinum 8573C; the two before did not print theirs): what part 9 does not
+  touch, the pointers, cost 1.5 times as much there. Over the pointers, the laser is 16.1 points busier (15.5 before part 9, on the
+  faster one) and five strokes 14.9 (7.2 before). 25 are allowed.
 
-  What drawing together costs
-                                                 busy   script  style  layout  script/frame  all/frame  frames/s  longest frame  longest task  server
-  nobody shares                                  0.5%   0.1%    0.0%   0.0%    0.01 ms       0.08 ms    60        17 ms          0 ms          0.0%
-  nobody shares, 4 times slower                  0.8%   0.1%    0.0%   0.0%    0.02 ms       0.13 ms    60        17 ms          0 ms          0.0%
-  five move their pointers                       4.0%   0.5%    0.7%   0.0%    0.08 ms       0.67 ms    60        17 ms          0 ms          0.8%
-  five move their pointers, 4 times slower       14.8%  1.5%    2.5%   0.0%    0.26 ms       2.49 ms    60        17 ms          0 ms          0.8%
-  five draw                                      9.1%   2.2%    0.2%   0.2%    0.36 ms       1.53 ms    60        17 ms          0 ms          1.2%
-  five draw, 4 times slower                      30.5%  8.4%    1.0%   1.0%    1.41 ms       5.11 ms    60        17 ms          0 ms          1.2%
-  five use the laser                             11.3%  2.6%    1.5%   0.2%    0.44 ms       1.90 ms    60        17 ms          0 ms          1.2%
-  five use the laser, 4 times slower             45.4%  10.5%   6.0%   0.7%    1.76 ms       7.61 ms    60        17 ms          0 ms          1.2%
-  a stroke of 100 points grows                   5.8%   1.0%    0.1%   0.2%    0.17 ms       0.98 ms    60        17 ms          0 ms          0.0%
-  a stroke of 100 points grows, 4 times slower   23.5%  4.3%    0.4%   0.7%    0.73 ms       3.95 ms    60        17 ms          0 ms          0.4%
-  a stroke of 3000 points grows                  8.7%   3.0%    0.1%   0.5%    0.51 ms       1.47 ms    60        17 ms          0 ms          0.4%
-  a stroke of 3000 points grows, 4 times slower  34.9%  13.4%   0.5%   1.9%    2.25 ms       5.87 ms    60        17 ms          0 ms          0.4%
-
-  The design preview
-                 frames  moved  longest stop  longest jump
-  Omar's laser   0       0.0%   0 ms          0.0 px
-  Sara's stroke  241     16.2%  185 ms        17.6 px
-                                                busy   script  style  layout  script/frame  all/frame  frames/s  longest frame  longest task  server
-  others' drawings stand still                  0.5%   0.1%    0.0%   0.0%    0.01 ms       0.08 ms    60        17 ms          0 ms
-  others' drawings stand still, 4 times slower  0.7%   0.1%    0.0%   0.0%    0.01 ms       0.12 ms    60        17 ms          0 ms
-  others draw                                   1.9%   0.5%    0.1%   0.0%    0.08 ms       0.32 ms    59        17 ms          0 ms
-  others draw, 4 times slower                   6.3%   1.3%    0.3%   0.1%    0.22 ms       1.05 ms    60        17 ms          0 ms
-  others and oneself draw                       9.4%   1.5%    0.3%   0.2%    0.25 ms       1.57 ms    60        17 ms          0 ms
-  others and oneself draw, 4 times slower       32.6%  5.5%    0.8%   0.6%    0.93 ms       5.46 ms    60        17 ms          0 ms
-  ```
-
-- **After part 8 and before part 9**, the same tables of run 52913777845 on `1f595aa9`, all 46 tests passed:
-
-  ```text
-  What the watcher sees
-                                     frames  moved   longest stop  longest jump  delay, middle  delay, 95 of 100  trail off by  the pen itself
-  stroke                             239     100.0%  17 ms         7.5 px        158 ms         159 ms            0.0 px        60 moves/s, longest pause 21 ms
-  laser                              239     100.0%  18 ms         17.6 px       159 ms         160 ms            1.2 px        60 moves/s, longest pause 20 ms
-  stroke, messages up to 80 ms late  239     100.0%  18 ms         8.1 px        268 ms         307 ms            0.0 px        60 moves/s, longest pause 24 ms
-  laser, messages up to 80 ms late   239     100.0%  24 ms         20.6 px       223 ms         224 ms            1.4 px        60 moves/s, longest pause 24 ms
-
-  From the pen to the other screen
-          frames  moved   longest stop  longest jump  delay, middle  delay, 95 of 100  trail off by  the pen itself
-  stroke  239     100.0%  26 ms         8.0 px        156 ms         158 ms            0.0 px        60 moves/s, longest pause 23 ms
-  laser   239     100.0%  19 ms         17.3 px       158 ms         158 ms            1.3 px        60 moves/s, longest pause 20 ms
-
-  What drawing together costs
-                                                 busy   script  style  layout  script/frame  all/frame  frames/s  longest frame  longest task  server
-  nobody shares                                  0.5%   0.1%    0.0%   0.0%    0.02 ms       0.09 ms    60        17 ms          0 ms          0.0%
-  nobody shares, 4 times slower                  1.2%   0.2%    0.0%   0.0%    0.03 ms       0.20 ms    60        17 ms          0 ms          0.0%
-  five move their pointers                       4.8%   0.8%    0.8%   0.0%    0.13 ms       0.80 ms    60        17 ms          0 ms          1.2%
-  five move their pointers, 4 times slower       23.8%  2.6%    2.8%   0.0%    0.44 ms       4.11 ms    58        67 ms          0 ms          1.2%
-  five draw                                      12.0%  3.2%    0.3%   0.3%    0.54 ms       2.01 ms    60        17 ms          0 ms          1.6%
-  five draw, 4 times slower                      44.8%  12.9%   0.9%   1.1%    2.23 ms       7.72 ms    58        33 ms          0 ms          1.6%
-  five use the laser                             20.3%  5.6%    2.2%   0.2%    0.94 ms       3.41 ms    60        17 ms          0 ms          1.2%
-  five use the laser, 4 times slower             76.6%  23.8%   9.9%   1.0%    4.01 ms       12.91 ms   59        17 ms          0 ms          1.6%
-  a stroke of 100 points grows                   7.1%   1.2%    0.1%   0.2%    0.20 ms       1.19 ms    60        17 ms          0 ms          0.0%
-  a stroke of 100 points grows, 4 times slower   28.9%  5.7%    0.5%   0.9%    0.96 ms       4.86 ms    60        17 ms          0 ms          0.0%
-  a stroke of 3000 points grows                  10.4%  3.4%    0.1%   0.5%    0.58 ms       1.76 ms    60        17 ms          0 ms          0.4%
-  a stroke of 3000 points grows, 4 times slower  41.3%  15.2%   0.5%   2.1%    2.55 ms       6.96 ms    60        17 ms          0 ms          0.4%
-
-  The design preview
-                 frames  moved   longest stop  longest jump
-  Omar's laser   0       0.0%    0 ms          0.0 px
-  Sara's stroke  239     100.0%  20 ms         3.3 px
-                                                busy   script  style  layout  script/frame  all/frame  frames/s  longest frame  longest task  server
-  others' drawings stand still                  0.5%   0.1%    0.0%   0.0%    0.01 ms       0.08 ms    60        17 ms          0 ms
-  others' drawings stand still, 4 times slower  0.8%   0.2%    0.0%   0.0%    0.03 ms       0.13 ms    60        17 ms          0 ms
-  others draw                                   10.1%  2.5%    0.9%   0.2%    0.42 ms       1.70 ms    60        17 ms          0 ms
-  others draw, 4 times slower                   37.7%  7.8%    3.5%   0.5%    1.31 ms       6.35 ms    60        17 ms          0 ms
-  others and oneself draw                       14.3%  3.6%    1.0%   0.2%    0.60 ms       2.39 ms    60        17 ms          0 ms
-  others and oneself draw, 4 times slower       54.2%  12.8%   4.4%   0.6%    2.17 ms       9.14 ms    60        17 ms          0 ms
-  ```
-
-- The page was not busy before part 8: with five people drawing 9.1%, and no task over 50 ms. What was seen as lag are the
-  stops and corners of the laser, and the preview's ten pictures a second.
-- Why there were none: the first run (52902253477 on `730ec9d4`) stopped in the tests of RT-09.9 to RT-09.11, which
-  pressed Ctrl/Cmd+0, and that does nothing while presenting. They zoom with `=` now. "100%" in
-  `draw-together-speed.spec.ts` was not at 100% either for the same reason, and is now.
-- The numbers there are so far, all from the design preview in the first run, before part 8:
-
-  | Before | busy | script/frame | all/frame | frames/s |
-  |---|---|---|---|---|
-  | others' drawings stand still | 0.8% | 0.03 ms | 0.14 ms | 60 |
-  | others draw | 3.4% | 0.15 ms | 0.56 ms | 60 |
-  | others draw, 4 times slower | 12.9% | 0.52 ms | 2.15 ms | 60 |
-  | others and oneself draw | 18.2% | 0.56 ms | 3.06 ms | 60 |
-  | others and oneself draw, 4 times slower | 64.2% | 1.99 ms | 10.89 ms | 59 |
-
-  Sara's stroke moved in 16.3% of 240 frames, stood still for up to 149 ms and jumped up to 17.6 px. Omar's laser
-  has no numbers in either run: the recorder looked for Svelte Flow's viewport, which the preview does not have. Part 9
-  mended it.
-  Now the preview draws with each frame, so more frames move and the page is busier than in this table.
-- Run 52913777845 on `1f595aa9` had one failure, `acceptance`: `avatars`, `avatars_beside_names`, `avatars_not_in_public`
-  and `live_drawings` were not in the list of `scripts/ci/server-tests-on-both-databases.ts`. Part 9 added them, and
-  the check passes with the reports of that run. Every other test there passed, the server e2e shards too.
-- **First try of part 9**, run 52920717177 on `494a8f6d`, on a slower runner (the pointers alone cost 1.5 times as much as in
-  the run before). The strokes in pieces work: a frame with 3,000 points costs 1.30 times one with 100, where it was 1.48,
-  and 1.01 where it was 1.43 with a processor four times slower. The laser got dearer in style, so RT-09.11 failed by it
-  (26.9 points busier, 25 allowed). RT-08.7 failed too (a task of 55 ms, 50 allowed), in code that part 9 does not touch.
-
-  ```text
-  What drawing together costs
-                                                 busy   script  style  layout  script/frame  all/frame  frames/s  longest frame  longest task  server
-  nobody shares                                  0.6%   0.1%    0.0%   0.0%    0.02 ms       0.10 ms    60        17 ms          0 ms          0.0%
-  nobody shares, 4 times slower                  1.4%   0.2%    0.0%   0.0%    0.03 ms       0.24 ms    60        17 ms          0 ms          0.0%
-  five move their pointers                       7.3%   1.0%    1.3%   0.0%    0.17 ms       1.22 ms    60        17 ms          0 ms          2.0%
-  five move their pointers, 4 times slower       29.5%  4.5%    5.6%   0.0%    0.75 ms       4.98 ms    60        17 ms          0 ms          1.2%
-  five draw                                      19.9%  5.0%    0.5%   0.6%    0.86 ms       3.39 ms    59        33 ms          0 ms          2.4%
-  five draw, 4 times slower                      63.1%  17.0%   1.3%   2.1%    3.24 ms       12.01 ms   53        33 ms          0 ms          2.4%
-  five use the laser                             34.1%  8.2%    9.1%   0.4%    1.39 ms       5.74 ms    60        17 ms          0 ms          2.0%
-  five use the laser, 4 times slower             99.1%  27.5%   29.5%  1.1%    7.05 ms       25.43 ms   39        50 ms          0 ms          2.4%
-  a stroke of 100 points grows                   11.5%  1.7%    0.2%   0.2%    0.29 ms       1.94 ms    60        17 ms          0 ms          0.8%
-  a stroke of 100 points grows, 4 times slower   40.9%  6.3%    0.7%   0.6%    1.07 ms       6.89 ms    60        17 ms          0 ms          0.8%
-  a stroke of 3000 points grows                  14.9%  2.0%    0.2%   0.2%    0.33 ms       2.52 ms    59        33 ms          0 ms          0.8%
-  a stroke of 3000 points grows, 4 times slower  41.4%  7.1%    0.6%   0.7%    1.20 ms       6.98 ms    60        17 ms          0 ms          0.4%
-  ```
-
+- The laser and the long stroke are clearly cheaper. **Five short strokes are not**: allowing for the processor they cost about
+  a third more than after part 8. That may be the runner or the pieces; it was not looked into, since it is within the limit.
+- `stroke-opacity` for the laser's trail was tried first (`494a8f6d`) and went out again: 9.1% style, 26.9 points busier.
+- **On a slow runner RT-08.7 is near its limit**: it failed once on `494a8f6d` (a task of 55 ms, 50 allowed) and passed on
+  `704f6f43`, with no change to it between them.
+- Mended in part 9 besides: four server test files were missing in `scripts/ci/server-tests-on-both-databases.ts`, and the
+  recorder found no laser in the design preview.
 - **No checks on the laptop** (owner, 2026-12-31, before every other rule here): no test, lint, type check or build, only
   `prettier --write` on changed files. CI does the rest.
-- Not checked yet, waiting for CI run 52924872795 on `704f6f43`: every test of part 9 (`stroke-pieces.test.ts`, and
-  `presentation-drawing.test.ts`, `drawing-sender.test.ts` and `draw-together*.spec.ts` with the strokes as raw state),
-  what the laser costs with its new fade (RT-09.11), RT-08.7 again, and lint and types of the tree with `develop` merged
-  in. Before that merge, eslint on the changed files and the types passed here, but for the 5 errors of the unbuilt core.
-- New in part 8 (D21 to D23, `09-core-interface.md`): `drawing` and each person in `drawings` have `at`; the step
-  `laser` has `at` and `way`; the server keeps the laser's last 32 places for the editors that lack them;
-  `drawing-glide.ts` has the clock (`playAfterNews`, `playedUntil`); a message the network could not take is tried
-  again after 20 ms and not after 100. The end of the laser on the other side is its trail that fades, and the
-  message with null cuts nothing off. A short new stroke by hand grows from its first point.
-- Worked out by a script from the clock alone, with a message each 100 ms, not measured in a page: 160 ms late with
-  every message 20 ms on its way, 220 ms with messages up to 80 ms late, moving all the time in both. After a gap
-  of a second it goes on at up to 3.7 times the pace. The limits are 250 ms in the middle and 400 ms for 95 of 100.
-- Left out: a curve through the laser's places (D23).
-- Failures of the first run mended in `0c17207a`: the initials beside the account button's hidden name (AC-07), the
-  fifth field `avatar_id` in `sessions.rs` and `setup.rs`, a clippy error in `live_drawings.rs`, photos in the
-  preview's team page (TM-02.6 compares without them), drags that began at the window's edge (CV-20.12), avatars
-  looked for while presenting (RT-09.7), and zooming in at the largest zoom (RT-08.3). Mended in the second commit:
-  two tests in `shared-drawings.svelte.test.ts` that waited for effects, which do not run in vitest here; they call
-  `notePresenting` and `noteDrawing` now. So `js` stays red on `0c17207a`. The effects themselves are only tested
-  in the browser. Not touched: TM-08.3 with Keycloak ("browser has been closed" in a listener), which looks like a
-  flake of that test.
-- Local checks on part 8: prettier, eslint on the changed files, clippy, `cargo fmt --check` and `cargo check` of the
-  server's unit tests and `live_drawings` pass; the typecheck of `apps/web` has only the 5 errors of the unbuilt
-  core. No test ran.
-- New in part 7: RT-09.9 to RT-09.11 with their budgets (`drawTogether` in `performance-budgets.json`), and
-  `performance/draw-together-smoothness.spec.ts` with its steps in `drawing-smoothness-pages.ts`. Nothing of the
-  feature changed. `draw-together-speed.spec.ts` takes its drawing people from there, and the server fixture has
-  `processId()`.
-- Where the numbers are: in the log of the `performance` job, under "What the watcher sees" (RT-09.9), "From the
-  pen to the other screen" (RT-09.10), "What drawing together costs" (RT-09.11) and "The design preview" (checks no
-  limit), and as attachments in `performance-results`. Each table is printed before a limit is checked. Part 8
-  copies them here first, as the "before". "The pen itself" in a line tells whether the test computer stalled.
-- To expect in the first CI run besides: AC-01.9 (two tests of the avatar in `account-page.spec.ts`) failed on
-  `4357a5b1`, which this branch has merged. `b9980fbf` on `fix/presentation-cursors` is about it and is not here
-  yet; it comes with the next merge.
-- Expected for part 9, from reading the code and not from a run: RT-09.11 should fail in the part about 3,000
-  points, since each frame copies the points of the growing stroke and writes its whole path anew. While a stroke
-  waits for its time its points are copied in each frame too (`glidingStroke`). A laser's trail has about 20 lines
-  now where it had 6, which "five use the laser" shows.
-- For parts 8 and 9: the recorder reads the end of a stroke from the last `path[data-drawing]` of the person's
-  layer (its last two numbers), the laser from `data-laser-dot`, and the trail from every `line` and `path` beside
-  the drawings. When the elements change, change it with them. The people without a page send as the editor does
-  now; when `drawing-sender.ts` or the laser's message changes, change `keepDrawing`, `keepPointing` and
-  `keepGrowing` too. "All/frame" is the main thread alone; painting on other threads shows in "frames/s" and
-  "longest frame".
-- Local checks on part 7: prettier and eslint pass, `bun scripts/acceptance.ts` finds nothing wrong, and the
-  typecheck has only the 5 errors of the unbuilt core named below. No Rust changed.
-- New in part 6: a laser's trail no longer grows in a hidden tab; tests for who comes later, a lost network, too
-  many drawings, the whole way by keyboard with axe, and five people drawing; two texts of it that a static build
-  without the preview must not have (`design-preview-flag.ts`); both rows of `feature-comparison.ts`, which show
-  with the release after `0.1.0-beta.3`; "Who is here" in `11-ui-architecture.md`. `CHANGELOG.md` had both lines.
-- Corrected in part 6: the test of RT-09.2 that a guest who does not present is told nothing looked for the
-  message `drawing`, which a page only sends, so it could not fail. It looks for `drawings` now.
-- Local checks on part 6: prettier and eslint pass on every changed file, the typecheck of every package too, but
-  for the 5 errors "Cannot find module './wasm-modules/...'" of the unbuilt core in `svelte-check`. No Rust changed.
-- Checked by the adviser on the commit `20c1f69d` (part 8), read against RT-09.9, RT-09.10, RT-09.2 and RT-09.7, the clock and the laser's way in the editor and on the server: nothing was found. Its tests in the `performance` job passed (run 52913777845 on `1f595aa9`, all 46).
-- Left: part 9 (D18). For the last part, the description of the pull request is in
-  `~/prefetch/dbtablesketch/follow-and-draw-together/body.md`, read every check, `gh pr ready`. To look at first:
-  `firstLoadGzipBytes` (the build was not made), RT-08.7 and RT-09.8, and `design-preview-flag.test.ts`.
-- Preview and editor use the same bar, frame, avatars and `others-drawings.svelte` (read in the code). They were
-  not looked at side by side.
-
-Tests that have not run, by file. In `apps/web/tests/`:
-
-| File | Criteria |
-|---|---|
-| `server/draw-together-late.spec.ts` (new in part 6) | RT-09.3, RT-09.7 |
-| `server/draw-together-lost-network.spec.ts` (new in part 6) | RT-09.3 |
-| `server/draw-together-whole.spec.ts` (new in part 6) | RT-08.1, RT-08.4, RT-09.1, RT-09.2, RT-09.6 |
-| `performance/draw-together-smoothness.spec.ts` (new in part 7) | RT-09.9 to RT-09.11 |
-| `performance/draw-together-speed.spec.ts` (new in part 6, its helpers moved in part 7) | RT-09.8 |
-| `server/draw-together.spec.ts` (steps now in `draw-together-steps.ts`) | RT-09.1, RT-09.2, RT-09.4, RT-09.5 |
-| `server/follow-person.spec.ts` | RT-08.1 to RT-08.3, RT-08.7 |
-| `server/follow-presenting.spec.ts` | RT-08.4, RT-08.5 |
-| `server/follow-circles.spec.ts` | RT-08.5, RT-08.6 |
-| `server/presence-people.spec.ts` (changed) | RT-08.4 |
-| `performance/follow-speed.spec.ts` | RT-08.7 |
-| `e2e/follow-static.spec.ts` | RT-08.6, RT-09.1 |
-| `e2e/follow-and-draw-preview.spec.ts` | the look of RT-08.1 to RT-08.5, RT-09.1, RT-09.2, RT-09.4, RT-09.5, RT-09.7 |
-
-In `apps/web/src/lib/`:
-
-| File | Criteria |
-|---|---|
-| `features/canvas-ui/presentation/shared-drawings.svelte.test.ts` (one new in part 6) | RT-09.1, RT-09.2, RT-09.4, RT-09.5 |
-| `features/canvas-ui/presentation/drawing-sender.test.ts` | RT-09.1, RT-09.2, RT-09.4, RT-09.7 |
-| `features/canvas-ui/presentation/drawing-steps.test.ts`, `drawing-glide.test.ts` | RT-09.2 |
-| `features/canvas-ui/presentation/drawing-sharing-messages.test.ts` | RT-09.5 |
-| `features/presence/followed-person.svelte.test.ts` | RT-08.1 to RT-08.5 |
-| `features/presence/people-here.svelte.test.ts` | RT-08.4, RT-08.5, RT-09.5 |
-| `features/presence/who-follows-whom.test.ts` | RT-08.5 |
-| `features/presence/presence-sender.test.ts` (changed) | RT-02 |
-| `features/live/live-session.svelte.test.ts` (changed) | the live messages |
-| `features/live/web-socket-connection.test.ts` | RT-09.7 |
-| `state/viewport-state.svelte.test.ts` | RT-08.2, RT-08.3, RT-08.7 |
-
-Elsewhere:
-
-| File | Criteria |
-|---|---|
-| `crates/dbtablesketch-server/tests/live_drawings.rs` | RT-09.2, RT-09.3, RT-09.6, RT-09.7 |
-| `crates/dbtablesketch-server/src/features/live/shared_drawings.rs`, `messages.rs`, `connection.rs` | RT-09.2, RT-09.3, RT-09.7 |
-| `outgoing_queue.rs`, `present_people.rs` there, `tests/live_presence.rs`, `live_connection.rs`, `live_limits.rs` (changed) | RT-02 and the live connection |
-| `packages/core-protocol/src/live.test.ts` with `live-messages.json` | the live messages |
-| `scripts/design-preview-flag.test.ts` (two new in part 6) | RT-08.6, RT-09.1 |
-
-Also to run, since their code changed: `presence-*`, `presentation-*` and `design-parity-*`, and the other users
-of `presence-crowd-steps.ts` (`presence-crowd.spec.ts`, `presence-speed.spec.ts`).
-
-- Nobody has looked at parts 2, 3 and 5 in a browser, nor at the glide in the preview, and how busy the page is
-  with it was not measured (`~/prefetch/dbtablesketch/drawing-speed/measure.mjs` does).
+- CI: on `704f6f43` the `performance` and `js` jobs passed (the size budgets too, unchanged); its e2e, server e2e and
+  acceptance jobs had not run when the next push ended it. So of part 9 these are **not checked yet**: how the drawings look
+  and behave in the browser with the strokes in pieces and the laser's new glow (`presentation-*`, `design-parity-*`,
+  `follow-and-draw-preview`, `draw-together*`) and the unit tests in `acceptance`. They run on the head commit. Everything
+  from parts 1 to 8 passed on `1f595aa9`, but for the list of test files above.
+- Left: every check of the head commit, then `gh pr ready 1482`. The adviser merges after 0.5.0.
+- The recorder of the measurements reads the end of a stroke from the last path in the person's layer, the laser from
+  `data-laser-dot` and the trail from every `line` and `path` beside the drawings. When these elements or the messages of
+  `drawing-sender.ts` change, change `drawing-smoothness-pages.ts` with them.
+- Nobody has looked at parts 2, 3, 5, 8 and 9 in a browser: the glide, and the laser's glow as a gradient in place of a blur.
 - Memory for drawings (computed, not measured): 512 KiB counted for a connection, so 2.5 MiB for 5 people at
   the bound, at most about 5 MiB since a growing list keeps room; what each of the 5 has been told adds about
   60 KiB for each drawing of 500 strokes, 1.2 MiB in all.
