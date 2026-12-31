@@ -8,8 +8,8 @@ import { messages } from "#lib/i18n/en.ts";
 type KnownNames = {
   /** The name of a person who edits the diagram too; null when nobody knows it. */
   nameOfUser?: (userId: string) => string | null;
-  /** The version tagged before the restore that stays (RT-07.6). */
-  versionBeforeRestore?: string;
+  /** The version tagged before the restore or the proposal that stays (RT-07.6, PR-04.4). */
+  versionBefore?: string;
 };
 
 function capitalized(text: string): string {
@@ -20,7 +20,7 @@ function capitalized(text: string): string {
 export function describeRefusedStep(
   kind: "undo" | "redo",
   error: unknown,
-  { nameOfUser, versionBeforeRestore }: KnownNames = {},
+  { nameOfUser, versionBefore }: KnownNames = {},
 ): string | null {
   if (!(error instanceof CoreRequestError) || error.code !== "conflict") {
     return null;
@@ -29,15 +29,14 @@ export function describeRefusedStep(
   const texts = messages.undoFeedback;
   const knownName = typeof userId === "string" ? nameOfUser?.(userId) : null;
   const person = knownName || texts.someone;
+  const withVersion = (refusal: string): string =>
+    versionBefore ? `${refusal} ${texts.versionBefore(versionBefore)}` : refusal;
   if (whole === "diagram") {
-    const refusal = texts.restoreStays(kind, person);
-    return versionBeforeRestore
-      ? `${refusal} ${texts.versionBeforeRestore(versionBeforeRestore)}`
-      : refusal;
+    return withVersion(texts.restoreStays(kind, person));
   }
   // Before the added object: deleting one table of an import does not undo the import.
   if (whole === "step") {
-    return texts.wholeStepStays(kind, person);
+    return withVersion(texts.wholeStepStays(kind, person));
   }
   if (typeof objectKind === "string") {
     return texts.addedObjectStays(knownName || capitalized(texts.someone), objectKind);

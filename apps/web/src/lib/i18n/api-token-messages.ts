@@ -26,7 +26,7 @@ export const apiTokenMessages = {
   scopeHints: {
     read: "List the diagrams of the place and read what each of them is.",
     read_write:
-      "What Read does, and make new diagrams in the place. It cannot change those that are there.",
+      "What Read does, make new diagrams in the place, and propose changes to those that are there, which a person applies or declines.",
   } satisfies Record<ApiTokenScope, string>,
   lifetimeNames: {
     30: "30 days",

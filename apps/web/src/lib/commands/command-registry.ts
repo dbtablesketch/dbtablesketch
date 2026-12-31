@@ -82,6 +82,7 @@ export type CommandId =
   | "view.discussions"
   | "view.discussionBadges"
   | "discussions.new"
+  | "view.proposals"
   | "view.assistant"
   | "assistant.ask"
   | "view.nextRegion"

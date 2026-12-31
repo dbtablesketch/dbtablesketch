@@ -940,7 +940,7 @@ export const messages = {
       `Cannot ${kind} this step: ${person} has changed part of it since.`,
     restoreStays: (kind: "undo" | "redo", person: string) =>
       `Cannot ${kind} the restore: ${person} has changed the diagram since.`,
-    versionBeforeRestore: (versionName: string) =>
+    versionBefore: (versionName: string) =>
       `The diagram before it is the version "${versionName}".`,
     relationshipsStayAway: (count: number, names: readonly string[]) => {
       const relationships = count === 1 ? "1 relationship" : `${count} relationships`;

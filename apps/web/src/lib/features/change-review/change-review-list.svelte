@@ -69,10 +69,20 @@
         ? 'line-through'
         : ''}">{text.name}</span
     >
+    {#if text.sinceLines.length > 0}
+      <span
+        data-edited-since
+        class="rounded-sm border border-foreground/40 px-1 text-xs font-medium text-foreground"
+        >{labels.editedSince}</span
+      >
+    {/if}
     {#if text.detail}
       <span class="min-w-0 font-mono text-xs text-muted-foreground">{text.detail}</span>
     {/if}
   </span>
+  {#each text.sinceLines as line, lineIndex (lineIndex)}
+    <span data-since-line class="mt-0.5 block text-[13px]">{line}</span>
+  {/each}
   {#each text.lines as line, lineIndex (lineIndex)}
     <span data-change-line class="mt-0.5 block text-[13px]">{line}</span>
   {/each}

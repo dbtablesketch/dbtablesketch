@@ -308,7 +308,7 @@
   const rectangleLines = $derived.by(() => {
     const lines: RectangleLine[] = [];
     for (const data of renderCache.objects.values()) {
-      if (data.kind === "relationship") {
+      if (data.kind === "relationship" && !canvas.hiddenObjectIds.has(data.id)) {
         lines.push({ fromTableId: data.from.table_id, toTableId: data.to.table_id });
       }
     }
@@ -534,6 +534,7 @@
     localBoxesVersion: number;
     /** While the tables are rectangles (PF-01.6), only groups and notes are built. */
     isDrawingRectangles: boolean;
+    hiddenObjectIds: ReadonlySet<Id>;
   };
   let builtFrom: BuildSource | null = null;
   /**
@@ -557,7 +558,8 @@
       first.lineLabels === second.lineLabels &&
       first.dialect === second.dialect &&
       first.localBoxesVersion === second.localBoxesVersion &&
-      first.isDrawingRectangles === second.isDrawingRectangles
+      first.isDrawingRectangles === second.isDrawingRectangles &&
+      first.hiddenObjectIds === second.hiddenObjectIds
     );
   }
 
@@ -586,6 +588,7 @@
       dialect: session.dialect,
       localBoxesVersion,
       isDrawingRectangles,
+      hiddenObjectIds: canvas.hiddenObjectIds,
     };
     const selectedIds = selection.selectedIdSet;
     const selectedRelationshipId = selection.selectedRelationshipId;
@@ -615,8 +618,12 @@
         buildContext = update.context;
         nodes = withReplaced(nodes, update.nodes);
         // A line a selection highlights leaves the plain lines layer for an edge, and back.
-        edges = withChanged(edges, update.edges, update.removedEdgeIds);
-        plainLines = withChanged(plainLines, update.plainLines, update.removedPlainLineIds);
+        edges = withChanged(edges, canvas.withoutHidden(update.edges), update.removedEdgeIds);
+        plainLines = withChanged(
+          plainLines,
+          canvas.withoutHidden(update.plainLines),
+          update.removedPlainLineIds,
+        );
         return;
       }
       // While the tables are rectangles, Svelte Flow holds no table nodes and no lines
@@ -648,7 +655,12 @@
       reusablePlainLines = built.reusablePlainLines;
       builtFrom = source;
       buildContext = built.context;
-      const show = () => showInBatches(built.nodes, built.edges, built.plainLines);
+      const show = () =>
+        showInBatches(
+          canvas.withoutHidden(built.nodes),
+          canvas.withoutHidden(built.edges),
+          canvas.withoutHidden(built.plainLines),
+        );
       if (!isInSteps) {
         show();
         return;
@@ -2917,7 +2929,7 @@
   {#if isDrawingRectangles}
     <TableRectanglesLayer
       bind:this={rectanglesLayer}
-      tables={index.tables}
+      tables={canvas.withoutHidden(index.tables)}
       lines={rectangleLines}
       view={screenView}
       selectedTableIds={selection.selectedIdSet}

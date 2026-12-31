@@ -85,6 +85,8 @@ export class FakeCore {
   changeOnItsWay: string | null = null;
   /** What the next batch takes the place of. */
   nextReplaced: LiveReplacedChange[] = [];
+  /** The labels of the batches that the server makes for this tab, by their ids. */
+  readonly expected = new Map<string, string>();
   #isConnected = false;
   readonly #listeners = new Map<EventType, (payload: unknown) => void>();
 
@@ -158,6 +160,15 @@ export class FakeCore {
         ...(this.unsentCode === null ? {} : { unsent_code: this.unsentCode }),
       };
     }
+    if (type === "live.expect_own") {
+      const { batch_id: batchId, label } = payload as RequestPayload<"live.expect_own">;
+      if (label === null) {
+        this.expected.delete(batchId);
+      } else {
+        this.expected.set(batchId, label);
+      }
+      return {};
+    }
     const { message } = payload as RequestPayload<"live.receive">;
     const own = this.waiting.find((batch) => batch.batch_id === message.batch_id);
     if (own !== undefined) {
@@ -171,6 +182,7 @@ export class FakeCore {
         revision: message.revision,
         not_applied: [],
         ...(own === undefined ? {} : { is_own: true }),
+        ...(this.expected.delete(message.batch_id) ? { is_own: true, own_step: 9 } : {}),
         ...(replaced.length === 0 ? {} : { replaced }),
       };
     }

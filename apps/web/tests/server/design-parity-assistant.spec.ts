@@ -111,10 +111,19 @@ for (const theme of themes) {
     await expect(assistantButton(real, "Continue")).toBeVisible();
     await compare("the consent", panel);
     // Its own tab only: Issues counts what the core finds, and the preview's sample has a list of its own.
-    await compare(
-      "the tab",
-      '[data-editor-region="right-panel"] [role="tab"][aria-selected="true"]',
+    // The editor has Proposals too, so without the other tabs both begin at the same part of a pixel.
+    const tabInPanel = '[data-editor-region="right-panel"] [role="tab"]';
+    const hidingStyles = await Promise.all(
+      [preview, real].map((page) =>
+        page.addStyleTag({
+          content: `${tabInPanel}[aria-selected="false"] { display: none !important; }`,
+        }),
+      ),
     );
+    await compare("the tab", `${tabInPanel}[aria-selected="true"]`);
+    for (const hidingStyle of hidingStyles) {
+      await hidingStyle.evaluate((style) => (style as HTMLStyleElement).remove());
+    }
 
     for (const page of [preview, real]) {
       await page.bringToFront();

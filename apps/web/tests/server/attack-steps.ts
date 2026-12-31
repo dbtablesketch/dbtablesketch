@@ -1,5 +1,9 @@
 // What a text could have done to a page that the app did not mean (DS-10.2, AI-01.8), wherever it shows.
+import type { Operation } from "@dbtablesketch/core-protocol";
 import type { Page } from "@playwright/test";
+
+import { attackTexts } from "../../src/lib/features/discussions/message-text/attack-texts";
+import { reviewList } from "../e2e/change-review-pages";
 
 /** Notes each dialog and each request to another origin. Call it before anything could cause one. */
 export function followAttacks(
@@ -42,4 +46,43 @@ export function readTracesOfAttacks(page: Page): Promise<string[]> {
       )
       .map((element) => element.outerHTML.slice(0, 200)),
   );
+}
+
+export const imageText = "<img src=x onerror=alert(1)>";
+
+/** Each text as the name and the comment of a table and of its column, and as a note. */
+export const attackOperations: Operation[] = attackTexts.flatMap((text, number): Operation[] => [
+  {
+    op: "table.add",
+    table: {
+      id: `new_table_${number}`,
+      name: text,
+      comment: text,
+      columns: [
+        {
+          id: `new_column_${number}`,
+          name: text,
+          comment: text,
+          type: { name: "bigint", params: [], array_dims: 0 },
+        },
+      ],
+    },
+  },
+  { op: "note.add", note: { id: `new_note_${number}`, name: text, content: text } },
+]);
+
+/** Scrolls through the whole list, of which only the rows near the view are drawn. */
+export async function readTracesInReviewList(page: Page): Promise<string[]> {
+  const traces: string[] = [];
+  let isAtEnd = false;
+  while (!isAtEnd) {
+    traces.push(...(await readTracesOfAttacks(page)));
+    isAtEnd = await reviewList(page).evaluate(async (list) => {
+      const scrollTopBefore = list.scrollTop;
+      list.scrollTop += list.clientHeight;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return list.scrollTop === scrollTopBefore;
+    });
+  }
+  return traces;
 }

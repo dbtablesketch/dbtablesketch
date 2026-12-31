@@ -149,6 +149,9 @@ discussions, account) is not rendered in static mode.
 - Right panel, collapsible, one panel at a time. Phase 1 ships the panel
   with Issues only (EX-12); NV-04 adds History in Phase 2, Discussions in
   Phase 3, Proposals and AI in Phase 4
+  - Where the labels of all tabs do not fit (with Proposals), only the open tab
+    shows its label and the others their icons, with the label as their name and
+    title (`shell/right-panel.svelte`)
   - Discussions (DS-02, D27, server mode only): the tabs Open and Resolved,
     a thread with its message field, and the unread number on the panel's tab.
     Its code, with the Markdown parser, is loaded when it is first opened;
@@ -174,6 +177,26 @@ discussions, account) is not rendered in static mode.
   - Badges stand on the corner of a table, group or note without changing its
     size, so the core's heights know nothing of them; image export and
     presentation mode draw none (DS-08.3)
+  - Proposals (PR-02, D30, server mode only): the tabs Open and Closed, one
+    proposal in their place, and the number of open ones on the panel's tab. In
+    the editor `proposalsInEditor` (`features/proposals/load-proposals-panel.ts`)
+    makes one `EditorProposals`, undefined in the static build. Before the panel
+    is loaded it reads the first page of the open ones, for the number
+    - A live message `proposal` only asks to read again, at most once a second
+      (`LiveProposals`), and so do joining, a page that becomes visible and,
+      without a connection, every 25 seconds
+    - `?proposal=` is taken off the address once it was read. What is no UUID
+      goes into no request and shows as one that does not exist
+    - Whoever loses the diagram, or is signed in with another account, sees no
+      number any more, and the panel says why nothing is decided there
+    - By keyboard (PR-02.5): the rows are one Tab stop with the keys of the
+      versions in History (`version-list-keys.ts`). When somebody else decides
+      about the row that has the focus, the one in its place gets it.
+      `NewProposals` says each proposal that is sent while the open list shows
+      once, to a screen reader
+    - The design preview has every state at `?show=proposals` and the names in
+      `fake-proposals.ts`, the question before Apply without a live connection
+      at `proposals-without-live` and `proposals-without-live-unsaved`
   - AI (AI-01, D32, server mode, only while the admin has a provider set and
     for people with edit): the messages, the field with Stop, the quick actions
     in an empty chat, finding cards, and View changes, which opens the
@@ -691,10 +714,32 @@ const outcome = await changeReview.show({
   without Apply, and can be applied once they fit (AI-07.3, PR-05.2). `nameOf`
   names what was deleted since
 - `signal` closes the review when it ends. `onApplied` gets what was applied
-- For proposals there are `firstChanges` (what was listed when it was sent, for
-  `edited_since`) and `applyReviewed`, which applies in place of the open
-  diagram's core and gets the reviewed answer with its `digest`. Nothing uses
-  them yet. Who sent a proposal has no place of its own in the review
+- With `firstChanges` (what was listed when it was sent) a change whose old value
+  is another one now has the label "Edited since", with the value then, now and
+  proposed (PR-05.3). When the changes do not fit, the diagram is drawn as it is
+  and that list says what was meant (`unfitting`, `meant-changes.ts`)
+- `describeMisfit` puts why an operation does not run into the caller's words,
+  `changedNotice` the notice of PR-03.6. `isApplyOffered` is asked again whenever
+  something it reads changes; without it there is no Apply and no reason
+- `applyReviewed` applies in place of the open diagram's core and gets the
+  reviewed answer with its `digest`. After a `ReviewOutdatedError` the diagram is
+  looked at again with the notice of PR-03.6; any other failure is said, and
+  Apply stays on for another try
+- A proposal is applied by `ProposalApplier` (`features/proposals/apply-proposal.ts`,
+  PR-04.4): it waits until the server has the editor's changes, names the batch
+  to the core (`live.expect_own`, through `LiveSaving.expectOwn`), sends the
+  request, and lets the review close once the batch is in the diagram. After a
+  lost answer the same batch id is sent again. `StepNotes`
+  (`features/diagrams/step-notes.ts`) has what the messages of the step's undo
+  say: the version before it, and Reopen proposal. The others are told by
+  `tell-applied-proposal.ts`, after the live message
+- Hide unchanged (PR-03.3) is the same for every review. The canvas works
+  everything out as before and leaves `CanvasState.hiddenObjectIds` out of what
+  it draws, so nothing moves
+- A proposal is shown by `reviewProposal` (`features/proposals/proposal-review.ts`),
+  which `ProposalsState.review` calls: from Review changes at its head, and from
+  a link. What stands above the list is the caller's snippet `about`: for a
+  proposal its head with Decline, Reopen and Delete (`proposal-review-head.svelte`)
 - `tryChanges` tries changes without showing anything, or says why they do not
   fit
 - Whoever may not edit can still look: Apply is off and says why. A caller
@@ -706,6 +751,10 @@ const outcome = await changeReview.show({
   that takes over close it (`closed`), and a toast says so
 - It is drawn by compare mode's canvas and list (`version-history/compare/`).
   The design preview draws the same component (`?show=changes`)
+- A large diagram never makes the page wait (PR-03.7): `reviewedChanges` reads
+  the core's files and compares them in tasks of their own, and nobody looks for
+  parts of a newer format in what this page's core wrote. Reviews are drawn one
+  after the other, the newest next. `review-speed.spec.ts` holds 50 ms
 - `window.reviewChanges` is `show` for the browser tests, only in builds with
   the design preview (`review-hook.ts`)
 
