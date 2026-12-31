@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { Id } from "@dbtablesketch/core-protocol";
 
+  import { boxOfPin } from "#lib/features/canvas-threads/pin-places.ts";
   import { peopleNamesBox } from "#lib/features/discussions/badge-places.ts";
   import DiscussionBadgesLayer from "#lib/features/discussions/discussion-badges-layer.svelte";
   import type { EditorDiscussions } from "#lib/features/discussions/editor-discussions.svelte.ts";
@@ -16,12 +17,8 @@
   import { canvasTableStops, focusTable, tableNodeSelector } from "./canvas-keyboard.ts";
   import type { CanvasLayerView } from "./canvas-layer-view.ts";
   import { useCanvasState } from "./canvas-state.svelte.ts";
-  import {
-    areColumnNamesDrawn,
-    discussedBoxesOf,
-    objectBoxes,
-    objectObstacles,
-  } from "./discussed-boxes.ts";
+  import { areColumnNamesDrawn, discussedBoxesOf, objectObstacles } from "./discussed-boxes.ts";
+  import { drawnPlacesOf } from "./drawn-places.svelte.ts";
 
   type Props = {
     discussions: EditorDiscussions;
@@ -40,11 +37,8 @@
   const viewport = useViewportState();
 
   const areDrawn = $derived(areColumnNamesDrawn(canvasView.detail, layout.columnDisplay));
-  const boxes = $derived(
-    areDrawn
-      ? objectBoxes(index, canvasView.nodes, canvasView.detail, layout.columnDisplay)
-      : new Map(),
-  );
+  const places = $derived(drawnPlacesOf(canvasView, discussions, { index, layout, selection }));
+  const boxes = $derived(areDrawn ? places.boxes : new Map());
   const discussedBoxes = $derived(
     discussedBoxesOf(discussions.discussedObjects, findingCounts, index, boxes, {
       // A selected group or note has its tools there.
@@ -56,6 +50,11 @@
   const objectsInTheWay = $derived(objectObstacles(index, boxes));
   const obstacles = $derived([
     ...objectsInTheWay,
+    // A person chose where a pin is, and a badge has several places (D4).
+    ...places.pins.map((pin) => ({
+      objectId: `pin of ${pin.threads[0].threadId}`,
+      ...boxOfPin(pin, canvasView.zoom),
+    })),
     // Not the object's own box, since its badge leaves them room too.
     ...canvas.placedOtherSelections.map((placed) => ({
       objectId: `names at ${placed.objectId}`,

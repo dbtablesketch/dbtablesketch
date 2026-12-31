@@ -35,7 +35,7 @@ use sqlx::{ConnectOptions, Connection, Row, Sqlite, SqliteConnection, SqlitePool
 use time::OffsetDateTime;
 
 use self::audit_events::{insert_audit_event, insert_diagram_event};
-use self::discussions::keep_last_names;
+use self::discussions::keep_last_places;
 use self::documents::read_removed_objects;
 use self::idempotency_keys::give_key_what_it_made;
 use self::invitations::find_by_token_hash;
@@ -936,7 +936,7 @@ impl DiagramRepository for SqliteDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
-        keep_last_names(&mut transaction, diagram_id, &removed_objects).await?;
+        keep_last_places(&mut transaction, diagram_id, &removed_objects).await?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(SaveOutcome::Saved {
             revision,

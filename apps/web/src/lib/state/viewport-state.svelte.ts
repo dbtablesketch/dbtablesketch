@@ -287,6 +287,12 @@ export class ViewportState {
     this.#goTo(target);
   }
 
+  /** Shows a whole box as large as it fits, such as pins that part there (DS-13.4). */
+  showArea(area: Rect): void {
+    this.noteOwnMove();
+    this.followArea(area);
+  }
+
   /** Shows all of what the followed person sees, as large as it fits, in the middle (RT-08.2). */
   followArea(area: Rect): void {
     if (this.width === 0 || this.height === 0 || area.w <= 0 || area.h <= 0) {

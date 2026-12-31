@@ -106,6 +106,7 @@
     tableHeight,
     tableMinimumWidthFor,
   } from "./table-geometry.ts";
+  import type { AddedCanvasButton } from "../load-preview-canvas-threads.ts";
   import type { PreviewCanvasView } from "../preview-canvas-view.ts";
   import { searchedNameOf } from "../searched-name.ts";
   import RelationshipPopup from "./relationship-popup.svelte";
@@ -122,7 +123,15 @@
 
   type Point = { x: number; y: number };
   type Gesture =
-    | { kind: "pan"; pointer: Point; scrollLeft: number; scrollTop: number; hasMoved: boolean }
+    | {
+        kind: "pan";
+        pointer: Point;
+        scrollLeft: number;
+        scrollTop: number;
+        hasMoved: boolean;
+        /** With the Thread tool a press that does not move puts a pin (DS-11.1). */
+        isPlacingThread?: boolean;
+      }
     | {
         kind: "move-table" | "move-note";
         id: string;
@@ -232,6 +241,18 @@
     layerOverObjects?: Snippet<[PreviewCanvasView]>;
     /** A line at the top of the canvas, while an object is chosen for a discussion (DS-05.3). */
     lineOverCanvas?: Snippet;
+    /** The Thread tool (DS-11.1), where the editor has canvas threads and the person may write. */
+    threadTool?: AddedCanvasButton & {
+      title: string;
+      /** A value of CSS `cursor`. */
+      cursor: string;
+      choose: () => void;
+      placeAt: (spot: Point, canvas: PreviewCanvasView) => void;
+    };
+    threadsSwitch?: AddedCanvasButton;
+    /** What is open beside a pin, over the canvas and in its pixels. */
+    bubbleOverCanvas?: Snippet<[PreviewCanvasView]>;
+    onEmptyCanvasClick?: () => void;
   };
 
   let {
@@ -249,6 +270,10 @@
     onStopPresenting,
     layerOverObjects,
     lineOverCanvas,
+    threadTool,
+    threadsSwitch,
+    bubbleOverCanvas,
+    onEmptyCanvasClick,
   }: Props = $props();
 
   const editor = useEditorPreviewState();
@@ -1344,13 +1369,26 @@
     updateViewRectangle();
   }
 
+  async function showArea(area: Rectangle) {
+    if (!viewport) {
+      return;
+    }
+    onOwnMove?.();
+    cancelAnimationFrame(zoomAnimationFrame);
+    editor.setZoom(viewport.clientWidth / area.width);
+    renderZoom = editor.zoom;
+    await tick();
+    centerOn(area.x + area.width / 2, area.y + area.height / 2, false);
+    updateViewRectangle();
+  }
+
   // Gestures
 
   function isPanGesture(event: PointerEvent): boolean {
     return editor.tool === "pan" || isSpaceHeld || event.button === 1;
   }
 
-  function startPan(event: PointerEvent) {
+  function startPan(event: PointerEvent, isPlacingThread = false) {
     if (!viewport) {
       return;
     }
@@ -1360,6 +1398,7 @@
       scrollLeft: viewport.scrollLeft,
       scrollTop: viewport.scrollTop,
       hasMoved: false,
+      isPlacingThread,
     };
     viewport.setPointerCapture(event.pointerId);
   }
@@ -1466,10 +1505,35 @@
     viewport.setPointerCapture(event.pointerId);
   }
 
+  const isThreadToolChosen = $derived(
+    threadTool !== undefined && editor.tool === "thread" && !editor.isPresenting,
+  );
+
+  /** With the Thread tool every press is taken before an object has it (DS-11.2): a drag pans. */
+  function handleThreadToolPress(event: PointerEvent) {
+    if (!isThreadToolChosen || (event.target as Element).closest("[data-canvas-control]")) {
+      return;
+    }
+    event.stopPropagation();
+    event.preventDefault();
+    startPan(event, event.button === 0 && !isSpaceHeld);
+  }
+
   /** While presenting, every part of the canvas shows the tool's cursor. */
   const presentationCursor = $derived(
     editor.isPresenting ? presentationCursorOf(editor.presentation) : null,
   );
+
+  /** So does every part with the Thread tool, but while a drag pans. No line can be started then. */
+  const threadToolLook = $derived.by(() => {
+    if (!isThreadToolChosen) {
+      return "";
+    }
+    const withoutDots = "**:data-[connection-handle]:invisible";
+    return gesture?.kind === "pan" && gesture.hasMoved
+      ? withoutDots
+      : `${withoutDots} **:cursor-(--thread-tool-cursor)! cursor-(--thread-tool-cursor)!`;
+  });
 
   /** Keeps the laser's trail fading while it has points. */
   function fadeLaserTrail() {
@@ -1487,7 +1551,7 @@
 
   function handleContextMenu(event: MouseEvent) {
     const element = event.target as Element;
-    if (editor.isPresenting) {
+    if (editor.isPresenting || isThreadToolChosen) {
       event.preventDefault();
       return;
     }
@@ -2094,10 +2158,16 @@
     }
     if (finishedGesture.kind === "draw") {
       editor.presentation.finishStroke();
+    } else if (finishedGesture.kind === "pan" && isThreadToolChosen) {
+      if (finishedGesture.isPlacingThread && !finishedGesture.hasMoved) {
+        const { x, y } = finishedGesture.pointer;
+        threadTool?.placeAt(diagramPoint(x, y), viewForLayer);
+      }
     } else if (finishedGesture.kind === "move-drawing") {
       editor.presentation.finishMove();
     } else if (finishedGesture.kind === "pan" && !finishedGesture.hasMoved && !lineOverCanvas) {
       editor.select(null);
+      onEmptyCanvasClick?.();
     } else if (finishedGesture.kind === "move-tables" && !finishedGesture.hasMoved) {
       selectTableForEditing(finishedGesture.id);
     } else if (finishedGesture.kind === "lasso" && finishedGesture.hasMoved) {
@@ -2201,6 +2271,7 @@
 
   const viewForLayer = $derived.by((): PreviewCanvasView => {
     return {
+      container: viewport,
       zoom: renderZoom,
       viewRectangle,
       areColumnNamesDrawn: columnDisplay !== "names",
@@ -2224,6 +2295,7 @@
         onOwnMove?.();
         centerOn(diagramX, diagramY, true);
       },
+      showArea: (area) => void showArea(area),
     };
   });
 
@@ -2272,10 +2344,18 @@
       ? 'cursor-grabbing!'
       : ''} {gesture?.kind === 'connect' ? 'cursor-crosshair!' : ''} {presentationCursor === null
       ? ''
-      : 'presentation-cursor'}"
+      : 'presentation-cursor'} {threadToolLook}"
     style:--presentation-cursor={presentationCursor}
-    onpointerdowncapture={handlePresentationPointerDown}
+    style:--thread-tool-cursor={threadTool?.cursor}
+    onpointerdowncapture={(event) => {
+      handlePresentationPointerDown(event);
+      handleThreadToolPress(event);
+    }}
     ondblclickcapture={(event) => {
+      if (isThreadToolChosen) {
+        event.stopPropagation();
+        return;
+      }
       if (!editor.isPresenting) {
         return;
       }
@@ -2651,6 +2731,17 @@
       >
         <FolderPlusIcon aria-hidden="true" class="size-3.5" />{messages.addGroup}
       </button>
+      {#if threadTool}
+        <button
+          type="button"
+          class="{toolbarButton} aria-pressed:bg-blueprint-soft aria-pressed:text-blueprint"
+          title={threadTool.title}
+          aria-pressed={isThreadToolChosen}
+          onclick={threadTool.choose}
+        >
+          <threadTool.Icon aria-hidden="true" class="size-3.5" />{threadTool.label}
+        </button>
+      {/if}
     </div>
     {#if diagram.schemaPauseReason !== null}
       <SchemaPauseNotice reason={diagram.schemaPauseReason} />
@@ -2675,10 +2766,12 @@
         </div>
       {/if}
       <div class="pointer-events-auto">
-        <CanvasControls />
+        <CanvasControls {threadsSwitch} />
       </div>
     </div>
   {/if}
+
+  {@render bubbleOverCanvas?.(viewForLayer)}
 
   {#if selectedRelationshipLine && popupEnds && popupPosition}
     <RelationshipPopup

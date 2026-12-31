@@ -771,6 +771,7 @@ mod tests {
     use super::*;
     use crate::features::discussions::anchor::Anchor;
     use crate::features::discussions::dto::{MessageBody, ThreadBody, ThreadStateBody};
+    use crate::features::discussions::pin::PinPlace;
     use crate::features::discussions::repository::{Participant, StoredMessage, StoredThread};
     use crate::features::discussions::told_event::DiscussionChange;
     use crate::features::proposals::told_event::ProposalChange;
@@ -1107,6 +1108,8 @@ mod tests {
             resolved_at: None,
             resolved_by: None,
             last_anchor_name: None,
+            pin: Some(PinPlace { x: 24.5, y: 40.5 }),
+            last_spot: None,
             messages: vec![message(1, &ada, Some("Is this complete?"))],
         };
         let resolved_thread = StoredThread {
@@ -1116,6 +1119,10 @@ mod tests {
         };
         let attached_thread = StoredThread {
             anchor: Anchor::Diagram,
+            pin: Some(PinPlace {
+                x: 1200.5,
+                y: -80.5,
+            }),
             ..resolved_thread.clone()
         };
         let emptied = message(1, &ada, None);

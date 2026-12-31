@@ -36,6 +36,7 @@ pub async fn start_thread(
             ThreadInput {
                 thread_id: request.thread_id,
                 anchor: request.anchor,
+                pin: request.pin,
                 first_message: MessageInput {
                     message_id: request.message_id,
                     text: request.text,
@@ -76,7 +77,8 @@ pub async fn add_message(
 /// `GET /api/diagrams/{diagram_id}/discussions?status=open|resolved&cursor=` (DS-02.6): 200 with 50
 /// threads, the one with the newest message first; open ones without a status. 404 `not_found`, 422
 /// `invalid_fields`. With `anchor_kind=table|group|note` and `anchor_id` it has only the threads about
-/// that object, also when the document lacks it.
+/// that object, also when the document lacks it, and with `kind=canvas_thread` the canvas threads, which
+/// have a pin, in place of the discussions (DS-12.6).
 ///
 /// A thread that gets a message between two pages goes to the front. No later page has it: when it was
 /// on an earlier one it is not there twice, and when it was not, it is on the first page now. The
@@ -112,7 +114,8 @@ pub async fn read_thread(
 }
 
 /// `GET /api/diagrams/{diagram_id}/discussions/summary` (DS-03.7): 200 with the open and unread numbers
-/// of each anchor with an open thread; 404 `not_found`.
+/// of each anchor with an open discussion, and with every canvas thread for its pin (DS-13.6); 404
+/// `not_found`.
 pub async fn read_summary(
     State(discussion_service): State<DiscussionService>,
     current_user: CurrentUser,
@@ -158,8 +161,8 @@ pub async fn mark_thread_read(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `PUT /api/diagrams/{diagram_id}/discussions/read` (DS-03.6, Mark all as read): 204, for
-/// everything up to the `discussion_count` that the reader got with the list or the summary, so what
+/// `PUT /api/diagrams/{diagram_id}/discussions/read` (DS-03.6, Mark all as read): 204, for all
+/// discussions, or for all canvas threads with that `kind`, up to the `discussion_count` that the reader got with the list or the summary, so what
 /// came in after it stays unread; 400 `invalid_json`, 404 `not_found`, 422 `invalid_fields`.
 pub async fn mark_all_read(
     State(discussion_service): State<DiscussionService>,
@@ -169,7 +172,12 @@ pub async fn mark_all_read(
 ) -> Result<StatusCode, AppError> {
     let Json(request) = request.map_err(message_rejection_error)?;
     discussion_service
-        .mark_all_read(&current_user.user, &diagram_id, request.discussion_count)
+        .mark_all_read(
+            &current_user.user,
+            &diagram_id,
+            request.kind.as_deref(),
+            request.discussion_count,
+        )
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -197,7 +205,9 @@ pub async fn set_thread_status(
 
 /// `PUT /api/diagrams/{diagram_id}/discussions/{thread_id}/anchor` (DS-05.3): 200 with the thread
 /// without its messages; 400 `invalid_json`, 404 `not_found` for the diagram and the thread, 403
-/// `forbidden`, 422 `anchor_not_found`, also for the object the thread hangs on when it is gone.
+/// `forbidden`, 422 `anchor_not_found`, also for the object the thread hangs on when it is gone. The
+/// `pin` of a canvas thread comes along, and is what moves it (DS-13.3); a canvas thread without one
+/// and a discussion with one answer 422 `invalid_fields`.
 pub async fn attach_thread(
     State(discussion_service): State<DiscussionService>,
     current_user: CurrentUser,
@@ -206,7 +216,13 @@ pub async fn attach_thread(
 ) -> Result<Json<ThreadStateBody>, AppError> {
     let Json(request) = request.map_err(message_rejection_error)?;
     let thread = discussion_service
-        .attach_thread(&current_user.user, &diagram_id, &thread_id, request.anchor)
+        .attach_thread(
+            &current_user.user,
+            &diagram_id,
+            &thread_id,
+            request.anchor,
+            request.pin.as_deref(),
+        )
         .await?;
     Ok(Json(ThreadStateBody::from_stored(thread)?))
 }

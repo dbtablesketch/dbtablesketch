@@ -31,7 +31,7 @@ function openWith(changes: {
     selectedColumnId: () => changes.columnId ?? null,
     selectedRelationshipId: () => changes.relationshipId ?? null,
     isOpenInList: (id) => id === changes.listedId,
-    discussedId: () => changes.discussedId ?? null,
+    discussedIds: () => (changes.discussedId === undefined ? [] : [changes.discussedId]),
     tellWhoDeleted: (discussedId, person) => toldDeleters.push(`${person}: ${discussedId}`),
     isOwnChangePending: () => changes.isOwnChangePending ?? false,
     takeTypedText: () => changes.typedText ?? null,

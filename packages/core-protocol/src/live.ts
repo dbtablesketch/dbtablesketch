@@ -320,6 +320,13 @@ export type LiveDiscussionThreadBody = {
   id: Id;
   anchor: { kind: "table" | "group" | "note"; id: Id } | { kind: "diagram" };
   last_anchor_name: string | null;
+  /**
+   * Where the pin of a canvas thread is: from the top left corner of its table or group, or on the
+   * canvas when it is about the whole diagram. Null for a discussion.
+   */
+  pin: { x: number; y: number } | null;
+  /** Where on the canvas that pin was when its object was last deleted, null for never. */
+  last_spot: { x: number; y: number } | null;
   status: "open" | "resolved";
   started_by: LiveDiscussionParticipant | null;
   started_at: string;

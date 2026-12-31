@@ -6,9 +6,12 @@ import type { DiscussedObjectId, DiscussionAnchor } from "#lib/server-api/discus
 
 import { anchorNotFoundCode } from "./discussion-problem.ts";
 import type { ThreadState } from "./thread-state.svelte.ts";
+import type { ThreadWords } from "./thread-words.ts";
 
 /** Says what came of it, wherever the person looks by then. */
 export type TellOfAttaching = (sentence: string, isProblem: boolean) => void;
+
+export type AttachWords = Pick<ThreadWords, "attaching" | "gone">;
 
 /** What has to stay as it is for somebody to choose. */
 export type ChoosingConditions = { mayWrite: boolean; isOffline: boolean };
@@ -18,9 +21,11 @@ export class AttachMode {
   thread = $state.raw<ThreadState | null>(null);
 
   readonly #tell: TellOfAttaching;
+  readonly #words: AttachWords;
 
-  constructor(tell: TellOfAttaching) {
+  constructor(tell: TellOfAttaching, words: AttachWords = discussionMessages) {
     this.#tell = tell;
+    this.#words = words;
   }
 
   start(thread: ThreadState): void {
@@ -39,7 +44,7 @@ export class AttachMode {
       return false;
     }
     this.cancel();
-    const { notAllowed, offline } = discussionMessages.attaching;
+    const { notAllowed, offline } = this.#words.attaching;
     this.#tell(mayWrite ? offline : notAllowed, true);
     return true;
   }
@@ -47,7 +52,7 @@ export class AttachMode {
   /** Ends the mode since somebody deleted the discussion, and says so: its panel may be closed. */
   endGone(): void {
     this.cancel();
-    this.#tell(discussionMessages.gone, true);
+    this.#tell(this.#words.gone, true);
   }
 
   /** Ends the mode with this object, whose name is null when it is not known. */
@@ -57,13 +62,13 @@ export class AttachMode {
       return;
     }
     this.cancel();
-    const { attached, objectGone } = discussionMessages.attaching;
+    const { attached, objectGone } = this.#words.attaching;
     await this.#attach(thread, object, attached(object.kind, name), objectGone(object.kind, name));
   }
 
   /** Puts the discussion on the whole diagram. */
   async detach(thread: ThreadState): Promise<void> {
-    const { detached } = discussionMessages.attaching;
+    const { detached } = this.#words.attaching;
     await this.#attach(thread, { kind: "diagram" }, detached, null);
   }
 

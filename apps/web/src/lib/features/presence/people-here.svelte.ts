@@ -13,6 +13,7 @@ import { isSame } from "#lib/state/is-same.ts";
 
 import type { PlaceAwayFromCanvas } from "./presence-messages.ts";
 import {
+  colorNumbersOf,
   listOtherCodeSelections,
   listOtherPointers,
   listOtherSelections,
@@ -40,6 +41,10 @@ type PersonTab = {
 export class PeopleHere {
   /** Everybody else, once however many tabs they have, in the order of joining. */
   people = $state.raw<readonly PresentPerson[]>([]);
+  /** The color of everybody who is here, the person themselves too, by their id. */
+  // Replaced as a whole, never changed.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  colorNumbers = $state.raw<ReadonlyMap<Id, number>>(new Map());
   selections = $state.raw<readonly OtherSelection[]>([]);
   pointers = $state.raw<readonly OtherPointer[]>([]);
   codeSelections = $state.raw<readonly OtherCodeSelection[]>([]);
@@ -171,6 +176,10 @@ export class PeopleHere {
     const people = listPresentPeople(everybody, this.#ownUserId);
     if (!isSame(people, this.people)) {
       this.people = people;
+    }
+    const colorNumbers = colorNumbersOf(everybody);
+    if (!isSame([...colorNumbers], [...this.colorNumbers])) {
+      this.colorNumbers = colorNumbers;
     }
     const selections = listOtherSelections(everybody, this.people);
     if (!isSame(selections, this.selections)) {

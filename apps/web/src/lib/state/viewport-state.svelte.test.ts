@@ -199,6 +199,7 @@ describe("following somebody's view", () => {
       (viewport) => viewport.zoomTo(1),
       (viewport) => viewport.fitTo(box),
       (viewport) => viewport.centerOn(box),
+      (viewport) => viewport.showArea(box),
       (viewport) => viewport.jumpTo(5, 5),
       (viewport) => viewport.noteOwnMove(),
     ];

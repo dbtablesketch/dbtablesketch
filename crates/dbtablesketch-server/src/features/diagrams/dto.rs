@@ -167,6 +167,8 @@ pub struct MoveOutlookBody {
     pub is_public: bool,
     /// How many discussions go with it, open and resolved (DS-06.7).
     pub thread_count: i64,
+    /// How many canvas threads go with it, open and resolved (DS-12.6).
+    pub canvas_thread_count: i64,
     /// How many proposals go with it, open and closed (PR-01.5).
     pub proposal_count: i64,
 }
@@ -177,6 +179,7 @@ impl From<MoveOutlook> for MoveOutlookBody {
             losing_access_count: outlook.losing_access_count,
             is_public: outlook.is_public,
             thread_count: outlook.thread_count,
+            canvas_thread_count: outlook.canvas_thread_count,
             proposal_count: outlook.proposal_count,
         }
     }
