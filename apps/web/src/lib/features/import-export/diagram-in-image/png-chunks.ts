@@ -20,11 +20,24 @@ export type PngChunk = {
 
 /** Every chunk up to `IEND`. Throws when the bytes are no PNG, or end before `IEND` does. */
 export function pngChunks(bytes: Uint8Array<ArrayBuffer>): PngChunk[] {
+  return [...walkPngChunks(bytes)];
+}
+
+/** Whether the file starts as a PNG does; one that ends inside the signature is a PNG cut short. */
+export function startsAsPng(bytes: Uint8Array): boolean {
+  const start = bytes.subarray(0, pngSignature.length);
+  return start.length > 0 && start.every((byteValue, place) => byteValue === pngSignature[place]);
+}
+
+/**
+ * The same chunks one at a time, for a file of others: millions of empty chunks fit in one, and a
+ * list of them would take many times the memory of the file.
+ */
+export function* walkPngChunks(bytes: Uint8Array<ArrayBuffer>): Generator<PngChunk, void> {
   if (!pngSignature.every((signatureByte, position) => bytes[position] === signatureByte)) {
     throw new Error("The file is not a PNG");
   }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const chunks: PngChunk[] = [];
   let start = pngSignature.length;
   for (;;) {
     const dataStart = start + bytesBeforeData;
@@ -36,14 +49,14 @@ export function pngChunks(bytes: Uint8Array<ArrayBuffer>): PngChunk[] {
       throw new Error("The PNG ends inside a chunk");
     }
     const type = String.fromCharCode(...bytes.subarray(start + 4, dataStart));
-    chunks.push({
+    yield {
       type,
       data: bytes.subarray(dataStart, dataEnd),
       checksum: view.getUint32(dataEnd),
       start,
-    });
+    };
     if (type === "IEND") {
-      return chunks;
+      return;
     }
     start = dataEnd + bytesAfterData;
   }

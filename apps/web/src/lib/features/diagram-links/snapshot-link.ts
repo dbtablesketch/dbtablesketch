@@ -2,6 +2,7 @@
 // `deflate-raw` and written in base64url. It is behind the `#`, which a browser never sends to a
 // server.
 import { longestLinkLength } from "./longest-link.ts";
+import { readUpTo } from "./read-up-to.ts";
 
 /** The import limit (IM-06.2): what a link may unpack to, since a short one can hold gigabytes. */
 export const largestSnapshotBytes = 10 * 1024 * 1024;
@@ -40,27 +41,6 @@ export async function readSnapshotData(
     return await readUpTo(unpacked, largestBytes);
   } catch {
     return null;
-  }
-}
-
-async function readUpTo(
-  stream: ReadableStream<Uint8Array<ArrayBuffer>>,
-  largestBytes: number,
-): Promise<ArrayBuffer | null> {
-  const reader = stream.getReader();
-  const chunks: Uint8Array<ArrayBuffer>[] = [];
-  let byteCount = 0;
-  for (;;) {
-    const { done: isDone, value: chunk } = await reader.read();
-    if (isDone) {
-      return new Blob(chunks).arrayBuffer();
-    }
-    byteCount += chunk.byteLength;
-    if (byteCount > largestBytes) {
-      void reader.cancel().catch(() => undefined);
-      return null;
-    }
-    chunks.push(chunk);
   }
 }
 
