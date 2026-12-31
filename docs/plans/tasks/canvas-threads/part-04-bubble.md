@@ -18,6 +18,10 @@ A whole conversation happens on the canvas, with the right panel closed.
 - The bubble moves with the canvas at every frame of a pan: by a transform, without measuring its content each time.
 - The mention menu opens inside the bubble and must not be cut off by it.
 - The code of the panel has a size budget of its own; the bubble shares its file or loads it.
+- Checked by the adviser: a canvas thread that is stored goes through the same requests as a discussion, so the summary is read again after it. An answer of the summary that was on its way before that can still lack the new thread and take its pin away for a moment: see that an open bubble stays open over this.
+- Work locally: do not push. The adviser pushes the branch after it has read a part; no pull request is open, so no CI runs on it.
+- DS-11.4's "opened" with view gets its test here, with the bubble.
+- This part needs no `cargo` command. Another session works on files that hold a diagram: leave the import and export dialogs alone.
 
 ## Code
 
