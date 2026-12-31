@@ -22,6 +22,20 @@ export const editorMessages = {
     anyTypeName: (affinity: string) =>
       `SQLite takes any type name; this one has ${affinity} affinity`,
   },
+  // A locked diagram and a tab that is read-only for itself (DM-12). The lock guards against slips: no
+  // text says that it protects from a person.
+  diagramLock: {
+    lock: "Lock diagram",
+    unlock: "Unlock diagram",
+    locked: "Locked",
+    diagramIsLocked: "This diagram is locked.",
+    unlockHint: "This diagram is locked. Click to unlock it.",
+    announced: { locked: "Diagram locked", unlocked: "Diagram unlocked" },
+    readOnly: "Read-only",
+    endReadOnly: "End read-only",
+    endReadOnlyHint: "Only this tab is read-only. Click to edit again.",
+    tabIsReadOnly: "This tab is read-only.",
+  },
   // The docs view from the editor (DC-07, CO-16)
   docs: {
     open: "Docs",
@@ -204,6 +218,7 @@ export const editorMessages = {
       pdf: "PDF",
       dbml: "DBML",
       json: "JSON",
+      diagramHtml: "HTML file",
       laravelMigrations: "Laravel migrations",
       laravelBlueprint: "Laravel Blueprint",
       adonisMigrations: "AdonisJS migrations",
@@ -225,6 +240,7 @@ export const editorMessages = {
       pdf: "The diagram on one page, as the canvas shows it, sharp at any size and with text you can search.",
       dbml: "The schema as DBML, the same text as the code view.",
       json: "Everything in the diagram, to open again later.",
+      diagramHtml: "One file that opens the app with the diagram, for somebody who has no account.",
       laravelMigrations: "A zip with one migration class per table.",
       laravelBlueprint: "A draft.yaml file for Laravel Blueprint.",
       adonisMigrations: "A zip with one Lucid migration per table.",
@@ -246,6 +262,11 @@ export const editorMessages = {
     },
     background: "Background",
     backgrounds: { style: "From the style", transparent: "Transparent", white: "White" },
+    includeDiagram: "Include the diagram",
+    includeDiagramHint:
+      "Whoever has the image can open the diagram, with its comments, notes and sample data.",
+    diagramNotIncluded:
+      "The diagram could not be put into the image, so nothing was downloaded. Try again, or turn off Include the diagram.",
     imageSize: (width: number, height: number) =>
       `About ${width.toLocaleString("en")} by ${height.toLocaleString("en")} px`,
     pageSize: "Page size",
@@ -258,6 +279,11 @@ export const editorMessages = {
     imageTooLargeToWrite: "The image is too large. Pick a smaller scale or scope.",
     imageFormatNotSupported: (formatLabel: string) =>
       `This browser cannot write ${formatLabel} images. Pick PNG or JPG.`,
+    diagramHtmlNote:
+      "Whoever has the file can open the diagram, with its comments, notes and sample data.",
+    diagramHtmlAddress: "The file opens",
+    diagramHtmlNotWritten:
+      "The HTML file could not be written, so nothing was downloaded. Try again.",
     laravelNote: "Foreign key checks are turned off while the migrations run, and on again after.",
     adonisVersion: "AdonisJS version",
     adonisVersions: { v7: "AdonisJS 7", v6: "AdonisJS 6" },
@@ -293,7 +319,7 @@ export const editorMessages = {
     paste: "Paste text",
     pasteDetail: "SQL, DBML, schema.rb or .dbts.json",
     upload: "Upload a file",
-    uploadDetail: ".sql, .dbml, .rb or .json",
+    uploadDetail: ".sql, .dbml, .rb, .json, .html, .png or .svg",
     pasteLabel: "SQL, DBML, schema.rb or diagram file",
     pastePlaceholder: "CREATE TABLE ...",
     reading: "Reading...",

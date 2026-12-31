@@ -17,6 +17,8 @@ import { tellingOfChanges } from "./telling-of-changes.ts";
 const answerWith = (discussionCount: number, openCount: number): SummaryAnswer => ({
   anchors: [{ anchor: usersTable, openCount, unreadCount: 0 }],
   unreadCount: 0,
+  canvasThreads: [],
+  unreadCanvasThreadCount: 0,
   discussionCount,
 });
 
@@ -45,6 +47,64 @@ test("DS-03.7 asked for while it is read, it is read once more and never twice a
   await reading;
   expect(readSummary).toHaveBeenCalledTimes(2);
   expect(openCount()).toBe(3);
+});
+
+/** Numbers with one canvas thread, whose pin is at this place on the canvas. */
+const answerWithPin = (discussionCount: number, x: number): SummaryAnswer => ({
+  ...answerWith(discussionCount, 0),
+  canvasThreads: [
+    {
+      id: "thread",
+      anchor: usersTable,
+      lastAnchorName: null,
+      pin: { x, y: 0 },
+      lastSpot: null,
+      status: "open",
+      startedBy: null,
+      answerCount: 0,
+      isUnread: false,
+    },
+  ],
+});
+const freeAt = (x: number) => ({ anchor: { kind: "diagram" }, pin: { x, y: 0 } }) as const;
+
+test("DS-13.3 a moved pin does not go back for an answer from before it", async () => {
+  const { readSummary, summary } = startSummary();
+  const spot = () => summary.canvasThreads[0]?.pin.x;
+  readSummary.mockResolvedValueOnce(answerWithPin(1, 10));
+  await summary.read();
+  const early = heldBack();
+  readSummary.mockImplementationOnce(async () => {
+    await early.released;
+    return answerWithPin(2, 10);
+  });
+  const reading = summary.read();
+  const move = summary.showMoved("thread", freeAt(50));
+  expect(spot()).toBe(50);
+  expect(summary.canvasThreads[0]?.anchor).toEqual({ kind: "diagram" });
+  move.stored();
+  // What somebody else did right after it comes with the answer that is asked for now.
+  readSummary.mockResolvedValueOnce(answerWithPin(3, 70));
+  early.release();
+  await reading;
+  expect(readSummary).toHaveBeenCalledTimes(3);
+  expect(spot()).toBe(70);
+});
+
+test("DS-13.3 an answer that comes while a pin is being stored leaves it, and a refusal puts it back", async () => {
+  const { readSummary, summary } = startSummary();
+  const spot = () => summary.canvasThreads[0]?.pin.x;
+  readSummary.mockImplementation(async () => answerWithPin(1, 10));
+  await summary.read();
+  const first = summary.showMoved("thread", freeAt(50));
+  await summary.read();
+  expect(spot()).toBe(50);
+  const second = summary.showMoved("thread", freeAt(60));
+  expect([first.isNewest(), second.isNewest()]).toEqual([false, true]);
+  first.takeBack();
+  expect(spot()).toBe(60);
+  second.takeBack();
+  expect(spot()).toBe(10);
 });
 
 test("DS-03.7 with a count they are read only when they are from before it", async () => {

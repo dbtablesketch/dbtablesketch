@@ -66,6 +66,12 @@ impl SqliteDatabase {
             .fetch_one(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        let canvas_thread_count =
+            sqlx::query_scalar::<_, i64>(diagram_move_sql::COUNT_CANVAS_THREADS)
+                .bind(diagram_id)
+                .fetch_one(&mut *transaction)
+                .await
+                .map_err(AppError::internal)?;
         let proposal_count = sqlx::query_scalar::<_, i64>(diagram_move_sql::COUNT_PROPOSALS)
             .bind(diagram_id)
             .fetch_one(&mut *transaction)
@@ -76,6 +82,7 @@ impl SqliteDatabase {
             losing_access_count,
             is_public,
             thread_count,
+            canvas_thread_count,
             proposal_count,
         })
     }

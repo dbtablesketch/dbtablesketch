@@ -134,6 +134,7 @@ export const previewMoveRequests: MoveRequests = {
       ? { losingAccessCount: 4, isPublic: true }
       : { losingAccessCount: 0, isPublic: false }),
     threadCount: sampleThreadCounts[diagramId] ?? 0,
+    canvasThreadCount: 0,
     proposalCount: 0,
   }),
   moveDiagram: async (_diagramId, teamId) => {

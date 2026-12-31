@@ -16,6 +16,8 @@ export type MoveOutlook = {
   isPublic: boolean;
   /** How many discussions go with it, open and resolved (DS-06.7). */
   threadCount: number;
+  /** How many canvas threads go with it, open and resolved (DS-12.6). */
+  canvasThreadCount: number;
   /** How many proposals go with it, open and closed (PR-01.5). */
   proposalCount: number;
 };
@@ -24,6 +26,7 @@ type MoveOutlookBody = {
   losing_access_count?: unknown;
   is_public?: unknown;
   thread_count?: unknown;
+  canvas_thread_count?: unknown;
   proposal_count?: unknown;
 };
 
@@ -48,6 +51,7 @@ export class DiagramPlaceClient {
       losing_access_count: losingAccessCount,
       is_public: isPublic,
       thread_count: threadCount,
+      canvas_thread_count: canvasThreadCount,
       proposal_count: proposalCount,
     } = answer ?? {};
     // A number that is not known is never read as nobody.
@@ -55,6 +59,7 @@ export class DiagramPlaceClient {
       typeof losingAccessCount !== "number" ||
       typeof isPublic !== "boolean" ||
       typeof threadCount !== "number" ||
+      typeof canvasThreadCount !== "number" ||
       typeof proposalCount !== "number"
     ) {
       throw new AuthRequestError({
@@ -63,7 +68,7 @@ export class DiagramPlaceClient {
         status: 200,
       });
     }
-    return { losingAccessCount, isPublic, threadCount, proposalCount };
+    return { losingAccessCount, isPublic, threadCount, canvasThreadCount, proposalCount };
   }
 
   /** Moves the diagram; also when it is there already. */

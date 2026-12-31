@@ -16,12 +16,14 @@ const nobody: MoveOutlook = {
   losingAccessCount: 0,
   isPublic: false,
   threadCount: 0,
+  canvasThreadCount: 0,
   proposalCount: 0,
 };
 const fourPeople: MoveOutlook = {
   losingAccessCount: 4,
   isPublic: true,
   threadCount: 4,
+  canvasThreadCount: 2,
   proposalCount: 2,
 };
 const refusal = (status: number, code: string, message: string) =>

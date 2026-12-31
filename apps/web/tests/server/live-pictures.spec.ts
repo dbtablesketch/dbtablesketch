@@ -124,6 +124,8 @@ test("RT-07.8 for changes by three people the last one sends one thumbnail and o
   browser,
   server,
 }) => {
+  // Three editors and every wait of theirs take 25 seconds, and longer on a slow runner.
+  test.setTimeout(60_000);
   const teamId = await makeTeamOfThree(page, request);
   // Everyone in the team has edit on it.
   const created = await request.post(`/api/diagrams?team_id=${teamId}`, {

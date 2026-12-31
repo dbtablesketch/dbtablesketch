@@ -33,7 +33,9 @@ export async function searchInPalette(page: Page, search: string): Promise<void>
   await palette(page).getByRole("combobox").fill(search);
 }
 
-export const paletteOptions = (page: Page): Locator => palette(page).getByRole("option");
+/** The palette's results without the pages of the user docs, which are below them (NV-12). */
+export const paletteOptions = (page: Page): Locator =>
+  palette(page).locator('[role="option"]:not([data-palette-group="help"])');
 
 /** A group's heading in the palette's results. */
 export const paletteGroup = (page: Page, groupName: string): Locator =>

@@ -31,6 +31,6 @@ export function tellingOfChanges(
     readThread: (threadId, cursor) => requests.readThread(threadId, cursor),
     markThreadRead: (threadId, messageId) => andTell(requests.markThreadRead(threadId, messageId)),
     setThreadStatus: (threadId, status) => andTell(requests.setThreadStatus(threadId, status)),
-    attachThread: (threadId, anchor) => andTell(requests.attachThread(threadId, anchor)),
+    attachThread: (threadId, anchor, pin) => andTell(requests.attachThread(threadId, anchor, pin)),
   };
 }

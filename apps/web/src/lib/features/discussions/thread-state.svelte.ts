@@ -10,6 +10,7 @@ import {
   type DiscussionRequests,
   type DiscussionStatus,
   type DiscussionThread,
+  type PinPlace,
   type StartedThread,
   type ThreadPage,
 } from "#lib/server-api/discussions-client.ts";
@@ -39,7 +40,7 @@ type ReadyThread = {
   olderCursor: string | null;
 };
 
-/** What a thread tells the panel. */
+/** What a thread tells the state that it is open in. */
 export type ThreadEvents = {
   /** Something was stored that the list shows, also after the thread was left. */
   onChanged(thread: ThreadState): void;
@@ -357,17 +358,21 @@ export class ThreadState {
   }
 
   /**
-   * Attaches the thread to another object, or to the whole diagram (DS-05.3). Answers why it was not,
-   * null once it is.
+   * Attaches the thread to another object, or to the whole diagram (DS-05.3), a canvas thread with the
+   * place of its pin (DS-13.3). Answers why it was not, null once it is.
    */
-  async attach(anchor: DiscussionAnchor): Promise<DiscussionProblem | null> {
+  async attach(anchor: DiscussionAnchor, pin?: PinPlace): Promise<DiscussionProblem | null> {
     this.isAttaching = true;
     try {
       if (anchor.kind !== "diagram") {
         // A table that was just drawn is not there before.
         await this.#tools.whenDiagramStored?.();
       }
-      const thread = await this.#tools.requests.attachThread(this.id, anchor);
+      const thread = await this.#tools.requests.attachThread(
+        this.id,
+        anchor,
+        ...(pin === undefined ? [] : [pin]),
+      );
       this.#store((view) => ({ ...view, thread }));
       return null;
     } catch (error) {
@@ -430,7 +435,7 @@ export class ThreadState {
     }
   }
 
-  /** The panel shows something else from now on. What was typed and what is on its way go on. */
+  /** Neither the panel nor the bubble shows it from now on. What was typed and what is on its way go on. */
   leave(): void {
     this.#isLeft = true;
     this.#readCount += 1;

@@ -26,7 +26,8 @@ export const messages = {
   openFile: "Open file",
   /** The link to /tools (IM-12.4); the pages' own words are in tools-messages.ts. */
   tools: "Tools",
-  dropFileHint: "or drop a .dbts.json diagram file anywhere on the page",
+  dropFileHint:
+    "or drop a .dbts.json file, or an image or HTML file exported with its diagram, anywhere on the page",
   storageNote:
     "This browser may clear diagrams saved here when the disk runs low. To keep a copy, use Save as > This device or Download in the editor.",
   tableCount: (count: number) => `${count} ${count === 1 ? "table" : "tables"}`,
@@ -83,7 +84,7 @@ export const messages = {
     starts: {
       empty: "Empty",
       import_sql: "Import SQL, DBML or schema.rb",
-      open_file: "Open a file (.dbts.json)",
+      open_file: "Open a file (.dbts.json, .html, .png or .svg)",
     },
     notCreated: "The diagram was not created.",
     chooseFile: "Choose a file",
@@ -133,7 +134,7 @@ export const messages = {
   },
   fileOpening: {
     notOpenable: (fileName: string) =>
-      `${fileName} is not a file DBTableSketch opens. Open a .dbts.json, .sql, .dbml or schema.rb file.`,
+      `${fileName} is not a file DBTableSketch opens. Open a .dbts.json, .sql, .dbml or schema.rb file, or a PNG, SVG or HTML file that holds a diagram.`,
     notRecognized: (fileName: string) =>
       `Nothing in ${fileName} was recognized. Open a .dbts.json diagram, SQL with CREATE TABLE statements, DBML or a Rails schema.rb.`,
     openedWithWarnings: (diagramName: string, warningCount: number) =>
@@ -854,12 +855,25 @@ export const messages = {
   },
   commandPalette: {
     title: "Command palette",
-    description: "Search actions, tables, columns and diagrams. Enter runs or goes there.",
+    description:
+      "Search actions, tables, columns, diagrams and the user docs. Enter runs, goes there or opens the page in a new tab.",
     search: "Search actions, tables and columns",
     placeholder: "Type a command, a table or a column...",
     results: "Results",
     noResults: "Nothing matches.",
-    groups: { actions: "Actions", tables: "Tables", columns: "Columns", diagrams: "Diagrams" },
+    groups: {
+      actions: "Actions",
+      tables: "Tables",
+      columns: "Columns",
+      diagrams: "Diagrams",
+      help: "Help",
+    },
+    /** A place in the user docs: the page, or a heading on it. */
+    docsPlace: (title: string, heading: string | null) =>
+      heading === null ? title : `${title} › ${heading}`,
+    /** The same for a screen reader, with the text that was found. */
+    docsPlaceSpoken: (title: string, heading: string | null, excerpt: string) =>
+      [title, heading, excerpt].filter(Boolean).join(", "),
     actions: {
       present: "Present",
       focus: "Focus on the selection",

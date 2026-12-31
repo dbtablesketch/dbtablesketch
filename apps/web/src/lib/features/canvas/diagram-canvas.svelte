@@ -12,7 +12,7 @@
   import StickyNoteIcon from "@lucide/svelte/icons/sticky-note";
   import Table2Icon from "@lucide/svelte/icons/table-2";
   import { SvelteFlowProvider } from "@xyflow/svelte";
-  import { tick, type Snippet } from "svelte";
+  import { tick, type Component, type Snippet } from "svelte";
 
   import { useCommandRegistry } from "#lib/commands/command-registry.ts";
   import { useTableActions } from "#lib/commands/table-actions.svelte.ts";
@@ -44,6 +44,7 @@
   import CanvasView from "./canvas-view.svelte";
   import { groupRegionFor } from "./flow-elements.ts";
   import { useCanvasState } from "./canvas-state.svelte.ts";
+  import type { CanvasSwitch } from "./canvas-switch.ts";
 
   type Props = {
     session: CoreSession;
@@ -60,6 +61,25 @@
     layerOverObjects?: Snippet<[CanvasLayerView]> | undefined;
     /** A line at the top of the canvas, before its objects in the order of Tab (DS-05.3). */
     lineOverCanvas?: Snippet | undefined;
+    /** Around the canvas, over everything on it (RT-08.3). */
+    frameAroundCanvas?: Snippet | undefined;
+    /** In the presentation bar: how many follow this person (RT-08.5). */
+    followersInBar?: Snippet | undefined;
+    /** The Thread tool (DS-11.1), where the editor has canvas threads and the person may start one. */
+    threadTool?:
+      | {
+          label: string;
+          title: string;
+          Icon: Component<{ class?: string; "aria-hidden"?: "true" }>;
+          /** A value of CSS `cursor`. */
+          cursor: string;
+        }
+      | undefined;
+    /** The switch of the pins (DS-13.5), where the editor has canvas threads. */
+    threadsSwitch?: CanvasSwitch | undefined;
+    /** What is open beside a pin, over the canvas and in its pixels. */
+    bubbleOverCanvas?: Snippet<[CanvasLayerView]> | undefined;
+    onEmptyCanvasClick?: (() => void) | undefined;
   };
 
   let {
@@ -72,6 +92,12 @@
     presence = null,
     layerOverObjects,
     lineOverCanvas,
+    frameAroundCanvas,
+    followersInBar,
+    threadTool,
+    threadsSwitch,
+    bubbleOverCanvas,
+    onEmptyCanvasClick,
   }: Props = $props();
 
   const commands = useCommandRegistry();
@@ -188,6 +214,11 @@
       commands.run("view.fitToView");
     }
   }
+  /** As Escape does: following somebody ends with it (RT-08.4). */
+  function stopPresenting() {
+    presence?.stopFollowing();
+    layout.stopPresenting();
+  }
   /** Of its own on each canvas: the editor's stays on the page behind compare mode's (VH-05). */
   const canvasId = $props.id();
   const helpId = `canvas-help-${canvasId}`;
@@ -218,6 +249,9 @@
         {isOptimizedViewOn}
         {presence}
         {layerOverObjects}
+        {bubbleOverCanvas}
+        threadToolCursor={threadTool?.cursor}
+        {onEmptyCanvasClick}
       />
     </SvelteFlowProvider>
     {#snippet failed(error)}
@@ -226,7 +260,12 @@
   </svelte:boundary>
 
   {#if layout.isPresenting}
-    <PresentationBar drawing={layout.presentation} onStop={() => layout.stopPresenting()} />
+    <PresentationBar
+      drawing={layout.presentation}
+      onStop={stopPresenting}
+      sharing={presence?.sharing}
+      followersCount={followersInBar}
+    />
   {:else}
     {#if !canvas.isViewOnly}
       <div
@@ -261,6 +300,18 @@
         >
           <FolderPlusIcon aria-hidden="true" class="size-3.5" />{messages.addGroup}
         </button>
+        {#if threadTool}
+          <button
+            type="button"
+            class={toolbarButton}
+            title={threadTool.title}
+            aria-pressed={canvas.tool === "thread"}
+            data-thread-tool
+            onclick={() => commands.run("canvas.threadTool")}
+          >
+            <threadTool.Icon aria-hidden="true" class="size-3.5" />{threadTool.label}
+          </button>
+        {/if}
       </div>
     {/if}
 
@@ -292,10 +343,11 @@
         </div>
       {/if}
       <div class="pointer-events-auto">
-        {#if controls}{@render controls()}{:else}<CanvasControls />{/if}
+        {#if controls}{@render controls()}{:else}<CanvasControls {threadsSwitch} />{/if}
       </div>
     </div>
   {/if}
+  {@render frameAroundCanvas?.()}
 </section>
 
 {#if !canvas.isViewOnly}

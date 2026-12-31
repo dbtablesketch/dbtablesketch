@@ -15,11 +15,12 @@
 </script>
 
 <script lang="ts">
-  // The right panel (NV-04): Issues, History and, where the editor gives them, Discussions, Proposals
+  // The right panel (NV-04): Issues, History and, where the editor gives them, Discussions, Threads, Proposals
   // and AI, one shown at a time, opened and closed from the top bar. Its open state and tab are remembered by
   // LayoutState; a remembered tab that is not given here shows the first one.
   import GitPullRequestArrowIcon from "@lucide/svelte/icons/git-pull-request-arrow";
   import HistoryIcon from "@lucide/svelte/icons/history";
+  import MapPinIcon from "@lucide/svelte/icons/map-pin";
   import MessageSquareIcon from "@lucide/svelte/icons/message-square";
   import SparklesIcon from "@lucide/svelte/icons/sparkles";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
@@ -49,6 +50,7 @@
     issues: TriangleAlertIcon,
     history: HistoryIcon,
     discussions: MessageSquareIcon,
+    threads: MapPinIcon,
     proposals: GitPullRequestArrowIcon,
     assistant: SparklesIcon,
   } satisfies Record<RightPanelTab, unknown>;

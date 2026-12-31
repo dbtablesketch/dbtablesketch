@@ -1,6 +1,7 @@
 // What the connecting window posts to the frame that opened it (SH-05.4). The window sends it only to
 // its own origin, and the frame takes it only from its own origin, from the window it opened and for
 // its own diagram.
+// eslint-disable-next-line no-restricted-syntax -- a message between windows, not a kept name
 const embedTokenMessageType = "dbtablesketch:embed-token";
 
 export type EmbedTokenMessage = {

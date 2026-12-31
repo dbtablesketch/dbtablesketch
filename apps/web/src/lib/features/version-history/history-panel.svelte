@@ -23,6 +23,8 @@
      * then disabled and the tab says why. Null when it can be changed.
      */
     readOnlyReason?: string | null;
+    /** Whether Tag a version works although it is read-only, as on a locked diagram (DM-12.3). */
+    isTaggingKept?: boolean;
     /** The versions known to be a newer app's: their Restore is disabled and says so (VH-04.4). */
     newerVersionIds?: readonly string[];
     onTag?: () => void;
@@ -37,6 +39,7 @@
     isLoading = false,
     problem = null,
     readOnlyReason = null,
+    isTaggingKept = false,
     newerVersionIds,
     onTag,
     onOpenPreview,
@@ -67,7 +70,7 @@
     <Button
       variant="outline"
       size="sm"
-      disabled={readOnlyReason !== null}
+      disabled={readOnlyReason !== null && !isTaggingKept}
       onclick={onTag}
       data-version-tab-stop={versions.length === 0 ? "" : undefined}
     >

@@ -21,9 +21,10 @@
   // Server mode's New diagram, the launchpad (DM-07.1): a name, a dialect (MySQL by default) and
   // how to start, Empty, Import or Open a file. Create waits for the page's answer: null once
   // the diagram is created (the page opens the editor), or the reason it was not, shown here with
-  // the values kept as typed (DM-07.6). Open a file takes a `.dbts.json` file whose name and
-  // database show read-only, since the document is created as it is (DM-07.4, D7 of the
-  // server-saving plan). A file dropped on the start page opens it with its start chosen (DM-07.5).
+  // the values kept as typed (DM-07.6). Open a file takes a `.dbts.json` file, or an image that
+  // holds a diagram (EX-13.4), whose name and database show read-only, since the document is created
+  // as it is (DM-07.4, D7 of the server-saving plan). A file dropped on the start page opens it with
+  // its start chosen (DM-07.5).
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
 
@@ -31,6 +32,7 @@
   import type { AccountPlaceChoices } from "#lib/storage/account-place.ts";
   import { describeDiagramFile } from "#lib/storage/diagram-summary.ts";
   import { isOpenableFileName, openedFileFromFile } from "#lib/storage/file-storage.ts";
+  import { fileWithDiagramExtensions } from "#lib/storage/files-with-diagram.ts";
   import { isImportedFileName } from "#lib/storage/imported-files.ts";
 
   import AccountPlaceField from "./account-place-field.svelte";
@@ -89,9 +91,17 @@
   const importedFile = $derived(isOpen && initialStart === "import_sql" ? initialFile : null);
   const fileDetails = $derived(diagramFile ? detailsOf(diagramFile) : null);
   const isFromFile = $derived(start === "open_file");
-  const fileProblem = $derived(
-    isFromFile && fileDetails?.ok === false ? fileDetails.message : null,
-  );
+  /** Why the chosen file gave no document, such as an image without a diagram (EX-13.5). */
+  let readProblem = $derived.by<string | null>(() => {
+    void isOpen;
+    return null;
+  });
+  const fileProblem = $derived.by((): string | null => {
+    if (!isFromFile) {
+      return null;
+    }
+    return fileDetails?.ok === false ? fileDetails.message : readProblem;
+  });
   let problem = $derived.by<string | null>(() => {
     void isOpen;
     return null;
@@ -117,14 +127,30 @@
     }
   }
 
+  /** The file chosen last: an older one that is read later is dropped. */
+  let chosenFile: File | null = null;
+
   async function chooseFile(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     // Cleared, so choosing the same file again reads it again.
     input.value = "";
-    if (file) {
-      problem = null;
-      diagramFile = await openedFileFromFile(file, null);
+    if (!file) {
+      return;
+    }
+    chosenFile = file;
+    problem = null;
+    readProblem = null;
+    diagramFile = null;
+    try {
+      const openedFile = await openedFileFromFile(file, null);
+      if (file === chosenFile) {
+        diagramFile = openedFile;
+      }
+    } catch (error) {
+      if (file === chosenFile) {
+        readProblem = (error as Error).message;
+      }
     }
   }
 
@@ -258,7 +284,7 @@
             bind:this={fileInput}
             type="file"
             class="hidden"
-            accept=".dbts.json,.json"
+            accept={[".dbts.json", ".json", ...fileWithDiagramExtensions].join(",")}
             tabindex="-1"
             aria-hidden="true"
             data-launchpad-file-input

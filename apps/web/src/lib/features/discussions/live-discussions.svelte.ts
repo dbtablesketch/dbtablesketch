@@ -21,10 +21,15 @@ export type LiveDiscussionNews =
   | LiveDiscussionReadMessage
   | null;
 
+/** What a state is told of. */
+type ToldState = Pick<DiscussionsState, "readAgain" | "takeEvent" | "takeReadMark">;
+
 export type LiveDiscussionsPorts = {
-  summary: Pick<DiscussionSummary, "discussionCount" | "read">;
+  summary: Pick<DiscussionSummary, "discussionCount" | "hasCanvasThread" | "read">;
   /** The state of the panel, null until it is loaded. */
-  panel: () => Pick<DiscussionsState, "readAgain" | "takeEvent" | "takeReadMark"> | null;
+  panel: () => ToldState | null;
+  /** That of the canvas threads, loaded with it; nothing without it. */
+  canvasThreads?: () => ToldState | null;
   /** Whether the discussions are within the person's reach; what comes in after that is dropped. */
   canRead: () => boolean;
 };
@@ -47,7 +52,7 @@ export class LiveDiscussions {
    * since the last time (RT-03.8).
    */
   async look(): Promise<void> {
-    const { summary, panel, canRead } = this.#ports;
+    const { summary, canRead } = this.#ports;
     await summary.read();
     const { discussionCount } = summary;
     // Joining, which may have come first, looks for itself.
@@ -56,7 +61,16 @@ export class LiveDiscussions {
     }
     if (discussionCount !== this.#knownCount) {
       this.#knownCount = discussionCount;
-      panel()?.readAgain(true);
+      this.#tellStates((state) => state.readAgain(true));
+    }
+  }
+
+  #tellStates(tell: (state: ToldState) => void): void {
+    const { panel, canvasThreads } = this.#ports;
+    for (const state of [panel(), canvasThreads?.() ?? null]) {
+      if (state !== null) {
+        tell(state);
+      }
     }
   }
 
@@ -65,12 +79,12 @@ export class LiveDiscussions {
       this.isFollowing = false;
       return;
     }
-    const { summary, panel, canRead } = this.#ports;
+    const { summary, canRead } = this.#ports;
     const knownCount = this.#knownCount;
     if (news.type === "discussion_read") {
       if (canRead()) {
         void summary.read();
-        panel()?.takeReadMark(news.thread_id, news.last_read_number);
+        this.#tellStates((state) => state.takeReadMark(news.thread_id, news.last_read_number));
       }
       return;
     }
@@ -82,7 +96,7 @@ export class LiveDiscussions {
       if (canRead()) {
         // A read mark has no count, so after a lost connection nobody can tell whether one was missed.
         void summary.read(knownCount === null ? count : undefined);
-        panel()?.readAgain(count !== knownCount);
+        this.#tellStates((state) => state.readAgain(count !== knownCount));
       }
       return;
     }
@@ -95,7 +109,7 @@ export class LiveDiscussions {
     }
     if (news.type === "discussion_count" || count > knownCount + 1) {
       void summary.read(count);
-      panel()?.readAgain(true);
+      this.#tellStates((state) => state.readAgain(true));
       return;
     }
     const isOwn = news.user_id === this.#ownUserId;
@@ -104,6 +118,7 @@ export class LiveDiscussions {
     if (news.kind !== "message_changed" || !isOwn) {
       void summary.read(count);
     }
-    panel()?.takeEvent(news, isOwn);
+    const isCanvasThread = summary.hasCanvasThread(news.thread_id);
+    this.#tellStates((state) => state.takeEvent(news, isOwn, isCanvasThread));
   }
 }

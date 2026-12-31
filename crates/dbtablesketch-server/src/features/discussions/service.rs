@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use axum::extract::FromRef;
 use dbtablesketch_core::file_format::read_document;
+use serde_json::value::RawValue;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
@@ -20,10 +21,12 @@ use super::dto::{MessageBody, ThreadBody, ThreadStateBody};
 use super::hearers::{Hearers, WrittenMessage};
 use super::mentions::mentioned_ids;
 use super::message_text::text_field_error;
-use super::page::{ThreadListQuery, ThreadQuery, end_page};
+use super::page::{ThreadListQuery, ThreadQuery, end_page, read_kind};
+use super::pin::read_pin;
 use super::repository::{
     AnchorNumbers, DeletedMessage, DiscussionRepository, ListedThread, NewAnchor, NewMessage,
-    NewText, NewThread, Participant, Reader, StoredMessage, StoredThread, ThreadStatus,
+    NewText, NewThread, Participant, PinnedThread, Reader, StoredMessage, StoredThread, ThreadKind,
+    ThreadStatus,
 };
 use super::told_event::{DiscussionChange, DiscussionNews, ToldDiscussionEvent, ToldReadMark};
 use crate::error::{AppError, FieldError};
@@ -66,6 +69,8 @@ pub struct ThreadInput {
     pub thread_id: String,
     /// What it is about.
     pub anchor: Anchor,
+    /// Where its pin is, as it was sent; `None` for a discussion.
+    pub pin: Option<Box<RawValue>>,
     /// Its first message.
     pub first_message: MessageInput,
 }
@@ -88,13 +93,17 @@ pub struct ThreadPage {
     pub next_cursor: Option<String>,
 }
 
-/// How many threads a diagram has, for one person.
+/// How many discussions a diagram has and which canvas threads, for one person.
 #[derive(Debug)]
 pub struct DiscussionSummary {
-    /// The anchors with an open thread.
+    /// The anchors with an open discussion.
     pub open_anchors: Vec<AnchorNumbers>,
-    /// All unread threads, open or resolved.
+    /// All unread discussions, open or resolved.
     pub unread_count: i64,
+    /// The canvas threads, open or resolved.
+    pub pinned_threads: Vec<PinnedThread>,
+    /// The unread ones of these.
+    pub unread_pinned_count: i64,
     /// The diagram's `discussion_count` from before the threads were counted.
     pub discussion_count: i64,
 }
@@ -168,7 +177,8 @@ impl FromRef<AppState> for DiscussionService {
 }
 
 impl DiscussionService {
-    /// Starts a thread with its first message (DS-01.1), which needs comment. The level is asked
+    /// Starts a thread with its first message (DS-01.1), a canvas thread when it has a pin (DS-11.3),
+    /// which needs comment. The level is asked
     /// first, so nobody without it makes the server read the document, and again in the transaction.
     pub async fn start_thread(
         &self,
@@ -179,16 +189,19 @@ impl DiscussionService {
         self.access
             .require_level(user, diagram_id, AccessLevel::Comment)
             .await?;
+        let pin = read_pin(input.pin.as_deref(), &input.anchor);
         check_fields([
             id_field_error("thread_id", &input.thread_id),
             id_field_error("message_id", &input.first_message.message_id),
             text_field_error(&input.first_message.text),
+            pin.as_ref().err().cloned(),
         ])?;
         let is_anchor_in_diagram = self.has_object(diagram_id, &input.anchor).await?;
         let new_thread = NewThread {
             id: input.thread_id,
             diagram_id: diagram_id.to_owned(),
             anchor: input.anchor,
+            pin: pin.unwrap_or_default(),
             is_anchor_in_diagram,
             first_message: self.new_message(input.first_message),
         };
@@ -320,14 +333,15 @@ impl DiscussionService {
         self.live.write_discussion(diagram_id, write).await
     }
 
-    /// Attaches a thread to another object or to the whole diagram (DS-05.3), which needs comment. The
-    /// level is asked before the document is read, as in [`DiscussionService::start_thread`].
+    /// Attaches a thread to another object or to the whole diagram (DS-05.3), a canvas thread with its
+    /// pin there, which also moves, connects and frees it (DS-13.3). It needs comment. The level is asked before the document is read, as in [`DiscussionService::start_thread`].
     pub async fn attach_thread(
         &self,
         user: &User,
         diagram_id: &str,
         thread_id: &str,
         anchor: Anchor,
+        given_pin: Option<&RawValue>,
     ) -> Result<StoredThread, AppError> {
         self.access
             .require_level(user, diagram_id, AccessLevel::Comment)
@@ -335,9 +349,12 @@ impl DiscussionService {
         if !is_uuid_v7(thread_id) {
             return Err(thread_not_found());
         }
+        let pin = read_pin(given_pin, &anchor)
+            .map_err(|field_error| AppError::InvalidFields(vec![field_error]))?;
         let is_anchor_in_diagram = self.has_object(diagram_id, &anchor).await?;
         let new_anchor = NewAnchor {
             anchor,
+            pin,
             is_in_diagram: is_anchor_in_diagram,
         };
         let (discussions, writer) = (self.discussions.clone(), Writer::new(user));
@@ -520,7 +537,7 @@ impl DiscussionService {
             .await?;
         let reader = Reader {
             user_id: &user.id,
-            read_before: position.read_before,
+            read_before: position.read_before_of(filter.kind),
         };
         let mut threads = self
             .discussions
@@ -564,7 +581,7 @@ impl DiscussionService {
         })
     }
 
-    /// The numbers of the badges and the panel's tab (DS-03.7), which needs view. It reads no document,
+    /// The numbers of the badges and the panel's tabs with the pins (DS-03.7, DS-13.6), which needs view. It reads no document,
     /// so an anchor whose object is deleted is among them. The first look makes everything there count
     /// as read (DS-03.6).
     pub async fn summarize(
@@ -577,16 +594,28 @@ impl DiscussionService {
             .discussions
             .find_reading_position(view_check(user), diagram_id)
             .await?;
-        let reader = Reader {
+        let reader_of = |kind| Reader {
             user_id: &user.id,
-            read_before: position.read_before,
+            read_before: position.read_before_of(kind),
         };
-        let mut anchors = self.discussions.count_threads(diagram_id, reader).await?;
+        let mut anchors = self
+            .discussions
+            .count_threads(diagram_id, reader_of(ThreadKind::Discussion))
+            .await?;
+        let pinned_threads = self
+            .discussions
+            .list_pinned_threads(diagram_id, reader_of(ThreadKind::CanvasThread))
+            .await?;
+        let unread_pinned = pinned_threads.iter().filter(|thread| thread.is_unread);
+        let unread_pinned_count =
+            i64::try_from(unread_pinned.count()).map_err(AppError::internal)?;
         let unread_count = anchors.iter().map(|numbers| numbers.unread_count).sum();
         anchors.retain(|numbers| numbers.open_count > 0);
         Ok(DiscussionSummary {
             open_anchors: anchors,
             unread_count,
+            pinned_threads,
+            unread_pinned_count,
             discussion_count: position.discussion_count,
         })
     }
@@ -624,25 +653,30 @@ impl DiscussionService {
         self.live.write_discussion(diagram_id, write).await
     }
 
-    /// Marks everything in the diagram as read that the person has seen: what was stored up to the
-    /// `discussion_count` they read (DS-03.6). It needs view.
+    /// Marks all discussions of the diagram, or all its canvas threads (DS-12.6), as read as far as the
+    /// person has seen them: what was stored up to the `discussion_count` they read (DS-03.6). It needs
+    /// view.
     pub async fn mark_all_read(
         &self,
         user: &User,
         diagram_id: &str,
+        given_kind: Option<&str>,
         seen_count: i64,
     ) -> Result<(), AppError> {
         self.require_view(user, diagram_id).await?;
-        check_fields([(seen_count < 0).then_some(FieldError {
+        let kind = read_kind(given_kind);
+        let count_error = (seen_count < 0).then_some(FieldError {
             field: Cow::Borrowed("discussion_count"),
             code: "count_invalid",
             message: "Give the count the list or the summary answered.",
-        })])?;
+        });
+        check_fields([count_error, kind.as_ref().err().cloned()])?;
+        let kind = kind.unwrap_or_default();
         let (discussions, writer) = (self.discussions.clone(), Writer::new(user));
         let id_of_diagram = diagram_id.to_owned();
         let write = async move {
             let has_moved = discussions
-                .mark_all_read(writer.view_check(), &id_of_diagram, seen_count)
+                .mark_all_read(writer.view_check(), &id_of_diagram, kind, seen_count)
                 .await?;
             let news = has_moved.then_some(DiscussionNews::Read(ToldReadMark {
                 user_id: writer.user_id,

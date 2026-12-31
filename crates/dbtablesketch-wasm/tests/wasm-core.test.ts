@@ -241,8 +241,10 @@ test("EX-11.4 hello lists an exporter for every format of the export dialog the 
   const core = new glue.WasmCore("9.9.9");
   const capabilities = call(core, 1, "hello", {}).result?.capabilities as string[];
   core.free();
+  // The page writes these two itself.
+  const pageFormats: string[] = ["dataDictionaryPdf", "diagramHtml"];
   const listedFormats = exportFormats.filter(
-    ({ id, category }) => category !== "image" && id !== "dataDictionaryPdf",
+    ({ id, category }) => category !== "image" && !pageFormats.includes(id),
   );
   expect(listedFormats.length).toBeGreaterThan(0);
   for (const { id, category } of listedFormats) {

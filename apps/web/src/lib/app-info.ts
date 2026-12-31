@@ -2,7 +2,9 @@
 // (app-mode.ts), filled in by the build from the workspace version, PUBLIC_APP_CHANNEL and
 // PUBLIC_APP_MODE, and the commit and release tag the build was made from (source-code-link.ts).
 import type { AppMode } from "./app-mode";
+import { siteAddressFor, staticAppAddressFor, type SiteAddressBuild } from "./site-address.ts";
 import { sourceCodeLinkFor } from "./source-code-link.ts";
+import { appBasePath } from "./storage/app-base-path.ts";
 
 export const appVersion: string = __APP_VERSION__;
 export const appChannel: string = __APP_CHANNEL__;
@@ -20,4 +22,16 @@ export const sourceCodeUrl = sourceCodeLinkFor({
   commit: appCommit,
   releaseTag: appReleaseTag,
 });
-export const docsUrl = "https://shibbir.me/dbtablesketch/docs/";
+const siteAddressBuild: SiteAddressBuild = {
+  version: appVersion,
+  channel: appChannel,
+  mode: appMode,
+  basePath: appBasePath,
+  // The build reads some modules outside a browser, where there is no page.
+  origin: typeof location === "undefined" ? "" : location.origin,
+};
+/** The website's version that this app belongs to, with a slash at the end (WS-04.3). */
+export const siteAddress = siteAddressFor(siteAddressBuild);
+/** The static app of this version, which a diagram's HTML file opens (EX-14.3). */
+export const staticAppAddress = staticAppAddressFor(siteAddressBuild);
+export const docsUrl = `${siteAddress}docs/`;

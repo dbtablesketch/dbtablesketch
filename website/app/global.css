@@ -511,3 +511,9 @@ figure.shiki code .line > span:empty::before,
 figure.shiki code .line:empty::before {
   content: "\200b";
 }
+
+/* The Beta banner (components/beta-banner.tsx) stays on top, and the header of the landing page and
+   its neighbours stays below it. The docs' own layout does so by itself. */
+#nd-nav {
+  top: var(--fd-banner-height, 0px);
+}

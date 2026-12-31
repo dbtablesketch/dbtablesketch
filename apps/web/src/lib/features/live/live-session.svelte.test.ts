@@ -2,6 +2,7 @@
 // and receiving in order, each way a connection ends, and coming back (RT-04.5, RT-04.6, RT-07.7).
 import type {
   LiveDiscussionReadMessage,
+  LiveDrawingsMessage,
   LivePeopleMessage,
   LivePosition,
   LiveProposalMessage,
@@ -727,6 +728,9 @@ describe("RT-02 who is here", () => {
     code_selection: null,
     code_revision: null,
     view: null,
+    place: "canvas",
+    is_presenting: false,
+    following: null,
   };
   /** What a session told of who is here: the types of the messages, and null for a lost connection. */
   function followedPeople() {
@@ -776,6 +780,44 @@ describe("RT-02 who is here", () => {
       joinMessage(4),
       { type: "presence", ...position },
     ]);
+  });
+});
+
+describe("RT-09 what is drawn while presenting", () => {
+  const isOn = { kind: "sharing", is_on: true } as const;
+  const drawings: LiveDrawingsMessage = { type: "drawings", is_first: true, people: [], left: [] };
+
+  test("is told at once and never to the core, only over a connection that has joined", async () => {
+    const told: string[] = [];
+    const live = liveSessionWith({ onDrawings: (message) => void told.push(message.type) });
+    await live.session.start();
+    await settle();
+    live.connection.accept();
+    live.connection.tell(drawings);
+    expect(told).toEqual([]);
+    live.connection.tell(joinedAt(4));
+    await settle();
+    const requestCount = live.core.requests.length;
+    live.connection.tell(drawings);
+    live.connection.tell({ type: "drawing_refused", code: "too_much_drawn", stroke_ids: ["a"] });
+    expect(told).toEqual(["drawings", "drawing_refused"]);
+    await settle();
+    expect(live.core.requests).toHaveLength(requestCount);
+  });
+
+  test("is sent once the network has taken what was sent before", async () => {
+    const live = liveSessionWith();
+    await live.session.start();
+    await settle();
+    live.connection.accept();
+    expect(live.session.sendDrawing({ at: 0, steps: [isOn] })).toBe(false);
+    live.connection.tell(joinedAt(4));
+    live.connection.isBehind = true;
+    expect(live.session.sendDrawing({ at: 0, steps: [isOn] })).toBe(false);
+    expect(live.connection.sentMessages).toEqual([joinMessage(4)]);
+    live.connection.isBehind = false;
+    expect(live.session.sendDrawing({ at: 0, steps: [isOn] })).toBe(true);
+    expect(live.connection.sentMessages.at(-1)).toEqual({ type: "drawing", at: 0, steps: [isOn] });
   });
 });
 

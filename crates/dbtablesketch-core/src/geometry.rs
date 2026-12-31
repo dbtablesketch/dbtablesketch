@@ -9,8 +9,9 @@ use std::collections::{HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 
 use crate::defaults::DEFAULT_TABLE_WIDTH;
-use crate::model::{Diagram, Group, Id, Layout, Note, SchemaSection, Table};
+use crate::model::{Diagram, Group, GroupLayout, Id, Layout, Note, SchemaSection, Table};
 use crate::schema_names::{shown_schema_name, shown_schema_names};
+use crate::tools::tidy_layout::{GROUP_HEADER_HEIGHT, GROUP_PADDING};
 
 /// A table's header height.
 pub const TABLE_HEADER_HEIGHT: f64 = 34.0;
@@ -22,6 +23,9 @@ pub const COMMENT_LINE_HEIGHT: f64 = 18.0;
 pub const DEFAULT_NOTE_SIZE: (f64, f64) = (220.0, 140.0);
 /// A group's size without a layout entry.
 pub const DEFAULT_GROUP_SIZE: (f64, f64) = (400.0, 300.0);
+/// How far from the canvas's zero a place may be that is not an object's own, a pin's for example: as
+/// many units to each side. The places of tables have no limit but that they are finite.
+pub const FARTHEST_PLACE: f64 = 10_000_000.0;
 /// A note's index name is its first line, cut to this many UTF-16 code units.
 const NOTE_NAME_LENGTH: usize = 40;
 
@@ -76,6 +80,45 @@ pub fn key_columns_height(
             TABLE_HEADER_HEIGHT + comment_line(&table.comment),
             |height, column| height + COLUMN_ROW_HEIGHT + comment_line(&column.comment),
         )
+}
+
+/// The box the canvas draws each group with tables at, by the group's id (GR-01): around its tables,
+/// with the padding and the header. The box a group has in the layout can be an old one.
+pub fn drawn_group_boxes(
+    schema: &SchemaSection,
+    layout: &Layout,
+    view: ViewOptions,
+) -> HashMap<Id, GroupLayout> {
+    let mut edges_by_group: HashMap<&Id, [f64; 4]> = HashMap::new();
+    for table in &schema.tables {
+        let (Some(group_id), Some(place)) = (&table.group_id, layout.tables.get(&table.id)) else {
+            continue;
+        };
+        let (right, bottom) = (
+            place.x + place.width,
+            place.y + table_height(table, place.collapsed, view),
+        );
+        let edges = edges_by_group
+            .entry(group_id)
+            .or_insert([place.x, place.y, right, bottom]);
+        *edges = [
+            edges[0].min(place.x),
+            edges[1].min(place.y),
+            edges[2].max(right),
+            edges[3].max(bottom),
+        ];
+    }
+    let drawn_box = |[left, top, right, bottom]: [f64; 4]| GroupLayout {
+        x: left - GROUP_PADDING,
+        y: top - GROUP_PADDING - GROUP_HEADER_HEIGHT,
+        width: right - left + GROUP_PADDING * 2.0,
+        height: bottom - top + GROUP_PADDING * 2.0 + GROUP_HEADER_HEIGHT,
+        collapsed: false,
+    };
+    edges_by_group
+        .into_iter()
+        .map(|(group_id, edges)| (group_id.clone(), drawn_box(edges)))
+        .collect()
 }
 
 /// The columns of a table that a relationship's `from` side names: its foreign keys.

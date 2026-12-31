@@ -5,9 +5,17 @@
 export const exportFormatCategories = ["sql", "image", "code", "docs"] as const;
 export type ExportFormatCategory = (typeof exportFormatCategories)[number];
 
-/** Which options the dialog shows for a format (EX-02, EX-05, EX-07, EX-08, EX-15). */
+/** Which options the dialog shows for a format (EX-02, EX-05, EX-07, EX-08, EX-14, EX-15). */
 export type ExportOptionsKind =
-  "sql" | "lossyImage" | "png" | "svg" | "pdf" | "laravelMigrations" | "adonisMigrations" | "none";
+  | "sql"
+  | "lossyImage"
+  | "png"
+  | "svg"
+  | "pdf"
+  | "diagramHtml"
+  | "laravelMigrations"
+  | "adonisMigrations"
+  | "none";
 
 export type ExportFormat = {
   id: string;
@@ -18,6 +26,8 @@ export type ExportFormat = {
   fixedFileName?: string;
   /** SQL dialects that can run DDL inside a transaction (offered as an option). */
   hasTransactionalDdl?: boolean;
+  /** Images that can hold the diagram, to be opened as it again (offered as an option, EX-13). */
+  holdsDiagramOption?: boolean;
   /**
    * Whether the design preview can write this format honestly from its sample data. The others
    * come with the core in Phase 1 (D14), so the dialog says so instead of faking a file.
@@ -76,6 +86,7 @@ export const exportFormats = [
     category: "image",
     optionsKind: "png",
     fileExtension: ".png",
+    holdsDiagramOption: true,
     isDownloadableInPreview: false,
   },
   {
@@ -90,6 +101,7 @@ export const exportFormats = [
     category: "image",
     optionsKind: "svg",
     fileExtension: ".svg",
+    holdsDiagramOption: true,
     isDownloadableInPreview: false,
   },
   {
@@ -112,6 +124,13 @@ export const exportFormats = [
     optionsKind: "none",
     fileExtension: ".json",
     isDownloadableInPreview: true,
+  },
+  {
+    id: "diagramHtml",
+    category: "code",
+    optionsKind: "diagramHtml",
+    fileExtension: ".dbts.html",
+    isDownloadableInPreview: false,
   },
   {
     id: "laravelMigrations",

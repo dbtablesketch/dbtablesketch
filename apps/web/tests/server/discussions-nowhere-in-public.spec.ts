@@ -1,5 +1,6 @@
 // Discussions stay inside the editor (DS-07.4), against the real binary: the shared view, its docs and
-// versions and both embeds have none of them, for a visitor and for the owner.
+// versions and both embeds have none of them, for a visitor and for the owner. No canvas thread either
+// (DS-13.5).
 import type { Page } from "@playwright/test";
 
 import { expectEmbed } from "../e2e/embed-pages";
@@ -7,6 +8,7 @@ import { docsHeading } from "../e2e/docs-public-pages";
 import { expectFrameMessage, openConnectWindow, signInTitle } from "../e2e/private-embed-pages";
 import { expectSharedView } from "../e2e/shared-view-pages";
 import { expectVersionPage } from "../e2e/version-pages";
+import { pins, startCanvasThreadThroughApi } from "./canvas-thread-steps";
 import { badgeOf, badgesShortcut } from "./discussion-badge-steps";
 import { onlineShopId, openOnlineShop, storeOnlineShop } from "./diagram-steps";
 import { discussionRows, openDiscussionsTab, startDiscussionThroughApi } from "./discussion-steps";
@@ -39,24 +41,26 @@ function followDiscussions(page: Page): {
     requests,
     panelFiles: async () =>
       (await Promise.all(scripts))
-        .filter(({ text }) => text.includes("data-discussions-panel"))
+        .filter(({ text }) => /data-discussions-panel|data-thread-(bubble|pin)/.test(text))
         .map(({ path }) => path),
   };
 }
 
 async function expectNoDiscussions(page: Page): Promise<void> {
   const parts = page.locator(
-    "[data-discussions-panel], [data-discussion-row], [data-discussion-thread], [data-discussion-badge]",
+    "[data-discussions-panel], [data-discussion-row], [data-discussion-thread], [data-discussion-badge], [data-thread-pin], [data-thread-tool], [data-thread-bubble]",
   );
-  const words = page.getByText(/discuss/i);
-  const named = page.locator('[aria-label*="iscuss"], [title*="iscuss"]');
+  const words = page.getByText(/discuss|\bthreads?\b/i);
+  const named = page.locator(
+    '[aria-label*="iscuss"], [title*="iscuss"], [aria-label*="hread"], [title*="hread"]',
+  );
   const expectNone = async () => {
     await expect(parts).toHaveCount(0);
     await expect(words).toHaveCount(0);
     await expect(named).toHaveCount(0);
   };
   await expectNone();
-  for (const key of ["ControlOrMeta+;", "ControlOrMeta+Shift+;", badgesShortcut]) {
+  for (const key of ["ControlOrMeta+;", "ControlOrMeta+Shift+;", badgesShortcut, "c"]) {
     await page.keyboard.press(key);
     await expectNone();
   }
@@ -79,6 +83,12 @@ for (const visitorKind of ["a visitor", "the signed-in owner"]) {
       kind: "table",
       id: "orders",
     });
+    const canvasThreadId = await startCanvasThreadThroughApi(
+      page.request,
+      "Which currency?",
+      { kind: "table", id: "orders" },
+      { x: 200, y: 130 },
+    );
     const tagged = await page.request.post(`/api/diagrams/${onlineShopId}/versions`, {
       data: { name: "First draft", note: "", revision: 1 },
     });
@@ -90,10 +100,12 @@ for (const visitorKind of ["a visitor", "the signed-in owner"]) {
     const visitor = isOwner ? page : await openVisitorPage(browser, server.origin);
     const followed = followDiscussions(visitor);
 
-    // The link to a discussion leads to none here.
-    await visitor.goto(`/s/${shareId}?discussion=${threadId}`);
-    await expectSharedView(visitor, "Online shop");
-    await expectNoDiscussions(visitor);
+    // The link to a discussion, or to a canvas thread, leads to none here.
+    for (const linkedId of [threadId, canvasThreadId]) {
+      await visitor.goto(`/s/${shareId}?discussion=${linkedId}`);
+      await expectSharedView(visitor, "Online shop");
+      await expectNoDiscussions(visitor);
+    }
 
     await visitor.goto(`/s/${shareId}/docs/orders`);
     await expect(docsHeading(visitor.mainFrame(), "orders")).toBeVisible();
@@ -128,6 +140,7 @@ for (const visitorKind of ["a visitor", "the signed-in owner"]) {
       // The editor has both, so what is looked for above is the right thing.
       await openOnlineShop(page);
       await expect(badgeOf(page, "orders")).toBeAttached();
+      await expect(pins(page)).toHaveCount(1);
       await openDiscussionsTab(page);
       await expect(discussionRows(page)).toHaveCount(1);
       expect(followed.requests).not.toEqual([]);
