@@ -604,9 +604,10 @@ core, except the live position of a node during and right after a gesture
   draws, so strokes and lasers go on without a stop when one comes late
 - A stroke and its points are never changed, only replaced. A stroke by hand
   is drawn in pieces of 64 lines (`stroke-pieces.ts`), of which only the last
-  changes while it grows, so a frame costs the same however long it is. A
-  piece of the laser's trail fades by its `stroke-opacity`, and its glow is a
-  gradient: `opacity` and a blur are painted apart, again in every frame
+  changes while it grows, so a frame costs the same however long it is. The
+  laser's trail fades in steps by an inline `opacity`: `stroke-opacity` made
+  the browser work out four times as much style. Its glow is a gradient and
+  no blur
 - The code editor knows only a `CodeEditorFollower`. `CodePresence` asks the
   core how the editor's text differs from the server's
   (`live.read_code_edits`), once for each pair of revisions, and moves places

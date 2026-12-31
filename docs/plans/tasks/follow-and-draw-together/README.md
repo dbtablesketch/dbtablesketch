@@ -108,7 +108,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D21 (2026-12-31, part 8, in place of D15's glide): each message says when it was sent, on a clock of the editor's own, and what comes is played 140 ms later beside the time that messages take, and up to 150 ms more when some come later than others. After a gap it goes on from where it stopped, faster until it is there. Reason: a delay that stays the same looks smooth, and one glide for each message that comes stops whenever the next one is late.
 - D22 (2026-12-31, part 8): the points of a stroke have no times of their own and are spread over the time since the message before; the laser's places have one each. Reason: a time for each point would be half as much memory again for the server, and the hand's pace within 100 ms is not seen.
 - D23 (2026-12-31, part 8): the laser's trail stays straight pieces between places 24 ms apart or more, and no curve is worked out. Reason: a circle of 150 px in a second then stays within a pixel, where 3 are allowed.
-- D24 (2026-12-31, part 9): a stroke by hand is drawn in pieces of 64 lines at any time, not only while it grows; one's own drawings are raw state whose strokes are replaced and never changed; the laser's glow is a gradient with the strengths of the blur, and the trail fades by `stroke-opacity`. Reason: nothing is drawn anew when a stroke ends, undo and what is sent keep the same objects, and an element with `opacity` or a filter is painted apart in each frame.
+- D24 (2026-12-31, part 9): a stroke by hand is drawn in pieces of 64 lines at any time, not only while it grows; one's own drawings are raw state whose strokes are replaced and never changed; the laser's glow is a gradient with the strengths of the blur, and the trail fades by an inline `opacity` in steps of 0.05. Reason: nothing is drawn anew when a stroke ends, undo and what is sent keep the same objects, and a line that keeps its opacity costs nothing in a frame. `stroke-opacity` was tried and went out again: it took more style work (9.1% where it was 2.2%).
 
 ## Handoff
 
@@ -225,6 +225,28 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Run 52913777845 on `1f595aa9` had one failure, `acceptance`: `avatars`, `avatars_beside_names`, `avatars_not_in_public`
   and `live_drawings` were not in the list of `scripts/ci/server-tests-on-both-databases.ts`. Part 9 added them, and
   the check passes with the reports of that run. Every other test there passed, the server e2e shards too.
+- **First try of part 9**, run 52920717177 on `494a8f6d`, on a slower runner (the pointers alone cost 1.5 times as much as in
+  the run before). The strokes in pieces work: a frame with 3,000 points costs 1.30 times one with 100, where it was 1.48,
+  and 1.01 where it was 1.43 with a processor four times slower. The laser got dearer in style, so RT-09.11 failed by it
+  (26.9 points busier, 25 allowed). RT-08.7 failed too (a task of 55 ms, 50 allowed), in code that part 9 does not touch.
+
+  ```text
+  What drawing together costs
+                                                 busy   script  style  layout  script/frame  all/frame  frames/s  longest frame  longest task  server
+  nobody shares                                  0.6%   0.1%    0.0%   0.0%    0.02 ms       0.10 ms    60        17 ms          0 ms          0.0%
+  nobody shares, 4 times slower                  1.4%   0.2%    0.0%   0.0%    0.03 ms       0.24 ms    60        17 ms          0 ms          0.0%
+  five move their pointers                       7.3%   1.0%    1.3%   0.0%    0.17 ms       1.22 ms    60        17 ms          0 ms          2.0%
+  five move their pointers, 4 times slower       29.5%  4.5%    5.6%   0.0%    0.75 ms       4.98 ms    60        17 ms          0 ms          1.2%
+  five draw                                      19.9%  5.0%    0.5%   0.6%    0.86 ms       3.39 ms    59        33 ms          0 ms          2.4%
+  five draw, 4 times slower                      63.1%  17.0%   1.3%   2.1%    3.24 ms       12.01 ms   53        33 ms          0 ms          2.4%
+  five use the laser                             34.1%  8.2%    9.1%   0.4%    1.39 ms       5.74 ms    60        17 ms          0 ms          2.0%
+  five use the laser, 4 times slower             99.1%  27.5%   29.5%  1.1%    7.05 ms       25.43 ms   39        50 ms          0 ms          2.4%
+  a stroke of 100 points grows                   11.5%  1.7%    0.2%   0.2%    0.29 ms       1.94 ms    60        17 ms          0 ms          0.8%
+  a stroke of 100 points grows, 4 times slower   40.9%  6.3%    0.7%   0.6%    1.07 ms       6.89 ms    60        17 ms          0 ms          0.8%
+  a stroke of 3000 points grows                  14.9%  2.0%    0.2%   0.2%    0.33 ms       2.52 ms    59        33 ms          0 ms          0.8%
+  a stroke of 3000 points grows, 4 times slower  41.4%  7.1%    0.6%   0.7%    1.20 ms       6.98 ms    60        17 ms          0 ms          0.4%
+  ```
+
 - New in part 8 (D21 to D23, `09-core-interface.md`): `drawing` and each person in `drawings` have `at`; the step
   `laser` has `at` and `way`; the server keeps the laser's last 32 places for the editors that lack them;
   `drawing-glide.ts` has the clock (`playAfterNews`, `playedUntil`); a message the network could not take is tried
