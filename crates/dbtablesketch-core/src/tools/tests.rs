@@ -322,10 +322,11 @@ fn layout_auto_needs_an_editable_diagram() {
 }
 
 #[test]
-fn layout_auto_lays_out_scope_all_only() {
+fn layout_auto_needs_a_scope() {
     let mut session = ClipboardSession::with_file(BLOG_FILE);
     for scope in [
-        json!({ "ids": [USERS_TABLE_ID] }),
+        json!({ "ids": USERS_TABLE_ID }),
+        json!({ "ids": [1] }),
         json!("some"),
         Value::Null,
     ] {
@@ -336,13 +337,13 @@ fn layout_auto_lays_out_scope_all_only() {
         assert_eq!(
             error,
             json!({
-                "code": "unsupported",
-                "message": "layout.auto lays out the whole diagram only (scope all)",
+                "code": "invalid_request",
+                "message": "layout.auto needs a scope: \"all\" or { ids }",
             })
         );
     }
     let error = layout_auto_error(&mut session, json!({ "label": LAYOUT_LABEL }));
-    assert_eq!(error["code"], json!("unsupported"));
+    assert_eq!(error["code"], json!("invalid_request"));
 }
 
 #[test]

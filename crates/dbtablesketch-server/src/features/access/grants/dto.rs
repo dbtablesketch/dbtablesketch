@@ -69,6 +69,8 @@ pub struct PersonAccessBody {
     pub level: AccessLevel,
     /// Where that level comes from.
     pub source: LevelSource,
+    /// The id of their photo for `GET /api/avatars/{avatar_id}`, `null` without one (AC-07.6).
+    pub avatar_id: Option<String>,
 }
 
 /// One user group in the list.
@@ -113,6 +115,7 @@ impl From<PersonAccess> for PersonAccessBody {
             granted_level: person.granted_level,
             level: person.level,
             source: person.source,
+            avatar_id: person.avatar_id,
         }
     }
 }

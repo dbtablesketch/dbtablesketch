@@ -15,9 +15,17 @@ const tooltip = (page: Page) => bar(page).locator("[data-slot=tooltip-content]")
 
 /** Every control of the bar, by its accessible name, in the bar's order. */
 const barControls: { role: "radio" | "button"; name: string }[] = [
-  ...["Pan", "Pen", "Highlighter", "Laser pointer", "Arrow", "Box", "Text", "Eraser"].map(
-    (name) => ({ role: "radio" as const, name }),
-  ),
+  ...[
+    "Pan",
+    "Move drawings",
+    "Pen",
+    "Highlighter",
+    "Laser pointer",
+    "Arrow",
+    "Box",
+    "Text",
+    "Eraser",
+  ].map((name) => ({ role: "radio" as const, name })),
   ...["Red", "Blue", "Green", "Amber", "Ink"].map((name) => ({ role: "radio" as const, name })),
   ...["Thin", "Medium", "Thick"].map((name) => ({ role: "radio" as const, name })),
   ...["Undo drawing", "Clear all drawings", "Full screen", "Stop presenting"].map((name) => ({

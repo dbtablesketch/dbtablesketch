@@ -38,6 +38,8 @@ pub struct StoredPerson {
     pub team_role: Option<TeamRole>,
     /// The level of the person's direct grant.
     pub granted_level: Option<AccessLevel>,
+    /// The id of their photo, `None` without one (AC-07.6).
+    pub avatar_id: Option<String>,
 }
 
 /// A user group's grant on a diagram.
@@ -83,6 +85,8 @@ pub struct PersonAccess {
     pub level: AccessLevel,
     /// The source that gives it.
     pub source: LevelSource,
+    /// The id of their photo, `None` without one (AC-07.6).
+    pub avatar_id: Option<String>,
 }
 
 /// One user group's access.
@@ -209,6 +213,7 @@ fn person_access(person: StoredPerson, level: AccessLevel, source: LevelSource) 
         granted_level: person.granted_level,
         level,
         source,
+        avatar_id: person.avatar_id,
     }
 }
 
@@ -228,6 +233,7 @@ mod tests {
             is_owner: false,
             team_role,
             granted_level,
+            avatar_id: None,
         }
     }
 

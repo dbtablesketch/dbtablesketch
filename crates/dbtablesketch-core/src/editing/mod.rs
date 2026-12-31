@@ -45,6 +45,7 @@ pub use history::{History, HistoryEntry};
 pub(crate) use history::{OwnPart, OwnTurn};
 #[cfg(feature = "patch-contract")]
 pub(crate) use link_ids::names_other_objects;
+pub(crate) use link_layout::move_some_tables;
 pub use link_patch::REFUSED_OPERATIONS;
 pub use list_change::ListChange;
 pub(crate) use other_batch::apply_other_batch;

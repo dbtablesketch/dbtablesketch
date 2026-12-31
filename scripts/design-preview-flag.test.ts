@@ -83,7 +83,7 @@ describe("design preview flag", () => {
   });
 
   for (const { text, source } of serverTexts) {
-    test(`AI-01.4 the assistant's text "${text}" is in its source, so the check can find it`, () => {
+    test(`AI-01.4 AC-07.1 a server's text "${text}" is in its source, so the check can find it`, () => {
       expect(readFileSync(join(repositoryFolder, "apps", "web", source), "utf8")).toContain(text);
       const build = writeBuild(
         "with-the-assistant",

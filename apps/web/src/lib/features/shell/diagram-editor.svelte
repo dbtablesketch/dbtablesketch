@@ -76,8 +76,10 @@
   import ShortcutsSheet from "#lib/features/canvas-ui/shortcuts-sheet.svelte";
   import { assistantInEditor } from "#lib/features/assistant/load-assistant-panel.ts";
   import { discussionsInEditor } from "#lib/features/discussions/load-discussions-panel.ts";
+  import { proposalsInEditor } from "#lib/features/proposals/load-proposals-panel.ts";
   import { loadOpenedLinkLog } from "#lib/features/diagram-links/load-diagram-links.ts";
   import { RestoreSteps } from "#lib/features/diagrams/restore-steps.ts";
+  import { StepNotes } from "#lib/features/diagrams/step-notes.ts";
   import { createDiagramCommands } from "#lib/features/diagrams/create-diagram-commands.ts";
   import { otherDiagrams, type DiagramSwitch } from "#lib/features/diagrams/diagram-switch.ts";
   import DiagramSettingsDialog from "#lib/features/diagrams/diagram-settings-dialog.svelte";
@@ -412,6 +414,7 @@
                   onAdopted: readCodeAgain,
                   onPeople: (message) => presence?.take(message),
                   onDiscussions: (message) => discussions?.live.take(message),
+                  onProposals: (message) => proposals?.live.take(message),
                   onBatch: (message, isOwn) => presence?.takeBatch(message, isOwn),
                   editor,
                   access: {
@@ -592,6 +595,34 @@
     });
     discussions?.followDiagram(() => (controller.status === "ready" ? session.openCount : null));
   }
+  /** Proposals of programs (PR-02), which only a server has. */
+  const proposals =
+    proposalsInEditor && serverStorage !== null
+      ? // svelte-ignore state_referenced_locally
+        proposalsInEditor.create(diagramId, {
+          layout,
+          level: () => (access?.isEnded ? "view" : (access?.level ?? null)),
+          isAccessEnded: () => access?.isEnded ?? false,
+          changeReview: () => changeReview,
+          versionAddress: (versionId) => place.versionPath(diagramId, versionId),
+          applyingEditor: proposalsInEditor.applyingInEditor({
+            liveSaving: () => liveSaving,
+            controller,
+            saveDiagram: async () =>
+              saveForVersion((await loadVersionHistoryState()).saveBeforeTagging),
+            isIndexLoaded: () => documentVersion === session.openCount,
+            stepNotes: { add: (undoStep, note) => stepNotes.add(undoStep, note) },
+            say: (text) => session.announcer.say(text),
+          }),
+        })
+      : null;
+  if (proposalsInEditor) {
+    $effect(() => {
+      const isOtherAccount = liveSaving?.signedOut === "other_account";
+      untrack(() => proposals?.followAccount(isOtherAccount));
+    });
+    proposals?.followDiagram(() => (controller.status === "ready" ? session.openCount : null));
+  }
   /** The assistant (AI-01), which only a server has, and only while its admin has it on. */
   const assistant =
     assistantInEditor && serverStorage !== null
@@ -601,6 +632,7 @@
           // The level is known once the document is open.
           mayEdit: () => documentVersion > 0 && isChangeAllowed(),
           isSaved: () => (access?.level ?? null) !== null,
+          tableCount: () => index.tables.length,
           selectedTableIds: () => exportSelectedTableIds,
           whenStored: async () => {
             // With autosave off only Save saves, and there is no revision until then.
@@ -613,6 +645,24 @@
           readDiagram: async () => {
             await session.whenEditsSettle();
             return session.serialize({ markSaved: false });
+          },
+          followDiagram: (listener) => {
+            // Opening it again tells the history only.
+            const stops = [session.onChange(listener), session.onHistory(listener)];
+            return () => stops.forEach((stop) => stop());
+          },
+          arrange: async (objects, undoLabel) => {
+            await session.whenEditsSettle();
+            if (!isEditable()) {
+              throw new Error(messages.tableEditing.notChanged);
+            }
+            const isMoved = await session.layOutDiagram(undoLabel, layout.gridStep, objects);
+            if (isMoved) {
+              await tick();
+              // As after Reset all positions (CV-05.2).
+              void withCanvasShown(layout, () => commands.run("view.fitToView"));
+            }
+            return isMoved;
           },
           undoHistory: {
             nextSteps: () => session.history,
@@ -760,6 +810,7 @@
   let isAboutDialogOpen = $state(false);
   let isCommandPaletteOpen = $state(false);
   const restoreSteps = new RestoreSteps();
+  const stepNotes = new StepNotes(() => session.openCount);
   const diagramCommands = createDiagramCommands({
     controller,
     session,
@@ -791,6 +842,7 @@
     now: currentTimeIso,
     nameOfUser: (userId) => liveSaving?.nameOf(userId) ?? null,
     restoreSteps,
+    stepNotes,
     place,
     isOnServer,
   });
@@ -930,19 +982,24 @@
     );
   }
 
+  type SaveBeforeTagging = Awaited<ReturnType<typeof loadVersionHistoryState>>["saveBeforeTagging"];
+
+  /** Saves what is unsaved, for a version of it: null once saved, otherwise why not, in words. */
+  const saveForVersion = (saveBeforeTagging: SaveBeforeTagging) =>
+    saveBeforeTagging({
+      controller,
+      askSaveAs,
+      reportSaveResult: diagramCommands.reportSaveResult,
+      isOnServer,
+    });
+
   function openVersionHistory(): Promise<VersionHistoryState> {
     versionHistoryLoading ??= loadVersionHistoryState()
       .then(({ VersionHistoryState, saveBeforeTagging, replaceWithVersion }) => {
         const state = new VersionHistoryState({
           diagramId,
           openStorage: storage.versions,
-          saveDiagram: () =>
-            saveBeforeTagging({
-              controller,
-              askSaveAs,
-              reportSaveResult: diagramCommands.reportSaveResult,
-              isOnServer,
-            }),
+          saveDiagram: () => saveForVersion(saveBeforeTagging),
           readOnlyReason: versionsReadOnlyReason,
           reportConflict: (error) => controller.reportVersionConflict(error),
           replaceDocument: (documentText, { versionName, versionBefore }) =>
@@ -1375,6 +1432,7 @@
   });
   const codeCommands = createCodeCommands(codeActions);
   const discussionCommands = discussions?.commands ?? [];
+  const proposalCommands = proposals?.commands ?? [];
   const assistantCommands = assistant?.commands ?? [];
   if (isOnServer && loadPresence) {
     commands.register(otherCursorsCommand(layout));
@@ -1383,6 +1441,7 @@
     ...editorCommandList,
     ...codeCommands,
     ...discussionCommands,
+    ...proposalCommands,
     ...assistantCommands,
     {
       id: "view.docs",
@@ -1468,6 +1527,7 @@
     ...commandActions(codeCommands),
     ...commandActions(editorCommandList, paletteLeadCommandIds),
     ...commandActions(discussionCommands),
+    ...commandActions(proposalCommands),
     ...commandActions(assistantCommands),
     ...commandAction("view.docs"),
   ]);
@@ -1736,6 +1796,15 @@
       isReady: () => controller.status === "ready" && discussions.isOffered && !host.isBehindDocs,
       take: discussionsInEditor.takeAsked,
       show: (threadId) => discussions.showThread(threadId),
+    });
+  }
+
+  // The link to a proposal (PR-02.3). An id of none opens the panel too, which says so.
+  if (proposalsInEditor && proposals) {
+    followAskedAddress({
+      isReady: () => controller.status === "ready" && proposals.isOffered && !host.isBehindDocs,
+      take: proposalsInEditor.takeAsked,
+      show: (askedText) => proposals.showProposal(askedText),
     });
   }
 
@@ -2371,7 +2440,7 @@
   /** Whether something on this canvas has a badge now (DS-03.1); never while presenting (DS-08.3). */
   const hasDiscussionBadges = $derived(
     discussions !== null &&
-      discussions.discussedObjects.length > 0 &&
+      (discussions.discussedObjects.length > 0 || (assistant?.findingCounts.size ?? 0) > 0) &&
       !layout.isPresenting &&
       !isEditorCovered &&
       !host.isBehindDocs,
@@ -2514,11 +2583,21 @@
   />
 {/if}
 
+{#snippet proposalReviewHead()}
+  {#if proposals?.opened}
+    {@const { ProposalReviewHead, proposals: panelState, userId } = proposals.opened}
+    <ProposalReviewHead proposals={panelState} reader={{ userId, level: proposals.level }} />
+  {/if}
+{/snippet}
+
 {#if changeReview.screen}
   <changeReview.screen.ChangeReview
     class="fixed inset-0 z-50"
     title={changeReview.screen.title}
     reviewed={changeReview.reviewed}
+    unfitting={changeReview.unfitting}
+    about={proposals?.isReviewing ? proposalReviewHead : undefined}
+    isApplyOffered={changeReview.isApplyOffered}
     refusal={changeReview.refusal}
     notice={changeReview.notice}
     onApply={changeReview.apply}
@@ -2720,7 +2799,12 @@
             {#snippet discussionBadges(canvasView: CanvasLayerView)}
               {#await discussionsInEditor?.loadBadges() then DiscussionBadges}
                 {#if DiscussionBadges && discussions}
-                  <DiscussionBadges {discussions} {canvasView} />
+                  <DiscussionBadges
+                    {discussions}
+                    findingCounts={assistant?.findingCounts}
+                    onOpenFindings={(tableId) => assistant?.showFindingOf(tableId)}
+                    {canvasView}
+                  />
                 {/if}
               {/await}
             {/snippet}
@@ -2781,12 +2865,18 @@
             />
           {/if}
         {/snippet}
+        {#snippet proposalsTab()}
+          {#if proposalsInEditor && proposals}
+            <proposalsInEditor.ProposalsTab {proposals} words={proposalsInEditor.tabWords} />
+          {/if}
+        {/snippet}
         {#snippet assistantTab()}
           {#if assistantInEditor && assistant}
             <assistantInEditor.AssistantTab
               {assistant}
               words={assistantInEditor.tabWords}
               tables={index.tables}
+              groups={index.groups}
               onLocateTable={(tableId) => void withCanvasShown(layout, () => locateTable(tableId))}
             />
           {/if}
@@ -2813,6 +2903,18 @@
                         }
                       : {}),
                     content: discussionsTab,
+                  },
+                ]
+              : []),
+            ...(proposalsInEditor && proposals?.isOffered
+              ? [
+                  {
+                    id: "proposals" as const,
+                    label: proposalsInEditor.label,
+                    ...(proposals.openCount > 0
+                      ? { count: proposals.openCount, countNote: proposalsInEditor.openNote }
+                      : {}),
+                    content: proposalsTab,
                   },
                 ]
               : []),

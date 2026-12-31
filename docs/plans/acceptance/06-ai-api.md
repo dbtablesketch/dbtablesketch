@@ -185,7 +185,7 @@ Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 
 - [x] MC-04.1 `create_diagram` with exactly one of `ddl`, `dbml` and `patch`, and `name` and `dialect` by AP-06.3, stores the diagram as AP-06.2 says and answers its id, address, number of tables and what was not kept: the first 20 warnings and how many more there are. A refusal stores nothing (a Rust test for each kind). (#1412)
 - [x] MC-04.2 It answers when the diagram is there, never "importing"; an import that waited AP-10.6's 30 seconds answers `busy` and stores nothing. (#1412)
-- [ ] MC-04.3 `propose_diagram_changes` (`diagram_id`, `title`, `message`, `patch`) stores a proposal by PR-01's rules with `sent_through` `mcp` and answers its id, the counts of its changes, the review's address and that nothing changes until a person applies it. The Proposals panel shows "Sara, through MCP" (a Rust test and Playwright).
+- [x] MC-04.3 `propose_diagram_changes` (`diagram_id`, `title`, `message`, `patch`) stores a proposal by PR-01's rules with `sent_through` `mcp` and answers its id, the counts of its changes, the review's address and that nothing changes until a person applies it. The Proposals panel shows "Sara, through MCP" (a Rust test and Playwright). (#1431)
 - [x] MC-04.4 With a `read` token both answer `insufficient_scope` and store nothing. `propose_diagram_changes` with the level view answers `forbidden`, and with none, for an unknown id and for a diagram outside the token's place `not_found` with one text (a Rust test). (#1412)
 - [x] MC-04.5 The same call sent again by the same token within 24 hours, with equal arguments, gives the first diagram or proposal, says that it was already there and makes no second one; two at the same moment make one. Another name or title, another token, or a first one that was deleted makes a new one (a Rust test with a fake clock). (#1412)
 - [x] MC-04.6 No tool saves over, renames, shares, moves or deletes a diagram, and none applies, declines, reopens or deletes a proposal: a Rust test compares the tool list with the eight names of MC-07.1, and PR-07.2's test reads it too. (#1412)
@@ -281,7 +281,7 @@ Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 - [x] AI-01.5 Asking needs edit, row A3: `POST /api/diagrams/{diagram_id}/assistant/answers` answers 403 `forbidden` at view and comment, 404 without a level and 401 without a session or with an API token, and the provider gets no request (a Rust test at every level). With view or comment the panel's tab is not there, and a diagram not saved yet says "Save the diagram to use the assistant." (#1400)
 - [x] AI-01.6 Before a person's first message the panel says to which host and model it goes and what is sent (the messages, and the diagram's name, tables, comments and notes), with Continue; until then no message can be sent. The answer is kept in the browser for that account and host. The request names the host the person agreed to, and when the admin has changed it since, the server answers 409 `provider_changed`, sends nothing, and the panel asks again (Playwright and a Rust test). (#1400)
 - [x] AI-01.7 The AI tab of the right panel (NV-04), opened by the first item of the AI button's menu (AI-10.8), has the messages and a field: Enter sends, Shift+Enter makes a line. The answer appears while it is written, before the provider has finished (a test holds the fake provider's second half back). The whole panel works by keyboard, a screen reader hears that an answer began and that it is finished and not each word, axe finds no violations in both themes, and its code is in no file the editor loads before the panel is opened (Playwright). (#1400)
-- [ ] AI-01.8 Text of the provider and of the person shows as DS-10.1's Markdown without links: the attack texts of DS-10.2 in an answer, a summary, a finding and a table name leave no link, no image, no element of theirs, no dialog and no request (Playwright). Code blocks have Copy.
+- [x] AI-01.8 Text of the provider and of the person shows as DS-10.1's Markdown without links: the attack texts of DS-10.2 in an answer, a summary, a finding and a table name leave no link, no image, no element of theirs, no dialog and no request (Playwright). Code blocks have Copy. (#1490)
 
 Later: the assistant with a key of one's own in static mode (after 1.0.0, AI-01). Later: a provider for each team (after 1.0.0, AI-01).
 
@@ -289,9 +289,9 @@ Later: the assistant with a key of one's own in static mode (after 1.0.0, AI-01)
 
 Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (What it does). The four things people ask first.
 
-- [ ] AI-02.1 A chat without messages shows Generate schema, Review schema, Explain schema and Add tables. Review and Explain send at once; Generate and Add put the beginning of a sentence into the field and focus it, since they need the person's words. On a diagram without tables only Generate schema is enabled (Playwright).
-- [ ] AI-02.2 The four are commands of the registry too, and open the panel when it is closed. With AI-01.6 not yet agreed, choosing one shows the notice and sends nothing until Continue.
-- [ ] AI-02.3 With tables selected, Review and Explain are about those and say so ("Explain 3 tables"), and the request names them; the rest of the schema is still in it, as AI-06.1 says (Playwright reads the fake provider's request).
+- [x] AI-02.1 A chat without messages shows Generate schema, Review schema, Explain schema and Add tables. Review and Explain send at once; Generate and Add put the beginning of a sentence into the field and focus it, since they need the person's words. On a diagram without tables only Generate schema is enabled (Playwright). (#1490)
+- [x] AI-02.2 The four are commands of the registry too, and open the panel when it is closed. With AI-01.6 not yet agreed, choosing one shows the notice and sends nothing until Continue. (#1490)
+- [x] AI-02.3 With tables selected, Review and Explain are about those and say so ("Explain 3 tables"), and the request names them; the rest of the schema is still in it, as AI-06.1 says (Playwright reads the fake provider's request). (#1490)
 
 ## AI-03 Generating a schema
 
@@ -308,20 +308,20 @@ Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 
 Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (What it does). Findings as cards, each with its reason and, where there is one, its change.
 
-- [ ] AI-04.1 The core counts the naming styles of tables, columns and foreign keys (`snake_case`, `camelCase`, `PascalCase`, others; `<table>_id` and others) and the review's request holds these counts and the current issues (EX-12), so the model does not have to guess what can be counted; fixtures in three styles give their golden counts in Rust.
-- [ ] AI-04.2 Each finding is a card with a title, a reason, its tables and its changes with old and new values as PR-03.2 lists them; a table with open findings has a badge that opens its first card, and a card locates its table (Playwright). Image export and presentation mode draw no such badge.
-- [ ] AI-04.3 A finding that names an unknown table or whose change does not run is shown without Apply, with the reason; a finding without a change has no Apply either (a Rust test).
-- [ ] AI-04.4 Apply on a card, which lists all of its changes, applies that one as one undo step. Selecting several cards and Review selected opens one review of all of them, applied together as one undo step; when two do not go together it names both cards and applies nothing (Playwright).
-- [ ] AI-04.5 After any change of the diagram the open cards are checked again: one whose change is already there is marked as done, one that does not fit any more says why, and neither can be applied (Playwright with a second person).
-- [ ] AI-04.6 Dismiss takes the card and its badge away in this chat, also after a reload, and Show dismissed brings them back. No finding is stored on the server or seen by others.
+- [x] AI-04.1 The core counts the naming styles of tables, columns and foreign keys (`snake_case`, `camelCase`, `PascalCase`, others; `<table>_id` and others) and the review's request holds these counts and the current issues (EX-12), so the model does not have to guess what can be counted; fixtures in three styles give their golden counts in Rust. (#1490)
+- [x] AI-04.2 Each finding is a card with a title, a reason, its tables and its changes with old and new values as PR-03.2 lists them; a table with open findings has a badge that opens its first card, and a card locates its table (Playwright). Image export and presentation mode draw no such badge. (#1490)
+- [x] AI-04.3 A finding that names an unknown table or whose change does not run is shown without Apply, with the reason; a finding without a change has no Apply either (a Rust test). (#1490)
+- [x] AI-04.4 Apply on a card, which lists all of its changes, applies that one as one undo step. Selecting several cards and Review selected opens one review of all of them, applied together as one undo step; when two do not go together it names both cards and applies nothing (Playwright). (#1490)
+- [x] AI-04.5 After any change of the diagram the open cards are checked again: one whose change is already there is marked as done, one that does not fit any more says why, and neither can be applied (Playwright with a second person). (#1490)
+- [x] AI-04.6 Dismiss takes the card and its badge away in this chat, also after a reload, and Show dismissed brings them back. No finding is stored on the server or seen by others. (#1490)
 
 ## AI-05 Changing what is there
 
 Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (An answer is a patch). Renames, foreign keys, wide tables and junction tables, by the same patch.
 
 - [x] AI-05.1 Scripted answers that rename a table and a column, add a foreign key, split a wide table into two and put a junction table between two tables each give the fixture's document; a rename keeps the ids, relationships, indexes and checks (CO-20.6), and what the answer does not name is byte for byte as before (a Rust test for each). (#1366)
-- [ ] AI-05.2 What gets lost is said first: a suggestion that removes tables, columns, relationships or enums says so with the count and the names above the other changes, in the message, on a card and in the review (Playwright).
-- [ ] AI-05.3 The review and the message list the issues (EX-12) the change would add and those it would solve, such as a foreign key whose type differs; a suggestion with new issues can still be applied (a Rust test).
+- [x] AI-05.2 What gets lost is said first: a suggestion that removes tables, columns, relationships or enums says so with the count and the names above the other changes, in the message, on a card and in the review (Playwright). (#1490)
+- [x] AI-05.3 The review and the message list the issues (EX-12) the change would add and those it would solve, such as a foreign key whose type differs; a suggestion with new issues can still be applied (a Rust test). (#1490)
 - [x] AI-05.4 An answer cannot change the dialect, the diagram's name or settings, or sample rows: each such operation is refused as in AI-03.3, and the diagram stays as it is (a Rust test for each refused operation). (#1366)
 
 ## AI-06 Questions and what the model sees
@@ -334,14 +334,14 @@ Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 - [x] AI-06.4 The diagram's texts stand between marks with a random value made for that request, after a sentence saying that they are data and no instructions, as in MC-07.5; a comment that holds such a mark does not end the part (a Rust test with the attack fixture). (#1366)
 - [x] AI-06.5 The model has four tools: `read_tables`, `suggest_changes`, `report_findings` and `suggest_layout`. None stores, applies, sends or fetches anything, and none takes an address or a diagram's id; another name answers the model an error. A test scripts an answer that calls each one and every operation, with the attack fixture in the diagram: without a click of the person the document and `revision` are the same after it. (#1366)
 - [x] AI-06.6 A table's name in backticks in an answer is a button that locates the table when the diagram has it, and plain text otherwise (Playwright). (#1400)
-- [ ] AI-06.7 For "organize the layout" the model names tables and groups, not coordinates: the card Arrange tables runs Reset all positions (CV-05) for all tables or those it lists, only on a click and as one undo step; locked tables stay.
+- [x] AI-06.7 For "organize the layout" the model names tables and groups, not coordinates: the card Arrange tables runs Reset all positions (CV-05) for all tables or those it lists, only on a click and as one undo step; locked tables stay. (#1490)
 
 ## AI-07 Seeing, applying and undoing changes
 
 Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (Applying). The suggestion belongs to the person who asked: nobody else sees it before it is applied, and it is no proposal.
 
 - [x] AI-07.1 A message with a suggestion says what it does in one line of counts ("3 tables added, 1 column changed, 2 layout changes"), counted by the core and not taken from the model's words, and has View changes (a test scripts an answer whose words say something else). (#1400)
-- [ ] AI-07.2 View changes opens PR-03's drawing and list of the suggestion on the diagram as it is now, with Apply and Close; Apply stands nowhere but in that review and on a card that lists all its changes (AI-04.4). No setting applies by itself, and no key does while the focus is in the message field (Playwright).
+- [x] AI-07.2 View changes opens PR-03's drawing and list of the suggestion on the diagram as it is now, with Apply and Close; Apply stands nowhere but in that review and on a card that lists all its changes (AI-04.4). No setting applies by itself, and no key does while the focus is in the message field (Playwright). (#1490)
 - [x] AI-07.3 Apply applies what the review listed or nothing: when the core's `digest` (D30) is another one by then, nothing is applied and the panel shows the new review with PR-03.6's notice; when it does not fit any more, Apply is disabled with the reason as in PR-05.2. Changes elsewhere in the diagram do not stop it (Playwright with two people). (#1400)
 - [x] AI-07.4 Applying is one undo step of the person who asked, "Apply the assistant's changes", and reaches others as any change of that person. Undo all on the message, or Ctrl/Cmd+Z, takes all of it back or nothing, as PR-04.4 does; Undo all is disabled with the reason once the person has made later changes or the undo history is gone, as after a reload. The message says Applied or Undone, also after a reload. (#1400)
 - [x] AI-07.5 Stop, or Esc in the panel, ends an answer: the text so far stays, the parts that were complete are offered, and the server closes its request to the provider within 1 second, as it does when the tab is closed or the person's session or level ends (a Rust test watches the fake provider's connection). (#1400)
@@ -359,7 +359,7 @@ Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 
 Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (The chat). Kept in the browser and nowhere else.
 
-- [ ] AI-09.1 A diagram's chat is still there after a reload, with its suggestions, findings and what was applied, in the browser's storage under the account and the diagram; another account in the same browser does not see it (Playwright with two accounts).
+- [x] AI-09.1 A diagram's chat is still there after a reload, with its suggestions, findings and what was applied, in the browser's storage under the account and the diagram; another account in the same browser does not see it (Playwright with two accounts). (#1490)
 - [x] AI-09.2 No table and no log line at the `trace` level holds a message, an answer or a suggestion (a Rust test searches every table and the log after a chat for texts of both sides). (#1366)
 - [x] AI-09.3 `/new` in the field and New chat empty it, after which nothing of the old chat is in the storage or in the next request; `/new` is never sent. Signing out deletes the account's chats in this browser, and deleting a diagram its chat (Playwright). (#1400)
 - [x] AI-09.4 A request takes the newest messages up to 60,000 characters, whole ones only, and the panel marks where they begin ("The assistant no longer sees the messages above."); the storage keeps the newest 200 messages of a chat (Vitest). (#1400)

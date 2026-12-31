@@ -182,13 +182,14 @@ async fn setup_with_valid_fields_creates_the_admin() {
     assert_eq!(user["name"], "Ada Lovelace");
     assert_eq!(user["email"], "Ada@Example.com");
     assert_eq!(user["role"], "admin");
+    assert_eq!(user["avatar_id"], Value::Null);
     let id = user["id"].as_str().expect("the id is text");
     assert_eq!(id.len(), 36, "{id}");
     assert_eq!(&id[14..15], "7", "a UUID v7: {id}");
     assert_eq!(
         user.as_object().map(|user| user.len()),
-        Some(4),
-        "only id, name, email and role: {body}"
+        Some(5),
+        "only id, name, email, role and avatar_id: {body}"
     );
     assert!(!body.to_string().contains(&valid_password()));
     assert!(!body.to_string().contains("argon2"));

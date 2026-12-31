@@ -1,5 +1,6 @@
 //! Telling the open connections that what somebody may do can be another thing now (RT-04.3,
-//! RT-04.4). A service calls it after its transaction, wherever a level changes or a session ends.
+//! RT-04.4), or what the others are told of them, as their photo (AC-07.6). A service calls it after its
+//! transaction, wherever a level or a photo changes or a session ends.
 //!
 //! Nothing is decided here: whoever is told asks again for the session and the level, as they do every
 //! 30 seconds. So a place that does not call is late and never wrong, and one call too many costs
@@ -8,7 +9,7 @@
 /// Whose sessions and levels are to be asked for again.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AccessChange {
-    /// Those of the person with this user id: another role, team or user group, or all their
+    /// Those of the person with this user id: another role, team, user group or photo, or all their
     /// sessions ended.
     OfPerson(String),
     /// The session with this token hash, which ended.

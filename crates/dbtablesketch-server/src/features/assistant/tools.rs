@@ -12,12 +12,14 @@ use serde_json::{Value, json};
 use tokio::task::spawn_blocking;
 
 use super::findings::{
-    Finding, FindingsArguments, LayoutArguments, LayoutSuggestion, MOST_FINDINGS, listed_names,
-    read_findings, read_layout,
+    Finding, FindingsArguments, LayoutArguments, LayoutSuggestion, MOST_FINDINGS, ReadFinding,
+    listed_names, read_findings, read_layout,
 };
 use super::provider::{AssistantTool, ToolCall, ToolResult};
 use super::schema_for_a_model::{AskedDiagram, RequestMark};
-use super::suggestion::{PartOutcome, RefusedPart, SuggestionSoFar, shortened};
+use super::suggestion::{
+    LARGEST_SUGGESTION_BYTES, PartOutcome, RefusedPart, SuggestionSoFar, shortened,
+};
 use crate::error::AppError;
 use crate::features::auth::clock::Clock;
 use crate::features::diagram_making::import_places::ImportPlaces;
@@ -41,6 +43,21 @@ pub fn tools() -> Vec<AssistantTool> {
         description: description.to_owned(),
         argument_schema,
     };
+    let patch_schema = |ops_description: &str| {
+        json!({
+            "type": "object",
+            "properties": {
+                "version": { "type": "integer", "description": "Always 1." },
+                "ops": {
+                    "type": "array",
+                    "items": { "type": "object" },
+                    "description": ops_description,
+                },
+            },
+            "required": ["version", "ops"],
+            "additionalProperties": false,
+        })
+    };
     let names = |description: &str| json!({ "type": "array", "items": { "type": "string" }, "description": description });
     vec![
         tool(
@@ -60,20 +77,9 @@ pub fn tools() -> Vec<AssistantTool> {
             SUGGEST_CHANGES,
             "Suggests changes to the open diagram as one patch, all of it or nothing. The person sees \
              them and decides. The answer says whether the patch fits the diagram.",
-            json!({
-                "type": "object",
-                "properties": {
-                    "version": { "type": "integer", "description": "Always 1." },
-                    "ops": {
-                        "type": "array",
-                        "items": { "type": "object" },
-                        "description": "The operations in order, as the contract in your instructions \
-                                        describes them.",
-                    },
-                },
-                "required": ["version", "ops"],
-                "additionalProperties": false,
-            }),
+            patch_schema(
+                "The operations in order, as the contract in your instructions describes them.",
+            ),
         ),
         tool(
             REPORT_FINDINGS,
@@ -96,6 +102,11 @@ pub fn tools() -> Vec<AssistantTool> {
                                     "description": "Why it matters, in one to three sentences.",
                                 },
                                 "tables": names("The names of the tables it is about."),
+                                "change": patch_schema(
+                                    "The operations that put this one finding right, as in \
+                                     `suggest_changes`. They run alone on the diagram as it is, \
+                                     without the changes of other findings.",
+                                ),
                             },
                             "required": ["title", "reason", "tables"],
                             "additionalProperties": false,
@@ -137,6 +148,8 @@ pub struct QuestionTools {
     mark: Arc<RequestMark>,
     suggestion: SuggestionSoFar,
     findings: Vec<Finding>,
+    /// The bytes that the changes of the findings have together.
+    finding_operation_bytes: usize,
     layout: Option<LayoutSuggestion>,
 }
 
@@ -161,6 +174,7 @@ impl QuestionTools {
             asked_diagram,
             mark,
             findings: Vec::new(),
+            finding_operation_bytes: 0,
             layout: None,
         }
     }
@@ -191,7 +205,7 @@ impl QuestionTools {
         let content = match call.name.as_str() {
             READ_TABLES => self.read_tables(&call.arguments).await?,
             SUGGEST_CHANGES => self.suggest_changes(&call.arguments).await?,
-            REPORT_FINDINGS => self.report_findings(&call.arguments),
+            REPORT_FINDINGS => self.report_findings(&call.arguments).await?,
             SUGGEST_LAYOUT => self.suggest_layout(&call.arguments),
             other => format!(
                 "There is no tool {}. The tools are {READ_TABLES}, {SUGGEST_CHANGES}, \
@@ -263,43 +277,87 @@ impl QuestionTools {
 
     /// The reason can hold names of the diagram, so it stands between marks.
     fn refusal_text(&self, refused_part: &RefusedPart, advice: &str) -> Result<String, AppError> {
-        let mut problem = json!({ "message": refused_part.reason });
-        if let Some(operation_index) = refused_part.operation_index {
-            problem["op_index"] = json!(operation_index);
-        }
-        let marked_problem = self.mark.around(&problem.to_string())?;
+        let marked_problem = self.mark.around(&problem_json(refused_part).to_string())?;
         Ok(format!(
             "{advice} This is what is wrong; `op_index` is the place of the operation in `ops`, \
              counted from 0.\n\n{marked_problem}"
         ))
     }
 
-    fn report_findings(&mut self, arguments: &str) -> String {
+    /// Keeps every finding. One whose change does not run is kept without it, with the reason (AI-04.3).
+    async fn report_findings(&mut self, arguments: &str) -> Result<String, AppError> {
         let findings = read_arguments::<FindingsArguments>(arguments)
             .and_then(|given| read_findings(given, &self.asked_diagram.diagram));
         let findings = match findings {
             Ok(findings) => findings,
-            Err(problem) => return problem,
+            Err(problem) => return Ok(problem),
         };
         if self.findings.len() + findings.len() > MOST_FINDINGS {
-            return format!(
+            return Ok(format!(
                 "An answer has at most {MOST_FINDINGS} findings. None of these was kept: send only the \
                  most important."
+            ));
+        }
+        let mut unknown_names = Vec::new();
+        let mut problems = Vec::new();
+        for (position, ReadFinding { finding, change }) in findings.into_iter().enumerate() {
+            let mut finding = finding;
+            unknown_names.extend(finding.unknown_tables.iter().cloned());
+            // What is said about a table that is not there cannot be applied, whatever its change does.
+            if let Some(change) = change.filter(|_| finding.unknown_tables.is_empty()) {
+                match self.check_change(change).await? {
+                    Ok(operations) => finding.ops = Some(operations),
+                    Err(refused_part) => {
+                        let mut problem = problem_json(&refused_part);
+                        problem["finding"] = json!(position);
+                        problems.push(problem);
+                        finding.change_problem = Some(refused_part.reason);
+                    }
+                }
+            }
+            self.findings.push(finding);
+        }
+
+        let mut content = "The person sees these findings.".to_owned();
+        if !unknown_names.is_empty() {
+            content = format!(
+                "The person sees these findings, with a note that this diagram has no table {}. Do not \
+                 report them again.",
+                listed_names(&unknown_names)
             );
         }
-        let unknown_names: Vec<String> = findings
-            .iter()
-            .flat_map(|finding| finding.unknown_tables.iter().cloned())
-            .collect();
-        self.findings.extend(findings);
-        if unknown_names.is_empty() {
-            return "The person sees these findings.".to_owned();
+        if !problems.is_empty() {
+            let marked_problems = self.mark.around(&Value::from(problems).to_string())?;
+            content.push_str(&format!(
+                " Some changes do not fit the diagram, and the person sees those findings without a \
+                 change. Do not report them again. This is what is wrong; `finding` is the place in \
+                 `findings` and `op_index` the one in its `ops`, both counted from 0.\n\n\
+                 {marked_problems}"
+            ));
         }
-        format!(
-            "The person sees these findings, with a note that this diagram has no table {}. Do not \
-             report them again.",
-            listed_names(&unknown_names)
-        )
+        Ok(content)
+    }
+
+    /// The operations of a finding's change, tried alone by what tries the parts of a suggestion.
+    async fn check_change(
+        &mut self,
+        change: Value,
+    ) -> Result<Result<Vec<Value>, RefusedPart>, AppError> {
+        let checked = match self.suggestion.check_alone(change).await? {
+            Ok(checked) => checked,
+            Err(refused_part) => return Ok(Err(refused_part)),
+        };
+        let change_bytes = serde_json::to_vec(&checked.operations)
+            .map_err(AppError::internal)?
+            .len();
+        if self.finding_operation_bytes + change_bytes > LARGEST_SUGGESTION_BYTES {
+            return Ok(Err(RefusedPart {
+                operation_index: None,
+                reason: "The changes of all findings together are larger than 10 MB.".to_owned(),
+            }));
+        }
+        self.finding_operation_bytes += change_bytes;
+        Ok(Ok(checked.operations))
     }
 
     fn suggest_layout(&mut self, arguments: &str) -> String {
@@ -318,6 +376,15 @@ impl QuestionTools {
             Err(problem) => problem,
         }
     }
+}
+
+/// Why something was refused, as the model reads it.
+fn problem_json(refused_part: &RefusedPart) -> Value {
+    let mut problem = json!({ "message": refused_part.reason });
+    if let Some(operation_index) = refused_part.operation_index {
+        problem["op_index"] = json!(operation_index);
+    }
+    problem
 }
 
 /// The arguments of a call, or what is wrong with them in words for the model.

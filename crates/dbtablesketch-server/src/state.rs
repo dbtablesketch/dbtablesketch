@@ -25,6 +25,8 @@ use crate::features::auth::repository::{SessionRepository, SetupState};
 use crate::features::auth::session_service::FAILED_SIGN_IN_EVENT_CAPACITY;
 use crate::features::auth::setup_service::SetupToken;
 use crate::features::auth::sign_in_limit::SignInLimiter;
+use crate::features::avatars::change_limit::AvatarChangeLimit;
+use crate::features::avatars::repository::AvatarRepository;
 use crate::features::diagram_making::import_places::ImportPlaces;
 use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
@@ -83,6 +85,10 @@ pub struct AppState {
     pub users: Arc<dyn UserRepository>,
     /// Where the instance admin lists and changes the accounts (SV-10).
     pub instance_users: Arc<dyn InstanceUserRepository>,
+    /// Where people's photos are stored (AC-07).
+    pub avatars: Arc<dyn AvatarRepository>,
+    /// The changes each account made to its photo, shared by every request (AC-07.4).
+    pub avatar_change_limit: Arc<AvatarChangeLimit>,
     /// How passwords are hashed and checked (argon2id).
     pub password_hasher: Arc<dyn PasswordHasher>,
     /// Where the current time comes from.
@@ -227,6 +233,8 @@ impl AppState {
             setup: Arc::new(RememberedSetupState::new(database.setup)),
             users: database.users,
             instance_users: database.instance_users,
+            avatars: database.avatars,
+            avatar_change_limit: Arc::new(AvatarChangeLimit::default()),
             password_hasher: Arc::new(Argon2PasswordHasher::default()),
             clock: Arc::new(SystemClock),
             timer: Arc::new(TokioTimer),

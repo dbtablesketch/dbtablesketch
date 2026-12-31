@@ -3,6 +3,7 @@
   // level given here and Remove.
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
+  import PersonAvatar from "#lib/components/person-avatar.svelte";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
@@ -34,20 +35,25 @@
 </script>
 
 <li class="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2" data-access-entry={entry.name}>
-  <div class="min-w-0 flex-1 basis-40">
-    <p class="font-medium wrap-anywhere">
-      {entry.name}
-      {#if isOneself}
-        <span class="font-normal text-foreground/80">{labels.you}</span>
-      {/if}
-      {#if entry.kind === "person" && entry.isGuest}
-        <span class="rounded-full border bg-muted px-1.5 py-0.5 text-xs">{labels.guest}</span>
-      {/if}
-    </p>
+  <div class="flex min-w-0 flex-1 basis-40 items-start gap-3">
     {#if entry.kind === "person"}
-      <p class="text-xs wrap-anywhere text-foreground/80">{entry.email}</p>
+      <PersonAvatar name={entry.name} photoAddress={entry.photoAddress ?? null} size="medium" />
     {/if}
-    <p id={noteId} class="text-xs wrap-anywhere text-foreground/80">{note}</p>
+    <div class="min-w-0 flex-1">
+      <p class="font-medium wrap-anywhere">
+        {entry.name}
+        {#if isOneself}
+          <span class="font-normal text-foreground/80">{labels.you}</span>
+        {/if}
+        {#if entry.kind === "person" && entry.isGuest}
+          <span class="rounded-full border bg-muted px-1.5 py-0.5 text-xs">{labels.guest}</span>
+        {/if}
+      </p>
+      {#if entry.kind === "person"}
+        <p class="text-xs wrap-anywhere text-foreground/80">{entry.email}</p>
+      {/if}
+      <p id={noteId} class="text-xs wrap-anywhere text-foreground/80">{note}</p>
+    </div>
   </div>
   <div class="flex items-center gap-2">
     <AccessLevelChoice

@@ -61,6 +61,8 @@ admin, but an owner can make them an owner.
 | Rename the team, invite and remove people | No | Yes | Yes |
 | Change a role between member and admin | No | Yes | Yes |
 | Make and change groups | No | Yes | Yes |
+| Make an [API token](../ai-and-programs/api-tokens.md) for the team | Yes | Yes | Yes |
+| See and revoke everybody's API tokens for the team | No | Yes | Yes |
 | Read the team's [audit log](../self-hosting/audit-log.md) | No | Yes | Yes |
 | Make somebody an owner, or change or remove an owner | No | No | Yes |
 | Delete the team | No | No | Yes |

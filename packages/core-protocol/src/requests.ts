@@ -79,6 +79,7 @@ import type {
   LiveReceivePayload,
   LiveReadWaitingResult,
   LiveReceiveResult,
+  LiveExpectOwnPayload,
   LiveStartPayload,
 } from "./live";
 
@@ -157,6 +158,7 @@ export type RequestMap = {
   "live.start": { payload: LiveStartPayload; result: Empty };
   "live.receive": { payload: LiveReceivePayload; result: LiveReceiveResult };
   "live.stop": { payload: Empty; result: Empty };
+  "live.expect_own": { payload: LiveExpectOwnPayload; result: Empty };
   "live.read_waiting": { payload: Empty; result: LiveReadWaitingResult };
   "live.read_code_edits": { payload: Empty; result: LiveCodeEdits };
 };
@@ -206,6 +208,7 @@ export const requestTypes = [
   "live.start",
   "live.receive",
   "live.stop",
+  "live.expect_own",
   "live.read_waiting",
   "live.read_code_edits",
 ] as const;

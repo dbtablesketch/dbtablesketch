@@ -25,9 +25,24 @@ export type BadgeTabStops = {
 };
 
 export const badgeAttribute = "data-discussion-badge";
+/** Of the badge with the assistant's findings, which comes right after the other one (AI-04.2). */
+export const findingBadgeAttribute = "data-finding-badge";
+export type BadgeAttribute = typeof badgeAttribute | typeof findingBadgeAttribute;
 
 function objectIdOfBadge(element: Element | undefined): string | null {
-  return element?.getAttribute(badgeAttribute) ?? null;
+  return (
+    element?.getAttribute(badgeAttribute) ?? element?.getAttribute(findingBadgeAttribute) ?? null
+  );
+}
+
+/** The badges of an object that are in the page, one or two, in their order. */
+export function badgesOfObject(objectId: string): HTMLElement[] {
+  const value = `"${CSS.escape(objectId)}"`;
+  return [
+    ...document.querySelectorAll<HTMLElement>(
+      `[${badgeAttribute}=${value}], [${findingBadgeAttribute}=${value}]`,
+    ),
+  ];
 }
 
 /** What Tab was pressed on, null for another key and where Tab belongs to a dialog or a menu. */
@@ -58,6 +73,13 @@ export function badgeTabStep(
   const otherStops = everyStop.filter((element) => objectIdOfBadge(element) === null);
 
   const badgeObjectId = objectIdOfBadge(target);
+  if (badgeObjectId !== null) {
+    const ownBadges = badgesOfObject(badgeObjectId);
+    const besideIt = ownBadges[ownBadges.indexOf(target) + direction];
+    if (besideIt) {
+      return { kind: "focus-element", element: besideIt };
+    }
+  }
   const objectId = badgeObjectId ?? stops.objectIdAt(target);
   const objectStop = objectId === null ? null : stops.stopOf(objectId);
   if (badgeObjectId !== null && objectStop === null) {

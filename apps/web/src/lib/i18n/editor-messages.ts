@@ -36,6 +36,7 @@ export const editorMessages = {
     toolGroup: "Tool",
     toolNames: {
       pan: "Pan",
+      move: "Move drawings",
       pen: "Pen",
       highlighter: "Highlighter",
       laser: "Laser pointer",

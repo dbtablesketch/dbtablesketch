@@ -18,6 +18,7 @@ const viewNames = [
   "remove-admin",
   "suspend-self",
   "remove-self",
+  "remove-photo",
   "refused",
   "invite",
   "invitation-link",

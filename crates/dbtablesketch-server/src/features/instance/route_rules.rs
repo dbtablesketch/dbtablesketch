@@ -141,6 +141,12 @@ pub const INSTANCE_ROUTE_RULES: &[InstanceRouteRule] = &[
         &[AuditKind::AccountRoleChanged],
     ),
     rule(
+        Method::DELETE,
+        "/users/{user_id}/avatar",
+        InstanceRightsRow::Administer,
+        &[AuditKind::AccountPhotoRemoved],
+    ),
+    rule(
         Method::GET,
         "/users/{user_id}/deletion",
         InstanceRightsRow::Administer,

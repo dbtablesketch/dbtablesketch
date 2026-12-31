@@ -119,7 +119,7 @@ async fn a_list_has_who_sent_a_proposal_and_who_closed_it() {
             "applied_version_id": null,
         })
     };
-    let member = json!({ "id": MEMBER_USER_ID, "name": "Grace Hopper" });
+    let member = json!({ "id": MEMBER_USER_ID, "name": "Grace Hopper", "avatar_id": null });
     let expected_page = json!({
         // The sender of the newest one has no account any more.
         "proposals": [expected_open(3, Value::Null), expected_open(2, member.clone())],
@@ -134,7 +134,7 @@ async fn a_list_has_who_sent_a_proposal_and_who_closed_it() {
     expected_closed["state"] = json!("declined");
     expected_closed["closed_at"] = json!("2026-12-13T11:30:00Z");
     expected_closed["closed_by"] =
-        json!({ "id": owner_user_id(&server).await, "name": OWNER_NAME });
+        json!({ "id": owner_user_id(&server).await, "name": OWNER_NAME, "avatar_id": null });
     expected_closed["decline_reason"] = json!(REASON);
     let closed = read_proposals(&server, &server.member_token, "?state=closed").await;
     assert_eq!(
@@ -228,7 +228,8 @@ async fn pr_04_5_declining_closes_the_proposal_and_leaves_the_diagram() {
     let before = everything_but_proposals(&server).await;
     server.clock.set(fixed_now() + Duration::minutes(5));
     let longest = "\u{1f600}".repeat(REASON_MAX_CHARACTERS);
-    let decider = json!({ "id": owner_user_id(&server).await, "name": OWNER_NAME });
+    let decider =
+        json!({ "id": owner_user_id(&server).await, "name": OWNER_NAME, "avatar_id": null });
     for (number, body, expected_reason) in [
         (1, json!({ "reason": longest }), json!(longest)),
         (2, json!({ "reason": null }), Value::Null),
@@ -354,8 +355,9 @@ async fn pr_01_4_reopening_one_beside_100_open_ones_is_refused() {
 async fn pr_04_7_a_second_decision_hears_the_state_and_who_made_the_first_when() {
     let server = start("closed", &[1, 2, 3, 4]).await;
     let version_id = server.tag_version("Before", "", 1).await;
-    let owner = json!({ "id": owner_user_id(&server).await, "name": OWNER_NAME });
-    let member = json!({ "id": MEMBER_USER_ID, "name": "Grace Hopper" });
+    let owner =
+        json!({ "id": owner_user_id(&server).await, "name": OWNER_NAME, "avatar_id": null });
+    let member = json!({ "id": MEMBER_USER_ID, "name": "Grace Hopper", "avatar_id": null });
     let (owner_token, member_token) = (&server.owner_token, &server.member_token);
     // Both orders of the two who decide.
     declined(&server, owner_token, &numbered_id(1), REASON).await;

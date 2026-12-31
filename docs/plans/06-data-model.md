@@ -427,6 +427,7 @@ Email, single sign-on and the audit log (Phase 3, D25):
 | Table | Holds | Goes with |
 | --- | --- | --- |
 | `account_tokens` | `token_hash`, `user_id`, `purpose` (`reset_password`, `confirm_email`), `email` it was sent to, `expires_at` | the user |
+| `user_avatars` | `user_id` (unique), `avatar_id` (random, unique, new with each photo), `image` (a JPEG of 256 by 256, at most 64 KiB, never decoded by the server; AC-07, D40, migration `0028_user_avatars.sql`) | the user |
 | `notification_choices` | `user_id`, `kind`, `is_on`; no row means the kind's default | the user |
 | `external_identities` | `issuer`, `subject` (unique together), `user_id` (one identity of an issuer per account), `connected_at` | the user |
 | `sign_in_attempts` | `state_hash`, `browser_token_hash` (of the browser's cookie), `issuer`, `nonce`, the PKCE verifier, `next`, `client_address` (bounds how many one address has), `purpose` (`sign_in`, `connect` or `sign_in_again`), `session_token_hash` (the session that connects an identity or signs in again, null for signing in), `invitation_token_hash` (of the invitation it started from, TM-08.5), `expires_at` (TM-08.3) | its session, when it has one |

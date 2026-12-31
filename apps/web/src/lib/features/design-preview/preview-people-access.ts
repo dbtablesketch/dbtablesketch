@@ -20,6 +20,8 @@ import type {
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 import type { TeamMember, UserGroup } from "#lib/server-api/teams-client.ts";
 
+import { previewPhotoOf } from "./preview-photos.ts";
+
 const owner: TeamMember = {
   userId: "ada",
   name: "Ada Admin",
@@ -54,6 +56,7 @@ function managerOf(member: TeamMember, isPersonal: boolean): PersonAccess {
     isGuest: false,
     grantedLevel: null,
     level: "admin",
+    photoAddress: previewPhotoOf(userId),
     source: isPersonal ? { kind: "owner" } : { kind: "team_role", role },
   };
 }
@@ -68,6 +71,7 @@ function personOf(name: string, grantedLevel: "view" | "comment", isGuest: boole
     grantedLevel,
     level: grantedLevel,
     source: { kind: "grant" },
+    photoAddress: previewPhotoOf(userId),
   };
 }
 

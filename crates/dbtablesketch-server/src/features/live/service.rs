@@ -83,6 +83,7 @@ impl LiveService {
             connection_id: connection_id.to_owned(),
             user_id: user_id.to_owned(),
             name: person.name,
+            avatar_id: person.avatar_id,
             access,
             is_guest: person.is_guest,
             position: PersonPosition::default(),

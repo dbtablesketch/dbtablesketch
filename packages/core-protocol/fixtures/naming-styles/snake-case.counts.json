@@ -1,0 +1,78 @@
+{
+  "tables": {
+    "snake_case": {
+      "count": 1,
+      "examples": ["order_items"]
+    },
+    "one_word": {
+      "count": 3,
+      "examples": ["users", "orders", "categories"]
+    },
+    "camel_case": {
+      "count": 0,
+      "examples": []
+    },
+    "pascal_case": {
+      "count": 0,
+      "examples": []
+    },
+    "other": {
+      "count": 0,
+      "examples": []
+    }
+  },
+  "columns": {
+    "snake_case": {
+      "count": 6,
+      "examples": ["users.full_name", "orders.user_id", "orders.created_at"]
+    },
+    "one_word": {
+      "count": 4,
+      "examples": ["users.id", "orders.id", "order_items.id"]
+    },
+    "camel_case": {
+      "count": 0,
+      "examples": []
+    },
+    "pascal_case": {
+      "count": 0,
+      "examples": []
+    },
+    "other": {
+      "count": 0,
+      "examples": []
+    }
+  },
+  "foreign_keys": {
+    "snake_case": {
+      "count": 4,
+      "examples": ["orders.user_id", "order_items.order_id", "order_items.category_id"]
+    },
+    "one_word": {
+      "count": 0,
+      "examples": []
+    },
+    "camel_case": {
+      "count": 0,
+      "examples": []
+    },
+    "pascal_case": {
+      "count": 0,
+      "examples": []
+    },
+    "other": {
+      "count": 0,
+      "examples": []
+    }
+  },
+  "foreign_key_names": {
+    "table_id": {
+      "count": 3,
+      "examples": ["orders.user_id", "order_items.order_id", "order_items.category_id"]
+    },
+    "other": {
+      "count": 1,
+      "examples": ["categories.parent_id"]
+    }
+  }
+}

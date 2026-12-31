@@ -6,10 +6,12 @@ import { AssistantClient } from "#lib/server-api/assistant-client.ts";
 import { AssistantChats } from "#lib/storage/assistant-chats.ts";
 import type { ShownProvider } from "#lib/server-api/shown-provider-client.ts";
 
+import { answerCards, needsAnswerCards } from "./answer-cards-loading.svelte.ts";
 import { AssistantChatState, type AssistantChatPorts } from "./assistant-chat-state.svelte.ts";
 import { hasAssistantConsent, keepAssistantConsent } from "./assistant-consent.ts";
 import AssistantPanel from "./assistant-panel.svelte";
-import { createSuggestionReview, type SuggestionReviewPorts } from "./suggestion-review.ts";
+import { suggestionReviewLoadedLater } from "./suggestion-review-loading.ts";
+import type { SuggestionReviewPorts } from "./suggestion-review.ts";
 
 export type OpenedAssistant = {
   AssistantPanel: typeof AssistantPanel;
@@ -21,7 +23,7 @@ export type OpenedAssistant = {
 /** What the chat asks of the editor around it. */
 export type AssistantChatSurroundings = Pick<
   AssistantChatPorts,
-  "readProvider" | "whenStored" | "selectedTableIds" | "undoHistory"
+  "readProvider" | "whenStored" | "selectedTableIds" | "followDiagram" | "arrange" | "undoHistory"
 > &
   SuggestionReviewPorts & {
     /** Whether the server has the diagram: one that was never saved cannot be asked about (AI-01.5). */
@@ -45,7 +47,7 @@ export async function openAssistant(
     keepConsent: (host) => keepAssistantConsent(accountId, host),
     closedReason: () => (isSaved() ? null : assistantMessages.notSaved),
     ask: (question, signal) => client.ask(question, signal),
-    ...createSuggestionReview({ changeReview, readDiagram }),
+    ...suggestionReviewLoadedLater({ changeReview, readDiagram }),
     chatPlace: {
       read: () => chats.read(owner),
       write: (keptChat, options) => chats.write(owner, keptChat, options),
@@ -54,5 +56,9 @@ export async function openAssistant(
     },
   });
   await chat.open();
+  if (chat.messages.some(needsAnswerCards)) {
+    // Before the panel is drawn, so that nothing in it moves when they come.
+    await answerCards.load();
+  }
   return { AssistantPanel, chat, accountId };
 }

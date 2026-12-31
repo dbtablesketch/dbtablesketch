@@ -1,0 +1,15 @@
+Names of tables: 2
+- one lower-case word, which fits snake_case and camelCase: 2 ("authors", "books")
+
+Names of columns: 5
+- snake_case: 2 ("authors.full_name", "books.author_id")
+- one lower-case word, which fits snake_case and camelCase: 3 ("authors.id", "books.id", "books.title")
+
+Names of foreign key columns, which are among the columns too: 1
+- snake_case: 1 ("books.author_id")
+
+What the foreign key columns are named after: 1
+- the table they refer to and id, such as user_id or userId for users: 1 ("books.author_id")
+
+Issues the app found: errors 0, warnings 1
+- warning: "Relationship books_author is optional, but its foreign key in books is not nullable"

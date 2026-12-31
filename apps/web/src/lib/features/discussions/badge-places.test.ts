@@ -4,7 +4,9 @@ import {
   badgeHeight,
   badgesInView,
   badgeText,
+  badgeWidthOf,
   boxOfBadge,
+  findingBadgeOffset,
   groupNameBox,
   peopleNamesBox,
   placeBadges,
@@ -19,6 +21,7 @@ function discussedBox(changes: Partial<DiscussedBox> = {}): DiscussedBox {
     name: "users",
     openCount: 3,
     unreadCount: 0,
+    findingCount: 0,
     isTopTaken: false,
     isDimmed: false,
     x: 0,
@@ -138,4 +141,16 @@ test("DS-03.1 only the badges in view are drawn", () => {
 
 test("DS-03.1 a badge writes out numbers up to 99", () => {
   expect([1, 99, 100, 2000].map(badgeText)).toEqual(["1", "99", "99+", "99+"]);
+});
+
+test("AI-04.2 the badge of the findings stands behind that of the discussions, and both have room", () => {
+  const discussed = discussedBox();
+  const both = discussedBox({ findingCount: 12 });
+  const found = discussedBox({ openCount: 0, findingCount: 12 });
+  const discussionWidth = badgeWidthOf(3, 0);
+  expect(findingBadgeOffset(both)).toBeGreaterThan(discussionWidth);
+  expect(findingBadgeOffset(found)).toBe(0);
+  expect(placeOne(discussed).width).toBe(discussionWidth);
+  expect(placeOne(found).width).toBe(badgeWidthOf(12, 0));
+  expect(placeOne(both).width).toBe(findingBadgeOffset(both) + badgeWidthOf(12, 0));
 });

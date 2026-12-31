@@ -6,7 +6,7 @@
 </script>
 
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
 
   import CopyIcon from "@lucide/svelte/icons/copy";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
@@ -18,21 +18,26 @@
   import { copyText } from "#lib/features/sharing/copy-text.ts";
   import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
 
+  import { answerCards, needsAnswerCards } from "./answer-cards-loading.svelte.ts";
   import AnswerText from "./answer-text.svelte";
-  import type { ChatMessage } from "./assistant-chat.ts";
-  import type { TableNames } from "./named-table.ts";
+  import type { ArrangedObjects, ArrangeOutcome, ChatMessage } from "./assistant-chat.ts";
+  import CoreSentence from "./core-sentence.svelte";
+  import type { FindingActions } from "./finding-list.svelte";
+  import type { NamedGroup, TableNames } from "./named-table.ts";
   import { likelyHeight, skippedOutOfView } from "./skipped-out-of-view.ts";
-  import SuggestionLine from "./suggestion-line.svelte";
   import TableNameButton from "./table-name-button.svelte";
 
   type Props = {
     message: ChatMessage;
     /** The diagram's tables, which an answer can name (AI-06.6). */
     tableNames: TableNames;
+    groups: readonly NamedGroup[];
     onLocateTable: (tableId: string) => void;
+    onArrange: (objects: ArrangedObjects) => Promise<ArrangeOutcome>;
     /** Is done once the review of the changes is closed. */
     onViewChanges: () => void | Promise<void>;
     onUndoAll: () => void | Promise<void>;
+    findingActions: FindingActions;
     /** Left out where the rest cannot be asked for. */
     onContinue?: () => void;
     /** Left out for every answer but the last, and while nothing can be asked (AI-07.6). */
@@ -48,9 +53,12 @@
   let {
     message,
     tableNames,
+    groups,
     onLocateTable,
+    onArrange,
     onViewChanges,
     onUndoAll,
+    findingActions,
     onContinue,
     onAskAgain,
     isSkippedOutOfView,
@@ -70,6 +78,19 @@
       onDrawn();
     }
   });
+
+  let answer = $state<HTMLElement | null>(null);
+
+  /** The button goes away once the cards are there, and the focus goes to the first of them. */
+  async function loadCardsAgain() {
+    await answerCards.load();
+    await tick();
+    if (document.activeElement === document.body) {
+      answer
+        ?.querySelector<HTMLElement>("[data-findings] button, [data-suggestion], [data-arrange]")
+        ?.focus();
+    }
+  }
 </script>
 
 {#snippet copyCode(code: string)}
@@ -100,6 +121,7 @@
   </li>
 {:else}
   <li
+    bind:this={answer}
     class="flex flex-col gap-2 {skippedClass}"
     style:contain-intrinsic-block-size={skippedHeight}
     data-chat-message="assistant"
@@ -123,13 +145,45 @@
           : assistantMessages.writing}
       </p>
     {/if}
-    {#if message.suggestion !== null}
-      <SuggestionLine
-        suggestion={message.suggestion}
-        answerId={message.id}
-        {onViewChanges}
-        {onUndoAll}
-      />
+    {#if answerCards.loaded !== null}
+      {@const { ArrangeCard, FindingList, SuggestionLine } = answerCards.loaded}
+      {#if message.findings !== undefined && message.findings.length > 0}
+        <FindingList
+          answerId={message.id}
+          findings={message.findings}
+          {tableNames}
+          {onLocateTable}
+          actions={findingActions}
+        />
+      {/if}
+      {#if message.suggestion !== null}
+        <SuggestionLine
+          suggestion={message.suggestion}
+          answerId={message.id}
+          {onViewChanges}
+          {onUndoAll}
+        />
+      {/if}
+      {#if message.layout !== undefined}
+        <ArrangeCard
+          layout={message.layout}
+          cardId="assistant-arrange-{message.id}"
+          {tableNames}
+          {groups}
+          {onLocateTable}
+          {onArrange}
+        />
+      {/if}
+    {:else if answerCards.hasFailed && needsAnswerCards(message)}
+      <div
+        class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+        data-cards-failed
+      >
+        <p role="alert">{assistantMessages.cardsNotLoaded}</p>
+        <Button variant="outline" size="xs" onclick={() => void loadCardsAgain()}>
+          {assistantMessages.tryAgain}
+        </Button>
+      </div>
     {/if}
     {#if message.leftOutReasons.length > 0}
       <div class="text-xs text-muted-foreground" data-left-out>
@@ -137,11 +191,7 @@
         <ul class="list-disc ps-5 wrap-anywhere">
           {#each message.leftOutReasons as reason, index (index)}
             <li dir="auto">
-              {#each tableNames.piecesOf(reason) as { text, tableId }, position (position)}{#if tableId === null}{text}{:else}<TableNameButton
-                    name={text}
-                    {tableId}
-                    {onLocateTable}
-                  />{/if}{/each}
+              <CoreSentence sentence={reason} {tableNames} {onLocateTable} />
             </li>
           {/each}
         </ul>

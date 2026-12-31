@@ -9,24 +9,31 @@
 
   import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
 
+  import { answerCards, needsAnswerCards } from "./answer-cards-loading.svelte.ts";
   import { isNewChatCommand, writtenAnswer, type AssistantChat } from "./assistant-chat.ts";
   import AssistantConsent from "./assistant-consent.svelte";
   import AssistantField from "./assistant-field.svelte";
   import AssistantMessage from "./assistant-message.svelte";
   import type { AssistantOpening } from "./assistant-opening.svelte.ts";
   import { nextWaitingCount } from "./earlier-messages.ts";
-  import { TableNames, type NamedTable } from "./named-table.ts";
+  import type { FindingActions } from "./finding-list.svelte";
+  import { TableNames, type NamedGroup, type NamedTable } from "./named-table.ts";
+  import { draftWithQuickAction, wholeMessageOf } from "./quick-action-texts.ts";
+  import type { ChosenQuickAction } from "./quick-actions.ts";
+  import QuickActions from "./quick-actions.svelte";
 
   type Props = {
     chat: AssistantChat;
     /** The diagram's tables, which an answer can name (AI-06.6). */
     tables: readonly NamedTable[];
+    /** Its groups, which an answer can offer to arrange (AI-06.7). */
+    groups: readonly NamedGroup[];
     onLocateTable: (tableId: string) => void;
-    /** What opened the panel, which can want the focus in it. */
-    opening?: AssistantOpening;
+    /** What opened the panel, which can want the focus in it, or a quick action done. */
+    opening: AssistantOpening;
   };
 
-  let { chat, tables, onLocateTable, opening }: Props = $props();
+  let { chat, tables, groups, onLocateTable, opening }: Props = $props();
 
   /** This near to the end the list follows the answer that is written. */
   const nearEndPixels = 24;
@@ -155,11 +162,41 @@
   });
 
   $effect(() => {
-    if (opening?.isFocusWanted) {
+    if (opening.isFocusWanted) {
       opening.isFocusWanted = false;
       void focusNextStep();
     }
   });
+
+  /** Kept until the person agreed to where messages go (AI-02.2). */
+  const waitingMessage = $derived(
+    opening.waitingAction === null ? null : (wholeMessageOf(opening.waitingAction)?.text ?? null),
+  );
+  $effect(() => {
+    const action = opening.waitingAction;
+    if (action !== null && (chat.consent === "given" || chat.closedReason !== null)) {
+      opening.waitingAction = null;
+      untrack(() => void startQuickAction(action));
+    }
+  });
+
+  async function startQuickAction(action: ChosenQuickAction) {
+    if (chat.closedReason !== null) {
+      return;
+    }
+    const message = wholeMessageOf(action);
+    if (message !== null && canAsk) {
+      followEnd();
+      chat.sendQuickMessage(message);
+    } else if (message !== null) {
+      // Where it cannot be sent now, as during an answer, it is there to send later.
+      chat.prepareQuickMessage(message);
+    } else if (action.id === "generate" || action.id === "add") {
+      chat.draft = draftWithQuickAction(chat.draft, action.id);
+    }
+    await tick();
+    field?.focusEnd();
+  }
 
   /** The field, or what stands in its place. */
   async function focusNextStep() {
@@ -195,6 +232,33 @@
     announcedAnswerId = null;
     announcement = assistantMessages.newChatStarted;
   }
+
+  $effect(() => {
+    if (chat.messages.some(needsAnswerCards)) {
+      untrack(() => void answerCards.load());
+    }
+  });
+
+  // Only while the panel is shown: with many findings each check costs the core some time (AI-04.5).
+  $effect(() => {
+    const shownChat = chat;
+    return untrack(() => shownChat.followFindings());
+  });
+
+  const findingActions: FindingActions = $derived({
+    asked: opening.askedFinding,
+    onOpened: () => {
+      opening.askedFinding = null;
+      // The card is what the person reads now, however long it gets.
+      isFollowingEnd = false;
+    },
+    checkOf: (place) => chat.findingCheckOf(place),
+    onListChanges: (place) => chat.listFindingChanges(place),
+    onApply: (place) => chat.applyFinding(place),
+    onReviewTogether: (answerId, positions) => chat.reviewFindings(answerId, positions),
+    onDismiss: (place) => chat.dismissFinding(place),
+    onShowDismissed: (answerId) => chat.showDismissedFindings(answerId),
+  });
 
   function continueAnswer() {
     // Its button goes away.
@@ -247,9 +311,12 @@
   >
     <div bind:this={messageContents}>
       {#if chat.messages.length === 0}
-        <div class="flex flex-col gap-1" data-chat-empty>
-          <h2 class="text-sm font-medium">{assistantMessages.emptyHeading}</h2>
-          <p class="text-xs text-muted-foreground">{assistantMessages.emptyText}</p>
+        <div class="flex flex-col gap-3" data-chat-empty>
+          <div class="flex flex-col gap-1">
+            <h2 class="text-sm font-medium">{assistantMessages.emptyHeading}</h2>
+            <p class="text-xs text-muted-foreground">{assistantMessages.emptyText}</p>
+          </div>
+          <QuickActions {opening} isClosed={chat.closedReason !== null} />
         </div>
       {:else}
         <ol class="flex flex-col gap-4">
@@ -261,9 +328,12 @@
             <AssistantMessage
               {message}
               {tableNames}
+              {groups}
               {onLocateTable}
+              onArrange={(objects) => chat.arrangeTables(objects)}
               onViewChanges={() => chat.viewChanges(message.id)}
               onUndoAll={() => chat.undoChanges(message.id)}
+              {findingActions}
               onContinue={canAsk && index === chat.messages.length - 1 ? continueAnswer : undefined}
               onAskAgain={canAsk && index === chat.messages.length - 1 ? askAgain : undefined}
               isSkippedOutOfView={index < chat.messages.length - newestMessageCount}
@@ -294,6 +364,7 @@
         bind:this={consent}
         provider={chat.provider}
         hasProviderChanged={chat.consent === "provider_changed"}
+        {waitingMessage}
         onAgree={() => void giveConsent()}
       />
     {:else}

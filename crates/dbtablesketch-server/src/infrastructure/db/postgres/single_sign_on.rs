@@ -82,7 +82,7 @@ impl SingleSignOnRepository for PostgresDatabase {
         issuer: &str,
         subject: &str,
     ) -> Result<Option<User>, AppError> {
-        let row = sqlx::query_as::<_, (String, String, String, String)>(
+        let row = sqlx::query_as::<_, (String, String, String, String, Option<String>)>(
             single_sign_on_sql::SELECT_USER_BY_IDENTITY,
         )
         .bind(issuer)
@@ -90,11 +90,12 @@ impl SingleSignOnRepository for PostgresDatabase {
         .fetch_optional(&self.pool)
         .await
         .map_err(AppError::internal)?;
-        Ok(row.map(|(id, name, email, role)| User {
+        Ok(row.map(|(id, name, email, role, avatar_id)| User {
             id,
             name,
             email,
             role,
+            avatar_id,
         }))
     }
 

@@ -1,16 +1,17 @@
 //! Where the tables and notes of a link with changes go when the link gives them no position
 //! (PG-04.3): laid out by their relationships as Reset all positions does (CV-05.2) and placed as
 //! one block beside what the link placed, as an import is (CV-06). What has a position stays. The
-//! new objects of a patch for a diagram that has objects are placed the same way (AI-08.1).
+//! new objects of a patch for a diagram that has objects are placed the same way (AI-08.1), and so
+//! are the tables that `layout.auto` lays out while the others stay (AI-06.7).
 
 use std::collections::{HashMap, HashSet};
 
 use serde_json::{Value, json};
 
 use crate::geometry::{DEFAULT_NOTE_SIZE, ViewOptions, table_height};
-use crate::import::{ImportPlacement, import_position};
+use crate::import::{ImportPlacement, has_room_at, import_position};
 use crate::model::{Diagram, GroupLayout, Id, Layout, Relationship, SchemaSection};
-use crate::tools::tidy_layout::{GROUP_HEADER_HEIGHT, GROUP_PADDING};
+use crate::tools::tidy_layout::{GROUP_HEADER_HEIGHT, GROUP_PADDING, javascript_round};
 use crate::tools::tidy_positions;
 
 /// The space between two notes stacked without a table to go under.
@@ -26,6 +27,37 @@ pub(super) enum GroupsInTheWay {
     AsDrawn,
 }
 
+/// The `layout.move` that lays these tables out by their relationships while every other table and
+/// every note stays (AI-06.7); `None` when none of them can move. A locked one stays too (TB-14).
+pub(crate) fn move_some_tables(
+    document: &Diagram,
+    table_ids: &HashSet<&str>,
+    view: ViewOptions,
+    snap_step: Option<f64>,
+) -> Option<Value> {
+    let is_locked = |id: &Id| {
+        let table_layout = document.layout.tables.get(id);
+        table_layout.is_some_and(|entry| entry.locked)
+    };
+    let staying_tables = document
+        .schema
+        .tables
+        .iter()
+        .map(|table| &table.id)
+        .filter(|id| !table_ids.contains(id.as_str()) || is_locked(id));
+    let notes = document.schema.notes.iter().map(|note| &note.id);
+    let staying_ids: HashSet<Id> = staying_tables.chain(notes).cloned().collect();
+    let groups_in_the_way = GroupsInTheWay::AsDrawn;
+    move_block(
+        document,
+        &staying_ids,
+        view,
+        snap_step,
+        groups_in_the_way,
+        true,
+    )
+}
+
 /// The `layout.move` that places every table and note not in `placed_ids`; `None` when all are.
 pub(super) fn move_unplaced(
     document: &Diagram,
@@ -33,6 +65,26 @@ pub(super) fn move_unplaced(
     view: ViewOptions,
     snap_step: Option<f64>,
     groups_in_the_way: GroupsInTheWay,
+) -> Option<Value> {
+    move_block(
+        document,
+        placed_ids,
+        view,
+        snap_step,
+        groups_in_the_way,
+        false,
+    )
+}
+
+/// Lays out what is not in `placed_ids` as one block. With `stays_with_room` the block begins where
+/// its tables began, when it lies on nothing there.
+fn move_block(
+    document: &Diagram,
+    placed_ids: &HashSet<Id>,
+    view: ViewOptions,
+    snap_step: Option<f64>,
+    groups_in_the_way: GroupsInTheWay,
+    stays_with_room: bool,
 ) -> Option<Value> {
     let schema = &document.schema;
     let unplaced = SchemaSection {
@@ -135,13 +187,12 @@ pub(super) fn move_unplaced(
         let entry = layout.groups.get(&group.id)?;
         Some((entry.x, entry.y))
     });
-    let (block_left, block_top) = places
-        .iter()
-        .map(|place| (place.1, place.2))
-        .chain(group_places)
-        .fold((f64::MAX, f64::MAX), |(left, top), (x, y)| {
-            (left.min(x), top.min(y))
-        });
+    let (block_left, block_top) = top_left(
+        places
+            .iter()
+            .map(|place| (place.1, place.2))
+            .chain(group_places),
+    );
 
     // The canvas draws a group around its members, so only an empty group takes up room itself.
     let member_group_ids = schema
@@ -162,7 +213,7 @@ pub(super) fn move_unplaced(
             .chain(note_group_ids)
             .collect()
     };
-    let (x, y) = import_position(&ImportPlacement {
+    let placement = ImportPlacement {
         document: surroundings.as_ref().unwrap_or(document),
         schema: &block,
         layout: &layout,
@@ -170,12 +221,45 @@ pub(super) fn move_unplaced(
         leave_out: &leave_out,
         view,
         snap_step,
+    };
+    let own_corner = stays_with_room.then(|| {
+        let began_at = |id: &Id| {
+            let entry = document.layout.tables.get(id);
+            entry.map_or((0.0, 0.0), |entry| (entry.x, entry.y))
+        };
+        let first_corner = top_left(block.tables.iter().map(|table| began_at(&table.id)));
+        let laid_out_corner = top_left(places.iter().map(|place| (place.1, place.2)));
+        let step = snap_step.unwrap_or(1.0);
+        let whole_steps = |distance: f64| javascript_round(distance / step) * step;
+        (
+            block_left + whole_steps(first_corner.0 - laid_out_corner.0),
+            block_top + whole_steps(first_corner.1 - laid_out_corner.1),
+        )
     });
+    // The canvas draws a group anew around its tables, so the one they are in is not in their way.
+    let own_group_ids = block
+        .tables
+        .iter()
+        .filter_map(|table| table.group_id.as_deref());
+    let own_placement = ImportPlacement {
+        leave_out: &own_group_ids.collect(),
+        ..placement
+    };
+    let (x, y) = own_corner
+        .filter(|corner| has_room_at(&own_placement, *corner))
+        .unwrap_or_else(|| import_position(&placement));
     let moves: Vec<Value> = places
         .iter()
         .map(|(id, left, top)| json!({ "id": id, "x": left - block_left + x, "y": top - block_top + y }))
         .collect();
     Some(json!({ "op": "layout.move", "moves": moves }))
+}
+
+/// The top left corner of a box around all of these.
+fn top_left(corners: impl Iterator<Item = (f64, f64)>) -> (f64, f64) {
+    corners.fold((f64::MAX, f64::MAX), |(left, top), (x, y)| {
+        (left.min(x), top.min(y))
+    })
 }
 
 /// Gives each group with tables the place the canvas draws it at (GR-01): around its tables, with the

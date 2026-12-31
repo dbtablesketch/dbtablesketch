@@ -79,6 +79,7 @@ async fn sv_10_1_the_list_tells_exactly_these_things_of_an_account() {
                     "created_at": "2026-12-13T09:30:00Z",
                     // The session a new account starts with counts too.
                     "last_sign_in_at": "2026-12-13T09:30:00Z",
+                    "avatar_id": null,
                 },
                 {
                     "id": MEMBER_USER_ID,
@@ -88,6 +89,7 @@ async fn sv_10_1_the_list_tells_exactly_these_things_of_an_account() {
                     "suspended": false,
                     "created_at": "2026-12-13T09:30:00Z",
                     "last_sign_in_at": "2026-12-13T10:30:00Z",
+                    "avatar_id": null,
                 },
             ],
             "next_cursor": null,

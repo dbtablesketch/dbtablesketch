@@ -56,6 +56,7 @@
           "connection_id": "0193b8a0-0000-7000-8000-0000000000c1",
           "user_id": "0193b8a0-0000-7000-8000-0000000000d1",
           "name": "Ada Lovelace",
+          "avatar_id": "5f0c2a9be1d4473f8a6b0c9d2e7f1a34",
           "access": "edit",
           "is_guest": false,
           "cursor": null,
@@ -136,6 +137,7 @@
           "connection_id": "0193b8a0-0000-7000-8000-0000000000c2",
           "user_id": "0193b8a0-0000-7000-8000-0000000000d2",
           "name": "Grace Hopper",
+          "avatar_id": null,
           "access": "comment",
           "is_guest": true,
           "cursor": { "x": 12.5, "y": -40.5 },
@@ -159,7 +161,11 @@
         "anchor": { "kind": "table", "id": "0193b8a0-0000-7000-8000-0000000000a1" },
         "last_anchor_name": null,
         "status": "open",
-        "started_by": { "id": "0193b8a0-0000-7000-8000-0000000000d1", "name": "Ada Lovelace" },
+        "started_by": {
+          "id": "0193b8a0-0000-7000-8000-0000000000d1",
+          "name": "Ada Lovelace",
+          "avatar_id": "5f0c2a9be1d4473f8a6b0c9d2e7f1a34"
+        },
         "started_at": "2026-12-28T09:30:00Z",
         "resolved_by": null,
         "resolved_at": null,
@@ -167,7 +173,11 @@
           {
             "id": "0193b8a0-0000-7000-8000-0000000000f1",
             "number": 1,
-            "author": { "id": "0193b8a0-0000-7000-8000-0000000000d1", "name": "Ada Lovelace" },
+            "author": {
+              "id": "0193b8a0-0000-7000-8000-0000000000d1",
+              "name": "Ada Lovelace",
+              "avatar_id": "5f0c2a9be1d4473f8a6b0c9d2e7f1a34"
+            },
             "text": "Is this complete?",
             "created_at": "2026-12-28T09:30:00Z",
             "edited_at": null,
@@ -186,7 +196,11 @@
       "message": {
         "id": "0193b8a0-0000-7000-8000-0000000000f2",
         "number": 2,
-        "author": { "id": "0193b8a0-0000-7000-8000-0000000000d2", "name": "Grace Hopper" },
+        "author": {
+          "id": "0193b8a0-0000-7000-8000-0000000000d2",
+          "name": "Grace Hopper",
+          "avatar_id": null
+        },
         "text": "Not yet.",
         "created_at": "2026-12-28T09:30:00Z",
         "edited_at": null,
@@ -203,11 +217,21 @@
       "message": {
         "id": "0193b8a0-0000-7000-8000-0000000000f2",
         "number": 2,
-        "author": { "id": "0193b8a0-0000-7000-8000-0000000000d2", "name": "Grace Hopper" },
+        "author": {
+          "id": "0193b8a0-0000-7000-8000-0000000000d2",
+          "name": "Grace Hopper",
+          "avatar_id": null
+        },
         "text": "Yes. @{0193b8a0-0000-7000-8000-0000000000d1}",
         "created_at": "2026-12-28T09:30:00Z",
         "edited_at": "2026-12-28T09:31:00Z",
-        "mentions": [{ "id": "0193b8a0-0000-7000-8000-0000000000d1", "name": "Ada Lovelace" }]
+        "mentions": [
+          {
+            "id": "0193b8a0-0000-7000-8000-0000000000d1",
+            "name": "Ada Lovelace",
+            "avatar_id": "5f0c2a9be1d4473f8a6b0c9d2e7f1a34"
+          }
+        ]
       }
     },
     {
@@ -221,7 +245,11 @@
       "message": {
         "id": "0193b8a0-0000-7000-8000-0000000000f1",
         "number": 1,
-        "author": { "id": "0193b8a0-0000-7000-8000-0000000000d1", "name": "Ada Lovelace" },
+        "author": {
+          "id": "0193b8a0-0000-7000-8000-0000000000d1",
+          "name": "Ada Lovelace",
+          "avatar_id": "5f0c2a9be1d4473f8a6b0c9d2e7f1a34"
+        },
         "text": null,
         "created_at": "2026-12-28T09:30:00Z",
         "edited_at": null,
@@ -240,9 +268,17 @@
         "anchor": { "kind": "table", "id": "0193b8a0-0000-7000-8000-0000000000a1" },
         "last_anchor_name": null,
         "status": "resolved",
-        "started_by": { "id": "0193b8a0-0000-7000-8000-0000000000d1", "name": "Ada Lovelace" },
+        "started_by": {
+          "id": "0193b8a0-0000-7000-8000-0000000000d1",
+          "name": "Ada Lovelace",
+          "avatar_id": "5f0c2a9be1d4473f8a6b0c9d2e7f1a34"
+        },
         "started_at": "2026-12-28T09:30:00Z",
-        "resolved_by": { "id": "0193b8a0-0000-7000-8000-0000000000d2", "name": "Grace Hopper" },
+        "resolved_by": {
+          "id": "0193b8a0-0000-7000-8000-0000000000d2",
+          "name": "Grace Hopper",
+          "avatar_id": null
+        },
         "resolved_at": "2026-12-28T09:31:00Z"
       }
     },
@@ -258,9 +294,17 @@
         "anchor": { "kind": "diagram" },
         "last_anchor_name": null,
         "status": "resolved",
-        "started_by": { "id": "0193b8a0-0000-7000-8000-0000000000d1", "name": "Ada Lovelace" },
+        "started_by": {
+          "id": "0193b8a0-0000-7000-8000-0000000000d1",
+          "name": "Ada Lovelace",
+          "avatar_id": "5f0c2a9be1d4473f8a6b0c9d2e7f1a34"
+        },
         "started_at": "2026-12-28T09:30:00Z",
-        "resolved_by": { "id": "0193b8a0-0000-7000-8000-0000000000d2", "name": "Grace Hopper" },
+        "resolved_by": {
+          "id": "0193b8a0-0000-7000-8000-0000000000d2",
+          "name": "Grace Hopper",
+          "avatar_id": null
+        },
         "resolved_at": "2026-12-28T09:31:00Z"
       }
     },

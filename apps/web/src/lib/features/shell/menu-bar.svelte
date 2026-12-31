@@ -128,6 +128,7 @@
       "view.leftPanel",
       "view.rightPanel",
       "view.discussions",
+      "view.proposals",
       "view.assistant",
     ],
     help: ["help.keyboardShortcuts", "help.docs", "help.about"],

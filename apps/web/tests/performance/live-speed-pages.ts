@@ -157,6 +157,84 @@ export function makeChanges(
   });
 }
 
+/**
+ * Sends the changes over a live connection of the page's own, evenly spread, and resolves once the
+ * server has confirmed all. The page needs an address of the server, but not the app, which would
+ * take the computer's time from the page that is measured.
+ */
+export function sendChanges(
+  page: Page,
+  diagramId: string,
+  appVersion: string,
+  changes: Operation[],
+  firstNumber: number,
+): Promise<void> {
+  const batches = changes.map((operation, position) => ({
+    type: "batch",
+    batch_id: `0193b8a0-0000-7000-8000-${(firstNumber + position).toString(16).padStart(12, "0")}`,
+    created_ids: [],
+    operations: [operation],
+  }));
+  return page.evaluate(
+    ({ path, version, messages, pauseMilliseconds }) =>
+      new Promise<void>((resolve, reject) => {
+        const socket = new WebSocket(`${location.origin.replace(/^http/, "ws")}${path}`);
+        const waiting = new Set(messages.map((message) => message.batch_id));
+        let revision = 1;
+        let sentCount = 0;
+        let timer: ReturnType<typeof setInterval> | undefined;
+        const end = (finish: () => void) => {
+          clearInterval(timer);
+          finish();
+          socket.close();
+        };
+        const sendNext = () => {
+          const message = messages[sentCount];
+          if (message === undefined) {
+            clearInterval(timer);
+            return;
+          }
+          sentCount += 1;
+          socket.send(JSON.stringify({ ...message, base_revision: revision }));
+        };
+        socket.onopen = () =>
+          socket.send(JSON.stringify({ type: "join", revision, app_version: version }));
+        socket.onmessage = ({ data }) => {
+          const message = JSON.parse(String(data)) as {
+            type: string;
+            revision?: number;
+            batch_id?: string;
+          };
+          if (message.type === "joined") {
+            revision = message.revision ?? revision;
+            timer = setInterval(sendNext, pauseMilliseconds);
+          } else if (message.type === "batch") {
+            revision = Math.max(revision, message.revision ?? 0);
+            waiting.delete(message.batch_id ?? "");
+            if (waiting.size === 0) {
+              end(resolve);
+            }
+          } else if (message.type === "refused" || message.type === "reload_needed") {
+            end(() => reject(new Error(`the server answered ${String(data)}`)));
+          }
+        };
+        socket.onclose = ({ code }) => end(() => reject(new Error(`closed with ${code}`)));
+      }),
+    {
+      path: `/api/diagrams/${diagramId}/live`,
+      version: appVersion,
+      messages: batches,
+      pauseMilliseconds: 1000 / budget.changesPerSecond,
+    },
+  );
+}
+
+/** Puts Ada's page at the server's address without the app, and tells the server's version. */
+export async function openWithoutApp(adaPage: Page): Promise<string> {
+  const health = await adaPage.goto("/api/health");
+  return ((await health!.json()) as { version: string }).version;
+}
+
 type RecorderWindow = { canvasFrameRecorder: { start: () => void; stop: () => FrameReport } };
 
 /** Records the page's frames and long tasks while something else happens. */

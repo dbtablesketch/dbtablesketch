@@ -3,16 +3,8 @@
 // it. One person's change is timed from the operation in their core to the frame after the one that
 // has it on the other's canvas. Then somebody else changes a large diagram ten times a second while
 // the page is watched for long main-thread tasks. Either may be measured once more when it misses.
-import type { Operation as ReviewedOperation } from "@dbtablesketch/core-protocol";
 import type { Page } from "@playwright/test";
 
-import {
-  changeReview,
-  closeReview,
-  expectReview,
-  handOverChanges,
-  reviewCounts,
-} from "../e2e/change-review-pages";
 import { codeText, putCursorBehind, showView } from "../e2e/code-mode-pages";
 import { tableLine } from "../server/live-code-steps";
 import { expect, test } from "../server/server-fixture";
@@ -32,9 +24,11 @@ import {
   middleTable,
   openLargeDiagram,
   openLive,
+  openWithoutApp,
   type Operation,
   placeOf,
   recordWhile,
+  sendChanges,
 } from "./live-speed-pages";
 
 const viewport = { width: 1600, height: 1000 };
@@ -180,84 +174,6 @@ test(`RT-01.2 a table added, a column renamed and a table moved are on the other
   await adaPage.context().close();
 });
 
-/**
- * Sends the changes over a live connection of the page's own, evenly spread, and resolves once the
- * server has confirmed all. The page needs an address of the server, but not the app, which would
- * take the computer's time from the page that is measured.
- */
-function sendChanges(
-  page: Page,
-  diagramId: string,
-  appVersion: string,
-  changes: Operation[],
-  firstNumber: number,
-): Promise<void> {
-  const batches = changes.map((operation, position) => ({
-    type: "batch",
-    batch_id: `0193b8a0-0000-7000-8000-${(firstNumber + position).toString(16).padStart(12, "0")}`,
-    created_ids: [],
-    operations: [operation],
-  }));
-  return page.evaluate(
-    ({ path, version, messages, pauseMilliseconds }) =>
-      new Promise<void>((resolve, reject) => {
-        const socket = new WebSocket(`${location.origin.replace(/^http/, "ws")}${path}`);
-        const waiting = new Set(messages.map((message) => message.batch_id));
-        let revision = 1;
-        let sentCount = 0;
-        let timer: ReturnType<typeof setInterval> | undefined;
-        const end = (finish: () => void) => {
-          clearInterval(timer);
-          finish();
-          socket.close();
-        };
-        const sendNext = () => {
-          const message = messages[sentCount];
-          if (message === undefined) {
-            clearInterval(timer);
-            return;
-          }
-          sentCount += 1;
-          socket.send(JSON.stringify({ ...message, base_revision: revision }));
-        };
-        socket.onopen = () =>
-          socket.send(JSON.stringify({ type: "join", revision, app_version: version }));
-        socket.onmessage = ({ data }) => {
-          const message = JSON.parse(String(data)) as {
-            type: string;
-            revision?: number;
-            batch_id?: string;
-          };
-          if (message.type === "joined") {
-            revision = message.revision ?? revision;
-            timer = setInterval(sendNext, pauseMilliseconds);
-          } else if (message.type === "batch") {
-            revision = Math.max(revision, message.revision ?? 0);
-            waiting.delete(message.batch_id ?? "");
-            if (waiting.size === 0) {
-              end(resolve);
-            }
-          } else if (message.type === "refused" || message.type === "reload_needed") {
-            end(() => reject(new Error(`the server answered ${String(data)}`)));
-          }
-        };
-        socket.onclose = ({ code }) => end(() => reject(new Error(`closed with ${code}`)));
-      }),
-    {
-      path: `/api/diagrams/${diagramId}/live`,
-      version: appVersion,
-      messages: batches,
-      pauseMilliseconds: 1000 / budget.changesPerSecond,
-    },
-  );
-}
-
-/** Puts Ada's page at the server's address without the app, and tells the server's version. */
-async function openWithoutApp(adaPage: Page): Promise<string> {
-  const health = await adaPage.goto("/api/health");
-  return ((await health!.json()) as { version: string }).version;
-}
-
 test(`RT-01.9 ${budget.changesPerSecond} changes a second from another person on ${budget.manyTablesCount} tables make no main-thread task over ${budget.longestTaskMilliseconds} ms`, async ({
   page,
   request,
@@ -359,69 +275,6 @@ test("the longest tasks of typing code while another person changes 2,000 tables
   await page.waitForTimeout(1000);
   const withChanges = await recordWhile(page, typeWords);
   console.log(describeReport("Typing code with changes", withChanges));
-  await sending;
-  await adaPage.context().close();
-});
-
-// Fails nothing yet: PR-03.7 is `proposals-panel`'s, which starts with these numbers.
-test("the longest tasks of a review of 200 changed tables of 2,000 while it opens and while another person changes the diagram, for the log", async ({
-  page,
-  request,
-  browser,
-  server,
-}) => {
-  test.setTimeout(240_000);
-  await page.addInitScript(installFrameRecorder);
-  const { id, tables, adaPage } = await openLargeDiagram(
-    { page, request, browser },
-    server.origin,
-    budget.manyTablesCount,
-  );
-  const appVersion = await openWithoutApp(adaPage);
-  await page.waitForTimeout(3000);
-  await measureRefresh(page);
-  const touchedCount = 200;
-  const reviewRequest = {
-    title: "Rename the last columns",
-    operations: tables
-      .filter((_, tableNumber) => tableNumber % (tables.length / touchedCount) === 0)
-      .map((table): ReviewedOperation => ({
-        op: "column.update",
-        id: table.columns.at(-1)!.id,
-        set: { name: "reviewed" },
-      })),
-    undoLabel: "Rename the last columns",
-  };
-  // The second opening has the review's code and a warmed up page.
-  for (const opening of ["first", "second"]) {
-    if (opening === "second") {
-      await closeReview(page).click();
-      await expect(changeReview(page)).toHaveCount(0);
-      await page.waitForTimeout(1000);
-    }
-    let openedAfter = 0;
-    const report = await recordWhile(page, async () => {
-      const startedAt = Date.now();
-      await handOverChanges(page, reviewRequest);
-      await expectReview(page, reviewRequest.title);
-      openedAfter = Date.now() - startedAt;
-      await page.waitForTimeout(1000);
-    });
-    console.log(
-      describeReport(`Opening a review, the ${opening} time (${openedAfter} ms)`, report),
-    );
-  }
-  await expect(reviewCounts(page)).toContainText(`${touchedCount} changed`);
-  const sending = sendChanges(
-    adaPage,
-    id,
-    appVersion,
-    makeChanges(tables, 8 * budget.changesPerSecond, 1),
-    1,
-  );
-  await page.waitForTimeout(1500);
-  const following = await recordWhile(page, () => page.waitForTimeout(5000));
-  console.log(describeReport("An open review with changes", following));
   await sending;
   await adaPage.context().close();
 });

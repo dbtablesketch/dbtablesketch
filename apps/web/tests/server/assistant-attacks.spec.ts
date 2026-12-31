@@ -1,9 +1,6 @@
 // Texts that attack, from the provider and from the person (AI-01.8), against the real binary and a
 // provider inside the test: in the chat, in the line of counts, in the review and in the diagram once the
 // changes are applied. The preview has each text alone on both sides (`assistant-preview.spec.ts`).
-import type { Operation } from "@dbtablesketch/core-protocol";
-import type { Page } from "@playwright/test";
-
 import { attackTexts } from "../../src/lib/features/discussions/message-text/attack-texts";
 import {
   applyChanges,
@@ -24,7 +21,13 @@ import {
   suggestionReviewTitle,
   viewChanges,
 } from "./assistant-steps";
-import { followAttacks, readTracesOfAttacks } from "./attack-steps";
+import {
+  attackOperations,
+  followAttacks,
+  imageText,
+  readTracesInReviewList,
+  readTracesOfAttacks,
+} from "./attack-steps";
 import { openOnlineShop, storedDocument, storeOnlineShop } from "./diagram-steps";
 import {
   startFakeAssistantProvider,
@@ -51,45 +54,6 @@ test.beforeEach(async ({ page }) => {
   await openOnlineShop(page);
 });
 test.afterEach(() => provider.close());
-
-const imageText = "<img src=x onerror=alert(1)>";
-
-/** Each text as the name and the comment of a table and of its column, and as a note. */
-const attackOperations: Operation[] = attackTexts.flatMap((text, number): Operation[] => [
-  {
-    op: "table.add",
-    table: {
-      id: `new_table_${number}`,
-      name: text,
-      comment: text,
-      columns: [
-        {
-          id: `new_column_${number}`,
-          name: text,
-          comment: text,
-          type: { name: "bigint", params: [], array_dims: 0 },
-        },
-      ],
-    },
-  },
-  { op: "note.add", note: { id: `new_note_${number}`, name: text, content: text } },
-]);
-
-/** Scrolls through the whole list, of which only the rows near the view are drawn. */
-async function readTracesInReviewList(page: Page): Promise<string[]> {
-  const traces: string[] = [];
-  let isAtEnd = false;
-  while (!isAtEnd) {
-    traces.push(...(await readTracesOfAttacks(page)));
-    isAtEnd = await reviewList(page).evaluate(async (list) => {
-      const scrollTopBefore = list.scrollTop;
-      list.scrollTop += list.clientHeight;
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      return list.scrollTop === scrollTopBefore;
-    });
-  }
-  return traces;
-}
 
 test("AI-01.8 attack texts do nothing in the chat, the counts, the review, the diagram and its undo step", async ({
   page,

@@ -43,7 +43,7 @@ Legend
 - CV-19 The real canvas looks and behaves like the design preview for every
   feature both have, checked by comparing them in CI (owner, 2026-12-02)
 - CV-20 Presentation mode: the canvas alone, read-only, with pen, highlighter,
-  laser pointer, arrow, box, text and eraser; drawings are never saved
+  laser pointer, arrow, box, text, move and eraser; drawings are never saved
 - CV-21 Focus mode (F): dims tables not linked to the selected ones
 - CV-22 Column display: every column, key columns only or table names only
 - CV-23 Issue badges on tables, opening the Issues panel
@@ -636,6 +636,8 @@ Five templates on the start page, not a gallery (D28, owner, 2026-12-27).
 - AC-05 Password reset by email
 - AC-06 Email notifications: confirmed address, a choice for each kind,
   unsubscribe link
+- AC-07 A photo for the avatar: made small in the browser, the original is not
+  kept (owner 2026-12-31, D40)
 
 Self-host note: instance setup (first admin), SMTP config, user management
 and an optional public sign-up toggle.
