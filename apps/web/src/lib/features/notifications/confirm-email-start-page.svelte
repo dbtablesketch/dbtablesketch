@@ -22,7 +22,7 @@
   const confirmEmailState = new ConfirmEmailState({
     currentUser: () => authClient.currentUser(),
     confirmEmail: (token) => accountClient.confirmEmail(token),
-    signOut: () => signOutHere(authClient, accountClient),
+    signOut: async () => void (await signOutHere(authClient, accountClient)),
     forgetToken: () => tokenKeeper.forget(),
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- the resolved sign-in page with its query
     onSignedOut: () => void goto(signInHref),

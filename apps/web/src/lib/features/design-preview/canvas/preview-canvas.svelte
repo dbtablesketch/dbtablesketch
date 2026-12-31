@@ -64,6 +64,7 @@
     visibleRouteHandles,
   } from "#lib/features/canvas-ui/manual-route.ts";
   import PresentationBar from "../../canvas-ui/presentation/presentation-bar.svelte";
+  import { presentationCursors } from "../../canvas-ui/presentation/presentation-cursors.ts";
   import PresentationLayer from "../../canvas-ui/presentation/presentation-layer.svelte";
   import PresentationTextField from "../../canvas-ui/presentation/presentation-text-field.svelte";
   import type {
@@ -1364,21 +1365,9 @@
   }
 
   /** While presenting, every part of the canvas shows the tool's cursor. */
-  const presentationCursor = $derived.by(() => {
-    if (!editor.isPresenting) {
-      return "";
-    }
-    const tool = editor.presentation.tool;
-    if (tool === "pan") {
-      return "**:cursor-grab! cursor-grab!";
-    }
-    if (tool === "text") {
-      return "**:cursor-text! cursor-text!";
-    }
-    return tool === "laser"
-      ? "**:cursor-none! cursor-none!"
-      : "**:cursor-crosshair! cursor-crosshair!";
-  });
+  const presentationCursor = $derived(
+    editor.isPresenting ? presentationCursors[editor.presentation.tool] : null,
+  );
 
   /** Keeps the laser's trail fading while it has points. */
   function fadeLaserTrail() {
@@ -2158,9 +2147,14 @@
       ? 'blueprint-grid'
       : ''} h-full w-full overflow-auto bg-local {editor.tool === 'pan' || isSpaceHeld
       ? 'cursor-grab'
-      : 'cursor-default'} {gesture?.kind === 'pan' && gesture.hasMoved
+      : 'cursor-default'} {gesture?.kind === 'pan' &&
+    gesture.hasMoved &&
+    (presentationCursor === null || presentationCursor === presentationCursors.pan)
       ? 'cursor-grabbing!'
-      : ''} {gesture?.kind === 'connect' ? 'cursor-crosshair!' : ''} {presentationCursor}"
+      : ''} {gesture?.kind === 'connect' ? 'cursor-crosshair!' : ''} {presentationCursor === null
+      ? ''
+      : 'presentation-cursor'}"
+    style:--presentation-cursor={presentationCursor}
     onpointerdowncapture={handlePresentationPointerDown}
     ondblclickcapture={(event) => {
       if (!editor.isPresenting) {
@@ -2397,7 +2391,7 @@
               now={laserClock}
               editingStrokeId={textDraft?.strokeId ?? null}
               laserColor={editor.presentation.color}
-              laserSize={editor.presentation.size}
+              laserSize={editor.presentation.laserSize}
             />
             {#if textDraft}
               <PresentationTextField

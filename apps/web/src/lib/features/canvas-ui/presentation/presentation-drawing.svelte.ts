@@ -137,7 +137,10 @@ export class PresentationDrawing {
   /** The laser pointer is the tool presenting starts with (owner, 2026-12-02). */
   tool = $state<PresentationTool>("laser");
   color = $state<DrawingColorName>("red");
-  size = $state<StrokeSize>("medium");
+  /** The laser's own size, thick at first so that everybody sees it (owner, 2026-12-31). */
+  laserSize = $state<StrokeSize>("thick");
+  /** The size of what every other tool draws and writes. */
+  private drawingSize = $state<StrokeSize>("medium");
   strokes = $state<DrawingStroke[]>([]);
   /** The stroke being drawn, shown before it is added. */
   draftStroke = $state<DrawingStroke | null>(null);
@@ -149,9 +152,22 @@ export class PresentationDrawing {
   canUndo = $derived(this.undoStack.length > 0);
   canRedo = $derived(this.redoStack.length > 0);
 
+  /** The chosen tool's size, which the bar shows and changes. */
+  get size(): StrokeSize {
+    return this.tool === "laser" ? this.laserSize : this.drawingSize;
+  }
+
+  set size(size: StrokeSize) {
+    if (this.tool === "laser") {
+      this.laserSize = size;
+    } else {
+      this.drawingSize = size;
+    }
+  }
+
   /** The width a new stroke gets in diagram units at this zoom. */
   strokeWidth(tool: DrawingStroke["tool"], zoom: number): number {
-    const pixels = strokeSizePixels[this.size] * (tool === "highlighter" ? 4 : 1);
+    const pixels = strokeSizePixels[this.drawingSize] * (tool === "highlighter" ? 4 : 1);
     return pixels / zoom;
   }
 
@@ -225,7 +241,7 @@ export class PresentationDrawing {
 
   /** The text size a new text gets in diagram units at this zoom. */
   textSize(zoom: number): number {
-    return textSizePixels[this.size] / zoom;
+    return textSizePixels[this.drawingSize] / zoom;
   }
 
   /** The topmost text whose box holds the point, for editing it. */

@@ -72,6 +72,7 @@
   import DotGrid from "#lib/features/canvas-ui/dot-grid.svelte";
   import { handleCanvasKeyboard } from "./canvas-keyboard.ts";
   import { keepFocusedControlInView } from "./focused-control-view.ts";
+  import { presentationCursors } from "#lib/features/canvas-ui/presentation/presentation-cursors.ts";
   import PresentationLayer from "#lib/features/canvas-ui/presentation/presentation-layer.svelte";
   import PresentationTextField from "#lib/features/canvas-ui/presentation/presentation-text-field.svelte";
   import type {
@@ -244,21 +245,9 @@
     canvas.isEditable && canvas.tool === "select" && !isSpaceHeld,
   );
   /** While presenting, every part of the canvas shows the tool's cursor, as in the preview. */
-  const presentationCursor = $derived.by(() => {
-    if (!layout.isPresenting) {
-      return "";
-    }
-    const tool = layout.presentation.tool;
-    if (tool === "pan") {
-      return "is-presenting **:cursor-grab! cursor-grab!";
-    }
-    if (tool === "text") {
-      return "is-presenting **:cursor-text! cursor-text!";
-    }
-    return tool === "laser"
-      ? "is-presenting **:cursor-none! cursor-none!"
-      : "is-presenting **:cursor-crosshair! cursor-crosshair!";
-  });
+  const presentationCursor = $derived(
+    layout.isPresenting ? presentationCursors[layout.presentation.tool] : null,
+  );
   /** Drawing needs every column's connection point, so the full level only (Anchors). */
   const canDrawRelationships = $derived(areTablesDraggable && detail === "full");
   let viewSize = $state({ width: 0, height: 0 });
@@ -2737,8 +2726,13 @@
     ? 'is-connecting'
     : ''} {flowViewport.zoom < restingDotsUnpaintedBelowZoom
     ? 'resting-dots-unpainted'
-    : ''} {presentationCursor}"
+    : ''} {presentationCursor === null
+    ? ''
+    : 'is-presenting presentation-cursor'} {presentationCursor === presentationCursors.pan
+    ? 'is-presenting-with-pan'
+    : ''}"
   style="--canvas-zoom: {styledZoom};"
+  style:--presentation-cursor={presentationCursor}
   data-detail={detail}
   data-testid="diagram-canvas"
   onpointerdowncapture={handlePointerDownCapture}
@@ -2870,7 +2864,7 @@
           now={laserClock}
           editingStrokeId={textDraft?.strokeId ?? null}
           laserColor={layout.presentation.color}
-          laserSize={layout.presentation.size}
+          laserSize={layout.presentation.laserSize}
         />
       </ViewportPortal>
     {/if}
@@ -3062,6 +3056,17 @@
      (table-node.svelte), not the browser's outline around the node. */
   .diagram-canvas :global(.svelte-flow__node:focus-visible) {
     outline: none;
+  }
+  /* Svelte Flow shows its hand on a layer over the pane, at all times. Here the layer has the pane's
+     own cursor, an arrow as in the design preview, but while the canvas is dragged. */
+  .diagram-canvas :global(.svelte-flow__pane:not(.dragging)::before) {
+    cursor: inherit;
+  }
+  .is-presenting-with-pan :global(.svelte-flow__pane.dragging::before) {
+    cursor: grabbing !important;
+  }
+  .diagram-canvas.is-connecting :global(.svelte-flow__pane) {
+    cursor: crosshair;
   }
   .canvas-pan-cursor :global(.svelte-flow__pane),
   .canvas-pan-cursor :global(.svelte-flow__node) {
