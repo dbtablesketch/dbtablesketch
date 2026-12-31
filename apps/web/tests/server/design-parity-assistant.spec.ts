@@ -135,7 +135,8 @@ for (const theme of themes) {
     }
     // Outside of the menu's round corners its picture has the canvas behind it, which is another one here.
     await compareWithStyle(
-      'body > div:not(:has([role="menu"])) { visibility: hidden !important; }',
+      // By opacity, which nothing inside of an element can take back for itself.
+      `body *:not([role="menu"], [role="menu"] *, :has([role="menu"])) { opacity: 0 !important; }`,
       "the AI menu",
       '[role="menu"]',
     );

@@ -37,7 +37,11 @@ test.beforeEach(async () => {
     () => turns.shift() ?? { text: "Eight tables." },
   );
 });
-test.afterEach(() => provider.close());
+test.afterEach(async ({ page }) => {
+  // Other scripts can still be on their way through the route of `catchCardsCode`.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await provider.close();
+});
 
 async function openShopWithAssistant(page: Page): Promise<void> {
   await storeOnlineShop(page);
