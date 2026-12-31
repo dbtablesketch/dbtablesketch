@@ -18,6 +18,10 @@ A person clicks a spot, types and sends.
 - Unsent text: `message-drafts.svelte.ts` keeps it for each thread and for a new one, and asks before the page is left.
 - When the object is deleted meanwhile, DS-05.5's offer of the whole diagram: the pin is then a free one on the same spot.
 - The level can change while the tool is chosen or the field is open.
+- Work locally: do not push. The adviser pushes the branch after each part it has read; no pull request is open, so no CI runs on it.
+- `fix/presentation-cursors` is in `develop` now (`706e9e25`): each tool has a pointer of its own there (`presentation-cursors.ts`), and Select has the arrow. This branch does not have it; the adviser brings `develop` in later. Give the Thread tool its cursor by `thread-cursor.ts` alone, so the two do not meet.
+- The preview shows the dots of a table's columns under the pointer while the tool is chosen. On the real canvas they must not start a line, and in the preview they go too (CV-19).
+- Another session works on files that hold a diagram: leave the import and export dialogs alone. This part needs no `cargo` command.
 
 ## Code
 
