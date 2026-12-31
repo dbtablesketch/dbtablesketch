@@ -308,8 +308,9 @@ Milestone 1.0.0:
   the task's first part. Nothing waits for the owner's look
 - `assistant-server` keeps its section on the settings page out of the build
   until `assistant-panel`, so no beta offers a provider that nothing uses. From
-  `proposals-server` until `proposals-panel` has merged no beta is released,
-  since an agent could send what nobody can see
+  `proposals-server` until `proposals-panel` had merged no beta was released,
+  since an agent could send what nobody could see. With `proposals-panel` merged
+  betas may be released again
 - The function that gives made objects their ids, the text of a schema with ids
   and `patch.review` are made once, in `change-review`; the marks around a
   diagram's texts and the 48,000 characters (MC-07.5, MC-07.6) once, in

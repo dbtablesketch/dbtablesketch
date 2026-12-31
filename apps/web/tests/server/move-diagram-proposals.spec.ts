@@ -9,23 +9,8 @@ import { makeTeamTokenThroughApi } from "./api-token-steps";
 import { cardOf, openCardMenu } from "./dashboard-pages";
 import { onlineShopId, pageInAnotherBrowser } from "./diagram-steps";
 import { startDiscussionThroughApi } from "./discussion-steps";
+import { sendProposal } from "./proposal-steps";
 import { expect, test } from "./server-fixture";
-
-/** A program with this token proposes a column for the online shop. */
-async function sendProposal(origin: string, tokenText: string, title: string): Promise<void> {
-  const answer = await fetch(`${origin}/v1/diagrams/${onlineShopId}/proposals`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${tokenText}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      title,
-      patch: {
-        version: 1,
-        ops: [{ op: "column.add", table_id: "users", column: { id: "born_on", name: "born_on" } }],
-      },
-    }),
-  });
-  expect(answer.status).toBe(201);
-}
 
 async function openProposalCount(request: APIRequestContext): Promise<number> {
   const answer = await request.get(`/api/diagrams/${onlineShopId}/proposals`);

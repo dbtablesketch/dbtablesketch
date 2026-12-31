@@ -833,6 +833,10 @@ jobs:
         name: Install Chromium for Playwright
         working-directory: apps/web
         run: bunx playwright install --with-deps chromium
+      # GitHub's runners do not all have the same processor, and the budgets are in milliseconds.
+      - if: needs.changes.outputs.canvas == 'true'
+        name: The processor of this runner
+        run: lscpu | grep -E "^(Model name|CPU\(s\)|CPU max MHz|BogoMIPS|L3 cache)"
       - if: needs.changes.outputs.canvas == 'true'
         name: Canvas, core and live editing speed within the budgets
         working-directory: apps/web

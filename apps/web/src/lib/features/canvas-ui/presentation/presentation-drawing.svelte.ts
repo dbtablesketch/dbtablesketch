@@ -4,7 +4,7 @@
 // laser pointer leaves only a short fading trail.
 
 export type PresentationTool =
-  "pan" | "pen" | "highlighter" | "laser" | "arrow" | "box" | "text" | "eraser";
+  "pan" | "move" | "pen" | "highlighter" | "laser" | "arrow" | "box" | "text" | "eraser";
 export type DrawingColorName = "red" | "blue" | "green" | "amber" | "ink";
 export type StrokeSize = "thin" | "medium" | "thick";
 
@@ -133,6 +133,16 @@ function strokeSegments(stroke: DrawingStroke): [Point, Point][] {
   return stroke.points.slice(1).map((point, index) => [stroke.points[index] ?? point, point]);
 }
 
+/** Whether a point lies in the box around two corners. */
+function isInBox(point: Point, first: Point, second: Point): boolean {
+  return (
+    point.x >= Math.min(first.x, second.x) &&
+    point.x <= Math.max(first.x, second.x) &&
+    point.y >= Math.min(first.y, second.y) &&
+    point.y <= Math.max(first.y, second.y)
+  );
+}
+
 export class PresentationDrawing {
   /** The laser pointer is the tool presenting starts with (owner, 2026-12-02). */
   tool = $state<PresentationTool>("laser");
@@ -146,6 +156,17 @@ export class PresentationDrawing {
   draftStroke = $state<DrawingStroke | null>(null);
   /** The laser's recent points with the time they were reached. */
   laserTrail = $state<(Point & { time: number })[]>([]);
+
+  /** Whether the pointer is over a drawing that Move would take. */
+  isOverStroke = $state(false);
+  /** The drawing being moved: where the pointer took it and how far it has to go to move it. */
+  private movedStroke: {
+    id: string;
+    points: Point[];
+    start: Point;
+    threshold: number;
+    hasMoved: boolean;
+  } | null = null;
 
   private undoStack = $state<DrawingStroke[][]>([]);
   private redoStack = $state<DrawingStroke[][]>([]);
@@ -239,6 +260,74 @@ export class PresentationDrawing {
     return true;
   }
 
+  /**
+   * The topmost drawing within `reach` of the point. The inside of a box counts too, but only where
+   * no other drawing is, so what is drawn inside a box can still be taken.
+   */
+  strokeAt(point: Point, reach: number): DrawingStroke | undefined {
+    const fromTheTop = [...this.strokes].reverse();
+    return (
+      fromTheTop.find((stroke) =>
+        stroke.tool === "text"
+          ? this.isInText(stroke, point)
+          : strokeSegments(stroke).some(
+              ([start, end]) => distanceToSegment(point, start, end) <= reach + stroke.width / 2,
+            ),
+      ) ??
+      fromTheTop.find((stroke) => {
+        const [first, second] = stroke.points;
+        return stroke.tool === "box" && first && second && isInBox(point, first, second);
+      })
+    );
+  }
+
+  /** The pointer moved with the Move tool and no button pressed. */
+  hoverAt(point: Point, reach: number) {
+    this.isOverStroke = this.strokeAt(point, reach) !== undefined;
+  }
+
+  /** Takes the drawing at the point, to be moved; false when there is none. */
+  startMove(point: Point, reach: number): boolean {
+    const stroke = this.strokeAt(point, reach);
+    if (!stroke) {
+      return false;
+    }
+    this.isOverStroke = true;
+    this.movedStroke = {
+      id: stroke.id,
+      points: $state.snapshot(stroke.points) as Point[],
+      start: point,
+      threshold: reach / 2,
+      hasMoved: false,
+    };
+    return true;
+  }
+
+  /** Moves the taken drawing along with the pointer. The whole drag is one drawing undo step. */
+  moveTo(point: Point) {
+    const moved = this.movedStroke;
+    if (!moved) {
+      return;
+    }
+    const deltaX = point.x - moved.start.x;
+    const deltaY = point.y - moved.start.y;
+    if (!moved.hasMoved) {
+      if (Math.hypot(deltaX, deltaY) < moved.threshold) {
+        return;
+      }
+      moved.hasMoved = true;
+      this.record();
+    }
+    const points = moved.points.map(({ x, y }) => ({ x: x + deltaX, y: y + deltaY }));
+    this.strokes = this.strokes.map((stroke) =>
+      stroke.id === moved.id ? { ...stroke, points } : stroke,
+    );
+  }
+
+  finishMove() {
+    this.movedStroke = null;
+  }
+
   /** The text size a new text gets in diagram units at this zoom. */
   textSize(zoom: number): number {
     return textSizePixels[this.drawingSize] / zoom;
@@ -247,17 +336,13 @@ export class PresentationDrawing {
   /** The topmost text whose box holds the point, for editing it. */
   textAt(point: Point): DrawingStroke | undefined {
     return [...this.strokes].reverse().find((stroke) => {
-      if (stroke.tool !== "text") {
-        return false;
-      }
-      const bounds = textBounds(stroke);
-      return (
-        point.x >= bounds.x &&
-        point.x <= bounds.x + bounds.width &&
-        point.y >= bounds.y &&
-        point.y <= bounds.y + bounds.height
-      );
+      return stroke.tool === "text" && this.isInText(stroke, point);
     });
+  }
+
+  private isInText(stroke: DrawingStroke, point: Point): boolean {
+    const { x, y, width, height } = textBounds(stroke);
+    return isInBox(point, { x, y }, { x: x + width, y: y + height });
   }
 
   /**
@@ -303,6 +388,7 @@ export class PresentationDrawing {
     if (this.strokes.length === 0) {
       return;
     }
+    this.finishMove();
     this.record();
     this.strokes = [];
   }
@@ -312,6 +398,7 @@ export class PresentationDrawing {
     if (!previous) {
       return;
     }
+    this.finishMove();
     this.undoStack = this.undoStack.slice(0, -1);
     this.redoStack = [...this.redoStack, $state.snapshot(this.strokes) as DrawingStroke[]];
     this.strokes = previous;
@@ -322,6 +409,7 @@ export class PresentationDrawing {
     if (!next) {
       return;
     }
+    this.finishMove();
     this.redoStack = this.redoStack.slice(0, -1);
     this.undoStack = [...this.undoStack, $state.snapshot(this.strokes) as DrawingStroke[]];
     this.strokes = next;
@@ -346,6 +434,8 @@ export class PresentationDrawing {
   /** Presenting ended: every drawing and its history go, and the laser is picked again. */
   reset() {
     this.tool = "laser";
+    this.finishMove();
+    this.isOverStroke = false;
     this.strokes = [];
     this.draftStroke = null;
     this.laserTrail = [];

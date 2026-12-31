@@ -72,7 +72,10 @@
   import DotGrid from "#lib/features/canvas-ui/dot-grid.svelte";
   import { handleCanvasKeyboard } from "./canvas-keyboard.ts";
   import { keepFocusedControlInView } from "./focused-control-view.ts";
-  import { presentationCursors } from "#lib/features/canvas-ui/presentation/presentation-cursors.ts";
+  import {
+    presentationCursorOf,
+    presentationCursors,
+  } from "#lib/features/canvas-ui/presentation/presentation-cursors.ts";
   import PresentationLayer from "#lib/features/canvas-ui/presentation/presentation-layer.svelte";
   import PresentationTextField from "#lib/features/canvas-ui/presentation/presentation-text-field.svelte";
   import type {
@@ -246,7 +249,7 @@
   );
   /** While presenting, every part of the canvas shows the tool's cursor, as in the preview. */
   const presentationCursor = $derived(
-    layout.isPresenting ? presentationCursors[layout.presentation.tool] : null,
+    layout.isPresenting ? presentationCursorOf(layout.presentation) : null,
   );
   /** Drawing needs every column's connection point, so the full level only (Anchors). */
   const canDrawRelationships = $derived(areTablesDraggable && detail === "full");
@@ -305,7 +308,7 @@
   const rectangleLines = $derived.by(() => {
     const lines: RectangleLine[] = [];
     for (const data of renderCache.objects.values()) {
-      if (data.kind === "relationship") {
+      if (data.kind === "relationship" && !canvas.hiddenObjectIds.has(data.id)) {
         lines.push({ fromTableId: data.from.table_id, toTableId: data.to.table_id });
       }
     }
@@ -531,6 +534,7 @@
     localBoxesVersion: number;
     /** While the tables are rectangles (PF-01.6), only groups and notes are built. */
     isDrawingRectangles: boolean;
+    hiddenObjectIds: ReadonlySet<Id>;
   };
   let builtFrom: BuildSource | null = null;
   /**
@@ -554,7 +558,8 @@
       first.lineLabels === second.lineLabels &&
       first.dialect === second.dialect &&
       first.localBoxesVersion === second.localBoxesVersion &&
-      first.isDrawingRectangles === second.isDrawingRectangles
+      first.isDrawingRectangles === second.isDrawingRectangles &&
+      first.hiddenObjectIds === second.hiddenObjectIds
     );
   }
 
@@ -583,6 +588,7 @@
       dialect: session.dialect,
       localBoxesVersion,
       isDrawingRectangles,
+      hiddenObjectIds: canvas.hiddenObjectIds,
     };
     const selectedIds = selection.selectedIdSet;
     const selectedRelationshipId = selection.selectedRelationshipId;
@@ -612,8 +618,12 @@
         buildContext = update.context;
         nodes = withReplaced(nodes, update.nodes);
         // A line a selection highlights leaves the plain lines layer for an edge, and back.
-        edges = withChanged(edges, update.edges, update.removedEdgeIds);
-        plainLines = withChanged(plainLines, update.plainLines, update.removedPlainLineIds);
+        edges = withChanged(edges, canvas.withoutHidden(update.edges), update.removedEdgeIds);
+        plainLines = withChanged(
+          plainLines,
+          canvas.withoutHidden(update.plainLines),
+          update.removedPlainLineIds,
+        );
         return;
       }
       // While the tables are rectangles, Svelte Flow holds no table nodes and no lines
@@ -645,7 +655,12 @@
       reusablePlainLines = built.reusablePlainLines;
       builtFrom = source;
       buildContext = built.context;
-      const show = () => showInBatches(built.nodes, built.edges, built.plainLines);
+      const show = () =>
+        showInBatches(
+          canvas.withoutHidden(built.nodes),
+          canvas.withoutHidden(built.edges),
+          canvas.withoutHidden(built.plainLines),
+        );
       if (!isInSteps) {
         show();
         return;
@@ -1915,7 +1930,7 @@
   const lassoRectangle = $derived(lasso?.hasMoved ? lassoBox(lasso.start, lasso.end) : null);
 
   /** How far the eraser reaches, in screen pixels, as in the design preview. */
-  const eraserReachPixels = 8;
+  const drawingReachPixels = 8;
 
   /** The laser trail's clock: the time of the last fade step, for the layer's fading. */
   let laserClock = $state(0);
@@ -1975,7 +1990,13 @@
 
   /** The laser pointer follows the pointer while presenting (CV-20.4). */
   function handlePresentationPointerMove(event: PointerEvent) {
-    if (!layout.isPresenting || layout.presentation.tool !== "laser") {
+    if (!layout.isPresenting) {
+      return;
+    }
+    if (layout.presentation.tool === "move" && event.buttons === 0) {
+      layout.presentation.hoverAt(flowPointOf(event), drawingReachPixels / flowViewport.zoom);
+    }
+    if (layout.presentation.tool !== "laser") {
       return;
     }
     layout.presentation.moveLaser(flowPointOf(event), performance.now());
@@ -2003,7 +2024,8 @@
    * the laser pointer a main-button press reaches Svelte Flow, which pans (tables, notes and lines
    * ignore the pointer while presenting, see the style below); any other button pans with every
    * tool, as in the design preview. Pen, highlighter, arrow and box draw a stroke, and the eraser
-   * removes each drawing it touches, a whole drag being one undo step. The Text tool opens a text
+   * removes each drawing it touches, a whole drag being one undo step. Move takes the drawing under
+   * the pointer (CV-20.12), and pans where there is none. The Text tool opens a text
    * box where it is pressed, or edits the text there (CV-20.5); a press anywhere first saves the
    * text being typed.
    */
@@ -2023,6 +2045,19 @@
       }
     }
     if ((tool === "pan" || tool === "laser") && event.button === 0) {
+      return;
+    }
+    if (tool === "move" && event.button === 0) {
+      if (!drawing.startMove(flowPointOf(event), drawingReachPixels / flowViewport.zoom)) {
+        return;
+      }
+      event.stopPropagation();
+      event.preventDefault();
+      trackPointer(
+        event,
+        (moveEvent) => drawing.moveTo(flowPointOf(moveEvent)),
+        () => drawing.finishMove(),
+      );
       return;
     }
     event.stopPropagation();
@@ -2046,14 +2081,14 @@
       }
       return;
     }
-    if (tool === "pan" || tool === "laser") {
+    if (tool === "pan" || tool === "laser" || tool === "move") {
       return;
     }
     const point = flowPointOf(event);
     if (tool === "eraser") {
-      let hasErased = drawing.eraseAt(point, eraserReachPixels / flowViewport.zoom, true);
+      let hasErased = drawing.eraseAt(point, drawingReachPixels / flowViewport.zoom, true);
       trackPointer(event, (moveEvent) => {
-        const reach = eraserReachPixels / flowViewport.zoom;
+        const reach = drawingReachPixels / flowViewport.zoom;
         if (drawing.eraseAt(flowPointOf(moveEvent), reach, !hasErased)) {
           hasErased = true;
         }
@@ -2894,7 +2929,7 @@
   {#if isDrawingRectangles}
     <TableRectanglesLayer
       bind:this={rectanglesLayer}
-      tables={index.tables}
+      tables={canvas.withoutHidden(index.tables)}
       lines={rectangleLines}
       view={screenView}
       selectedTableIds={selection.selectedIdSet}

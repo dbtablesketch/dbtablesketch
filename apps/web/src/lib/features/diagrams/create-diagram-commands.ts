@@ -29,6 +29,7 @@ import { openFileInEditor, type OpenFilePlace } from "./open-file-command.ts";
 import type { OpenedFileHandOff } from "./opened-files.ts";
 import type { RestoreSteps } from "./restore-steps.ts";
 import { describeNotRestored, describeRefusedStep } from "./refused-step.ts";
+import type { StepNotes } from "./step-notes.ts";
 import { describeStorageProblem, linkedFilePath } from "./save-places.ts";
 
 type CommandOptions = {
@@ -82,6 +83,8 @@ type CommandOptions = {
   nameOfUser?: (userId: string) => string | null;
   /** The restores among the steps, for the notice of one that stays (RT-05.5). */
   restoreSteps?: RestoreSteps;
+  /** What is known of single steps, such as applied proposals (PR-04.4). */
+  stepNotes?: StepNotes;
   /** The current time as ISO 8601. */
   now: () => string;
   /**
@@ -389,17 +392,22 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
       return;
     }
     await session.whenEditsSettle();
-    const label = kind === "undo" ? session.history.undoLabel : session.history.redoLabel;
+    const { history: steps } = session;
+    const label = kind === "undo" ? steps.undoLabel : steps.redoLabel;
+    const note = options.stepNotes?.of(kind === "undo" ? steps.undoStep : steps.redoStep);
     try {
       const notRestored = await (kind === "undo" ? session.undo() : session.redo());
       options.restoreSteps?.turned(kind, label);
       if (label) {
-        showUndoMessage(kind, label, () => void runOpposite(), describeNotRestored(notRestored));
+        showUndoMessage(kind, label, () => void runOpposite(), {
+          description: describeNotRestored(notRestored),
+          offer: kind === "undo" ? note?.offerAfterUndo : undefined,
+        });
       }
     } catch (error) {
       const { nameOfUser, restoreSteps } = options;
-      const versionBeforeRestore = restoreSteps?.versionBefore(kind, label);
-      const refusal = describeRefusedStep(kind, error, { nameOfUser, versionBeforeRestore });
+      const versionBefore = note?.versionBefore ?? restoreSteps?.versionBefore(kind, label);
+      const refusal = describeRefusedStep(kind, error, { nameOfUser, versionBefore });
       if (refusal === null) {
         throw error;
       }

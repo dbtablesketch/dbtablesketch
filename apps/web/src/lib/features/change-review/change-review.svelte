@@ -7,17 +7,19 @@
   import "#lib/features/canvas-ui/change-marks.css";
   import "./change-review.css";
 
-  import { onMount, untrack } from "svelte";
+  import { onMount, untrack, type Snippet } from "svelte";
 
   import { appVersion } from "#lib/app-info.ts";
   import { startCoreWorker } from "#lib/core";
   import ReadOnlyCanvas, { type CanvasPlace } from "#lib/features/shell/read-only-canvas.svelte";
   import { changeReviewMessages as labels } from "#lib/i18n/change-review-messages.ts";
   import { CoreSession } from "#lib/state/core-session.svelte.ts";
+  import { nextTask } from "#lib/state/next-task.ts";
   import type { Viewport } from "#lib/state/viewport-state.svelte.ts";
 
   import ChangeReviewBar from "./change-review-bar.svelte";
   import ChangeReviewList from "./change-review-list.svelte";
+  import { meantChanges, type ChangesThatDoNotFit } from "./meant-changes.ts";
   import {
     reviewedChanges,
     type ReviewedChanges,
@@ -29,6 +31,12 @@
     title: string;
     /** The patch as the core tried it; null until it has, or when it does not run. */
     reviewed: ReviewedPatch | null;
+    /** In place of `reviewed`, what is known of changes that do not run (PR-05.2). */
+    unfitting?: ChangesThatDoNotFit | null;
+    /** What the changes are about, above their list, such as who sent them. */
+    about?: Snippet;
+    /** Whether this person may apply the changes at all; without it there is no Apply. */
+    isApplyOffered?: boolean;
     /** Why the changes cannot be applied, in words; Apply is then disabled. */
     refusal?: string | null;
     /** Something to say beside the changes, such as that the diagram has changed. */
@@ -40,9 +48,18 @@
     class?: string;
   };
 
+  type Drawing = {
+    /** Null for changes that do not run. */
+    reviewed: ReviewedPatch | null;
+    readChanges: () => Promise<ReviewedChanges>;
+  };
+
   let {
     title,
     reviewed,
+    unfitting = null,
+    about,
+    isApplyOffered = true,
     refusal = null,
     notice = null,
     onApply,
@@ -58,15 +75,22 @@
   let screen = $state<HTMLElement | null>(null);
   let canvas = $state<ReadOnlyCanvas | null>(null);
   /** What is on the screen; a newer review takes its place once its document is open. */
-  let shown = $state.raw<{ reviewed: ReviewedPatch; changes: ReviewedChanges } | null>(null);
+  let shown = $state.raw<{
+    /** Null for changes that do not run. */
+    reviewed: ReviewedPatch | null;
+    changes: ReviewedChanges;
+  } | null>(null);
   /** Why the newest review could not be drawn. */
   let problem = $state<string | null>(null);
   /** Where the canvas looked, for the next review's canvas. */
   let canvasView = $state.raw<Viewport | null>(null);
   let areLayoutChangesShown = $state(false);
+  let isUnchangedHidden = $state(false);
   let currentKey = $state<string | null>(null);
   let isApplying = $state(false);
-  let lastDrawing = 0;
+  let isDrawing = false;
+  /** The newest review, while an earlier one is still being drawn. */
+  let waitingDrawing: Drawing | null = null;
   let isClosed = false;
 
   onMount(() => {
@@ -79,25 +103,57 @@
 
   $effect(() => {
     const newest = reviewed;
+    const newestUnfitting = unfitting;
     if (newest) {
-      untrack(() => void draw(newest));
+      untrack(
+        () => void drawNext({ reviewed: newest, readChanges: () => reviewedChanges(newest) }),
+      );
+    } else if (newestUnfitting) {
+      untrack(
+        () =>
+          void drawNext({
+            reviewed: null,
+            readChanges: () => meantChanges(newestUnfitting),
+          }),
+      );
     }
   });
 
-  async function draw(newest: ReviewedPatch): Promise<void> {
-    lastDrawing += 1;
-    const drawing = lastDrawing;
-    const isDropped = () => isClosed || drawing !== lastDrawing;
+  /** One after the other, so an earlier review never takes the place of a later one. */
+  async function drawNext(drawing: Drawing): Promise<void> {
+    waitingDrawing = drawing;
     problem = null;
+    if (isDrawing) {
+      return;
+    }
+    isDrawing = true;
+    while (waitingDrawing !== null && !isClosed) {
+      const next: Drawing = waitingDrawing;
+      waitingDrawing = null;
+      await draw(next);
+    }
+    isDrawing = false;
+  }
+
+  /** In several tasks, so that a large diagram never makes the page wait (PR-03.7). */
+  async function draw({ reviewed: newest, readChanges }: Drawing): Promise<void> {
+    const isDropped = () => isClosed || waitingDrawing !== null;
     try {
       await started;
       if (isDropped()) {
         return;
       }
-      const changes = reviewedChanges(newest);
-      await session.open(
-        new TextEncoder().encode(JSON.stringify(changes.comparison.document)).buffer as ArrayBuffer,
-      );
+      const changes = await readChanges();
+      await nextTask();
+      if (isClosed) {
+        return;
+      }
+      const text = JSON.stringify(changes.comparison.document);
+      await nextTask();
+      if (isClosed) {
+        return;
+      }
+      await session.open(new TextEncoder().encode(text).buffer as ArrayBuffer);
       // Shown even when a newer one came meanwhile: it is what the session has open now.
       if (!isClosed) {
         canvasView = canvas?.currentView() ?? canvasView;
@@ -122,6 +178,9 @@
     return row && shown ? { index: currentIndex, text: shown.changes.textOf(row).sentence } : null;
   });
 
+  const noIds: ReadonlySet<string> = new Set();
+  const unchangedIds = $derived(isUnchangedHidden && shown ? shown.changes.unchangedIds() : noIds);
+
   /** Goes to the next or the previous change, round at the ends, and shows it. */
   function step(direction: 1 | -1): void {
     if (steps.length === 0) {
@@ -137,6 +196,10 @@
     }
     currentKey = row.key;
     const place: CanvasPlace = shown.changes.textOf(row).place;
+    if (place.objectIds.some((id) => unchangedIds.has(id))) {
+      // An issue can be at a table that does not change.
+      isUnchangedHidden = false;
+    }
     if (place.objectIds.length > 0) {
       canvas?.locate(place);
     }
@@ -153,13 +216,15 @@
    */
   const canApply = $derived(
     shown !== null &&
+      shown.reviewed !== null &&
       shown.reviewed.answer.digest === reviewed?.answer.digest &&
+      isApplyOffered &&
       shownRefusal === null &&
       !isApplying,
   );
 
   async function apply(): Promise<void> {
-    if (!canApply || !shown) {
+    if (!canApply || !shown?.reviewed) {
       return;
     }
     isApplying = true;
@@ -209,8 +274,12 @@
     stepCount={steps.length}
     {areLayoutChangesShown}
     onShowLayoutChanges={(areShown) => (areLayoutChangesShown = areShown)}
+    isHidingOffered={shown !== null && shown.reviewed !== null}
+    {isUnchangedHidden}
+    onHideUnchanged={(isHidden) => (isUnchangedHidden = isHidden)}
     refusal={shown ? shownRefusal : null}
     notice={shown ? notice : null}
+    {isApplyOffered}
     {canApply}
     {isApplying}
     onPrevious={() => step(-1)}
@@ -226,13 +295,38 @@
             bind:this={canvas}
             {session}
             changeMarks={shown.changes.comparison.marks}
+            hiddenObjectIds={unchangedIds}
             startView={canvasView}
           />
         {/key}
       </div>
-      {#if rows.length > 0}
-        <div class="h-2/5 shrink-0 border-t md:h-auto md:w-96 md:border-t-0 md:border-l">
-          <ChangeReviewList changes={shown.changes} {rows} {currentKey} onChoose={show} />
+      {#if rows.length > 0 || about}
+        <div
+          class="flex h-2/5 shrink-0 flex-col border-t bg-card md:h-auto md:w-96 md:border-t-0 md:border-l"
+        >
+          {#if about}
+            <!-- It scrolls, so the keyboard has to reach it, also where it has no button. -->
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+            <div
+              role="group"
+              aria-label={title}
+              tabindex="0"
+              data-testid="change-review-about"
+              class="max-h-1/2 shrink-0 overflow-y-auto border-b focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            >
+              {@render about()}
+            </div>
+          {/if}
+          {#if shown.reviewed === null}
+            <p class="shrink-0 border-b px-3 py-2 text-xs" data-testid="change-review-as-sent">
+              {labels.asSent}
+            </p>
+          {/if}
+          {#if rows.length > 0}
+            <div class="min-h-0 flex-1">
+              <ChangeReviewList changes={shown.changes} {rows} {currentKey} onChoose={show} />
+            </div>
+          {/if}
         </div>
       {/if}
     {:else if shownRefusal !== null}
