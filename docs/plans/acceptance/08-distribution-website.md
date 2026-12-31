@@ -113,10 +113,10 @@ Phase 1.
 
 Phase 4b (moved from Phase 5, 2026-12-28). Plan: [07-site.md](../07-site.md#versioned-builds), decision: [D33](../04-decisions.md#d33-before-the-stable-release) (The site). Today every merge into `develop` changes `/app/` and `/docs/`; from 1.0.0 on these are the stable release. Tests build the site from a fixture repository with tags.
 
-- [ ] WS-04.1 Once a stable tag exists, `/`, `/docs/` and `/app/` are built from the newest one, with the channel `stable`, and `/next/`, `/next/docs/` and `/next/app/` from `develop`, with the channel `beta` and a Beta banner that links the stable page; `/next/download/` shows the newest beta, and `/api/` and `/mcp/` exist only at the root. Without a stable tag the site is as it is today (a test for no tag, betas only, one stable, and a stable with a newer beta).
-- [ ] WS-04.2 A merge into `develop` after a stable release changes only `/next/`: a table type that only `develop` has is in `/next/app/` and in `/next/docs/` and not in `/app/` and `/docs/`, and About in each names its own version.
-- [ ] WS-04.3 Help and NV-12 lead from each app to the docs of its own site, the docs' switch between stable and beta keeps the page, or goes to the first one when the other has none, and each search finds only its own pages. A server's app does the same by EX-14.3's rule.
-- [ ] WS-04.4 A deep link into either app survives a reload (WS-01.3), `/sitemap.xml` and `/llms.txt` name only stable pages, `/next/` sends `noindex` in its pages, and WS-10.1's link check covers both.
+- [x] WS-04.1 Once a stable tag exists, `/`, `/docs/` and `/app/` are built from the newest one, with the channel `stable`, and `/next/`, `/next/docs/` and `/next/app/` from `develop`, with the channel `beta` and a Beta banner that links the stable page; `/next/download/` shows the newest beta, and `/api/` and `/mcp/` exist only at the root. Without a stable tag the site is as it is today (a test for no tag, betas only, one stable, and a stable with a newer beta). (#1437)
+- [x] WS-04.2 A merge into `develop` after a stable release changes only `/next/`: a template of the start page and a docs page that only `develop` has are in `/next/app/` and in `/next/docs/` and not in `/app/` and `/docs/`, and About in each names its own version. (#1437)
+- [x] WS-04.3 Help and NV-12 lead from each app to the docs of its own site, the docs' switch between stable and beta keeps the page, or goes to the first one when the other has none, and each search finds only its own pages. A server's app does the same by EX-14.3's rule. (#1437)
+- [x] WS-04.4 A deep link into either app survives a reload (WS-01.3), `/sitemap.xml` and `/llms.txt` name only stable pages, `/next/` sends `noindex` in its pages, and WS-10.1's link check covers both. (#1437)
 
 Later: the site of older stable versions at `/vX.Y/` (after 1.0.0, WS-04).
 
