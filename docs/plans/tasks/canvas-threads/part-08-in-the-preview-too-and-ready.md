@@ -17,6 +17,7 @@ The preview does with a pin what the editor does, and every test of the task has
 - The plain preview without `?show=threads` stays as it is (D6): the pixel comparisons hold it.
 - The branch stands on `feat/assistant-findings`. The adviser says when `develop` can be merged in and the pull request opened; until then work locally.
 - No test of parts 1 to 7 has run. Handoff lists them by part.
+- Steps 1 to 3 are for now. End with `Part 8 done` once the preview has it and it is committed; do not push, open no pull request and do not wait for CI. The adviser opens the pull request in a later session, after `feat/assistant-findings` has merged.
 
 ## Code
 
