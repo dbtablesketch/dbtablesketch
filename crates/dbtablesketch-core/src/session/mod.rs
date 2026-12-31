@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::code_mode::{ChangeSource, CodeSession};
 use crate::core::CoreEnvironment;
 use crate::document_lookup::collect_object_ids;
-use crate::editing::History;
+use crate::editing::{History, require_unlocked};
 use crate::geometry::{IndexEntry, ViewOptions, index_entry_for};
 use crate::import::ParsedImport;
 use crate::jobs::RunningJob;
@@ -143,6 +143,30 @@ impl CoreState {
         Ok(&open.diagram)
     }
 
+    /// The open document for a request that changes it: as [`Self::require_editable_document`], and a
+    /// locked diagram refuses with `locked` (DM-12.2).
+    pub fn require_changeable_document(&self, request_type: &str) -> Result<&Diagram, CoreFailure> {
+        let document = self.require_editable_document(request_type)?;
+        require_unlocked(document)?;
+        Ok(document)
+    }
+
+    /// Whether the open diagram is locked. What its DBML text says otherwise waits then, and is read
+    /// once the diagram is unlocked.
+    pub(crate) fn is_code_stopped_by_lock(&mut self) -> bool {
+        let open = self.open.as_ref();
+        let is_locked = open.is_some_and(|open| open.diagram.settings.locked);
+        self.code.is_stopped_by_lock |= is_locked;
+        is_locked
+    }
+
+    /// Lets the text be read that waited for a locked diagram, when it is not locked any more.
+    fn read_code_after_unlocking(&mut self) {
+        if self.code.is_stopped_by_lock && !self.is_code_stopped_by_lock() {
+            self.code.read_after_unlocking();
+        }
+    }
+
     /// The open document for a request that changes it, to change; read-only files refuse with
     /// `unsupported`.
     pub fn require_editable_document_mut(
@@ -229,6 +253,7 @@ impl CoreState {
         self.revision += 1;
         open.diagram.meta.updated_at = environment.now_text();
         open.diagram.meta.app_version.clone_from(&self.app_version);
+        self.read_code_after_unlocking();
         self.announce_change(touched, schema_changed);
         let history_status = self.history.status();
         self.emit("history", &history_status);
@@ -245,6 +270,7 @@ impl CoreState {
         schema_changed: bool,
         is_saved: bool,
     ) {
+        self.read_code_after_unlocking();
         self.revision += 1;
         if is_saved {
             self.saved_revision = self.revision;

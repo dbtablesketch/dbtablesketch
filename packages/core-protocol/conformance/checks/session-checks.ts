@@ -216,6 +216,7 @@ export const sessionChecks: ConformanceCheck[] = [
           relationship_style: "labels",
           autosave_seconds: null,
           comments_collapsed: false,
+          locked: false,
           read_only: false,
           tables: 2,
           columns: 4,

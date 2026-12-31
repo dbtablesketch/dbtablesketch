@@ -36,6 +36,10 @@ comments_collapsed: boolean,
  */
 read_only: boolean, 
 /**
+ * Whether the diagram is locked against changes (DM-12).
+ */
+locked: boolean, 
+/**
  * The number of tables.
  */
 tables: number, 

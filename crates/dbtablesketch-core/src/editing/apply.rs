@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 
 use super::change_recorder::ChangeRecorder;
 use super::changes::Change;
+use super::diagram_lock::{is_lock, is_lock_alone, require_runnable, run_lock_alone, without_lock};
 use super::history::HistoryEntry;
 use super::link_patch::patch_apply_request;
 use super::revert::{RevertMode, Reverted, revert_changes, turn_back};
@@ -237,6 +238,17 @@ pub struct AppliedStep {
     pub dialect_change: Option<DialectChangeReport>,
 }
 
+impl AppliedStep {
+    /// What a batch gives that is no step and changes nothing but the diagram's lock, if that.
+    pub(super) fn nothing() -> Self {
+        Self {
+            created_ids: Vec::new(),
+            issues_changed: false,
+            dialect_change: None,
+        }
+    }
+}
+
 /// Runs the operations as one undo step and announces the change. `apply`, `import.apply` and,
 /// later, the other requests that edit through operations (`layout.auto`) share it.
 pub fn apply_as_one_step(
@@ -353,9 +365,18 @@ fn apply_batch_as_one_step(
         prepared_paste,
         dbml_text,
     } = batch;
+    let document = &state.require_document()?.diagram;
+    require_runnable(document, operations)?;
+    let is_lock_alone = is_lock_alone(operations);
+    if is_lock_alone && operations[0]["locked"] == document.settings.locked {
+        return Ok(AppliedStep::nothing());
+    }
     #[cfg(feature = "live")]
     if state.live.is_some() {
         return apply_own_step(state, environment, label, merge_key, operations, is_whole);
+    }
+    if is_lock_alone {
+        return run_lock_alone(state, environment, operations, &[]);
     }
     refuse_unwritable_choice(state, operations)?;
     state.prepare_text_for_change();
@@ -379,7 +400,7 @@ fn apply_batch_as_one_step(
     state.history.record(HistoryEntry {
         label: label.to_string(),
         merge_key,
-        changes: batch.undo_steps,
+        changes: without_lock(batch.undo_steps),
         mode: if is_whole {
             RevertMode::Whole
         } else {
@@ -428,6 +449,10 @@ fn apply_request(
         }
     };
     let operations = require_operations(payload.get("ops"), "apply")?;
+    // What was typed belongs to the diagram that is locked.
+    if operations.iter().any(is_lock) && state.code.wait_for_text() {
+        return Ok(Value::Null);
+    }
     let applied = apply_as_one_step(state, environment, label, merge_key, operations)?;
     Ok(apply_answer(state, applied))
 }
@@ -471,7 +496,7 @@ fn turn_step(
         StepDirection::Undo => "undo",
         StepDirection::Redo => "redo",
     };
-    state.require_editable_document(request_type)?;
+    state.require_changeable_document(request_type)?;
     #[cfg(feature = "live")]
     require_edit_access(state)?;
     let Some(mut entry) = state.history.take_next(direction) else {

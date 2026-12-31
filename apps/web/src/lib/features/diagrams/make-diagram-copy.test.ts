@@ -128,6 +128,26 @@ describe("makeDiagramCopy", () => {
     expect(diagramOf(await storage.load(copyId)).dbml_text).toBe(originalText);
   });
 
+  test("DM-12.3 a locked diagram can be copied, and the copy is not locked", async () => {
+    const source = await startedSession();
+    await source.open(bytesOf(blogFileText));
+    await source.apply("Lock diagram", [{ op: "diagram.lock", locked: true }]);
+    const storage = browserStorage();
+
+    const copyId = await makeDiagramCopy({
+      source,
+      startSession: startedSession,
+      storage,
+      copyName: (diagramName) => `Copy of ${diagramName}`,
+      now: () => "2026-11-30T12:00:00.000Z",
+    });
+
+    const copy = diagramOf(await storage.load(copyId));
+    expect(copy.schema.tables).toHaveLength(2);
+    expect(copy.settings.locked).toBe(false);
+    expect(diagramOf(await source.serialize()).settings.locked).toBe(true);
+  });
+
   test("copies unsaved changes too, and leaves the original unsaved and unchanged", async () => {
     const source = await startedSession();
     await source.open(bytesOf(blogFileText));

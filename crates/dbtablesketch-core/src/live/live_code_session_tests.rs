@@ -908,3 +908,50 @@ fn a_reading_on_its_way_counts_for_nothing_once_a_batch_came_in() {
     assert!(room.text().contains("    broken int\n"));
     assert!(room.text().contains("// Omar's shop"));
 }
+
+fn lock(is_locked: bool) -> Value {
+    json!([{ "op": "diagram.lock", "locked": is_locked }])
+}
+
+// AC: DM-12.6
+#[test]
+fn code_sent_at_the_moment_of_the_lock_is_not_applied_and_its_person_hears_of_it() {
+    let mut room = Room::shop();
+    let text = room.text();
+    room.omar.step(lock(true));
+    room.sara
+        .type_over(ORDERS_LINE, &format!("{ORDERS_LINE}    hers int\n"));
+    let gone = room.exchange();
+    let [gone] = &gone.saras[..] else {
+        panic!("{gone:?}");
+    };
+    assert_eq!(gone["code"], "locked");
+    assert_eq!(gone["label"], "Edit code");
+    assert_eq!(gone["written_text"], "hers int");
+    assert_eq!(gone["details"]["user_id"], "omar");
+    room.require_equal("after the lock");
+    assert_eq!(room.text(), text);
+    assert!(!room.sara.history().can_undo);
+}
+
+// AC: DM-12.6
+#[test]
+fn code_that_was_not_sent_yet_waits_until_the_diagram_is_unlocked() {
+    let mut room = Room::shop();
+    let typed = format!("{ORDERS_LINE}    hers int\n");
+    room.sara.start_typing(ORDERS_LINE, &typed);
+    room.omar.step(lock(true));
+    let gone = room.exchange();
+    assert!(gone.saras.is_empty(), "{gone:?}");
+    assert!(room.sara.code().contains("    hers int\n"));
+    assert!(room.sara.has_unsent_code());
+    assert!(!room.text().contains("hers int"));
+    let locked = room.server.document.diagram().clone();
+    assert!(locked.settings.locked);
+    assert_eq!(room.sara.diagram().schema, locked.schema);
+
+    room.omar.step(lock(false));
+    room.settle();
+    assert!(room.text().contains("    hers int\n"));
+    assert_eq!(room.table("orders").columns.len(), 3);
+}

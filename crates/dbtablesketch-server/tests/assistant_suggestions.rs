@@ -283,6 +283,7 @@ async fn ai_05_4_every_refused_operation_is_refused_and_nothing_is_kept() {
         json!({ "op": "document.replace", "document": library() }),
         json!({ "op": "objects.paste", "objects": {} }),
         json!({ "op": "changes.revert", "changes": [] }),
+        json!({ "op": "diagram.lock", "locked": true }),
     ];
     let mut names: Vec<&str> = refused_operations
         .iter()

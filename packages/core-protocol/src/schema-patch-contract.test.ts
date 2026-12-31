@@ -26,7 +26,7 @@ const contract = JSON.parse(contractText) as Contract;
 const definitions = contract.$defs;
 
 /** The operations no patch may hold (AL-03.2). */
-const refusedOperations = ["document.replace", "objects.paste", "changes.revert"];
+const refusedOperations = ["document.replace", "objects.paste", "changes.revert", "diagram.lock"];
 
 /** The operations a patch for an existing diagram may not hold either (AL-03.2). */
 const refusedInProposal = [
@@ -111,7 +111,7 @@ describe("what a patch may hold", () => {
     expect(definitions.RefusedInProposal?.enum).toEqual(refusedInProposal);
   });
 
-  test("AL-03.2 both patches decide so", () => {
+  test("AL-03.2 DM-12.7 both patches decide so", () => {
     const { forNewDiagram, forExistingDiagram } = compileContract();
     const rename = { ops: [{ op: "table.update", id: "users", set: { name: "people" } }] };
     const recordsRemoved = { ops: [{ op: "records.set", table_id: "users", records: null }] };
@@ -122,6 +122,9 @@ describe("what a patch may hold", () => {
     expect(forExistingDiagram(recordsRemoved)).toBe(false);
     expect(forNewDiagram(replaced)).toBe(false);
     expect(forExistingDiagram(replaced)).toBe(false);
+    const locked = { ops: [{ op: "diagram.lock", locked: true }] };
+    expect(forNewDiagram(locked)).toBe(false);
+    expect(forExistingDiagram(locked)).toBe(false);
     expect(forNewDiagram({ version: 1, ...rename })).toBe(true);
     expect(forNewDiagram({ version: 2, ...rename })).toBe(false);
     expect(forNewDiagram({ ops: [] })).toBe(false);

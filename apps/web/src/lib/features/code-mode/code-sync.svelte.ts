@@ -40,7 +40,14 @@ export type AttachedEditor = {
 };
 
 /** The core refused an edit with these before it kept the text. */
-const notTakenCodes = ["conflict", "invalid_request", "unsupported", "no_document", "cancelled"];
+const notTakenCodes = [
+  "conflict",
+  "invalid_request",
+  "unsupported",
+  "no_document",
+  "cancelled",
+  "locked",
+];
 
 type EarlyEvent = () => void;
 

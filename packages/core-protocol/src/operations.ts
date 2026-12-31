@@ -21,6 +21,7 @@ export type OperationMap = {
 export const operationTypes = [
   "diagram.update",
   "settings.update",
+  "diagram.lock",
   "dialect.change",
   "document.replace",
   "schema.add",

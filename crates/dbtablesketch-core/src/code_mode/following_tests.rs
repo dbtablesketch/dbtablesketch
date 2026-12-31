@@ -557,3 +557,51 @@ fn a_dbml_file_of_a_code_with_a_mistake_is_the_code_as_written() {
         assert_eq!(dbml_file(&mut editor, json!("all")), expected);
     }
 }
+
+fn lock(is_locked: bool) -> Value {
+    json!([{ "op": "diagram.lock", "locked": is_locked }])
+}
+
+// AC: DM-12.2
+#[test]
+fn what_was_typed_before_the_lock_is_in_the_locked_diagram() {
+    for is_outside in [false, true] {
+        let mut editor = Editor::with_text(is_outside, SHOP);
+        let typed = editor.edit_payload("  name text", "  full_name text");
+        editor.start("dbml.edit", typed);
+        apply(&mut editor, lock(true));
+        let diagram = editor.diagram();
+        assert!(diagram.settings.locked);
+        assert_eq!(diagram.schema.tables[0].columns[1].name, "full_name");
+        assert_eq!(editor.undo_label().as_deref(), Some("Edit code"));
+        editor.assert_text_is_the_diagram("locked");
+
+        let before = editor.save();
+        let payload = json!({ "changes": [], "editor_revision": editor.text_revision });
+        for request_type in ["dbml.edit", "dbml.format"] {
+            let messages = editor.send(request_type, payload.clone());
+            assert_eq!(answer_in(&messages)["error"]["code"], "locked");
+        }
+        editor.get();
+        assert_eq!(editor.save(), before);
+    }
+}
+
+// AC: DM-12.2
+#[test]
+fn a_text_that_does_not_match_its_locked_diagram_is_written_again_once_it_is_unlocked() {
+    for is_outside in [false, true] {
+        let mut diagram = Editor::with_text(false, SHOP).diagram();
+        diagram.dbml_text = Some(SHOP.replace("customers", "clients"));
+        diagram.settings.locked = true;
+        let file_text = write_document(&diagram);
+        let mut editor = Editor::open(is_outside, &file_text);
+        editor.get();
+        assert!(!editor.is_unsaved());
+        assert_eq!(editor.save(), file_text);
+
+        let messages = apply(&mut editor, lock(false));
+        assert_eq!(events_of(&messages, "dbml.rewritten").len(), 1);
+        editor.assert_text_is_the_diagram("unlocked");
+    }
+}

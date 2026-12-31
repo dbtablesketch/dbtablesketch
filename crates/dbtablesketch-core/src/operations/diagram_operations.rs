@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 
 use super::{Operation, OperationContext};
 use crate::dialect_conversion::change_dialect;
-use crate::editing::DiagramValue;
+use crate::editing::{DiagramValue, LOCK_OPERATION};
 use crate::field_checks::{
     DIAGRAM_FIELD_CHECKS, SETTINGS_FIELD_CHECKS, check_fields, with_field_changes,
 };
@@ -72,6 +72,37 @@ impl Operation for SettingsUpdate {
             .replace_value(context.document, DiagramValue::Settings(Box::new(updated)));
         let diagram_id = context.document.id.clone();
         context.change.touch([diagram_id.as_str()]);
+        Ok(())
+    }
+}
+
+/// `diagram.lock { locked }`: locks the diagram against changes, or unlocks it (DM-12). Nothing
+/// changes when it is so already.
+pub struct DiagramLock;
+
+impl Operation for DiagramLock {
+    fn name(&self) -> &'static str {
+        LOCK_OPERATION
+    }
+
+    fn apply(
+        &self,
+        operation: &Map<String, Value>,
+        context: &mut OperationContext<'_>,
+    ) -> Result<(), CoreFailure> {
+        let Some(is_locked) = operation.get("locked").and_then(Value::as_bool) else {
+            return Err(CoreFailure::new(
+                ErrorCode::InvalidOp,
+                "diagram.lock: locked must be true or false",
+            ));
+        };
+        if is_locked != context.document.settings.locked {
+            context
+                .recorder
+                .replace_value(context.document, DiagramValue::IsLocked(is_locked));
+            let diagram_id = context.document.id.clone();
+            context.change.touch([diagram_id.as_str()]);
+        }
         Ok(())
     }
 }
