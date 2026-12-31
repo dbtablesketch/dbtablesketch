@@ -247,6 +247,12 @@ None: the output is the code and its tests. Handoff carries what the next part n
   a stroke of 3000 points grows, 4 times slower  41.4%  7.1%    0.6%   0.7%    1.20 ms       6.98 ms    60        17 ms          0 ms          0.4%
   ```
 
+- **No checks on the laptop** (owner, 2026-12-31, before every other rule here): no test, lint, type check or build, only
+  `prettier --write` on changed files. CI does the rest.
+- Not checked yet, waiting for CI run 52924872795 on `704f6f43`: every test of part 9 (`stroke-pieces.test.ts`, and
+  `presentation-drawing.test.ts`, `drawing-sender.test.ts` and `draw-together*.spec.ts` with the strokes as raw state),
+  what the laser costs with its new fade (RT-09.11), RT-08.7 again, and lint and types of the tree with `develop` merged
+  in. Before that merge, eslint on the changed files and the types passed here, but for the 5 errors of the unbuilt core.
 - New in part 8 (D21 to D23, `09-core-interface.md`): `drawing` and each person in `drawings` have `at`; the step
   `laser` has `at` and `way`; the server keeps the laser's last 32 places for the editors that lack them;
   `drawing-glide.ts` has the clock (`playAfterNews`, `playedUntil`); a message the network could not take is tried
