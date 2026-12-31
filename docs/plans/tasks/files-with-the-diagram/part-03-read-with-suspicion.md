@@ -17,6 +17,9 @@ Any file can be handed to the reader, and only a whole, honest one gives a diagr
 - After unpacking, `describeDiagramFile` (`apps/web/src/lib/storage/diagram-summary.ts`) and the core judge the document, with their own messages for a newer version and an invalid one.
 - An SVG that another program saved again may have other quotes, spaces, a prefix or line breaks inside the base64. Read what the standard allows for our one element, and say honestly "holds no diagram" for the rest.
 - A test file for each refusal is made in the test from a good one, so no binary file goes into the repository.
+- D9 has the names in the files, for good: the reader takes exactly these, whatever prefix another program gave the namespace.
+- Two of our chunks or elements are `several`; so is one of ours beside a second `<metadata>` with one. A chunk of another program is passed over, whatever it holds.
+- Work locally: nothing is pushed yet (README, Local only for now), though GitHub has runners again. Another session works on the assistant's panel and the review of changes: leave those alone. This part needs no `cargo` command.
 
 ## Code
 
