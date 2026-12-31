@@ -392,6 +392,7 @@ Phase 1b (server mode). Plan: [02-feature-inventory.md](../02-feature-inventory.
 - [x] AC-01.6 Changing the password (`POST /api/account/password`) needs the current password (422 `wrong_password` otherwise) and a new one that meets SV-04.10; it keeps the session that made the change and deletes every other session of the user, so a second browser's cookie answers 401 afterwards. (#757)
 - [x] AC-01.7 A wrong `current_password` on `/settings/account` counts as a failed sign-in for SV-04.11, so 5 wrong tries answer 429 there as on `/login`. (#757)
 - [x] AC-01.8 `/settings/account` has Sign out (SV-04.9's sign-out) and Sign out everywhere (SV-04.9's request, after a confirmation); both end on `/login` (Playwright on the server build). (#757)
+- [x] AC-01.9 The dashboard and every settings page have the person's avatar with their initials in the top right corner, on a phone too; its menu shows their name and email and has Profile settings, which opens `/settings/account`, and Sign out, which ends as AC-01.8's does. When the server does not answer, the person reads that they are still signed in (owner, 2026-12-31; Playwright on the server build). (#1444)
 
 Later: a confirmed email and password reset by email (Phase 3, AC-05 and AC-06). Later: user management by the instance admin (Phase 3, SV-10).
 

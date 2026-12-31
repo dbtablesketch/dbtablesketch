@@ -5,7 +5,7 @@ Where DBTableSketch stands, what is done and what is left. The plan is in
 [03-feature-scope.md](03-feature-scope.md); this file only tracks status.
 Format copied from our SendMock project.
 
-**Last updated:** 2026-12-30
+**Last updated:** 2026-12-31
 
 ## Current position
 
@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | a beta at the end of milestone 0.5.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 278 / 336 features accepted, 1306 / 1423 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 278 / 338 features accepted, 1310 / 1442 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -360,6 +360,17 @@ in [HISTORY.md](HISTORY.md).
 - A person's own AI key on a self-hosted server is planned (owner, 2026-12-30):
   AI-13, D37, task `own-ai-key` in milestone 1.0.0, after `assistant-panel` and
   `assistant-findings`, not started.
+- Following a person and drawing together while presenting are planned (owner,
+  2026-12-31): RT-08 and RT-09 with 15 criteria and D39, task
+  `follow-and-draw-together` in milestone 1.0.0, about 6 parts, not started. It is
+  lane B's first after `proposals-panel`.
+- Presentation mode (#1443, the owner's findings of 2026-12-31): the pointer looks
+  like the chosen tool, and the laser starts thick (CV-20.10, CV-20.11).
+  Merged with #1444. The owner also asked to move what is drawn: the Move tool
+  (CV-20.12) is #1484, on both canvases, and merges once every check has passed.
+  Found with its tests, to do once `follow-and-draw-together` has merged: near an
+  edge of the view the preview scrolls while something is drawn or a drawing is moved,
+  and the editor does not (CV-19).
 - Threads pinned on the canvas are planned (owner, 2026-12-29: keep the
   discussions and add threads on the canvas beside them): DS-11 to DS-13 with 17
   criteria and D36, task `canvas-threads` in 7 parts, not started. A canvas thread is
@@ -775,6 +786,14 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   twice on #1422. Its speed is measured until all of it is drawn, not only until it ended.
 - 2026-12-30: Merged Connect an agent and the reference pages (#1420, five parts):
   12 criteria ticked, 1306 / 1423; archived.
+- 2026-12-31: The pointer of each tool and the laser's size while presenting (#1443):
+  2 criteria ticked. Planned RT-08 and RT-09 (D39). An avatar with a menu in the
+  corner of the dashboard and the settings (#1445, AC-01.9): 1309 / 1441.
+- 2026-12-31: Its first checks after GitHub gave runners again (#1444): the button of the
+  account menu is named by its content, as axe asks, and a test knows that the laser starts
+  thick.
 - 2026-12-30: Small fixes on `fix/index-expressions` (#1386): expressions of an
   index in the Tables list, the license in the website's structured data, and
   less work in each frame of a long answer (AI-03.4).
+- 2026-12-31: A Move tool for drawings while presenting (#1484, CV-20.12): 1310 / 1442.
+- 2026-12-31: The `performance` job prints its runner's processor (#1485): one commit passed twice and failed twice.
