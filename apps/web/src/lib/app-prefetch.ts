@@ -18,6 +18,7 @@ import {
   loadOpenedLinkLog,
   loadPatchAsFile,
 } from "#lib/features/diagram-links/load-diagram-links.ts";
+import { loadDiagramHtmlWriter } from "#lib/features/import-export/diagram-html/load-diagram-html.ts";
 import { loadDiagramFromImage } from "#lib/features/import-export/diagram-in-image/load-diagram-from-image.ts";
 import { loadDiagramIntoImage } from "#lib/features/import-export/diagram-in-image/load-diagram-into-image.ts";
 import {
@@ -85,6 +86,8 @@ export async function prefetchAppCode(): Promise<void> {
     loadDiagramIntoImage(),
     loadDiagramFromImage(),
     loadDocumentCopy(),
+    // The HTML file that holds the diagram (EX-14).
+    loadDiagramHtmlWriter(),
     // The check editors in the Tables list (CO-20).
     loadCheckEditor(),
     // The Schema field in the Inspector (DB-09).

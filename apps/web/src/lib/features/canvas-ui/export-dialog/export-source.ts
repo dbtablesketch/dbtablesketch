@@ -57,8 +57,8 @@ export type ExportSource = {
   imageSize: (scope: ExportScopeChoice, scale: number) => ImageSize | null;
   /** Whether "Include the diagram" is on when the dialog opens (EX-13.1), asked each time. */
   includesDiagramAtFirst: () => boolean;
-  /** The app's address that the HTML file opens (EX-14.1); left out by a page that names none yet. */
-  htmlFileAddress?: () => string;
+  /** The app's address that the HTML file opens (EX-14.1, EX-14.3). */
+  htmlFileAddress: () => string;
   /**
    * Writes the file and hands it to the browser; throws when it cannot. Gives what the person
    * should know about the file, or null when there is nothing to say.

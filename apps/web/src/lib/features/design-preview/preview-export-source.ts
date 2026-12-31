@@ -4,7 +4,6 @@
 import type { ExportSource } from "#lib/features/canvas-ui/export-dialog/export-source.ts";
 import { exportDataDictionary } from "#lib/features/docs/download-data-dictionary.ts";
 import { downloadFile } from "#lib/features/import-export/download-file.ts";
-import { pageWrittenFormats } from "#lib/features/import-export/editor-written-formats.ts";
 import { editorMessages } from "#lib/i18n/editor-messages.ts";
 
 import type { PreviewCodeSource } from "./preview-code-source.ts";
@@ -44,7 +43,7 @@ export function createPreviewExportSource(
     htmlFileAddress: appAddress,
     imageSize: (scope, scale) => estimateImageSize(contentsInScope(contents(), scope), scale),
     write: async ({ format, fileName, diagramName, scope }) => {
-      if (pageWrittenFormats.includes(format.id)) {
+      if (format.id === "dataDictionaryPdf") {
         const copy = diagram.copyDiagram();
         await exportDataDictionary(
           documentFromSample(copy, { ...copy.settings, id: "design-preview" }),

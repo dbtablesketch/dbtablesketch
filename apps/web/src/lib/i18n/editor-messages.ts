@@ -267,6 +267,8 @@ export const editorMessages = {
     diagramHtmlNote:
       "Whoever has the file can open the diagram, with its comments, notes and sample data.",
     diagramHtmlAddress: "The file opens",
+    diagramHtmlNotWritten:
+      "The HTML file could not be written, so nothing was downloaded. Try again.",
     laravelNote: "Foreign key checks are turned off while the migrations run, and on again after.",
     adonisVersion: "AdonisJS version",
     adonisVersions: { v7: "AdonisJS 7", v6: "AdonisJS 6" },

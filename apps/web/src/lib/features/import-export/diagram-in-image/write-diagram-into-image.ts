@@ -2,6 +2,7 @@
 // diagram again. The document is the bytes the JSON export writes, compressed as zlib does. What is
 // drawn is not touched: a PNG gets one more chunk, an SVG one element that no browser shows. Only the
 // export dialog's own writer calls this, when the person says so (EX-13.3, EX-13.7).
+import { base64Of } from "#lib/features/diagram-links/base64.ts";
 import { deflate } from "#lib/features/docs/pdf/deflate.ts";
 
 import {
@@ -38,15 +39,4 @@ export async function writeDiagramIntoSvg(svg: string, document: ArrayBuffer): P
   const encoded = base64Of(await deflate(new Uint8Array(document)));
   const element = `<${diagramElementName} xmlns:dbtablesketch="${diagramElementNamespace}">${encoded}</${diagramElementName}>`;
   return `${svg.slice(0, contentEnd)}<metadata>${element}</metadata>${svg.slice(contentEnd)}`;
-}
-
-/** Bytes encoded at a time: a multiple of three, so that only the last part has padding. */
-const encodedPartLength = 3 * 8192;
-
-function base64Of(bytes: Uint8Array): string {
-  let encoded = "";
-  for (let start = 0; start < bytes.length; start += encodedPartLength) {
-    encoded += btoa(String.fromCharCode(...bytes.subarray(start, start + encodedPartLength)));
-  }
-  return encoded;
 }

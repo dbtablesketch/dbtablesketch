@@ -1,6 +1,5 @@
 // The files that hold the diagram in the export dialog (EX-13.1, EX-14.1): the option for PNG and
-// SVG on both pages, and the HTML file under Code in the design preview. Until the editor writes that
-// file it says that it is not available yet.
+// SVG on both pages, and the HTML file under Code. The file itself is in `export-html-file.spec.ts`.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
@@ -60,24 +59,28 @@ for (const side of sides) {
   });
 }
 
-test("HTML file is under Code, with its line and the address it opens", async ({ page }) => {
-  await openSample(page, "preview");
-  const dialog = await openExportWithFormat(page, "HTML file");
-  const codeFormats = dialog.getByRole("group", { name: "Code", exact: true });
-  await expect(codeFormats.getByRole("radio", { name: "HTML file", exact: true })).toBeChecked();
-  await expect(dialog.getByText(fileLine)).toBeVisible();
-  await expect(dialog.locator("[data-export-html-address]")).toHaveText(`${appOrigin}${basePath}/`);
-  await expect(dialog.locator("[data-export-file-name]")).toHaveText("online-shop.dbts.html");
-  await expect(dialog.getByRole("button", { name: "Download" })).toBeDisabled();
-  await expect(dialog).toContainText("HTML file export comes with the editor");
-});
-
-test("the editor says that the HTML file is not available yet", async ({ page }) => {
-  await openSample(page, "real");
-  const dialog = await openExportWithFormat(page, "HTML file");
-  await expect(dialog).toContainText("HTML file export is not available yet.");
-  await expect(dialog.getByRole("button", { name: "Download" })).toBeDisabled();
-});
+for (const side of sides) {
+  test(`EX-14.1 HTML file is under Code, with its line and the address it opens (${side})`, async ({
+    page,
+  }) => {
+    await openSample(page, side);
+    const dialog = await openExportWithFormat(page, "HTML file");
+    const codeFormats = dialog.getByRole("group", { name: "Code", exact: true });
+    await expect(codeFormats.getByRole("radio", { name: "HTML file", exact: true })).toBeChecked();
+    await expect(dialog.getByText(fileLine)).toBeVisible();
+    await expect(dialog.locator("[data-export-html-address]")).toHaveText(
+      `${appOrigin}${basePath}/`,
+    );
+    await expect(dialog.locator("[data-export-file-name]")).toHaveText("online-shop.dbts.html");
+    const download = dialog.getByRole("button", { name: "Download" });
+    if (side === "preview") {
+      await expect(download).toBeDisabled();
+      await expect(dialog).toContainText("HTML file export comes with the editor");
+    } else {
+      await expect(download).toBeEnabled();
+    }
+  });
+}
 
 for (const colorScheme of ["light", "dark"] as const) {
   test(`axe finds nothing in the option and the HTML file's lines (${colorScheme})`, async ({

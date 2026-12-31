@@ -43,6 +43,7 @@ import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 import type { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
 import type { GridStyle } from "#lib/state/layout-state.svelte.ts";
 
+import { loadDiagramHtmlWriter } from "./diagram-html/load-diagram-html.ts";
 import { loadDiagramIntoImage } from "./diagram-in-image/load-diagram-into-image.ts";
 import { downloadBlob, downloadFile } from "./download-file.ts";
 import {
@@ -110,6 +111,8 @@ export type EditorExportDependencies = {
    * image holds it only when the person says so (EX-13.1).
    */
   isPrivateOnServer: () => boolean;
+  /** The static app of this version, which the HTML file opens (EX-14.3). */
+  staticAppAddress: string;
 };
 
 const rasterMediaTypes: Record<string, RasterMediaType> = {
@@ -212,17 +215,23 @@ function coreOptionsFor(format: ExportFormat, options: ExportOptions): Record<st
 }
 
 export function createEditorExportSource(dependencies: EditorExportDependencies): ExportSource {
-  const { session, index, canvasLook, readDocument, isPrivateOnServer } = dependencies;
+  const { session, index, canvasLook, readDocument, isPrivateOnServer, staticAppAddress } =
+    dependencies;
   const labels = editorMessages.exportDialog;
   const canWrite = (format: ExportFormat) =>
     isImageFormat(format) ||
     pageWrittenFormats.includes(format.id) ||
     coreFormatFor(format, session.dialect) !== null;
 
-  /** The scope's document as the JSON export writes it (EX-06.1), to be put into an image. */
+  /** The scope's document as the JSON export writes it (EX-06.1), for a file that holds it. */
+  async function scopeDocument(scope: ExportScopeChoice): Promise<ArrayBuffer> {
+    return (await session.exportFile("json", coreScopeFor(scope), {})).bytes;
+  }
+
+  /** The same for an image; the person hears it when that fails. */
   async function readScopeDocument(scope: ExportScopeChoice): Promise<ArrayBuffer> {
     try {
-      return (await session.exportFile("json", coreScopeFor(scope), {})).bytes;
+      return await scopeDocument(scope);
     } catch (error) {
       throw new Error(labels.diagramNotIncluded, { cause: error });
     }
@@ -300,6 +309,26 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
     );
   }
 
+  /** One HTML file with the scope's document in it (EX-14). */
+  async function writeHtmlFile({ fileName, diagramName, scope }: ExportRequest): Promise<void> {
+    const tableCount = entriesInScope(scope, index).filter(({ kind }) => kind === "table").length;
+    let file: Blob;
+    try {
+      const [{ writeDiagramHtml }, diagramDocument] = await Promise.all([
+        loadDiagramHtmlWriter(),
+        scopeDocument(scope),
+      ]);
+      file = await writeDiagramHtml(diagramDocument, {
+        appAddress: staticAppAddress,
+        name: diagramName,
+        tableCount,
+      });
+    } catch (error) {
+      throw new Error(labels.diagramHtmlNotWritten, { cause: error });
+    }
+    downloadBlob(fileName, file);
+  }
+
   async function writePdf({
     fileName,
     diagramName,
@@ -340,6 +369,7 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
       return labels.notInEditorYet(formatLabel);
     },
     includesDiagramAtFirst: () => !isPrivateOnServer(),
+    htmlFileAddress: () => staticAppAddress,
     imageSize: (scope, scale) => imageSizeOf(boundsOfEntries(entriesInScope(scope, index)), scale),
     write: async (request) => {
       const { format, fileName, scope, options } = request;
@@ -350,7 +380,11 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
         await writeImage(format, fileName, scope, options);
         return null;
       }
-      if (pageWrittenFormats.includes(format.id)) {
+      if (format.optionsKind === "diagramHtml") {
+        await writeHtmlFile(request);
+        return null;
+      }
+      if (format.id === "dataDictionaryPdf") {
         await exportDataDictionary(await readDocument(), tableIdsInScope(scope, index), fileName);
         return null;
       }

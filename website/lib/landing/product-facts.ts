@@ -115,6 +115,7 @@ export const exportFormatGroups: readonly ExportFormatGroup[] = [
       { id: "sql", name: "SQL" },
       { id: "json", name: "JSON" },
       { id: "dbml", name: "DBML" },
+      { id: "diagramHtml", name: "HTML file" },
     ],
   },
   {

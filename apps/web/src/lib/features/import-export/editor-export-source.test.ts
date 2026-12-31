@@ -1,5 +1,5 @@
 // The real editor's export source against the temporary TypeScript core in a real Web Worker.
-import { inflateSync } from "node:zlib";
+import { inflateRawSync, inflateSync } from "node:zlib";
 
 import type { Diagram, Dialect } from "@dbtablesketch/core-protocol";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -97,6 +97,7 @@ async function editorExportSource(session: CoreSession, isPrivateOnServer = () =
         new TextDecoder().decode(await session.serialize({ markSaved: false })),
       ) as Diagram,
     isPrivateOnServer,
+    staticAppAddress: "https://example.test/app/",
   });
 }
 
@@ -294,14 +295,6 @@ describe("editor export source", () => {
         const formatLabel = labels.formats[format.id];
         const isOtherDialect = format.category === "sql" && sqlDialects[format.id] !== dialect;
         const place = `${formatLabel} of a ${dialect} diagram`;
-        // Written from part 5 of files-with-the-diagram on (EX-14).
-        if (format.id === "diagramHtml") {
-          expect(source.canWrite(format), place).toBe(false);
-          expect(source.downloadNote(format, formatLabel), place).toBe(
-            labels.notInEditorYet(formatLabel),
-          );
-          continue;
-        }
         expect(source.canWrite(format), place).toBe(!isOtherDialect);
         expect(source.downloadNote(format, formatLabel), place).toBe(
           isOtherDialect
@@ -750,5 +743,54 @@ describe("editor export source", () => {
     // The image alone needs no document.
     await source.write({ ...request, options: defaultOptions });
     expect(files).toHaveLength(1);
+  });
+
+  test("EX-14.1 the HTML file holds what the JSON export writes for the scope, with its tables counted", async () => {
+    const source = await editorExportSource(await openEveryFieldSession());
+    const files = catchImageDownloads();
+    const jsonFiles = catchDownloads();
+    expect(source.htmlFileAddress()).toBe("https://example.test/app/");
+    const selection = { scope: "selection", selectedTableIds: [ordersTableId], groupId: null };
+    const group = { scope: "group", selectedTableIds: [], groupId: salesGroupId };
+    for (const scope of [wholeDiagram, selection, group] as ExportScopeChoice[]) {
+      for (const formatId of ["diagramHtml", "json"]) {
+        const format = formatNamed(formatId);
+        await source.write({
+          format,
+          fileName: exportFileName("Every field", format),
+          diagramName: "Every field",
+          scope,
+          options: defaultOptions,
+        });
+      }
+      const [file] = await Promise.all(files.splice(0));
+      expect(file!.fileName).toBe("every-field.dbts.html");
+      expect(file!.mediaType).toBe("text/html");
+      expect(file!.text).toContain('<a href="https://example.test/app/" ');
+      const data = /<template [^>]+>([\w-]+)<\/template>/.exec(file!.text)![1]!;
+      const json = jsonFiles.pop()!.text;
+      expect(inflateRawSync(Buffer.from(data, "base64url")).toString("utf8"), scope.scope).toBe(
+        json,
+      );
+      const tableCount = (JSON.parse(json) as Diagram).schema.tables.length;
+      expect(file!.text).toContain(` ${tableCount} ${tableCount === 1 ? "table" : "tables"}<`);
+    }
+  });
+
+  test("EX-14.1 no HTML file is downloaded when the diagram cannot be read", async () => {
+    const session = await openEveryFieldSession();
+    const source = await editorExportSource(session);
+    vi.spyOn(session, "exportFile").mockRejectedValue(new Error("The core has stopped"));
+    const files = catchImageDownloads();
+    await expect(
+      source.write({
+        format: formatNamed("diagramHtml"),
+        fileName: "every-field.dbts.html",
+        diagramName: "Every field",
+        scope: wholeDiagram,
+        options: defaultOptions,
+      }),
+    ).rejects.toThrow(editorMessages.exportDialog.diagramHtmlNotWritten);
+    expect(files).toHaveLength(0);
   });
 });

@@ -495,14 +495,12 @@
         {:else if format.optionsKind === "diagramHtml"}
           <div class="flex flex-col gap-1 text-sm text-muted-foreground">
             <p>{labels.diagramHtmlNote}</p>
-            {#if source.htmlFileAddress}
-              <p>
-                {labels.diagramHtmlAddress}
-                <span class="font-mono break-all text-foreground" data-export-html-address
-                  >{source.htmlFileAddress()}</span
-                >
-              </p>
-            {/if}
+            <p>
+              {labels.diagramHtmlAddress}
+              <span class="font-mono break-all text-foreground" data-export-html-address
+                >{source.htmlFileAddress()}</span
+              >
+            </p>
           </div>
         {:else if format.optionsKind === "laravelMigrations"}
           <p class="text-sm text-muted-foreground">{labels.laravelNote}</p>

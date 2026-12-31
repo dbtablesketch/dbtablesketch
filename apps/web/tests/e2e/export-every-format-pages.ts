@@ -31,6 +31,7 @@ const writtenFormats: WrittenFormat[] = [
   },
   { formatLabel: "DBML", fileStart: /^[\s\S]*Table /, mediaType: "text/plain" },
   { formatLabel: "JSON", fileStart: /^\{/, mediaType: "application/json" },
+  { formatLabel: "HTML file", fileStart: /^<!doctype html>/, mediaType: "text/html" },
   { formatLabel: "Laravel migrations", fileStart: /^PK/, mediaType: "application/zip" },
   {
     formatLabel: "Laravel Blueprint",
@@ -76,7 +77,7 @@ async function downloadFormat(page: Page, format: WrittenFormat): Promise<Buffer
   const dialog = await openExportWithFormat(page, formatLabel);
   await expect(dialog).not.toContainText("export is not available yet");
   const shownFileName = await dialog.locator("[data-export-file-name]").textContent();
-  expect(shownFileName, formatLabel).toMatch(/^[a-z0-9-]+\.[a-z]+$/);
+  expect(shownFileName, formatLabel).toMatch(/^[a-z0-9-]+(\.dbts)?\.[a-z]+$/);
   await noteMediaTypes(page);
   const downloadPromise = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Download" }).click();
