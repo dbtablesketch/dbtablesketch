@@ -60,6 +60,8 @@ impl AssistantSettingsRepository for PostgresDatabase {
             .bind(i64::from(settings.max_answer_tokens))
             .bind(reasoning_effort)
             .bind(settings.messages_per_day.map(i64::from))
+            .bind(settings.own_keys_allowed)
+            .bind(assistant_sql::addresses_json(&settings.own_key_addresses)?)
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;

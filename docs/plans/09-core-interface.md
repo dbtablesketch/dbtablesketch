@@ -1230,6 +1230,24 @@ token (AP-01.5):
 - `/settings/tokens` uses the first three requests and
   `/settings/teams/<team id>/tokens` the last two (AP-01.8)
 
+A person's own AI key (AI-13, D37, server mode only) has these requests, each with a session and none
+with a token:
+
+| Request | Who | Answer |
+| --- | --- | --- |
+| `GET /api/account/assistant-key` | anybody with an account, for themselves | 200 `{ providers, provider, model, key_set, uses_instance, instance_provider, rest_reason, last_failure }` |
+| `PUT /api/account/assistant-key` with `{ provider, model, key?, uses_instance? }` | anybody with an account, for themselves | 200 as `GET`; 400 `invalid_json`; 409 `own_keys_off`; 422 `invalid_fields`, or `key_required` for a first key, another provider or a key that rests, without `key` |
+| `DELETE /api/account/assistant-key` | anybody with an account, for themselves | 204, also without a key and while own keys are off |
+
+- An entry of `providers` is `{ id, name, host, is_encrypted }`. `is_encrypted` is false for an address
+  that begins with `http`, and nobody but an admin is told the address
+- `rest_reason` is null, `own_keys_off` (also without a key), `address_gone` or `key_required`;
+  `instance_provider` is `{ host, model }`, null when none works
+- A changed save forgets `last_failure`; no answer ever has the key
+- `GET` and `PUT /api/instance/assistant` have `own_keys_allowed` and `own_key_addresses` too, a list of
+  `{ id, name, kind, address, people_count }`. A `PUT` gives the whole list, with the `id` of each
+  address that stays, none for a new one, and no `people_count`
+
 The API for programs (D29, server mode only) has these requests. The file
 `crates/dbtablesketch-server/openapi/v1.json` describes each answer (AP-11), and
 tests compare it with the router's table and with the answers:

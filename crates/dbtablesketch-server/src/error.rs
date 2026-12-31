@@ -622,6 +622,9 @@ pub enum AppError {
     /// (AI-01.2).
     #[error("assistant key required")]
     AssistantKeyRequired,
+    /// The admin lets nobody use an AI key of their own: 409, code `own_keys_off` (AI-13.5).
+    #[error("own AI keys are off")]
+    OwnKeysOff,
     /// The email settings would send a username without protection: 422, code `insecure_sign_in`,
     /// with the field `security` (SV-11.5).
     #[error("insecure sign-in")]
@@ -832,6 +835,7 @@ impl AppError {
             Self::SetByEnvironment { .. } => SET_BY_ENVIRONMENT_CODE,
             Self::EmailPasswordRequired => EMAIL_PASSWORD_REQUIRED_CODE,
             Self::AssistantKeyRequired => ASSISTANT_KEY_REQUIRED_CODE,
+            Self::OwnKeysOff => "own_keys_off",
             Self::InsecureSignIn => INSECURE_SIGN_IN_CODE,
             Self::ClientSecretRequired => CLIENT_SECRET_REQUIRED_CODE,
             Self::IssuerUnreachable => ISSUER_UNREACHABLE_CODE,
@@ -935,6 +939,7 @@ impl AppError {
             | Self::DiagramPrivate
             | Self::RevisionConflict { .. }
             | Self::SetByEnvironment { .. }
+            | Self::OwnKeysOff
             | Self::EmailNotConfigured
             | Self::EmailAlreadyConfirmed
             | Self::EmailOff
@@ -1151,6 +1156,10 @@ impl AppError {
             Self::SetByEnvironment { .. } => SET_BY_ENVIRONMENT_MESSAGE,
             Self::EmailPasswordRequired => EMAIL_PASSWORD_REQUIRED_MESSAGE,
             Self::AssistantKeyRequired => ASSISTANT_KEY_REQUIRED_MESSAGE,
+            Self::OwnKeysOff => {
+                "The admin of this server has turned people's own AI keys off. You can still delete \
+                 yours."
+            }
             Self::InsecureSignIn => INSECURE_SIGN_IN_MESSAGE,
             Self::ClientSecretRequired => CLIENT_SECRET_REQUIRED_MESSAGE,
             Self::IssuerUnreachable => ISSUER_UNREACHABLE_MESSAGE,

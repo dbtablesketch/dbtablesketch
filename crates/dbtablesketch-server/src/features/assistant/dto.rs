@@ -1,17 +1,19 @@
 //! The bodies of the assistant's settings endpoints.
 
 use std::borrow::Cow;
+use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::failure::LastFailure;
+use super::own_keys::provider_list::{ListedProvider, is_address_name};
 use super::provider::AskedProvider;
 use super::question::ChatMessage;
 use super::settings::{
-    AssistantProblem, AssistantSettings, ProviderKey, ProviderKind, StoredAssistantSettings,
-    is_model, is_provider_key, is_reasoning_effort, max_answer_tokens_of, messages_per_day_of,
-    provider_address_of,
+    AssistantProblem, AssistantSettings, ProviderKey, ProviderKind, ProviderServer,
+    StoredAssistantSettings, is_model, is_provider_key, is_reasoning_effort, max_answer_tokens_of,
+    messages_per_day_of, provider_address_of,
 };
 use super::usage::UsageNumbers;
 use crate::config::SecretSetting;
@@ -91,12 +93,46 @@ pub struct AssistantSettingsBody {
     pub reasoning_effort: String,
     /// The messages a person has in a day, null for no limit.
     pub messages_per_day: Option<u32>,
+    /// Whether people can use a key of their own (AI-13.5).
+    pub own_keys_allowed: bool,
+    /// The addresses they can choose beside the public providers.
+    pub own_key_addresses: Vec<OwnKeyAddressBody>,
     /// The fields the environment sets, which `PUT` refuses (AI-01.3).
     pub set_by_environment: Vec<&'static str>,
     /// The last failure of a question, null before the first (AI-11.3).
     pub last_failure: Option<LastFailureBody>,
     /// What everybody together used in the last 30 days, today among them (AI-11.8).
     pub last_30_days: UsageBody,
+}
+
+/// An address people can choose for their own key.
+#[derive(Debug, Serialize)]
+pub struct OwnKeyAddressBody {
+    /// Its id, which a `PUT` of the list gives back for an address that stays.
+    pub id: String,
+    /// What people see.
+    pub name: String,
+    /// `openai_compatible` or `anthropic`.
+    pub kind: &'static str,
+    /// The address.
+    pub address: String,
+    /// How many people have a key for it, and never who.
+    pub people_count: u64,
+}
+
+impl OwnKeyAddressBody {
+    fn new(address: ListedProvider, people_by_provider: &HashMap<String, u64>) -> Self {
+        Self {
+            people_count: people_by_provider
+                .get(&address.id)
+                .copied()
+                .unwrap_or_default(),
+            id: address.id,
+            name: address.name,
+            kind: address.server.kind.name(),
+            address: address.server.address,
+        }
+    }
 }
 
 /// The numbers of some days. They are never by person.
@@ -139,7 +175,8 @@ pub struct LastFailureBody {
 }
 
 impl LastFailureBody {
-    fn new(last_failure: LastFailure) -> Result<Self, AppError> {
+    /// The failure with its time as the API writes it.
+    pub fn new(last_failure: LastFailure) -> Result<Self, AppError> {
         Ok(Self {
             at: wire_time(last_failure.at)?,
             status: last_failure.status,
@@ -155,6 +192,7 @@ impl AssistantSettingsBody {
         set_by_environment: Vec<&'static str>,
         last_failure: Option<LastFailure>,
         recent_numbers: UsageNumbers,
+        people_by_provider: &HashMap<String, u64>,
     ) -> Result<Self, AppError> {
         Ok(Self {
             enabled: settings.is_on,
@@ -166,6 +204,12 @@ impl AssistantSettingsBody {
             max_answer_tokens: settings.max_answer_tokens,
             reasoning_effort: settings.reasoning_effort,
             messages_per_day: settings.messages_per_day,
+            own_keys_allowed: settings.own_keys_allowed,
+            own_key_addresses: settings
+                .own_key_addresses
+                .into_iter()
+                .map(|address| OwnKeyAddressBody::new(address, people_by_provider))
+                .collect(),
             set_by_environment,
             last_failure: last_failure.map(LastFailureBody::new).transpose()?,
             last_30_days: recent_numbers.into(),
@@ -192,6 +236,32 @@ pub struct AssistantSettingsChanges {
     pub reasoning_effort: Option<String>,
     /// The messages a person has in a day, `Some(None)` for no limit.
     pub messages_per_day: Option<Option<u32>>,
+    /// Whether people can use a key of their own.
+    pub own_keys_allowed: Option<bool>,
+    /// The whole list of addresses they can choose.
+    pub own_key_addresses: Option<Vec<SavedAddress>>,
+}
+
+/// An address of the list as a `PUT` gives it, checked by itself.
+#[derive(Debug)]
+pub struct SavedAddress {
+    /// The id it has, `None` for a new one.
+    pub id: Option<String>,
+    /// What people see.
+    pub name: String,
+    /// The API and the address.
+    pub server: ProviderServer,
+}
+
+/// An address of the list as it is sent.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SentAddress {
+    #[serde(default)]
+    id: Option<String>,
+    name: String,
+    kind: String,
+    address: String,
 }
 
 impl AssistantSettingsChanges {
@@ -213,12 +283,13 @@ impl AssistantSettingsChanges {
 
     fn read_field(&mut self, name: &str, value: &Value) -> Result<(), FieldError> {
         match name {
-            "enabled" => {
-                self.is_on = Some(value.as_bool().ok_or(FieldError {
-                    field: Cow::Borrowed("enabled"),
-                    code: "setting_boolean_required",
-                    message: "This is either true or false.",
-                })?);
+            "enabled" => self.is_on = Some(boolean_of("enabled", value)?),
+            "own_keys_allowed" => {
+                self.own_keys_allowed = Some(boolean_of("own_keys_allowed", value)?);
+            }
+            "own_key_addresses" => {
+                let addresses = saved_addresses_of(value).ok_or_else(own_key_addresses_error)?;
+                self.own_key_addresses = Some(addresses);
             }
             "kind" => {
                 let kind = value.as_str().and_then(ProviderKind::from_name);
@@ -278,10 +349,14 @@ impl AssistantSettingsChanges {
         Ok(())
     }
 
-    /// Writes every field but the key, which is encrypted for the server the others name.
+    /// Writes every field but the key, which is encrypted for the server the others name, and the list
+    /// of addresses, whose ids are looked up.
     pub fn apply_without_key(&self, stored: &mut StoredAssistantSettings) {
         if let Some(is_on) = self.is_on {
             stored.is_on = is_on;
+        }
+        if let Some(own_keys_allowed) = self.own_keys_allowed {
+            stored.own_keys_allowed = own_keys_allowed;
         }
         if let Some(kind) = self.kind {
             stored.server.kind = kind;
@@ -304,6 +379,41 @@ impl AssistantSettingsChanges {
     }
 }
 
+fn boolean_of(field: &'static str, value: &Value) -> Result<bool, FieldError> {
+    value.as_bool().ok_or(FieldError {
+        field: Cow::Borrowed(field),
+        code: "setting_boolean_required",
+        message: "This is either true or false.",
+    })
+}
+
+/// The refusal of a list of addresses with anything wrong in it. It names no part of the list.
+pub fn own_key_addresses_error() -> FieldError {
+    FieldError {
+        field: Cow::Borrowed("own_key_addresses"),
+        code: "own_key_addresses_invalid",
+        message: "Give each address a name of its own of at most 100 characters, a kind, and an \
+                  address like https://api.example.com/v1, without a sign-in, a ? or a #. There can \
+                  be 50 of them.",
+    }
+}
+
+fn saved_addresses_of(value: &Value) -> Option<Vec<SavedAddress>> {
+    let addresses = value.as_array()?.iter().map(|address| {
+        let sent = SentAddress::deserialize(address).ok()?;
+        is_address_name(&sent.name).then_some(())?;
+        Some(SavedAddress {
+            id: sent.id,
+            name: sent.name.trim().to_owned(),
+            server: ProviderServer {
+                kind: ProviderKind::from_name(&sent.kind)?,
+                address: provider_address_of(sent.address.trim())?,
+            },
+        })
+    });
+    addresses.collect()
+}
+
 /// An address as it is stored, or an empty text for none.
 fn address_of(value: &Value) -> Option<String> {
     let text = value.as_str()?.trim();
@@ -314,7 +424,7 @@ fn address_of(value: &Value) -> Option<String> {
 }
 
 /// A text without the white space around it, when it passes its check.
-fn trimmed_text(value: &Value, is_valid: fn(&str) -> bool) -> Option<String> {
+pub(super) fn trimmed_text(value: &Value, is_valid: fn(&str) -> bool) -> Option<String> {
     let text = value.as_str()?.trim();
     is_valid(text).then(|| text.to_owned())
 }

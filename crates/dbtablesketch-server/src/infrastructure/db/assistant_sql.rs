@@ -1,23 +1,30 @@
 //! The statements of the assistant's settings and of its use, the same on both databases.
 
+use serde::{Deserialize, Serialize};
+
 use super::read_time;
 use crate::error::AppError;
 use crate::features::assistant::failure::{AssistantFailure, LastFailure};
+use crate::features::assistant::own_keys::provider_list::ListedProvider;
 use crate::features::assistant::settings::{ProviderKind, ProviderServer, StoredAssistantSettings};
 use crate::features::assistant::usage::UsageNumbers;
 
 /// The [`AssistantSettingsRow`] of the one row, none on a new instance.
 pub(super) const SELECT_SETTINGS: &str = "SELECT is_on, kind, address, model, encrypted_key, \
-     max_answer_tokens, reasoning_effort, messages_per_day FROM assistant_settings WHERE id = 1";
+     max_answer_tokens, reasoning_effort, messages_per_day, own_keys_allowed, own_key_addresses \
+     FROM assistant_settings WHERE id = 1";
 
 /// Stores the columns of an [`AssistantSettingsRow`], in its order. The last failure stays.
 pub(super) const STORE_SETTINGS: &str = "INSERT INTO assistant_settings (id, is_on, kind, address, \
-     model, encrypted_key, max_answer_tokens, reasoning_effort, messages_per_day) \
-     VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8) \
+     model, encrypted_key, max_answer_tokens, reasoning_effort, messages_per_day, \
+     own_keys_allowed, own_key_addresses) \
+     VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) \
      ON CONFLICT (id) DO UPDATE SET is_on = excluded.is_on, kind = excluded.kind, \
      address = excluded.address, model = excluded.model, encrypted_key = excluded.encrypted_key, \
      max_answer_tokens = excluded.max_answer_tokens, \
-     reasoning_effort = excluded.reasoning_effort, messages_per_day = excluded.messages_per_day";
+     reasoning_effort = excluded.reasoning_effort, messages_per_day = excluded.messages_per_day, \
+     own_keys_allowed = excluded.own_keys_allowed, \
+     own_key_addresses = excluded.own_key_addresses";
 
 /// The [`LastFailureRow`], none before the first failure.
 pub(super) const SELECT_LAST_FAILURE: &str = "SELECT last_failure_at, last_failure_status, \
@@ -107,7 +114,54 @@ pub(super) type AssistantSettingsRow = (
     i64,
     Option<String>,
     Option<i64>,
+    bool,
+    String,
 );
+
+/// An address of the list as its JSON has it.
+#[derive(Deserialize, Serialize)]
+struct StoredAddress {
+    id: String,
+    name: String,
+    kind: String,
+    address: String,
+}
+
+/// The list of addresses as its column holds it.
+pub(super) fn addresses_json(addresses: &[ListedProvider]) -> Result<String, AppError> {
+    let stored: Vec<_> = addresses
+        .iter()
+        .map(|listed| StoredAddress {
+            id: listed.id.clone(),
+            name: listed.name.clone(),
+            kind: listed.server.kind.name().to_owned(),
+            address: listed.server.address.clone(),
+        })
+        .collect();
+    serde_json::to_string(&stored).map_err(AppError::internal)
+}
+
+fn listed_addresses(json: &str) -> Result<Vec<ListedProvider>, AppError> {
+    let stored: Vec<StoredAddress> = serde_json::from_str(json).map_err(AppError::internal)?;
+    stored
+        .into_iter()
+        .map(|stored| {
+            Ok(ListedProvider {
+                id: stored.id,
+                name: stored.name,
+                server: ProviderServer {
+                    kind: stored_kind(&stored.kind)?,
+                    address: stored.address,
+                },
+            })
+        })
+        .collect()
+}
+
+fn stored_kind(name: &str) -> Result<ProviderKind, AppError> {
+    ProviderKind::from_name(name)
+        .ok_or_else(|| AppError::internal("a stored provider has a known kind"))
+}
 
 /// The settings from their row, those of a new instance without one.
 pub(super) fn stored_settings(
@@ -122,12 +176,13 @@ pub(super) fn stored_settings(
         max_answer_tokens,
         reasoning_effort,
         messages_per_day,
+        own_keys_allowed,
+        own_key_addresses,
     )) = row
     else {
         return Ok(StoredAssistantSettings::default());
     };
-    let kind = ProviderKind::from_name(&kind)
-        .ok_or_else(|| AppError::internal("a stored provider has a known kind"))?;
+    let kind = stored_kind(&kind)?;
     Ok(StoredAssistantSettings {
         is_on,
         server: ProviderServer { kind, address },
@@ -135,6 +190,8 @@ pub(super) fn stored_settings(
         encrypted_key,
         max_answer_tokens: max_answer_tokens.try_into().map_err(AppError::internal)?,
         reasoning_effort: reasoning_effort.unwrap_or_default(),
+        own_keys_allowed,
+        own_key_addresses: listed_addresses(&own_key_addresses)?,
         messages_per_day: messages_per_day
             .map(u32::try_from)
             .transpose()

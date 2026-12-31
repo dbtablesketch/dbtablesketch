@@ -10,6 +10,7 @@ use dbtablesketch_server::config::{
     CONFIG_SETTING, LogFormat, LogLevel, SETTING_DEFINITIONS, SETTINGS_ERROR_EXIT_CODE,
     SecretSetting, Settings, SettingsError, command, load_settings,
 };
+use dbtablesketch_server::features::assistant::own_keys::provider_list::addresses_of_environment;
 use dbtablesketch_server::features::assistant::settings::{GivenAssistantSettings, ProviderKind};
 use dbtablesketch_server::features::email::settings::{GivenEmailSettings, SmtpSecurity};
 use dbtablesketch_server::features::single_sign_on::settings::GivenSingleSignOnSettings;
@@ -417,6 +418,10 @@ fn sv_01_7_config_example_toml_with_every_key_set_loads_the_defaults() {
                 max_answer_tokens: Some(32_000),
                 reasoning_effort: Some("low".to_string()),
                 messages_per_day: Some(200),
+                own_keys_allowed: Some(false),
+                own_key_addresses: addresses_of_environment(
+                    "Company models | openai_compatible | https://models.example.com/v1",
+                ),
             },
             ..defaults
         }
@@ -799,12 +804,41 @@ fn ai_01_3_the_assistant_settings_come_from_the_environment() {
             max_answer_tokens: Some(128_000),
             reasoning_effort: None,
             messages_per_day: Some(1),
+            ..GivenAssistantSettings::default()
         }
     );
     assert!(
         !format!("{settings:?}").contains("a-provider-key"),
         "the settings print the key"
     );
+}
+
+// AC: AI-13.5
+#[test]
+fn ai_13_5_the_environment_sets_the_switch_and_the_addresses_for_own_keys() {
+    let list = "Company models | openai_compatible | https://models.example.com/v1; \
+                Local | anthropic | http://localhost:8080/v1";
+    let settings = load_settings(
+        arguments(&[]),
+        &environment(&[
+            ("DBTABLESKETCH_ASSISTANT_OWN_KEYS_ALLOWED", "false"),
+            ("DBTABLESKETCH_ASSISTANT_OWN_KEY_ADDRESSES", list),
+        ]),
+    )
+    .expect("the settings load");
+    assert_eq!(settings.assistant.own_keys_allowed, Some(false));
+    let addresses = settings.assistant.own_key_addresses.expect("a list");
+    assert_eq!(addresses.len(), 2);
+
+    let refusal = invalid_setting_message(load_settings(
+        arguments(&[]),
+        &environment(&[(
+            "DBTABLESKETCH_ASSISTANT_OWN_KEY_ADDRESSES",
+            "Company models | anthropic | https://ada:word@models.example.com",
+        )]),
+    ));
+    assert!(refusal.starts_with("DBTABLESKETCH_ASSISTANT_OWN_KEY_ADDRESSES: [hidden] is not"));
+    assert!(!refusal.contains("ada:word"));
 }
 
 // AC: AI-01.3

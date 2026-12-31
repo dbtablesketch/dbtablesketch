@@ -7,6 +7,7 @@ use openidconnect::url::Url;
 
 use crate::config::SecretSetting;
 use crate::error::FieldError;
+use crate::features::assistant::own_keys::provider_list::ListedProvider;
 use crate::features::audit::event::AuditDetails;
 use crate::features::instance::repository::SettingChange;
 use crate::infrastructure::instance_key::{EncryptionError, InstanceKey};
@@ -14,8 +15,9 @@ use crate::infrastructure::instance_key::{EncryptionError, InstanceKey};
 /// What the audit log puts before the name of a field: `assistant.model`.
 const AUDIT_KEY_PREFIX: &str = "assistant";
 
-/// What the provider's key is encrypted for, the first part of the cipher's associated data.
+/// What a provider's key is encrypted for, the first part of the cipher's associated data.
 const KEY_PURPOSE: &str = "assistant.key";
+const OWN_KEY_PURPOSE: &str = "assistant.own_key";
 
 /// The longest answer on a new instance, in tokens.
 pub const DEFAULT_MAX_ANSWER_TOKENS: u32 = 16_000;
@@ -109,6 +111,15 @@ pub fn messages_per_day_of(number: u64) -> Option<u32> {
         .filter(|messages| (1..=10_000).contains(messages))
 }
 
+/// Whose key it is. One holder's key decrypts for no other.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeyHolder<'a> {
+    /// The instance's, which its admin entered.
+    Instance,
+    /// The own key of the person with this id (AI-13).
+    Person(&'a str),
+}
+
 /// Where requests go and which API is spoken there. A key belongs to one of these.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProviderServer {
@@ -119,10 +130,14 @@ pub struct ProviderServer {
 }
 
 impl ProviderServer {
-    /// The cipher's associated data for this server's key, so that a stored key decrypts for no other
-    /// server, wherever the change came from.
-    fn key_purpose(&self) -> String {
-        format!("{KEY_PURPOSE}\n{}\n{}", self.kind.name(), self.address)
+    /// The cipher's associated data for the holder's key for this server, so that a stored key decrypts
+    /// for no other server and no other person, wherever the change came from.
+    fn key_purpose(&self, holder: KeyHolder<'_>) -> String {
+        let server = format!("{}\n{}", self.kind.name(), self.address);
+        match holder {
+            KeyHolder::Instance => format!("{KEY_PURPOSE}\n{server}"),
+            KeyHolder::Person(user_id) => format!("{OWN_KEY_PURPOSE}\n{user_id}\n{server}"),
+        }
     }
 
     /// The host of the address, with its port when it has one, as a person is told where a question goes
@@ -132,13 +147,25 @@ impl ProviderServer {
         without_scheme.split('/').next().unwrap_or_default()
     }
 
-    /// The key encrypted for this server.
+    /// The holder's key encrypted for this server.
     pub fn encrypt_key(
         &self,
+        holder: KeyHolder<'_>,
         provider_key: &SecretSetting,
         instance_key: &InstanceKey,
     ) -> Result<String, EncryptionError> {
-        instance_key.encrypt(provider_key.value(), &self.key_purpose())
+        instance_key.encrypt(provider_key.value(), &self.key_purpose(holder))
+    }
+
+    /// The holder's key for this server, `None` when it was encrypted for anything else.
+    pub fn decrypt_key(
+        &self,
+        holder: KeyHolder<'_>,
+        encrypted_key: &str,
+        instance_key: &InstanceKey,
+    ) -> Option<SecretSetting> {
+        let key_text = instance_key.decrypt(encrypted_key, &self.key_purpose(holder))?;
+        Some(SecretSetting::new(key_text))
     }
 }
 
@@ -159,6 +186,10 @@ pub struct GivenAssistantSettings {
     pub reasoning_effort: Option<String>,
     /// The messages a person has in a day.
     pub messages_per_day: Option<u32>,
+    /// Whether people can use a key of their own.
+    pub own_keys_allowed: Option<bool>,
+    /// The addresses they can choose beside the public providers.
+    pub own_key_addresses: Option<Vec<ListedProvider>>,
 }
 
 impl GivenAssistantSettings {
@@ -176,6 +207,8 @@ impl GivenAssistantSettings {
             ("max_answer_tokens", self.max_answer_tokens.is_some()),
             ("reasoning_effort", self.reasoning_effort.is_some()),
             ("messages_per_day", self.messages_per_day.is_some()),
+            ("own_keys_allowed", self.own_keys_allowed.is_some()),
+            ("own_key_addresses", self.own_key_addresses.is_some()),
         ]
         .into_iter()
         .filter_map(|(name, is_given)| is_given.then_some(name))
@@ -201,6 +234,10 @@ pub struct StoredAssistantSettings {
     pub reasoning_effort: String,
     /// The messages a person has in a day, `None` for no limit.
     pub messages_per_day: Option<u32>,
+    /// Whether people can use a key of their own (AI-13.5).
+    pub own_keys_allowed: bool,
+    /// The addresses they can choose beside the public providers.
+    pub own_key_addresses: Vec<ListedProvider>,
 }
 
 impl Default for StoredAssistantSettings {
@@ -213,6 +250,8 @@ impl Default for StoredAssistantSettings {
             max_answer_tokens: DEFAULT_MAX_ANSWER_TOKENS,
             reasoning_effort: String::new(),
             messages_per_day: None,
+            own_keys_allowed: true,
+            own_key_addresses: Vec::new(),
         }
     }
 }
@@ -282,6 +321,10 @@ pub struct AssistantSettings {
     pub reasoning_effort: String,
     /// The messages a person has in a day, `None` for no limit.
     pub messages_per_day: Option<u32>,
+    /// Whether people can use a key of their own (AI-13.5).
+    pub own_keys_allowed: bool,
+    /// The addresses they can choose beside the public providers.
+    pub own_key_addresses: Vec<ListedProvider>,
 }
 
 impl AssistantSettings {
@@ -295,11 +338,9 @@ impl AssistantSettings {
         let provider_key = match (&given.provider_key, &stored.encrypted_key) {
             (Some(given_key), _) => ProviderKey::Set(given_key.clone()),
             (None, None) => ProviderKey::NotSet,
-            (None, Some(encrypted_key)) => instance_key
-                .decrypt(encrypted_key, &server.key_purpose())
-                .map_or(ProviderKey::EnterAgain, |key_text| {
-                    ProviderKey::Set(SecretSetting::new(key_text))
-                }),
+            (None, Some(encrypted_key)) => server
+                .decrypt_key(KeyHolder::Instance, encrypted_key, instance_key)
+                .map_or(ProviderKey::EnterAgain, ProviderKey::Set),
         };
         let text_in_use = |given_text: &Option<String>, stored_text: &str| {
             given_text.clone().unwrap_or_else(|| stored_text.to_owned())
@@ -312,6 +353,11 @@ impl AssistantSettings {
             max_answer_tokens: given.max_answer_tokens.unwrap_or(stored.max_answer_tokens),
             reasoning_effort: text_in_use(&given.reasoning_effort, &stored.reasoning_effort),
             messages_per_day: given.messages_per_day.or(stored.messages_per_day),
+            own_keys_allowed: given.own_keys_allowed.unwrap_or(stored.own_keys_allowed),
+            own_key_addresses: given
+                .own_key_addresses
+                .clone()
+                .unwrap_or_else(|| stored.own_key_addresses.clone()),
         }
     }
 
@@ -335,6 +381,14 @@ impl AssistantSettings {
             (
                 "messages_per_day",
                 self.messages_per_day != after.messages_per_day,
+            ),
+            (
+                "own_keys_allowed",
+                self.own_keys_allowed != after.own_keys_allowed,
+            ),
+            (
+                "own_key_addresses",
+                self.own_key_addresses != after.own_key_addresses,
             ),
         ]
         .into_iter()

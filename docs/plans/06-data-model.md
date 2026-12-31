@@ -524,13 +524,14 @@ The assistant (Phase 4, D32):
 
 | Table | Holds | Goes with |
 | --- | --- | --- |
-| `assistant_settings` | one row: `is_on`, `kind` (`openai_compatible`, `anthropic`), `address`, `model`, `encrypted_key` (null for none; as the mail password), `max_answer_tokens`, `reasoning_effort` (null: not sent), `messages_per_day` (null: no limit), `last_failure_at`, `last_failure_status`, `last_failure_code`; planned (D37): `own_keys_allowed` | nothing |
-| `assistant_addresses` | planned (D37): `id`, `name`, `kind`, `address`; what a person may choose beside the two public providers | nothing |
-| `assistant_own_keys` | planned (D37): `user_id` (unique), `provider` (one of the two public ones) or `address_id`, `model`, `encrypted_key`, `is_used`, `last_failure_at`, `last_failure_code` | the user |
+| `assistant_settings` | one row: `is_on`, `kind` (`openai_compatible`, `anthropic`), `address`, `model`, `encrypted_key` (null for none; as the mail password), `max_answer_tokens`, `reasoning_effort` (null: not sent), `messages_per_day` (null: no limit), `last_failure_at`, `last_failure_status`, `last_failure_code`, `own_keys_allowed` (D37, true at first), `own_key_addresses` (D37, a JSON list of `id`, `name`, `kind` and `address`, what a person may choose beside the two public providers; read and saved whole) | nothing |
+| `assistant_own_keys` | `user_id` (unique), `provider` (`openai`, `anthropic` or the id of an address of the admin, never the address), `provider_name` (when it was saved, for the audit log), `model`, `encrypted_key` (for the account, the kind and the address), `uses_instance`, `last_failure_at`, `last_failure_status`, `last_failure_code` | the user |
 | `assistant_usage` | `user_id` and `day` (UTC, unique together), `messages`, `input_tokens`, `output_tokens` (as the provider tells them); rows are kept 30 days | the user |
 
 - Migration `0026_assistant.sql` makes `assistant_settings` and
   `assistant_usage` (built 2026-12-30)
+- Migration `0030_own_ai_keys.sql` makes `assistant_own_keys` and the two columns
+  of D37 (built 2027-01-01)
 - A failure is stored as its code and the provider's status, never as the
   provider's words, which can quote a request or a key
 - No table holds a message, an answer or a suggestion: a chat is in the

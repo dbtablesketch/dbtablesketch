@@ -34,6 +34,8 @@ fn new_instance_settings() -> Value {
         "max_answer_tokens": 16000,
         "reasoning_effort": "",
         "messages_per_day": null,
+        "own_keys_allowed": true,
+        "own_key_addresses": [],
         "set_by_environment": [],
         "last_failure": null,
         "last_30_days": { "messages": 0, "input_tokens": 0, "output_tokens": 0 },
@@ -52,6 +54,8 @@ fn working_answer() -> Value {
         "max_answer_tokens": 16000,
         "reasoning_effort": "",
         "messages_per_day": null,
+        "own_keys_allowed": true,
+        "own_key_addresses": [],
         "set_by_environment": [],
         "last_failure": null,
         "last_30_days": { "messages": 0, "input_tokens": 0, "output_tokens": 0 },
@@ -390,6 +394,8 @@ async fn ai_01_3_the_environment_wins_over_the_page_and_cannot_be_changed_there(
             "max_answer_tokens": 32000,
             "reasoning_effort": "",
             "messages_per_day": 50,
+            "own_keys_allowed": true,
+            "own_key_addresses": [],
             "set_by_environment": [
                 "enabled", "kind", "address", "key", "max_answer_tokens", "messages_per_day"
             ],

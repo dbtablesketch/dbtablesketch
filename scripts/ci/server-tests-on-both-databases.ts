@@ -135,6 +135,8 @@ export const databaseTestFiles = [
   "migrations",
   "no_oauth",
   "notifications",
+  "own_ai_key_secrets",
+  "own_ai_keys",
   "password_reset",
   "password_sign_in_off",
   "playground",

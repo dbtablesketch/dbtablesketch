@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 In the design preview (2027-01-01; Playwright, axe and the pictures run in CI, not read yet)
-- [ ] Part 2 Kept on the server
+- [x] Part 2 Kept on the server (2027-01-01; no Rust was compiled on the laptop and CI is not read yet)
 - [ ] Part 3 Whose key a question uses
 - [ ] Part 4 In the app
 - [ ] Part 5 Keyboard, the whole way, and ready
@@ -88,18 +88,22 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D6 (2027-01-01, part 1): the states of the section are at `/design-preview/own-ai-key/[[state]]` and the admin's at `/design-preview/assistant/own-keys...`, not under `?show=`. Reason: every settings page of the preview has its states at addresses, and an unknown one is not found. The menu entry (`?show=own-ai-key`) and the panel (`?show=assistant-own-key...`) are on the preview's diagram, by `?show=`.
 - D7 (2027-01-01, part 1): the admin's switch and list are a card of their own below Assistant, "People's own keys", with a state of their own, and each change is saved at once. Reason: they work while the assistant is off, and Remove with its question would be odd if it then waited for Save.
 - D8 (2027-01-01, part 1): `AssistantProvider.keyOwner` is optional. With it the panel has a line above the messages with whose key, the model, the host and Change; without it the panel is as before. The switch for the server's AI shows only when a key is set too, since without one there is nothing to replace.
+- D9 (2027-01-01, adviser): a person is told too when their provider's address begins with `http`, in one line in the section and beside the choice, since it is their key that travels unencrypted. The server answers `is_encrypted` for each entry of the list, never the address; part 4 shows it. Answers part 1's open question.
+- D10 (2027-01-01, part 2): the admin's addresses are a JSON list in the row of `assistant_settings`, not a table. Reason: they are at most 50, and always read and saved whole, in the transaction that writes the audit event.
+- D11 (2027-01-01, part 2): the environment and the settings file give the addresses as one text, `Name | kind | address` with a `;` between two. Reason: every setting is one text in all three places today, and this is easier to write than JSON. The id of such an address is `environment:` and its name, so a key stays with it over a restart.
+- D12 (2027-01-01, part 2): a save that changes anything forgets the last failure, as the preview does, and writes `account_ai_key_changed`; the same save again writes nothing. The provider's name is stored beside the key, so that a deletion can name it when the address is gone.
+- D13 (2027-01-01, part 2): a `PUT` of the admin about own keys alone is not refused for what the instance's provider lacks. Reason: they work without it (D7).
 
 ## Handoff
 
-- Done: part 1, in the design preview only. The person's section (`own-key-section.svelte`, `own-key-state.svelte.ts`), the admin's card (`own-key-rules.svelte`, `own-key-rules-state.svelte.ts`), the menu entry (`own-key-command.ts`, command `assistant.useOwnKey`) and the panel's line, consent and two failures with one's own key. The app itself shows none of it: `assistant-start-section.svelte` passes no `ownKeyRules`, no real page has the section, and nothing registers the command.
-- Checked on the laptop: the unit tests of `assistant-settings/`, `assistant/` and `i18n/` (158 passed) and eslint on the changed files pass. svelte-check has only the 5 errors of the WASM modules, which are not built in this worktree; tests that need the core (29 in `src/lib/commands` and `shell`) cannot run here for the same reason.
-- Not run yet: `tests/server/own-ai-key-preview.spec.ts` (every state in both themes, wide and at 360 px, axe, the keyboard), the size budgets (`totalGzipBytes`, `assistantPanelGzipBytes`) and every other CI check on part 1's commit. Part 2 reads them first. The pictures are in the artifacts `pictures-server-e2e-*`, named `own-ai-key-*` and `assistant-own-key*`.
-- The check runs of the commit before (`5475f562`) had no failure, with CodeQL still open. `02de9ecd` was only local and went out with this part.
-- Checked by the adviser on the commit, its choices D6 to D8 and the light tests it ran; the pictures in CI are not looked at yet
-- Left: parts 2 to 5.
-- For part 2, what the page expects: `OwnKeySettings` in `own-key-state.svelte.ts` (the list as id, name and host; `restReason` is `own_keys_off`, `address_gone` or `key_required`; the admin's provider as host and model, or none; the last failure as the admin's section has it) and `OwnKeyRules` in `own-key-rules-state.svelte.ts` (allowed, the addresses with id, name, kind, address and the number of people, and which of the two the environment sets). Field errors of `PUT` are read under `provider`, `model` and `key`. A list is saved whole, with the ids of the addresses that stay.
-- For part 4: give `AssistantSection` its `ownKeyRules`, `AssistantPanel` its `keySettingsAddress`, and use `assistantMessages.ownKeyProblems` for failures with one's own key. While own keys are off and there is no key, the person's page should not have the section. The menu entry is only in the AI menu and the command palette, and a phone has no AI button. No CHANGELOG line yet, since no user sees it.
-- For the owner to look at: the words of the section, and the example models `gpt-6.2-sol` and `claude-sonnet-5-6` (the first from the provider's model page on 2027-01-01), which get old.
-- Decisions: D1 to D8.
-- Files: those above, `i18n/own-ai-key-messages.ts`, `test-request.svelte`, `last-failure.svelte` and `test-failure-lines.ts` (taken out of the admin's section, now shared), `confirm-dialog.svelte`, `scripts/design-preview-flag.ts` (the static build has none of the person's section).
-- Open questions: should a person see that an address of the admin begins with `http`, so that their key travels unencrypted? Now only the admin is warned, when adding it.
+- Done: part 2, the server's half of keeping a key. `own_keys/` in `crates/dbtablesketch-server/src/features/assistant/` (`provider_list.rs` has the public providers and the rules of the admin's list), the port `OwnKeyRepository` with both adapters (`own_key_sql.rs`), migration 0030, the two new settings of the environment, three audit kinds with their sentences in the app, and the tests `own_ai_keys.rs` and `own_ai_key_secrets.rs`. The requests are described in `docs/plans/09-core-interface.md`.
+- Checked on the laptop: `cargo fmt`, the unit tests of `audit/` and `design-preview/` (153 passed), svelte-check and eslint on the changed files.
+- Not run yet: every Rust check. The Rust was never compiled, so part 3 reads CI on part 2's commit first and fixes what failed.
+- Part 1's commit `1b182f23`: its run had not finished when part 2 was pushed, which cancels it. Its Playwright tests, size budgets and pictures (`own-ai-key-*`, `assistant-own-key*`) are first seen in the run of part 2.
+- Left: parts 3 to 5.
+- For part 3: `StoredOwnKey` from `find_own_key(user_id)`, `ProviderServer::decrypt_key(KeyHolder::Person(user_id), ...)` gives the `SecretSetting`, `providers_to_choose(&settings.own_key_addresses)` finds the server by `provider_id`, `settings_now()` has `own_keys_allowed`. `OwnKeyService::rest_reason_in_list` has the rules for a key that rests; use it and do not write them again. `store_own_key_failure` keeps a failure and nothing calls it yet. The session still tells only of the instance's provider, and a question still goes only there.
+- For part 4: the names of the answers are in `09-core-interface.md`. `own_keys_off` comes without a key too, so hide the section when it comes with `key_set` false. Show `is_encrypted` (D9). A refused list of the admin has one error, under `own_key_addresses`. Give `AssistantSection` its `ownKeyRules`, `AssistantPanel` its `keySettingsAddress`, and use `assistantMessages.ownKeyProblems`. The menu entry is only in the AI menu and the command palette, and a phone has no AI button. No CHANGELOG line yet, since no user sees it.
+- For the owner to look at: the words of the section, and the example models `gpt-6.2-sol` and `claude-sonnet-5-6`, which get old.
+- Decisions: D1 to D13.
+- Files: those above, `settings.rs`, `service.rs`, `dto.rs` of `assistant/`, `config.rs`, `config.example.toml`, `error.rs`, `audit/kind.rs`, `audit/event.rs`, and in the app `describe-audit-event.ts` and `audit-messages.ts`.
+- Open questions: none.

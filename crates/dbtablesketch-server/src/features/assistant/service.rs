@@ -7,18 +7,23 @@ use std::sync::Arc;
 
 use axum::extract::FromRef;
 
-use super::dto::{AssistantSettingsBody, AssistantSettingsChanges, AssistantSettingsRequest};
+use super::dto::{
+    AssistantSettingsBody, AssistantSettingsChanges, AssistantSettingsRequest, SavedAddress,
+    own_key_addresses_error,
+};
 use super::failure::{AssistantFailure, LastFailure};
+use super::own_keys::provider_list::{ListedProvider, can_be_listed};
+use super::own_keys::repository::OwnKeyRepository;
 use super::provider::AskedProvider;
 use super::repository::AssistantSettingsRepository;
 use super::settings::{
-    AssistantProblem, AssistantSettings, GivenAssistantSettings, StoredAssistantSettings,
+    AssistantProblem, AssistantSettings, GivenAssistantSettings, KeyHolder, StoredAssistantSettings,
 };
 use super::usage::UsageService;
 use crate::error::AppError;
 use crate::features::accounts::repository::User;
 use crate::features::audit::event::AuditSource;
-use crate::features::auth::clock::Clock;
+use crate::features::auth::clock::{Clock, uuid_v7_at};
 use crate::features::instance::service::require_admin;
 use crate::infrastructure::instance_key::InstanceKey;
 use crate::state::AppState;
@@ -28,6 +33,7 @@ use crate::state::AppState;
 pub struct AssistantSettingsService {
     assistant_settings: Arc<dyn AssistantSettingsRepository>,
     usage: UsageService,
+    own_keys: Arc<dyn OwnKeyRepository>,
     clock: Arc<dyn Clock>,
     instance_key: InstanceKey,
     given: Arc<GivenAssistantSettings>,
@@ -38,6 +44,7 @@ impl FromRef<AppState> for AssistantSettingsService {
         Self {
             assistant_settings: state.assistant_settings.clone(),
             usage: UsageService::from_ref(state),
+            own_keys: state.own_keys.clone(),
             clock: state.clock.clone(),
             instance_key: state.instance_key.clone(),
             given: state.given_assistant_settings.clone(),
@@ -46,6 +53,11 @@ impl FromRef<AppState> for AssistantSettingsService {
 }
 
 impl AssistantSettingsService {
+    /// The settings in use, whether or not they work.
+    pub async fn settings_now(&self) -> Result<AssistantSettings, AppError> {
+        Ok(self.settings_in_use(&self.assistant_settings.read_settings().await?))
+    }
+
     /// The settings to ask the provider with, `None` while the assistant is off or something keeps it
     /// from working, which counts as off.
     pub async fn working_settings(&self) -> Result<Option<AssistantSettings>, AppError> {
@@ -100,7 +112,9 @@ impl AssistantSettingsService {
         if request.is_empty() {
             return self.settings_body(&stored).await;
         }
-        let changed = self.changed_settings(&stored, &changes)?;
+        // People's own keys work without the instance's provider, so nothing it lacks refuses these.
+        let is_about_provider = request.keys().any(|name| !name.starts_with("own_key"));
+        let changed = self.changed_settings(&stored, &changes, is_about_provider)?;
         let settings_after = self.settings_in_use(&changed);
         let audit_source =
             AuditSource::by_user(&admin.id, self.clock.now()).from_address(client_address);
@@ -136,14 +150,18 @@ impl AssistantSettingsService {
         &self,
         stored: &StoredAssistantSettings,
         changes: &AssistantSettingsChanges,
+        is_about_provider: bool,
     ) -> Result<StoredAssistantSettings, AppError> {
         let mut changed = stored.clone();
         changes.apply_without_key(&mut changed);
+        if let Some(addresses) = &changes.own_key_addresses {
+            changed.own_key_addresses = self.listed_addresses(addresses, stored)?;
+        }
         let server = self.settings_in_use(&changed).server;
         match &changes.provider_key {
             Some(Some(provider_key)) => {
                 let encrypted_key = server
-                    .encrypt_key(provider_key, &self.instance_key)
+                    .encrypt_key(KeyHolder::Instance, provider_key, &self.instance_key)
                     .map_err(AppError::internal)?;
                 changed.encrypted_key = Some(encrypted_key);
             }
@@ -158,12 +176,47 @@ impl AssistantSettingsService {
 
         let after = self.settings_in_use(&changed);
         // Settings that are not in use may be incomplete.
-        if after.is_on
+        if is_about_provider
+            && after.is_on
             && let Some(refusal) = refusal_of(&after.problems())
         {
             return Err(refusal);
         }
         Ok(changed)
+    }
+
+    /// The saved list with the ids the addresses had, and new ones for those that are new. An id nobody
+    /// gave out is refused, since people's keys are found by it.
+    fn listed_addresses(
+        &self,
+        addresses: &[SavedAddress],
+        stored: &StoredAssistantSettings,
+    ) -> Result<Vec<ListedProvider>, AppError> {
+        let listed: Vec<_> = addresses
+            .iter()
+            .map(|address| ListedProvider {
+                id: address
+                    .id
+                    .clone()
+                    .unwrap_or_else(|| uuid_v7_at(self.clock.now())),
+                name: address.name.clone(),
+                server: address.server.clone(),
+            })
+            .collect();
+        let has_known_ids = addresses.iter().flat_map(|address| &address.id).all(|id| {
+            stored
+                .own_key_addresses
+                .iter()
+                .any(|stored_address| stored_address.id == *id)
+        });
+        let can_be_saved = has_known_ids
+            && can_be_listed(listed.iter().map(|address| address.id.as_str()))
+            && can_be_listed(listed.iter().map(|address| address.name.as_str()));
+        if can_be_saved {
+            Ok(listed)
+        } else {
+            Err(AppError::InvalidFields(vec![own_key_addresses_error()]))
+        }
     }
 
     fn settings_in_use(&self, stored: &StoredAssistantSettings) -> AssistantSettings {
@@ -180,6 +233,7 @@ impl AssistantSettingsService {
             self.given.field_names(),
             last_failure,
             self.usage.recent_numbers().await?,
+            &self.own_keys.count_people_by_provider().await?,
         )
     }
 }
