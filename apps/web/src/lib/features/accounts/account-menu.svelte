@@ -66,9 +66,10 @@
 <DropdownMenu.Root>
   <DropdownMenu.Trigger
     class="flex size-8 shrink-0 items-center justify-center rounded-full bg-blueprint-soft text-xs font-semibold text-blueprint hover:ring-2 hover:ring-blueprint/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-    aria-label={labels.accountMenu}
     data-account-menu
   >
+    <!-- Named by its content, not a label, which would have to hold the initials it shows. -->
+    <span class="sr-only">{labels.accountMenu}</span>
     {#if user}
       <PersonAvatar
         name={user.name}
