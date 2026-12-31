@@ -34,22 +34,29 @@ function currentLift(): number {
   );
 }
 
+export type UndoMessageDetails = {
+  description?: string;
+  /** Something else to do about the step, with more time to choose it. */
+  offer?: { label: string; run: () => void };
+};
+
 export function showUndoMessage(
   kind: "undo" | "redo",
   label: string,
   runOpposite: () => void,
-  description?: string,
+  { description, offer }: UndoMessageDetails = {},
 ): void {
   const isUndo = kind === "undo";
   toast(isUndo ? messages.undoFeedback.undone(label) : messages.undoFeedback.redone(label), {
     id: "history",
     description,
-    duration: 4000,
+    duration: offer === undefined ? 4000 : 10_000,
     style: `bottom: ${currentLift()}px`,
     action: {
       label: isUndo ? messages.undoFeedback.redo : messages.undoFeedback.undo,
       onClick: runOpposite,
     },
+    cancel: offer && { label: offer.label, onClick: offer.run },
   });
 }
 
@@ -61,5 +68,6 @@ export function showRefusedStepMessage(text: string): void {
     duration: 8000,
     style: `bottom: ${currentLift()}px`,
     action: undefined,
+    cancel: undefined,
   });
 }

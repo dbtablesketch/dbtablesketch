@@ -153,6 +153,7 @@
   import type { DiscussionSummary } from "#lib/features/discussions/discussion-summary.svelte.ts";
   import { createPreviewAssistantAccess } from "./load-preview-assistant.ts";
   import { createPreviewDiscussionsAccess } from "./load-preview-discussions.ts";
+  import { createPreviewProposalsAccess } from "./load-preview-proposals.ts";
   import type { PreviewCanvasView } from "./preview-canvas-view.ts";
   import { createPreviewAccess } from "./preview-access.ts";
   import { provideEditorPreviewState, snapStep } from "./editor-preview-state.svelte.ts";
@@ -340,7 +341,8 @@
    * `&people` beside the three others, and `?show=live-discussions` has others who answer the open
    * discussion and delete it once something is typed (RT-03.4). `?show=changes` reviews changes
    * before they are applied (AI-08). `?show=assistant`, and the names that begin with it in
-   * `fake-chats.ts`, open the AI tab, which only they have, in a build for a server (AI-01.7). Read once, when the preview opens.
+   * `fake-chats.ts`, open the AI tab, which only they have, in a build for a server (AI-01.7), and
+   * `?show=proposals` and those in `fake-proposals.ts` the Proposals tab (PR-02). Read once, when the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
 
@@ -531,6 +533,18 @@
       : undefined;
   if (assistant) {
     editor.showRightPanelTab("assistant");
+  }
+  /** The Proposals tab, only where it is asked for, in a build that has it. */
+  const proposals =
+    shownOnOpen !== null && /^proposals(-|$)/.test(shownOnOpen)
+      ? createPreviewProposalsAccess?.(shownOnOpen)
+      : undefined;
+  let openProposalCount = $state.raw<() => number>(() => 0);
+  if (proposals) {
+    editor.showRightPanelTab("proposals");
+    void proposals
+      .loadTab()
+      .then((loadedTab) => (openProposalCount = () => loadedTab.proposals.openCount));
   }
   /** Why the diagram cannot be changed, in the app's words. */
   const readOnlyReason =
@@ -857,6 +871,43 @@
   let isReviewOpen = $state(shownOnOpen === "changes");
   /** The changes of an answer (AI-10.4) while they are reviewed; null for the preview's own. */
   let answerReview = $state.raw<PreviewReview | null>(null);
+  if (proposals) {
+    void proposals.loadTab().then(({ proposals: panelState, tryPreviewProposal }) => {
+      panelState.versionAddress = (versionId) => place.versionPath(diagramId, versionId);
+      panelState.showReview = async (proposal) => {
+        const tried = await tryPreviewProposal(
+          diagram,
+          proposal,
+          startShortSession,
+          editor.gridStep,
+        );
+        if ("problem" in tried) {
+          return tried.problem;
+        }
+        panelState.endReview = () => void endReview("closed");
+        const focusedBefore = document.activeElement;
+        answerReview = {
+          ...tried,
+          proposal: {
+            about: proposalReviewHead,
+            isApplyOffered: () => panelState.isApplyOffered,
+            askBeforeApplying: () => panelState.askBeforeApplying(),
+          },
+          onEnd: (outcome) => {
+            panelState.endReview = () => {};
+            if (outcome === "applied") {
+              panelState.takeApplied();
+            }
+            if (focusedBefore instanceof HTMLElement && focusedBefore.isConnected) {
+              focusedBefore.focus();
+            }
+          },
+        };
+        isReviewOpen = true;
+        return null;
+      };
+    });
+  }
   /** Told how the review ended that the AI tab opened. */
   let onAssistantReviewEnd: ((outcome: "applied" | "closed") => void) | null = null;
   /** Whether a screen of its own is over the editor, whose keys and dialogs then wait. */
@@ -1581,6 +1632,17 @@
   {/await}
 {/if}
 
+{#snippet proposalReviewHead()}
+  {#await proposals?.loadTab() then loadedTab}
+    {#if loadedTab}
+      <loadedTab.ProposalReviewHead
+        proposals={loadedTab.proposals}
+        reader={loadedTab.proposals.reader}
+      />
+    {/if}
+  {/await}
+{/snippet}
+
 {#if isReviewOpen}
   {#await import("./preview-change-review.svelte") then { default: PreviewChangeReview }}
     <PreviewChangeReview
@@ -1851,6 +1913,17 @@
           {/if}
         {/await}
       {/snippet}
+      {#snippet proposalsContent()}
+        {#await proposals?.loadTab() then loadedTab}
+          {#if loadedTab}
+            <loadedTab.ProposalsPanel
+              proposals={loadedTab.proposals}
+              reader={loadedTab.proposals.reader}
+              end={loadedTab.proposals.end}
+            />
+          {/if}
+        {/await}
+      {/snippet}
       <RightPanel
         tabs={[
           {
@@ -1870,6 +1943,18 @@
                     ? { count: discussionSummary.unreadCount, countNote: discussions.unreadNote }
                     : {}),
                   content: discussionsContent,
+                },
+              ]
+            : []),
+          ...(proposals
+            ? [
+                {
+                  id: "proposals" as const,
+                  label: proposals.label,
+                  ...(openProposalCount() > 0
+                    ? { count: openProposalCount(), countNote: proposals.openNote }
+                    : {}),
+                  content: proposalsContent,
                 },
               ]
             : []),

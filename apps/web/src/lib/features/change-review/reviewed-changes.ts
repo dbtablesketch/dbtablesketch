@@ -3,6 +3,8 @@
 // list. It is compare mode's comparison (VH-05, VH-08) with what only a review has: named schemas,
 // layout changes and issues. Pure. A row holds no words: those are made for the drawn rows only.
 import type { Diagram, RequestResult } from "@dbtablesketch/core-protocol";
+import { putBackRemoved } from "@dbtablesketch/file-format/both-sides";
+import { currentFormatVersion } from "@dbtablesketch/file-format/format";
 
 import type { ChangeMark } from "#lib/features/canvas-ui/change-marks.ts";
 import type { CanvasPlace } from "#lib/features/shell/read-only-canvas.svelte";
@@ -14,6 +16,7 @@ import {
 import { createChangeWords } from "#lib/features/version-history/compare/change-words.ts";
 import {
   compareDocuments,
+  compareSides,
   type Comparison,
   type DifferentObject,
 } from "#lib/features/version-history/compare/compare-marks.ts";
@@ -56,6 +59,8 @@ export type ReviewEntryRow = EntryRow &
     | { type: "schema"; schema: NamedSchema; changes: readonly FieldChange[] }
     | { type: "layout"; change: LayoutChange }
     | { type: "issue"; issue: Issue; severity: "error" | "warning" }
+    /** One that was not made, since the changes do not run (`meant-changes.ts`). */
+    | { type: "meant"; text: ReviewRowText }
   );
 
 export type ReviewRow = HeadingRow | ReviewEntryRow;
@@ -67,6 +72,11 @@ export type ReviewRowText = {
   detail: string;
   /** What changed in it, a line each, with the old and the new value. */
   lines: string[];
+  /**
+   * What somebody else changed of it after the changes were written, a line each with the value then
+   * and now (PR-05.3); empty when nobody did.
+   */
+  sinceLines: string[];
   /** The whole change in a sentence, for the step's status. */
   sentence: string;
   /** With no object ids when it is nowhere on the canvas. */
@@ -80,12 +90,22 @@ export type ReviewedChanges = {
   layoutChangeCount: number;
   /** Whether applying would do nothing at all. */
   isEmpty: boolean;
+  /** Whether a listed change is about a value that is another one since the changes were written. */
+  isEditedSince: boolean;
+  /**
+   * The drawn objects that Hide unchanged leaves out (PR-03.3): what does not change, but for the
+   * tables that the lines of a changed one end at, and those that a row leads to.
+   */
+  unchangedIds: () => ReadonlySet<string>;
   rows: (areLayoutChangesShown: boolean) => ReviewRow[];
   textOf: (row: ReviewEntryRow) => ReviewRowText;
 };
 
 const marks = ["added", "changed", "removed"] as const satisfies readonly ChangeMark[];
 const nowhere: CanvasPlace = { objectIds: [] };
+
+const objectKey = ({ kind, id, table_id }: { kind: string; id: string; table_id?: string }) =>
+  JSON.stringify([kind, table_id ?? "", id]);
 
 /**
  * A document that the core of this page wrote just now. It is not checked as a file is, whose check alone
@@ -97,21 +117,40 @@ function readOwnDocument(bytes: ArrayBuffer): Diagram {
 
 /**
  * The comparison alone, for who only counts: the review's rows are not made. In several tasks, so that
- * hundreds of tables never make the page wait.
+ * thousands of tables never make the page wait (PR-03.7).
  */
 export async function compareReviewedPatch({ base, answer }: ReviewedPatch): Promise<Comparison> {
   const baseDocument = readOwnDocument(base);
   await nextTask();
   const otherDocument = readOwnDocument(answer.bytes);
   await nextTask();
-  return compareDocuments(baseDocument, otherDocument, answer);
+  if ([baseDocument, otherDocument].some((side) => side.format_version !== currentFormatVersion)) {
+    // Read as files are, which brings an older one up to this version.
+    return compareSides(base, answer.bytes, answer);
+  }
+  // The core writes nothing that this version does not know, so the document to draw is the newer side
+  // read once more. Looking for unknown parts in both and copying one takes several times as long.
+  const drawnDocument = readOwnDocument(answer.bytes);
+  await nextTask();
+  const bothSides = putBackRemoved(baseDocument, drawnDocument, answer.removed);
+  await nextTask();
+  return compareDocuments(baseDocument, otherDocument, answer, bothSides);
 }
 
-export function reviewedChanges({ base, answer }: ReviewedPatch): ReviewedChanges {
-  const comparison = compareDocuments(readOwnDocument(base), readOwnDocument(answer.bytes), answer);
+/** In several tasks, as `compareReviewedPatch`. */
+export async function reviewedChanges(reviewed: ReviewedPatch): Promise<ReviewedChanges> {
+  const comparison = await compareReviewedPatch(reviewed);
+  await nextTask();
+  return changesOf(comparison, reviewed.answer);
+}
+
+function changesOf(comparison: Comparison, answer: PatchReview): ReviewedChanges {
   const { schemas, layout_changes: layoutChanges } = answer;
   const words = createChangeWords(comparison);
   const { document } = comparison;
+  const editedObjects = new Map(answer.edited_since.map((object) => [objectKey(object), object]));
+  /** Made when it is needed first: its words are about the diagram as it is alone. */
+  let baseWords: ReturnType<typeof createChangeWords> | null = null;
   const tableIds = new Set(document.schema.tables.map((table) => table.id));
   const relationshipIds = new Set(document.schema.relationships.map((line) => line.id));
 
@@ -149,7 +188,7 @@ export function reviewedChanges({ base, answer }: ReviewedPatch): ReviewedChange
       : {
           type: "object",
           // By what it is, not by its number, so another review of the patch has the same key.
-          key: JSON.stringify([row.object.kind, row.object.table_id ?? "", row.object.id]),
+          key: objectKey(row.object),
           mark: row.mark,
           isInTable: row.isInTable,
           isStep: row.changeIndex !== null,
@@ -203,10 +242,13 @@ export function reviewedChanges({ base, answer }: ReviewedPatch): ReviewedChange
           name: message,
           detail: "",
           lines: [],
+          sinceLines: [],
           sentence: `${kind}: ${message}`,
           place: issuePlace(entry.issue),
         };
       }
+      case "meant":
+        return entry.text;
     }
   }
 
@@ -218,12 +260,42 @@ export function reviewedChanges({ base, answer }: ReviewedPatch): ReviewedChange
     return {
       kind,
       name,
-      detail: text?.detail ?? "",
+      detail: [text?.detail, mark === "added" && sampleRowsOf(object)].filter(Boolean).join(", "),
       lines: change?.mark === "changed" ? words.changeLines(change.object) : [],
+      sinceLines: change?.mark === "changed" ? sinceLinesOf(change.object) : [],
       sentence: change ? comparison.describe(change) : `${kind} ${name}`,
       place: change ? comparison.placeOf(change) : { objectIds: [object.id] },
     };
   }
+
+  /** A new table's sample rows, which no change lists: a person answers only for what they saw. */
+  function sampleRowsOf({ kind, id }: ObjectRow["object"]): string {
+    const table =
+      kind === "table" ? comparison.other.schema.tables.find((other) => other.id === id) : null;
+    const rowCount = table?.records?.rows.length ?? 0;
+    return rowCount > 0 ? labels.sampleRowCount(rowCount) : "";
+  }
+
+  function sinceLinesOf(object: DifferentObject): string[] {
+    const edited = editedObjects.get(objectKey(object));
+    if (edited === undefined) {
+      return [];
+    }
+    baseWords ??= createChangeWords({ base: comparison.base, other: comparison.base });
+    const changes = edited.changes.map(({ field, before, now }) => ({ field, before, after: now }));
+    return baseWords.changeLines({ ...object, changes } as DifferentObject).map(labels.sinceSent);
+  }
+
+  const schemaLines = (changes: readonly FieldChange[]): string[] =>
+    changes.map(({ field, before, after }) =>
+      field === "name"
+        ? listLabels.renamed(String(before), String(after))
+        : listLabels.fromTo(
+            field,
+            String(before) || listLabels.none,
+            String(after) || listLabels.none,
+          ),
+    );
 
   function schemaText(
     schema: NamedSchema,
@@ -235,15 +307,14 @@ export function reviewedChanges({ base, answer }: ReviewedPatch): ReviewedChange
       kind: labels.schema,
       name: schema.name,
       detail: "",
-      lines: changes.map(({ field, before, after }) =>
-        field === "name"
-          ? listLabels.renamed(String(before), String(after))
-          : listLabels.fromTo(
-              field,
-              String(before) || listLabels.none,
-              String(after) || listLabels.none,
-            ),
-      ),
+      lines: schemaLines(changes),
+      sinceLines: schemaLines(
+        (editedObjects.get(objectKey(schema))?.changes ?? []).map(({ field, before, now }) => ({
+          field,
+          before,
+          after: now,
+        })),
+      ).map(labels.sinceSent),
       sentence: editorMessages.versionHistory.compare.change(labels.schemaText(schema.name), mark),
       place: table ? { objectIds: [table.id] } : nowhere,
     };
@@ -264,6 +335,7 @@ export function reviewedChanges({ base, answer }: ReviewedPatch): ReviewedChange
       name,
       detail: "",
       lines: [changeWords],
+      sinceLines: [],
       sentence: labels.layoutChange(`${kind} ${name}`, changeWords),
       place: comparison.placeOf({ object, mark: "changed" }),
     };
@@ -301,9 +373,51 @@ export function reviewedChanges({ base, answer }: ReviewedPatch): ReviewedChange
     return { objectIds: [tableId], ...(columnId === undefined ? {} : { columnId }) };
   }
 
+  // --- What Hide unchanged leaves out ---
+
+  function unchangedIds(): ReadonlySet<string> {
+    const { marks: drawnMarks } = comparison;
+    const shownIds = new Set<string>([
+      ...drawnMarks.table.keys(),
+      ...drawnMarks.group.keys(),
+      ...drawnMarks.note.keys(),
+    ]);
+    const { tables, relationships, groups, notes } = document.schema;
+    const linesOfChanged = relationships.filter(
+      ({ id, from, to }) =>
+        drawnMarks.relationship.has(id) ||
+        drawnMarks.table.has(from.table_id) ||
+        drawnMarks.table.has(to.table_id),
+    );
+    for (const { id, from, to } of linesOfChanged) {
+      shownIds.add(id).add(from.table_id).add(to.table_id);
+    }
+    const placesOfRows = [
+      ...comparison.changes.map(comparison.placeOf),
+      ...[...schemaRows, ...layoutRows].map((row) => textOf(row).place),
+    ];
+    for (const { objectIds, relationshipId } of placesOfRows) {
+      for (const objectId of [...objectIds, ...(relationshipId ? [relationshipId] : [])]) {
+        shownIds.add(objectId);
+      }
+    }
+    return new Set(
+      [...tables, ...relationships, ...groups, ...notes]
+        .map(({ id }) => id)
+        .filter((id) => !shownIds.has(id)),
+    );
+  }
+
+  const changedKeys = [
+    ...comparison.changes.filter(({ mark }) => mark === "changed").map(({ object }) => object),
+    ...schemas.changed,
+  ];
+
   return {
     comparison,
     counts,
+    isEditedSince: changedKeys.some((object) => editedObjects.has(objectKey(object))),
+    unchangedIds,
     layoutChangeCount: layoutChanges.length,
     isEmpty: counts.added + counts.changed + counts.removed + layoutChanges.length === 0,
     rows: (areLayoutChangesShown) => [

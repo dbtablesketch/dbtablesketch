@@ -1363,7 +1363,8 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
 | Core request / event | Payload |
 | --- | --- |
 | `live.start` | `{ revision, access }`: the open document is the server's at that revision (`access` is `view`, `comment`, `edit` or `admin`). From here `apply`, `undo`, `redo`, `import.apply` and code that reads without errors also make `live.send`. An editor that shows the code of a diagram with a text asks for it again (`dbml.get`) |
-| `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it. Answers `{ revision, not_applied, is_own, replaced }`, below |
+| `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it. Answers `{ revision, not_applied, is_own, own_step, replaced }`, below |
+| `live.expect_own` | `{ batch_id, label }`: the server makes the batch with this id for this tab (an applied proposal, PR-04.4). Once it comes by `live.receive`, it is an own undo step with the label that goes back only whole, and the answer has `is_own` and the step's number as `own_step`. A `label` of null takes it back. A batch that never comes changes nothing, and opening a document forgets it |
 | `live.stop` | keeps the document and the waiting batches, for Save as a copy and for coming back |
 | `live.read_waiting` | the waiting batches for the recovery draft, oldest first: `{ changes }`, each `{ message, label, turned, written_text }` with the `message` as `live.send` has it and the rest as in `not_applied`. Typed code that no batch has is beside them as `unsent_code`: `{ text, changes }`, the text it was typed in and its changes of that text; left out without any |
 | `live.read_code_edits` | how the text in the editor differs from the server's, by which a place in one is found in the other (RT-02.4): `{ revision, text_revision, changes }`, the revision of the server's text, that of the editor's as in `dbml.get`, and what makes the second of the first: the waiting batches and the code that no batch has. `changes` is null while nobody can tell, since the diagram keeps no text behind a waiting batch |
@@ -1715,8 +1716,8 @@ connection with 1008.
 - The TypeScript core answers `unsupported`, `core.wasm` knows no such request,
   and the static build has neither the adapter nor the requests in its first load.
   The build for a server runs `live-core.wasm` in place of `core.wasm` (D11), whose
-  `hello` lists `live.start`, `live.receive`, `live.stop`, `live.read_waiting` and
-  `live.read_code_edits`
+  `hello` lists `live.start`, `live.receive`, `live.stop`, `live.expect_own`,
+  `live.read_waiting` and `live.read_code_edits`
 - The types are in `packages/core-protocol/src/live.ts`, with an example of each
   message in `packages/core-protocol/fixtures/live-messages.json` that a test there
   and one of the server hold to
@@ -1778,15 +1779,13 @@ without passing them to the worker.
 
 Not built yet. The tables above name only what the core answers today, which a
 test compares with `packages/core-protocol` (CR-01.1). The task that builds one
-of these moves its row to the table it belongs to: `live.expect_own` to Live
-editing, the others to Tools.
+of these moves its row to the table it belongs to, Tools.
 
 | Request | Payload | Result |
 | --- | --- | --- |
 | `merge.review` | `{ base: bytes, other: bytes }` | `{ merged, conflicts }`: how many changes of `other` the open document would take, and what needs a choice, each with its object, field and three values (PG-19, Phase 4b, D33). Changes nothing |
 | `merge.apply` | `{ base: bytes, other: bytes, choices, label }` | as `apply`: the merge as one undo step, `choices` naming mine or theirs for each conflict; one left out fails with `invalid_request` (PG-19, Phase 4b) |
 | `naming.count` | | the naming styles of tables, columns and foreign keys with how many follow each, for the assistant's review (AI-04.1, Phase 4) |
-| `live.expect_own` | `{ batch_id, label }` | the batch with this id will come from the server, made there for this tab (an applied proposal, PR-04.4, Phase 4). It becomes an own undo step that goes back only whole |
 
 `patch.review` and `patch.apply` with `digest` (D30, D32) are built, in Tools.
 For a proposal `first_changes` are the listed changes when it was sent.

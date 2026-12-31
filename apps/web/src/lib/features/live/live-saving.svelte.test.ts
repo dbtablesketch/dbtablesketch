@@ -1,7 +1,7 @@
 // What saves a live diagram, against a connection, a core and a storage that the test plays: opening
 // it, the revision it leaves for whoever tags or saves, and who waits for the confirmations (RT-07).
 import type { LiveAccess } from "@dbtablesketch/core-protocol";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { StorageError } from "#lib/storage/storage-adapter.ts";
 
@@ -719,4 +719,36 @@ test("RT-06.2 code beside changes that are too old waits for the document of the
   expect(told).toEqual(["found shop/sara"]);
   expect(live.sendKept()).toBe(false);
   expect(live.keptCode).toBeNull();
+});
+
+test("PR-04.4 a change that the server makes for this tab is told with its undo step, once", async () => {
+  const { live, core, connection } = liveSavingWith();
+  const onCome = vi.fn();
+  expect(await live.expectOwn("applied", "Apply proposal Add tags", onCome)).toBe(false);
+  await live.open("shop");
+  await join(connection);
+  expect(await live.expectOwn("applied", "Apply proposal Add tags", onCome)).toBe(true);
+  expect([...core.expected]).toEqual([["applied", "Apply proposal Add tags"]]);
+  connection.tell(batchAt(5, "theirs"));
+  await settle();
+  expect(onCome).not.toHaveBeenCalled();
+  connection.tell(batchAt(6, "applied"));
+  await settle();
+  expect(onCome).toHaveBeenCalledExactlyOnceWith(9);
+});
+
+test("PR-04.4 a change that the server did not make is not expected any more", async () => {
+  const { live, core, connection } = liveSavingWith();
+  await live.open("shop");
+  await join(connection);
+  const onCome = vi.fn();
+  await live.expectOwn("applied", "Apply proposal Add tags", onCome);
+  await live.expectNoLonger("applied");
+  expect(core.expected.size).toBe(0);
+  connection.tell(batchAt(5, "applied"));
+  await settle();
+  expect(onCome).not.toHaveBeenCalled();
+
+  core.failingRequest = "live.expect_own";
+  expect(await live.expectOwn("second", "Apply proposal Add tags", onCome)).toBe(false);
 });

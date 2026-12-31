@@ -299,9 +299,9 @@
         <div class="pointer-events-auto max-lg:hidden">
           <CanvasMinimap
             bounds={minimapBounds}
-            groupRegions={minimapGroupRegions}
-            tables={minimapTables}
-            notes={minimapNotes}
+            groupRegions={canvas.withoutHidden(minimapGroupRegions)}
+            tables={canvas.withoutHidden(minimapTables)}
+            notes={canvas.withoutHidden(minimapNotes)}
             viewRectangle={minimapFrame}
             onNavigate={(diagramX, diagramY) => viewport.jumpTo(diagramX, diagramY)}
           />

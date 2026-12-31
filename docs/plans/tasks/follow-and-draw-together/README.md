@@ -148,6 +148,10 @@ None: the output is the code and its tests. Handoff carries what the next part n
   and behave in the browser with the strokes in pieces and the laser's new glow (`presentation-*`, `design-parity-*`,
   `follow-and-draw-preview`, `draw-together*`) and the unit tests in `acceptance`. They run on the head commit. Everything
   from parts 1 to 8 passed on `1f595aa9`, but for the list of test files above.
+- On `d4f74a98` one Rust test failed on SQLite, `pr_04_1_an_apply_whose_browser_hung_up_is_stored_and_told` ("the batch is
+  told", nothing for 20 seconds). It passed in the three runs before with the same Rust code, so it looks like a flake; the
+  cause is not known. `develop` with `proposals-panel` (#185) was merged after that, with four conflicts where both sides
+  were kept; lint, types and tests of the merged tree have only CI.
 - Left: every check of the head commit, then `gh pr ready 1482`. The adviser merges after 0.5.0.
 - The recorder of the measurements reads the end of a stroke from the last path in the person's layer, the laser from
   `data-laser-dot` and the trail from every `line` and `path` beside the drawings. When these elements or the messages of

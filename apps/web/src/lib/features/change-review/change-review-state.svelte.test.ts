@@ -8,7 +8,8 @@ import { CoreRequestError } from "#lib/core";
 import { changeReviewStateMessages as labels } from "#lib/i18n/change-review-state-messages.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 
-import { ChangeReviewState, showWhatIsNew } from "./change-review-state.svelte.ts";
+import { ChangeReviewState, showWhatIsNew, type Misfit } from "./change-review-state.svelte.ts";
+import { ReviewOutdatedError } from "./review-outdated-error.ts";
 import type { PatchReview, ReviewedPatch } from "./reviewed-changes.ts";
 
 vi.mock("./load-change-review.ts", () => ({
@@ -356,6 +357,57 @@ describe("changes that have their ids", () => {
     expect(await outcome).toEqual({ outcome: "applied" });
   });
 
+  test("PR-05.2 with a list of what was meant the diagram shows as it is, and the changes again once they fit", async () => {
+    const { review, core, changeDiagram } = openEditor();
+    const listed = {
+      added: [],
+      changed: [],
+      removed: [],
+      schemas: { added: [], changed: [], removed: [] },
+    };
+    const describeMisfit = vi.fn(({ nameOf }: Misfit) => `Gone: ${nameOf("posts-id")}`);
+    void review.show({
+      ...withIds,
+      firstChanges: listed,
+      changedNotice: "It is another one now.",
+      describeMisfit,
+    });
+    await settle();
+    expect(review.reviewed).not.toBeNull();
+    expect(review.unfitting).toBeNull();
+
+    core.failure = goneError();
+    changeDiagram();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(review.reviewed).toBeNull();
+    expect(review.unfitting).toEqual({ base, listed });
+    expect(review.refusal).toBe("Gone: posts");
+    expect(describeMisfit.mock.lastCall?.[0].operation).toEqual(givenOperations[0]);
+
+    core.failure = null;
+    changeDiagram();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(review.unfitting).toBeNull();
+    expect(review.reviewed).not.toBeNull();
+    expect(review.refusal).toBeNull();
+    expect(review.notice).toBe("It is another one now.");
+  });
+
+  test("PR-07.4 to whom Apply is not offered nothing is applied, and nobody says why", async () => {
+    const { review, editor, session } = openEditor();
+    const may = $state({ apply: false });
+    editor.refusal = "You can no longer edit this diagram.";
+    void review.show({ ...withIds, isApplyOffered: () => may.apply });
+    await settle();
+    expect(review.isApplyOffered).toBe(false);
+    expect(review.refusal).toBeNull();
+    await review.apply(review.reviewed!);
+    expect(session.applyReviewed).not.toHaveBeenCalled();
+    may.apply = true;
+    expect(review.isApplyOffered).toBe(true);
+    expect(review.refusal).toBe("You can no longer edit this diagram.");
+  });
+
   test("AI-07.3 a review whose signal ends closes, and nothing is applied from it", async () => {
     const { review, session } = openEditor();
     const chat = new AbortController();
@@ -396,6 +448,75 @@ describe("changes that have their ids", () => {
     expect(applyReviewed).toHaveBeenCalledExactlyOnceWith(shown);
     expect(onApplied).toHaveBeenCalledExactlyOnceWith(shown, null);
     expect(session.applyReviewed).not.toHaveBeenCalled();
+  });
+
+  test("PR-05.4 when somebody else finds another diagram it is looked at again, and says so", async () => {
+    const { review, core, session } = openEditor();
+    const applyReviewed = vi.fn(() => Promise.reject(new ReviewOutdatedError("Look again.")));
+    void review.show({ ...withIds, applyReviewed, changedNotice: "It is another one now." });
+    await settle();
+    core.digest = "second";
+    const lookCount = session.reviewPatch.mock.calls.length;
+    await review.apply(review.reviewed!);
+    expect(session.reviewPatch).toHaveBeenCalledTimes(lookCount + 1);
+    expect(review.reviewed?.answer.digest).toBe("second");
+    expect(review.notice).toBe("It is another one now.");
+    expect(review.refusal).toBeNull();
+    expect(review.isOpen).toBe(true);
+  });
+
+  test("PR-04.3 after a lost connection the person hears it and can try again", async () => {
+    const { review } = openEditor();
+    const applyReviewed = vi.fn(() => Promise.resolve());
+    applyReviewed.mockRejectedValueOnce(new Error("The server could not be reached."));
+    const outcome = review.show({ ...withIds, applyReviewed });
+    await settle();
+    await review.apply(review.reviewed!);
+    expect(review.notice).toBe("The server could not be reached.");
+    expect(review.refusal).toBeNull();
+    await review.apply(review.reviewed!);
+    expect(await outcome).toEqual({ outcome: "applied" });
+  });
+
+  test("PR-04.8 what is asked before Apply applies nothing after a no, and the review goes on", async () => {
+    const { review, editor, noteEditor, tellClosed } = openEditor();
+    const applyReviewed = vi.fn(() => Promise.resolve());
+    const askBeforeApplying = vi.fn(() => Promise.resolve(false));
+    const outcome = review.show({ ...withIds, applyReviewed, askBeforeApplying });
+    await settle();
+    await review.apply(review.reviewed!);
+    expect(applyReviewed).not.toHaveBeenCalled();
+    expect(review.notice).toBeNull();
+    expect(review.isOpen).toBe(true);
+
+    // The diagram is opened again while the question is there: that counts after the answer.
+    askBeforeApplying.mockImplementationOnce(async () => {
+      editor.openCount += 1;
+      noteEditor();
+      expect(review.isOpen).toBe(true);
+      return false;
+    });
+    await review.apply(review.reviewed!);
+    expect(await outcome).toEqual({ outcome: "closed" });
+    expect(tellClosed).toHaveBeenCalledOnce();
+  });
+
+  test("PR-04.8 a diagram that is opened again to apply them does not close the review before it is done", async () => {
+    const { review, editor, noteEditor, showApplied, tellClosed } = openEditor();
+    const applyReviewed = vi.fn(async () => {
+      editor.openCount += 1;
+      noteEditor();
+    });
+    const outcome = review.show({
+      ...withIds,
+      applyReviewed,
+      askBeforeApplying: () => Promise.resolve(true),
+    });
+    await settle();
+    await review.apply(review.reviewed!);
+    expect(await outcome).toEqual({ outcome: "applied" });
+    expect(showApplied).toHaveBeenCalledOnce();
+    expect(tellClosed).not.toHaveBeenCalled();
   });
 
   test("AI-07.1 trying changes shows nothing", async () => {

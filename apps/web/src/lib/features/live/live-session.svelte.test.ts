@@ -5,6 +5,7 @@ import type {
   LiveDrawingsMessage,
   LivePeopleMessage,
   LivePosition,
+  LiveProposalMessage,
 } from "@dbtablesketch/core-protocol";
 import { describe, expect, test, vi } from "vitest";
 
@@ -817,6 +818,31 @@ describe("RT-09 what is drawn while presenting", () => {
     live.connection.isBehind = false;
     expect(live.session.sendDrawing({ at: 0, steps: [isOn] })).toBe(true);
     expect(live.connection.sentMessages.at(-1)).toEqual({ type: "drawing", at: 0, steps: [isOn] });
+  });
+});
+
+describe("PR-02.2 what happens to a proposal", () => {
+  const sent: LiveProposalMessage = {
+    type: "proposal",
+    proposal_id: "proposal",
+    change: "sent",
+    user_name: "Raihan",
+    open_count: 1,
+  };
+
+  test("is told at once, never to the core, and ends with the connection", async () => {
+    const told: (string | null)[] = [];
+    const live = await startLiveSession({
+      onProposals: (message) => void told.push(message?.type ?? null),
+    });
+    const requestCount = live.core.requests.length;
+    live.connection.tell(sent);
+    expect(told).toEqual(["joined", "proposal"]);
+    await loseConnection(live);
+    expect(told.at(-1)).toBeNull();
+    expect(live.core.requests.slice(requestCount).map(({ type }) => type)).toEqual(["live.stop"]);
+    await comeBack(live);
+    expect(told.at(-1)).toBe("joined");
   });
 });
 
