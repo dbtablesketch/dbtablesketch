@@ -19,6 +19,10 @@ A person sets a key and asks, and always sees whose key answers.
 - The chat of a diagram is kept for the account (AI-09) and goes on under the other key: only the consent is asked for again.
 - How many messages are left (AI-11.6) is not shown with one's own key.
 - The JavaScript of the settings pages counts for `totalGzipBytes`; the section is loaded with its page.
+- **First of all merge develop** (`git fetch && git merge origin/develop -m "chore:[#1368] merge develop into feat/own-ai-key"`), keeping both sides, and push at once. The pull request conflicts, so GitHub started no CI on `8a21b0c2`: there is no run to wait for or to protect, and part 3's Rust is compiled for the first time by this push. This goes before the last line of this list for the first push only.
+- After that push look that the CI workflow has really started on your commit (`gh run list --branch feat/own-ai-key --limit 5`). Work on this part while it runs, and hold your second push until the jobs `rust (ubuntu-latest)`, `rust tests (SQLite)` and `server tests (PostgreSQL 15)` on it have ended or have shown their errors; mend those in a commit of their own.
+- The weekly usage of the owner's account is near its limit until 08:00 on 2027-01-01. If the adviser tells you to stop, commit what you have, write Handoff and end.
+- Begin with the check runs of `8a21b0c2`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

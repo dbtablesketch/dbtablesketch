@@ -105,6 +105,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Fixed first, in three commits of their own: CodeQL's two alerts on part 2, about the name of a label in `own_ai_key_secrets.rs`, and WS-03.4, which wants every setting of the server on `docs/wiki/self-hosting/configuration.md`: the two of own keys are there now; and part 1's `own-ai-key-preview.spec.ts`, whose pages led to Sign in, since the page was never signed in. Its pictures and axe are first seen in the next run.
 - CI on part 2's commit `f279f076`: its Rust compiled, clippy and every server test passed on SQLite and PostgreSQL 15. What failed there is the three fixes above.
 - Checked on the laptop: `cargo fmt` and prettier alone. Not run yet: every Rust check on this part's commit. It was never compiled, so part 4 reads CI on it first and fixes what failed.
+- Checked by the adviser on the commits, the files, the list of the tests for both databases and the CI of `f279f076`; the Rust of part 3 itself was never compiled.
 - Left: parts 4 and 5.
 - For part 4, the wire (all in `09-core-interface.md`):
   - `GET /api/auth/session` has `assistant.key_owner` (`own` or `instance`), and without an assistant `can_use_own_ai_key: true` when a key would help, which is what "Use your own AI key" needs. `messages_left` is never there with `own`.
