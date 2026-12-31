@@ -4,7 +4,13 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-type Step = { if?: string; uses?: string; run?: string; "working-directory"?: string };
+type Step = {
+  if?: string;
+  uses?: string;
+  run?: string;
+  env?: Record<string, string>;
+  "working-directory"?: string;
+};
 type Job = {
   name?: string;
   environment?: { name?: string };
@@ -49,6 +55,16 @@ describe("website.yml", () => {
     for (const step of liveWork) {
       expect(step.if ?? "").toContain(deployOnly);
     }
+  });
+
+  test("WS-04.4 the job `live` runs every test of the site on the deployed one, /next/ among them", () => {
+    // both-versions.spec.ts asks the site whether it has /next/, so nothing here names a version
+    // and the first stable release needs no change of the workflow.
+    const testSteps = stepsOf("live").filter(
+      (step) => step.env?.SITE_URL && !step.run?.includes("curl"),
+    );
+    expect(testSteps.map((step) => step.run)).toEqual(["bun run test:e2e"]);
+    expect(testSteps[0]?.env?.SITE_URL).toBe("${{ steps.live_site.outputs.url }}");
   });
 
   test("only the deploy job can write to Pages", () => {

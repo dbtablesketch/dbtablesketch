@@ -4,6 +4,7 @@ import type { AnchorHTMLAttributes, ComponentType } from "react";
 
 import { InstallWithAi } from "@/components/download/install-with-ai";
 import { repositoryUrl } from "@/lib/community-links";
+import { contentReference } from "@/lib/content-root";
 import { basePath } from "@/lib/layout.shared";
 
 export function getMDXComponents(components?: MDXComponents) {
@@ -22,8 +23,8 @@ type AnchorProps = AnchorHTMLAttributes<HTMLAnchorElement>;
 
 /**
  * Where a docs/wiki link that leaves the wiki folder (written for GitHub, such as
- * `../../CHANGELOG.md`) points on the website: the changelog page, or the file on GitHub. Other
- * links get undefined and are handled by Fumadocs.
+ * `../../CHANGELOG.md`) points on the website: the changelog page, or the file on
+ * GitHub as the release has it (`develop` before the first stable one). Other links get undefined and are handled by Fumadocs.
  */
 export function repositoryFileLink(href: string): string | undefined {
   const repositoryPath = /^(?:\.\.\/){2,}(.+)$/.exec(href)?.[1];
@@ -32,7 +33,7 @@ export function repositoryFileLink(href: string): string | undefined {
   }
   return repositoryPath === "CHANGELOG.md"
     ? `${basePath}/changelog/`
-    : `${repositoryUrl}/blob/develop/${repositoryPath}`;
+    : `${repositoryUrl}/blob/${contentReference()}/${repositoryPath}`;
 }
 
 /**

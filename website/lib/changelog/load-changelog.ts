@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { contentRoot } from "@/lib/content-root";
+
 import { mergeGroups } from "./changelog-view";
 import { type ChangelogRelease, parseChangelog } from "./parse-changelog";
 import type { PublishedRelease } from "./release-notes";
@@ -24,7 +26,7 @@ export function loadChangelog(): ShownChangelogRelease[] {
   if (published.length > 0) {
     return published;
   }
-  const changelogPath = join(process.cwd(), "../CHANGELOG.md");
+  const changelogPath = join(contentRoot(), "CHANGELOG.md");
   const releases = existsSync(changelogPath)
     ? parseChangelog(readFileSync(changelogPath, "utf8"))
     : [];

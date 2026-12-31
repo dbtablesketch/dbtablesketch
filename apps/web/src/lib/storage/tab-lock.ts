@@ -4,6 +4,8 @@
 // BroadcastChannel tells the first tab, which turns read-only. Where the browser has no Web
 // Locks, every tab edits (as before this feature).
 
+import { storageName } from "./storage-names.ts";
+
 /** The parts of the browser this needs, so tests can bring their own. */
 export type TabLockBrowser = {
   locks: LockManager | undefined;
@@ -20,10 +22,10 @@ export function browserTabLockSupport(): TabLockBrowser {
   };
 }
 
-export const tabLockChannelName = "dbtablesketch-tab-locks";
+export const tabLockChannelName = storageName("dbtablesketch-tab-locks");
 
 export function tabLockName(diagramId: string): string {
-  return `dbtablesketch-diagram-${diagramId}`;
+  return storageName(`dbtablesketch-diagram-${diagramId}`);
 }
 
 function isTakeOverMessage(data: unknown, diagramId: string): data is TabLockMessage {

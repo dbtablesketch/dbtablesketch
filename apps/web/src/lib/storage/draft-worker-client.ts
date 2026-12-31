@@ -10,6 +10,7 @@ export class DraftWorkerClient {
   /** The running worker, or null in a browser that could not start it. */
   #worker: Promise<Worker | null> | null = null;
 
+  // eslint-disable-next-line no-restricted-syntax -- a worker's name is kept nowhere
   constructor(startWorker: () => Worker = () => new DraftWorker({ name: "dbtablesketch-drafts" })) {
     this.#startWorker = startWorker;
   }

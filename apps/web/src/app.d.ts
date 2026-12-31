@@ -11,6 +11,8 @@ declare global {
   }
   const __APP_VERSION__: string;
   const __APP_CHANNEL__: string;
+  /** From PUBLIC_BASE_PATH, without a slash at its end; empty for an app at the root. */
+  const __APP_BASE_PATH__: string;
   /** From PUBLIC_APP_MODE: "static" when unset, "server" for the build the binary serves. */
   const __APP_MODE__: "static" | "server";
   /** From PUBLIC_APP_COMMIT, else `git rev-parse HEAD`; empty when neither is known. */
