@@ -115,6 +115,22 @@ describe("each request and its answer", () => {
     expect(proposal).toMatchObject({ state: "applied", appliedVersionId: "before" });
   });
 
+  test("AC-07.6 the photos of who sent it and who closed it are read, none for null", async () => {
+    const { client } = clientAnswering({
+      ...declinedBody,
+      sent_by: { id: "raihan", name: "Raihan", avatar_id: null },
+      closed_by: { id: "rezaul", name: "Rezaul", avatar_id: "5f0c2a9b" },
+      ...patch,
+    });
+    const { proposal } = await client.readProposal("wishlists");
+    expect(proposal.sentBy).toEqual({ id: "raihan", name: "Raihan" });
+    expect(proposal.closedBy).toEqual({
+      id: "rezaul",
+      name: "Rezaul",
+      photoAddress: "/api/avatars/5f0c2a9b",
+    });
+  });
+
   test("PR-04.5 PR-04.6 one is declined with a reason or none, and reopened", async () => {
     const { client, requests } = clientAnswering(declinedBody);
     expect(await client.declineProposal("a/b", "Not now.")).toEqual(declinedProposal);

@@ -428,14 +428,15 @@ export class PreviewDiagram {
   }
 
   /**
-   * Reset all positions: every table and note moves to its place in the tidy layout and every
-   * line goes back to its automatic route, as one undo step.
+   * Reset all positions: every table and note with a place in the tidy layout moves to it, and every
+   * line of such a table goes back to its automatic route, as one undo step.
    */
   resetAllPositions(
     tablePositions: ReadonlyMap<string, { x: number; y: number }>,
     notePositions: ReadonlyMap<string, { x: number; y: number }>,
+    label = "All positions reset",
   ) {
-    this.arrange("All positions reset", () => {
+    this.arrange(label, () => {
       for (const table of this.tables) {
         const position = tablePositions.get(table.id);
         if (position && !table.isLocked) {
@@ -451,8 +452,11 @@ export class PreviewDiagram {
         }
       }
       for (const relationship of this.relationships) {
-        relationship.bend = undefined;
-        relationship.route = undefined;
+        const { fromTableId, toTableId } = relationship;
+        if (tablePositions.has(fromTableId) || tablePositions.has(toTableId)) {
+          relationship.bend = undefined;
+          relationship.route = undefined;
+        }
       }
     });
   }

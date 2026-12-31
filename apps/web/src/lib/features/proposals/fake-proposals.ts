@@ -1,5 +1,6 @@
 // Made-up proposals that show every state of the panel, for the design preview (`?show=proposals` and the
 // other names below).
+import { previewPhotoOf } from "#lib/features/design-preview/preview-photos.ts";
 import { attackTexts } from "#lib/features/discussions/message-text/attack-texts.ts";
 import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
@@ -19,7 +20,11 @@ export const expiryFromNow = (): string => new Date(Date.now() + proposalLifetim
 export const isOpenNow = (proposal: Proposal): boolean =>
   proposalStateAt(proposal, new Date()) === "open";
 
-export const shibbir: ProposalParticipant = { id: "shibbir", name: "Shibbir" };
+export const shibbir: ProposalParticipant = {
+  id: "shibbir",
+  name: "Shibbir",
+  photoAddress: previewPhotoOf("shibbir"),
+};
 const raihan: ProposalParticipant = { id: "raihan", name: "Raihan" };
 const rezaul: ProposalParticipant = { id: "rezaul", name: "Rezaul" };
 const minhaz: ProposalParticipant = { id: "minhaz", name: "Minhaz" };

@@ -1,4 +1,6 @@
 // The words of discussions (DS-01 to DS-06), apart from `en.ts` since only a server has them.
+import { messageTextMessages } from "./message-text-messages.ts";
+
 type DiscussedKind = "table" | "group" | "note";
 
 const named = (kind: DiscussedKind, name: string | null): string =>
@@ -49,7 +51,7 @@ export const discussionMessages = {
       `The saved diagram did not have the ${named(kind, name)}. Discuss the whole diagram?`,
     discussDiagram: "Discuss the whole diagram",
   },
-  deletedAccount: "Deleted account",
+  deletedAccount: messageTextMessages.deletedAccount,
   mentions: {
     /** The name of the list of people after an `@`. */
     people: "People to mention",
@@ -66,7 +68,6 @@ export const discussionMessages = {
   olderMessages: "Show older messages",
   messages: "Messages",
   /** The name of a block of code in a message, which can be scrolled. */
-  codeBlock: "Code",
   showOnCanvas: "Show on canvas",
   copyLink: "Copy link",
   linkCopy: {

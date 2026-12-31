@@ -9,10 +9,12 @@ import type { ShownProvider } from "#lib/server-api/shown-provider-client.ts";
 
 import { createAssistantCommands } from "./assistant-commands.ts";
 import { AssistantOpening, type AssistantLayout } from "./assistant-opening.svelte.ts";
+import type { TableWithFindings } from "./finding-badges.ts";
 import type { AssistantChatSurroundings, OpenedAssistant } from "./open-assistant.ts";
 
 export type EditorAssistantPorts = Omit<AssistantChatSurroundings, "readProvider"> & {
   layout: AssistantLayout;
+  tableCount: () => number;
   /** Whether the person may change the open diagram; false until that is known (AI-01.5). */
   mayEdit: () => boolean;
   /** Null while the assistant is off (AI-01.4). */
@@ -45,13 +47,34 @@ export class EditorAssistant {
 
   constructor(ports: EditorAssistantPorts) {
     this.#ports = ports;
-    this.opening = new AssistantOpening(ports.layout);
+    this.opening = new AssistantOpening(ports.layout, ports);
     this.commands = createAssistantCommands(this.opening, () => this.isOffered);
   }
 
   /** Whether there is an assistant, and this person may ask it about this diagram. */
   get isOffered(): boolean {
     return this.#shownProvider !== null && this.#ports.mayEdit();
+  }
+
+  /**
+   * How many findings each table has a badge for on the canvas (AI-04.2). The chat is read when its tab is
+   * first shown (AI-01.7), so there is none before.
+   */
+  readonly findingCounts: ReadonlyMap<string, number> = $derived.by(
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- never changed
+    () => new Map(this.#tablesWithFindings().map((table) => [table.tableId, table.findingCount])),
+  );
+
+  /** Opens the first card about a table, as its badge does. */
+  showFindingOf(tableId: string): void {
+    const table = this.#tablesWithFindings().find((found) => found.tableId === tableId);
+    if (table) {
+      this.opening.showFinding(table.first);
+    }
+  }
+
+  #tablesWithFindings(): readonly TableWithFindings[] {
+    return this.isOffered ? (this.opened?.chat.tablesWithFindings ?? []) : [];
   }
 
   /**
@@ -96,7 +119,7 @@ export class EditorAssistant {
     this.isLoading = true;
     this.hasFailed = false;
     const { isSaved, whenStored, selectedTableIds, changeReview, readDiagram } = this.#ports;
-    const { undoHistory, readShownProvider, open } = this.#ports;
+    const { followDiagram, arrange, undoHistory, readShownProvider, open } = this.#ports;
     try {
       const opened = await open(shownProvider, {
         isSaved,
@@ -104,6 +127,8 @@ export class EditorAssistant {
         selectedTableIds,
         changeReview,
         readDiagram,
+        followDiagram,
+        arrange,
         undoHistory,
         readProvider: async () => {
           const provider = await readShownProvider();

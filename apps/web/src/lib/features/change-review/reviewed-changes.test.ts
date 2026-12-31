@@ -2,6 +2,7 @@
 // with the parts only `patch.review` answers. The page is in tests/e2e/change-review-preview.spec.ts.
 import { readFileSync } from "node:fs";
 
+import type { Diagram } from "@dbtablesketch/core-protocol";
 import { render } from "svelte/server";
 import { describe, expect, test } from "vitest";
 
@@ -11,6 +12,8 @@ import {
   readPairSide,
 } from "#lib/features/version-history/compare/compare-fixtures.ts";
 
+import { effectsOf } from "./change-effects.ts";
+import ChangeLosses from "./change-losses.svelte";
 import ChangeReviewBar from "./change-review-bar.svelte";
 import ChangeReviewList from "./change-review-list.svelte";
 import { meantChanges } from "./meant-changes.ts";
@@ -22,6 +25,20 @@ import {
 } from "./reviewed-changes.ts";
 
 const doNothing = () => {};
+
+const emptyAnswer: PatchReview = {
+  bytes: new ArrayBuffer(0),
+  added: [],
+  changed: [],
+  removed: [],
+  schemas: { added: [], changed: [], removed: [] },
+  layout_changes: [],
+  edited_since: [],
+  digest: "",
+  new_issues: { errors: [], warnings: [] },
+  solved_issues: { errors: [], warnings: [] },
+  ops: [],
+};
 
 function readDifference(pairName: string): Pick<PatchReview, "added" | "changed" | "removed"> {
   return JSON.parse(
@@ -39,15 +56,9 @@ function reviewPair(pairName: string, others: Partial<PatchReview> = {}): Promis
   return reviewedChanges({
     base: readPairSide(pairName, "base"),
     answer: {
+      ...emptyAnswer,
       bytes: readPairSide(pairName, "other"),
       ...readDifference(pairName),
-      schemas: { added: [], changed: [], removed: [] },
-      layout_changes: [],
-      edited_since: [],
-      digest: "",
-      new_issues: { errors: [], warnings: [] },
-      solved_issues: { errors: [], warnings: [] },
-      ops: [],
       ...others,
     },
   });
@@ -190,6 +201,73 @@ describe("what only a review has", () => {
       kind: "Error",
       place: { objectIds: ["archived_orders"] },
     });
+  });
+});
+
+describe("what gets lost", async () => {
+  const changes = await reviewPair("online-shop");
+
+  test("AI-05.2 it is counted and named by kind, with what goes along with a table", () => {
+    expect(changes.losses(Infinity)).toEqual([
+      { kind: "table", count: 2, texts: ["user_profiles", "archived_orders"] },
+      {
+        kind: "column",
+        count: 5,
+        texts: [
+          "users.phone",
+          "user_profiles.user_id",
+          "user_profiles.display_name",
+          "user_profiles.avatar_url",
+          "user_profiles.birthday",
+        ],
+      },
+      { kind: "relationship", count: 1, texts: ["user_profiles.user_id to users.id"] },
+    ]);
+  });
+
+  test("AI-05.2 a long list has the whole count with its first names", () => {
+    const columns = changes.losses(2).find(({ kind }) => kind === "column");
+    expect(columns).toEqual({
+      kind: "column",
+      count: 5,
+      texts: ["users.phone", "user_profiles.user_id"],
+    });
+    const { body } = render(ChangeLosses, {
+      props: { losses: changes.losses(2), onShowAll: doNothing },
+    });
+    expect(body).toContain("and 3 more");
+    expect(body).toContain("Show all names");
+    const whole = render(ChangeLosses, {
+      props: { losses: changes.losses(5), onShowAll: doNothing },
+    });
+    expect(whole.body).not.toContain("Show all names");
+  });
+
+  test("AI-05.2 a renamed object is no loss", () => {
+    const renamed = changes.comparison.changes.find(({ object }) => object.id === "users.email");
+    expect(renamed?.mark).toBe("changed");
+    const names = changes.losses(Infinity).flatMap(({ texts }) => texts);
+    expect(names).not.toContain("users.email");
+  });
+
+  test("AI-05.3 a message has the first issues with their severity, errors first", () => {
+    const issue = (message: string) => ({ code: "any", message, object_ids: [] });
+    const base = JSON.parse(new TextDecoder().decode(readPairSide("same", "base"))) as Diagram;
+    const effects = effectsOf(base, {
+      ...emptyAnswer,
+      new_issues: {
+        errors: [issue("Two tables are named users")],
+        warnings: Array.from({ length: 30 }, (_, position) => issue(`Warning ${position}`)),
+      },
+    });
+    expect(effects.losses).toEqual([]);
+    expect(effects.newIssues.count).toBe(31);
+    expect(effects.newIssues.texts).toHaveLength(20);
+    expect(effects.newIssues.texts.slice(0, 2)).toEqual([
+      "Error: Two tables are named users",
+      "Warning: Warning 0",
+    ]);
+    expect(effects.solvedIssues).toEqual({ count: 0, texts: [] });
   });
 });
 

@@ -7,6 +7,7 @@ use std::collections::{BTreeSet, HashMap};
 use dbtablesketch_core::export::table_ids_by_name;
 use dbtablesketch_core::model::Diagram;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use super::suggestion::shortened;
 
@@ -36,6 +37,21 @@ pub struct Finding {
     pub table_ids: Vec<String>,
     /// The names the model gave that no table has.
     pub unknown_tables: Vec<String>,
+    /// The operations that put it right, checked alone on the diagram of the question, with the ids of
+    /// what they make. `None` without a change, and for one that cannot be applied.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ops: Option<Vec<Value>>,
+    /// Why the change the model gave does not run (AI-04.3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub change_problem: Option<String>,
+}
+
+/// A finding whose change was not tried yet.
+pub(super) struct ReadFinding {
+    /// The finding, without its change.
+    pub finding: Finding,
+    /// The patch as the model wrote it, which can be anything.
+    pub change: Option<Value>,
 }
 
 /// What to arrange. With both lists empty it is the whole diagram.
@@ -61,6 +77,8 @@ struct GivenFinding {
     reason: String,
     #[serde(default)]
     tables: Vec<String>,
+    #[serde(default)]
+    change: Option<Value>,
 }
 
 /// The arguments of `suggest_layout`.
@@ -78,7 +96,7 @@ pub(super) struct LayoutArguments {
 pub(super) fn read_findings(
     arguments: FindingsArguments,
     diagram: &Diagram,
-) -> Result<Vec<Finding>, String> {
+) -> Result<Vec<ReadFinding>, String> {
     if arguments.findings.is_empty() {
         return Err("`findings` is empty. When you find nothing, say so in words.".to_owned());
     }
@@ -92,11 +110,17 @@ pub(super) fn read_findings(
                 return Err("Each finding needs a `title` and a `reason`.".to_owned());
             }
             let named = objects_named(given.tables, &ids_by_name);
-            Ok(Finding {
+            let finding = Finding {
                 title: shortened(title, LONGEST_TITLE),
                 reason: shortened(reason, LONGEST_FINDING_REASON),
                 table_ids: named.ids,
                 unknown_tables: named.unknown_names,
+                ops: None,
+                change_problem: None,
+            };
+            Ok(ReadFinding {
+                finding,
+                change: given.change,
             })
         })
         .collect()

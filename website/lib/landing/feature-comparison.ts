@@ -79,7 +79,7 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
         "Move a diagram between you and your teams",
       ),
       ...mergedAfter(
-        "0.1.0-beta.3",
+        "0.1.0-beta.4",
         onServer("Follow a person through the diagram", "Draw for each other while presenting"),
       ),
     ],
@@ -279,6 +279,7 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
         ),
         ...onServer(
           "Ask an AI assistant in the editor, with your own provider",
+          "Let the assistant review a schema, and apply its findings one by one",
           "API to list and read diagrams, with tokens",
           "API to make a diagram from SQL, DBML or JSON",
           "AI agents connect to list, read and make diagrams (MCP)",

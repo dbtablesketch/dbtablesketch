@@ -46,6 +46,12 @@
     field?.focus();
   }
 
+  /** To write on behind what is in the field. */
+  export function focusEnd() {
+    field?.focus();
+    field?.setSelectionRange(field.value.length, field.value.length);
+  }
+
   function send() {
     if (isSendable) {
       // The button that was pressed goes away.

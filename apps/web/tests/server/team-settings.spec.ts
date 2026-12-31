@@ -336,12 +336,12 @@ for (const role of ["member", "admin", "owner"] as const) {
         await page.goto(address);
         await expect(leaveButton(page)).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
-        // The preview's people have photos (AC-07.6), and these have none: the initials are compared.
+        // Only the preview's people have photos (AC-07.6), which profile-photo-everywhere.spec.ts looks
+        // at, so both are compared with the initials below them.
         images.push(
-          await page.getByTestId("team-settings").screenshot({
-            animations: "disabled",
-            style: '[data-testid="team-settings"] img { visibility: hidden; }',
-          }),
+          await page
+            .getByTestId("team-settings")
+            .screenshot({ animations: "disabled", style: "img { visibility: hidden; }" }),
         );
       }
       expect(

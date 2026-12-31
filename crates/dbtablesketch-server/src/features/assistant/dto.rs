@@ -37,6 +37,9 @@ pub struct QuestionRequest {
     /// The ids of the tables selected in the editor.
     #[serde(default)]
     pub selected_table_ids: Vec<String>,
+    /// Whether the question asks for a review, which gets the counts and the issues (AI-04.1).
+    #[serde(default)]
+    pub is_review: bool,
     /// The operations of the suggestion to go on with, after an answer that was cut off (AI-03.5).
     #[serde(default)]
     pub suggested_ops: Vec<Value>,

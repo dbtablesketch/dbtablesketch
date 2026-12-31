@@ -52,6 +52,14 @@ Their diagrams, their teams and what is shared with them stay as they are, so
 others can go on working. **Unsuspend** lets them sign in again as
 before.
 
+## Remove a photo
+
+People can [upload a photo](./accounts-and-settings.md#your-photo) of themselves.
+If one does not belong on your server, choose **Remove photo** in the menu beside
+the person. Their initials show again for everybody. They can upload another one,
+and you cannot set one for them. The [audit log](./audit-log.md) says who removed
+it.
+
 ## More than one admin
 
 **Make admin** gives somebody else the same rights as you: they can change the

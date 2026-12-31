@@ -14,9 +14,8 @@ export const photoButton = (page: Page, name: string): Locator =>
   photoSection(page).getByRole("button", { name, exact: true });
 export const accountMenuButton = (page: Page): Locator =>
   page.getByRole("banner").getByRole("button", { name: "Your account", exact: true });
-
-/** What shows in the account menu's button, beside the name that a screen reader hears. */
-export const accountMenuInitials = (page: Page): Locator =>
+/** The initials or the photo in it, beside the name that only a screen reader reads. */
+export const accountMenuAvatar = (page: Page): Locator =>
   accountMenuButton(page).locator("[aria-hidden=true]");
 
 export type ChosenFile = string | { name: string; mimeType: string; buffer: Buffer };

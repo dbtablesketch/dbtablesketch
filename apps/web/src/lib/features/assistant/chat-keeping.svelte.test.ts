@@ -125,11 +125,16 @@ async function openTab(storage: FakeStorage) {
       reviewed.push(operations);
       return { operations, counts };
     },
+    checkFinding: async () => ({ state: "unfit", problem: "Not checked here." }),
+    runChanges: async () => null,
+    applyListed: async () => ({ problem: "Not applied here.", isOutdated: false }),
+    followDiagram: () => () => {},
     showChanges: (_changes, signal) =>
       new Promise((resolve) => {
         endReview = resolve;
         signal.addEventListener("abort", () => resolve(null));
       }),
+    arrange: async () => true,
     undoHistory: {
       nextSteps: () => ({ undoStep: 5, redoStep: null }),
       follow: () => () => {},
@@ -197,6 +202,42 @@ test("AI-09.1 AI-07.4 after a reload the chat is there, and what was applied can
     "Here.",
     "More",
   ]);
+});
+
+const finding = { title: "No index", reason: "Slow.", tableIds: ["posts"], unknownTables: [] };
+
+test("AI-04.6 what was dismissed is so after a reload too, and Show dismissed brings it back", async () => {
+  const storage = new FakeStorage();
+  const before = await openTab(storage);
+  const findings = [{ ...finding, operations: [rename("a")] }, finding];
+  await before.ask("Review it", { type: "findings", findings }, "end");
+  await whenKept();
+  before.chat.dismissFinding({ answerId: before.lastAnswer().id, position: 0 });
+  await whenKept();
+
+  const after = await openTab(storage);
+  expect(after.lastAnswer().findings).toMatchObject([
+    { hasChange: true, isDismissed: true },
+    { hasChange: false, isDismissed: false },
+  ]);
+  expect(after.chat.tablesWithFindings).toMatchObject([{ tableId: "posts", findingCount: 1 }]);
+  after.chat.showDismissedFindings(after.lastAnswer().id);
+  await whenKept();
+  const last = await openTab(storage);
+  expect(last.chat.tablesWithFindings).toMatchObject([{ tableId: "posts", findingCount: 2 }]);
+});
+
+test("a chat from before there were cards has them, without a change", async () => {
+  const storage = new FakeStorage();
+  const before = await openTab(storage);
+  await before.ask("Review it", { type: "findings", findings: [finding] }, "end");
+  await whenKept();
+  const stored = JSON.parse(storage.storedText!) as { messages: AssistantAnswer[] };
+  delete stored.messages[1]!.findings;
+  storage.storedText = JSON.stringify(stored);
+
+  const after = await openTab(storage);
+  expect(after.lastAnswer().findings).toMatchObject([{ title: "No index", hasChange: false }]);
 });
 
 test("AI-09.1 an answer that ran at a reload is a stopped one, whose whole parts are offered", async () => {
@@ -375,4 +416,12 @@ test("what another tab applied closes the review of it here, so it is not applie
   there.chat.viewChanges(there.lastAnswer().id);
   await whenKept();
   expect(there.lastAnswer().suggestion?.state).toBe("applied");
+});
+
+test("AI-06.7 what an answer offers to arrange is there again after a reload", async () => {
+  const storage = new FakeStorage();
+  const layout = { tableIds: ["posts"], groupIds: [] };
+  await (await openTab(storage)).ask("Organize it", { type: "layout", layout }, "end");
+  await whenKept();
+  expect((await openTab(storage)).lastAnswer()).toMatchObject({ status: "finished", layout });
 });

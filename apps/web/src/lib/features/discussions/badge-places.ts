@@ -7,13 +7,15 @@ import type { PlacedSelection } from "#lib/features/presence/selected-place.ts";
 
 export type BadgeBox = { x: number; y: number; width: number; height: number };
 
-/** A table, group or note with open discussions, as the canvas draws it. */
+/** A table, group or note with open discussions or findings, as the canvas draws it. */
 export type DiscussedBox = BadgeBox & {
   objectId: string;
   kind: "table" | "group" | "note";
   name: string;
   openCount: number;
   unreadCount: number;
+  /** What the assistant found about it in this browser's chat (AI-04.2); a badge beside the other one. */
+  findingCount: number;
   /** Whether the tools of a selected group or note are above it. */
   isTopTaken: boolean;
   isDimmed: boolean;
@@ -22,7 +24,10 @@ export type DiscussedBox = BadgeBox & {
 /** What no badge may cover, but the badge of the object it belongs to. */
 export type BadgeObstacle = BadgeBox & { objectId: string };
 
-/** A badge's top left corner, and its size on the canvas: its width in pixels times `scale`. */
+/**
+ * The top left corner of an object's badge, or of the two side by side, and its size on the canvas: its
+ * width in pixels times `scale`.
+ */
 export type PlacedBadge = DiscussedBox & {
   badgeX: number;
   badgeY: number;
@@ -46,6 +51,21 @@ export function badgeText(openCount: number): string {
 /** A badge's width in pixels: its border, padding and icon, the number, and the dot for unread. */
 export function badgeWidthOf(openCount: number, unreadCount: number): number {
   return 28 + badgeText(openCount).length * 6.5 + (unreadCount > 0 ? 9 : 0);
+}
+
+/** Between the badge of the discussions and that of the findings, in pixels. */
+const distanceBetweenBadges = 2;
+
+/** Where the badge of the findings begins, in pixels from the left of both: behind the other one. */
+export function findingBadgeOffset({ openCount, unreadCount }: DiscussedBox): number {
+  return openCount > 0 ? badgeWidthOf(openCount, unreadCount) + distanceBetweenBadges : 0;
+}
+
+/** The width in pixels of all that an object has. */
+function wholeWidthOf(box: DiscussedBox): number {
+  return box.findingCount > 0
+    ? findingBadgeOffset(box) + badgeWidthOf(box.findingCount, 0)
+    : badgeWidthOf(box.openCount, box.unreadCount);
 }
 
 /** Keeps a badge's size on the screen from 50% up; below that it gets smaller with the canvas. */
@@ -120,7 +140,7 @@ export function placeBadges(
     taken.add(obstacle);
   }
   return discussedBoxes.map((box) => {
-    const badgeWidth = badgeWidthOf(box.openCount, box.unreadCount);
+    const badgeWidth = wholeWidthOf(box);
     const size = { width: badgeWidth * scale, height: badgeHeight * scale };
     const places = placesAround(box, size, scale, zoom);
     const others = taken.near(places).filter(({ objectId }) => objectId !== box.objectId);

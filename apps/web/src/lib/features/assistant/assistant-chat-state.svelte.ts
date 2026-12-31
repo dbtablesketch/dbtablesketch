@@ -12,6 +12,8 @@ import type {
   AnswerLayout,
   AssistantQuestion,
 } from "#lib/server-api/assistant-client.ts";
+import type { ChangeEffects } from "#lib/features/change-review/change-effects.ts";
+import type { AppliedAtOnce } from "#lib/features/change-review/change-review-state.svelte.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 import { nextTask } from "#lib/state/next-task.ts";
 
@@ -23,15 +25,27 @@ import {
 import {
   isNewChatCommand,
   writtenAnswer,
+  type ArrangedObjects,
+  type ArrangeOutcome,
   type AssistantAnswer,
   type AssistantChat,
+  type AssistantFinding,
   type AssistantProvider,
   type AssistantSuggestion,
   type ChatMessage,
+  type FindingCheck,
+  type FindingPlace,
+  type ListedChanges,
+  type PersonMessage,
+  type QuickMessage,
   type SuggestionCounts,
 } from "./assistant-chat.ts";
 import { ChatKeeper, type ChatPlace } from "./chat-keeper.svelte.ts";
 import { firstSentIndex, mostKeptMessages } from "./chat-window.ts";
+import { findingCards, tablesWithFindings } from "./finding-badges.ts";
+import { FindingChecks } from "./finding-checks.svelte.ts";
+import type { RunChanges } from "./findings-together.ts";
+import { withoutPlaces } from "./without-places.ts";
 
 /** How long the server takes at most to notice that an answer was stopped (AI-07.5). */
 const stopNoticedMilliseconds = 1000;
@@ -52,11 +66,12 @@ export type AnswerChanges = {
 };
 
 /**
- * What the core says of changes: the operations, with the ids given if they had none, and the counts,
- * or why they do not fit the diagram, in words.
+ * What the core says of changes: the operations, with the ids given if they had none, the counts and
+ * what gets lost, or why they do not fit the diagram, in words.
  */
 export type ReviewedChanges =
-  { operations: readonly Operation[]; counts: SuggestionCounts } | { problem: string };
+  | { operations: readonly Operation[]; counts: SuggestionCounts; effects?: ChangeEffects }
+  | { problem: string };
 
 /** Gives the names of the objects in changes, as a diagram had them. */
 export type NamesInChanges = (operations: readonly Operation[]) => Record<string, string>;
@@ -64,9 +79,14 @@ export type NamesInChanges = (operations: readonly Operation[]) => Record<string
 /** What an answer has beside its text, kept out of what the page draws: it can have megabytes. */
 export type AnswerContents = {
   changes: AnswerChanges | null;
-  findings: readonly AnswerFinding[];
+  findings: readonly StoredFinding[];
+  /** The names of the objects in the findings' changes, as `AnswerChanges` has them. */
+  findingNames?: AnswerChanges["names"];
   layout: AnswerLayout | null;
 };
+
+/** `isChangeLost`: its change was too large for the browser's storage. */
+export type StoredFinding = AnswerFinding & { isChangeLost?: boolean };
 
 export type AssistantChatPorts = {
   /** The provider as the editor knows it. */
@@ -92,16 +112,32 @@ export type AssistantChatPorts = {
   /** Tries the changes on the open diagram, which stays as it is (AI-07.1). */
   reviewChanges: (changes: AnswerChanges) => Promise<ReviewedChanges>;
   /**
+   * The same for one finding, or that the diagram has its changes already (AI-04.5). With `isListed` each
+   * change is there as the review lists it (AI-04.2).
+   */
+  checkFinding: (changes: AnswerChanges, isListed: boolean) => Promise<FindingCheck>;
+  /** Only whether the changes run on the open diagram, and which of them does not. */
+  runChanges: RunChanges;
+  /** Applies what a card lists as one undo step, or nothing (AI-04.4). */
+  applyListed: (listed: ListedChanges) => Promise<AppliedAtOnce>;
+  /**
    * Shows the changes on the diagram as it is now, where the person applies them or not (AI-07.2). Gives
    * what was applied, null when nothing was. The review closes when the signal ends.
    */
   showChanges: (changes: AnswerChanges, signal: AbortSignal) => Promise<AppliedChanges | null>;
+  /** Calls the listener after every change of the open diagram, and gives what stops it. */
+  followDiagram: (listener: () => void) => () => void;
+  /** Arranges tables as one undo step of this name; false when nothing of them can move (AI-06.7). */
+  arrange: (objects: ArrangedObjects, undoLabel: string) => Promise<boolean>;
   undoHistory: UndoHistory;
   /** Where the browser keeps this chat (AI-09.1). */
   chatPlace: ChatPlace;
 };
 
 const noContents: AnswerContents = { changes: null, findings: [], layout: null };
+
+/** What a person sends, before it is a message of the chat. */
+type WrittenMessage = Omit<PersonMessage, "id" | "author">;
 
 /** The answer that another one goes on from, and its changes that the other one has too. */
 export type ContinuedAnswer = { answerId: string; changes: AnswerChanges | null };
@@ -140,6 +176,10 @@ export class AssistantChatState implements AssistantChat {
     const isWriting = writtenAnswer(this.#messages) !== null;
     return firstSentIndex(isWriting ? this.#messages.slice(0, -1) : this.#messages);
   });
+  /** What has a badge on the canvas (AI-04.2). */
+  readonly tablesWithFindings = $derived.by(() =>
+    tablesWithFindings(this.#messages, (place) => this.findingCheckOf(place)?.state === "done"),
+  );
 
   /** By the answer's id; only answers that have any of it. */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing on the page is drawn from it
@@ -149,11 +189,15 @@ export class AssistantChatState implements AssistantChat {
   readonly #continued = new Map<string, ContinuedAnswer>();
   readonly #applied: AppliedSuggestions;
   readonly #keeper: ChatKeeper;
+  readonly #findingChecks: FindingChecks;
   #asking: Asking | null = null;
-  /** The review that is open for one of the answers, or about to be. */
-  #viewing: { answerId: string; controller: AbortController } | null = null;
+  /** The review that is open, or about to be: of an answer's suggestion, or of findings without an id. */
+  #viewing: { answerId: string | null; controller: AbortController } | null = null;
+  #isApplyingFinding = false;
   #isCountingAgain = false;
   #stopNoticedAt = 0;
+  /** The message of a quick action that is in the field. */
+  #messageInField: WrittenMessage | null = null;
   #limitTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(ports: AssistantChatPorts) {
@@ -171,6 +215,15 @@ export class AssistantChatState implements AssistantChat {
         this.#settleViewProblems();
         this.#keeper.noteChange();
       }
+    });
+    this.#findingChecks = new FindingChecks({
+      places: () => this.#checkedFindings(),
+      changesOf: (place) => this.#changesOfFinding(place),
+      check: (changes, isListed) =>
+        ports
+          .checkFinding(changes, isListed)
+          .catch(() => ({ state: "unfit", problem: assistantMessages.findings.notRead })),
+      followDiagram: ports.followDiagram,
     });
     this.#keeper = new ChatKeeper(
       ports.chatPlace,
@@ -226,9 +279,28 @@ export class AssistantChatState implements AssistantChat {
       this.startNewChat();
     } else if (this.#canAsk() && text.trim() !== "") {
       this.draft = "";
-      this.#messages.push({ id: newObjectId(), author: "person", text });
-      void this.#ask({ sentDraft: text, continued: null, replaced: null });
+      const inField = this.#messageInField;
+      this.#messageInField = null;
+      this.#sendMessage(inField?.text === text ? inField : { text });
     }
+  }
+
+  sendQuickMessage(message: QuickMessage): void {
+    if (this.#canAsk()) {
+      this.#sendMessage(message);
+    }
+  }
+
+  prepareQuickMessage(message: QuickMessage): void {
+    if (this.draft.trim() === "") {
+      this.draft = message.text;
+      this.#messageInField = message;
+    }
+  }
+
+  #sendMessage(message: WrittenMessage): void {
+    this.#messages.push({ ...message, id: newObjectId(), author: "person" });
+    void this.#ask({ sentDraft: message.text, continued: null, replaced: null });
   }
 
   startNewChat(): void {
@@ -336,6 +408,128 @@ export class AssistantChatState implements AssistantChat {
     return this.#applied.undo(answerId);
   }
 
+  findingCheckOf(place: FindingPlace): FindingCheck | null {
+    return this.#findingChecks.checkOf(place);
+  }
+
+  followFindings(): () => void {
+    return this.#findingChecks.follow();
+  }
+
+  listFindingChanges(place: FindingPlace): () => void {
+    return this.#findingChecks.list(place);
+  }
+
+  async applyFinding(place: FindingPlace): Promise<string | null> {
+    const check = this.findingCheckOf(place);
+    if (
+      this.#isApplyingFinding ||
+      this.#viewing !== null ||
+      check?.state !== "open" ||
+      check.listed === null
+    ) {
+      return null;
+    }
+    this.#isApplyingFinding = true;
+    try {
+      const applied = await this.#ports
+        .applyListed(check.listed)
+        .catch(() => ({ problem: assistantMessages.findings.notApplied, isOutdated: false }));
+      // The card says at once that it is done, or lists what the change does by now.
+      await this.#findingChecks.check(place);
+      if ("undoStep" in applied) {
+        return null;
+      }
+      if (!applied.isOutdated) {
+        return applied.problem;
+      }
+      // Else the card says why by now.
+      const isStillOpen = this.findingCheckOf(place)?.state === "open";
+      return isStillOpen ? assistantMessages.findings.diagramChanged : null;
+    } finally {
+      this.#isApplyingFinding = false;
+    }
+  }
+
+  async reviewFindings(answerId: string, positions: readonly number[]): Promise<string | null> {
+    if (this.#viewing !== null || this.#isApplyingFinding) {
+      return null;
+    }
+    const places = positions.toSorted((a, b) => a - b).map((position) => ({ answerId, position }));
+    const findings = places.flatMap((place) => {
+      const changes = this.#changesOfFinding(place);
+      const title = this.#answerWithId(answerId)?.findings?.[place.position]?.title;
+      return changes === null || title === undefined ? [] : [{ title, changes }];
+    });
+    if (findings.length === 0) {
+      return null;
+    }
+    const controller = new AbortController();
+    this.#viewing = { answerId: null, controller };
+    try {
+      const { changesTogether, whyNotTogether } = await import("./findings-together.ts");
+      const reason = await whyNotTogether(findings, this.#ports.runChanges);
+      if (reason === null && !controller.signal.aborted) {
+        await this.#ports.showChanges(changesTogether(findings), controller.signal);
+      }
+      return reason;
+    } catch {
+      return assistantMessages.findings.notReviewed;
+    } finally {
+      this.#viewing = null;
+      this.#findingChecks.noteChange();
+    }
+  }
+
+  /** The findings that can have Apply, in the order of the chat. */
+  #checkedFindings(): FindingPlace[] {
+    return this.#messages.flatMap((message) =>
+      message.author === "assistant"
+        ? (message.findings ?? []).flatMap(({ hasChange, isDismissed }, position) =>
+            hasChange && !isDismissed ? [{ answerId: message.id, position }] : [],
+          )
+        : [],
+    );
+  }
+
+  #changesOfFinding({ answerId, position }: FindingPlace): AnswerChanges | null {
+    const contents = this.contentsOf(answerId);
+    const finding = contents?.findings[position];
+    const isOffered = this.#answerWithId(answerId)?.findings?.[position]?.hasChange ?? false;
+    return finding?.operations === undefined || !isOffered
+      ? null
+      : {
+          operations: withoutPlaces(finding.operations),
+          needsIds: false,
+          names: contents?.findingNames ?? {},
+        };
+  }
+
+  dismissFinding({ answerId, position }: FindingPlace): void {
+    const finding = this.#answerWithId(answerId)?.findings?.[position];
+    if (finding) {
+      finding.isDismissed = true;
+      this.#keeper.noteChange();
+    }
+  }
+
+  showDismissedFindings(answerId: string): void {
+    for (const finding of this.#answerWithId(answerId)?.findings ?? []) {
+      finding.isDismissed = false;
+    }
+    this.#keeper.noteChange();
+    this.#findingChecks.noteChange();
+  }
+
+  async arrangeTables(objects: ArrangedObjects): Promise<ArrangeOutcome> {
+    try {
+      const isMoved = await this.#ports.arrange(objects, assistantMessages.arranging.undoLabel);
+      return isMoved ? "arranged" : "nothing_moves";
+    } catch {
+      return "failed";
+    }
+  }
+
   /** Counts what is offered again, since the diagram may be another one by now. */
   async countAgain(): Promise<void> {
     if (this.#isCountingAgain) {
@@ -406,6 +600,9 @@ export class AssistantChatState implements AssistantChat {
     };
     this.#asking = asking;
     this.#problem = null;
+    const lastMessage = this.#messages.at(-1);
+    const { aboutTableIds, isReview = false } =
+      lastMessage?.author === "person" ? $state.snapshot(lastMessage) : {};
     const messages = this.#messages.slice(firstSentIndex(this.#messages)).map((message) => ({
       author: message.author,
       text: message.text,
@@ -444,7 +641,8 @@ export class AssistantChatState implements AssistantChat {
         providerHost: this.#provider.host,
         revision,
         messages,
-        selectedTableIds: this.#ports.selectedTableIds(),
+        selectedTableIds: aboutTableIds ?? this.#ports.selectedTableIds(),
+        isReview,
         suggestedOperations: asking.continued?.changes?.operations ?? [],
       };
       let readingSince = performance.now();
@@ -496,10 +694,13 @@ export class AssistantChatState implements AssistantChat {
       case "findings": {
         const earlierFindings = this.contentsOf(answerId)?.findings ?? [];
         this.#keep(answerId, { findings: [...earlierFindings, ...event.findings] });
+        answer.findings = [...(answer.findings ?? []), ...findingCards(event.findings)];
+        this.#findingChecks.noteChange();
         break;
       }
       case "layout":
         this.#keep(answerId, { layout: event.layout });
+        answer.layout = event.layout;
         break;
       case "suggestion":
         answer.addedTableCount = event.addedTableCount;
@@ -595,8 +796,10 @@ export class AssistantChatState implements AssistantChat {
         return message;
       }
       const { suggestion } = message;
+      const findings = findingsAfterReload(message, contents.get(message.id));
       return {
         ...message,
+        ...(findings === undefined ? {} : { findings }),
         status: message.status === "writing" ? "stopped" : message.status,
         suggestion:
           ownSuggestions.get(message.id) ??
@@ -609,6 +812,7 @@ export class AssistantChatState implements AssistantChat {
       }
     }
     this.#settleViewProblems();
+    this.#findingChecks.noteChange();
     for (const message of [...this.#messages]) {
       // The page was closed before the core had counted them.
       if (message.author === "assistant" && message.suggestion === null) {
@@ -653,6 +857,10 @@ export class AssistantChatState implements AssistantChat {
     this.#settleViewProblems();
     if (this.#viewing !== null) {
       const { answerId, controller } = this.#viewing;
+      if (answerId === null) {
+        // What the diagram has of the findings by now, their review says itself.
+        return;
+      }
       const isApplied = this.#answerWithId(answerId)?.suggestion?.state === "applied";
       if (isApplied || this.#viewProblemOf(answerId) !== null) {
         controller.abort();
@@ -681,6 +889,23 @@ export class AssistantChatState implements AssistantChat {
         this.#forgetAnswer(asking.replaced.id);
       }
       void this.#offerChanges(asking);
+      void this.#nameFindings(asking);
+    }
+  }
+
+  /** Keeps the names of what the findings' changes are about, for when it is deleted. */
+  async #nameFindings({ answerId, readingNames }: Asking): Promise<void> {
+    const findings = this.contentsOf(answerId)?.findings ?? [];
+    const operations = findings.flatMap((finding) => finding.operations ?? []);
+    if (operations.length === 0) {
+      return;
+    }
+    const namesIn = await readingNames;
+    if (namesIn !== null && this.contentsOf(answerId)?.findings === findings) {
+      this.#keep(answerId, { findingNames: namesIn(operations) });
+      this.#keeper.noteChange();
+      // A reason can name what is gone now.
+      this.#findingChecks.noteChange();
     }
   }
 
@@ -839,7 +1064,8 @@ export class AssistantChatState implements AssistantChat {
       const { operations } = reviewed;
       this.#keep(answerId, { changes: { ...changes, operations, needsIds: false } });
     }
-    answer.suggestion = { ...earlier, counts: reviewed.counts, problem: null };
+    const { counts, effects } = reviewed;
+    answer.suggestion = { ...earlier, counts, ...(effects && { effects }), problem: null };
   }
 
   #answerWithId(answerId: string): AssistantAnswer | null {
@@ -875,7 +1101,11 @@ export class AssistantChatState implements AssistantChat {
     if (this.#hasAnything(asking.answerId)) {
       this.#endAnswer(asking, "failed");
     } else if (!this.#putReplacedBack(asking)) {
-      this.#messages.splice(-2);
+      const [question] = this.#messages.splice(-2);
+      if (question?.author === "person" && question.aboutTableIds !== undefined) {
+        const { text, aboutTableIds, isReview = false } = $state.snapshot(question);
+        this.#messageInField = { text, aboutTableIds: aboutTableIds ?? [], isReview };
+      }
       this.#keeper.noteChange();
       this.#forgetAnswer(asking.answerId);
       this.#settleViewProblems();
@@ -926,6 +1156,23 @@ export class AssistantChatState implements AssistantChat {
 function changesOfWholeParts({ partOperations, continued }: Asking): AnswerChanges {
   const operations = [...(continued?.changes?.operations ?? []), ...partOperations];
   return { operations, needsIds: true, names: {} };
+}
+
+/**
+ * The cards of an answer from the storage. They are made of what is stored of its findings, since a chat
+ * from before there were cards has nothing else, and a change can have been too large to store.
+ */
+function findingsAfterReload(
+  { findings }: AssistantAnswer,
+  kept: KeptContents | undefined,
+): AssistantFinding[] | undefined {
+  const storedFindings = kept?.contents.findings ?? [];
+  return storedFindings.length === 0
+    ? findings
+    : findingCards(storedFindings).map((card, position) => ({
+        ...card,
+        isDismissed: findings?.[position]?.isDismissed ?? false,
+      }));
 }
 
 /** A hidden page gets a task of its own only once a second, and has nobody who would wait. */

@@ -664,6 +664,7 @@
           // The level is known once the document is open.
           mayEdit: () => documentVersion > 0 && isChangeAllowed(),
           isSaved: () => (access?.level ?? null) !== null,
+          tableCount: () => index.tables.length,
           selectedTableIds: () => exportSelectedTableIds,
           whenStored: async () => {
             // With autosave off only Save saves, and there is no revision until then.
@@ -676,6 +677,24 @@
           readDiagram: async () => {
             await session.whenEditsSettle();
             return session.serialize({ markSaved: false });
+          },
+          followDiagram: (listener) => {
+            // Opening it again tells the history only.
+            const stops = [session.onChange(listener), session.onHistory(listener)];
+            return () => stops.forEach((stop) => stop());
+          },
+          arrange: async (objects, undoLabel) => {
+            await session.whenEditsSettle();
+            if (!isEditable()) {
+              throw new Error(messages.tableEditing.notChanged);
+            }
+            const isMoved = await session.layOutDiagram(undoLabel, layout.gridStep, objects);
+            if (isMoved) {
+              await tick();
+              // As after Reset all positions (CV-05.2).
+              void withCanvasShown(layout, () => commands.run("view.fitToView"));
+            }
+            return isMoved;
           },
           undoHistory: {
             nextSteps: () => session.history,
@@ -2449,7 +2468,7 @@
   /** Whether something on this canvas has a badge now (DS-03.1); never while presenting (DS-08.3). */
   const hasDiscussionBadges = $derived(
     discussions !== null &&
-      discussions.discussedObjects.length > 0 &&
+      (discussions.discussedObjects.length > 0 || (assistant?.findingCounts.size ?? 0) > 0) &&
       !layout.isPresenting &&
       !isEditorCovered &&
       !host.isBehindDocs,
@@ -2818,7 +2837,12 @@
             {#snippet discussionBadges(canvasView: CanvasLayerView)}
               {#await discussionsInEditor?.loadBadges() then DiscussionBadges}
                 {#if DiscussionBadges && discussions}
-                  <DiscussionBadges {discussions} {canvasView} />
+                  <DiscussionBadges
+                    {discussions}
+                    findingCounts={assistant?.findingCounts}
+                    onOpenFindings={(tableId) => assistant?.showFindingOf(tableId)}
+                    {canvasView}
+                  />
                 {/if}
               {/await}
             {/snippet}
@@ -2916,6 +2940,7 @@
               {assistant}
               words={assistantInEditor.tabWords}
               tables={index.tables}
+              groups={index.groups}
               onLocateTable={(tableId) => void withCanvasShown(layout, () => locateTable(tableId))}
             />
           {/if}

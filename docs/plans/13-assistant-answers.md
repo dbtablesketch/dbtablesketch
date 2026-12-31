@@ -27,6 +27,7 @@ nothing for who is signed out.
 | `revision` | The last revision the editor has confirmed, after its own waiting changes are stored |
 | `messages` | The chat, oldest first, each with `author` (`person` or `assistant`) and `text`; the last one is the question |
 | `selected_table_ids` | The ids of the selected tables; may be left out |
+| `is_review` | `true` for Review schema: the request then has the counted naming styles and the current issues too (AI-04.1); may be left out |
 | `suggested_ops` | Only after `cut_off`, for Continue: the `ops` of the `suggestion` that came before it |
 
 Any other field is refused, so nobody who asks can name a model, an address
@@ -86,7 +87,7 @@ with `:` is a sign of life, sent every 15 seconds, and is passed over.
 | --- | --- | --- |
 | `text` | `text` | The next characters of the text, put right behind the ones before |
 | `part` | `ops`, `part_count`, `added_table_count` | One more part of the suggestion fits: its own operations with the ids the model gave; the counts are of all parts so far |
-| `findings` | `findings`: `title`, `reason`, `table_ids`, `unknown_tables` | More findings, beside the earlier ones |
+| `findings` | `findings`: `title`, `reason`, `table_ids`, `unknown_tables`, and `ops` or `change_problem` | More findings, beside the earlier ones |
 | `layout` | `table_ids`, `group_ids` | What to arrange, in place of an earlier one; both empty is the whole diagram |
 | `suggestion` | `ops`, `added_table_count`, `revision` | All parts as one patch, once, at the end; none when nothing changes |
 | `left_out` | `reasons` | The parts that did not fit the diagram, one reason for each |
@@ -103,6 +104,13 @@ with `:` is a sign of life, sent every 15 seconds, and is passed over.
   there were any, they are its suggestion. Their new objects have no ids of
   their own yet, so `patch.review` with `gives_ids` gives them once. After
   `failed` only a `suggestion` counts, since who lost their level gets none.
+- The `ops` of a finding are what puts it right (AI-04.3). The server tried them
+  alone on the diagram of the question, by the same rules and bounds as a
+  suggestion, and what they make has its ids for good. `change_problem` says in
+  place of them why the model's change does not run. Both are left out for a
+  finding without a change and for one with `unknown_tables`, whose change is
+  not tried. The changes of all findings of an answer have at most 10 MB
+  together, and they are no part of the `suggestion`.
 - `failed` has one of the provider's codes (AI-11.3), or `busy`, `internal`,
   `unauthenticated`, `forbidden`, `not_found` or `assistant_limit_reached`.
   When the person lost their session or their level while the answer ran, or

@@ -10,6 +10,10 @@ The app does not make versions while you work. Saving and autosave keep only
 the newest state, and undo ends when you close the diagram, so tag a version
 before a change you may want to take back.
 
+There is one exception. On a server, applying a
+[proposal](../ai-and-programs/proposals.md#go-back) first keeps the diagram as a
+version, named "Before applying:" and the proposal's title.
+
 ## Tag a version
 
 1. Choose **File > Tag a version**, or click **Tag a version** in the

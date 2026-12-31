@@ -2,7 +2,7 @@
 
 Task A13 of the building order (`docs/plans/03-feature-scope.md`, Building order of Phase 4 and Phase 4b), milestone 0.5.0, on a server alone. After it a person has their photo where their initials stand today.
 
-The work is four parts. Run each one in its own new session so the context stays small.
+The work is five parts. Run each one in its own new session so the context stays small.
 
 ## How to start a part
 
@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue profile-photo part N from docs/plans/tasks/profile-photo/README.md.
+Continue profile-photo part N from docs/plans/archive/profile-photo/README.md.
 ```
 
 The session then:
@@ -32,9 +32,9 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/profile-photo` | 2026-12-31 |
 | Branch | `feat/profile-photo` from `docs/profile-photo-plan` (local, on top of #1444) at `a3323983` | 2026-12-31 |
 | Commits | `<type>:[#1448] summary` | 2026-12-31 |
-| Pull request | none yet, see Local only below | 2026-12-31 |
+| Pull request | #1487, ready since 2026-12-31 | 2026-12-31 |
 | CI | every part | 2026-12-31 |
-| Issues | #1448 (AC-07); part sub-issues #1449 to #1452 (label `part`) | 2026-12-31 |
+| Issues | #1448 (AC-07); part sub-issues #1449 to #1452 and #1486 (label `part`) | 2026-12-31 |
 | Criteria | AC-07.1 to AC-07.8 (tests name them; the adviser ticks them at the fold) | 2026-12-31 |
 
 ## Rules for every part
@@ -48,7 +48,8 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - The server never decodes a picture and gets no library for it.
 - It runs beside the tasks of lane B, which change the editor: keep the changes in `diagram-editor.svelte` to none if that is possible.
 - Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
-- **Local only for now** (owner, 2026-12-31): GitHub gives the account no runners, so nothing is pushed, no pull request is opened and no workflow is started until the adviser writes here that it is over. This goes before every other line about pushing, pulling, pull requests and CI in this plan and its parts. A part commits locally, runs the local checks, ticks itself in Status, names in Handoff each test that has not run, and ends.
+- Local only is over (adviser, 2026-12-31): there are runners again. Push, and read CI.
+- Run no test, lint, type check or build on the laptop (owner, 2026-12-31; this goes before every other rule here, in the part files and in AGENTS.md): no `bun run check`, `eslint`, `svelte-check`, `cargo check`, `clippy` or `cargo fmt --check`, no tests. CI does them all. Only `prettier --write` on the few files that changed.
 
 ## Shared result files
 
@@ -62,6 +63,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 | 2 | `part-02-kept-on-the-server.md` | opus | #1450 | The routes, the store and the limits (AC-07.4, AC-07.5, AC-07.7) |
 | 3 | `part-03-wherever-the-name-is.md` | opus | #1451 | `avatar_id` beside each name, live too, and nowhere in public (the server's half of AC-07.6 and AC-07.8) |
 | 4 | `part-04-in-the-app-and-ready.md` | opus | #1452 | The photo set in the settings and shown everywhere, and the pull request ready (AC-07.1 to AC-07.3, AC-07.6, AC-07.8) |
+| 5 | `part-05-beside-a-proposal-and-ready.md` | opus | #1486 | The photo beside a proposal's people (AC-07.6 whole), every test of the task run, and the pull request ready |
 
 ## Status
 
@@ -70,6 +72,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 Kept on the server (2026-12-31, committed locally; its tests have not run)
 - [x] Part 3 Wherever the name is (2026-12-31, committed locally; its tests have not run)
 - [x] Part 4 In the app, and ready (2026-12-31, committed locally; no test of the four parts has run, and the pull request is the adviser's)
+- [x] Part 5 Beside a proposal, and ready (2026-12-31, #1487 is ready; all 68 checks passed on `7288786e`)
 
 ## Decisions
 
@@ -86,25 +89,25 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D11 (2026-12-31, part 4): an admin's own row on the Users page has no Remove photo: one's own is removed on the account page, as one's own account is deleted there. Reason: two ways to the same thing, of which one would write an audit event about oneself.
 - D12 (2026-12-31, part 4): no row in the landing page's comparison. Reason: a photo is a small detail beside "Avatars of everybody who is here", and "Account" compares whether one is needed.
 - D13 (2026-12-31, part 4): in the design preview the id of a photo is its address, and the account page takes `addressOfPhoto`, so the preview shows the app's own page with its own requests. Reason: the section stood above the page there, apart from what it does in the app.
+- D14 (2026-12-31, part 5): in a proposal the avatar stands beside who applied or declined it, in the head of the proposal and of its review; who sent it has none, neither photo nor initials. Reason: part 5 says none for a program's proposal, and every proposal is a program's (`sent_through` is `api` or `mcp`, with a person's token). The rows of the list name only the sender, so they have no avatar. The row does name the person ("Raihan, through the API"), so the adviser may want it otherwise: the client reads the sender's photo already, and `proposal-sender.svelte` is the one place to change.
 
 ## Handoff
 
-- Done: all four parts, committed locally on `feat/profile-photo`, not pushed. Part 4: the section Photo above Profile on `/settings/account` with the real requests (`server-api/profile-photo-client.ts`); a saved or removed photo goes into the settings' session, so the account menu shows it at once, and on the dashboard the menu reads it with the user; Remove photo with a question in the menu of a person who has one on the Users page, in the design preview too (`/design-preview/users/remove-photo`); the changelog line. The other places of AC-07.6 had their avatars from part 1 and the addresses from part 3.
-- To look at: `/design-preview/profile-photo/` with `none`, `photo`, `refused`, `not-loaded` (now the whole account page); `/design-preview/users/few` and `remove-photo`; `/d/online-shop?show=people` and `?show=sharing-team`; `/design-preview/teams/owner`; `/d/online-shop?show=discussions` in a server build.
-- Checks of part 4: `prettier` and `eslint` pass; the typecheck has the same 5 errors as before, all missing WASM modules that are not built here. No Rust changed in part 4, so no `cargo` ran.
-- **No test of any part has run**, here or in CI, so no criterion counts as tested yet. Which tests name them:
+- Done: all five parts. #1487 is ready for review with its head at `7288786e`, which has `develop` with #1431 in it. All 68 check runs of that commit passed (CI run 52933741954), so every test of the five parts has run.
+- Part 5: the photo or the initials beside who applied or declined a proposal, in its head in the panel and in the review; the client reads `avatar_id` of `sent_by` and `closed_by`.
+- The tests that prove each criterion, all passing on that commit:
   - AC-07.1: `tests/server/profile-photo.spec.ts`, `tests/e2e/profile-photo-preview.spec.ts`; that the static build has none of it, `scripts/design-preview-flag.test.ts`
   - AC-07.2: the same two spec files, `small-photo.test.ts`
-  - AC-07.3: `tests/server/profile-photo.spec.ts` (reads the raw bytes the browser sent, through `network-between.ts`, and every file of the data folder), `tests/e2e/profile-photo-preview.spec.ts`
-  - AC-07.4, AC-07.5: Rust `tests/avatars.rs`, the unit tests in `features/avatars/`; `profile-photo-client.test.ts`
-  - AC-07.6: `tests/server/profile-photo-everywhere.spec.ts`, Rust `tests/avatars_beside_names.rs`, the client and presence tests, the preview spec, `tests/server/discussions-preview.spec.ts`. Proposals have only the Rust half, see below
+  - AC-07.3: the same two spec files (the server one reads the bytes that were sent, and the data folder)
+  - AC-07.4, AC-07.5: Rust `tests/avatars.rs` and the unit tests in `features/avatars/`, on SQLite and PostgreSQL; `profile-photo-client.test.ts`
+  - AC-07.6: `tests/server/profile-photo-everywhere.spec.ts` (three people; a proposal too), Rust `tests/avatars_beside_names.rs`, `proposals-client.test.ts` and the other client tests, `proposals-preview.spec.ts`, `discussions-preview.spec.ts`, `profile-photo-preview.spec.ts`
   - AC-07.7: Rust `tests/avatars.rs`; `tests/server/profile-photo.spec.ts`, `tests/e2e/users-preview.spec.ts`, `users-state.svelte.test.ts`, `users-client.test.ts`
-  - AC-07.8: Rust `tests/avatars_not_in_public.rs`; axe in the two server specs and the preview spec
-- Also not run: the Rust tests whose expected answers got `avatar_id` (`diagram_access_list`, `discussion_mentions`, `discussion_reading`, `discussion_status`, `discussion_threads`, `live_access`, `live_presence`, `proposal_applying`, `proposal_moment`, `proposals_api`, `proposals_of_accounts`, `team_roles`, `user_list`), the live messages' shared examples, and `guards`, `audit_events_of_settings`, `embed_tokens`, `v1_rights`, `describe-audit-event.test.ts`; and every existing suite, parity too. Look first at the turned picture (`imageOrientation` together with `resizeWidth`), the presence, users, team and Manage access tests, `presence-lost-network.spec.ts` (its network now keeps what was sent), and the account page's tests, which have a section more above Profile.
-- Not measured: `firstLoadGzipBytes` and the other bundle sizes (no build ran; no budget was changed), and the size of the Docker image. The account menu now takes `person-photo.ts` with it, a few lines; the section and its requests are in the server's account page alone, and in the design preview.
-- Left: nothing of the plan. For the adviser, once there are runners: merge `develop` in, push, open the pull request with `~/prefetch/dbtablesketch/profile-photo/body.md`, read every check, run `gh pr ready`. RT-02.6 in `05-sharing-teams.md` was reworded in part 3 and its tick left.
-- Proposals, after the merge of `feat/proposals-panel`: AC-07.6 names them, so it is not whole before this. `ProposalParticipant` in `features/proposals/proposal.ts` needs `photoAddress`, `server-api/proposals-client.ts` has to read `avatar_id` of `sent_by` and `closed_by` with `photoOf`, and `proposal-sender.svelte` and `proposal-head.svelte` show the names. A program's proposal has the photo of the person whose token sent it in `sent_by`: show none for that sender. Then a proposal goes into `profile-photo-everywhere.spec.ts`.
+  - AC-07.8: Rust `tests/avatars_not_in_public.rs`; axe in `profile-photo.spec.ts`, `profile-photo-everywhere.spec.ts` and `profile-photo-preview.spec.ts`
+- What the first run found (52924472761, on `be06c80c`): old expectations in tests, no fault in the app. The fields of the signed-in user (`sessions.rs`, `setup.rs`), the hidden name in the account menu's button, and the team page's comparison with the preview, which now hides photos on both sides. The three Rust files were also missing in `server-tests-on-both-databases.ts`.
+- No size or speed budget was changed. The performance job passed on an AMD EPYC 9V45.
+- One flaky test in that run, which passed when it was tried again, and which this task does not touch: RT-01.8 in `live-nobody-disturbed.spec.ts:122`.
+- For the adviser to decide: D14. Who sent a proposal has no avatar, as part 5 says for a program's proposal; but every proposal is a program's, so no sender ever has one, while the row does name a person. `photoAddress` of the sender is read already, and `proposal-sender.svelte` is the one place to change.
 - Known: an open discussion keeps the photo of its last answer until it is read again, while the avatars in the top bar change within 5 seconds. On a second server on the same database a new photo shows once the person joins again.
-- Decisions: D1 to D13.
-- Files: of part 4 `apps/web/src/lib/server-api/profile-photo-client.ts`, `server-api-request.ts` (a body may be a file), `features/accounts/account-page.svelte`, `account-menu.svelte`, `features/users/`, `i18n/users-messages.ts`, `features/design-preview/preview-sign-in.ts`, `preview-profile-photo.svelte`, `preview-users.ts`, `tests/server/profile-photo*.ts`, `scripts/design-preview-flag.ts`.
-- Open questions: none.
+- Left for the adviser: take this README (uncommitted in the worktree, as asked), tick AC-07.1 to AC-07.8, close #1486, merge.
+- Decisions: D1 to D14.
+- Open questions: D14 above.

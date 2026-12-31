@@ -8,10 +8,10 @@ import { gfmAutolinkLiteral } from "micromark-extension-gfm-autolink-literal";
 
 import type { DiscussionParticipant } from "#lib/server-api/discussions-client.ts";
 
-import { splitAtMentions, withNames } from "../mention-text.ts";
 import { isSlowToRead, maximumDepth } from "./is-slow-to-read.ts";
 import type { InlineNode, MessageNode } from "./message-nodes.ts";
 import { safeAddress } from "./safe-address.ts";
+import { splitAtMentions, withNames } from "./stored-mentions.ts";
 
 const syntaxExtensions = [gfmAutolinkLiteral()];
 // Without the extension's second search through the finished tree: it calls itself for each level

@@ -100,7 +100,9 @@ back to its automatic route.
 puts everything back.
 
 To line up only some tables, use
-[Arrange](./selecting-and-editing.md#arrange-and-nudge).
+[Arrange](./selecting-and-editing.md#arrange-and-nudge). On a server with the
+assistant, you can ask it to
+[arrange some tables](../ai-and-programs/assistant.md#arrange-tables) or a group.
 
 ## Present
 
@@ -108,18 +110,28 @@ To line up only some tables, use
 screen share. Nothing in the diagram can be changed while you present, but
 you can still move around and zoom.
 
-The bar at the bottom has a laser pointer, a pen, a highlighter, arrows,
-boxes, text and an eraser, in five colors and three sizes, and a full screen
-button. Drawings are never saved: they are gone when you stop. Press Escape
-or click **Stop presenting** to return to the editor.
+The bar at the bottom has the tools, five colors, three sizes, undo and a full
+screen button. The pointer looks like the tool you chose:
+
+- **Laser pointer**, which you start with, leaves a trail that fades at once. It
+  is thick at first and keeps a size of its own.
+- **Pen**, **Highlighter**, **Arrow**, **Box** and **Text** draw on the diagram.
+- **Move drawings** drags one of your drawings to another place.
+- **Eraser** removes a drawing, and **Clear all drawings** removes them all.
+- **Pan** moves the view.
+
+Drawings are never saved: they are gone when you stop. Press Escape or click
+**Stop presenting** to return to the editor.
 
 ## Panels and fullscreen
 
 - The panel on the left has **Tables** and **Inspector**. Drag its edge to
   resize it. Ctrl+Shift+`\` (Cmd+Shift+`\`) shows or hides it.
 - The panel on the right has [Issues](./issues.md) and
-  [History](./versions.md#the-history-tab), and on a self-hosted server
-  [Discussions](../working-together/discussions.md). **View > Toggle the right
+  [History](./versions.md#the-history-tab). On a self-hosted server it also has
+  [Discussions](../working-together/discussions.md) and
+  [Proposals](../ai-and-programs/proposals.md), and **AI** once an admin has set
+  up [the assistant](../ai-and-programs/assistant.md). **View > Toggle the right
   panel** shows or hides it.
 - **View > Fullscreen** fills the screen with the editor. It is missing in
   browsers that cannot do that.
