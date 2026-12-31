@@ -2,7 +2,7 @@
 
 Task A13 of the building order (`docs/plans/03-feature-scope.md`, Building order of Phase 4 and Phase 4b), milestone 0.5.0, on a server alone. After it a person has their photo where their initials stand today.
 
-The work is four parts. Run each one in its own new session so the context stays small.
+The work is five parts. Run each one in its own new session so the context stays small.
 
 ## How to start a part
 
@@ -32,9 +32,9 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/profile-photo` | 2026-12-31 |
 | Branch | `feat/profile-photo` from `docs/profile-photo-plan` (local, on top of #1444) at `a3323983` | 2026-12-31 |
 | Commits | `<type>:[#1448] summary` | 2026-12-31 |
-| Pull request | none yet, see Local only below | 2026-12-31 |
+| Pull request | none yet, part 5 opens it | 2026-12-31 |
 | CI | every part | 2026-12-31 |
-| Issues | #1448 (AC-07); part sub-issues #1449 to #1452 (label `part`) | 2026-12-31 |
+| Issues | #1448 (AC-07); part sub-issues #1449 to #1452 and #1486 (label `part`) | 2026-12-31 |
 | Criteria | AC-07.1 to AC-07.8 (tests name them; the adviser ticks them at the fold) | 2026-12-31 |
 
 ## Rules for every part
@@ -48,7 +48,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - The server never decodes a picture and gets no library for it.
 - It runs beside the tasks of lane B, which change the editor: keep the changes in `diagram-editor.svelte` to none if that is possible.
 - Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
-- **Local only for now** (owner, 2026-12-31): GitHub gives the account no runners, so nothing is pushed, no pull request is opened and no workflow is started until the adviser writes here that it is over. This goes before every other line about pushing, pulling, pull requests and CI in this plan and its parts. A part commits locally, runs the local checks, ticks itself in Status, names in Handoff each test that has not run, and ends.
+- Local only is over (adviser, 2026-12-31): there are runners again. Push, and read CI.
 
 ## Shared result files
 
@@ -62,6 +62,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 | 2 | `part-02-kept-on-the-server.md` | opus | #1450 | The routes, the store and the limits (AC-07.4, AC-07.5, AC-07.7) |
 | 3 | `part-03-wherever-the-name-is.md` | opus | #1451 | `avatar_id` beside each name, live too, and nowhere in public (the server's half of AC-07.6 and AC-07.8) |
 | 4 | `part-04-in-the-app-and-ready.md` | opus | #1452 | The photo set in the settings and shown everywhere, and the pull request ready (AC-07.1 to AC-07.3, AC-07.6, AC-07.8) |
+| 5 | `part-05-beside-a-proposal-and-ready.md` | opus | #1486 | The photo beside a proposal's people (AC-07.6 whole), every test of the task run, and the pull request ready |
 
 ## Status
 
@@ -70,6 +71,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 Kept on the server (2026-12-31, committed locally; its tests have not run)
 - [x] Part 3 Wherever the name is (2026-12-31, committed locally; its tests have not run)
 - [x] Part 4 In the app, and ready (2026-12-31, committed locally; no test of the four parts has run, and the pull request is the adviser's)
+- [ ] Part 5 Beside a proposal, and ready
 
 ## Decisions
 
@@ -102,7 +104,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - AC-07.8: Rust `tests/avatars_not_in_public.rs`; axe in the two server specs and the preview spec
 - Also not run: the Rust tests whose expected answers got `avatar_id` (`diagram_access_list`, `discussion_mentions`, `discussion_reading`, `discussion_status`, `discussion_threads`, `live_access`, `live_presence`, `proposal_applying`, `proposal_moment`, `proposals_api`, `proposals_of_accounts`, `team_roles`, `user_list`), the live messages' shared examples, and `guards`, `audit_events_of_settings`, `embed_tokens`, `v1_rights`, `describe-audit-event.test.ts`; and every existing suite, parity too. Look first at the turned picture (`imageOrientation` together with `resizeWidth`), the presence, users, team and Manage access tests, `presence-lost-network.spec.ts` (its network now keeps what was sent), and the account page's tests, which have a section more above Profile.
 - Not measured: `firstLoadGzipBytes` and the other bundle sizes (no build ran; no budget was changed), and the size of the Docker image. The account menu now takes `person-photo.ts` with it, a few lines; the section and its requests are in the server's account page alone, and in the design preview.
-- Left: nothing of the plan. For the adviser, once there are runners: merge `develop` in, push, open the pull request with `~/prefetch/dbtablesketch/profile-photo/body.md`, read every check, run `gh pr ready`. RT-02.6 in `05-sharing-teams.md` was reworded in part 3 and its tick left.
+- Left: part 5, with `feat/proposals-panel` merged in at `6f158683` (adviser, 2026-12-31). RT-02.6 in `05-sharing-teams.md` was reworded in part 3 and its tick left.
 - Proposals, after the merge of `feat/proposals-panel`: AC-07.6 names them, so it is not whole before this. `ProposalParticipant` in `features/proposals/proposal.ts` needs `photoAddress`, `server-api/proposals-client.ts` has to read `avatar_id` of `sent_by` and `closed_by` with `photoOf`, and `proposal-sender.svelte` and `proposal-head.svelte` show the names. A program's proposal has the photo of the person whose token sent it in `sent_by`: show none for that sender. Then a proposal goes into `profile-photo-everywhere.spec.ts`.
 - Known: an open discussion keeps the photo of its last answer until it is read again, while the avatars in the top bar change within 5 seconds. On a second server on the same database a new photo shows once the person joins again.
 - Decisions: D1 to D13.
