@@ -529,7 +529,10 @@ async fn rt_09_6_drawing_leaves_the_tables_the_log_and_the_diagram_as_they_were(
         .hear_until(|onlooker| onlooker.has_laser_at(&sharer_id, TELLING_X))
         .await;
     // A text is passed on as it is, whatever it holds.
-    assert_eq!(onlooker.strokes[&sharer_id], [telling_stroke.clone()]);
+    assert_eq!(
+        onlooker.strokes[&sharer_id],
+        std::slice::from_ref(&telling_stroke)
+    );
     live.tend_at(10).await;
     live.service.write_documents().await;
     assert_eq!(live.stored().await, stored_before);

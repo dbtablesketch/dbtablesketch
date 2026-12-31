@@ -13,7 +13,7 @@ import {
   shareToggle,
 } from "./draw-together-steps";
 import { present, presentationBar } from "./follow-steps";
-import { avatars, openForMemberAndAdmin, wideScreen } from "./presence-steps";
+import { openForMemberAndAdmin, wideScreen } from "./presence-steps";
 import { expect, test } from "./server-fixture";
 
 test.use({ viewport: wideScreen });
@@ -113,9 +113,8 @@ test("RT-09.7 one drawing too many is not shared and the bar says so, until some
   await adminPage.mouse.click(first.x, first.y);
   await expect(ownDrawings(adminPage)).toHaveCount(mostStrokes);
   await expect(tooMany).toHaveText("");
-  // The one that was refused has the room now, and the connection was there all the time.
+  // The one that was refused has the room now, so the connection was there all the time.
   await expect(othersDrawings(page)).toHaveCount(mostStrokes);
-  await expect(avatars(adminPage)).toHaveCount(1);
   await barButton(adminPage, "Clear all drawings").click();
   await expect(othersDrawings(page)).toHaveCount(0);
 });

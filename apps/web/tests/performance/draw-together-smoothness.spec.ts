@@ -4,9 +4,8 @@
 import { expect as pageExpect, type Page, test as pageTest } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
-import { canvasViewport } from "../e2e/canvas-diagrams";
 import { chooseTool, othersDrawings, share } from "../server/draw-together-steps";
-import { present } from "../server/follow-steps";
+import { present, zoomToFullSizeWhilePresenting } from "../server/follow-steps";
 import { connectPerson, keepMoving, makeCrowd } from "../server/presence-crowd-steps";
 import { openForMemberAndAdmin, otherPointers, type SeveralPeople } from "../server/presence-steps";
 import { expect, test } from "../server/server-fixture";
@@ -46,8 +45,7 @@ const slowdownName = (slowdown: number) => (slowdown === 1 ? "" : `, ${slowdown}
 
 /** The same place of the diagram, at 100%. */
 async function lookAtFullSize(page: Page): Promise<void> {
-  await page.keyboard.press("ControlOrMeta+0");
-  await pageExpect.poll(async () => (await canvasViewport(page)).zoom).toBe(1);
+  await zoomToFullSizeWhilePresenting(page);
   await page.waitForTimeout(500);
 }
 

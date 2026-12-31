@@ -65,7 +65,9 @@ for (const side of sides) {
       await openSample(page, side);
       await present(page);
       const cardBefore = await boxOf(card(page, "users"));
-      const start = await emptyCanvasPoint(page);
+      // Far from the edges, where a drag scrolls the canvas.
+      const canvasBox = await boxOf(page.getByRole("region", { name: "Diagram canvas" }));
+      const start = { x: canvasBox.x + 240, y: canvasBox.y + 200 };
       for (const [toolName, kind] of [
         ["Pen", "pen"],
         ["Highlighter", "highlighter"],
@@ -122,7 +124,8 @@ for (const side of sides) {
       await page.mouse.move(inside.x, inside.y, { steps: 3 });
       await expect.poll(() => cursorAt(page, inside)).toBe("move");
       const boxBefore = await boxOf(box);
-      const outside = { x: boxBefore.x - 24, y: boxBefore.y - 24 };
+      // Above it, since the empty place may be at the left edge of the window.
+      const outside = { x: boxBefore.x + 4, y: boxBefore.y - 24 };
       await page.mouse.move(outside.x, outside.y, { steps: 3 });
       await expect.poll(() => cursorAt(page, outside)).toBe("default");
       const cardBefore = await boxOf(card(page, "users"));

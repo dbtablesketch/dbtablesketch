@@ -22,6 +22,7 @@ import {
 } from "./presence-steps";
 import {
   accountMenuButton,
+  accountMenuInitials,
   expectPhoto,
   removePhotoThroughApi,
   setPhotoThroughApi,
@@ -145,7 +146,7 @@ test("AC-07.6 AC-07.8 a team's members and the Users page have the photos, and o
   await setPhotoThroughApi(page, page.request, "#ea580c");
   await page.route("**/api/avatars/*", (route) => route.abort());
   await openTeam();
-  await expect(accountMenuButton(page)).toHaveText("AA");
+  await expect(accountMenuInitials(page)).toHaveText("AA");
   await expect(accountMenuButton(page).locator("img")).toHaveCount(0);
   const adminRow = members.filter({ hasText: admin.name });
   await expect(adminRow.locator("img")).toHaveCount(0);

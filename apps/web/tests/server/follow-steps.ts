@@ -2,6 +2,7 @@
 import type { Page } from "@playwright/test";
 
 import { boxOf, card } from "../e2e/canvas-behavior-pages";
+import { canvasViewport } from "../e2e/canvas-diagrams";
 import { avatarNamed, zoomOf } from "./presence-steps";
 import { expect } from "./server-fixture";
 
@@ -62,6 +63,18 @@ export const presentationBar = (page: Page) =>
 export async function present(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Present", exact: true }).click();
   await expect(presentationBar(page)).toBeVisible();
+}
+
+/** Zooms to 100% with the keys that work while presenting; Ctrl/Cmd+0 is not among them. */
+export async function zoomToFullSizeWhilePresenting(page: Page): Promise<void> {
+  await expect(async () => {
+    const { zoom } = await canvasViewport(page);
+    if (Math.abs(zoom - 1) > 0.001) {
+      await page.keyboard.press(zoom < 1 ? "=" : "-");
+      await page.waitForTimeout(400);
+    }
+    expect((await canvasViewport(page)).zoom).toBeCloseTo(1, 3);
+  }).toPass({ timeout: 15_000 });
 }
 
 /** The number of those who follow the page's person, in the top bar or the presentation bar. */

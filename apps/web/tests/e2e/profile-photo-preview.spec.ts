@@ -208,7 +208,7 @@ test("AC-07.6 a photo that cannot be loaded leaves the initials", async ({ page 
   await open(page, "not-loaded");
   await expect(photo(page)).toHaveCount(0);
   await expect(menuPhoto(page)).toHaveCount(0);
-  await expect(page.locator("[data-account-menu]")).toHaveText("S");
+  await expect(page.locator("[data-account-menu] [aria-hidden=true]")).toHaveText("S");
 });
 
 for (const state of ["none", "photo"] as const) {

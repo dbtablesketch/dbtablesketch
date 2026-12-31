@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/follow-and-draw-together` | 2026-12-31 |
 | Branch | `feat/follow-and-draw-together` from `feat/profile-photo` and `feat/move-presentation-drawings` together (both local, on top of #1444) at `487c3a4d` | 2026-12-31 |
 | Commits | `<type>:[#1446] summary` | 2026-12-31 |
-| Pull request | none yet; the adviser opens the draft after part 7 | 2026-12-31 |
+| Pull request | #1482, a draft since 2026-12-31 | 2026-12-31 |
 | CI | every part | 2026-12-31 |
 | Issues | #1446 (RT-08), #1447 (RT-09); part sub-issues #1453 to #1458 and #1479 to #1481 (label `part`) | 2026-12-31 |
 | Criteria | RT-08.1 to RT-08.7, RT-09.1 to RT-09.8, with RT-09.9 to RT-09.11 from part 7 (tests name them; the adviser ticks them at the fold) | 2026-12-31 |
@@ -108,6 +108,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
+- Part 8 has begun. The first CI run (52902253477 on `730ec9d4`) measured nothing between two pages: the tests of
+  RT-09.9 to RT-09.11 pressed Ctrl/Cmd+0, which does nothing while presenting. The first commit of part 8 mends
+  that and other tests alone, so that its `performance` job has the "before" numbers of the old code.
 - Done: parts 1 to 7, pushed. No test of the whole plan has run and nothing is measured on CI, so no criterion
   is proven yet and there are no "before" numbers. The commit that part 7 began from had no check runs (no pull
   request). The adviser opens the draft pull request now, and its `performance` job gives the first numbers.

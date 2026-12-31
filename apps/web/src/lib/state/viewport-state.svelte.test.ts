@@ -206,7 +206,8 @@ describe("following somebody's view", () => {
       const viewport = ownCanvas();
       const onEnded = vi.fn();
       viewport.startFollowing(onEnded);
-      viewport.followArea({ x: 100, y: 0, w: 500, h: 400 });
+      // Not at the largest zoom, where zooming in moves nothing.
+      viewport.followArea({ x: 100, y: 0, w: 1000, h: 800 });
       expect(onEnded).not.toHaveBeenCalled();
       move(viewport);
       move(viewport);

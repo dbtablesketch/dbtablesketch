@@ -236,8 +236,8 @@ fn assert_is_admin(body: &Value) {
     );
     assert_eq!(
         user.as_object().map(|fields| fields.len()),
-        Some(4),
-        "only id, name, email and role: {user}"
+        Some(5),
+        "only id, name, email, role and avatar_id: {user}"
     );
 }
 

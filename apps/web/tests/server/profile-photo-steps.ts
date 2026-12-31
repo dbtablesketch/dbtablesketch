@@ -15,6 +15,10 @@ export const photoButton = (page: Page, name: string): Locator =>
 export const accountMenuButton = (page: Page): Locator =>
   page.getByRole("banner").getByRole("button", { name: "Your account", exact: true });
 
+/** What shows in the account menu's button, beside the name that a screen reader hears. */
+export const accountMenuInitials = (page: Page): Locator =>
+  accountMenuButton(page).locator("[aria-hidden=true]");
+
 export type ChosenFile = string | { name: string; mimeType: string; buffer: Buffer };
 
 /** Opens the file chooser with the button and Enter, and chooses the file. */

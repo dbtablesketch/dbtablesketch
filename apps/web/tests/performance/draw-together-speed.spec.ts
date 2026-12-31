@@ -9,7 +9,7 @@ import {
   othersDrawings,
   share,
 } from "../server/draw-together-steps";
-import { present } from "../server/follow-steps";
+import { present, zoomToFullSizeWhilePresenting } from "../server/follow-steps";
 import { connectPerson, keepMoving, makeCrowd } from "../server/presence-crowd-steps";
 import { recordLiveFrames } from "../server/presence-steps";
 import { expect, test } from "../server/server-fixture";
@@ -91,7 +91,7 @@ test(`RT-09.8 with ${otherPeopleCount + 1} people drawing on ${budget.tableCount
   // Presenting shows the whole diagram; at 100% there are the fewest tables and the largest strokes.
   for (const zoomName of ["the whole diagram", "100%"]) {
     if (zoomName === "100%") {
-      await page.keyboard.press("ControlOrMeta+0");
+      await zoomToFullSizeWhilePresenting(page);
       await page.waitForTimeout(1000);
     }
     const attempts: FrameReport[] = (attemptsByZoom[zoomName] = []);
