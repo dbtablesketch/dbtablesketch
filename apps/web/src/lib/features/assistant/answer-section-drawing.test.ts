@@ -51,7 +51,10 @@ function messageHtml(text: string): string {
     props: { nodes: readMessageWithoutLinks(text), codeBlockActions: copyButton },
   });
   // The space it leaves above the button is in a flex box, where no space shows.
-  return body.replace(/<!--[^>]*-->/g, "").replaceAll("</pre> <div", "</pre><div");
+  return body
+    .split(/<!--[^>]*-->/)
+    .join("")
+    .replaceAll("</pre> <div", "</pre><div");
 }
 
 /** Draws the text in pieces and compares it after each of them. */
