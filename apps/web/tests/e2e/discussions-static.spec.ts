@@ -4,6 +4,7 @@
 import { expect, test } from "@playwright/test";
 
 import { emptyCanvasPoint, header, openSample, sides } from "./canvas-behavior-pages";
+import { paletteOptions } from "./switch-diagram-pages";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -38,7 +39,7 @@ for (const side of sides) {
     await page.keyboard.press("ControlOrMeta+k");
     const palette = page.getByRole("dialog", { name: "Command palette" });
     await palette.getByRole("combobox").fill("discuss");
-    await expect(palette.getByRole("option")).toHaveCount(0);
+    await expect(paletteOptions(page)).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(palette).toHaveCount(0);
 

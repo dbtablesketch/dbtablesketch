@@ -16,7 +16,7 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
-  import { appVersion, isServerMode } from "#lib/app-info.ts";
+  import { appVersion, isServerMode, staticAppAddress } from "#lib/app-info.ts";
   import { applyEdit } from "#lib/commands/apply-edit.ts";
   import {
     ClipboardActions,
@@ -1373,6 +1373,11 @@
     index,
     canvasLook: () => ({ gridStyle: layout.gridStyle, lineLabels: layout.lineLabels }),
     readDocument: () => readOpenDiagram(),
+    // Private too while it is not saved there, or this person has no part in it any more.
+    isPrivateOnServer: () =>
+      serverStorage !== null &&
+      (access?.isEnded === true || serverStorage.accessOf(diagramId)?.visibility !== "public"),
+    staticAppAddress,
   });
   const exportGroups = $derived(
     index.groups.map((group) => ({

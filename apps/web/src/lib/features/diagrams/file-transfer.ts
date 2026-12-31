@@ -4,8 +4,9 @@
 import { newObjectId } from "#lib/core";
 import { createDiagramPlace, type DiagramPlace } from "#lib/storage/diagram-place.ts";
 import type { OpenedFile } from "#lib/storage/file-storage.ts";
+import { storageName } from "#lib/storage/storage-names.ts";
 
-const channelName = "dbtablesketch-file-transfer";
+const channelName = storageName("dbtablesketch-file-transfer");
 export const transferSearchParameter = "transfer";
 /** How long this tab keeps a file for a new tab that has not asked for it yet. */
 const keepMilliseconds = 60_000;

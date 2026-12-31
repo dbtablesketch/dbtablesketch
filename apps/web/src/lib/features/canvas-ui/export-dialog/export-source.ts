@@ -24,6 +24,8 @@ export type ExportOptions = {
   /** The scale factor: 1.25 (Standard) or 2 (Large). */
   imageScale: number;
   imageStyle: string;
+  /** Whether the image holds the diagram (EX-13); false for a format that cannot. */
+  includeDiagram: boolean;
   pngBackground: string;
   svgBackground: string;
   pdfPageSize: DiagramPageSize;
@@ -53,6 +55,10 @@ export type ExportSource = {
   downloadNote: (format: ExportFormat, formatLabel: string) => string;
   /** The image's size at a scale for the scope, or null when the scope has no tables. */
   imageSize: (scope: ExportScopeChoice, scale: number) => ImageSize | null;
+  /** Whether "Include the diagram" is on when the dialog opens (EX-13.1), asked each time. */
+  includesDiagramAtFirst: () => boolean;
+  /** The app's address that the HTML file opens (EX-14.1, EX-14.3). */
+  htmlFileAddress: () => string;
   /**
    * Writes the file and hands it to the browser; throws when it cannot. Gives what the person
    * should know about the file, or null when there is nothing to say.

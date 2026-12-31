@@ -1093,10 +1093,13 @@
       const step = (now: number) => {
         const progress = Math.min(1, (now - startTime) / duration);
         const eased = 1 - (1 - progress) ** 3;
-        applyZoom(startZoom * (targetZoom / startZoom) ** eased);
-        if (progress < 1) {
-          zoomAnimationFrame = requestAnimationFrame(step);
+        if (progress === 1) {
+          // The zoom asked for itself: the power may round to just below 25%, which draws less.
+          applyZoom(targetZoom);
+          return;
         }
+        applyZoom(startZoom * (targetZoom / startZoom) ** eased);
+        zoomAnimationFrame = requestAnimationFrame(step);
       };
       zoomAnimationFrame = requestAnimationFrame(step);
     });

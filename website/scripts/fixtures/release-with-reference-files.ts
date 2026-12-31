@@ -26,10 +26,20 @@ export function releaseWithReferenceFiles(
 ): ReleasesFixture {
   const fixturePath = join(import.meta.dir, "releases", "beta-with-manifest.json");
   const fixture = JSON.parse(readFileSync(fixturePath, "utf8")) as ReleasesFixture;
-  const [release] = fixture.releases;
+  addReferenceFiles(fixture, fixture.releases[0]?.tag_name ?? "", textsByName);
+  return fixture;
+}
+
+/** Puts these files among the assets of the fixture's release with this tag, and in its SHA256SUMS. */
+export function addReferenceFiles(
+  fixture: ReleasesFixture,
+  tag: string,
+  textsByName: Partial<Record<ReferenceFileName, string>>,
+): void {
+  const release = fixture.releases.find((candidate) => candidate.tag_name === tag);
   const sumsAsset = release?.assets.find((asset) => asset.name === sumsFileName);
   if (release === undefined || sumsAsset === undefined) {
-    throw new Error(`${fixturePath} has no release with ${sumsFileName}`);
+    throw new Error(`The fixture has no release ${tag} with ${sumsFileName}`);
   }
   let sumsText = fixture.assetTexts[sumsAsset.browser_download_url] ?? "";
   for (const [fileName, text] of Object.entries(textsByName)) {
@@ -47,5 +57,4 @@ export function releaseWithReferenceFiles(
   fixture.assetTexts[sumsAsset.browser_download_url] = sumsText;
   sumsAsset.size = Buffer.byteLength(sumsText);
   sumsAsset.digest = `sha256:${sha256OfText(sumsText)}`;
-  return fixture;
 }

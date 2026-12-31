@@ -1,4 +1,6 @@
 // What somebody typed on /settings/account before they went to the provider (TM-08.6, TM-08.9).
+import { storageName } from "#lib/storage/storage-names.ts";
+
 import { TabDraftKeeper, type TabStorage } from "./tab-draft-keeper.ts";
 
 /** What the person went to the provider for. */
@@ -15,7 +17,7 @@ export type AccountDraft = {
 
 export class AccountDraftKeeper extends TabDraftKeeper<AccountDraft> {
   constructor(storage?: () => TabStorage, now?: () => number) {
-    super("dbtablesketch.account-draft", readAccountDraft, storage, now);
+    super(storageName("dbtablesketch.account-draft"), readAccountDraft, storage, now);
   }
 }
 

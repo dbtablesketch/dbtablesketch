@@ -5,8 +5,9 @@ import {
   browserStorage,
   type PreferencesStorage,
 } from "#lib/features/diagrams/saving-preferences.svelte.ts";
+import { storageName } from "#lib/storage/storage-names.ts";
 
-export const agentToolsStorageKey = "dbtablesketch.agent-tools";
+export const agentToolsStorageKey = storageName("dbtablesketch.agent-tools");
 
 /** Only "off" turns the tools off: a missing, broken or unreadable value reads as on. */
 function readIsOn(storage: PreferencesStorage | null): boolean {

@@ -14,6 +14,7 @@ import {
 import { playgroundDiagrams } from "../e2e/browser-diagrams";
 import { openBlogFromTheList, withoutFileSystemAccess } from "../e2e/diagram-files";
 import { pressOnLayout } from "../e2e/keyboard-layout-events";
+import { paletteOptions } from "../e2e/switch-diagram-pages";
 import { shareShopWithMember } from "./access-steps";
 import { setUpThroughApi } from "./account-steps";
 import { openOnlineShop, openOnlineShopFromServer } from "./diagram-steps";
@@ -213,12 +214,12 @@ for (const side of sides) {
     await page.keyboard.press("ControlOrMeta+k");
     const palette = page.getByRole("dialog", { name: "Command palette" });
     await palette.getByRole("combobox").fill("discussion");
-    await expect(palette.getByRole("option")).toHaveText([
+    await expect(paletteOptions(page)).toHaveText([
       /Discussions/,
       /New discussion/,
       /Show discussion badges/,
     ]);
-    await palette.getByRole("option", { name: /New discussion/ }).click();
+    await paletteOptions(page).filter({ hasText: "New discussion" }).click();
     await expectEmptyFieldAbout(page, "Whole diagram");
   });
 }

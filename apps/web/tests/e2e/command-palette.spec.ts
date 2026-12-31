@@ -11,7 +11,9 @@ import { readFixture } from "./design-parity-pages";
 const palette = (page: Page) => page.getByRole("dialog", { name: "Command palette" });
 const search = (page: Page) =>
   palette(page).getByRole("combobox", { name: "Search actions, tables and columns" });
-const options = (page: Page) => palette(page).getByRole("option");
+/** Without the pages of the user docs, which are below them (command-palette-docs.spec.ts). */
+const options = (page: Page) =>
+  palette(page).locator('[role="option"]:not([data-palette-group="help"])');
 const modifier = process.platform === "darwin" ? "Meta" : "Control";
 const firstActions = [
   "Present",

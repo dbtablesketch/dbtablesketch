@@ -2,6 +2,8 @@
 // the ones somebody else shared with them. The dashboard shows one place at a time, and this browser
 // remembers the one shown last, which is also where a new diagram is offered to go.
 
+import { storageName } from "./storage-names.ts";
+
 export type AccountPlace =
   | { readonly kind: "personal" }
   | { readonly kind: "team"; readonly teamId: string }
@@ -21,7 +23,7 @@ export const personalPlace: AccountPlace = { kind: "personal" };
 export const sharedPlace: AccountPlace = { kind: "shared" };
 
 /** Where this browser keeps the place used last (DM-06.1). */
-export const rememberedPlaceKey = "dbtablesketch:dashboard-place";
+export const rememberedPlaceKey = storageName("dbtablesketch:dashboard-place");
 
 const teamKeyStart = "team:";
 

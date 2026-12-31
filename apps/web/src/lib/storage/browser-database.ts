@@ -2,13 +2,14 @@
 // and tagged versions. One database per site, opened once per page. The store names and version
 // are exported so end-to-end tests can put diagrams into storage the same way the app does.
 import { StorageError, toStorageError } from "./storage-adapter.ts";
+import { storageName } from "./storage-names.ts";
 
-export const browserDatabaseName = "dbtablesketch";
+export const browserDatabaseName = storageName("dbtablesketch");
 /**
  * The playground's database on a server (PG-01), beside the one above, where the server build keeps
  * the drafts and file links of the server's diagrams: neither finds what the other keeps.
  */
-export const playgroundDatabaseName = "dbtablesketch-playground";
+export const playgroundDatabaseName = storageName("dbtablesketch-playground");
 /** Raise by one with an upgrade step in `upgradeBrowserDatabase` whenever the stores change. */
 export const browserDatabaseVersion = 3;
 

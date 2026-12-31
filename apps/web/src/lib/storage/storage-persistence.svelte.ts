@@ -2,7 +2,9 @@
 // unless the site is allowed to keep it. The first browser save of a page asks once; a refusal is
 // remembered so the diagram list can say the browser may clear saved diagrams.
 
-export const storagePersistenceKey = "dbtablesketch.storage-persistence";
+import { storageName } from "./storage-names.ts";
+
+export const storagePersistenceKey = storageName("dbtablesketch.storage-persistence");
 
 type StorageManagerLike = Pick<StorageManager, "persist" | "persisted">;
 type PersistenceMemory = Pick<Storage, "getItem" | "setItem">;

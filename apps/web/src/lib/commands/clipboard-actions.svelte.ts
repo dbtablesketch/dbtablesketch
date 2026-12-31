@@ -14,6 +14,7 @@ import { messages } from "#lib/i18n/en.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 import type { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
 import type { SelectionState } from "#lib/state/selection-state.svelte.ts";
+import { storageName } from "#lib/storage/storage-names.ts";
 
 import { applyEdit } from "./apply-edit.ts";
 import type { SchemaPause } from "./schema-pause.ts";
@@ -24,7 +25,7 @@ const contextKey = Symbol("clipboard-actions");
 /** Our clipboard format for exact pasting, where the browser supports web custom formats. */
 export const customClipboardType = "web application/x-dbtablesketch+json";
 /** Browser storage key of the last copy: `{ hash, json }` (the stored-copy fallback). */
-export const storedCopyKey = "dbtablesketch.clipboard";
+export const storedCopyKey = storageName("dbtablesketch.clipboard");
 
 type Dependencies = {
   session: CoreSession;

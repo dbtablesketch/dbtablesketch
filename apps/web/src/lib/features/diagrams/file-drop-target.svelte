@@ -5,6 +5,8 @@
   // dropping does. Text and other drags are left alone.
   import FileUpIcon from "@lucide/svelte/icons/file-up";
 
+  import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
+
   import { messages } from "#lib/i18n/en.ts";
   import { droppedFile, type OpenedFile } from "#lib/storage/file-storage.ts";
 
@@ -60,8 +62,13 @@
     const isShiftHeld = event.shiftKey;
     const reading = droppedFile(event.dataTransfer);
     if (reading) {
-      void reading.then((file) => onFile(file, { isShiftHeld }));
+      void reading.then((file) => onFile(file, { isShiftHeld }), reportUnreadFile);
     }
+  }
+
+  /** Such as an image without a diagram (EX-13.5): nothing else on the page changes. */
+  function reportUnreadFile(error: unknown) {
+    toast.error(messages.fileOpening.couldNotOpen, { description: (error as Error).message });
   }
 </script>
 

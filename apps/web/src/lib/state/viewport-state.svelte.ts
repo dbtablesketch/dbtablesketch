@@ -5,6 +5,8 @@
 import type { Rect } from "@dbtablesketch/core-protocol";
 import { getContext, setContext } from "svelte";
 
+import { storageName } from "#lib/storage/storage-names.ts";
+
 export type Viewport = { x: number; y: number; zoom: number };
 
 export type ViewportDriver = {
@@ -44,7 +46,7 @@ const longestGlideInScreens = 2;
 const contextKey = Symbol("viewport-state");
 
 function storageKey(diagramId: string): string {
-  return `dbtablesketch.viewport.${diagramId}`;
+  return storageName(`dbtablesketch.viewport.${diagramId}`);
 }
 
 export function clampZoom(zoom: number): number {

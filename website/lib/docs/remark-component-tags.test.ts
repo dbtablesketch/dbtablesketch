@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
-import { componentTagName, type MarkdownNode, remarkComponentTags } from "./remark-component-tags";
+import {
+  componentTagName,
+  docsComponentNames,
+  type MarkdownNode,
+  remarkComponentTags,
+} from "./remark-component-tags";
+
+const repositoryWikiFolder = join(import.meta.dir, "..", "..", "..", "docs", "wiki");
 
 describe("component tags in docs Markdown", () => {
   test("WS-05.2 a line holding only a known component's tag places that component", () => {
@@ -32,5 +41,24 @@ describe("component tags in docs Markdown", () => {
       type: "paragraph",
       children: [{ type: "text", value: "Text" }],
     });
+  });
+
+  test("WS-04.1 a component the website does not have fails the build and is named", () => {
+    const tree: MarkdownNode = {
+      type: "root",
+      children: [{ type: "html", value: "<RemovedThing />" }],
+    };
+    expect(() => remarkComponentTags()(tree)).toThrow("<RemovedThing />");
+  });
+
+  test("WS-04.1 the website has every component that docs/wiki places", () => {
+    const placedNames = readdirSync(repositoryWikiFolder, { recursive: true, encoding: "utf8" })
+      .filter((path) => path.endsWith(".md"))
+      .flatMap((path) => readFileSync(join(repositoryWikiFolder, path), "utf8").split("\n"))
+      .flatMap((line) => /^\s*<([A-Z][A-Za-z]*)\s*\/>\s*$/.exec(line)?.[1] ?? []);
+    expect(placedNames).toContain("InstallWithAi");
+    for (const name of placedNames) {
+      expect(docsComponentNames as readonly string[]).toContain(name);
+    }
   });
 });

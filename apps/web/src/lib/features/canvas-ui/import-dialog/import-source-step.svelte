@@ -7,6 +7,7 @@
   import { Input } from "@dbtablesketch/ui/components/ui/input/index.js";
 
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
+  import { openableExtensions } from "#lib/storage/file-storage.ts";
 
   import ImportChoice from "./import-choice.svelte";
   import type { ImportFlow } from "./import-flow.svelte.ts";
@@ -113,7 +114,7 @@
       bind:this={fileInput}
       type="file"
       class="hidden"
-      accept=".sql,.dbml,.rb,.json"
+      accept={openableExtensions.join(",")}
       tabindex="-1"
       aria-hidden="true"
       data-import-file-input

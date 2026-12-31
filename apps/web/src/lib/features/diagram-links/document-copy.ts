@@ -1,5 +1,6 @@
-// A snapshot's document as a new diagram for the editor to open unsaved (PG-07.1, PG-07.5): with an
-// id of its own, so it never takes the place of the diagram it was made from.
+// A snapshot's document, or one that was in an image (EX-13.4), as a new diagram for the editor to
+// open unsaved (PG-07.1, PG-07.5): with an id of its own, so it never takes the place of the diagram
+// it was made from.
 import { newObjectId } from "#lib/core";
 import type { LinkedDiagramFile } from "#lib/features/diagrams/opened-files.ts";
 import { diagramFileName } from "#lib/features/diagrams/save-places.ts";

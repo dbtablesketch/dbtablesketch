@@ -11,6 +11,7 @@ import {
 } from "#lib/features/import-export/export-formats.ts";
 import type { LineLabels } from "#lib/features/canvas-ui/line-label.ts";
 import { PresentationDrawing } from "#lib/features/canvas-ui/presentation/presentation-drawing.svelte.ts";
+import { storageName } from "#lib/storage/storage-names.ts";
 
 export type LeftPanelTab = "tables" | "inspector";
 export type RightPanelTab = "issues" | "history" | "discussions" | "proposals" | "assistant";
@@ -60,7 +61,7 @@ const codeEditorDefaultWidth = 480;
 /** Moves snap to half a grid cell (CV-14). */
 export const snapStep = 12;
 const leftPanelDefaultWidth = 360;
-const layoutStorageKey = "dbtablesketch.editor-layout";
+const layoutStorageKey = storageName("dbtablesketch.editor-layout");
 const contextKey = Symbol("layout-state");
 
 function readRememberedLayout(): Partial<RememberedLayout> {
