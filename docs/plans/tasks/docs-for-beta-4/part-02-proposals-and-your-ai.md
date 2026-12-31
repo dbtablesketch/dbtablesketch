@@ -18,6 +18,8 @@ People know where a suggested change comes from, look at it on the canvas, and a
 - The app's words: `proposal-messages.ts`, `change-review-messages.ts`, `take-to-ai-messages.ts`, `ai-prompts-messages.ts`, `ai-menu-messages.ts`, `agent-tools-switch-messages.ts`.
 - `editor/links-and-tools.md` has AI prompts and the `#patch=` format already, `editor/import.md` A list of changes: move or link, and say nothing twice.
 - Tools of an agent in the browser need a browser that has WebMCP; say what is true today and nothing of when.
+- Part 1's Handoff names the anchors to link and the two places on its pages that wait for `proposals.md`. How a program sends a proposal (`POST /v1/diagrams/{diagram_id}/proposals`) belongs on `api-tokens.md`: add it there, short, with the Rust test that sends the same.
+- `proposals-panel` is in `docs/plans/archive/proposals-panel/` on the branch `docs/fold-proposals-panel` and in `tasks/` on `develop`; its Handoff is the same.
 
 ## Code
 

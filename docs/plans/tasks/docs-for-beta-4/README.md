@@ -103,6 +103,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - For part 2: both pages speak of proposals without a link. Once `proposals.md` is there, link it from `api-tokens.md` (the list at the top) and `connect-an-agent.md` (What it cannot do), and add the new pages to `ai-and-programs/meta.json`. How a program sends a proposal is not on `api-tokens.md`.
 - For part 4: `self-hosting/audit-log.md` does not list API tokens (made and revoked: personal ones in the server's log, a team's in the team's), `self-hosting/email.md` lacks the email about a new token, the roles table of `working-together/teams.md` lacks seeing and revoking the team's tokens, and `index.md` does not name the new folder.
 - Seen in the app, for the adviser: the texts on `/settings/tokens` (`description`, `scopeHints.read`), on a team's tokens and at API for programs in the instance settings still say that a program can list diagrams and read "what each of them is". A token with Read also reads the whole schema.
+- Checked by the adviser on the commit a20c5f20 (part 1), read whole against the app's setup texts and the routes: nothing was found. Its new test has not run.
 - Left: parts 2 to 4.
 - Decisions: D1 to D5.
 - Files: `docs/wiki/ai-and-programs/` (`meta.json`, `api-tokens.md`, `connect-an-agent.md`), `docs/wiki/meta.json`, `docs/wiki/self-hosting/accounts-and-settings.md`, `https-and-proxy.md`, `website/lib/docs/connect-an-agent-page.test.ts`.
