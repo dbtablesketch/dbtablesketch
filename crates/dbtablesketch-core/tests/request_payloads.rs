@@ -23,12 +23,12 @@ use dbtablesketch_core::protocol::request_types::{
     DbmlGetResult, DbmlLocatePayload, DbmlLocateResult, DiagramSummaryResult, DiffPayload,
     DiffResult, Empty, EnumsGetResult, ExportPayload, ExportResult, HelloPayload, HelloResult,
     ImportApplyPayload, ImportApplyResult, ImportDiscardPayload, ImportParsePayload,
-    ImportParseResult, IndexGetResult, LayoutAutoPayload, LayoutAutoResult, NewPayload, NewResult,
-    ObjectGetPayload, ObjectGetResult, OpenPayload, OpenResult, PatchApplyPayload,
-    PatchReviewPayload, PatchReviewResult, RedoResult, RenderGetPayload, RenderGetResult,
-    SchemasGetResult, SearchPayload, SearchResult, SerializePayload, SerializeResult,
-    SqlFormatPayload, SqlFormatResult, StatsResult, UndoResult, ViewSetPayload, ViewportSetPayload,
-    ViewportSetResult,
+    ImportParseResult, IndexGetResult, LayoutAutoPayload, LayoutAutoResult, MergeReviewPayload,
+    MergeReviewResult, NewPayload, NewResult, ObjectGetPayload, ObjectGetResult, OpenPayload,
+    OpenResult, PatchApplyPayload, PatchReviewPayload, PatchReviewResult, RedoResult,
+    RenderGetPayload, RenderGetResult, SchemasGetResult, SearchPayload, SearchResult,
+    SerializePayload, SerializeResult, SqlFormatPayload, SqlFormatResult, StatsResult, UndoResult,
+    ViewSetPayload, ViewportSetPayload, ViewportSetResult,
 };
 use dbtablesketch_core::type_catalog::type_catalog;
 use dbtablesketch_core::validation::IssueList;
@@ -124,6 +124,7 @@ fn request_readers(request_type: &str) -> (Reader, Reader) {
         ),
         "diff" => (read_as::<DiffPayload>, read_as::<DiffResult>),
         "patch.review" => (read_as::<PatchReviewPayload>, read_as::<PatchReviewResult>),
+        "merge.review" => (read_as::<MergeReviewPayload>, read_as::<MergeReviewResult>),
         "sql.format" => (read_as::<SqlFormatPayload>, read_as::<SqlFormatResult>),
         "dbml.get" => (read_as::<Empty>, read_as::<DbmlGetResult>),
         "dbml.edit" => (read_as::<DbmlEditPayload>, read_as::<DbmlEditResult>),
@@ -501,6 +502,10 @@ fn every_request_payload_and_answer_reads_as_its_type() {
     session.call("serialize", json!({ "format": "dbtablesketch" }));
     session.call(
         "diff",
+        json!({ "base": saved["bytes"], "other": saved["bytes"] }),
+    );
+    session.call(
+        "merge.review",
         json!({ "base": saved["bytes"], "other": saved["bytes"] }),
     );
     session.call(

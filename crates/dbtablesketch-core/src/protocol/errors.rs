@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-/// The ten error codes (`errorCodes` in `envelope.ts`).
+/// Every error code (`errorCodes` in `envelope.ts`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
@@ -17,6 +17,8 @@ pub enum ErrorCode {
     NotFound,
     /// The request clashes with the document's state.
     Conflict,
+    /// Two documents that cannot be merged; `details.reason` tells why (PG-19.8).
+    MergeRefused,
     /// Bytes that could not be read.
     ParseError,
     /// A known request, operation or format this core does not support, or a read-only document.

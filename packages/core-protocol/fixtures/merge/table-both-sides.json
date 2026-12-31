@@ -1,0 +1,97 @@
+{
+  "about": "Every field of the table changed on both sides, to two values where it has more than two",
+  "mine": [
+    ["set", "/schema/tables/0/alias", "U"],
+    ["set", "/schema/tables/0/comment", "People"],
+    ["set", "/schema/tables/0/group_id", "g-content"],
+    ["set", "/schema/tables/0/name", "people"],
+    ["set", "/schema/tables/0/records", null],
+    ["set", "/schema/tables/0/schema_id", null]
+  ],
+  "other": [
+    ["set", "/schema/tables/0/alias", "person"],
+    ["set", "/schema/tables/0/comment", "Accounts"],
+    ["set", "/schema/tables/0/group_id", "g-content"],
+    ["set", "/schema/tables/0/name", "accounts"],
+    [
+      "set",
+      "/schema/tables/0/records",
+      {
+        "columns": ["c-users-id"],
+        "rows": [[7]]
+      }
+    ],
+    ["set", "/schema/tables/0/schema_id", null]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "table t-users alias",
+        "kind": "table",
+        "id": "t-users",
+        "name": "people",
+        "table_name": null,
+        "field": "alias",
+        "row": null,
+        "before": null,
+        "mine": "U",
+        "other": "person",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "table t-users comment",
+        "kind": "table",
+        "id": "t-users",
+        "name": "people",
+        "table_name": null,
+        "field": "comment",
+        "row": null,
+        "before": "",
+        "mine": "People",
+        "other": "Accounts",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "table t-users name",
+        "kind": "table",
+        "id": "t-users",
+        "name": "people",
+        "table_name": null,
+        "field": "name",
+        "row": null,
+        "before": "users",
+        "mine": "people",
+        "other": "accounts",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "table t-users records",
+        "kind": "table",
+        "id": "t-users",
+        "name": "people",
+        "table_name": null,
+        "field": "records",
+        "row": null,
+        "before": {
+          "columns": ["c-users-id", "c-users-email"],
+          "rows": [
+            [1, "ada@example.com"],
+            [2, "grace@example.com"]
+          ]
+        },
+        "mine": null,
+        "other": {
+          "columns": ["c-users-id"],
+          "rows": [[7]]
+        },
+        "deleted_by": null,
+        "also": []
+      }
+    ],
+    "other_text_changed": false
+  }
+}

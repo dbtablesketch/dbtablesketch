@@ -1,0 +1,44 @@
+{
+  "about": "A new row in the other file and a changed cell here: rows have no id, so the sample data is one choice",
+  "mine": [["set", "/schema/tables/0/records/rows/0/1", "ada@example.org"]],
+  "other": [["add", "/schema/tables/0/records/rows/2", [3, "shibbir@example.com"]]],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "table t-users records",
+        "kind": "table",
+        "id": "t-users",
+        "name": "users",
+        "table_name": null,
+        "field": "records",
+        "row": null,
+        "before": {
+          "columns": ["c-users-id", "c-users-email"],
+          "rows": [
+            [1, "ada@example.com"],
+            [2, "grace@example.com"]
+          ]
+        },
+        "mine": {
+          "columns": ["c-users-id", "c-users-email"],
+          "rows": [
+            [1, "ada@example.org"],
+            [2, "grace@example.com"]
+          ]
+        },
+        "other": {
+          "columns": ["c-users-id", "c-users-email"],
+          "rows": [
+            [1, "ada@example.com"],
+            [2, "grace@example.com"],
+            [3, "shibbir@example.com"]
+          ]
+        },
+        "deleted_by": null,
+        "also": []
+      }
+    ],
+    "other_text_changed": false
+  }
+}

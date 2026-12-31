@@ -1,0 +1,17 @@
+//! Merging changes made elsewhere (PG-19, D33): `base` is what both sides began with, `mine` the open
+//! document and `other` what is in its place now. All three are compared as JSON, object by object
+//! (by id) and field by field, so a field added to the model is merged without a change here.
+
+mod conflicts;
+mod differences;
+mod merge_documents;
+mod merge_requests;
+mod merged_places;
+mod three_documents;
+
+pub(crate) use merge_requests::merge_review_request;
+
+#[cfg(test)]
+mod every_field_tests;
+#[cfg(test)]
+mod merge_tests;

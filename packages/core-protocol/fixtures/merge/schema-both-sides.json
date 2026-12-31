@@ -1,0 +1,45 @@
+{
+  "about": "Every field of the schema changed on both sides, to two values where it has more than two",
+  "mine": [
+    ["set", "/schema/schemas/0/comment", "Who signs in"],
+    ["set", "/schema/schemas/0/name", "accounts"]
+  ],
+  "other": [
+    ["set", "/schema/schemas/0/comment", "Sign-in"],
+    ["set", "/schema/schemas/0/name", "identity"]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "schema s-auth comment",
+        "kind": "schema",
+        "id": "s-auth",
+        "name": "accounts",
+        "table_name": null,
+        "field": "comment",
+        "row": null,
+        "before": "",
+        "mine": "Who signs in",
+        "other": "Sign-in",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "schema s-auth name",
+        "kind": "schema",
+        "id": "s-auth",
+        "name": "accounts",
+        "table_name": null,
+        "field": "name",
+        "row": null,
+        "before": "auth",
+        "mine": "accounts",
+        "other": "identity",
+        "deleted_by": null,
+        "also": []
+      }
+    ],
+    "other_text_changed": false
+  }
+}

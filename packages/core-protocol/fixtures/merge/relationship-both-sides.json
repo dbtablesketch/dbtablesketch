@@ -1,0 +1,175 @@
+{
+  "about": "Every field of the relationship changed on both sides, to two values where it has more than two",
+  "mine": [
+    ["set", "/schema/relationships/0/comment", "Who wrote it"],
+    [
+      "set",
+      "/schema/relationships/0/from",
+      {
+        "table_id": "t-posts",
+        "column_ids": ["c-posts-id"]
+      }
+    ],
+    ["set", "/schema/relationships/0/from_optional", false],
+    ["set", "/schema/relationships/0/kind", "one_to_one"],
+    ["set", "/schema/relationships/0/name", "writes"],
+    ["set", "/schema/relationships/0/on_delete", "restrict"],
+    ["set", "/schema/relationships/0/on_update", "cascade"],
+    [
+      "set",
+      "/schema/relationships/0/to",
+      {
+        "table_id": "t-users",
+        "column_ids": ["c-users-email"]
+      }
+    ],
+    ["set", "/schema/relationships/0/to_optional", false]
+  ],
+  "other": [
+    ["set", "/schema/relationships/0/comment", "The author"],
+    [
+      "set",
+      "/schema/relationships/0/from",
+      {
+        "table_id": "t-posts",
+        "column_ids": ["c-posts-status"]
+      }
+    ],
+    ["set", "/schema/relationships/0/from_optional", false],
+    ["set", "/schema/relationships/0/kind", "many_to_many"],
+    ["set", "/schema/relationships/0/name", "wrote"],
+    ["set", "/schema/relationships/0/on_delete", "set_null"],
+    ["set", "/schema/relationships/0/on_update", "no_action"],
+    [
+      "set",
+      "/schema/relationships/0/to",
+      {
+        "table_id": "t-posts",
+        "column_ids": ["c-posts-id"]
+      }
+    ],
+    ["set", "/schema/relationships/0/to_optional", false]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "relationship r-user-posts comment",
+        "kind": "relationship",
+        "id": "r-user-posts",
+        "name": "writes",
+        "table_name": null,
+        "field": "comment",
+        "row": null,
+        "before": "",
+        "mine": "Who wrote it",
+        "other": "The author",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "relationship r-user-posts from",
+        "kind": "relationship",
+        "id": "r-user-posts",
+        "name": "writes",
+        "table_name": null,
+        "field": "from",
+        "row": null,
+        "before": {
+          "table_id": "t-posts",
+          "column_ids": ["c-posts-user"]
+        },
+        "mine": {
+          "table_id": "t-posts",
+          "column_ids": ["c-posts-id"]
+        },
+        "other": {
+          "table_id": "t-posts",
+          "column_ids": ["c-posts-status"]
+        },
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "relationship r-user-posts kind",
+        "kind": "relationship",
+        "id": "r-user-posts",
+        "name": "writes",
+        "table_name": null,
+        "field": "kind",
+        "row": null,
+        "before": "many_to_one",
+        "mine": "one_to_one",
+        "other": "many_to_many",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "relationship r-user-posts name",
+        "kind": "relationship",
+        "id": "r-user-posts",
+        "name": "writes",
+        "table_name": null,
+        "field": "name",
+        "row": null,
+        "before": "user_posts",
+        "mine": "writes",
+        "other": "wrote",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "relationship r-user-posts on_delete",
+        "kind": "relationship",
+        "id": "r-user-posts",
+        "name": "writes",
+        "table_name": null,
+        "field": "on_delete",
+        "row": null,
+        "before": "cascade",
+        "mine": "restrict",
+        "other": "set_null",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "relationship r-user-posts on_update",
+        "kind": "relationship",
+        "id": "r-user-posts",
+        "name": "writes",
+        "table_name": null,
+        "field": "on_update",
+        "row": null,
+        "before": null,
+        "mine": "cascade",
+        "other": "no_action",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "relationship r-user-posts to",
+        "kind": "relationship",
+        "id": "r-user-posts",
+        "name": "writes",
+        "table_name": null,
+        "field": "to",
+        "row": null,
+        "before": {
+          "table_id": "t-users",
+          "column_ids": ["c-users-id"]
+        },
+        "mine": {
+          "table_id": "t-users",
+          "column_ids": ["c-users-email"]
+        },
+        "other": {
+          "table_id": "t-posts",
+          "column_ids": ["c-posts-id"]
+        },
+        "deleted_by": null,
+        "also": []
+      }
+    ],
+    "other_text_changed": false
+  }
+}

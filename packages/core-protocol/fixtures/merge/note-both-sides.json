@@ -1,0 +1,47 @@
+{
+  "about": "Every field of the note changed on both sides, to two values where it has more than two",
+  "mine": [
+    ["set", "/schema/notes/0/content", "Tags are there"],
+    ["set", "/schema/notes/0/group_id", "g-content"],
+    ["set", "/schema/notes/0/name", "To do"]
+  ],
+  "other": [
+    ["set", "/schema/notes/0/content", "Forget the tags"],
+    ["set", "/schema/notes/0/group_id", "g-content"],
+    ["set", "/schema/notes/0/name", "Later"]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "note n-todo content",
+        "kind": "note",
+        "id": "n-todo",
+        "name": "To do",
+        "table_name": null,
+        "field": "content",
+        "row": null,
+        "before": "Remember to add tags to posts before the launch next week\nSecond line",
+        "mine": "Tags are there",
+        "other": "Forget the tags",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "note n-todo name",
+        "kind": "note",
+        "id": "n-todo",
+        "name": "To do",
+        "table_name": null,
+        "field": "name",
+        "row": null,
+        "before": null,
+        "mine": "To do",
+        "other": "Later",
+        "deleted_by": null,
+        "also": []
+      }
+    ],
+    "other_text_changed": false
+  }
+}

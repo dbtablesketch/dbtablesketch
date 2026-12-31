@@ -1,0 +1,45 @@
+{
+  "about": "Every field of the group changed on both sides, to two values where it has more than two",
+  "mine": [
+    ["set", "/schema/groups/0/comment", "What is read"],
+    ["set", "/schema/groups/0/name", "Texts"]
+  ],
+  "other": [
+    ["set", "/schema/groups/0/comment", "Texts"],
+    ["set", "/schema/groups/0/name", "Writing"]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "group g-content comment",
+        "kind": "group",
+        "id": "g-content",
+        "name": "Texts",
+        "table_name": null,
+        "field": "comment",
+        "row": null,
+        "before": "",
+        "mine": "What is read",
+        "other": "Texts",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "group g-content name",
+        "kind": "group",
+        "id": "g-content",
+        "name": "Texts",
+        "table_name": null,
+        "field": "name",
+        "row": null,
+        "before": "Content",
+        "mine": "Texts",
+        "other": "Writing",
+        "deleted_by": null,
+        "also": []
+      }
+    ],
+    "other_text_changed": false
+  }
+}

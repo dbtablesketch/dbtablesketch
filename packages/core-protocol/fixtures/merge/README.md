@@ -1,0 +1,24 @@
+# Merges of three documents
+
+Cases for `merge.review` (PG-19, `docs/plans/09-core-interface.md`, Tools).
+Every case begins with `base.dbts.json`, the blog of `document-diff/`, and
+`<case>.json` says what each side did to it:
+
+- `mine` and `other`: the steps that make the open diagram and the other file,
+  each `["set", pointer, value]`, `["add", pointer, value]` (into a list) or
+  `["remove", pointer]`, with JSON pointers and in this order
+- `answer`: exactly what `merge.review` answers, or `refused`: the `reason` of
+  its `merge_refused`
+
+`crates/dbtablesketch-core/tests/merge_review.rs` runs them all, and once more
+with the sides swapped, which gives the same conflicts from the other side.
+
+| Cases | What they cover |
+| --- | --- |
+| `<kind>-one-side` | Every field of an object of the kind, of the diagram and of its settings, changed in the other file alone: no question |
+| `<kind>-both-sides` | The same fields changed on both sides: a conflict for each that has two new values |
+| `<kind>-deleted` | An object changed here and deleted in the other file: one conflict with every change in `also` |
+| `table-deleted-*` | A table that nobody changed, one with another color and place only, and one that got a new line |
+| `records-*` | Sample data cell by cell, and as a whole with another number of rows |
+| `added-on-both-sides`, `same-change`, `two-fields-of-a-column`, `looks-and-places` | What asks nothing |
+| `refused-*` | The four reasons why two files cannot be merged |

@@ -1,0 +1,33 @@
+{
+  "about": "The check changed here and deleted in the other file",
+  "mine": [["set", "/schema/tables/0/checks/0/expression", "id > 10"]],
+  "other": [["remove", "/schema/tables/0/checks/0"]],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "check k-users-id deleted",
+        "kind": "check",
+        "id": "k-users-id",
+        "name": null,
+        "table_name": "users",
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "also": [
+          {
+            "change": "changed",
+            "kind": "check",
+            "id": "k-users-id",
+            "name": null,
+            "fields": ["expression"]
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  }
+}

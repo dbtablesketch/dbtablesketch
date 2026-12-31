@@ -10,6 +10,7 @@ import { editingChecks } from "./editing-checks";
 import { envelopeChecks } from "./envelope-checks";
 import { importExportChecks } from "./import-export-checks";
 import { layoutChecks } from "./layout-checks";
+import { mergeChecks } from "./merge-checks";
 import { operationChecks } from "./operation-checks";
 import { patchChecks } from "./patch-checks";
 import { readOnlyChecks } from "./read-only-checks";
@@ -32,6 +33,7 @@ export const conformanceChecks: ConformanceCheck[] = [
   ...catalogChecks,
   ...clipboardChecks,
   ...diffChecks,
+  ...mergeChecks,
   ...sqlFormatChecks,
   ...patchChecks,
   ...revertChecks,

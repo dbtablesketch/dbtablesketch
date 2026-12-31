@@ -1,0 +1,92 @@
+{
+  "about": "A table deleted in the other file, with changes of every kind to it here: one conflict",
+  "mine": [
+    ["set", "/schema/tables/1/name", "articles"],
+    ["set", "/schema/tables/1/columns/2/comment", "Shown when published"],
+    [
+      "add",
+      "/schema/tables/1/columns/3",
+      {
+        "id": "c-posts-tags",
+        "name": "tags",
+        "type": {
+          "name": "bigint",
+          "params": [],
+          "array_dims": 0
+        },
+        "nullable": true,
+        "primary_key": false,
+        "unique": false,
+        "auto_increment": false,
+        "identity": null,
+        "unsigned": false,
+        "default": null,
+        "checks": [],
+        "comment": ""
+      }
+    ],
+    ["remove", "/schema/tables/1/indexes/0"],
+    ["set", "/schema/relationships/0/comment", "The author"]
+  ],
+  "other": [
+    ["remove", "/schema/relationships/0"],
+    ["remove", "/schema/tables/1"],
+    ["remove", "/layout/tables/t-posts"]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "table t-posts deleted",
+        "kind": "table",
+        "id": "t-posts",
+        "name": "articles",
+        "table_name": null,
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "also": [
+          {
+            "change": "changed",
+            "kind": "table",
+            "id": "t-posts",
+            "name": "articles",
+            "fields": ["name"]
+          },
+          {
+            "change": "changed",
+            "kind": "column",
+            "id": "c-posts-status",
+            "name": "status",
+            "fields": ["comment"]
+          },
+          {
+            "change": "added",
+            "kind": "column",
+            "id": "c-posts-tags",
+            "name": "tags",
+            "fields": []
+          },
+          {
+            "change": "removed",
+            "kind": "index",
+            "id": "i-posts-user",
+            "name": null,
+            "fields": []
+          },
+          {
+            "change": "changed",
+            "kind": "relationship",
+            "id": "r-user-posts",
+            "name": "user_posts",
+            "fields": ["comment"]
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  }
+}

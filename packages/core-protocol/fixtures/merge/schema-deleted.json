@@ -1,0 +1,36 @@
+{
+  "about": "The schema changed here and deleted in the other file",
+  "mine": [["set", "/schema/schemas/0/comment", "Sign-in"]],
+  "other": [
+    ["set", "/schema/tables/0/schema_id", null],
+    ["remove", "/schema/schemas/0"]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [
+      {
+        "key": "schema s-auth deleted",
+        "kind": "schema",
+        "id": "s-auth",
+        "name": "auth",
+        "table_name": null,
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "also": [
+          {
+            "change": "changed",
+            "kind": "schema",
+            "id": "s-auth",
+            "name": "auth",
+            "fields": ["comment"]
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  }
+}

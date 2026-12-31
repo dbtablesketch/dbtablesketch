@@ -1,0 +1,61 @@
+{
+  "about": "Every field of the diagram changed on both sides, to two values where it has more than two",
+  "mine": [
+    ["set", "/description", "A blog"],
+    ["set", "/dialect", "mysql"],
+    ["set", "/name", "My blog"]
+  ],
+  "other": [
+    ["set", "/description", "For writers"],
+    ["set", "/dialect", "sqlite"],
+    ["set", "/name", "Weblog"]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "diagram d-blog description",
+        "kind": "diagram",
+        "id": "d-blog",
+        "name": "My blog",
+        "table_name": null,
+        "field": "description",
+        "row": null,
+        "before": "",
+        "mine": "A blog",
+        "other": "For writers",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "diagram d-blog dialect",
+        "kind": "diagram",
+        "id": "d-blog",
+        "name": "My blog",
+        "table_name": null,
+        "field": "dialect",
+        "row": null,
+        "before": "postgresql",
+        "mine": "mysql",
+        "other": "sqlite",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "diagram d-blog name",
+        "kind": "diagram",
+        "id": "d-blog",
+        "name": "My blog",
+        "table_name": null,
+        "field": "name",
+        "row": null,
+        "before": "Blog",
+        "mine": "My blog",
+        "other": "Weblog",
+        "deleted_by": null,
+        "also": []
+      }
+    ],
+    "other_text_changed": false
+  }
+}

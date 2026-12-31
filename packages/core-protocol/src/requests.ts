@@ -40,6 +40,10 @@ import type { IndexGetResult } from "./generated/IndexGetResult";
 import type { InputFormat } from "./generated/InputFormat";
 import type { LayoutAutoPayload } from "./generated/LayoutAutoPayload";
 import type { LayoutAutoResult } from "./generated/LayoutAutoResult";
+import type { MergeChange } from "./generated/MergeChange";
+import type { MergeConflict } from "./generated/MergeConflict";
+import type { MergeReviewPayload } from "./generated/MergeReviewPayload";
+import type { MergeReviewResult } from "./generated/MergeReviewResult";
 import type { NewPayload } from "./generated/NewPayload";
 import type { NewResult } from "./generated/NewResult";
 import type { ObjectDetail } from "./generated/ObjectDetail";
@@ -90,6 +94,8 @@ export type {
   EnumDetail,
   ExportFormat,
   InputFormat,
+  MergeChange,
+  MergeConflict,
   NotRestoredRelationship,
   ObjectDetail,
   SchemaDetail,
@@ -145,6 +151,7 @@ export type RequestMap = {
   "clipboard.copy": { payload: ClipboardCopyPayload; result: ClipboardCopyResult };
   diff: { payload: DiffPayload; result: DiffResult };
   "patch.review": { payload: PatchReviewPayload; result: PatchReviewResult };
+  "merge.review": { payload: MergeReviewPayload; result: MergeReviewResult };
   "sql.format": { payload: SqlFormatPayload; result: SqlFormatResult };
 
   // Code mode (Phase 2)
@@ -199,6 +206,7 @@ export const requestTypes = [
   "clipboard.copy",
   "diff",
   "patch.review",
+  "merge.review",
   "sql.format",
   "dbml.get",
   "dbml.edit",

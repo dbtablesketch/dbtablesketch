@@ -13,7 +13,7 @@ pub const PROTOCOL_VERSION: u32 = 1;
 /// `requests.ts`). A name here that the core has no handler for is `unsupported`; any other name
 /// is `invalid_request`. The requests of live editing are not here, since only a core with the feature
 /// `live` knows them (`live_requests.rs`).
-pub const REQUEST_TYPES: [&str; 36] = [
+pub const REQUEST_TYPES: [&str; 37] = [
     "hello",
     "new",
     "open",
@@ -44,6 +44,7 @@ pub const REQUEST_TYPES: [&str; 36] = [
     "clipboard.copy",
     "diff",
     "patch.review",
+    "merge.review",
     "sql.format",
     "dbml.get",
     "dbml.edit",

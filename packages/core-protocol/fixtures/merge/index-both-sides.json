@@ -1,0 +1,130 @@
+{
+  "about": "Every field of the index changed on both sides, to two values where it has more than two",
+  "mine": [
+    ["set", "/schema/tables/1/indexes/1/comment", "Finds drafts"],
+    ["set", "/schema/tables/1/indexes/1/kind", "index"],
+    ["set", "/schema/tables/1/indexes/1/method", "btree"],
+    ["set", "/schema/tables/1/indexes/1/name", "posts_first"],
+    [
+      "set",
+      "/schema/tables/1/indexes/1/parts",
+      [
+        {
+          "column_id": "c-posts-id",
+          "order": "desc"
+        }
+      ]
+    ]
+  ],
+  "other": [
+    ["set", "/schema/tables/1/indexes/1/comment", "For the feed"],
+    ["set", "/schema/tables/1/indexes/1/kind", "primary"],
+    ["set", "/schema/tables/1/indexes/1/method", "hash"],
+    ["set", "/schema/tables/1/indexes/1/name", "posts_second"],
+    [
+      "set",
+      "/schema/tables/1/indexes/1/parts",
+      [
+        {
+          "expression": "lower(status)",
+          "order": "asc"
+        }
+      ]
+    ]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "index i-posts-pair comment",
+        "kind": "index",
+        "id": "i-posts-pair",
+        "name": "posts_first",
+        "table_name": "posts",
+        "field": "comment",
+        "row": null,
+        "before": "",
+        "mine": "Finds drafts",
+        "other": "For the feed",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "index i-posts-pair kind",
+        "kind": "index",
+        "id": "i-posts-pair",
+        "name": "posts_first",
+        "table_name": "posts",
+        "field": "kind",
+        "row": null,
+        "before": "unique",
+        "mine": "index",
+        "other": "primary",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "index i-posts-pair method",
+        "kind": "index",
+        "id": "i-posts-pair",
+        "name": "posts_first",
+        "table_name": "posts",
+        "field": "method",
+        "row": null,
+        "before": null,
+        "mine": "btree",
+        "other": "hash",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "index i-posts-pair name",
+        "kind": "index",
+        "id": "i-posts-pair",
+        "name": "posts_first",
+        "table_name": "posts",
+        "field": "name",
+        "row": null,
+        "before": "posts_pair",
+        "mine": "posts_first",
+        "other": "posts_second",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "index i-posts-pair parts",
+        "kind": "index",
+        "id": "i-posts-pair",
+        "name": "posts_first",
+        "table_name": "posts",
+        "field": "parts",
+        "row": null,
+        "before": [
+          {
+            "column_id": "c-posts-id",
+            "order": "asc"
+          },
+          {
+            "column_id": "c-posts-status",
+            "order": "desc"
+          }
+        ],
+        "mine": [
+          {
+            "column_id": "c-posts-id",
+            "order": "desc"
+          }
+        ],
+        "other": [
+          {
+            "expression": "lower(status)",
+            "order": "asc"
+          }
+        ],
+        "deleted_by": null,
+        "also": []
+      }
+    ],
+    "other_text_changed": false
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "about": "The relationship changed here and deleted in the other file",
+  "mine": [["set", "/schema/relationships/0/on_delete", "restrict"]],
+  "other": [["remove", "/schema/relationships/0"]],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "relationship r-user-posts deleted",
+        "kind": "relationship",
+        "id": "r-user-posts",
+        "name": "user_posts",
+        "table_name": null,
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "also": [
+          {
+            "change": "changed",
+            "kind": "relationship",
+            "id": "r-user-posts",
+            "name": "user_posts",
+            "fields": ["on_delete"]
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  }
+}

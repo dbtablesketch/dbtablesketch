@@ -1,0 +1,108 @@
+{
+  "about": "Every field of the enum changed on both sides, to two values where it has more than two",
+  "mine": [
+    ["set", "/schema/enums/0/comment", "Of a post"],
+    ["set", "/schema/enums/0/name", "status"],
+    ["set", "/schema/enums/0/schema_id", "s-auth"],
+    [
+      "set",
+      "/schema/enums/0/values",
+      [
+        {
+          "name": "draft",
+          "comment": ""
+        }
+      ]
+    ]
+  ],
+  "other": [
+    ["set", "/schema/enums/0/comment", "Of posts"],
+    ["set", "/schema/enums/0/name", "publishing"],
+    ["set", "/schema/enums/0/schema_id", "s-auth"],
+    [
+      "set",
+      "/schema/enums/0/values",
+      [
+        {
+          "name": "draft",
+          "comment": ""
+        },
+        {
+          "name": "gone",
+          "comment": ""
+        }
+      ]
+    ]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "enum e-status comment",
+        "kind": "enum",
+        "id": "e-status",
+        "name": "status",
+        "table_name": null,
+        "field": "comment",
+        "row": null,
+        "before": "",
+        "mine": "Of a post",
+        "other": "Of posts",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "enum e-status name",
+        "kind": "enum",
+        "id": "e-status",
+        "name": "status",
+        "table_name": null,
+        "field": "name",
+        "row": null,
+        "before": "post_status",
+        "mine": "status",
+        "other": "publishing",
+        "deleted_by": null,
+        "also": []
+      },
+      {
+        "key": "enum e-status values",
+        "kind": "enum",
+        "id": "e-status",
+        "name": "status",
+        "table_name": null,
+        "field": "values",
+        "row": null,
+        "before": [
+          {
+            "name": "draft",
+            "comment": ""
+          },
+          {
+            "name": "published",
+            "comment": ""
+          }
+        ],
+        "mine": [
+          {
+            "name": "draft",
+            "comment": ""
+          }
+        ],
+        "other": [
+          {
+            "name": "draft",
+            "comment": ""
+          },
+          {
+            "name": "gone",
+            "comment": ""
+          }
+        ],
+        "deleted_by": null,
+        "also": []
+      }
+    ],
+    "other_text_changed": false
+  }
+}
