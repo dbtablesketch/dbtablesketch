@@ -74,7 +74,7 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
         "Unread marks and links to a discussion",
       ),
       ...mergedAfter(
-        "0.1.0-beta.3",
+        "0.1.0-beta.4",
         onServer("Threads pinned on the canvas, free or on a table or group"),
       ),
       ...onServer(

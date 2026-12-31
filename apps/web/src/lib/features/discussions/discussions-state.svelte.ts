@@ -471,9 +471,12 @@ export class DiscussionsState {
     }
   }
 
-  /** Nobody has looked at the list before its tab is opened, which reads it. */
+  /**
+   * Nobody has looked at the list of the canvas threads before its tab is opened, which reads it: the
+   * bubble alone does not need it. A discussion is only ever open in its panel.
+   */
   #readListIfShown(): void {
-    if (this.#readCount > 0) {
+    if (this.#kind === "discussion" || this.#readCount > 0) {
       void this.#readList();
     }
   }
