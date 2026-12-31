@@ -113,9 +113,55 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - Done: parts 1 to 8. Part 8 is two commits: `0c17207a`, pushed, mends tests alone and leaves the feature as it
   was, and the one after it, **not pushed**, has the smoothing. No criterion is proven yet.
-- **For the adviser**: the `performance` job of run 52910322359 (on `0c17207a`) gives the "before" numbers of the
-  old code. A push cancels it, so push the second commit once that job has ended, and copy its tables here. The
-  run of that push gives the "after". Part 9 sets them side by side here before it changes anything.
+- **Before part 8**, all four tables of the `performance` job of run 52910322359 on `0c17207a` (RT-09.9 failed there, by the
+  laser alone; RT-09.8, RT-09.10 and RT-09.11 passed, the long stroke right at its limit of 1.5):
+
+  ```text
+  What the watcher sees
+                                               frames  moved   longest stop  longest jump  delay, middle  delay, 95 of 100  trail off by  the pen itself
+  stroke                                       239     100.0%  19 ms         7.5 px        117 ms         118 ms            0.0 px        60 moves/s, longest pause 18 ms
+  laser                                        239     86.6%   200 ms        41.5 px       121 ms         264 ms            61.7 px       60 moves/s, longest pause 19 ms
+  laser, once more                             239     100.0%  21 ms         20.6 px       120 ms         122 ms            7.6 px        60 moves/s, longest pause 22 ms
+  stroke, messages up to 80 ms late            239     95.8%   50 ms         8.9 px        146 ms         182 ms            0.0 px        60 moves/s, longest pause 19 ms
+  laser, messages up to 80 ms late             239     72.8%   150 ms        31.5 px       201 ms         281 ms            28.6 px       60 moves/s, longest pause 19 ms
+  laser, messages up to 80 ms late, once more  239     95.8%   34 ms         19.8 px       150 ms         186 ms            7.7 px        60 moves/s, longest pause 20 ms
+
+  From the pen to the other screen
+          frames  moved   longest stop  longest jump  delay, middle  delay, 95 of 100  trail off by  the pen itself
+  stroke  239     100.0%  20 ms         7.6 px        116 ms         119 ms            0.0 px        60 moves/s, longest pause 25 ms
+  laser   239     100.0%  20 ms         19.0 px       119 ms         120 ms            7.7 px        60 moves/s, longest pause 24 ms
+
+  What drawing together costs
+                                                 busy   script  style  layout  script/frame  all/frame  frames/s  longest frame  longest task  server
+  nobody shares                                  0.5%   0.1%    0.0%   0.0%    0.01 ms       0.08 ms    60        17 ms          0 ms          0.0%
+  nobody shares, 4 times slower                  0.8%   0.1%    0.0%   0.0%    0.02 ms       0.13 ms    60        17 ms          0 ms          0.0%
+  five move their pointers                       4.0%   0.5%    0.7%   0.0%    0.08 ms       0.67 ms    60        17 ms          0 ms          0.8%
+  five move their pointers, 4 times slower       14.8%  1.5%    2.5%   0.0%    0.26 ms       2.49 ms    60        17 ms          0 ms          0.8%
+  five draw                                      9.1%   2.2%    0.2%   0.2%    0.36 ms       1.53 ms    60        17 ms          0 ms          1.2%
+  five draw, 4 times slower                      30.5%  8.4%    1.0%   1.0%    1.41 ms       5.11 ms    60        17 ms          0 ms          1.2%
+  five use the laser                             11.3%  2.6%    1.5%   0.2%    0.44 ms       1.90 ms    60        17 ms          0 ms          1.2%
+  five use the laser, 4 times slower             45.4%  10.5%   6.0%   0.7%    1.76 ms       7.61 ms    60        17 ms          0 ms          1.2%
+  a stroke of 100 points grows                   5.8%   1.0%    0.1%   0.2%    0.17 ms       0.98 ms    60        17 ms          0 ms          0.0%
+  a stroke of 100 points grows, 4 times slower   23.5%  4.3%    0.4%   0.7%    0.73 ms       3.95 ms    60        17 ms          0 ms          0.4%
+  a stroke of 3000 points grows                  8.7%   3.0%    0.1%   0.5%    0.51 ms       1.47 ms    60        17 ms          0 ms          0.4%
+  a stroke of 3000 points grows, 4 times slower  34.9%  13.4%   0.5%   1.9%    2.25 ms       5.87 ms    60        17 ms          0 ms          0.4%
+
+  The design preview
+                 frames  moved  longest stop  longest jump
+  Omar's laser   0       0.0%   0 ms          0.0 px
+  Sara's stroke  241     16.2%  185 ms        17.6 px
+                                                busy   script  style  layout  script/frame  all/frame  frames/s  longest frame  longest task  server
+  others' drawings stand still                  0.5%   0.1%    0.0%   0.0%    0.01 ms       0.08 ms    60        17 ms          0 ms
+  others' drawings stand still, 4 times slower  0.7%   0.1%    0.0%   0.0%    0.01 ms       0.12 ms    60        17 ms          0 ms
+  others draw                                   1.9%   0.5%    0.1%   0.0%    0.08 ms       0.32 ms    59        17 ms          0 ms
+  others draw, 4 times slower                   6.3%   1.3%    0.3%   0.1%    0.22 ms       1.05 ms    60        17 ms          0 ms
+  others and oneself draw                       9.4%   1.5%    0.3%   0.2%    0.25 ms       1.57 ms    60        17 ms          0 ms
+  others and oneself draw, 4 times slower       32.6%  5.5%    0.8%   0.6%    0.93 ms       5.46 ms    60        17 ms          0 ms
+  ```
+
+- The run of the push with the smoothing gives the "after". Part 9 sets them side by side here before it changes
+  anything. The page is not busy: with five people drawing 9.1%, and no task over 50 ms. What was seen as lag are the
+  stops and corners of the laser, and the preview's ten pictures a second.
 - Why there were none: the first run (52902253477 on `730ec9d4`) stopped in the tests of RT-09.9 to RT-09.11, which
   pressed Ctrl/Cmd+0, and that does nothing while presenting. They zoom with `=` now. "100%" in
   `draw-together-speed.spec.ts` was not at 100% either for the same reason, and is now.
