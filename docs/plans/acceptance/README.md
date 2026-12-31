@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 278 / 338 features, 1310 / 1442 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 278 / 338 features, 1329 / 1442 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release with threads pinned on the canvas, a person's own AI key, and following and drawing together (Phase 4b); later phases get theirs before they start.
 
@@ -361,7 +361,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [DS-12](05-sharing-teams.md#ds-12-a-canvas-thread-in-a-bubble) | A canvas thread in a bubble | Phase 4b | 6 | Not started |
 | [DS-13](05-sharing-teams.md#ds-13-where-pins-are-and-when-they-show) | Where pins are, and when they show | Phase 4b | 6 | Not started |
 | [PR-01](05-sharing-teams.md#pr-01-sending-a-proposal) | Sending a proposal | Phase 4 | 5 | In progress |
-| [PR-02](05-sharing-teams.md#pr-02-the-proposals-panel) | The Proposals panel | Phase 4 | 5 | Not started |
+| [PR-02](05-sharing-teams.md#pr-02-the-proposals-panel) | The Proposals panel | Phase 4 | 5 | In progress |
 | [PR-03](05-sharing-teams.md#pr-03-a-proposal-on-the-canvas) | A proposal on the canvas | Phase 4 | 7 | In progress |
 | [PR-04](05-sharing-teams.md#pr-04-apply-decline-undo-and-reopen) | Apply, decline, undo and reopen | Phase 4 | 8 | In progress |
 | [PR-05](05-sharing-teams.md#pr-05-a-diagram-that-changed-meanwhile) | A diagram that changed meanwhile | Phase 4 | 4 | In progress |

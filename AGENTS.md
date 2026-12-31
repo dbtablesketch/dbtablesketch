@@ -78,8 +78,8 @@ https://github.com/shibbirweb/dbtablesketch (naming details in decision D9).
 - Bun runs every JavaScript and TypeScript tool and script, on the Bun
   runtime (`bunx --bun ...` in the package scripts), so Node is not needed
   for them. CI checks everything (`bun run check`, `bun run test`,
-  `cargo test`); sessions run no tests on the laptop (see Keep the laptop
-  responsive).
+  `cargo test`); sessions run no tests and no lint on the laptop (see
+  Keep the laptop responsive).
 - Node is only for tools that cannot run on Bun (Playwright, from W8); its
   version is pinned in `.nvmrc` (latest stable Node), used through nvm.
   End-to-end tests: `cd apps/web && nvm use && bun run test:e2e` (the first
@@ -243,15 +243,13 @@ Small parts, one session each (owner, 2026-12-03; split-plan-skill since 2026-12
 - Bring `develop` into a branch only with a merge message:
   `git fetch && git merge origin/develop -m "chore:[#N] merge develop into <branch>"`
   (git's default merge message fails the `pr` check).
-- Keep the laptop responsive: run no tests on it, CI runs them all (owner,
-  2026-12-27 and 2026-12-30): no `cargo test`, `vitest`, `bun test` or
-  Playwright. Write
-  the tests, push, then read the results with `gh pr checks <n>` and the
-  job logs; Handoff names the tests that have not run yet. `bun run check`
-  may run locally, and when Rust changed `cargo check`, `cargo clippy` and
-  `cargo fmt --check`, one at a time, then `cargo clean`; `cargo clippy`
-  runs without `--all-targets`, since compiling every test file is what
-  slows the laptop most, and CI lints them. In CI the e2e job
+- Keep the laptop responsive: run no test and no lint on it, CI runs them all
+  (owner, 2026-12-27 and 2026-12-31): no `bun run check`, `eslint`,
+  `svelte-check`, `cargo check`, `cargo clippy`, `cargo fmt --check`,
+  `cargo test`, `vitest`, `bun test` or Playwright, and no whole builds.
+  `prettier --write` on the changed files is fine. Write the tests, push,
+  then read the results with `gh pr checks <n>` and the job logs; Handoff
+  names what has not run yet. In CI the e2e job
   is split into nine shards that run at the same time (the pixel
   comparisons in three, every other test in six).
 - Small e2e files (owner, 2026-12-04): new end-to-end tests go in a spec

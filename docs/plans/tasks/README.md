@@ -46,11 +46,10 @@ On top of the skill's runner steps:
    keep test output short (`--reporter=dot`, `| tail -40`). Temp files go
    in `~/prefetch/dbtablesketch/<feature>/` (owner, 2026-12-04), never
    `/tmp`. Run `bun install` after a pull that changed `bun.lock`.
-2. Local checks: `bun run check`, and when Rust changed `cargo check`,
-   `cargo clippy` (without `--all-targets`, CI lints the tests) and
-   `cargo fmt --check`, one at a time, then `cargo clean`. Run no tests on the laptop (owner, 2026-12-27): no
-   `cargo test`, `vitest`, `bun test` or Playwright. Write them, and CI
-   runs them; name in Handoff which have not run yet. New e2e tests go
+2. No local checks (owner, 2026-12-31): run no test, no lint, no type check
+   and no build on the laptop, CI runs them all (AGENTS.md, Keep the laptop
+   responsive). `prettier --write` on the changed files is fine. Write the
+   tests and name in Handoff what has not run yet. New e2e tests go
    in a small spec file of their own per feature (`<area>-<feature>.spec.ts`,
    pixel comparisons in `design-parity-<feature>.spec.ts`); each test
    stands alone (AGENTS.md, Small e2e files).
