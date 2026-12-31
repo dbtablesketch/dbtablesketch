@@ -97,6 +97,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Handoff
 
 - Done: parts 1 and 2. Part 2 is written and pushed, but **no Rust of it was compiled yet**: cargo does not run on the laptop, and CI on the last commit is still open. Part 3 begins with those check runs and mends what fails there, first of all compile errors, clippy and the new tests.
+- Checked by the adviser on the commits and the choices D9 to D11; its Rust was never compiled, so nothing of the core is proven yet
 - Left: parts 3 to 6.
 - Format version 9 has `settings.locked` (Rust and TypeScript upgrade steps, schema, every fixture; `upgrade/blog-version-8`, `newer/*-version-10`). `merge-changes` can take it from the commit "settings.locked in the diagram file, format version 9". `docs/wiki/reference/file-format.md` changed too, since a test holds its example to the current version.
 - The core: `editing/diagram_lock.rs` has the rules (`require_unlocked`, `require_runnable`, `is_lock_alone`, `without_lock`), `CoreState::require_changeable_document` asks for the requests, and `LiveDocument` asks in `run`, `run_within`, `run_typed` and `run_code` before anything is measured. The error is `locked`, "This diagram is locked.".
