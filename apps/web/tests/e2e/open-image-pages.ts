@@ -1,5 +1,5 @@
-// Steps of the tests about opening an image that holds a diagram (EX-13.4, EX-13.6), on the static
-// build and on a server.
+// Steps of the tests about opening an image or an HTML file that holds a diagram (EX-13.4, EX-13.6,
+// EX-14.5), on the static build and on a server.
 import { expect, type Page } from "@playwright/test";
 
 import { downloadBytes, openExportWithFormat } from "./export-images-pages";
@@ -56,8 +56,12 @@ export async function chooseImage(
   ).setFiles({ name: image.name, mimeType: mediaTypeOf(image.name), buffer: image.bytes });
 }
 
-export const mediaTypeOf = (imageName: string): string =>
-  imageName.endsWith(".svg") ? "image/svg+xml" : "image/png";
+export function mediaTypeOf(fileName: string): string {
+  if (fileName.endsWith(".html")) {
+    return "text/html";
+  }
+  return fileName.endsWith(".svg") ? "image/svg+xml" : "image/png";
+}
 
 export const noDiagramMessage =
   "This image holds no diagram. Images exported with Include the diagram do.";
@@ -88,7 +92,7 @@ export function withAttacks(svg: string): Buffer {
 
 /**
  * Lists what the page asks for from now on, besides the app's own files, and the types of the
- * `blob:` addresses it makes: an SVG given one could be drawn. Call it before the page is opened.
+ * `blob:` addresses it makes: an SVG or a page given one could be drawn. Call it before the page is opened.
  */
 export async function watchForDrawnImages(page: Page, appOrigin: string) {
   const requests: string[] = [];
@@ -107,7 +111,7 @@ export async function watchForDrawnImages(page: Page, appOrigin: string) {
     };
   });
   return {
-    /** Nothing ran, nothing outside was asked for, and no SVG got an address. */
+    /** Nothing ran, nothing outside was asked for, and no SVG or page got an address. */
     expectNothingDrawn: async () => {
       expect(requests.filter((address) => !/^(blob|data):/.test(address))).toEqual([]);
       const { hasRun, blobTypes } = await page.evaluate(() => ({
@@ -115,7 +119,7 @@ export async function watchForDrawnImages(page: Page, appOrigin: string) {
         blobTypes: (globalThis as unknown as { blobTypes: string[] }).blobTypes,
       }));
       expect(hasRun).toBe(false);
-      expect(blobTypes.filter((type) => type.includes("svg"))).toEqual([]);
+      expect(blobTypes.filter((type) => /svg|html/.test(type))).toEqual([]);
     },
   };
 }

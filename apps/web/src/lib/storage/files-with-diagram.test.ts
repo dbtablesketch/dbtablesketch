@@ -1,7 +1,8 @@
-// Files from the computer that hold a diagram (EX-13.4): what every way in gets of an image, and
-// that an image which is too large is refused before a byte of it is read (EX-13.5).
+// Files from the computer that hold a diagram (EX-13.4, EX-14.5): what every way in gets of an image or
+// an HTML file, and that an image which is too large is refused before a byte of it is read (EX-13.5).
 import { describe, expect, test, vi } from "vitest";
 
+import { writeDiagramHtml } from "#lib/features/import-export/diagram-html/write-diagram-html.ts";
 import { writeDiagramIntoSvg } from "#lib/features/import-export/diagram-in-image/write-diagram-into-image.ts";
 
 import { isOpenableFileName, openedFileFromFile } from "./file-storage.ts";
@@ -29,6 +30,26 @@ describe("a file that holds a diagram", () => {
     },
   );
 
+  test.each(["orders.dbts.html", "ORDERS.HTML", "orders.htm"])(
+    "EX-14.5 %s gives the document in it and never the file's handle",
+    async (fileName) => {
+      const html = await writeDiagramHtml(new TextEncoder().encode(documentText).buffer, {
+        appAddress: "https://example.test/app/",
+        name: "Orders",
+        tableCount: 0,
+        documentFileName: "orders.dbts.json",
+      });
+      const opened = await openedFileFromFile(new File([html], fileName), fakeHandle);
+      expect(new TextDecoder().decode(opened.bytes)).toBe(documentText);
+      expect(opened).toMatchObject({ name: fileName, handle: null, isTakenOut: true });
+    },
+  );
+
+  test("EX-14.5 another HTML file is refused with its message", async () => {
+    const file = new File(["<!doctype html><p>orders</p>"], "orders.html");
+    await expect(openedFileFromFile(file, null)).rejects.toThrow("This file holds no diagram.");
+  });
+
   test("EX-13.5 an image without a diagram is refused with its message", async () => {
     await expect(openedFileFromFile(new File([plainSvg], "orders.svg"), null)).rejects.toThrow(
       "This image holds no diagram. Images exported with Include the diagram do.",
@@ -50,6 +71,15 @@ describe("a file that holds a diagram", () => {
     expect(new TextDecoder().decode(opened.bytes)).toBe(documentText);
     expect(opened.handle).toBe(fakeHandle);
     expect(opened.isTakenOut).toBeUndefined();
+  });
+
+  test("EX-14.5 Open takes HTML files", () => {
+    expect(["a.dbts.html", "a.HTML", "a.htm", "a.xhtml"].map(isOpenableFileName)).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
   });
 
   test("EX-13.4 Open takes PNG and SVG, and no other image", () => {

@@ -304,7 +304,7 @@ export const editorMessages = {
     paste: "Paste text",
     pasteDetail: "SQL, DBML, schema.rb or .dbts.json",
     upload: "Upload a file",
-    uploadDetail: ".sql, .dbml, .rb, .json, .png or .svg",
+    uploadDetail: ".sql, .dbml, .rb, .json, .html, .png or .svg",
     pasteLabel: "SQL, DBML, schema.rb or diagram file",
     pastePlaceholder: "CREATE TABLE ...",
     reading: "Reading...",

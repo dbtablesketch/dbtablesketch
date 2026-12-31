@@ -1,7 +1,7 @@
 // The link that holds a frozen copy of a diagram (PG-07.1): its `.dbts.json` compressed with
 // `deflate-raw` and written in base64url. It is behind the `#`, which a browser never sends to a
 // server.
-import { base64UrlOf } from "./base64.ts";
+import { base64UrlOf, bytesOfBase64Url } from "./base64.ts";
 import { longestLinkLength } from "./longest-link.ts";
 import { readUpTo } from "./read-up-to.ts";
 
@@ -56,13 +56,4 @@ export async function readSnapshotData(
   } catch {
     return null;
   }
-}
-
-/** Throws when the text is not base64url. */
-function bytesOfBase64Url(text: string): Uint8Array<ArrayBuffer> {
-  if (!/^[\w-]+$/.test(text)) {
-    throw new Error("The text is not base64url");
-  }
-  const binaryText = atob(text.replaceAll("-", "+").replaceAll("_", "/"));
-  return Uint8Array.from(binaryText, (character) => character.charCodeAt(0));
 }

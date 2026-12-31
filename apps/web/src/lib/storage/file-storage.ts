@@ -66,7 +66,7 @@ export const openableExtensions: readonly string[] = [
 
 const openPickerTypes: PickerType[] = [
   {
-    description: "Diagrams, images that hold one, SQL, DBML and schema.rb",
+    description: "Diagrams, images and HTML files that hold one, SQL, DBML and schema.rb",
     accept: {
       "application/json": [".json"],
       "text/plain": [...importedFileExtensions],

@@ -1,7 +1,9 @@
-// Files that are something else and hold a diagram, such as an exported image (EX-13.4). Everything
-// that takes a file from the computer reads it through `file-storage.ts`, which asks here first, so
-// the rest of the app gets the document that was in it. A new kind is one more entry. What reads a
-// kind is loaded with its first file, since the start page has no other use for it (PF-03.1).
+// Files that are something else and hold a diagram: an exported image (EX-13.4) or HTML file
+// (EX-14.5). Everything that takes a file from the computer reads it through `file-storage.ts`, which
+// asks here first, so the rest of the app gets the document that was in it. A new kind is one more
+// entry. What reads a kind is loaded with its first file, since the start page has no other use for it
+// (PF-03.1).
+import { loadDiagramHtmlReader } from "#lib/features/import-export/diagram-html/load-diagram-html.ts";
 import { loadDiagramFromImage } from "#lib/features/import-export/diagram-in-image/load-diagram-from-image.ts";
 
 type TakenOutDiagram = { ok: true; document: ArrayBuffer } | { ok: false; message: string };
@@ -17,6 +19,10 @@ const fileWithDiagramKinds: readonly FileWithDiagramKind[] = [
   {
     accept: { "image/png": [".png"], "image/svg+xml": [".svg"] },
     takeOut: async (file) => (await loadDiagramFromImage()).readDiagramFromImageFile(file),
+  },
+  {
+    accept: { "text/html": [".html", ".htm"] },
+    takeOut: async (file) => (await loadDiagramHtmlReader()).readDiagramFromHtmlFile(file),
   },
 ];
 

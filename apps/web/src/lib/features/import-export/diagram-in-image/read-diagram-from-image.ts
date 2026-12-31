@@ -5,12 +5,10 @@
 import { readUpTo } from "#lib/features/diagram-links/read-up-to.ts";
 import { diagramInImageMessages } from "#lib/i18n/diagram-in-image-messages.ts";
 
+import { largestDiagramInFileBytes } from "../largest-diagram-in-file.ts";
 import { diagramChunkKeyword } from "./diagram-in-image-format.ts";
 import { diagramTextInSvg } from "./diagram-text-in-svg.ts";
 import { checksumOfChunk, startsAsPng, walkPngChunks } from "./png-chunks.ts";
-
-/** What the diagram in an image may unpack to (EX-13.5). */
-export const largestDiagramInImageBytes = 64 * 1024 * 1024;
 
 /**
  * The largest image that is read at all: more than the export dialog can write around a diagram of
@@ -51,7 +49,7 @@ export async function readDiagramFromImageFile(
 /** The document in the image, byte for byte as it was exported, or why there is none to open. */
 export async function readDiagramFromImage(
   bytes: Uint8Array<ArrayBuffer>,
-  largestBytes: number = largestDiagramInImageBytes,
+  largestBytes: number = largestDiagramInFileBytes,
 ): Promise<DiagramFromImage> {
   if (startsAsPng(bytes)) {
     return readFromPng(bytes, largestBytes);

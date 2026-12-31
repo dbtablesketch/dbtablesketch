@@ -68,7 +68,9 @@ function isCreateRequest(route: Route): boolean {
 
 /** Chooses Open a file and the blog file in the launchpad. */
 async function chooseBlogFile(launchpad: Locator): Promise<void> {
-  await launchpad.getByRole("radio", { name: "Open a file (.dbts.json, .png or .svg)" }).check();
+  await launchpad
+    .getByRole("radio", { name: "Open a file (.dbts.json, .html, .png or .svg)" })
+    .check();
   await expect(launchpad.locator("[data-launchpad-file-name]")).toHaveText("No file chosen");
   await launchpad.locator("[data-launchpad-file-input]").setInputFiles(blogFile);
   await expect(launchpad.locator("[data-launchpad-file-name]")).toHaveText("blog.dbts.json");
@@ -119,7 +121,7 @@ test("DM-07.1 New diagram opens the launchpad with the name, MySQL chosen and Em
   await expect(startChoices.getByRole("radio", { name: "Empty" })).toBeChecked();
   await expect(startChoices.getByRole("radio", { name: "Import SQL" })).not.toBeChecked();
   await expect(
-    startChoices.getByRole("radio", { name: "Open a file (.dbts.json, .png or .svg)" }),
+    startChoices.getByRole("radio", { name: "Open a file (.dbts.json, .html, .png or .svg)" }),
   ).not.toBeChecked();
   // Static mode's save places are not asked on the server (D2 of the server-saving plan).
   await expect(launchpad).not.toContainText("browser");
@@ -352,7 +354,9 @@ test("DM-07.4 Open a file fills the name and dialect and creates the document on
   await openTheStartPage(page);
   const launchpad = await openTheLaunchpad(page);
   const create = launchpad.getByRole("button", { name: "Create" });
-  await launchpad.getByRole("radio", { name: "Open a file (.dbts.json, .png or .svg)" }).check();
+  await launchpad
+    .getByRole("radio", { name: "Open a file (.dbts.json, .html, .png or .svg)" })
+    .check();
   // Nothing to create until a file is chosen.
   await expect(create).toBeDisabled();
 
@@ -459,7 +463,7 @@ test("DM-07.5 dropping a .dbts.json file opens the launchpad with Open a file an
   const launchpad = page.getByRole("dialog", { name: "New diagram" });
   await expect(launchpad).toBeVisible();
   await expect(
-    launchpad.getByRole("radio", { name: "Open a file (.dbts.json, .png or .svg)" }),
+    launchpad.getByRole("radio", { name: "Open a file (.dbts.json, .html, .png or .svg)" }),
   ).toBeChecked();
   await expect(launchpad.locator("[data-launchpad-file-name]")).toHaveText("blog.dbts.json");
   await expect(launchpad.getByRole("textbox", { name: "Name" })).toHaveValue("Blog");

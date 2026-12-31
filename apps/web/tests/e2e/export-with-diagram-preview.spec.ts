@@ -82,6 +82,26 @@ for (const side of sides) {
   });
 }
 
+for (const side of sides) {
+  test(`EX-13.1 Tab reaches Include the diagram and Space changes it (${side})`, async ({
+    page,
+  }) => {
+    await openSample(page, side);
+    const dialog = await openExportWithFormat(page, "PNG");
+    const option = dialog.getByRole("checkbox", { name: "Include the diagram", exact: true });
+    await dialog.getByRole("radio", { name: "PNG", exact: true }).focus();
+    await expect(async () => {
+      await page.keyboard.press("Tab");
+      await expect(option).toBeFocused({ timeout: 100 });
+    }).toPass();
+    await page.keyboard.press("Space");
+    await expect(option).not.toBeChecked();
+    await page.keyboard.press("Space");
+    await expect(option).toBeChecked();
+    await expect(dialog).toBeVisible();
+  });
+}
+
 for (const colorScheme of ["light", "dark"] as const) {
   test(`axe finds nothing in the option and the HTML file's lines (${colorScheme})`, async ({
     page,

@@ -51,3 +51,17 @@ export async function openFromDiskOffline(page: Page, testInfo: TestInfo, html: 
   await page.context().setOffline(true);
   return openFromDisk(page, testInfo, html);
 }
+
+/** A page that is no export of ours. */
+export const otherHtmlFile = Buffer.from("<!doctype html><title>Orders</title><h1>Orders</h1>");
+
+export const noDiagramInHtmlMessage = "This file holds no diagram.";
+
+/** The page with what would run and load if the app drew it; see `watchForDrawnImages`. */
+export function withPageAttacks(html: Buffer): Buffer {
+  const attack =
+    `<script>globalThis.hasImageRun = true;</script>` +
+    `<img src="https://outside.example/picture.png" onerror="globalThis.hasImageRun = true">` +
+    `<iframe src="https://outside.example/page.html"></iframe>`;
+  return Buffer.from(html.toString("utf8").replace("<h1", `${attack}<h1`));
+}

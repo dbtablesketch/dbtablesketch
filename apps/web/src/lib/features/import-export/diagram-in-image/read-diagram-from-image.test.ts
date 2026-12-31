@@ -5,12 +5,9 @@ import { deflateSync } from "node:zlib";
 import { PNG } from "pngjs";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { largestDiagramInFileBytes } from "../largest-diagram-in-file.ts";
 import { pngChunkBytes, pngChunks } from "./png-chunks.ts";
-import {
-  largestDiagramInImageBytes,
-  readDiagramFromImage,
-  type NoDiagramReason,
-} from "./read-diagram-from-image.ts";
+import { readDiagramFromImage, type NoDiagramReason } from "./read-diagram-from-image.ts";
 import { writeDiagramIntoPng, writeDiagramIntoSvg } from "./write-diagram-into-image.ts";
 
 const documentText = JSON.stringify({ format: "dbtablesketch", name: "Größe, 表 and </svg>" });
@@ -184,7 +181,7 @@ describe("the bound for what is unpacked", () => {
     const mebibyte = 1024 * 1024;
     const file = pngWith(textChunk(compressedHeader, deflateSync(Buffer.alloc(96 * mebibyte))));
     expect(file.length).toBeLessThan(mebibyte);
-    expect(largestDiagramInImageBytes).toBe(64 * mebibyte);
+    expect(largestDiagramInFileBytes).toBe(64 * mebibyte);
     expect(await readDiagramFromImage(file)).toEqual(refusal("too_large"));
     expect(unpackedBytes).toBeGreaterThan(64 * mebibyte);
     expect(unpackedBytes).toBeLessThan(66 * mebibyte);
