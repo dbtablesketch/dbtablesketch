@@ -22,6 +22,9 @@ A locked document cannot be changed by any request, and the file says that it is
 - `REFUSED_OPERATIONS` in `crates/dbtablesketch-core/src/editing/patch_fields.rs` or beside it is what `patch_contract.rs` writes into the contract. `packages/core-protocol/schema-patch-contract.json` has 47,015 of 48,000 characters (MC-07.6).
 - The TypeScript core (`apps/web/src/lib/core/ts-core/`) runs in the tests that compare both cores: it gets the version, the operation and the refusal too.
 - `core.wasm` has about 1,600 bytes left of its budget.
+- `own-ai-key` and `merge-changes` run beside this part. `merge-changes` needs `settings.locked` from you for its own part 2, so commit and push the format version and the field first, before the refusals. It adds a module `merging/` to the core and may touch `editing/revert.rs`: leave that file as it is where you can.
+- No cargo on the laptop but `cargo fmt`: CI compiles and tests. Read its errors before the next push.
+- Begin with the check runs of `bf2bb99b`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
