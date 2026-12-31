@@ -72,7 +72,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-29.
-- [ ] Part 1 The tool, a pin and a bubble in the design preview
+- [x] Part 1 The tool, a pin and a bubble in the design preview (2026-12-31, local only: its tests have not run, see Handoff)
 - [ ] Part 2 Pins on the server
 - [ ] Part 3 Placing a thread
 - [ ] Part 4 The bubble and the Threads tab
@@ -86,12 +86,21 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D2 (2026-12-29, adviser): the pins come with the discussions' summary and not by a route of their own. Reason: DS-03.7 allows the editor one request, and the summary is read again after every live event already.
 - D3 (2026-12-29, adviser): the place of a pin is worked out by one pure function from the object's box, the stored place and the zoom, beside `badge-places.ts`. Reason: the drawing, the gathering, the bubble and Show on canvas need the same answer, and it can be tested without a browser.
 - D4 (2026-12-29, adviser): badges give way to pins: a pin is an obstacle for `placeBadges`, never the other way round. Reason: a person chose the pin's spot, and a badge has five places.
+- D5 (2026-12-31, part 1): the tests of the preview are in `apps/web/tests/server/`, not in `tests/e2e/`. Reason: the build that `tests/e2e` opens has no canvas threads (DS-13.5), as with the preview of the discussion badges. `tests/e2e/canvas-threads-static.spec.ts` checks that it has none.
+- D6 (2026-12-31, part 1): the tool, the pins, the button and the tab show in the preview only with `?show=threads`. Reason: the pixel comparisons hold the plain preview against the real canvas, which has none of them yet. The part that gives the real canvas each of them settles where the preview shows it.
+- D7 (2026-12-31, part 1): the bubble is 320 pixels wide and at most 440 high, and right of the pin, else left, else above or below where there is more room. A thread needs a canvas of 700 by 256 pixels, or of 336 by 546; on a smaller one it opens in the Threads tab. Reason: from 700 on one side always has room, and otherwise a height of 240 is left above or below.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 7.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D4.
-- Files: none yet.
-- Open questions: none.
+- Done: part 1, on the design preview alone, committed and not pushed. `/d/online-shop?show=threads` in the dev server, or `/draw/d/online-shop?show=threads` on a server, has the Thread tool (C, toolbar, palette, View menu for the rest), pins in every state, the bubble with a thread, with the field for a new one and with the threads at one spot, Show threads, and the Threads tab. `?show=threads-connecting` holds a pin over `orders`; `&badges` and `&view-only` can be added.
+- Checked: `bun run check` passes. In Chrome by a script, both themes: open, close in three ways with the focus back on the pin, place, send, pan, the hand-over to the tab at 330 pixels, view only, and axe on the canvas and the tab without a finding.
+- Tests that have not run yet (local only): `src/lib/features/canvas-threads/pin-places.test.ts`; `tests/server/canvas-threads-preview.spec.ts` (DS-11.1, DS-12.1, DS-12.3), `tests/server/design-parity-canvas-threads.spec.ts` (pictures at 100%, 50% and 25%), `tests/e2e/canvas-threads-static.spec.ts` (DS-13.5). Also those of the discussions' panel, since `thread-view.svelte`, `thread-list.svelte`, `discussions-panel.svelte` and `delete-discussion-dialog.svelte` were changed, and the size check of the Discussions panel.
+- Left: parts 2 to 7.
+- For part 2: nothing of part 1 is needed. The preview's `CanvasThread` (`pin-places.ts`) has the fields the summary is to give: thread, anchor, `pin`, who started it, number of answers, unread, resolved.
+- For part 3: `connectableAt`, `placeOfPin` and `spotOfPin` in `pin-places.ts`, `thread-cursor.ts` and `new-canvas-thread.svelte` are ready to use. In the preview the dots of a table's columns still show under the pointer while the tool is chosen. Enter to place a pin (DS-11.5) is not in the preview.
+- For part 4: the preview has a state each for the bubble and the tab, which read again after each other's changes (`preview-canvas-threads.svelte.ts`); the real editor is to have one. `ThreadView` takes `words`, `frame`, `isPinned` and `closeLabel`, `DiscussionsPanel` takes `words` and `isOfCanvasThreads`. The bubble is a `role="dialog"`, so the canvas's keys do nothing in it.
+- For part 5: Connect to and Disconnect are not in the menu yet; `ThreadView` leaves them out without `onAttachElsewhere` and `onDetach`. The layer takes `connecting` for the mark around the object and the sign on the pin. No pin can be dragged yet.
+- For part 6: `placePins` joins pins at exactly one spot; gathering by zoom goes there. `areThreadsShown` of the preview is not remembered.
+- Decisions: D1 to D7.
+- Files: `apps/web/src/lib/features/canvas-threads/`, `apps/web/src/lib/features/discussions/thread-words.ts`, `apps/web/src/lib/i18n/canvas-thread-messages.ts` and `canvas-thread-command-messages.ts`, and in `apps/web/src/lib/features/design-preview/` `load-preview-canvas-threads.ts`, `preview-canvas-threads.svelte.ts`, `preview-canvas-thread-samples.ts`, `preview-thread-pins.svelte`, `preview-thread-bubble.svelte`, `preview-threads-tab.svelte`.
+- Open questions: which color a pin has when the person who started the thread is not here, since RT-02.9 gives colors by the order of joining. The preview takes a fixed order of people. Part 2 or 4 decides.

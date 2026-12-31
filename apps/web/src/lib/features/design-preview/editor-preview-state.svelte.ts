@@ -15,7 +15,7 @@ export {
   type LeftPanelTab,
 } from "#lib/state/layout-state.svelte.ts";
 
-export type CanvasTool = "select" | "pan";
+export type CanvasTool = "select" | "pan" | "thread";
 export type Selection = { kind: "table" | "note" | "group" | "relationship"; id: string };
 
 /** Zoom steps for the buttons and keys (CV-17.2); pinch and wheel zoom anywhere from 10% to 200%. */
@@ -25,6 +25,8 @@ const contextKey = Symbol("editor-preview-state");
 export class EditorPreviewState extends LayoutState {
   selection = $state<Selection | null>(null);
   tool = $state<CanvasTool>("select");
+  /** Whether the pins of threads show (DS-13.5). Not remembered here. */
+  areThreadsShown = $state(true);
   zoom = $state(1);
   /** The table the canvas should scroll into view; `sequence` repeats a request for one table. */
   locateRequest = $state<{ tableId: string; sequence: number } | null>(null);

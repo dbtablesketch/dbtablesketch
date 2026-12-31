@@ -7,11 +7,13 @@
 
   import type { DiscussionProblem } from "./discussion-problem.ts";
   import ProblemLine from "./problem-line.svelte";
+  import type { ThreadWords } from "./thread-words.ts";
 
   type Props = {
     isOpen: boolean;
     /** What is deleted. */
     kind: "message" | "thread";
+    words: ThreadWords["deleteDialog"];
     isDeleting: boolean;
     problem: DiscussionProblem | null;
     onDelete: () => void;
@@ -20,8 +22,8 @@
     onReturnFocus: () => void;
   };
 
-  let { isOpen, kind, isDeleting, problem, onDelete, onClose, onReturnFocus }: Props = $props();
-  const words = $derived(discussionMessages.deleteDialog[kind]);
+  let { isOpen, kind, words, isDeleting, problem, onDelete, onClose, onReturnFocus }: Props =
+    $props();
 
   function changeOpen(wantsOpen: boolean) {
     if (!wantsOpen && !isDeleting) {
@@ -38,8 +40,10 @@
     }}
   >
     <Dialog.Header>
-      <Dialog.Title>{words.title}</Dialog.Title>
-      <Dialog.Description class="text-sm text-muted-foreground">{words.text}</Dialog.Description>
+      <Dialog.Title>{words[kind].title}</Dialog.Title>
+      <Dialog.Description class="text-sm text-muted-foreground"
+        >{words[kind].text}</Dialog.Description
+      >
     </Dialog.Header>
     {#if problem !== null}
       <ProblemLine {problem} />

@@ -28,11 +28,15 @@
   import { ThreadListPlace } from "./thread-list-place.svelte.ts";
   import ThreadList from "./thread-list.svelte";
   import type { ThreadState } from "./thread-state.svelte.ts";
+  import type { ThreadWords } from "./thread-words.ts";
   import ThreadView from "./thread-view.svelte";
   import UnsentText from "./unsent-text.svelte";
 
   type Props = {
     discussions: DiscussionsState;
+    words?: ThreadWords;
+    /** Whether it has the canvas threads, which begin on the canvas and have a place there (D36). */
+    isOfCanvasThreads?: boolean;
     reader: DiscussionReader;
     findObject: FindObject;
     now: Date;
@@ -44,14 +48,16 @@
     end?: DiscussionsEnd | null;
     /** What a new discussion is about: the one selected object, else the diagram; null for several. */
     newThreadAnchor: () => DiscussionAnchor | null;
-    onShowOnCanvas: (anchor: DiscussionAnchor) => void;
+    onShowOnCanvas: (anchor: DiscussionAnchor, threadId: string) => void;
     /** Calls back once the page has a canvas, where an object can be chosen (DS-05.3). */
-    whenCanvasShown: (then: () => void) => void;
+    whenCanvasShown?: (then: () => void) => void;
     onCopyLink: (threadId: string) => void;
   };
 
   let {
     discussions,
+    words = discussionMessages,
+    isOfCanvasThreads = false,
     reader,
     findObject,
     now,
@@ -66,11 +72,11 @@
 
   const newThreadFieldId = "discussion-new-message";
   const mayWrite = $derived(canWrite(reader));
-  const readOnlyReason = $derived(
-    end === null ? discussionMessages.viewOnly : discussionMessages.ended[end],
-  );
-  const describeObject: DescribeObject = (anchor, lastAnchorName) =>
-    discussedObject(anchor, findObject, lastAnchorName);
+  const readOnlyReason = $derived(end === null ? words.viewOnly : words.ended[end]);
+  const describeObject: DescribeObject = (anchor, lastAnchorName) => {
+    const described = discussedObject(anchor, findObject, lastAnchorName);
+    return anchor.kind === "diagram" ? { ...described, name: words.wholeDiagram } : described;
+  };
 
   /** The whole diagram in place of an object that the server does not have (DS-05.5). */
   const diagramOffer = $derived.by(() => {
@@ -159,7 +165,7 @@
   }
 
   function attachElsewhere(thread: ThreadState) {
-    whenCanvasShown(() => {
+    whenCanvasShown?.(() => {
       // It may have been left before the canvas was there.
       if (discussions.openThread === thread) {
         discussions.attachMode.start(thread);
@@ -180,6 +186,7 @@
   {#if discussions.shown.kind === "list"}
     <ThreadList
       {discussions}
+      {words}
       canWrite={mayWrite}
       {readOnlyReason}
       {describeObject}
@@ -188,13 +195,15 @@
       place={listPlace}
       onOpenThread={openThread}
       newThreadProblem={newThreadAnchor() === null ? discussionCommandMessages.selectOne : null}
-      onNewThread={openNewThread}
+      onNewThread={isOfCanvasThreads ? undefined : openNewThread}
     />
   {:else if discussions.shown.kind === "thread"}
     {@const { thread } = discussions.shown}
     {#key thread}
       <ThreadView
         {thread}
+        {words}
+        isPinned={isOfCanvasThreads}
         {reader}
         {readOnlyReason}
         isMarkingRead={end === null}
@@ -202,10 +211,10 @@
         {describeObject}
         {now}
         onBack={goBack}
-        {onShowOnCanvas}
+        onShowOnCanvas={(anchor) => onShowOnCanvas(anchor, thread.id)}
         {onCopyLink}
-        onAttachElsewhere={() => attachElsewhere(thread)}
-        onDetach={() => void discussions.attachMode.detach(thread)}
+        onAttachElsewhere={whenCanvasShown ? () => attachElsewhere(thread) : undefined}
+        onDetach={whenCanvasShown ? () => void discussions.attachMode.detach(thread) : undefined}
         onFocusShown={focusShown}
       />
     {/key}

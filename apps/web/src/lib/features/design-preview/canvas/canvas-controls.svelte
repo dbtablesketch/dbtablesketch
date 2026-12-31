@@ -15,9 +15,13 @@
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
 
   import { useEditorPreviewState } from "#lib/features/design-preview/editor-preview-state.svelte.ts";
+  import type { AddedCanvasButton } from "#lib/features/design-preview/load-preview-canvas-threads.ts";
   import { usePreviewDiagram } from "#lib/features/design-preview/preview-diagram.svelte.ts";
   import { formatShortcut } from "#lib/commands/shortcut-format.ts";
   import { messages } from "#lib/i18n/en.ts";
+
+  /** Show threads (DS-13.5), where the editor has canvas threads. */
+  let { threadsSwitch }: { threadsSwitch?: AddedCanvasButton } = $props();
 
   const editor = useEditorPreviewState();
   const diagram = usePreviewDiagram();
@@ -148,6 +152,18 @@
   >
     <MessageSquareTextIcon aria-hidden="true" class="size-4" />
   </button>
+  {#if threadsSwitch}
+    <button
+      type="button"
+      class={controlButton}
+      aria-pressed={editor.areThreadsShown}
+      aria-label={threadsSwitch.label}
+      title={threadsSwitch.label}
+      onclick={() => (editor.areThreadsShown = !editor.areThreadsShown)}
+    >
+      <threadsSwitch.Icon aria-hidden="true" class="size-4" />
+    </button>
+  {/if}
   <DropdownMenu.Root>
     <DropdownMenu.Trigger class={controlButton} aria-label={messages.moreCanvasOptions}>
       <EllipsisIcon aria-hidden="true" class="size-4" />

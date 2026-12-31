@@ -23,10 +23,12 @@
   import type { ThreadListPlace } from "./thread-list-place.svelte.ts";
   import ThreadListRow from "./thread-list-row.svelte";
   import { threadListHeight, threadListPadding } from "./thread-list-window.ts";
+  import type { ThreadWords } from "./thread-words.ts";
   import UnsentText from "./unsent-text.svelte";
 
   type Props = {
     discussions: DiscussionsState;
+    words: ThreadWords;
     canWrite: boolean;
     /** What it says to somebody who may not write. */
     readOnlyReason: string;
@@ -39,11 +41,13 @@
     onOpenThread: (threadId: string) => void;
     /** Why no new discussion can be started now, null when one can. */
     newThreadProblem: string | null;
-    onNewThread: () => void;
+    /** Not offered without it: a canvas thread begins on the canvas. */
+    onNewThread?: () => void;
   };
 
   let {
     discussions,
+    words,
     canWrite,
     readOnlyReason,
     describeObject,
@@ -60,8 +64,8 @@
     discussions.listedObject !== null
       ? discussionMessages.noneHere
       : discussions.status === "open"
-        ? discussionMessages.noOpen
-        : discussionMessages.noResolved,
+        ? words.noOpen
+        : words.noResolved,
   );
   const hasUnread = $derived(
     unreadCount > 0 || discussions.listedThreads.some((thread) => thread.isUnread),
@@ -188,7 +192,7 @@
   <div class="flex shrink-0 flex-col gap-2 border-b p-2">
     <div
       role="tablist"
-      aria-label={discussionMessages.states}
+      aria-label={words.states}
       class="grid grid-cols-2 gap-1 rounded-md bg-muted p-0.5"
     >
       {#each statuses as status, index (status)}
@@ -231,7 +235,7 @@
       {/if}
     {/if}
     <div class="flex flex-wrap items-center justify-between gap-1">
-      {#if canWrite}
+      {#if canWrite && onNewThread}
         <Button
           variant="outline"
           size="sm"
@@ -252,7 +256,7 @@
         <CheckCheckIcon aria-hidden="true" />{discussionMessages.markAllRead}
       </Button>
     </div>
-    {#if canWrite && newThreadProblem !== null}
+    {#if canWrite && onNewThread && newThreadProblem !== null}
       <p id="new-discussion-problem" class="text-xs text-muted-foreground">{newThreadProblem}</p>
     {/if}
     {#if discussions.markAllReadProblem !== null}
@@ -307,7 +311,7 @@
             onTryAgain={() => void discussions.load()}
           />
         {:else if discussions.list.kind === "loading" || discussions.isReadingMore}
-          <p role="status" class="text-sm text-muted-foreground">{discussionMessages.loading}</p>
+          <p role="status" class="text-sm text-muted-foreground">{words.loading}</p>
         {:else if discussions.moreProblem === null}
           <MessageSquareIcon aria-hidden="true" class="size-6 text-muted-foreground" />
           <p class="text-sm text-muted-foreground">{emptyText}</p>

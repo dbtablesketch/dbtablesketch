@@ -197,6 +197,13 @@ discussions, account) is not rendered in static mode.
     - The design preview has every state at `?show=proposals` and the names in
       `fake-proposals.ts`, the question before Apply without a live connection
       at `proposals-without-live` and `proposals-without-live-unsaved`
+  - Threads (DS-12.5, D36, server mode): the panel of the discussions with the
+    canvas threads and words of their own (`ThreadWords`). The bubble beside a
+    pin has the same `ThreadView`, with `frame="bubble"`. Where a pin and the
+    bubble are is worked out in `canvas-threads/pin-places.ts`. So far in the
+    design preview alone: `?show=threads`, `?show=threads-connecting` for a pin
+    held over a table, `&badges` for the discussion badges beside the pins and
+    `&view-only` for somebody who may only look
   - AI (AI-01, D32, server mode, only while the admin has a provider set and
     for people with edit): the messages, the field with Stop, the quick actions
     in an empty chat, finding cards, and View changes, which opens the
