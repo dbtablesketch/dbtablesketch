@@ -16,6 +16,11 @@
 - Reset all positions exists as a command and asks before it runs; the card is the question here. Locked tables stay.
 - Laying out only some tables: look at whether the core's request takes a list of tables, and what the others do meanwhile.
 - The changelog's entry for the assistant (from `assistant-panel`) gets the rest. `docs/wiki/` stays.
+- `tests/server/assistant-losses.spec.ts` is part 5's; the attack texts of this part belong in the names of removed tables and columns too.
+- **This part ends locally**: no push, no pull request, no `gh pr ready`, though GitHub has runners again: `proposals-panel` below this branch is tested first. Write the pull request's description to `~/prefetch/dbtablesketch/assistant-findings/body.md` (test plan as plain bullets, `#194`, `#192`, `#195` and `#196`, no "Closes"), tick the part and list in Handoff, by file, every test of the whole plan that has not run. The adviser pushes and opens the pull request.
+- When the core has no request that lays out only some tables, say so in Decisions and take the smallest way that keeps the others where they are.
+- A row of `website/lib/landing/feature-comparison.ts` for what is new, wrapped in `mergedAfter("0.1.0-beta.3", ...)`: read first what the assistant has there already.
+- Another session works on the export dialog and the files. Leave those alone. One `cargo` command at a time, `cargo clean` at the end.
 
 ## Code
 
