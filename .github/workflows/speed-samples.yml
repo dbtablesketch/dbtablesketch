@@ -16,13 +16,13 @@ defaults:
     shell: bash
 
 jobs:
-  # Part 2 compares a change with the app before it, on the same runners: `before` has the app's code of
-  # the commit in APP_BEFORE, and all else is the same.
+  # To compare a change with the app before it on the same runners, add `before` to `app` here and to APPS
+  # below: it has the app's code of the commit in APP_BEFORE, and all else is the same.
   build:
     name: speed samples build (${{ matrix.app }})
     strategy:
       matrix:
-        app: [before, after]
+        app: [after]
     # The system of the jobs that run the binary.
     runs-on: ubuntu-24.04
     outputs:
@@ -96,6 +96,8 @@ jobs:
     # ubuntu-24.04, not ubuntu-latest (26.04): Playwright's --with-deps fonts are missing there (#548).
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    env:
+      APPS: after
     steps:
       - if: needs.build.outputs.measures != 'true'
         run: echo "Only docs changed, nothing to measure."
@@ -119,9 +121,8 @@ jobs:
       - if: needs.build.outputs.measures == 'true'
         name: Unpack them where a build puts them
         run: |
-          for app in before after; do
-            tar --extract --zstd --file "$RUNNER_TEMP/speed-samples-build-$app/speed-samples-build.tar.zst"
-          done
+          find "$RUNNER_TEMP" -name speed-samples-build.tar.zst \
+            -exec tar --extract --zstd --file {} \;
       # The app's tsconfig extends one that SvelteKit writes, and Playwright reads it.
       - if: needs.build.outputs.measures == 'true'
         working-directory: apps/web
@@ -136,17 +137,17 @@ jobs:
       # The trace of the collections lengthened no task (README of the plan, Handoff), so it stays on.
       # Every other runner begins with the other app, so that neither always has the warmer machine.
       - if: needs.build.outputs.measures == 'true'
-        name: The long text three times with each app
+        name: The three tests, three times with each app
         working-directory: apps/web
         run: |
-          apps="before after"
+          apps="$APPS"
           if [ $((RUNNER_NUMBER % 2)) -eq 0 ]; then
-            apps="after before"
+            apps="$(echo "$APPS" | tr ' ' '\n' | tac | tr '\n' ' ')"
           fi
           for app in $apps; do
             DBTABLESKETCH_BINARY="$GITHUB_WORKSPACE/target/release/dbtablesketch-$app" \
               bunx playwright test -c playwright.performance.config.ts --repeat-each=3 \
-              -g "AI-03.4 a text" 2>&1 | tee "$RUNNER_TEMP/samples-$app.log" || true
+              -g "AI-03.4 a text|PR-03.7|PF-01.5" 2>&1 | tee "$RUNNER_TEMP/samples-$app.log" || true
           done
         env:
           RUNNER_NUMBER: ${{ matrix.runner }}

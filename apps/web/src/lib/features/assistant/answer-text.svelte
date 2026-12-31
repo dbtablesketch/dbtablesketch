@@ -1,4 +1,4 @@
-<!-- The text of an answer, which can be very long and comes in many small pieces: it is drawn at most 20
+<!-- The text of a message. That of an answer can be very long and comes in many small pieces: it is drawn at most 20
   times a second and only so much of it at once, only its last section is read again, and of a text that is there at once each frame draws one
   section more, so no text of any length makes the page wait. One that is there from the start, as in
   a kept chat, is drawn from its end up, where the person is. -->
@@ -8,7 +8,7 @@
   import AnswerSection from "./answer-section.svelte";
   import {
     elementOfTemplate,
-    pressedButtonIn,
+    pressButtonIn,
     type AnswerButtons,
   } from "./answer-section-drawing.ts";
   import { AnswerSectionReader, mostNewCharacters, textToDrawNext } from "./answer-sections.ts";
@@ -47,18 +47,6 @@
       locateTable: elementOfTemplate(locateTableTemplate),
     };
     return buttons;
-  }
-
-  function pressButton(event: MouseEvent) {
-    const pressed = pressedButtonIn(event);
-    if (pressed === null) {
-      return;
-    }
-    if ("tableId" in pressed) {
-      onLocateTable(pressed.tableId);
-    } else {
-      onCopyCode(pressed.copiedCode);
-    }
   }
 
   const reader = new AnswerSectionReader();
@@ -139,7 +127,10 @@
 >
 <!-- The buttons in the text have the keyboard's way to press them, and this hears of it. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="flex min-w-0 flex-col gap-2" onclick={pressButton}>
+<div
+  class="flex min-w-0 flex-col gap-2"
+  onclick={(event) => pressButtonIn(event, onLocateTable, onCopyCode)}
+>
   {#each sections.slice(firstShownSection, drawnSectionsEnd) as section, index (firstShownSection + index)}
     <!-- Without this each new piece has the browser lay out all of a long text again. -->
     <div

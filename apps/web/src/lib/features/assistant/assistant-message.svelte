@@ -3,6 +3,8 @@
 <script lang="ts" module>
   /** Made once for all messages. */
   const copyCodeClass = buttonVariants({ variant: "ghost", size: "xs" });
+  /** For what the person wrote, in which a table's name is only a word. */
+  const noTableNames = new TableNames([]);
 </script>
 
 <script lang="ts">
@@ -13,8 +15,6 @@
 
   import { Button, buttonVariants } from "@dbtablesketch/ui/components/ui/button/index.js";
 
-  import MessageText from "#lib/features/discussions/message-text/message-text.svelte";
-  import { readMessageWithoutLinks } from "#lib/features/discussions/message-text/read-message.ts";
   import { copyText } from "#lib/features/sharing/copy-text.ts";
   import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
 
@@ -23,7 +23,7 @@
   import type { ArrangedObjects, ArrangeOutcome, ChatMessage } from "./assistant-chat.ts";
   import CoreSentence from "./core-sentence.svelte";
   import type { FindingActions } from "./finding-list.svelte";
-  import type { NamedGroup, TableNames } from "./named-table.ts";
+  import { TableNames, type NamedGroup } from "./named-table.ts";
   import { likelyHeight, skippedOutOfView } from "./skipped-out-of-view.ts";
 
   type Props = {
@@ -65,20 +65,16 @@
     onDrawn,
   }: Props = $props();
 
-  const personNodes = $derived(readMessageWithoutLinks(message.text));
-
   const skippedClass = $derived(isSkippedOutOfView ? skippedOutOfView : "");
   /** Nothing for the newest messages: the one that is written has another length with every piece. */
   const skippedHeight = $derived(isSkippedOutOfView ? likelyHeight(message.text.length) : null);
 
   onMount(() => {
-    // The text of an answer tells this itself.
-    if (message.author === "person" || message.text === "") {
+    // A text tells this itself.
+    if (message.text === "") {
       onDrawn();
     }
   });
-
-  const copyCode = (code: string) => void copyText(code, assistantMessages.codeCopy);
 
   let answer = $state<HTMLElement | null>(null);
 
@@ -94,15 +90,22 @@
   }
 </script>
 
-{#snippet copyCodeButton(code?: string)}
-  <button
-    type="button"
-    data-slot="button"
-    class={copyCodeClass}
-    onclick={code === undefined ? undefined : () => copyCode(code)}
-  >
+{#snippet copyCodeButton()}
+  <button type="button" data-slot="button" class={copyCodeClass}>
     <CopyIcon aria-hidden="true" />{assistantMessages.copyCode}
   </button>
+{/snippet}
+
+{#snippet messageText(names: TableNames)}
+  <AnswerText
+    text={message.text}
+    {copyCodeButton}
+    onCopyCode={(code) => void copyText(code, assistantMessages.codeCopy)}
+    tableNames={names}
+    {onLocateTable}
+    {growAbove}
+    {onDrawn}
+  />
 {/snippet}
 
 {#if message.author === "person"}
@@ -112,7 +115,7 @@
     data-chat-message="person"
   >
     <p class="text-xs font-medium text-muted-foreground">{assistantMessages.you}</p>
-    <div data-chat-text><MessageText nodes={personNodes} codeBlockActions={copyCodeButton} /></div>
+    <div data-chat-text>{@render messageText(noTableNames)}</div>
   </li>
 {:else}
   <li
@@ -124,15 +127,7 @@
     <p class="text-xs font-medium text-muted-foreground">{assistantMessages.assistant}</p>
     {#if message.text !== ""}
       <div data-chat-text>
-        <AnswerText
-          text={message.text}
-          {copyCodeButton}
-          onCopyCode={copyCode}
-          {tableNames}
-          {onLocateTable}
-          {growAbove}
-          {onDrawn}
-        />
+        {@render messageText(tableNames)}
       </div>
     {/if}
     {#if message.status === "writing"}

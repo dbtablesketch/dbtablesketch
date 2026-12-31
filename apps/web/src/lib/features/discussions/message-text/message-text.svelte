@@ -3,8 +3,6 @@
   becomes one by itself (DS-10.2). Long words break, and a wide code block scrolls inside.
 -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
-
   import { messageTextMessages } from "#lib/i18n/message-text-messages.ts";
 
   import MessageInline from "./message-inline.svelte";
@@ -13,11 +11,9 @@
 
   type Props = {
     nodes: MessageNode[];
-    /** What can be done with a code block, below it. */
-    codeBlockActions?: Snippet<[code: string]>;
   };
 
-  let { nodes, codeBlockActions }: Props = $props();
+  let { nodes }: Props = $props();
 </script>
 
 <div class="flex min-w-0 flex-col gap-2 text-sm wrap-anywhere">
@@ -37,12 +33,9 @@
         class="overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs wrap-normal focus-visible:outline-2 focus-visible:outline-ring"><code
           >{node.text}</code
         ></pre>
-      {#if codeBlockActions}
-        <div class="-mt-1 flex justify-end">{@render codeBlockActions(node.text)}</div>
-      {/if}
     {:else if node.type === "quote"}
       <blockquote dir="auto" class="border-s-2 ps-3 text-muted-foreground">
-        <MessageText nodes={node.children} {codeBlockActions} />
+        <MessageText nodes={node.children} />
       </blockquote>
     {:else if node.type === "list" && node.start !== null}
       <ol dir="auto" start={node.start} class="list-decimal ps-6">
@@ -58,6 +51,6 @@
 
 {#snippet listItems(items: MessageNode[][])}
   {#each items as item, index (index)}
-    <li dir="auto"><MessageText nodes={item} {codeBlockActions} /></li>
+    <li dir="auto"><MessageText nodes={item} /></li>
   {/each}
 {/snippet}

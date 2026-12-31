@@ -82,7 +82,11 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Part 2 under way: D5 is in, its samples (the app before and after it on the same eight runners) are not read yet. CodeQL's one alert on `94d66817` was about how the new unit test took comments out of its HTML; it splits at them now, as `message-text.test.ts` does.
+- Part 2, the change is in and measured (Samples of part 2): a finished text of 128,000 tokens adds 4 MB of the scripts and 92,000 nodes to the page, where it added 159 MB and 301,000. No task over 50 ms in 24 of 24 repeats, each at its first attempt; the app before it failed 2 of 24 on the same runners. No limit changed.
+- How: D5, and what a finished section was read as is forgotten once it is drawn. What the person wrote is drawn in the same way, so `message-text.svelte` is for the discussions alone and out of the panel. Step 3 of the part's Code (sections far out of view not in the page) is not done, since the numbers do not ask for it.
+- The size of the assistant's panel: `4f032231` had 46,041 bytes of 45,000, which failed `server e2e build` and so kept the server e2e tests from running. The code was made smaller after it; the budget is as it was. Only CI measures the real size.
+- New tests: `answer-section-drawing.test.ts` (unit, same elements as the discussions' after every piece), `tests/server/assistant-answer-reading.spec.ts` (find in page, copying all, the buttons, what a screen reader gets).
+- The sampling job measures all three tests again. To compare two apps, its comment says what to add.
 
 - Done: part 1. The log of each counted attempt of AI-03.4 (the text), PR-03.7 and PF-01.5 names the collections in its long tasks and the longest one outside them (`apps/web/tests/performance/garbage-collections.ts`), and a fixed piece of work is timed before and after each test. No limit, number of attempts or size of a measurement changed.
 - Checked by the adviser on the commits, the table of samples against its two runs' numbers, and that no limit changed
@@ -131,3 +135,22 @@ Causes of the failed tests: AI-03.4 on 1.5 was not traced (105 and 52 ms, 77 ms 
 - `V8.GC_MC_MARK_WEAK_CLOSURE_EPHEMERON_MARKING` does not prove many `WeakMap` entries: in the trace that was read it lasts as long as the whole marking loop it is in, also when that is short.
 - PR-03.7 was over in 14 of 34 attempts of set 2 and in 3 of 51 of set 1, with the same app and the same trace. The fixed work was as fast in both, so it does not show what differed; it runs on one thread and the collector on several, so a busy machine is likely and not proven. **Compare only samples of one run**, never a cure with an older set.
 - What the trace costs: in set 1, on the same runners, AI-03.4 and PR-03.7 were over in 2 of 50 attempts with it and 5 of 52 without, so it showed no cost there. Set 2 had no untraced attempts, so a cost on a busier machine is not ruled out. `COLLECTION_TRACING=off` measures without it; when a cure does not show, run both in one job as `speed-samples.yml` did in `cf743023`.
+
+### Samples of part 2
+
+`4f032231` (run 53032540290), only AI-03.4's text, traced, three repeats of the app before (`b540bd92`) and three after on each runner; every other runner began with the app after. The longest full collection of each attempt, in ms.
+
+| Runner | Processor | Fixed work, middle | Before | After | Tasks over 50 ms before | After |
+|---|---|---|---|---|---|---|
+| 1 | EPYC 9V74 | 12.3 ms | 17, 19, 19 | 8, 7, 9 | none | none |
+| 2 | EPYC 9V74 | 15.2 ms | 21, 21, 26 | 11, 9, 9 | none | none |
+| 3 | Xeon 8573C | 10.6 ms | 14, 17, 56 | 7, 7, 7 | none | none |
+| 4 | EPYC 7763 | 15.8 ms | 21, 23, 26, 20, 27 | 10, 10, 10 | 62; 55; 55 and 50; 149 (failed twice) | none |
+| 5 | EPYC 7763 | 15.5 ms | 20, 19, 18 | 8, 8, 8 | none | none |
+| 6 | EPYC 7763 | 15.9 ms | 18, 139, 20 | 10, 8, 8 | none | none |
+| 7 | EPYC 9V74 | 12.4 ms | 71, 129, 17 | 8, 32, 7 | none | none |
+| 8 | Xeon 6975P-C | 9.4 ms | 16, 15, 15 | 7, 6, 42 | none | none |
+
+- Together: the middle one 20 ms before and 8 after, the worst 139 and 42, over 50 ms 4 of 26 and none of 24. The longest young collection: 25 ms at worst before, 7 after.
+- The two longest after it (32 and 42 ms) are nearly all marking of the page's elements. So what is left there is the number of elements, and the worst one has 8 ms of room.
+- The browser names only tasks over 50 ms, so the longest task of an attempt without one is not known, only that it was at most that.

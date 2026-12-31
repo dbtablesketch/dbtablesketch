@@ -2,7 +2,7 @@
   (`answer-section-drawing.ts`). -->
 <script lang="ts">
   import {
-    AnswerSectionDrawing,
+    makeSectionDrawing,
     messageTextClass,
     type AnswerButtons,
   } from "./answer-section-drawing.ts";
@@ -19,11 +19,11 @@
   let { section, tableNames, getButtons }: Props = $props();
 
   let root: HTMLElement;
-  let drawing: AnswerSectionDrawing | null = null;
+  let draw: ReturnType<typeof makeSectionDrawing> | null = null;
 
   $effect(() => {
-    drawing ??= new AnswerSectionDrawing(root, getButtons(), tableNames);
-    drawing.draw(section, tableNames);
+    draw ??= makeSectionDrawing(root, getButtons());
+    draw(section, tableNames);
   });
 </script>
 
