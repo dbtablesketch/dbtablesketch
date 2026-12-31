@@ -14,10 +14,11 @@ import { HeroDiagram } from "./hero-diagram";
  */
 export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | null }) {
   return (
-    <section id="hero" className="relative overflow-hidden">
+    // Clipped at the sides only: the diagram's glow runs out softly below the section.
+    <section id="hero" className="relative overflow-x-clip">
       <div
         aria-hidden="true"
-        className="blueprint-grid absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_at_top,black_40%,transparent_80%)]"
+        className="blueprint-grid absolute inset-0 -z-10 [mask-composite:intersect] [mask-image:radial-gradient(ellipse_at_top,black_40%,transparent_80%),linear-gradient(black_calc(100%-16rem),transparent)]"
       />
       <div className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-10 sm:gap-12 px-4 pt-10 pb-12 sm:pb-16 sm:pt-20 lg:grid-cols-[minmax(0,1fr)_auto] xl:pt-24">
         <div className="flex flex-col items-start gap-6">
