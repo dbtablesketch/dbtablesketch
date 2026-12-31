@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/profile-photo` | 2026-12-31 |
 | Branch | `feat/profile-photo` from `docs/profile-photo-plan` (local, on top of #1444) at `a3323983` | 2026-12-31 |
 | Commits | `<type>:[#1448] summary` | 2026-12-31 |
-| Pull request | none yet, part 5 opens it | 2026-12-31 |
+| Pull request | #1487, a draft until part 5 marks it ready | 2026-12-31 |
 | CI | every part | 2026-12-31 |
 | Issues | #1448 (AC-07); part sub-issues #1449 to #1452 and #1486 (label `part`) | 2026-12-31 |
 | Criteria | AC-07.1 to AC-07.8 (tests name them; the adviser ticks them at the fold) | 2026-12-31 |
