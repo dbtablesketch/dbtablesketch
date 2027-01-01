@@ -45,8 +45,8 @@ body:
   - type: dropdown
     id: mode
     attributes:
-      label: Mode
+      label: Where you use it
       multiple: true
       options:
-        - Static mode
-        - Server mode
+        - In the browser, on dbtablesketch.com
+        - My own server

@@ -2441,3 +2441,21 @@ details are the adviser's. Criterion: SV-02.10 in `acceptance/07-platform.md`.
   of the workflow may only write images. The short description, at most 100 characters:
   `Free, open source ER diagram tool: draw database schemas, write DBML, import SQL. Self-hosted.`
 - Its commands use `beta` until 1.0.0 and `latest` from then on
+
+## D43. Open Collective, and the repository in an organization
+
+Decided 2027-01-02 by the owner: money for the project comes through Open Collective,
+as at many open source apps, with Open Source Collective as the host.
+
+- Its rules (read that day at docs.oscollective.org): an open source license, recent
+  activity or real use, a repository that belongs to an organization and not to a
+  person, and two admins when possible. It keeps 10% of what comes in
+- So the repository moves to the GitHub organization `dbtablesketch`, before 1.0.0,
+  since people have the addresses in their setups afterwards. GitHub redirects the old
+  links. Its registry does not move with it: images from then on are at
+  `ghcr.io/dbtablesketch/dbtablesketch`, and the betas stay where they are
+- Docker Hub stays `shibbirweb/dbtablesketch` (D42)
+- The owner applies some weeks after 1.0.0, with numbers to show. Until there is an
+  address, the block on the website stays hidden (`SUPPORT_ADDRESS`)
+- No native desktop app and no paid certificates as long as there is no sponsor: the
+  server's file, Docker and the browser app that one can install stay as they are
