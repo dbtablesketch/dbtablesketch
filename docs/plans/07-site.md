@@ -42,6 +42,7 @@ and work like SendMock's. The app stays Svelte.
 | `/privacy/` | What the usage analytics counts, its cookies and the choice (WS-11); without the IDs it says that nothing is counted | 1.0.0 |
 | `/download/` | Self-host install: Docker, binaries per OS, detected OS first | Phase 1b |
 | `/sql-to-er-diagram/`, `/dbml-editor/`, `/postgresql-er-diagram/`, `/mysql-er-diagram/` | One page for one thing people search for (#1586), all listed in `website/lib/search-pages/search-pages.ts` | 1.0.0 |
+| `/examples/`, `/examples/<template>/` | The five templates of the start page as designs to read and open (#1586): picture, tables, three decisions and the SQL, written by `website/scripts/write-example-diagrams.ts` from the templates' own files; the sentences are in `website/lib/examples/` | 1.0.0 |
 | `/api/` | REST API reference made from the shown release's OpenAPI document (WS-08) | Phase 4, with the first release that has it |
 | `/mcp/` | MCP tools reference made from the shown release's tool list, with the setup texts (WS-08) | Phase 4, with the first release that has it |
 | `/agents.md` | How an agent writes a link, and uses the API and MCP once a release has them (AL-02) | Phase 4 |

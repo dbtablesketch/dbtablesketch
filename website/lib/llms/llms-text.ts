@@ -5,6 +5,12 @@
 // tool may have the text alone and not know where it came from.
 
 import {
+  exampleDiagramOf,
+  examplePages,
+  examplePath,
+  examplesOverview,
+} from "../examples/example-pages";
+import {
   exportFormatGroups,
   importFormats,
   namesInSentence,
@@ -128,6 +134,14 @@ export function buildLlmsText(site: LlmsSite): string {
     "",
     ...searchPages.map(
       ({ name, path, description }) => `- [${name}](${site.siteAddress}${path}): ${description}`,
+    ),
+    "",
+    "## Finished designs, each with its SQL",
+    "",
+    `- [${examplesOverview.name}](${site.siteAddress}${examplesOverview.path}): ${examplesOverview.description}`,
+    ...examplePages.map(
+      ({ id, description }) =>
+        `- [${exampleDiagramOf(id).name}](${site.siteAddress}${examplePath(id)}): ${description}`,
     ),
     "",
     "## For agents",

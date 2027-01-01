@@ -166,4 +166,5 @@ CREATE TABLE \`stays\` (
     { docsPath: "/docs/editor/relationships/", label: "Kinds of relationships" },
   ],
   related: ["sql-to-er-diagram", "postgresql-er-diagram"],
+  relatedExample: "school",
 };

@@ -7,6 +7,7 @@ import type { Dialect } from "@dbtablesketch/core-protocol";
 
 import type { SchemaColumn } from "../../components/landing/schema-table-card";
 import type { TableColor } from "../../components/landing/table-tint";
+import type { ExampleId } from "../examples/example-ids";
 import type { LandingQuestion } from "../landing/questions";
 import { dbmlEditor } from "./pages/dbml-editor";
 import { mysqlErDiagram } from "./pages/mysql-er-diagram";
@@ -97,6 +98,8 @@ export type SearchPage = {
   docsPages: { docsPath: string; label: string }[];
   /** Other search pages that go on from this one. */
   related: SearchPageId[];
+  /** The finished design that fits it, at `/examples/<id>/`. */
+  relatedExample: ExampleId;
 };
 
 export type SearchPageId =

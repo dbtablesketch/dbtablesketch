@@ -167,4 +167,5 @@ CREATE INDEX tickets_unsolved
     { docsPath: "/docs/editor/indexes/", label: "Keys and indexes" },
   ],
   related: ["mysql-er-diagram", "dbml-editor"],
+  relatedExample: "project-tracker",
 };

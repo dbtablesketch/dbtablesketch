@@ -72,7 +72,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 The foundations (2027-01-01; CI on the commit still open)
 - [x] Part 2 The frame, and SQL to ER diagram (2027-01-02; CI on the commit still open)
 - [x] Part 3 DBML editor, PostgreSQL and MySQL (2027-01-02; CI on the commit still open)
-- [ ] Part 4 Diagrams to look at and open
+- [x] Part 4 Diagrams to look at and open (2027-01-02; committed and not pushed, CI still open)
 - [ ] Part 5 AI, Laravel migrations, and ready
 
 ## Decisions
@@ -86,18 +86,24 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D7 (2027-01-02, part 3): what an example loses on purpose is `importLog`, the app's own message word for word, and the page shows it under the example. Reason: the visitor sees the same message when the example opens.
 - D8 (2027-01-02, part 3): DBML examples are read in the unit tests by `core.wasm` and `dbml.wasm` (`wasm-core-in-process.ts`). Reason: the TypeScript core reads no DBML. Without the modules that one test is skipped; in CI another test fails when they are missing.
 
+- D9 (2027-01-02, part 4): Open in the app is a snapshot link (`/app/#snapshot=`) of the template's own file, made while the site is built. Reason: the app has no address for a template, and a link with SQL or DBML would lose the layout. It takes the template of the checkout that the app beside the page is built from, so a stable app never gets a newer file format.
+- D10 (2027-01-02, part 4): the pictures are SVG files in both themes, drawn by the app's own image export, and the SQL is the app's own export. `website/scripts/write-example-diagrams.ts` writes them, and a unit test compares them. Reason: a changed template changes its page.
+- D11 (2027-01-02, part 4): each design decision carries the SQL it stands on, and a test looks for it in the export. Reason: the sentence stays true of the tables.
+
 ## Handoff
 
-- Done: parts 1 to 3. `/dbml-editor/`, `/postgresql-er-diagram/` and `/mysql-er-diagram/` in the layout of `/sql-to-er-diagram/`, each with an example, steps, limits and questions of its own. `related` leads on from each of the four. A unit test finds any paragraph, list entry or sentence that two pages share.
-- Checked on the laptop: eslint on the changed files of `website/lib`, `website/components` and `packages/usage-analytics`; all unit tests in `website/lib`, the DBML example with the WebAssembly modules of a CI run; no sideways overflow from 320 to 1440; pictures of the examples looked at.
-- Not run yet: type check, build and Playwright. `search-pages.spec.ts` now also closes the import log that opens with the PostgreSQL and MySQL examples. CI on this commit is open; part 4 reads it first.
-- The adviser cancelled CI on part 2's commit `8ed7dc61` to free the runners for #1581; its cancelled jobs are no failures. Part 3's commit `6da382ca` was pushed before that message was read; what came after it is committed and not pushed, and the adviser pushes.
-- The top bar of a search page is as on the landing page (measured at 1256 and 390): it goes across the whole page, and the breadcrumb begins 64 below it, 40 on a phone. In the long pictures of parts 2 and 3 it looked short only because the picture tool took it out of its place; the tool is mended.
-- Checked by the adviser on the texts of the three pages were read and two pictures looked at; the top bar is fine; its Website run was still open
-- Left: parts 4 and 5.
-- To add a page: a file in `website/lib/search-pages/pages/`, its entry in `searchPages` and its id in `SearchPageId` (`search-pages.ts`), and a name in `packages/usage-analytics/src/usage-names.ts` (a test fails without it). Sitemap, `/llms.txt`, footer, route and the e2e tests follow from the list.
-- The example: `tables` have a place on a board of 520 by 380, tables one above the other are joined around their right side, so leave about 20 free there. A table in a schema is named with it (`accounts.teams`). `groups` and `notes` are drawn too. A unit test compares all of it with what the app's core reads; a warning must stand in `importLog`.
-- Texts of the layout itself are on every page and are not compared. Nothing on these pages is about a server, since a build without a release has none (WS-07.9).
-- Decisions: D1 to D8.
-- Files: `website/lib/search-pages/`, `website/components/search-pages/`, `website/app/(search)/`, `website/tests/e2e/search-pages.spec.ts`; `sql-line.tsx` and `dbml-line.tsx` in `website/components/landing/` color a few more words. Picture tool: `~/prefetch/dbtablesketch/search-pages/look.ts` (`PAGE=/path/`, dev server on 5190); `probe.ts` beside it prints what the core reads from SQL.
-- Open questions: none. No changelog line yet for the search pages: part 5 decides on one for all of them. The beta's banner on a search page leads to the stable site's first page and not to the same page (`website/lib/stable-page.ts`), since a stable release may not have it. After the merge look at the two IndexNow steps in `website build` and `website live` (part 1; a failure is a warning there).
+- Done: parts 1 to 4. `/examples/` and a page for each of the five templates: picture, every table with a line, three decisions with their SQL, the SQL for PostgreSQL and MySQL, and Open in the app. They are in the sitemap, `/llms.txt`, the breadcrumb and the usage names; the footer has `/examples/`. Each search page leads to an example (`relatedExample`) and each example to a search page (`relatedSearchPage`).
+- Checked on the laptop: eslint on the changed files; all unit tests in `website/lib`; no sideways overflow from 320 to 1440 on `/examples/` and `/examples/online-shop/`; pictures of both, of the school at 390 in dark, and of the drawings looked at.
+- Not run yet: type check, build and Playwright, so nobody has clicked Open in the app yet; a unit test unpacks each link with the app's own code. New: `website/tests/e2e/examples.spec.ts`; `site-crawl.ts` now takes `.svg` files.
+- CI: the Website run 53179356116 on part 3's `6da382ca` was still building at the end of part 4, so nothing of it was mended. Part 5 reads it, or the run after the next push, first. The other runs on that commit were cancelled by the adviser and are no failures.
+- Part 4 is committed and not pushed, with the two commits before it; the adviser pushes when the runners are free.
+- For the adviser, outside this plan (`apps/web` and the Rust core): SQL converted from PostgreSQL to MySQL can be refused. By MySQL's documented rules, not run against a server: `gen_random_uuid()` stays as a default (Online shop); a check names an AUTO_INCREMENT column (`tasks_not_its_own_parent`, Project tracker); and two foreign keys with two columns point to keys in another column order (`orders_shipping_address_fkey`, `tasks_assignee_fkey`). Both pages say what to change by hand (`sqlNotes`); once the app writes it right, take those notes out. CI runs each template only on its own database (TP-01.5).
+- After a change of a template or of the export: `bun scripts/write-example-diagrams.ts` in `website/`. A new template needs its id in `example-ids.ts`, a file in `lib/examples/pages/` and a usage name.
+- The online shop's yellow note has more text than fits on it, so its last line is cut in the picture.
+- Left: part 5.
+- To add a search page: a file in `website/lib/search-pages/pages/`, its entry in `searchPages` and its id in `SearchPageId` (`search-pages.ts`), and a name in `packages/usage-analytics/src/usage-names.ts` (a test fails without it). Sitemap, `/llms.txt`, footer, route and the e2e tests follow from the list.
+- The drawn example of a search page: `tables` have a place on a board of 520 by 380, tables one above the other are joined around their right side, so leave about 20 free there. A table in a schema is named with it (`accounts.teams`). `groups` and `notes` are drawn too. A unit test compares all of it with what the app's core reads; a warning must stand in `importLog`.
+- Texts of the layouts themselves are on every page and are not compared. Nothing on these pages is about a server, since a build without a release has none (WS-07.9).
+- Decisions: D1 to D11.
+- Files: `website/lib/examples/`, `website/components/examples/`, `website/public/examples/`, `website/lib/search-pages/`, `website/components/search-pages/` (`breadcrumb.tsx` and `schema-text.tsx` are shared), `website/app/(search)/`. Picture tool: `~/prefetch/dbtablesketch/search-pages/look.ts` (`PAGE=/path/`, dev server on 5190); `svg-look.ts` beside it takes pictures of the SVG files.
+- Open questions: none. No changelog line yet for the search pages and examples: part 5 decides on one for all of them. The beta's banner on a search page leads to the stable site's first page and not to the same page (`website/lib/stable-page.ts`), since a stable release may not have it. After the merge look at the two IndexNow steps in `website build` and `website live` (part 1; a failure is a warning there).

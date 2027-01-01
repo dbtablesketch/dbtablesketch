@@ -11,6 +11,7 @@ import {
   supportAddress,
 } from "@/lib/community-links";
 import { loadShownRelease } from "@/lib/download/load-shown-release";
+import { examplesOverview } from "@/lib/examples/example-pages";
 import { appUrl, basePath } from "@/lib/layout.shared";
 import { loadReferencePages } from "@/lib/reference/reference-pages";
 import { searchPages } from "@/lib/search-pages/search-pages";
@@ -37,7 +38,10 @@ const footerColumns: { heading: string; links: FooterLink[] }[] = [
   },
   {
     heading: "Tools",
-    links: searchPages.map(({ name, path }) => ({ label: name, href: path })),
+    links: [...searchPages, examplesOverview].map(({ name, path }) => ({
+      label: name,
+      href: path,
+    })),
   },
   {
     heading: "Docs",

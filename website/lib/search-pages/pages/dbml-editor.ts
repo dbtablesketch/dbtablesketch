@@ -171,4 +171,5 @@ Note next_step {
     { docsPath: "/docs/editor/keyboard-shortcuts/", label: "Shortcuts in the code" },
   ],
   related: ["sql-to-er-diagram", "postgresql-er-diagram"],
+  relatedExample: "blog",
 };

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 
+import { examplePages, examplePath, examplesOverview } from "./examples/example-pages";
 import { pageMetadata, siteDescription, siteTitle } from "./page-metadata";
 import { referencePagesOf } from "./reference/reference-pages";
 import { searchPages } from "./search-pages/search-pages";
@@ -61,6 +62,8 @@ test("the sitemap has every page once, and Download only while there is one", ()
       "/changelog/",
       "/privacy/",
       ...searchPages.map(({ path }) => path),
+      examplesOverview.path,
+      ...examplePages.map(({ id }) => examplePath(id)),
       "/docs/",
       "/docs/getting-started/",
     ].map(pageAddress),

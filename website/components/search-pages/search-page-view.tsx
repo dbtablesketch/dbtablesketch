@@ -6,17 +6,15 @@ import {
   MousePointer2Icon,
   SquareMousePointerIcon,
 } from "lucide-react";
-import Link from "next/link";
 
 import { buttonClassName } from "@/components/control-styles";
 import { ArrowLinkButton } from "@/components/landing/arrow-link-button";
-import { DbmlLine } from "@/components/landing/dbml-line";
 import { DocsLinks } from "@/components/landing/docs-links";
 import { QuestionList } from "@/components/landing/question-list";
 import { SectionHeading } from "@/components/landing/section-heading";
-import { SqlLine } from "@/components/landing/sql-line";
 import { type TableColor, tintStyle } from "@/components/landing/table-tint";
 import { PanelTitle } from "@/components/panel-title";
+import { exampleDiagramOf, examplePath } from "@/lib/examples/example-pages";
 import { appUrl, basePath } from "@/lib/layout.shared";
 import { appPageLink, exampleLink } from "@/lib/search-pages/example-link";
 import {
@@ -25,25 +23,21 @@ import {
   type SearchPageExample,
 } from "@/lib/search-pages/search-pages";
 
+import { Breadcrumb } from "./breadcrumb";
 import { ExampleDiagram } from "./example-diagram";
-
-const sectionClassName = "mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-10 sm:py-14";
+import { sectionClassName } from "./page-sections";
+import { SchemaText } from "./schema-text";
 
 /** What the page is about, and the two ways to start: with its example, or with one's own schema. */
 function SearchPageIntro({ searchPage }: { searchPage: SearchPage }) {
   return (
     <header className="mx-auto flex w-full max-w-6xl flex-col items-start gap-6 px-4 pt-10 pb-8 sm:pt-16 sm:pb-10">
-      <nav aria-label="Breadcrumb" className="font-mono text-sm text-fd-muted-foreground">
-        <ol className="flex flex-wrap gap-x-2">
-          <li>
-            <Link href="/" className="underline-offset-4 hover:text-fd-foreground hover:underline">
-              DBTableSketch
-            </Link>
-          </li>
-          <li aria-hidden="true">/</li>
-          <li aria-current="page">{searchPage.name}</li>
-        </ol>
-      </nav>
+      <Breadcrumb
+        trail={[
+          { name: "DBTableSketch", path: "/" },
+          { name: searchPage.name, path: searchPage.path },
+        ]}
+      />
       <h1 className="max-w-4xl text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-5xl">
         {searchPage.heading}
       </h1>
@@ -73,22 +67,6 @@ function SearchPageIntro({ searchPage }: { searchPage: SearchPage }) {
   );
 }
 
-/** The example's text as an editor shows it; a long line goes on further in. */
-function ExampleText({ format, text }: Pick<SearchPageExample, "format" | "text">) {
-  return (
-    <pre className="min-w-0 px-4 py-5 font-mono text-[11px] leading-5 whitespace-pre-wrap sm:px-5 sm:text-[13px]">
-      <code>
-        {text.split("\n").map((line, index) => (
-          <span key={index} className="block min-h-[1lh] pl-[6ch] -indent-[6ch] wrap-anywhere">
-            {format === "ddl" ? <SqlLine text={line} /> : <DbmlLine text={line} />}
-            {"\n"}
-          </span>
-        ))}
-      </code>
-    </pre>
-  );
-}
-
 function ExampleSection({ example }: { example: SearchPageExample }) {
   return (
     <section id="example" aria-labelledby="example-heading" className={sectionClassName}>
@@ -104,7 +82,7 @@ function ExampleSection({ example }: { example: SearchPageExample }) {
           style={tintStyle("teal")}
         >
           <PanelTitle Icon={CodeIcon} title={example.fileName} />
-          <ExampleText format={example.format} text={example.text} />
+          <SchemaText format={example.format} text={example.text} />
         </figure>
         <figure
           className="flex min-w-0 flex-col bg-fd-background"
@@ -231,15 +209,19 @@ function QuestionsAndLinks({ searchPage }: { searchPage: SearchPage }) {
       />
       <QuestionList questions={searchPage.questions} />
       <DocsLinks links={searchPage.docsPages} tint={tintStyle("blue")} />
-      {searchPage.related.length > 0 && (
-        <nav aria-label="Related pages" className="mt-3 flex flex-wrap gap-3">
-          {searchPage.related.map(searchPageById).map(({ id, path, name }) => (
-            <ArrowLinkButton key={id} href={`${basePath}${path}`} tint={tintStyle("teal")}>
-              {name}
-            </ArrowLinkButton>
-          ))}
-        </nav>
-      )}
+      <nav aria-label="Related pages" className="mt-3 flex flex-wrap gap-3">
+        {searchPage.related.map(searchPageById).map(({ id, path, name }) => (
+          <ArrowLinkButton key={id} href={`${basePath}${path}`} tint={tintStyle("teal")}>
+            {name}
+          </ArrowLinkButton>
+        ))}
+        <ArrowLinkButton
+          href={`${basePath}${examplePath(searchPage.relatedExample)}`}
+          tint={tintStyle("teal")}
+        >
+          {`Example: ${exampleDiagramOf(searchPage.relatedExample).name}`}
+        </ArrowLinkButton>
+      </nav>
     </section>
   );
 }

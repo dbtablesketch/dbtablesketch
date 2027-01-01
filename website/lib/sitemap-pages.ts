@@ -1,5 +1,6 @@
 // The pages of the site for `/sitemap.xml`: only pages that exist and that a search should find.
 // The files for AI agents and the app, which draws itself in the browser, are not in it.
+import { examplePages, examplePath, examplesOverview } from "./examples/example-pages";
 import type { ReferencePage } from "./reference/reference-pages";
 import { searchPages } from "./search-pages/search-pages";
 import { pageAddress } from "./site-address";
@@ -27,6 +28,8 @@ export function sitemapPages({
     { url: pageAddress("/changelog/"), ...releaseDate },
     { url: pageAddress("/privacy/") },
     ...searchPages.map(({ path }) => ({ url: pageAddress(path) })),
+    { url: pageAddress(examplesOverview.path) },
+    ...examplePages.map(({ id }) => ({ url: pageAddress(examplePath(id)) })),
     ...referencePages.map(({ path }) => ({ url: pageAddress(path), ...releaseDate })),
     ...docsPages.map(({ path, ...changeDate }) => ({ url: pageAddress(path), ...changeDate })),
   ];

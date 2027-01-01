@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { referencePagesOf } from "../reference/reference-pages";
+import { examplePages, examplePath, examplesOverview } from "../examples/example-pages";
 import { searchPages } from "../search-pages/search-pages";
 import {
   buildLlmsFullText,
@@ -80,6 +81,13 @@ describe("llms.txt", () => {
       expect(buildLlmsText(site)).toContain(
         `- [${name}](https://example.com/dbtablesketch${path}): ${description}\n`,
       );
+    }
+  });
+
+  test("llms.txt links the examples and the page that lists them", () => {
+    const llmsText = buildLlmsText(site);
+    for (const path of [examplesOverview.path, ...examplePages.map(({ id }) => examplePath(id))]) {
+      expect(llmsText).toContain(`](https://example.com/dbtablesketch${path}): `);
     }
   });
 

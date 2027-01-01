@@ -100,6 +100,13 @@ export async function crawlSite(
       expect(response.headers()["content-type"], `${path} is no picture`).toBe("image/webp");
       continue;
     }
+    // The examples link their diagrams in full size.
+    if (path.endsWith(".svg")) {
+      expect(response.headers()["content-type"], `${path} is no picture`).toContain(
+        "image/svg+xml",
+      );
+      continue;
+    }
     if (path.endsWith(".txt") || path.endsWith(".md")) {
       const linkedPaths = linkedSitePaths(await response.text());
       queue.push(...linkedPaths.filter((linkedPath) => linkedPath.startsWith(`${basePath}/`)));

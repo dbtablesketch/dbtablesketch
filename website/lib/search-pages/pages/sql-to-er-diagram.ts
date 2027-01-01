@@ -174,4 +174,5 @@ CREATE TABLE order_items (
     { docsPath: "/docs/editor/databases/", label: "How databases differ" },
   ],
   related: ["postgresql-er-diagram", "mysql-er-diagram"],
+  relatedExample: "online-shop",
 };
