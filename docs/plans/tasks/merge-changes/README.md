@@ -80,7 +80,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 3 One merge, one step (2027-01-01; CI on the last commit still open)
 - [x] Part 4 A thousand pairs, and the code (2027-01-01; CI on the last commit still open, the size of `core.wasm` not known yet)
 - [x] Part 5 What was last read (2027-01-01; CI on the last commit still open)
-- [ ] Part 6 Save merges (written and committed on 2027-01-01; not pushed, waiting for the run on `7616dea7`)
+- [ ] Part 6 Save merges (written and pushed on 2027-01-01; the JavaScript budget waits for its first measurement)
 - [ ] Part 7 Tabs, autosave and the lock
 - [ ] Part 8 Large diagrams, keyboard, and ready
 
@@ -138,7 +138,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - For part 8: `other_text_changed` of the review is not shown yet, so nobody is told of comments that are left out (PG-19.9).
 - More tables than the playground's cap are not merged: its sentence is shown and nothing is written (`not_merged` of `SaveResult`).
 - Checked on the laptop: `merge_code` (13 tests), the unit tests of `features/diagrams`, `features/version-history` and `state` (534), eslint on the changed files, svelte-check. Not run: the other Rust tests, the WASM builds and every Playwright test. New ones: `merge-linked-file`, `merge-conflicts`, `merge-refused`, `design-parity-merge`, `tests/server/merge-linked-file-playground`; changed ones: `saving-linked-files`, `saving-autosave`, `version-restore`, `merge-dialog-preview`.
-- CI: not pushed yet. The first push waits for `js`, the Rust jobs and the `e2e (app ...)` shards of the run on `7616dea7`; then set `coreGzipBytes` and `totalGzipBytes` from what `js` measures.
+- CI: every job of the run on `7616dea7` that part 6 waited for passed (`js`, the Rust jobs, the app shards with `merge-base.spec.ts`, `performance`). `core.wasm` had 505,530 bytes with D26, so its budget is 506,100 (506,500 before), about 500 of room for #1530. The app's JavaScript had 1,169,139 of 1,170,000 and its first load 183,563 of 190,000, both without part 6; the first run with part 6 measures them anew.
 - Left: parts 7 and 8.
 - Decisions: D1 to D36.
 - Files: in `apps/web/src/lib/features/diagrams/`: `file-merge.svelte.ts`, `merge-conflict-words.ts`, `load-file-merge.ts` (new), `merge-view.ts`, `diagram-storage-controller.svelte.ts`, `create-diagram-commands.ts`, `file-changed-notice.ts`; `features/shell/diagram-editor.svelte`, `state/core-session.svelte.ts` (`reviewMerge`, `applyMerge`), `i18n/en.ts`, `i18n/merge-messages.ts`, `app-prefetch.ts`; `tests/e2e/merge-pages.ts` (new, the shared steps); `crates/dbtablesketch-core/src/merging/merged_text.rs`.
