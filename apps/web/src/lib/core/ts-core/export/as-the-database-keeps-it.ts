@@ -166,6 +166,9 @@ function defaultInOneSpelling(
   { default: value, type }: Column,
   { dialect }: Diagram,
 ): Default | null {
+  if (value?.kind === "expression" && /^\(*null\)*$/i.test(value.value)) {
+    return null;
+  }
   if (value?.kind === "expression") {
     const isDatetime = "name" in type && type.name.toLowerCase() === "datetime";
     const isNow =
@@ -173,8 +176,8 @@ function defaultInOneSpelling(
       (dialect === "mariadb" && (isDatetime ? mariadbNow : mysqlNow).test(value.value));
     return isNow ? { ...value, value: "current_timestamp" } : value;
   }
-  // The databases add the seconds of a time.
-  return value?.kind === "string" && /^\d\d:\d\d$/.test(value.value)
+  // The databases add the seconds of a time, but for SQL Server, which keeps a default as written.
+  return dialect !== "sqlserver" && value?.kind === "string" && /^\d\d:\d\d$/.test(value.value)
     ? { ...value, value: `${value.value}:00` }
     : value;
 }
@@ -182,6 +185,14 @@ function defaultInOneSpelling(
 function typeInOneSpelling(type: ColumnType, { dialect }: Diagram): ColumnType {
   if (dialect === "mariadb" && "name" in type && type.name.toLowerCase() === "year") {
     return { ...type, params: [] };
+  }
+  if (
+    dialect === "sqlserver" &&
+    "name" in type &&
+    /^(decimal|numeric)$/i.test(type.name) &&
+    type.params.length === 1
+  ) {
+    return { ...type, params: [...type.params, 0] };
   }
   return dialect === "sqlserver" &&
     "name" in type &&
