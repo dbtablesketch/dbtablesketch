@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/offline-app` | 2027-01-01 |
 | Branch | `feat/offline-app` from `origin/develop` at `f90ff476`; each part pulls it first | 2027-01-01 |
 | Commits | `<type>:[#416] summary` | 2027-01-01 |
-| Pull request | PULL_REQUEST (draft; part 6 marks it ready) | 2027-01-01 |
+| Pull request | #1542 (draft; part 6 marks it ready) | 2027-01-01 |
 | CI | every part | 2027-01-01 |
 | Issues | #416 (PG-18); part sub-issues #1536 to #1541 (label `part`) | 2027-01-01 |
 | Criteria | PG-18.1 to PG-18.8 (tests name them; the adviser ticks them at the fold) | 2027-01-01 |
