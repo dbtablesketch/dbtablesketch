@@ -184,6 +184,8 @@ test.describe("File menu on the design preview", () => {
     await expect(page.locator("[data-linked-file]")).toHaveCount(0);
     await expect(page.getByRole("menuitem", { name: "Unlink file" })).toBeDisabled();
     await page.keyboard.press("Escape");
+    // A menu that is still closing takes the keys.
+    await expect(page.getByRole("menuitem", { name: "Unlink file" })).toBeHidden();
 
     await page.keyboard.press("ControlOrMeta+Shift+s");
     const saveAsDialog = page.getByRole("dialog", { name: "Save as" });
