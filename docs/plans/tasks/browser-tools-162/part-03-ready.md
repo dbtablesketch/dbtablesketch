@@ -15,6 +15,7 @@ The pull request can merge.
 
 - `docs/wiki/ai-and-programs/your-own-ai.md` says that Chrome needs WebMCP turned on in `chrome://flags`. That stays true until 162 is out, and `stable-release` is changing the wiki: name it in Handoff, do not change it.
 - The origin trial's token is for the old names alone; the new ones need none from 162 on (D35, The trial).
+- The commits after `ef995d82` are only local, and the run on it has not begun. This part is small: do it, then push everything once, at its end, and cancel the runs on `ef995d82`. Then read CI on the head commit; `gh pr ready` only once every check has passed. Wait for it with one quiet loop in the background, not with turns.
 
 ## Code
 

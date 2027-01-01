@@ -84,6 +84,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Not pushed: part 2's commit is only local, with the handover commit `84e5af29` before it, because the run on part 1's commit `ef995d82` had not ended. The adviser pushes.
 - CI: nothing has run yet. On `ef995d82` every check was still queued when part 2 ended, so nothing was known to have failed and nothing was fixed.
 - Checked on the laptop: eslint on the three new files, and the stand-in with the app's real `offerTool` in a script outside a browser (offering, reading, calling, each refusal, taking away). Not run yet: the six Playwright tests, svelte-check, the whole unit suite and the size budget of the first load.
+- Checked by the adviser on the stand-in was read against Chromium's definition files and fits them; none of its tests has run in CI
 - Left: part 3. It reads the check runs of the head commit first and fixes what failed there, of part 1 or part 2.
 - Found: a new `ToolSource` has no tools at first. They come in a later task, with a `change` event (the draft, constructor of `ToolSource`), so `new ToolSource(window).tools` read at once is always empty. The stand-in does the same, and the steps keep one `ToolSource` and ask again until the tools are there. The adapter is not touched by this.
 - For part 3: D4 goes into D35 beside the names. The stand-in goes once Playwright has Chromium 162: `--enable-blink-features=WebMCPv2` takes its place, and the steps in `new-tool-names.ts` stay.
