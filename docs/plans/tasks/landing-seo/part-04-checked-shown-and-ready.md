@@ -15,6 +15,7 @@ The page is right at every width and in both themes, and the owner can look at i
 - Look at 320, 390, 768, 1024, 1256 and 1440 by eye, light and dark. One Chrome at a time, or the laptop stalls.
 - The HTML of the page is 755 kB, 291 kB of it what React reads again; over the net it is far smaller. Lighthouse holds the page to 90 in four categories (WS-10.3).
 - The preview picture of links is `website/public/social-preview.png` with the words of the h1, which stays.
+For the owner's look the adviser wants, beside the other pictures, in `~/prefetch/dbtablesketch/landing-seo/pictures/for-the-owner/`: `page-light.png` and `page-dark.png` (the whole page at 1256), `questions.png` (one open), `support.png` (the last section with a made-up address) and `phone.png` (hero and three sections at 390). Nothing else goes in there.
 
 ## Code
 
