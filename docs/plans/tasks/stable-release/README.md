@@ -147,7 +147,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - Write the numbers of the runs that passed here: they are the Done when of part 2. If only macOS is missing, name that and go on.
 - Reading the code for paths, line ends, closed ports, file rights and clocks showed nothing that must fail on Windows. Suspects, if a test fails there: the time limits of `export_files_fixtures.rs` (500 ms) and `validation/tests.rs` (200 ms).
 - The Mac part of `binaries.md` is from Apple's pages and the system's own texts; the dialog itself was not seen (verify on a Mac once the file exists). Sources: https://support.apple.com/en-us/102445 and https://support.apple.com/guide/mac-help/mh40616/mac.
-- Checked by the adviser on the pages of the diff, the list with its nine gaps and the new test were read; nothing of it has run in CI
+- Checked by the adviser on 2027-01-01: the two runs of 130cce2f were read (facts in part 7), and the branch has feat/guided-tour, feat/offline-app, feat/merge-changes and develop at c0964237 merged in; 1453 of 1453 criteria have tests
 - Left: what the two runs show, CI on the commits of parts 3 to 6, then part 7. The last part also puts the output `desktop` in `ci.yml` and its test back to `${{ github.ref == 'refs/heads/main' }}`.
 - Parity tests: no `design-parity*` file changed: 68 `test(` calls in 33 files before and after (some are in loops).
 - Budgets: the `js` job's bundle sizes are now those of a build without the preview, as published; its log has the numbers, which are not read yet. The panels of a server (`--server`) and the speed checks are still measured with the preview. No budget changed.
