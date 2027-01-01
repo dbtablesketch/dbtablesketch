@@ -5,12 +5,8 @@ import { runInNewContext } from "node:vm";
 import { PNG } from "pngjs";
 import { expect, test } from "vitest";
 
-import {
-  keepInstallOfferScript,
-  webAppIcons,
-  webAppManifest,
-  withManifestLink,
-} from "./web-app-manifest.ts";
+import { webAppIcons } from "./web-app-icons.ts";
+import { keepInstallOfferScript, webAppManifest, withManifestLink } from "./web-app-manifest.ts";
 
 const page = readFileSync(new URL("../app.html", import.meta.url), "utf8");
 

@@ -2,17 +2,10 @@
 // A server's app has none, so nothing of it is in `static/`: vite.config.ts writes the manifest,
 // its icons and the page's link to it once the static build is written.
 import { isBetaSiteApp } from "./storage/storage-names.ts";
+import { webAppIcons, webAppIconsFolder } from "./web-app-icons.ts";
 
-/** The manifest's file and the folder of its icons, both at the root of the build. */
+/** The manifest's file, at the root of the build. */
 export const webAppManifestFile = "manifest.webmanifest";
-export const webAppIconsFolder = "web-app-icons";
-
-/** The icons `scripts/draw-web-app-icons.ts` draws: a maskable one may be cut to any shape. */
-export const webAppIcons = [
-  { fileName: "icon-192.png", pixels: 192, purpose: "any" },
-  { fileName: "icon-512.png", pixels: 512, purpose: "any" },
-  { fileName: "icon-maskable-512.png", pixels: 512, purpose: "maskable" },
-] as const;
 
 /** A diagram's file, for the system (PG-18.7): a type of our own, since `.json` belongs to everybody. */
 const diagramFileTypes = { "application/vnd.dbtablesketch+json": [".dbts.json"] };

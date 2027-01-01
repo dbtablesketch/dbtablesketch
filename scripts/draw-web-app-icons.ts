@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { webAppIcons, webAppIconsFolder } from "../apps/web/src/lib/web-app-manifest";
+import { webAppIcons, webAppIconsFolder } from "../apps/web/src/lib/web-app-icons";
 
 const appFolder = join(import.meta.dir, "..", "apps", "web");
 

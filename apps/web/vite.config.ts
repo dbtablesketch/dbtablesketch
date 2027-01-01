@@ -24,8 +24,8 @@ import {
 import { hasOfflineAppFromBuildSetting } from "./src/lib/features/offline-app/offline-app-setting.ts";
 import { withOriginTrialToken } from "./src/lib/origin-trial.ts";
 import { withRobotsOfSite } from "./src/lib/page-robots.ts";
+import { webAppIconsFolder } from "./src/lib/web-app-icons.ts";
 import {
-  webAppIconsFolder,
   webAppManifest,
   webAppManifestFile,
   withManifestLink,
