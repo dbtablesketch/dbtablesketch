@@ -1,26 +1,40 @@
-<!-- The text of an answer, which can be very long and comes in many small pieces: it is drawn at most 20
+<!-- The text of a message. That of an answer can be very long and comes in many small pieces: it is drawn at most 20
   times a second and only so much of it at once, only its last section is read again, and of a text that is there at once each frame draws one
   section more, so no text of any length makes the page wait. One that is there from the start, as in
   a kept chat, is drawn from its end up, where the person is. -->
 <script lang="ts">
-  import { untrack, type Snippet } from "svelte";
+  import { untrack } from "svelte";
 
-  import MessageText from "#lib/features/discussions/message-text/message-text.svelte";
-
-  import { AnswerSectionReader, mostNewCharacters, textToDrawNext } from "./answer-sections.ts";
+  import { getAnswerButtons } from "./answer-buttons.ts";
+  import { makeSectionDrawing, messageTextClass, pressButtonIn } from "./answer-section-drawing.ts";
+  import {
+    type AnswerSection,
+    AnswerSectionReader,
+    mostNewCharacters,
+    textToDrawNext,
+  } from "./answer-sections.ts";
+  import type { TableNames } from "./named-table.ts";
   import { likelyHeight, skippedOutOfView } from "./skipped-out-of-view.ts";
 
   type Props = {
     text: string;
-    codeBlockActions: Snippet<[code: string]>;
-    inlineCode: Snippet<[code: string]>;
+    onCopyCode: (code: string) => void;
+    /** The diagram's tables, whose names locate them (AI-06.6). */
+    tableNames: TableNames;
+    onLocateTable: (tableId: string) => void;
     /** Changes what is above everything that was drawn, without moving that. */
     growAbove: (change: () => void) => void;
     /** Called once all of the text that was there from the start is on the page. */
     onDrawn: () => void;
   };
 
-  let { text, codeBlockActions, inlineCode, growAbove, onDrawn }: Props = $props();
+  let { text, onCopyCode, tableNames, onLocateTable, growAbove, onDrawn }: Props = $props();
+
+  /** A section's elements are made by a script and not here (`answer-section-drawing.ts`). */
+  const drawnBy = (getSection: () => AnswerSection) => (root: Element) => {
+    const draw = untrack(() => makeSectionDrawing(root, getAnswerButtons()));
+    $effect(() => draw(getSection(), tableNames));
+  };
 
   const sectionsPerFrame = 1;
   /** New pieces wait so long after the last ones were drawn: each time the last section is read again. */
@@ -97,14 +111,19 @@
   });
 </script>
 
-<div class="flex min-w-0 flex-col gap-2">
+<!-- The buttons in the text have the keyboard's way to press them, and this hears of it. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div
+  class="flex min-w-0 flex-col gap-2"
+  onclick={(event) => pressButtonIn(event, onLocateTable, onCopyCode)}
+>
   {#each sections.slice(firstShownSection, drawnSectionsEnd) as section, index (firstShownSection + index)}
     <!-- Without this each new piece has the browser lay out all of a long text again. -->
     <div
       class={sections.length > 1 ? skippedOutOfView : ""}
       style:contain-intrinsic-block-size={likelyHeight(section.text.length)}
     >
-      <MessageText nodes={section.nodes} {codeBlockActions} {inlineCode} />
+      <div class={messageTextClass} {@attach drawnBy(() => section)}></div>
     </div>
   {/each}
 </div>

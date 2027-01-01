@@ -26,6 +26,7 @@ import {
   savedTraceCategories,
   type TraceEvent,
 } from "./canvas-speed-pages";
+import { traceCollections, withMachineSpeed } from "./garbage-collections";
 import {
   budget,
   describeReport,
@@ -44,7 +45,12 @@ const settleMilliseconds = 1000;
 const followedMilliseconds = 5000;
 const changeCount = 8 * budget.changesPerSecond;
 
-type ReviewReports = { first: FrameReport; second: FrameReport; following: FrameReport };
+type ReviewReports = {
+  first: FrameReport;
+  second: FrameReport;
+  following: FrameReport;
+  collections: string[];
+};
 
 /** Bea has the diagram open, with the head of a program's proposal in the panel. */
 async function openLargeProposal(
@@ -117,35 +123,42 @@ test(`PR-03.7 a proposal that touches ${touchedCount} of ${budget.manyTablesCoun
 }, testInfo) => {
   test.setTimeout(300_000);
   await page.addInitScript(installFrameRecorder);
-  const diagram = await openLargeProposal({ page, request, browser }, server.origin);
-  const attempts: ReviewReports[] = [];
-  const isWithinBudget = (reports: ReviewReports) =>
-    Object.values(reports).every(
-      ({ longestTaskMilliseconds }) => longestTaskMilliseconds <= budget.longestTaskMilliseconds,
-    );
-  const describeAttempt = ({ first, second, following }: ReviewReports) =>
-    [
-      describeReport("Opening a review, the first time", first),
-      describeReport("Opening a review, the second time", second),
-      describeReport("An open review with changes", following),
-    ].join("\n");
-  while (attempts.length < budget.attempts && !attempts.some(isWithinBudget)) {
-    const first = await recordOpening(page);
-    await expect(reviewCounts(page)).toContainText(`${touchedCount} changed`);
-    await closeAndWait(page);
-    const second = await recordOpening(page);
-    const following = await recordFollowing(page, diagram, 1 + attempts.length * changeCount);
-    await closeAndWait(page);
-    attempts.push({ first, second, following });
-    console.log(describeAttempt(attempts.at(-1)!));
-  }
-  await testInfo.attach("review-of-many-changes", {
-    body: JSON.stringify(attempts, null, 2),
-    contentType: "application/json",
+  await withMachineSpeed(browser, "a review of many changes", async () => {
+    const diagram = await openLargeProposal({ page, request, browser }, server.origin);
+    const attempts: ReviewReports[] = [];
+    const isWithinBudget = ({ first, second, following }: ReviewReports) =>
+      [first, second, following].every(
+        ({ longestTaskMilliseconds }) => longestTaskMilliseconds <= budget.longestTaskMilliseconds,
+      );
+    const describeAttempt = ({ first, second, following, collections }: ReviewReports) =>
+      [
+        describeReport("Opening a review, the first time", first),
+        describeReport("Opening a review, the second time", second),
+        describeReport("An open review with changes", following),
+        ...collections.map((line) => `  ${line}`),
+      ].join("\n");
+    while (attempts.length < budget.attempts && !attempts.some(isWithinBudget)) {
+      const collectionTrace = await traceCollections(page);
+      const first = await recordOpening(page);
+      await expect(reviewCounts(page)).toContainText(`${touchedCount} changed`);
+      await closeAndWait(page);
+      const second = await recordOpening(page);
+      const following = await recordFollowing(page, diagram, 1 + attempts.length * changeCount);
+      const collections = await collectionTrace.stop(
+        [first, second, following].flatMap(({ longTaskSpans }) => longTaskSpans),
+      );
+      await closeAndWait(page);
+      attempts.push({ first, second, following, collections });
+      console.log(describeAttempt(attempts.at(-1)!));
+    }
+    await testInfo.attach("review-of-many-changes", {
+      body: JSON.stringify(attempts, null, 2),
+      contentType: "application/json",
+    });
+    const last = attempts.at(-1)!;
+    expect(isWithinBudget(last), describeAttempt(last)).toBe(true);
+    await diagram.adaPage.context().close();
   });
-  const last = attempts.at(-1)!;
-  expect(isWithinBudget(last), describeAttempt(last)).toBe(true);
-  await diagram.adaPage.context().close();
 });
 
 /** Saves a browser trace of what happens, and logs what its longest tasks are made of. */

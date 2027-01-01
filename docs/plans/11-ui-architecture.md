@@ -806,6 +806,13 @@ const outcome = await changeReview.show({
   the core's files and compares them in tasks of their own, and nobody looks for
   parts of a newer format in what this page's core wrote. Reviews are drawn one
   after the other, the newest next. `review-speed.spec.ts` holds 50 ms
+- What is not needed is not made (2027-01-01): while nothing is removed the
+  review's session opens the file the core wrote (`drawnFile`), the drawn
+  document shares its tables with the two sides (`putBackRemoved`), and a newer
+  review is drawn on the canvas of the one before, which keeps the view, the
+  selection and every table that is the same (`showReopenedDocument`). The
+  editor behind it is invisible, so its lists and its minimap wait
+  (`heldWhile`, `state/held-while.svelte.ts`) until it is uncovered
 - `window.reviewChanges` is `show` for the browser tests, only in builds with
   the design preview (`review-hook.ts`)
 
@@ -1099,6 +1106,18 @@ it differs from the system.
   mount faster, and every node is given its height in the page (the 1px
   border included), so Svelte Flow does not measure it again on mount.
   Drop a patch when Svelte Flow fixes the same thing upstream
+- Long garbage collections (#1485, 2027-01-01): a full collection walks
+  through all that the page keeps, its elements too, and one that falls
+  into a task of the page makes that task long. So keep little and make
+  little: a long answer of the assistant is drawn by a script with one
+  listener for all of its buttons, not by a component for each element; a
+  review that follows keeps its canvas and the index entries that say the
+  same, and what it covers (`heldWhile`) is worked out once it is uncovered
+- Tables and lines are put on the page when they come into view, not ahead
+  of it a few at a time: that was tried and measured (#1485, 2027-01-01) and
+  made the longest task of a pan longer, 37 ms to 49 ms on average in six
+  profiled runs, and following somebody slower, since each small change of
+  the zoom styles all that is on the page again
 - Large lists are virtualized (tables list, search results, issue list)
 - Large collections in `$state.raw`
 - The core batches `changed` events per frame of work
