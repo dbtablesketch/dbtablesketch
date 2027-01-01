@@ -1,0 +1,22 @@
+// The shop of the harbour
+// Mine: ask before changing it
+Table customers {
+  id int [pk]
+  name text // shown on the bill
+  email text // mine: for the receipt
+}
+
+// Filled by the web shop
+Table orders { // one for each visit
+  id int [pk]
+  customer_id int
+  // in cents
+  total bigint
+  sent_at timestamp [null]
+}
+
+Table items {
+  id int [pk, not null]
+}
+
+Ref: orders.customer_id > customers.id

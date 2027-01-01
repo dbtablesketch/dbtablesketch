@@ -1,0 +1,104 @@
+{
+  "about": "Each side made another column the primary key",
+  "mine": [
+    ["set", "/schema/tables/0/columns/0/primary_key", false],
+    ["set", "/schema/tables/0/columns/1/primary_key", true]
+  ],
+  "other": [
+    ["set", "/schema/tables/0/columns/0/primary_key", false],
+    [
+      "add",
+      "/schema/tables/0/columns/2",
+      {
+        "id": "c-users-code",
+        "name": "code",
+        "type": {
+          "name": "bigint",
+          "params": [],
+          "array_dims": 0
+        },
+        "nullable": false,
+        "primary_key": true,
+        "unique": false,
+        "auto_increment": false,
+        "identity": null,
+        "unsigned": false,
+        "default": null,
+        "checks": [],
+        "comment": ""
+      }
+    ],
+    ["set", "/schema/notes/0/content", "Launched"]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [
+      {
+        "key": "table t-users multiple_primary_keys",
+        "kind": "table",
+        "id": "t-users",
+        "name": "users",
+        "table_name": null,
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": null,
+        "rule": "multiple_primary_keys",
+        "also": [
+          {
+            "change": "changed",
+            "by": "mine",
+            "kind": "column",
+            "id": "c-users-email",
+            "name": "email",
+            "fields": ["primary_key"]
+          },
+          {
+            "change": "added",
+            "by": "other",
+            "kind": "column",
+            "id": "c-users-code",
+            "name": "code",
+            "fields": []
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  },
+  "results": {
+    "mine": [
+      ["set", "/schema/tables/0/columns/0/primary_key", false],
+      ["set", "/schema/tables/0/columns/1/primary_key", true],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ],
+    "other": [
+      ["set", "/schema/tables/0/columns/0/primary_key", false],
+      [
+        "add",
+        "/schema/tables/0/columns/2",
+        {
+          "id": "c-users-code",
+          "name": "code",
+          "type": {
+            "name": "bigint",
+            "params": [],
+            "array_dims": 0
+          },
+          "nullable": false,
+          "primary_key": true,
+          "unique": false,
+          "auto_increment": false,
+          "identity": null,
+          "unsigned": false,
+          "default": null,
+          "checks": [],
+          "comment": ""
+        }
+      ],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ]
+  }
+}

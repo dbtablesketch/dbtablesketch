@@ -1,0 +1,64 @@
+{
+  "about": "A relationship changed here between two tables that the other file deleted: one question",
+  "mine": [["set", "/schema/relationships/0/comment", "The author"]],
+  "other": [
+    ["remove", "/schema/relationships/0"],
+    ["remove", "/schema/tables/1"],
+    ["remove", "/schema/tables/0"],
+    ["remove", "/layout/tables/t-posts"],
+    ["remove", "/layout/tables/t-users"],
+    ["set", "/schema/notes/0/content", "Launched"]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [
+      {
+        "key": "table t-users deleted",
+        "kind": "table",
+        "id": "t-users",
+        "name": "users",
+        "table_name": null,
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "rule": "missing_reference",
+        "also": [
+          {
+            "change": "removed",
+            "by": "other",
+            "kind": "table",
+            "id": "t-posts",
+            "name": "posts",
+            "fields": []
+          },
+          {
+            "change": "changed",
+            "by": "mine",
+            "kind": "relationship",
+            "id": "r-user-posts",
+            "name": "user_posts",
+            "fields": ["comment"]
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  },
+  "results": {
+    "mine": [
+      ["set", "/schema/relationships/0/comment", "The author"],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ],
+    "other": [
+      ["remove", "/schema/relationships/0"],
+      ["remove", "/schema/tables/1"],
+      ["remove", "/schema/tables/0"],
+      ["remove", "/layout/tables/t-posts"],
+      ["remove", "/layout/tables/t-users"],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ]
+  }
+}

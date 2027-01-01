@@ -1,0 +1,202 @@
+{
+  "about": "A new table has a column with the type of an enum that the other file deleted",
+  "mine": [
+    [
+      "add",
+      "/schema/tables/2",
+      {
+        "id": "t-drafts",
+        "schema_id": null,
+        "name": "drafts",
+        "alias": null,
+        "comment": "",
+        "color": null,
+        "group_id": null,
+        "columns": [
+          {
+            "id": "c-drafts-id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "c-drafts-status",
+            "name": "status",
+            "type": {
+              "enum_id": "e-status",
+              "array_dims": 0
+            },
+            "nullable": true,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [],
+        "checks": [],
+        "records": null
+      }
+    ],
+    [
+      "set",
+      "/layout/tables/t-drafts",
+      {
+        "x": 700,
+        "y": 0,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      }
+    ]
+  ],
+  "other": [
+    [
+      "set",
+      "/schema/tables/1/columns/2/type",
+      {
+        "name": "text",
+        "params": [],
+        "array_dims": 0
+      }
+    ],
+    ["remove", "/schema/enums/0"],
+    ["set", "/schema/notes/0/content", "Launched"]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [
+      {
+        "key": "enum e-status deleted",
+        "kind": "enum",
+        "id": "e-status",
+        "name": "post_status",
+        "table_name": null,
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "rule": "missing_reference",
+        "also": [
+          {
+            "change": "changed",
+            "by": "other",
+            "kind": "column",
+            "id": "c-posts-status",
+            "name": "status",
+            "fields": ["type"]
+          },
+          {
+            "change": "added",
+            "by": "mine",
+            "kind": "table",
+            "id": "t-drafts",
+            "name": "drafts",
+            "fields": []
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  },
+  "results": {
+    "mine": [
+      [
+        "add",
+        "/schema/tables/2",
+        {
+          "id": "t-drafts",
+          "schema_id": null,
+          "name": "drafts",
+          "alias": null,
+          "comment": "",
+          "color": null,
+          "group_id": null,
+          "columns": [
+            {
+              "id": "c-drafts-id",
+              "name": "id",
+              "type": {
+                "name": "bigint",
+                "params": [],
+                "array_dims": 0
+              },
+              "nullable": false,
+              "primary_key": true,
+              "unique": false,
+              "auto_increment": false,
+              "identity": null,
+              "unsigned": false,
+              "default": null,
+              "checks": [],
+              "comment": ""
+            },
+            {
+              "id": "c-drafts-status",
+              "name": "status",
+              "type": {
+                "enum_id": "e-status",
+                "array_dims": 0
+              },
+              "nullable": true,
+              "primary_key": false,
+              "unique": false,
+              "auto_increment": false,
+              "identity": null,
+              "unsigned": false,
+              "default": null,
+              "checks": [],
+              "comment": ""
+            }
+          ],
+          "indexes": [],
+          "checks": [],
+          "records": null
+        }
+      ],
+      [
+        "set",
+        "/layout/tables/t-drafts",
+        {
+          "x": 700,
+          "y": 0,
+          "width": 240,
+          "collapsed": false,
+          "locked": false
+        }
+      ],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ],
+    "other": [
+      [
+        "set",
+        "/schema/tables/1/columns/2/type",
+        {
+          "name": "text",
+          "params": [],
+          "array_dims": 0
+        }
+      ],
+      ["remove", "/schema/enums/0"],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ]
+  }
+}

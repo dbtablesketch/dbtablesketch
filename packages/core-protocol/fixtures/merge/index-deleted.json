@@ -1,0 +1,35 @@
+{
+  "about": "The index changed here and deleted in the other file",
+  "mine": [["set", "/schema/tables/1/indexes/1/kind", "index"]],
+  "other": [["remove", "/schema/tables/1/indexes/1"]],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "index i-posts-pair deleted",
+        "kind": "index",
+        "id": "i-posts-pair",
+        "name": "posts_pair",
+        "table_name": "posts",
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "rule": null,
+        "also": [
+          {
+            "change": "changed",
+            "by": "mine",
+            "kind": "index",
+            "id": "i-posts-pair",
+            "name": "posts_pair",
+            "fields": ["kind"]
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  }
+}

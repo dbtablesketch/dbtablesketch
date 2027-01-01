@@ -1,0 +1,38 @@
+{
+  "about": "The note changed here and deleted in the other file",
+  "mine": [["set", "/schema/notes/0/content", "Tags are there"]],
+  "other": [
+    ["remove", "/schema/notes/0"],
+    ["remove", "/layout/notes/n-todo"]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "note n-todo deleted",
+        "kind": "note",
+        "id": "n-todo",
+        "name": null,
+        "table_name": null,
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "rule": null,
+        "also": [
+          {
+            "change": "changed",
+            "by": "mine",
+            "kind": "note",
+            "id": "n-todo",
+            "name": null,
+            "fields": ["content"]
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  }
+}

@@ -120,11 +120,26 @@ describe("BrowserStorage", () => {
 
     const renamed = await browser.diagrams.rename("blog", "Company blog");
 
-    expect(renamed).toEqual(summary("blog", "Company blog", "2026-11-30T10:00:00.000Z"));
+    expect(renamed).toEqual({
+      ...summary("blog", "Company blog", "2026-11-30T10:00:00.000Z"),
+      renamedAt: expect.any(String),
+    });
     const reloaded = browser.reload();
     expect(await reloaded.diagrams.list()).toEqual([renamed]);
     const document = readDiagramFile(await reloaded.diagrams.load("blog"));
     expect(document.ok && document.diagram.name).toBe("Company blog");
+  });
+
+  test("PG-08.2 a renamed diagram keeps its place in the list", async () => {
+    const { diagrams } = browserWithStorage();
+    for (const [id, savedAt] of [
+      ["older", "2026-11-28T10:00:00.000Z"],
+      ["newest", "2026-11-30T10:00:00.000Z"],
+    ] as const) {
+      await diagrams.save(id, bytesOf(blogFileText), summary(id, id, savedAt));
+    }
+    await diagrams.rename("older", "A new name");
+    expect((await diagrams.list()).map(({ name }) => name)).toEqual(["newest", "A new name"]);
   });
 
   test("DM-12.8 a locked diagram is not renamed, neither in the list nor in the document", async () => {
@@ -164,24 +179,27 @@ describe("BrowserStorage", () => {
     expect(await browser.drafts.read("blog")).toBeNull();
   });
 
-  test("PG-09.5 deleting a diagram removes its file link", async () => {
+  test("PG-09.5 PG-19.1 deleting a diagram removes its file link and what the file had", async () => {
     const browser = browserWithStorage();
     await browser.diagrams.save(
       "blog",
       bytesOf(blogFileText),
       summary("blog", "Blog", "2026-11-30T10:00:00.000Z"),
     );
-    await browser.fileLinks.write({
+    const link = {
       diagramId: "blog",
       fileHandle: { kind: "file", name: "blog.dbts.json" } as unknown as FileSystemFileHandle,
       folderHandle: null,
       fileName: "blog.dbts.json",
-      stamp: null,
-    });
+      stamp: { lastModified: 1000, size: 20 },
+    };
+    await browser.fileLinks.write(link, bytesOf(blogFileText));
+    expect(await browser.fileLinks.readBase(link)).not.toBeNull();
 
     await browser.diagrams.remove("blog");
 
     expect(await browser.fileLinks.read("blog")).toBeNull();
+    expect(await browser.fileLinks.readBase(link)).toBeNull();
   });
 
   test("loading or renaming a diagram that is not saved fails with not_found", async () => {

@@ -1,0 +1,76 @@
+{
+  "about": "New sample data of a column that the other file deleted",
+  "mine": [
+    [
+      "set",
+      "/schema/tables/1/records",
+      {
+        "columns": ["c-posts-id", "c-posts-user"],
+        "rows": [[1, 2]]
+      }
+    ]
+  ],
+  "other": [
+    ["remove", "/schema/relationships/0"],
+    ["remove", "/schema/tables/1/indexes/0"],
+    ["remove", "/schema/tables/1/columns/1"],
+    ["set", "/schema/notes/0/content", "Launched"]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [
+      {
+        "key": "column c-posts-user deleted",
+        "kind": "column",
+        "id": "c-posts-user",
+        "name": "user_id",
+        "table_name": "posts",
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "rule": "missing_reference",
+        "also": [
+          {
+            "change": "changed",
+            "by": "mine",
+            "kind": "table",
+            "id": "t-posts",
+            "name": "posts",
+            "fields": ["records"]
+          },
+          {
+            "change": "removed",
+            "by": "other",
+            "kind": "index",
+            "id": "i-posts-user",
+            "name": null,
+            "fields": []
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  },
+  "results": {
+    "mine": [
+      [
+        "set",
+        "/schema/tables/1/records",
+        {
+          "columns": ["c-posts-id", "c-posts-user"],
+          "rows": [[1, 2]]
+        }
+      ],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ],
+    "other": [
+      ["remove", "/schema/relationships/0"],
+      ["remove", "/schema/tables/1/indexes/0"],
+      ["remove", "/schema/tables/1/columns/1"],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ]
+  }
+}

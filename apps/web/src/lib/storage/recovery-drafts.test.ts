@@ -4,7 +4,12 @@ import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { openBrowserDatabase, sharedDatabaseConnection } from "./browser-database.ts";
-import { DraftWriter, RecoveryDrafts, type RecoveryDraft } from "./recovery-drafts.ts";
+import {
+  DraftWriter,
+  RecoveryDrafts,
+  type BrowserCopyBase,
+  type RecoveryDraft,
+} from "./recovery-drafts.ts";
 import { StorageError } from "./storage-adapter.ts";
 
 function bytesOf(text: string): ArrayBuffer {
@@ -85,6 +90,40 @@ describe("the drafts of large diagrams", () => {
     expect(steps).toEqual(["drafts-database: large", "written", "removed"]);
   });
 
+  test("PG-19.1 what a draft was made from counts as well, and stays with the page", async () => {
+    const { drafts, steps, endWrite } = draftsWithWorker();
+    const base = { savedAt: "2026-12-26T09:00:00.000Z", bytes: new ArrayBuffer(600_000) };
+    const draft = { ...largeDraft(), bytes: new ArrayBuffer(600_000), base };
+    const written = drafts.writeAndGiveAway(draft);
+    await vi.waitFor(() => expect(steps).toEqual(["drafts-database: large"]));
+    endWrite();
+    await written;
+    expect(base.bytes.byteLength).toBe(600_000);
+  });
+
+  test("PG-19.1 without room for what it was made from a draft is stored alone", async () => {
+    const database = await openBrowserDatabase(new IDBFactory());
+    const put = vi.spyOn(
+      Object.getPrototypeOf(database.transaction("recoveryDrafts").objectStore("recoveryDrafts")),
+      "put",
+    );
+    put.mockImplementationOnce(() => {
+      throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+    });
+    const drafts = new RecoveryDrafts(async () => database);
+    const base = { savedAt: null, bytes: bytesOf("base") };
+    const draft = {
+      diagramId: "blog",
+      bytes: bytesOf("draft"),
+      writtenAt: "2026-12-26T10:00:00.000Z",
+    };
+    await drafts.write({ ...draft, base });
+    expect(await drafts.read("blog")).toEqual(draft);
+    await drafts.write({ ...draft, base });
+    expect(await drafts.read("blog")).toEqual({ ...draft, base });
+    put.mockRestore();
+  });
+
   test("PG-08.3 a large draft the worker cannot store fails with its problem, and the next is written", async () => {
     const { drafts, steps, endWrite } = draftsWithWorker();
     const written = drafts.writeAndGiveAway(largeDraft());
@@ -159,6 +198,28 @@ describe("DraftWriter", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(written.map((draft) => textOf(draft.bytes))).toEqual(["version 3"]);
     expect(written[0]).toMatchObject({ diagramId: "blog", writtenAt: "2026-11-30T10:00:00.000Z" });
+  });
+
+  test("PG-19.1 a draft has the saved diagram it was made from, as it was before the document was read", async () => {
+    const written: RecoveryDraft[] = [];
+    const firstBase = { savedAt: "2026-11-30T09:00:00.000Z", bytes: bytesOf("first") };
+    let base: BrowserCopyBase | null = firstBase;
+    const writer = new DraftWriter({
+      diagramId: "blog",
+      drafts: { writeAndGiveAway: async (draft) => void written.push(draft) },
+      readBase: () => base,
+      readDocument: async () => {
+        // A save in between.
+        base = null;
+        return bytesOf("changed");
+      },
+    });
+    writer.schedule();
+    await writer.flush();
+    writer.schedule();
+    await writer.flush();
+    expect(written[0]?.base).toBe(firstBase);
+    expect(written[1]).not.toHaveProperty("base");
   });
 
   test("flush writes a waiting change at once; cancel drops it", async () => {

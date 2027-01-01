@@ -1,0 +1,24 @@
+{
+  "about": "What both sides moved, sized, colored or put in another order stays as it is here",
+  "mine": [
+    ["set", "/schema/tables/0/color", "#22c55e"],
+    ["set", "/schema/notes/0/color", "blue"],
+    ["set", "/schema/notes/0/font_size", "l"],
+    ["set", "/settings/default_table_color", "#22c55e"],
+    ["set", "/layout/tables/t-users/x", 40],
+    ["set", "/layout/groups/g-content/width", 500]
+  ],
+  "other": [
+    ["set", "/schema/tables/0/color", "#ef4444"],
+    ["set", "/schema/notes/0/color", "pink"],
+    ["set", "/schema/notes/0/font_size", "s"],
+    ["set", "/settings/default_table_color", "#ef4444"],
+    ["set", "/layout/tables/t-users/x", 80],
+    ["set", "/layout/groups/g-content/width", 600]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [],
+    "other_text_changed": false
+  }
+}

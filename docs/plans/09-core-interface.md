@@ -97,7 +97,7 @@ the last stable release too (AL-03.5).
   `ArrayBuffer`s, not copied strings
 
 Error codes: `invalid_request`, `invalid_op`, `not_found`, `conflict`,
-`parse_error`, `unsupported`, `too_large`, `cancelled`, `no_document`,
+`merge_refused`, `parse_error`, `unsupported`, `too_large`, `cancelled`, `no_document`,
 `locked`, `internal`.
 
 ## Session requests
@@ -755,6 +755,8 @@ from the canvas, which only holds what is on screen
 | `clipboard.copy` | `{ ids }` | `{ json, dbml }`: the UI writes both to the system clipboard (our JSON as a web custom format for exact pasting where the browser supports it, DBML as plain text for text editors and chats; fallback in `11-ui-architecture.md`, Clipboard) |
 | `diff` | `{ base: bytes, other: bytes }` | `{ added, changed, removed }`: what differs from the older file `base` to the newer file `other` (version compare, VH-05; settled below) |
 | `patch.review` | `{ ops, gives_ids?, first_changes?, snap_step? }` | `{ bytes, added, changed, removed, schemas, layout_changes, edited_since, digest, new_issues, solved_issues, ops }`: what a patch would do to the open document, which stays as it is (D30, AI-08; settled below) |
+| `merge.review` | `{ base: bytes, other: bytes }` | `{ merged, conflicts, other_text_changed }`: how many changes of `other` the open document would take, and what needs a choice (PG-19, D33; settled below). Changes nothing |
+| `merge.apply` | `{ base: bytes, other: bytes, choices, label }` | as `apply`: the merge that `merge.review` shows as one undo step, `choices` naming `mine` or `other` for the `key` of each conflict (PG-19.5; settled below) |
 | `sql.format` | `{ text, dialect, options? }` | `{ text }`: the SQL laid out anew (SQL formatter, TL-01; settled below). Needs no document |
 | `patch.apply` | `{ ops, label, digest?, snap_step? }` | as `apply`: a link's operations on a new diagram, with new ids for the link's own (PG-04.3; settled in Editing), or with `digest` those of a review on any diagram (AI-08.3; settled below) |
 
@@ -812,6 +814,82 @@ storage and sends their bytes: the core knows no version ids.
   `font_size` in the schema section. Neither are the diagram's name, settings
   and `meta`. A named schema is no kind of its own: a table or enum put in
   another one has a changed `schema_id`, and renaming a schema is not listed
+
+The answer of `merge.review` (2027-01-01, D33, PG-19). `base` is the file that
+the open document and `other` both began with. The three are compared by id and
+field by field, so a field added to the format is merged without a change to the
+merge. The document, its history and its revision stay as they are, and no event
+goes out.
+
+- A field takes the value of `other` where the document still has the one of
+  `base`; where both have the same new value there is nothing to do. What only
+  one side added is in the result behind the object it stands behind there, and
+  what only one side deleted is gone
+- `conflicts` lists the rest, each `{ key, kind, id, name, table_name, field, row,
+  before, mine, other, deleted_by, rule, also }`, all of them there and null (`also`
+  empty) where they say nothing. `key` is the same for the same three documents.
+  Kinds are those of `diff`, `schema` and `diagram`, whose settings are fields as
+  `settings.autosave_seconds`
+- A conflict is everything that stands and falls together, and its choice takes one
+  side's version of all of it. So each combination of choices gives a diagram that
+  fits together, and none leads to another question
+- An object that one side deleted and the other changed, or named anew, is one
+  conflict: `deleted_by` is `mine` or `other`, and `field` is null. What went only
+  because the object did comes back with it: a column's indexes, a table's
+  relationships, the columns with the type of an enum, the tables of a group. Two
+  deleted objects that need each other are one conflict, which is about the table,
+  or else about the one that was changed
+- `also` lists what else goes with the choice, of both sides, as `{ change, by, kind,
+  id, name, fields }` (`added`, `changed`, `removed`; `by` is `mine` or `other`). That
+  a relationship went with its table or column is not listed
+- `rule` is the code of the rule that the changes would break together, as Issues has
+  it, else null: `missing_reference`, `multiple_primary_keys` (without a deleted
+  object the conflict is then about the table, with `field` and `deleted_by` null and
+  every change in `also`) or `relationship_column_count` (one side gave both ends
+  other columns, the other changed one end). Two objects with one name both stay and
+  are listed in Issues, as in RT-01.6
+- A new table or note whose group was deleted stays without the group when that side
+  is taken, and so does a new table or enum without its schema. A new table with the
+  type of a deleted enum goes with that choice
+- Sample data is merged cell by cell where all three have the same columns and as
+  many rows: `field` is `records`, `row` counts from 0 and the object is the
+  column. Otherwise it is one field of its table
+- Places, sizes, colors, a note's text size, the order of a list and `meta` never
+  ask: the document's stay where both changed. A place is taken whole, never its x
+  alone, and an object with only another look is no reason to keep it when the
+  other side deleted it. The text of code mode never asks either;
+  `other_text_changed` says that both changed it, so comments of `other` are left out
+- `merged` counts as compare does (VH-05), from the document to the result with
+  `mine` for every conflict: an added or removed object once with all that is in
+  it, no looks, settings or named schemas
+- A file that cannot be merged fails with `merge_refused` and `details.reason`:
+  `other_diagram` (another `id`), `newer_format`, `unreadable`,
+  `other_is_locked` when `other` is locked and the document is not, or
+  `code_has_errors` when the document's own text stays and cannot follow: it has
+  errors and the merge would write relationships in the other place, or it has had
+  errors since it was opened and the merge changes more than places and settings.
+  Such a text would delete what was merged once it is mended. So it is too when the
+  merge would take the text of `other`, that one has errors, and the document has
+  another schema, name or description than `base`: the mended text would delete what
+  was drawn here. With none of these changed, it is taken with its errors.
+  `details.side` then says whose text has the errors, `mine` or `other`
+- Both requests are answered once the text of code mode was read, as `serialize` is,
+  and once the text of `other` was, where they have to know of its errors,
+  and fail with `unsupported` on a diagram that is edited live
+- The text stays the document's where that was changed, and the merged changes are
+  written into it after the merge, as after every step. Where `other` alone changed
+  it, its text is taken with its comments, and follows what only the document has
+
+`merge.apply` (2027-01-01, PG-19.5) makes the same merge again from the same three.
+
+- `choices` has to name every conflict of the review and nothing else, else it fails
+  with `invalid_request`. It is refused as the review is, and with `locked` on a
+  locked diagram. A merge that fails changes nothing and announces nothing
+- It is one undo step with `label`, which goes back whole: an undo gives the document
+  from before, a redo the merged one
+- `changed` names only what differs: each changed object with what is in it and what
+  it names, moved objects, and the tables that show a changed enum or schema
+- `meta` is set as by every change
 
 The answer of `patch.review` (2026-12-29, D30, PR-01.3, AI-08). The operations
 run on a copy of the open document, waiting batches included; the document, its
@@ -1855,8 +1933,6 @@ of these moves its row to the table it belongs to, Tools.
 
 | Request | Payload | Result |
 | --- | --- | --- |
-| `merge.review` | `{ base: bytes, other: bytes }` | `{ merged, conflicts }`: how many changes of `other` the open document would take, and what needs a choice, each with its object, field and three values (PG-19, Phase 4b, D33). Changes nothing |
-| `merge.apply` | `{ base: bytes, other: bytes, choices, label }` | as `apply`: the merge as one undo step, `choices` naming mine or theirs for each conflict; one left out fails with `invalid_request` (PG-19, Phase 4b) |
 | `naming.count` | | the naming styles of tables, columns and foreign keys with how many follow each, for the assistant's review (AI-04.1, Phase 4) |
 
 `patch.review` and `patch.apply` with `digest` (D30, D32) are built, in Tools.

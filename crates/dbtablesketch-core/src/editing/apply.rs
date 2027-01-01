@@ -5,7 +5,7 @@
 use serde_json::{Map, Value, json};
 
 use super::change_recorder::ChangeRecorder;
-use super::changes::Change;
+use super::changes::{Change, DiagramValue};
 use super::diagram_lock::{is_lock, is_lock_alone, require_runnable, run_lock_alone, without_lock};
 use super::history::HistoryEntry;
 use super::link_patch::patch_apply_request;
@@ -424,6 +424,58 @@ fn apply_batch_as_one_step(
         issues_changed,
         dialect_change,
     })
+}
+
+/// Another document that takes the place of the open one, with what differs in it.
+pub(crate) struct Replacement {
+    /// The document. Its DBML text is none when the one that is kept follows the change.
+    pub document: Diagram,
+    /// The ids for the `changed` event.
+    pub touched: Vec<Id>,
+    /// Whether more than places on the canvas differs.
+    pub is_schema_changed: bool,
+}
+
+/// Puts a document in the place of the open one as one undo step, which goes back whole, and answers as
+/// `apply` does.
+pub(crate) fn replace_as_one_step(
+    state: &mut CoreState,
+    environment: &mut dyn CoreEnvironment,
+    label: &str,
+    replacement: Replacement,
+) -> Result<Value, CoreFailure> {
+    state.prepare_text_for_change();
+    let document = state.require_editable_document_mut("apply")?;
+    let Replacement {
+        document: new_document,
+        touched,
+        is_schema_changed,
+    } = replacement;
+    let mut recorder = ChangeRecorder::new();
+    let ((), new_text) = apart_from_text(document, |document| {
+        let whole = DiagramValue::Whole(Some(Box::new(new_document)));
+        recorder.replace_value(document, whole);
+    });
+    state.history.record(HistoryEntry {
+        label: label.to_string(),
+        merge_key: None,
+        changes: recorder.into_changes(),
+        mode: RevertMode::Whole,
+        touched: touched.clone(),
+        schema_changed: is_schema_changed,
+        is_code_step: false,
+        texts: Vec::new(),
+        other_batch_count: 0,
+        #[cfg(feature = "live")]
+        number: 0,
+    });
+    let source = ChangeSource::NewStep(new_text);
+    let issues_changed = state.commit_change(&touched, is_schema_changed, source, environment);
+    let applied = AppliedStep {
+        issues_changed,
+        ..AppliedStep::nothing()
+    };
+    Ok(apply_answer(state, applied))
 }
 
 fn apply_request(

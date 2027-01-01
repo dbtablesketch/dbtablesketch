@@ -1,0 +1,211 @@
+# follow-and-draw-together Follow a person, and draw together (#1446)
+
+Task B14 of the building order (`docs/plans/03-feature-scope.md`, Building order of Phase 4 and Phase 4b), milestone 1.0.0, on a server alone. After it somebody can lead others through a diagram, and people who present the same diagram can draw for each other.
+
+The work is nine parts: six built it, and three make it smooth (owner, 2026-12-31). Run each one in its own new session so the context stays small.
+
+## How to start a part
+
+The advisor (the adviser session in the main folder) starts each part in a new session by itself, checks it from these files and moves on until the plan is done.
+
+To start a part by hand, start a new session with one line:
+
+```
+Continue follow-and-draw-together part N from docs/plans/archive/follow-and-draw-together/README.md.
+```
+
+The session then:
+
+1. Reads this README (rules, formats, Status, Handoff).
+2. Reads `part-NN-*.md` and only the files that part lists under "Read first".
+3. Does the steps in order, writes results into the shared files, ticks the part in Status and rewrites Handoff.
+4. Stops. It does not start the next part. Its last message starts with `Part N done: <one fact>` or `Part N blocked: <reason>`.
+
+From split-plan-skill a part session needs only its runner checklist, `.claude/skills/split-plan-skill/references/running-a-part.md`.
+
+This plan runs in delivery mode: every session also follows `.claude/skills/split-plan-skill/references/delivery-mode.md`, the section for its role.
+
+## Base
+
+| What | Value | Checked |
+|---|---|---|
+| Worktree | `worktrees/follow-and-draw-together` | 2026-12-31 |
+| Branch | `feat/follow-and-draw-together` from `feat/profile-photo` and `feat/move-presentation-drawings` together (both local, on top of #1444) at `487c3a4d` | 2026-12-31 |
+| Commits | `<type>:[#1446] summary` | 2026-12-31 |
+| Pull request | #1482, a draft since 2026-12-31 | 2026-12-31 |
+| CI | every part | 2026-12-31 |
+| Issues | #1446 (RT-08), #1447 (RT-09); part sub-issues #1453 to #1458 and #1479 to #1481 (label `part`) | 2026-12-31 |
+| Criteria | RT-08.1 to RT-08.7, RT-09.1 to RT-09.8, with RT-09.9 to RT-09.11 from part 7 (tests name them; the adviser ticks them at the fold) | 2026-12-31 |
+
+## Rules for every part
+
+- Follow `docs/plans/tasks/README.md`, Every part session (local checks, tests, commits, CI, end report line).
+- Commit only to `feat/follow-and-draw-together`, push only to it, after every commit. Never merge into another branch, never rewrite history. After each push wait for CI on that commit and read its own check runs (`gh api "repos/shibbirweb/dbtablesketch/commits/<sha>/check-runs?per_page=100&filter=latest"`) before writing that CI is green. When a push gets only a few checks, look at `gh pr view <n> --json mergeable`: on a conflict merge develop in yourself (`git merge origin/develop -m "chore:[#1446] merge develop into feat/follow-and-draw-together"`), keeping both sides. Known flakes, re-run once (`gh run rerun <run> --failed`, newest commit only): SE-04.1, CV-25.4, PF-01.5 on a slow runner, an apt 403 while installing Playwright.
+- Never close or edit the part issues; the adviser closes each once it has checked the part.
+- The laptop has 8 GB of memory: one `cargo` command at a time. Run no tests on it (owner, 2026-12-27): no `cargo test`, `vitest`, `bun test` or Playwright; write them, push, and CI runs them. `cargo check`, `clippy` (without `--all-targets`, CI lints the tests; once near the end of the part, never beside another check), `cargo fmt --check` and `bun run check` stay. Human-readable names, no em-dash characters, temp files in `~/prefetch/dbtablesketch/follow-and-draw-together/`.
+- A size budget may be raised only when the feature needs it, after making it small, with the numbers in Handoff (owner, 2026-12-24). Speed budgets stay.
+- Following and drawing send nothing to a table, a log line or the diagram's undo.
+- The design preview and the editor use the same components, and the preview comes first (CV-19).
+- Presence keeps its limits (RT-02.7): 10 messages a second from an editor, 20 a second to each.
+- Nothing of it is in the first load: it comes with the live connection's code. Static mode, `/draw`, the shared view and the embeds have none of it.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
+- Parts 7 to 9 push at their end (owner, 2026-12-31: GitHub has runners again). The adviser opens the draft pull request after part 7, so that the first CI run has the measurements in it. Until then nothing runs on a push.
+- The owner found the shared drawing slow and laggy. A test that passes is not enough for these parts: Handoff gets the numbers before and after, side by side, in the same measurement.
+
+## Shared result files
+
+None: the output is the code and its tests. Handoff carries what the next part needs.
+
+## Parts
+
+| Part | File | Model | Issue | Output |
+|---|---|---|---|---|
+| 1 | `part-01-in-the-design-preview.md` | opus | #1453 | The frame, the followers' number, the toggle and others' drawings with made-up people (the look of RT-08.1, .3, .5, RT-09.1, .2, .5) |
+| 2 | `part-02-follow-the-view.md` | opus | #1454 | A click follows, and the canvas stays with the person (RT-08.1 to RT-08.3, RT-08.7) |
+| 3 | `part-03-presenting-and-circles.md` | opus | #1455 | Following into presentation mode, the number of followers and no circles (RT-08.4 to RT-08.6, the speed of RT-08.7) |
+| 4 | `part-04-drawings-on-the-server.md` | opus | #1456 | The `drawing` message, its bounds and who is told (the server's half of RT-09.2, .3, RT-09.6, RT-09.7) |
+| 5 | `part-05-drawing-together.md` | opus | #1457 | The toggle, sending and showing in the editor (RT-09.1, RT-09.2, RT-09.4, RT-09.5) |
+| 6 | `part-06-late-lost-fast-and-ready.md` | opus | #1458 | Who comes later, a lost network, five people, the keyboard, and the pull request ready (RT-09.3, RT-09.6 to RT-09.8) |
+| 7 | `part-07-measure-smoothness-and-cost.md` | opus | #1479 | Numbers for smoothness, delay and CPU, in the page and on the server, and their criteria (RT-09.9 to RT-09.11) |
+| 8 | `part-08-smooth-for-whoever-watches.md` | opus | #1480 | Strokes and lasers of others that move without a stop and without corners (RT-09.9, RT-09.10) |
+| 9 | `part-09-cheap-frames-and-ready.md` | opus | #1481 | A frame costs the same however much is drawn, and the pull request ready (RT-09.11) |
+
+## Status
+
+- [x] Plan drafted 2026-12-31.
+- [x] Part 1 In the design preview (2026-12-31, committed locally; its tests have not run)
+- [x] Part 2 Follow the view (2026-12-31, committed locally; its tests have not run)
+- [x] Part 3 Presenting, and who follows whom (2026-12-31, committed locally; its tests have not run)
+- [x] Part 4 Drawings on the server (2026-12-31, committed locally; its tests have not run)
+- [x] Part 5 Drawing together (2026-12-31, committed locally; its tests have not run)
+- [x] Part 6 Late, lost, fast, and ready (2026-12-31, committed locally; its tests have not run, and the pull request is not open)
+- [x] Part 7 Measure how smooth and how costly it is (2026-12-31, pushed; its tests have not run, so there are no numbers yet)
+- [x] Part 8 Smooth for whoever watches (2026-12-31, committed and not pushed; RT-09.9 and RT-09.10 have not run on it, so they are not proven)
+- [x] Part 9 Cheap frames, and ready (2027-01-01; `gh pr ready` runs once every check on the newest commit has passed)
+
+## Decisions
+
+- D1 (2026-12-31, adviser): standing approvals apply (owner, 2026-12-03, 2026-12-05): parts commit and push to `feat/follow-and-draw-together`, CI on every part, a draft pull request and part issues; the adviser merges on green. Reason: delivery mode.
+- D2 (2026-12-31, adviser): `presence` gets `is_presenting` and `following`, the `user_id` of the followed person or null, which the server passes on without judging them. Reason: D39, the follower's editor does the work.
+- D3 (2026-12-31, adviser): a circle that two clicks at the same moment make is ended by whoever of it joined last. Reason: every editor sees the same order in `people`, so exactly one stops, without a question to the server.
+- D4 (2026-12-31, adviser): drawings are messages of their own, `drawing`, with steps: put a stroke before another or last, add points to one, move one, remove some, the laser, and the toggle. The server keeps the result for each connection. Reason: a long stroke sent whole ten times a second grows with its square, and undo can bring a stroke back below others.
+- D5 (2026-12-31, adviser): what is new of the drawings is noted for each receiver and written when it is due, as presence is, and not queued. Reason: a slow editor must get the newest state, and must not lose its connection by it (RT-04.10).
+- D6 (2026-12-31, adviser): only connections whose `is_presenting` is true are told of drawings. Reason: RT-09.2, and nobody else pays for them.
+- D7 (2026-12-31, adviser, asked by part 1): whoever presents sees the number of their followers in the presentation bar, with the names in its tooltip, as in the top bar. Reason: a leader who presents is the one who most needs to know, and the top bar is not there then. Part 3 builds it, in the preview first.
+- D8 (2026-12-31, adviser, after the owner asked whether drawing together is slow): what the others draw, move and point at with the laser glides from one place to the next, as their pointers do on the canvas (RT-02.9), and jumps with reduced motion. Reason: places come ten times a second and would look jerky; measured in the preview, the page itself is not slower (10 to 13% busy, no task over 50 ms). Part 5 builds it, in the preview first.
+- D9 (2026-12-31, part 3): `presence` gets `place`: `canvas` (also beside the code), `code`, `docs` or `other` (two versions side by side, a review). Reason: Code view without a cursor was told as the docs (RT-08.4).
+- D10 (2026-12-31, part 3): a presentation that following began ends when the leader stops presenting or leaves, with the drawings made in it. After Stop, a pan or zoom of one's own, a circle's end or a lost connection it goes on as one's own. Escape and the bar's Stop presenting end both. Reason: only what the leader ends is ended for the follower, and nobody's drawings go because they panned.
+- D11 (2026-12-31, part 4): the server notes what each editor has of each drawing and compares, in place of a list of what is new, and tells a large drawing in several messages of about 8,000 points. Reason: undo, a new order and a late start need no case of their own, and 6 MB at once would hold up batches and the page.
+- D12 (2026-12-31, part 4): the steps of a message are taken or refused one by one, and `drawing_refused` names the strokes. Reason: the editor then knows what is not shared, and can send it again when there is room.
+- D13 (2026-12-31, part 4): 20 messages a second for long, and up to 200 at once. Reason: after a network that stood still an honest editor's messages come all together, and must not be refused.
+- D14 (2026-12-31, part 5): what the others share is kept for as long as the server has heard that the person presents, not for as long as they do. Reason: `presence` is not sent while nobody else is here, so stopping and starting alone brings no new `is_first`, and waiting for one would show nothing.
+- D15 (2026-12-31, part 5): the glide of D8 is worked out from the time alone (`drawing-glide.ts`): 100 ms from where a stroke or a laser shows to where it goes. What is new or comes with `is_first` is just there. Reason: the preview and the editor share it, and nothing is drawn again once it is where it goes.
+- D16 (2026-12-31, part 5): what the server has is worked out by applying each sent step to a copy, by the function that the receiver uses. Reason: a large drawing goes out in several messages with no case of its own.
+- D17 (2026-12-31, part 5): while nobody else is here nothing of the drawings is sent, but the toggle going off is. Reason: RT-02.7, and whoever comes must not find old drawings.
+- D18 (2026-12-31, adviser, for the owner): three more parts, since the owner found the shared drawing "too slow and laggy" and wants its speed and CPU measured. Measuring comes first and changes nothing of the feature. Reason: RT-09.8 only asks for no task over 50 ms, which a picture that stops ten times a second passes.
+- D19 (2026-12-31, part 7): smoothness and delay are measured between two real pages, the one drawing with the browser's own mouse, and only the cost with people who have no page. Reason: the sender in the editor is a suspect too, and people without a page would hide what it does.
+- D20 (2026-12-31, part 7): the server's processor time is read from `/proc/<id>/stat` on Linux and from `ps` elsewhere. Reason: `ps` tells whole seconds on Linux, too coarse for 10% of a core in 2.5 seconds.
+- D21 (2026-12-31, part 8, in place of D15's glide): each message says when it was sent, on a clock of the editor's own, and what comes is played 140 ms later beside the time that messages take, and up to 150 ms more when some come later than others. After a gap it goes on from where it stopped, faster until it is there. Reason: a delay that stays the same looks smooth, and one glide for each message that comes stops whenever the next one is late.
+- D22 (2026-12-31, part 8): the points of a stroke have no times of their own and are spread over the time since the message before; the laser's places have one each. Reason: a time for each point would be half as much memory again for the server, and the hand's pace within 100 ms is not seen.
+- D23 (2026-12-31, part 8): the laser's trail stays straight pieces between places 24 ms apart or more, and no curve is worked out. Reason: a circle of 150 px in a second then stays within a pixel, where 3 are allowed.
+- D24 (2026-12-31, part 9): a stroke by hand is drawn in pieces of 64 lines at any time, not only while it grows; one's own drawings are raw state whose strokes are replaced and never changed; the laser's glow is a gradient with the strengths of the blur, and the trail fades by an inline `opacity` in steps of 0.05. Reason: nothing is drawn anew when a stroke ends, undo and what is sent keep the same objects, and a line that keeps its opacity costs nothing in a frame. `stroke-opacity` was tried and went out again: it took more style work (9.1% where it was 2.2%).
+- D25 (2027-01-01, part 9): `totalGzipBytes` goes from 1,160,000 to 1,170,000. Reason: threads on the canvas, files kept with the diagram and this feature together measured 1,160,326, 326 bytes over; each fitted alone. `firstLoadGzipBytes` stays (182,236 of 190,000). It is allowed by the owner's rule of 2026-12-24.
+
+## Handoff
+
+- Done: parts 1 to 9. Part 9 drew strokes by hand in pieces (`stroke-pieces.ts`, `hand-stroke.svelte`), made one's own
+  drawings raw state, and made the laser cheaper (D24). The whole tables of the runs from before are in this file at `ac1bab88`.
+- **The numbers, side by side**, first attempts of the `performance` job, runs 52910322359, 52913777845 and 52924872795:
+
+  | | Before (`0c17207a`) | Smooth (part 8, `1f595aa9`) | Cheap (part 9, `704f6f43`) |
+  |---|---|---|---|
+  | The laser moves in so many frames | 86.6% | 100% | 100% |
+  | Its longest stop | 200 ms | 18 ms | 18 ms |
+  | Its trail is off by | 61.7 px | 1.2 px | 1.2 px |
+  | The same with messages up to 80 ms late | 72.8%, 150 ms, 28.6 px | 100%, 24 ms, 1.4 px | 100%, 21 ms, 1.2 px |
+  | From the pen to the other screen, stroke and laser, in the middle | 116 and 119 ms | 156 and 158 ms | 156 and 160 ms |
+  | Five move their pointers: busy, a frame | 4.0%, 0.67 ms | 4.8%, 0.80 ms | 7.2%, 1.21 ms |
+  | Five draw: busy, a frame | 9.1%, 1.53 ms | 12.0%, 2.01 ms | 22.1%, 3.72 ms |
+  | Five use the laser: busy, a frame | 11.3%, 1.90 ms | 20.3%, 3.41 ms | 23.3%, 3.90 ms |
+  | A frame with a stroke of 3,000 points over one of 100 | 1.50 | 1.48 | 0.98 |
+  | The same, 4 times slower | 1.49 | 1.43 | 1.14 |
+  | The server, of one core, while five draw | 1.2% | 1.6% | 2.8% |
+
+  The last run was on a slower processor (Intel Xeon Platinum 8573C; the two before did not print theirs): what part 9 does not
+  touch, the pointers, cost 1.5 times as much there. Over the pointers, the laser is 16.1 points busier (15.5 before part 9, on the
+  faster one) and five strokes 14.9 (7.2 before). 25 are allowed.
+
+- A second run of the same drawing code (52930636831 on `d4f74a98`, AMD EPYC 9V74, the pointers 5.7% busy): the laser 14.2 points
+  busier than the pointers, five strokes 9.5, and a frame with 3,000 points costs 1.39 times one with 100, or 0.96 with a processor
+  four times slower.
+- So the laser is about a quarter cheaper, allowing for the processor. The ratio of the long stroke varies between runs (0.98
+  and 1.39, 1.5 allowed); its script alone is surely cheaper (0.29 and 0.33 ms a frame, 0.58 before). **Five short strokes are
+  not cheaper**: they cost a tenth to a third more than after part 8, which may be the runners.
+- `stroke-opacity` for the laser's trail was tried first (`494a8f6d`) and went out again: 9.1% style, 26.9 points busier.
+- **On a slow runner RT-08.7 is near its limit**: it failed once on `494a8f6d` (a task of 55 ms, 50 allowed) and passed on
+  `704f6f43`, with no change to it between them.
+- Mended in part 9 besides: four server test files were missing in `scripts/ci/server-tests-on-both-databases.ts`, and the
+  recorder found no laser in the design preview.
+- **Merged in** (2027-01-01): `develop` with 0.1.0-beta.4, the files that hold the diagram, the docs in the palette, the threads on
+  the canvas and the landing page (#1506), and `docs/fold-beta-4` (#1529). `canvas-threads` used `showArea` of the viewport, which
+  this task had renamed: it is there again, and ends following as every move of one's own does, in the editor and the preview.
+  Pins are not drawn while presenting in either canvas, so no drawing can move one (read in the code, no test of its own).
+- **After those merges, before the last two**: on `cd2bc01d` every check passed but `js`, by 326 bytes of the whole app's size (D25).
+  `performance` on `e4da340d` (run 53054584471, Intel Xeon Platinum 8573C): the laser 16.0 points busier than the pointers, five
+  strokes 14.0, a frame with 3,000 points 1.18 times one with 100. All 50 tests passed, RT-08.7 in its second attempt only.
+- **RT-08.7 is the one to watch**: following somebody who pans had a task of 59 ms in the first attempt of that run and one of 55 ms
+  on `494a8f6d`, 50 allowed. Its long frames are rendering and no script. Part 9 changed nothing of it, and nobody looked into it.
+- **PR-04.1 looks like a flake**: `pr_04_1_an_apply_whose_browser_hung_up_is_stored_and_told` in
+  `crates/dbtablesketch-server/tests/proposal_moment.rs`, job 163874350969 on `d4f74a98`, panicked at line 280 with "the batch is
+  told" after 20 seconds without a message. It passed in every other run. The cause is not known.
+- CI on the newest commit is open while this is written. `gh pr ready 1482` runs once every check there has passed, with no
+  further commit.
+- For the fold: RT-08.1 to RT-08.7 and RT-09.1 to RT-09.11 are not ticked. `docs/plans/acceptance/README.md` has the fold's ticked
+  numbers with 1453 criteria in all, since RT-09 has 11. The comment in `performance-budgets.json` names this README for D25.
+- The recorder of the measurements reads the end of a stroke from the last path in the person's layer, the laser from
+  `data-laser-dot` and the trail from every `line` and `path` beside the drawings. When these elements or the messages of
+  `drawing-sender.ts` change, change `drawing-smoothness-pages.ts` with them.
+- Nobody has looked at parts 2, 3, 5, 8 and 9 in a browser: the glide, and the laser's glow as a gradient in place of a blur.
+- Memory for drawings (computed, not measured): 512 KiB counted for a connection, so 2.5 MiB for 5 people at
+  the bound, at most about 5 MiB since a growing list keeps room; what each of the 5 has been told adds about
+  60 KiB for each drawing of 500 strokes, 1.2 MiB in all.
+- How it works: `FollowedPerson.presentAlong` begins and ends presenting through `PresentingAlong`, which the
+  editor gives (`presentAlong` in `diagram-editor.svelte`: leaves the field being typed in, clears the
+  selection, does not fit the view). It waits while the docs, two versions or a review are in front.
+  `PeopleHere` keeps `followings`, `followers`, `isWatchedPresenting` and `watchedPlaceAway`; who follows whom is
+  pure, in `who-follows-whom.ts`, which the preview uses as well. Somebody with two tabs: view and presenting
+  come from the tab with a canvas that was heard of last, whom they follow from the tab heard of last.
+- How drawing together works: `DrawingTogether` (`presence.drawings`) has the toggle, `DrawingSender` and
+  `SharedDrawings`. `DiagramPresence` tells it when a `presence` went out (`setKnownToPresent`), which is false
+  again with each new or lost connection: then the server has nothing and all is sent anew after the next one.
+  The toggle stays as it was over a lost connection, and is not in the bar meanwhile (`presence.sharing`).
+  `LiveSession.sendDrawing` answers false while `bufferedAmount` is not 0, and the sender tries again 100 ms later.
+- What was refused is left out until something is erased, a text that is too long until it changes, a stroke
+  that is too long for good. "There are too many drawings to share." goes a second after nothing is refused any
+  more. After `too_many_messages` all begins anew after a second. A stroke put while a refusal is on its way can
+  name the refused one as `before`, and then lies on top for the others: seen, and left so.
+- The others' drawings are in `other-people-layer.svelte`, which only a server loads, under one's own (z-1999).
+  Somebody with two tabs does not see in one what they draw in the other.
+- For the adviser: RT-02.5 says "once", which RT-08.1 replaces; reword it at the fold. `profile-photo` part 3
+  changes the same live messages: here three fields were added after `view` everywhere.
+- Choices for the owner's look: Stop presenting in the bar ends following too, as Escape does (changed in the
+  preview as well; its tooltip already said "Escape"); D10; the number of followers stands left of Full
+  screen in the bar. From before: the frame's name and Stop stand under the canvas toolbar, and at the top
+  while presenting; the followed avatar has a ring in its color; an eye with the number of followers stands
+  beside the avatars, and not on a phone, where the menu says "Follows you"; Escape clears a selection first
+  and ends following second; who shares is a line of its own under the bar's buttons; the toggle has the cast
+  icon. Dragging a table to the canvas's edge scrolls and does not end following. A table that is being
+  dragged when the leader begins to present goes back to its place, since presenting is read-only (read in the
+  code, not tried).
+- Decisions: D1 to D25.
+- Files: `apps/web/src/lib/features/canvas-ui/presentation/` (`drawing-together.svelte.ts`, `drawing-sender.ts`,
+  `drawing-steps.ts`, `shared-drawings.svelte.ts`, `drawing-glide.ts`, `drawing-server-copy.ts` for the tests),
+  `apps/web/src/lib/features/canvas/other-people-layer.svelte`, `apps/web/src/lib/features/live/live-session.svelte.ts`,
+  `apps/web/src/lib/features/presence/` (`who-follows-whom.ts`, `followed-person.svelte.ts`,
+  `people-here.svelte.ts`, `diagram-presence.svelte.ts`, `followers-count.svelte`, `people-avatars.svelte`,
+  `following-frame.svelte`), `apps/web/src/lib/features/canvas-ui/presentation/presentation-bar.svelte`,
+  `apps/web/src/lib/features/canvas/diagram-canvas.svelte`, `apps/web/src/lib/features/shell/diagram-editor.svelte`,
+  `apps/web/src/lib/state/viewport-state.svelte.ts`, `packages/core-protocol/src/live.ts`,
+  `crates/dbtablesketch-server/src/features/live/` (`shared_drawings.rs`, `messages.rs`, `outgoing_queue.rs`,
+  `connection.rs`), `docs/plans/09-core-interface.md`.
+- Open questions: none.

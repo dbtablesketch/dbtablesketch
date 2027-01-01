@@ -1,0 +1,19 @@
+// The shop of the harbour
+Table customers {
+  id int [pk]
+  name text // shown on the bill
+}
+
+// Filled by the web shop
+Table orders { // one for each visit
+  id int [pk]
+  customer_id int
+  // in cents
+  total int
+}
+
+Ref: orders.customer_id > customers.id
+
+// Mine: not finished
+Table baskets {
+  id int [pk

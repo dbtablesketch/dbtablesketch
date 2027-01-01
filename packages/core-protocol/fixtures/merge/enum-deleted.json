@@ -1,0 +1,63 @@
+{
+  "about": "The enum changed here and deleted in the other file",
+  "mine": [
+    [
+      "add",
+      "/schema/enums/0/values/2",
+      {
+        "name": "gone",
+        "comment": ""
+      }
+    ]
+  ],
+  "other": [
+    [
+      "set",
+      "/schema/tables/1/columns/2/type",
+      {
+        "name": "text",
+        "params": [],
+        "array_dims": 0
+      }
+    ],
+    ["remove", "/schema/enums/0"]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "enum e-status deleted",
+        "kind": "enum",
+        "id": "e-status",
+        "name": "post_status",
+        "table_name": null,
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "rule": "missing_reference",
+        "also": [
+          {
+            "change": "changed",
+            "by": "mine",
+            "kind": "enum",
+            "id": "e-status",
+            "name": "post_status",
+            "fields": ["values"]
+          },
+          {
+            "change": "changed",
+            "by": "other",
+            "kind": "column",
+            "id": "c-posts-status",
+            "name": "status",
+            "fields": ["type"]
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  }
+}

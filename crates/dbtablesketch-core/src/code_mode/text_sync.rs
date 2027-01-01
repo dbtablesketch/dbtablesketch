@@ -226,6 +226,7 @@ impl CoreState {
         self.make_edit(&edit);
         keep_text(self, text);
         self.code.is_written_text_due = false;
+        self.code.was_readable = false;
         self.code.abandon_reading();
         let number = self.code.next_step_number();
         self.history.add_text(number);
@@ -345,9 +346,12 @@ impl CoreState {
     }
 
     /// What the reader has to do next, given out once. One reading runs at a time: first the text
-    /// follows the diagram, then what was typed is read.
+    /// follows the diagram, then what was typed is read. A text of another document goes before both.
     pub(crate) fn next_code_reading(&mut self) -> Option<OutsideCodeReading> {
-        if !self.code.needs_reading() {
+        if let Some(reading) = self.code.next_other_reading() {
+            return Some(reading);
+        }
+        if !self.code.needs_own_reading() {
             return None;
         }
         write_text_if_needed(self);
@@ -425,6 +429,7 @@ pub(super) fn take_in_edits(
 ) -> Option<Vec<DbmlDiagnostic>> {
     state.code.know_reading(started.reading_id);
     state.code.is_checked = true;
+    state.code.was_readable = true;
     state.code.base_schema = None;
     let count = started.written_count.min(state.code.pending.len());
     let changes: Vec<PendingText> = state.code.pending.drain(..count).collect();

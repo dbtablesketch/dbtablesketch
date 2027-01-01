@@ -2,6 +2,7 @@
 // (PG-11.2, PG-11.3), with nothing written anywhere.
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { previewChangedFile } from "./preview-merge.ts";
 import { PreviewDiagram } from "./preview-diagram.svelte.ts";
 import { previewSampleFor } from "./preview-samples.ts";
 import { PreviewSaving, type PreviewFolder } from "./preview-saving.svelte.ts";
@@ -271,5 +272,70 @@ describe("preview saving", () => {
     expect(diagram.changeCount).toBe(2);
     diagram.redo();
     expect(diagram.changeCount).toBe(3);
+  });
+});
+
+describe("a linked file that changed elsewhere, on the preview", () => {
+  function savingWithChangedFile(show: string, reason: string | null = null) {
+    const takeFileChanges = vi.fn<() => void>();
+    const onMerged = vi.fn<(count: number) => void>();
+    const saving = new PreviewSaving({
+      canWriteFiles: true,
+      now: () => now,
+      saveDelayMilliseconds: 0,
+      isFileChangedOnDisk: true,
+      changedFile: previewChangedFile(show, reason),
+      takeFileChanges,
+      onMerged,
+    });
+    saving.place = "device";
+    saving.fileName = "orders.dbts.json";
+    saving.hasUnsavedChanges = true;
+    return { saving, takeFileChanges, onMerged };
+  }
+
+  test("PG-19.2 PG-19.7 the status says it, and Save merges without a question", async () => {
+    const { saving, takeFileChanges, onMerged } = savingWithChangedFile("file-changed-status");
+    saving.leaveChangedFile();
+    expect(saving.status).toEqual({ kind: "changed_elsewhere" });
+    await saving.save();
+    expect(saving.isMergeOpen).toBe(false);
+    expect(takeFileChanges).toHaveBeenCalledOnce();
+    expect(onMerged).toHaveBeenCalledExactlyOnceWith(3);
+    expect(saving.status.kind).toBe("saved");
+  });
+
+  test("PG-19.3 mine is chosen, all can be chosen, and what is taken is counted", async () => {
+    const { saving, onMerged } = savingWithChangedFile("merge");
+    await saving.save();
+    expect(saving.isMergeOpen).toBe(true);
+    expect(saving.mergeChoices).toEqual({});
+    saving.chooseMergeSideForAll("other");
+    expect(Object.values(saving.mergeChoices)).toEqual(saving.mergeConflicts.map(() => "other"));
+    saving.chooseMergeSide("orders.status/type", "mine");
+    await saving.mergeChangedFile();
+    expect(onMerged).toHaveBeenCalledExactlyOnceWith(3 + saving.mergeConflicts.length - 1);
+  });
+
+  test("PG-19.3 Cancel changes nothing, and the next Save asks with Mine chosen again", async () => {
+    const { saving, takeFileChanges, onMerged } = savingWithChangedFile("merge");
+    await saving.save();
+    saving.chooseMergeSideForAll("other");
+    saving.cancelMerge();
+    expect(saving.isMergeOpen).toBe(false);
+    expect(saving.status.kind).toBe("unsaved");
+    expect(takeFileChanges).not.toHaveBeenCalled();
+    expect(onMerged).not.toHaveBeenCalled();
+    await saving.save();
+    expect(saving.isMergeOpen).toBe(true);
+    expect(saving.mergeChoices).toEqual({});
+  });
+
+  test("PG-19.8 a file that cannot be merged asks the old choice with its reason", async () => {
+    const { saving } = savingWithChangedFile("merge-refused", "other_is_locked");
+    await saving.save();
+    expect(saving.isMergeOpen).toBe(false);
+    expect(saving.isFileChangedOpen).toBe(true);
+    expect(saving.mergeRefusal).toBe("other_is_locked");
   });
 });

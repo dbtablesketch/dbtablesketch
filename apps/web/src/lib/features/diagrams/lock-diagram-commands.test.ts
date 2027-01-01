@@ -30,6 +30,8 @@ type SetUp = {
   savePlace?: string | null;
   downloadFileName?: string | null;
   saved?: SaveResult;
+  /** Why what changed elsewhere could not be taken in. */
+  refused?: SaveResult;
 };
 
 function setUp(options: SetUp = {}) {
@@ -44,6 +46,7 @@ function setUp(options: SetUp = {}) {
   const controller = {
     status: "ready",
     save,
+    mergeBeforeLock: async () => ({ refused: options.refused ?? null, merged: null }),
     linkedFile: null,
     endedAccess: null,
     storageProblemReason: null,
@@ -113,6 +116,15 @@ describe("Lock diagram", () => {
       description: "The core stopped.",
     });
     expect(save).not.toHaveBeenCalled();
+  });
+
+  test("PG-19.8 with Cancel in the question about changes made elsewhere nothing is locked or saved", async () => {
+    const { commands, steps } = setUp({
+      refused: { ok: false, reason: "file_changed", fileName: "blog.dbts.json" },
+    });
+    await commands.setDiagramLocked(true);
+    expect(steps).toEqual([]);
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   test("DM-12.3 does nothing where the diagram cannot be saved, such as beside another tab", async () => {
