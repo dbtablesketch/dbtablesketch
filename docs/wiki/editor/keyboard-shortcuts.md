@@ -1,5 +1,6 @@
 ---
 title: Keyboard shortcuts
+searchTitle: Keyboard shortcuts of the ER diagram editor
 description: Every keyboard shortcut of the editor for Windows, Linux and Mac, and how to work without a mouse or with a screen reader.
 ---
 

@@ -1,5 +1,6 @@
 ---
 title: Snapshot links
+searchTitle: Share a copy of a diagram without an account
 description: Share a copy of a diagram without an account, from this site or from a server's playground.
 ---
 

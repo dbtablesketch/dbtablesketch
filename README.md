@@ -16,17 +16,37 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE">
-    <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
   <a href="https://github.com/shibbirweb/dbtablesketch/releases">
-    <img alt="Newest release" src="https://img.shields.io/github/v/release/shibbirweb/dbtablesketch?include_prereleases&label=release"></a>
+    <img alt="Newest release" src="https://img.shields.io/github/v/release/shibbirweb/dbtablesketch?include_prereleases&sort=semver&label=release"></a>
   <a href="https://github.com/shibbirweb/dbtablesketch/actions/workflows/ci.yml">
     <img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/shibbirweb/dbtablesketch/ci.yml?branch=develop&label=ci"></a>
+  <a href="https://dbtablesketch.com">
+    <img alt="Whether the website is up" src="https://img.shields.io/website?url=https%3A%2F%2Fdbtablesketch.com&label=website"></a>
+  <a href="https://github.com/shibbirweb/dbtablesketch/commits/develop">
+    <img alt="Last commit" src="https://img.shields.io/github/last-commit/shibbirweb/dbtablesketch/develop"></a>
+  <a href="LICENSE">
+    <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
+</p>
+
+<p align="center">
+  <a href="https://dbtablesketch.com/docs/editor/databases/">
+    <img alt="Databases: PostgreSQL, MySQL, MariaDB, SQL Server and SQLite" src="https://img.shields.io/badge/databases-PostgreSQL%20%7C%20MySQL%20%7C%20MariaDB%20%7C%20SQL%20Server%20%7C%20SQLite-336791.svg"></a>
+  <a href="https://dbtablesketch.com/docs/self-hosting/docker/">
+    <img alt="Docker image for amd64 and arm64" src="https://img.shields.io/badge/docker-amd64%20%7C%20arm64-2496ED.svg?logo=docker&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <a href="Cargo.toml">
+    <img alt="Written in Rust" src="https://img.shields.io/badge/Rust-000000.svg?logo=rust&logoColor=white"></a>
+  <a href="apps/web">
+    <img alt="App made with Svelte 5" src="https://img.shields.io/badge/Svelte%205-FF3E00.svg?logo=svelte&logoColor=white"></a>
+  <a href="package.json">
+    <img alt="Tools run with Bun" src="https://img.shields.io/badge/Bun-14151A.svg?logo=bun&logoColor=white"></a>
   <a href="https://github.com/shibbirweb/dbtablesketch/issues/new/choose">
     <img alt="Issues and ideas are welcome" src="https://img.shields.io/badge/issues%20and%20ideas-welcome-brightgreen.svg"></a>
 </p>
 
-DBTableSketch is an open source tool for database diagrams (ER diagrams). Draw your tables on a canvas or write them as [DBML](https://dbtablesketch.com/docs/editor/code-mode/), and each side follows the other. Use it [in your browser](https://dbtablesketch.com/app/) without an account, or run it on your own server and work on a diagram together.
+**DBTableSketch is a free, open source ER diagram (ERD) tool and database schema designer.** Turn SQL into a diagram, draw your tables on a canvas, or write them as [DBML](https://dbtablesketch.com/docs/editor/code-mode/). Canvas and code follow each other. Use it [online in your browser](https://dbtablesketch.com/app/) without an account, or run it on your own server and work on a diagram together.
 
 ## Features
 
@@ -36,9 +56,11 @@ DBTableSketch is an open source tool for database diagrams (ER diagrams). Draw y
 - ⌨️ **Code beside the canvas**: edit the same diagram as DBML, and see each change on the other side.
 - 📥 **Import what you have**: SQL, DBML, a Rails `schema.rb`, or a file from GitHub.
 - 📤 **Export what you need**: SQL, DBML, migrations for Laravel and AdonisJS, PNG, SVG, WebP, JPG and PDF.
+- 🧩 **Templates to start from**: an online shop, a blog, a project tracker, a booking site and a school, each a complete diagram.
 - 🩺 **Issues with fixes**: a missing primary key, a foreign key without an index and more, found while you draw.
 - 🕘 **Versions**: tag a diagram, compare two versions and restore one.
 - 📖 **Docs from the diagram**: a page for each table that you can search, or a data dictionary as PDF.
+- 🎤 **Made for presenting**: show the canvas alone, and draw on it with a pen, arrows and a laser pointer.
 - 🤖 **Works with any AI chat**: copy the schema and your question, paste the answer, and look at the changes before you apply them.
 - 🔒 **Private by default**: in the browser app, a diagram stays on your computer.
 - 📴 **Works without a network**: once you have visited the browser app, it opens offline too, and you can install it.
@@ -67,7 +89,7 @@ Run DBTableSketch on your own server, for yourself or for your team. It has ever
 
 ## Quick start
 
-**In the browser:** open [the app](https://dbtablesketch.com/app/). There is nothing to install.
+**In the browser:** open [the app](https://dbtablesketch.com/app/). There is nothing to install. New here? The guided tour shows the editor on an example.
 
 **On your own server**, with Docker:
 
@@ -75,7 +97,7 @@ Run DBTableSketch on your own server, for yourself or for your team. It has ever
 docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:latest
 ```
 
-The tag `latest` is there from version 1.0.0 on. Before that release, write `beta` in its place. Without Docker, run [a single file](https://dbtablesketch.com/docs/self-hosting/binaries/) for Linux, macOS or Windows.
+The tag `latest` is there from version 1.0.0 on. Before that release, write `beta` in its place. Version 1.0.0 also brings [a single file](https://dbtablesketch.com/docs/self-hosting/binaries/) for Linux, macOS and Windows, to run it without Docker.
 
 Then open `http://localhost:8080` and create the admin account. Until you do, anybody who can open the address can create it: [Run it with Docker](https://dbtablesketch.com/docs/self-hosting/docker/) shows how to protect it with a setup token, and has a Compose file.
 

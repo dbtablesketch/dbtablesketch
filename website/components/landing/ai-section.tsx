@@ -120,12 +120,7 @@ export function AiSection({ shownRelease }: { shownRelease: ShownRelease | null 
           ))}
           {shownRelease !== null && hasServerAi(shownRelease.version) && <ServerAiCard />}
         </ul>
-        <DocsLinks
-          links={[
-            { docsPath: "/docs/ai-and-programs/your-own-ai/", label: "How to use your own AI" },
-          ]}
-          tint={tintStyle("blue")}
-        />
+        <DocsLinks searchPageIds={["ai-er-diagram"]} tint={tintStyle("blue")} />
       </div>
     </section>
   );

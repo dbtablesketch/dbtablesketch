@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { basePath } from "@/lib/base-path";
 import { wikiFolder } from "@/lib/content-root";
 import { docsPageOrder } from "@/lib/docs/docs-page-order";
 import { installWithAiPrompt } from "@/lib/download/install-with-ai";
 import { loadShownRelease } from "@/lib/download/load-shown-release";
 import { loadReferencePages } from "@/lib/reference/reference-pages";
+import { pageAddress, siteAddress } from "@/lib/site-address";
 import { source } from "@/lib/source";
 
 import type { LlmsSite } from "./llms-text";
@@ -32,13 +32,14 @@ export function loadLlmsSite(): LlmsSite {
     return {
       title: docsPage.data.title ?? "",
       description: docsPage.data.description ?? "",
-      url: `${basePath}${docsUrl}`,
+      url: pageAddress(docsUrl),
+      file: docsPage.path,
       markdown: readFileSync(join(contentFolder, docsPage.path), "utf8"),
     };
   });
   const shownRelease = loadShownRelease();
   return {
-    basePath,
+    siteAddress,
     pages,
     installWithAiPrompt: shownRelease === null ? null : installWithAiPrompt(shownRelease),
     shownRelease:

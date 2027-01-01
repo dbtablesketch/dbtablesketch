@@ -1,5 +1,6 @@
 ---
 title: Public links
+searchTitle: Share an ER diagram with a public link
 description: Give a diagram on your server a link that anyone can open, copy it for a README, and take it back.
 ---
 

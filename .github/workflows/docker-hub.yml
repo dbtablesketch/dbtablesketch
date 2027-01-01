@@ -1,0 +1,88 @@
+# Docker Hub (SV-02.10, docs/plans/08-releases.md, Workflows). Runs when Publish beta or Publish
+# stable has finished, or by hand, and copies to Docker Hub what it lacks of the newest beta and the
+# newest stable image (scripts/release/docker-hub.ts). GitHub's registry stays the source.
+#
+# It is a workflow of its own, so that a problem with Docker Hub never holds a release back: the
+# release is out by then, and the next run, or one by hand, makes up for it. Nothing is built here.
+#
+# The account is in the repository's secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (an access
+# token with Read & Write). Without them the run says so and copies nothing.
+#
+# workflow_run runs this file from the default branch, never from a pull request.
+# Follows the gate rules (scripts/ci/workflow-gates.ts): no job-level if, a `passed` gate.
+name: Docker Hub
+
+on:
+  workflow_run:
+    workflows: [Publish beta, Publish stable]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: docker-hub
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  copy:
+    name: copy to docker hub
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Is there an account?
+        id: account
+        run: |
+          if [ "$HAS_ACCOUNT" = "true" ]; then
+            echo "is_set=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_set=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are not both set, so nothing is copied to Docker Hub."
+          fi
+        env:
+          HAS_ACCOUNT: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+      - if: steps.account.outputs.is_set == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: steps.account.outputs.is_set == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: steps.account.outputs.is_set == 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: steps.account.outputs.is_set == 'true'
+        name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - if: steps.account.outputs.is_set == 'true'
+        name: Copy what Docker Hub lacks
+        run: bun scripts/release/docker-hub.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  passed:
+    name: docker hub passed
+    if: always()
+    needs: [copy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun scripts/ci/gate.ts
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}

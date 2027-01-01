@@ -1,5 +1,6 @@
 ---
 title: Documentation of a diagram
+searchTitle: Make documentation from an ER diagram
 description: Read a diagram as documentation, with a page for each table, search, links to a single column and a PDF to print or send.
 ---
 

@@ -1,5 +1,6 @@
 ---
 title: Large diagrams and working offline
+searchTitle: Large ER diagrams and working offline
 description: Keep a diagram with hundreds of tables fast and readable, see how much memory it uses, install the app and work without a connection.
 ---
 
