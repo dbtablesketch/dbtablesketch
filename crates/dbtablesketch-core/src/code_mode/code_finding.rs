@@ -156,7 +156,7 @@ impl JobWork for CodeFindingJob {
                     WrittenObject::Table(_) => DbmlBlockKind::Table,
                     WrittenObject::Relationship(..) => DbmlBlockKind::Relationship,
                 };
-                id_of_written(schema, &written).map(|id| DbmlBlockObject { kind, id })
+                id_of_written(schema, written).map(|id| DbmlBlockObject { kind, id })
             }),
         });
         answer_as_json(&DbmlLocateResult {

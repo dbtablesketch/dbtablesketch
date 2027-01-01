@@ -9,6 +9,8 @@
 
 mod columns;
 #[cfg(test)]
+mod duplicate_relationship_tests;
+#[cfg(test)]
 pub(crate) mod every_operation_tests;
 #[cfg(all(feature = "live", feature = "dbml-import"))]
 mod follow_blocks;
@@ -34,7 +36,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::diagnostics::{Diagnostic, Severity, diagnose};
 use super::mapping::{ProjectDetails, map_to_schema};
-use super::matching::keep_known_objects;
+use super::matching::{forget_known_links, keep_known_text};
 use super::parser::{ParsedText, parse};
 use super::reread::KnownText;
 use super::syntax_tree::NodeView;
@@ -50,6 +52,7 @@ use relationships::MovedRelationships;
 #[cfg(all(feature = "live", feature = "dbml-import"))]
 pub(super) use follow_blocks::BlockNames;
 pub(super) use names::Names;
+pub(super) use relationships::is_same_relationship;
 pub use text_changes::TextReplacement;
 pub(super) use text_changes::{bytes, line_end_of, replaced};
 use written_blocks::{BlockPlaces, WrittenBlocks};
@@ -60,7 +63,7 @@ pub struct ReadText {
     /// The text itself.
     pub text: String,
     parsed: ParsedText,
-    /// Whether the mapping left something out or changed it.
+    /// Whether the mapping left something out or changed it, or the text links columns twice.
     has_problems: bool,
     /// The schema it says, with the ids of the diagram it was compared with.
     pub schema: SchemaSection,
@@ -79,12 +82,14 @@ impl ReadText {
         new_id: &mut dyn FnMut() -> Id,
     ) -> Self {
         let parsed = parse(&text);
-        let mapped = map_to_schema(&parsed, dialect);
+        let mut mapped = map_to_schema(&parsed, dialect);
+        let has_problems = !mapped.problems.is_empty();
+        forget_known_links(&mut mapped, known);
         let diagnostics = diagnose(&text, &parsed, &mapped, dialect);
         Self {
-            schema: keep_known_objects(mapped.schema, known, new_id),
+            schema: keep_known_text(mapped.schema, mapped.linked_again, known, new_id),
             project: mapped.project,
-            has_problems: !mapped.problems.is_empty(),
+            has_problems,
             text,
             parsed,
             diagnostics,
@@ -117,7 +122,7 @@ impl ReadText {
     ) -> Self {
         let mapped = map_to_schema(&self.parsed, dialect);
         Self {
-            schema: keep_known_objects(mapped.schema, known, new_id),
+            schema: keep_known_text(mapped.schema, mapped.linked_again, known, new_id),
             ..self
         }
     }
