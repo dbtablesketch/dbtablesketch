@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/every-engine` | 2027-01-02 |
 | Branch | `feat/every-engine` from `origin/develop` at `13d14217`; each part pulls it first | 2027-01-02 |
 | Commits | `<type>:[#1596] summary` | 2027-01-02 |
-| Pull request | PULL_REQUEST (draft; part 5 marks it ready) | 2027-01-02 |
+| Pull request | #1602 (draft; part 5 marks it ready) | 2027-01-02 |
 | CI | every part | 2027-01-02 |
 | Issues | #1596; part sub-issues #1597 to #1601 (label `part`) | 2027-01-02 |
 | Criteria | DR-08.7, new, written by part 1; the tests also name the criterion of the feature they check (tests name them; the adviser ticks them at the fold) | 2027-01-02 |
