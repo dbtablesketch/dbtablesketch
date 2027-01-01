@@ -759,7 +759,9 @@ const outcome = await changeReview.show({
   review's session opens the file the core wrote (`drawnFile`), the drawn
   document shares its tables with the two sides (`putBackRemoved`), and a newer
   review is drawn on the canvas of the one before, which keeps the view, the
-  selection and every table that is the same (`showReopenedDocument`)
+  selection and every table that is the same (`showReopenedDocument`). The
+  editor behind it is invisible, so its lists and its minimap wait
+  (`heldWhile`, `state/held-while.svelte.ts`) until it is uncovered
 - `window.reviewChanges` is `show` for the browser tests, only in builds with
   the design preview (`review-hook.ts`)
 

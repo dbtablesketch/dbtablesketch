@@ -2,9 +2,11 @@
 // the real binary: it ends on the newest state, on the canvas it began with.
 import type { Operation } from "@dbtablesketch/core-protocol";
 
+import { tableCount } from "../e2e/canvas-behavior-pages";
 import {
   changeAsSomebodyElse,
   changeReview,
+  closeReview,
   expectReview,
   handOverChanges,
   reviewCounts,
@@ -62,6 +64,21 @@ test("PR-03.6 PR-03.7 the last of several changes is in the review that stays, a
   await expect(reviewedTable(page, "users")).toHaveAttribute("data-change", "changed");
   expect(await canvas!.evaluate((element) => element.isConnected)).toBe(true);
   await expect(selectedNode).toHaveAttribute("data-id", "orders");
+
+  // The editor behind it waits with its lists, and has the newest state once it is on the screen again.
+  await changeAsSomebodyElse(adminPage, {
+    op: "table.add",
+    table: { id: "refunds", name: "refunds", columns: [] },
+  });
+  const newTable = changeReview(page)
+    .getByTestId("table-name")
+    .getByText("refunds", { exact: true });
+  await expect(newTable).toBeVisible();
+  await closeReview(page).click();
+  await expect(changeReview(page)).toHaveCount(0);
+  await expect(page.locator("[data-minimap-table]")).toHaveCount(18);
+  await expect(page.locator('[data-table-item="categories"]')).toContainText("sections_3");
+  await expect(tableCount(page)).toContainText(/(^|\D)18 tables/);
   await adminPage.context().close();
 });
 

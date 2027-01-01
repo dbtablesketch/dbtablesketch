@@ -34,6 +34,7 @@
   import { messages } from "#lib/i18n/en.ts";
   import type { CoreSession } from "#lib/state/core-session.svelte.ts";
   import type { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
+  import { heldWhile } from "#lib/state/held-while.svelte.ts";
   import { useLayoutState } from "#lib/state/layout-state.svelte.ts";
   import type { RenderCache } from "#lib/state/render-cache.svelte.ts";
   import { useViewportState } from "#lib/state/viewport-state.svelte.ts";
@@ -52,6 +53,8 @@
     documentVersion: number;
     /** Levels of detail and rectangles when zoomed out, from Preferences (CV-25). */
     isOptimizedViewOn: boolean;
+    /** Whether a screen of its own is over the editor: the minimap waits until it is gone. */
+    isCovered?: boolean;
     /** Shown in place of the minimap and the controls, as in the embed (SH-03.2). */
     controls?: Snippet | undefined;
     /** Who else is here (RT-02); null without a live connection. */
@@ -68,6 +71,7 @@
     renderCache,
     documentVersion,
     isOptimizedViewOn,
+    isCovered = false,
     controls,
     presence = null,
     layerOverObjects,
@@ -89,71 +93,83 @@
   const isNameOnlyLevel = $derived(
     viewport.zoom > 0 && detailForZoom(viewport.zoom, isOptimizedViewOn) === "compact",
   );
-  const drawnTableBoxes = $derived(
-    new Map(
-      index.tables.map((table) => [
-        table.id,
-        {
-          x: table.x,
-          y: table.y,
-          w: table.w,
-          h:
-            layout.columnDisplay === "names" || isNameOnlyLevel
-              ? tableHeaderHeight
-              : layout.columnDisplay === "keys"
-                ? table.keys_h
-                : table.h,
-        },
-      ]),
-    ),
+  const heldDrawnTableBoxes = heldWhile(
+    () => isCovered,
+    () =>
+      new Map(
+        index.tables.map((table) => [
+          table.id,
+          {
+            x: table.x,
+            y: table.y,
+            w: table.w,
+            h:
+              layout.columnDisplay === "names" || isNameOnlyLevel
+                ? tableHeaderHeight
+                : layout.columnDisplay === "keys"
+                  ? table.keys_h
+                  : table.h,
+          },
+        ]),
+      ),
   );
-  const minimapGroupRegions = $derived(
-    index.groups.flatMap((group): MinimapShape[] => {
-      const region =
-        groupRegionFor(index.tablesOf(group.id), (tableId) => drawnTableBoxes.get(tableId)) ??
-        index.groupRegionOf(group.id);
-      return region
-        ? [
-            {
-              id: group.id,
-              x: region.x,
-              y: region.y,
-              width: region.w,
-              height: region.h,
-              color: canvas.colorOf("group", group.id, group.color),
-            },
-          ]
-        : [];
-    }),
+  const drawnTableBoxes = $derived(heldDrawnTableBoxes.current);
+  const heldMinimapGroupRegions = heldWhile(
+    () => isCovered,
+    () =>
+      index.groups.flatMap((group): MinimapShape[] => {
+        const region =
+          groupRegionFor(index.tablesOf(group.id), (tableId) => drawnTableBoxes.get(tableId)) ??
+          index.groupRegionOf(group.id);
+        return region
+          ? [
+              {
+                id: group.id,
+                x: region.x,
+                y: region.y,
+                width: region.w,
+                height: region.h,
+                color: canvas.colorOf("group", group.id, group.color),
+              },
+            ]
+          : [];
+      }),
   );
-  const minimapTables = $derived(
-    index.tables.map((table): MinimapShape => ({
-      id: table.id,
-      x: table.x,
-      y: table.y,
-      width: table.w,
-      height: table.h,
-      color: canvas.colorOf("table", table.id, table.color),
-    })),
-  );
-  const minimapNotes = $derived(
-    [...index.entries.values()]
-      .filter((entry) => entry.kind === "note")
-      .map((note): MinimapShape => ({
-        id: note.id,
-        x: note.x,
-        y: note.y,
-        width: note.w,
-        height: note.h,
-        color: `var(--note-${
-          canvas.changeMarks
-            ? "gray"
-            : note.color && (noteColorNames as readonly string[]).includes(note.color)
-              ? note.color
-              : "yellow"
-        })`,
+  const minimapGroupRegions = $derived(heldMinimapGroupRegions.current);
+  const heldMinimapTables = heldWhile(
+    () => isCovered,
+    () =>
+      index.tables.map((table): MinimapShape => ({
+        id: table.id,
+        x: table.x,
+        y: table.y,
+        width: table.w,
+        height: table.h,
+        color: canvas.colorOf("table", table.id, table.color),
       })),
   );
+  const minimapTables = $derived(heldMinimapTables.current);
+  const heldMinimapNotes = heldWhile(
+    () => isCovered,
+    () =>
+      [...index.entries.values()]
+        .filter((entry) => entry.kind === "note")
+        .map((note): MinimapShape => ({
+          id: note.id,
+          x: note.x,
+          y: note.y,
+          width: note.w,
+          height: note.h,
+          color: `var(--note-${
+            canvas.changeMarks
+              ? "gray"
+              : note.color && (noteColorNames as readonly string[]).includes(note.color)
+                ? note.color
+                : "yellow"
+          })`,
+        })),
+  );
+  const minimapNotes = $derived(heldMinimapNotes.current);
   const minimapBounds = $derived(
     minimapBoundsAround(
       contentBoundsOf([
