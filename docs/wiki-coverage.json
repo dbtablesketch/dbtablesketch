@@ -611,5 +611,197 @@
   {
     "feature": "NV-12",
     "missing": "editor/canvas.md: the command palette also finds pages and headings of these docs, and opens them in a new tab"
+  },
+  {
+    "feature": "DM-01",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "The dashboard"
+  },
+  {
+    "feature": "DM-02",
+    "page": "working-together/access.md",
+    "heading": "Folders"
+  },
+  {
+    "feature": "DM-03",
+    "page": "editor/saving.md",
+    "heading": "Without a live connection"
+  },
+  {
+    "feature": "DM-04",
+    "page": "editor/saving.md",
+    "heading": "Name, copy and delete"
+  },
+  {
+    "feature": "DM-05",
+    "page": "editor/databases.md",
+    "heading": "Diagram settings"
+  },
+  {
+    "feature": "DM-06",
+    "page": "working-together/teams.md",
+    "heading": "Make a team"
+  },
+  {
+    "feature": "DM-07",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "The dashboard"
+  },
+  {
+    "feature": "DM-08",
+    "page": "editor/saving.md",
+    "heading": "Name, copy and delete"
+  },
+  {
+    "feature": "DM-09",
+    "page": "sharing/public-link.md",
+    "heading": "Make a diagram public"
+  },
+  {
+    "feature": "DM-10",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "The dashboard"
+  },
+  {
+    "feature": "DM-11",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "The dashboard"
+  },
+  {
+    "feature": "DM-12",
+    "missing": "editor/saving.md: File > Lock diagram for everybody, and View > Read-only for one tab; on a server also in access.md, proposals.md and live-editing.md"
+  },
+  {
+    "feature": "PG-01",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "The playground"
+  },
+  {
+    "feature": "PG-02",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "The playground"
+  },
+  {
+    "feature": "PG-03",
+    "page": "editor/saving.md",
+    "heading": "From the playground to your account"
+  },
+  {
+    "feature": "PG-04",
+    "page": "editor/links-and-tools.md",
+    "heading": "Links that open a diagram"
+  },
+  {
+    "feature": "PG-05",
+    "page": "sharing/snapshot-links.md",
+    "heading": "How long a link works"
+  },
+  {
+    "feature": "PG-06",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "The playground"
+  },
+  {
+    "feature": "PG-07",
+    "page": "sharing/snapshot-links.md",
+    "heading": "Snapshot links"
+  },
+  {
+    "feature": "PG-08",
+    "page": "editor/saving.md",
+    "heading": "Save"
+  },
+  {
+    "feature": "PG-09",
+    "page": "editor/saving.md",
+    "heading": "Linked files"
+  },
+  {
+    "feature": "PG-10",
+    "page": "index.md",
+    "heading": "Two ways to use it"
+  },
+  {
+    "feature": "PG-11",
+    "page": "editor/saving.md",
+    "heading": "Keep a diagram in a file"
+  },
+  {
+    "feature": "PG-17",
+    "page": "editor/saving.md",
+    "heading": "Autosave"
+  },
+  {
+    "feature": "PG-18",
+    "missing": "editor/large-diagrams.md, Work offline: install the app, open it without a network, a new version's Reload, double-click a file (Work offline says that opening needs a connection)"
+  },
+  {
+    "feature": "PG-19",
+    "missing": "editor/saving.md, When the file changed on disk: Save merges both sides and asks about conflicts only, also after Edit here (the page has the old question alone)"
+  },
+  {
+    "feature": "VH-01",
+    "page": "editor/versions.md",
+    "heading": "Tag a version"
+  },
+  {
+    "feature": "VH-02",
+    "page": "editor/versions.md",
+    "heading": "The History tab"
+  },
+  {
+    "feature": "VH-03",
+    "page": "editor/versions.md",
+    "heading": "Look at a version"
+  },
+  {
+    "feature": "VH-04",
+    "page": "editor/versions.md",
+    "heading": "Restore"
+  },
+  {
+    "feature": "VH-05",
+    "page": "editor/versions.md",
+    "heading": "Compare"
+  },
+  {
+    "feature": "VH-06",
+    "page": "sharing/public-link.md",
+    "heading": "What visitors see"
+  },
+  {
+    "feature": "VH-07",
+    "page": "editor/versions.md",
+    "heading": "Versions"
+  },
+  {
+    "feature": "VH-08",
+    "page": "editor/versions.md",
+    "heading": "Compare"
+  },
+  {
+    "feature": "AC-01",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "Your account"
+  },
+  {
+    "feature": "AC-02",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "Delete your account"
+  },
+  {
+    "feature": "AC-05",
+    "page": "self-hosting/email.md",
+    "heading": "A new password by email"
+  },
+  {
+    "feature": "AC-06",
+    "page": "self-hosting/email.md",
+    "heading": "Which emails go out"
+  },
+  {
+    "feature": "AC-07",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "Your photo"
   }
 ]
