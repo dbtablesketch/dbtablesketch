@@ -154,6 +154,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - PG-09.7, reworded: `saving-linked-files.spec.ts`, `saving-file-changed-notice.spec.ts`, `merge-linked-file.test.ts`.
 - axe in both themes: the preview's four states in `merge-dialog-preview.spec.ts`, the editor's dialog, message and old choices in `merge-keyboard.spec.ts`.
 - Known and left: a program that writes the file in the milliseconds between our last look and the end of our write is not seen. The playground's table cap makes one more reading of three documents, in one task, which is not measured.
+- PG-09.7 is ticked again in this branch, as the adviser asked (2027-01-01): PG-09 is Accepted, so the acceptance job fails on an open criterion of it. PG-19.1 to PG-19.9 are left for the fold.
 - Left: nothing but the checks and `gh pr ready`.
 - Decisions: D1 to D46.
 - Files: in `apps/web/src/lib/`: `features/diagrams/` (`file-merge.svelte.ts`, `merge-conflict-words.ts`, `merge-dialog.svelte`, `file-changed-notice.ts`, `browser-copy-merge.ts`, `diagram-storage-controller.svelte.ts`), `storage/browser-storage.ts`, `i18n/`; the specs named above; `performance-budgets.json`, `CHANGELOG.md`, `website/lib/landing/feature-comparison.ts`.
