@@ -48,6 +48,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - `core.wasm` is close to its budget and `feat/merge-changes` counts on the same bytes: keep the change small, without a new dependency or a second copy of a generic map. Never raise the budget here; when it does not fit, say so in Handoff and end blocked.
 - CI is busy: push once at the end of a part, not after every commit. This goes before the rule above about pushing after every commit.
 - Small Rust tests are allowed on the laptop for now (owner, 2027-01-01), one command at a time and only the tests of `dbml::edits`; then `cargo clean`. Everything else runs in CI. This goes before the rule above that no test runs on the laptop, for these tests alone.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
