@@ -132,28 +132,43 @@ test.describe("Landing page self-hosting", () => {
   );
 
   test(
-    "WS-07.9 with a release every feature of both editions is compared, more on demand",
+    "WS-07.9 with a release every feature of both editions is compared in groups that open",
     { tag: "@with-release" },
     async ({ page }) => {
       await page.goto(`${basePath}/`);
       const compare = page.locator("section#compare");
-      const shownRows = compare.locator("[data-compared-feature]:visible");
       const allRows = compare.locator("[data-compared-feature]");
-      const totalCount = await allRows.count();
-      await expect(shownRows).toHaveCount(12);
-      await expect(compare.getByRole("button", { name: "Show less" })).toHaveCount(0);
+      const list = compare.getByRole("region", { name: "Every feature of both editions" });
+      const tableHead = compare.getByRole("columnheader", { name: "Self-Hosted" });
+      const groupButtons = list.getByRole("button");
+      const groupCount = await compare.locator("[data-comparison-group]").count();
+      await expect(groupButtons).toHaveCount(groupCount);
 
-      await compare.getByRole("button", { name: "Show 25 more" }).click();
-      await expect(shownRows).toHaveCount(37);
-      await compare.getByRole("button", { name: "Show all" }).click();
-      await expect(shownRows).toHaveCount(totalCount);
-      await compare.getByRole("button", { name: "Show less" }).click();
-      await expect(shownRows).toHaveCount(12);
-      await expect(compare.getByRole("heading", { level: 2 })).toBeVisible();
+      // Only the basics are open at first, and a group opens and closes by itself.
+      await expect(list.getByRole("button", { expanded: true })).toHaveCount(1);
+      await expect(groupButtons.first()).toHaveAttribute("aria-expanded", "true");
+      await expect(allRows.first()).toBeVisible();
+      await expect(allRows.last()).toBeHidden();
+      const canvasGroup = list.getByRole("button", { name: /^Canvas/ });
+      const minimapRow = compare.locator('[data-compared-feature="Minimap"]');
+      await canvasGroup.click();
+      await expect(minimapRow).toBeVisible();
+      await expect(allRows.first()).toBeVisible();
+      await canvasGroup.click();
+      await expect(minimapRow).toBeHidden();
+
+      // The keyboard reaches the last row, and the head stays in view above it.
+      await groupButtons.last().press("Enter");
+      await list.focus();
+      await page.keyboard.press("End");
+      await expect(allRows.last()).toBeInViewport();
+      await expect(tableHead).toBeInViewport();
 
       // Differences leaves out what both have in the same way.
       await compare.getByRole("button", { name: "Differences" }).click();
-      await expect(compare.locator('[data-compared-feature="Minimap"]')).toHaveCount(0);
+      await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(0);
+      await expect(minimapRow).toHaveCount(0);
+      await list.getByRole("button", { name: /^Working together/ }).click();
       await expect(
         compare.locator('[data-compared-feature="Several people edit one diagram at once"]'),
       ).toBeVisible();

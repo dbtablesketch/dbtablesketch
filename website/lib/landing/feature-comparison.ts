@@ -84,6 +84,7 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
         "Diagrams shared with me, and stars",
         "Move a diagram between you and your teams",
       ),
+      ...mergedAfter("0.1.0-beta.3", onServer("Your own photo in place of initials")),
     ],
   },
   {
@@ -250,6 +251,7 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
         "Present the canvas alone",
         "Laser pointer, pen, highlighter, arrows and text",
       ),
+      ...mergedAfter("0.1.0-beta.3", inBoth("Move what you drew while presenting")),
     ],
   },
   {
@@ -348,6 +350,11 @@ function isNewerVersion(version: string, otherVersion: string): boolean {
 /** Whether the shown release is newer than the one the feature was merged after. */
 function isReleased({ mergedAfter: earlierVersion }: FeatureSource, shownVersion: string): boolean {
   return earlierVersion === undefined || isNewerVersion(shownVersion, earlierVersion);
+}
+
+/** Whether a server of the shown release has the assistant and the MCP server. */
+export function hasServerAi(shownVersion: string): boolean {
+  return isNewerVersion(shownVersion, "0.1.0-beta.3");
 }
 
 /**

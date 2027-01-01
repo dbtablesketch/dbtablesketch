@@ -23,10 +23,7 @@ export function HeroDiagram() {
         aria-hidden="true"
         className="absolute -inset-6 -z-10 rounded-[3rem] bg-linear-to-br from-(--table-blue)/10 to-(--table-teal)/8 blur-3xl max-sm:hidden"
       />
-      <div
-        data-hero-view={chosenView}
-        className="overflow-hidden rounded-2xl border bg-fd-card shadow-xl"
-      >
+      <div data-hero-view={chosenView} className="rounded-2xl border bg-fd-card shadow-xl">
         <div className="flex items-center justify-between gap-3 border-b p-1.5 sm:pl-4">
           <span aria-hidden="true" className="text-sm font-semibold max-sm:hidden">
             My schema
@@ -60,7 +57,11 @@ export function HeroDiagram() {
             })}
           </div>
         </div>
-        <ErDiagramIllustration view={chosenView} />
+        <div className="relative">
+          {/* The canvas's grid goes on behind the whole hero, from the same corner. */}
+          <div aria-hidden="true" className="blueprint-grid hero-grid absolute -z-10" />
+          <ErDiagramIllustration view={chosenView} />
+        </div>
       </div>
     </div>
   );
