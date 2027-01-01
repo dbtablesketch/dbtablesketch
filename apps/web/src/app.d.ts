@@ -26,7 +26,7 @@ declare global {
   /** Whether the app asks to count visits and counts them (WS-11.1): a deploy's static build with both IDs. */
   const __HAS_USAGE_ANALYTICS__: boolean;
   /** The IDs of Google Tag Manager and Google Analytics; null without `__HAS_USAGE_ANALYTICS__`. */
-  const __GOOGLE_IDS__: import("@dbtablesketch/usage-analytics").GoogleIds;
+  const __GOOGLE_IDS__: import("../../../packages/usage-analytics/src/google-ids.ts").GoogleIds;
   /** True in `bun run dev` and in a build with PUBLIC_DESIGN_PREVIEW=true (design-preview-setting.ts). */
   const __HAS_DESIGN_PREVIEW__: boolean;
 }
