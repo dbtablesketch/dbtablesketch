@@ -4,7 +4,7 @@ body:
     id: what
     attributes:
       label: What you made
-      description: A diagram, a template, an integration or a write-up.
+      description: A diagram, a template, an integration or a write-up. Share only schemas you are allowed to show.
     validations:
       required: true
   - type: input

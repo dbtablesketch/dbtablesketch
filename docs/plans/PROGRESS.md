@@ -548,6 +548,8 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2027-01-01: The check of the live site found a page view that Google sends by itself, with a diagram's
   id (#1582). The counting is off until the fix, which the real container passed, is in `develop`.
 - 2027-01-01: The browser app's logo leads back to the website, as the owner missed it (#1584).
+- 2027-01-02: Discussions has its first posts, as the owner asked: a welcome, frequent questions, and one each for
+  showing designs and for ideas (#1611 to #1614). The forms say browser and own server in place of modes.
 - 2027-01-02: The README says what the tool is in the words people search for, and names templates, presenting
   and the tour (#1586).
 - 2027-01-02: The README has more badges, as the owner asked: the website, the last commit, the databases, the
