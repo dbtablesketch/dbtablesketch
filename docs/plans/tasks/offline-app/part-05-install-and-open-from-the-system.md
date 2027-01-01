@@ -21,6 +21,8 @@ A person installs the app from its menu and opens a diagram with a double click 
 - `window.launchQueue.setConsumer` gets `launchParams.files`, which are `FileSystemFileHandle`s, as from a drop: `droppedFile` in `apps/web/src/lib/storage/file-storage.ts` and `openFileInEditor` in `apps/web/src/lib/features/diagrams/open-file-command.ts` do the rest, link and stamp included. The queue keeps the files until somebody asks. The question of the first visit (PG-11.4) must not lie over the opened diagram.
 - Several files in one start are a case for browsers that ignore `launch_type`: the first opens here, the others as `openFileInNewWindow` in `file-transfer.ts` does it. Without a click a browser may block those windows: then a message names the files that were not opened.
 - After a reload of the start page the browser may hand over the same file once more (verify): opening it twice must do no harm.
+- **Commit, and do not push**, in place of every other line about pushing: the run on `82912686` is still open. At 13:01 it had 38 checks passed, `performance` and `wasm` among them, and none failed; `js` and `offline app` had not run. Look at it once more right before you end and mend what it shows.
+- `guided-tour` (#1547) part 4 runs beside this part and puts its card on both start pages, and its branch has Help > Take the tour in `menu-bar.svelte`, `command-registry.ts` and `editor-commands.ts`. Keep your changes in those files and in `browser-diagram-list.svelte` small and in a place of their own; that branch merges after this one.
 
 ## Code
 
