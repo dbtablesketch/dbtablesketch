@@ -20,6 +20,11 @@ The app knows what a file was when this diagram last met it.
 - The browser's own copy: what this tab opened or last saved. The recovery draft is made from exactly that, so the draft names it (its `savedAt` and bytes): a draft restored after another tab saved needs the old one. Drafts are keyed by the diagram, so a second tab writes over the first one's: see `recovery-drafts.ts` and keep that as it is.
 - A crash between the file's write and the store: the stamp is then the old one, the file looks changed, and its merge finds nothing to do. So the file is always written first.
 - Bytes are kept as they were read or written, not written anew.
+- **First, in a commit of its own: D26.** Today `leave_own_text` in `merging/merged_text.rs` lets the other's text through unread. Read it before the merge is accepted, in the way both requests wait for a text already (D25), and refuse with `code_has_errors` when it has errors and `mine` changed the schema, the name or the description since `base`. With nothing changed on my side it is still taken byte for byte, error included. Rust tests: both of these, and the case with my table drawn and the error mended afterwards, which shows what the refusal prevents. Take the line "Known and left" out of Handoff then, and say it in `09-core-interface.md`.
+- The run on `238b516d` is the first that measures `core.wasm` since part 3. Hold your first push until `js`, `rust (ubuntu-latest)`, `rust tests (SQLite)` and `server tests (PostgreSQL 15)` on it have ended, and mend what they show in a commit of its own. Write this part meanwhile.
+- If `core.wasm` is over 501,000 bytes, make the merge smaller where it is easy, then raise the budget by what is needed with about 500 bytes of room for #1530, and write the numbers in Handoff.
+- Heavy cargo runs stay in CI: on the laptop only the test file you work on.
+- #1512 (own AI keys) and #1519 (the lock) merge before this task. Merge develop in with a push you make anyway, not for its own sake, unless the pull request conflicts.
 
 ## Code
 
