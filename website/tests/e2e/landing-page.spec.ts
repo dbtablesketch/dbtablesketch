@@ -4,7 +4,6 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { exportFormats, importFormats, supportedDatabases } from "../../lib/landing/product-facts";
 import { aiSteps } from "../../lib/landing/ai-steps";
-import { diagramTemplates } from "../../lib/landing/diagram-templates";
 import { showcaseSlides } from "../../lib/landing/showcase-slides";
 import { basePath, siteOrigin } from "../../playwright.config";
 import { expectPathname } from "./app-deep-links";
@@ -51,7 +50,6 @@ test.describe("Landing page", () => {
       "presentation",
       "works-with",
       "features",
-      "templates",
       ...((await hasShownRelease(page)) ? ["work-together", "compare"] : []),
       "open-source",
     ]);
@@ -280,6 +278,15 @@ test.describe("Landing page", () => {
     // A short pull lets the slide go back to its place.
     await swipe(200, 180);
     await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
+
+    // Without a Pause button here, a tap on a tab stops the slides.
+    await expect(showcase.getByRole("button", { name: /the slides$/ })).toHaveCount(0);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto(`${basePath}/`);
+    const showcaseState = showcase.locator("[data-showcase]");
+    await expect(showcaseState).toHaveAttribute("data-showcase", "playing");
+    await tabs.nth(2).click();
+    await expect(showcaseState).toHaveAttribute("data-showcase", "paused");
   });
 
   test("WS-02.1 the AI section shows asking, reviewing and applying an answer", async ({
@@ -307,7 +314,7 @@ test.describe("Landing page", () => {
           .toBeGreaterThan(0);
       }
     }
-    await expect(ai.locator("[data-ai-feature-list] > li")).toHaveCount(3);
+    await expect(ai.locator("[data-ai-feature-list] > li:not([data-server-ai])")).toHaveCount(3);
   });
 
   test("WS-02.1 the presentation demo draws on the diagram and can be paused", async ({ page }) => {
@@ -342,7 +349,6 @@ test.describe("Landing page", () => {
     for (const target of [
       hero.getByRole("link", { name: "Open the app" }),
       showcase.getByRole("tab").first(),
-      showcase.getByRole("button", { name: "Play the slides" }),
     ]) {
       expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     }
@@ -352,23 +358,11 @@ test.describe("Landing page", () => {
       showcase.getByRole("tab"),
       page.locator("[data-edition-card]"),
       page.locator("[data-feature-list] > li"),
-      page.locator("[data-template-list] > li"),
     ]) {
       const edges = await items.evaluateAll((elements) =>
         elements.map((element) => element.getBoundingClientRect().right),
       );
       expect(Math.max(...edges)).toBeLessThanOrEqual(390);
-    }
-  });
-
-  test("WS-02.1 the templates section shows the app's templates", async ({ page }) => {
-    await page.goto(`${basePath}/`);
-    const templates = page.locator("section#templates");
-    await expect(templates.getByRole("heading", { level: 2 })).toBeVisible();
-    const cards = templates.locator("[data-template-list] > li");
-    await expect(cards).toHaveCount(diagramTemplates.length);
-    for (const [index, template] of diagramTemplates.entries()) {
-      await expect(cards.nth(index).getByRole("heading", { level: 3 })).toHaveText(template.name);
     }
   });
 
