@@ -16,12 +16,32 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE">
-    <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
   <a href="https://github.com/shibbirweb/dbtablesketch/releases">
-    <img alt="Newest release" src="https://img.shields.io/github/v/release/shibbirweb/dbtablesketch?include_prereleases&label=release"></a>
+    <img alt="Newest release" src="https://img.shields.io/github/v/release/shibbirweb/dbtablesketch?include_prereleases&sort=semver&label=release"></a>
   <a href="https://github.com/shibbirweb/dbtablesketch/actions/workflows/ci.yml">
     <img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/shibbirweb/dbtablesketch/ci.yml?branch=develop&label=ci"></a>
+  <a href="https://dbtablesketch.com">
+    <img alt="Whether the website is up" src="https://img.shields.io/website?url=https%3A%2F%2Fdbtablesketch.com&label=website"></a>
+  <a href="https://github.com/shibbirweb/dbtablesketch/commits/develop">
+    <img alt="Last commit" src="https://img.shields.io/github/last-commit/shibbirweb/dbtablesketch/develop"></a>
+  <a href="LICENSE">
+    <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
+</p>
+
+<p align="center">
+  <a href="https://dbtablesketch.com/docs/editor/databases/">
+    <img alt="Databases: PostgreSQL, MySQL, MariaDB, SQL Server and SQLite" src="https://img.shields.io/badge/databases-PostgreSQL%20%7C%20MySQL%20%7C%20MariaDB%20%7C%20SQL%20Server%20%7C%20SQLite-336791.svg"></a>
+  <a href="https://dbtablesketch.com/docs/self-hosting/docker/">
+    <img alt="Docker image for amd64 and arm64" src="https://img.shields.io/badge/docker-amd64%20%7C%20arm64-2496ED.svg?logo=docker&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <a href="Cargo.toml">
+    <img alt="Written in Rust" src="https://img.shields.io/badge/Rust-000000.svg?logo=rust&logoColor=white"></a>
+  <a href="apps/web">
+    <img alt="App made with Svelte 5" src="https://img.shields.io/badge/Svelte%205-FF3E00.svg?logo=svelte&logoColor=white"></a>
+  <a href="package.json">
+    <img alt="Tools run with Bun" src="https://img.shields.io/badge/Bun-14151A.svg?logo=bun&logoColor=white"></a>
   <a href="https://github.com/shibbirweb/dbtablesketch/issues/new/choose">
     <img alt="Issues and ideas are welcome" src="https://img.shields.io/badge/issues%20and%20ideas-welcome-brightgreen.svg"></a>
 </p>

@@ -550,3 +550,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2027-01-01: The browser app's logo leads back to the website, as the owner missed it (#1584).
 - 2027-01-02: The README says what the tool is in the words people search for, and names templates, presenting
   and the tour (#1586).
+- 2027-01-02: The README has more badges, as the owner asked: the website, the last commit, the databases, the
+  Docker image and what it is made with. The one of Docker Hub follows the first copy (#1609).
