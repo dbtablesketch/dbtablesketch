@@ -32,6 +32,7 @@ const todaysNames = [
   "dbtablesketch.editor-layout",
   "dbtablesketch.email-confirmation-token",
   "dbtablesketch.invitation-token",
+  "dbtablesketch.looked-for-new-version",
   "dbtablesketch.save-to-account",
   "dbtablesketch.saving-preferences",
   "dbtablesketch.sql-formatter",
