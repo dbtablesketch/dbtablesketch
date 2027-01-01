@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 319 / 340 features, 1463 / 1464 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 318 / 340 features, 1463 / 1465 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release with threads pinned on the canvas, a person's own AI key, following and drawing together, and usage analytics (Phase 4b); later phases get theirs before they start.
 
@@ -252,7 +252,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [PG-05](02-diagrams-and-storage.md#pg-05-optional-expiry-for-snapshot-links) | Optional expiry for snapshot links | Phase 2 | 4 | Accepted 2026-12-26 |
 | [PG-06](02-diagrams-and-storage.md#pg-06-imports-without-an-account) | Imports without an account | Phase 2 | 2 | Accepted 2026-12-26 |
 | [PG-07](02-diagrams-and-storage.md#pg-07-snapshot-links-without-an-account) | Snapshot links without an account | Phase 2 | 6 | Accepted 2026-12-26 |
-| [PG-08](02-diagrams-and-storage.md#pg-08-save-to-browser-storage) | Save to browser storage | Phase 1 | 10 | Accepted 2026-12-24 |
+| [PG-08](02-diagrams-and-storage.md#pg-08-save-to-browser-storage) | Save to browser storage | Phase 1 | 11 | In progress |
 | [PG-09](02-diagrams-and-storage.md#pg-09-open-upload-and-save-to-file) | Open, upload and save to file | Phase 1 | 10 | Accepted 2026-12-24 |
 | [PG-10](02-diagrams-and-storage.md#pg-10-static-mode-on-github-pages) | Static mode on GitHub Pages | Phase 1 | 3 | Accepted 2026-12-24 |
 | [PG-11](02-diagrams-and-storage.md#pg-11-save-as-dialog) | Save as dialog | Phase 1 | 5 | Accepted 2026-12-24 |

@@ -722,7 +722,9 @@ Phase 1, with linked files (PG-08.8, PG-09.5 to PG-09.8)
   2027-01-02, #1620). This replaces D5 of the saving plan, where a window asked
   where new diagrams are saved. Without a choice a new diagram opens unsaved,
   its work is kept as a recovery draft, and the first Save opens Save as, which
-  asks where. Preferences keeps where new diagrams are saved
+  asks where. Preferences keeps where new diagrams are saved. Until its first
+  change the tab's session remembers such a diagram when the page is left, not
+  a recovery draft, so a reload opens it and nothing lists it (PG-08.12)
 - Autosave (PG-17): a diagram saved to the browser or a linked file saves
   about a second after editing stops and at least every 20 seconds while
   editing goes on; on by default, switched off in the File menu. It never

@@ -205,6 +205,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 - SQL of a PostgreSQL diagram that you switched to MySQL or MariaDB runs there: defaults for UUIDs, foreign keys over several columns, sample times and checks are written as those databases take them.
 - Two relationships between the same columns each keep a line of their own in the code, and deleting one leaves the other.
+- A new diagram that you have not changed yet opens again after a reload. Before, the app said that it was not in this browser.
 - After you restore unsaved changes, you can go on editing at once. Before, the tab could say that the diagram was open in another tab.
 - A new name from the list of diagrams is no longer undone by another tab that has the diagram open.
 - While presenting, the view scrolls when you draw or move a drawing near its edge.
