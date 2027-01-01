@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://shibbir.me/dbtablesketch/app/">
+  <a href="https://dbtablesketch.com/app/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.webp">
       <img alt="DBTableSketch: a database diagram of an online shop on the canvas, and beside it the list of its tables with the columns of one open for editing" src=".github/assets/banner-light.webp" width="100%">
@@ -8,10 +8,10 @@
 </p>
 
 <p align="center">
-  <a href="https://shibbir.me/dbtablesketch/app/"><b>Open the app</b></a> ·
-  <a href="https://shibbir.me/dbtablesketch/docs/">Documentation</a> ·
-  <a href="https://shibbir.me/dbtablesketch/docs/self-hosting/docker/">Self-Hosted</a> ·
-  <a href="https://shibbir.me/dbtablesketch/changelog/">Changelog</a> ·
+  <a href="https://dbtablesketch.com/app/"><b>Open the app</b></a> ·
+  <a href="https://dbtablesketch.com/docs/">Documentation</a> ·
+  <a href="https://dbtablesketch.com/docs/self-hosting/docker/">Self-Hosted</a> ·
+  <a href="https://dbtablesketch.com/changelog/">Changelog</a> ·
   <a href="https://github.com/shibbirweb/dbtablesketch/discussions">Discussions</a>
 </p>
 
@@ -26,7 +26,7 @@
     <img alt="Issues and ideas are welcome" src="https://img.shields.io/badge/issues%20and%20ideas-welcome-brightgreen.svg"></a>
 </p>
 
-DBTableSketch is an open source tool for database diagrams (ER diagrams). Draw your tables on a canvas or write them as [DBML](https://shibbir.me/dbtablesketch/docs/editor/code-mode/), and each side follows the other. Use it [in your browser](https://shibbir.me/dbtablesketch/app/) without an account, or run it on your own server and work on a diagram together.
+DBTableSketch is an open source tool for database diagrams (ER diagrams). Draw your tables on a canvas or write them as [DBML](https://dbtablesketch.com/docs/editor/code-mode/), and each side follows the other. Use it [in your browser](https://dbtablesketch.com/app/) without an account, or run it on your own server and work on a diagram together.
 
 ## Features
 
@@ -67,7 +67,7 @@ Run DBTableSketch on your own server, for yourself or for your team. It has ever
 
 ## Quick start
 
-**In the browser:** open [the app](https://shibbir.me/dbtablesketch/app/). There is nothing to install.
+**In the browser:** open [the app](https://dbtablesketch.com/app/). There is nothing to install.
 
 **On your own server**, with Docker:
 
@@ -75,18 +75,18 @@ Run DBTableSketch on your own server, for yourself or for your team. It has ever
 docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:latest
 ```
 
-The tag `latest` is there from version 1.0.0 on. Before that release, write `beta` in its place. Without Docker, run [a single file](https://shibbir.me/dbtablesketch/docs/self-hosting/binaries/) for Linux, macOS or Windows.
+The tag `latest` is there from version 1.0.0 on. Before that release, write `beta` in its place. Without Docker, run [a single file](https://dbtablesketch.com/docs/self-hosting/binaries/) for Linux, macOS or Windows.
 
-Then open `http://localhost:8080` and create the admin account. Until you do, anybody who can open the address can create it: [Run it with Docker](https://shibbir.me/dbtablesketch/docs/self-hosting/docker/) shows how to protect it with a setup token, and has a Compose file.
+Then open `http://localhost:8080` and create the admin account. Until you do, anybody who can open the address can create it: [Run it with Docker](https://dbtablesketch.com/docs/self-hosting/docker/) shows how to protect it with a setup token, and has a Compose file.
 
 ## Documentation
 
-- [Getting started](https://shibbir.me/dbtablesketch/docs/getting-started/): a first diagram, by hand or from SQL
-- [Import](https://shibbir.me/dbtablesketch/docs/editor/import/) and [export](https://shibbir.me/dbtablesketch/docs/editor/export/)
-- [Code mode](https://shibbir.me/dbtablesketch/docs/editor/code-mode/) and the [DBML reference](https://shibbir.me/dbtablesketch/docs/reference/dbml/)
-- [Keyboard shortcuts](https://shibbir.me/dbtablesketch/docs/editor/keyboard-shortcuts/)
-- AI and programs: [any AI chat](https://shibbir.me/dbtablesketch/docs/ai-and-programs/your-own-ai/), [the assistant](https://shibbir.me/dbtablesketch/docs/ai-and-programs/assistant/), [the API](https://shibbir.me/dbtablesketch/docs/ai-and-programs/api-tokens/) and [MCP](https://shibbir.me/dbtablesketch/docs/ai-and-programs/connect-an-agent/)
-- Your own server: [configuration](https://shibbir.me/dbtablesketch/docs/self-hosting/configuration/), [HTTPS](https://shibbir.me/dbtablesketch/docs/self-hosting/https-and-proxy/), [backup and upgrade](https://shibbir.me/dbtablesketch/docs/self-hosting/backup-and-upgrade/)
+- [Getting started](https://dbtablesketch.com/docs/getting-started/): a first diagram, by hand or from SQL
+- [Import](https://dbtablesketch.com/docs/editor/import/) and [export](https://dbtablesketch.com/docs/editor/export/)
+- [Code mode](https://dbtablesketch.com/docs/editor/code-mode/) and the [DBML reference](https://dbtablesketch.com/docs/reference/dbml/)
+- [Keyboard shortcuts](https://dbtablesketch.com/docs/editor/keyboard-shortcuts/)
+- AI and programs: [any AI chat](https://dbtablesketch.com/docs/ai-and-programs/your-own-ai/), [the assistant](https://dbtablesketch.com/docs/ai-and-programs/assistant/), [the API](https://dbtablesketch.com/docs/ai-and-programs/api-tokens/) and [MCP](https://dbtablesketch.com/docs/ai-and-programs/connect-an-agent/)
+- Your own server: [configuration](https://dbtablesketch.com/docs/self-hosting/configuration/), [HTTPS](https://dbtablesketch.com/docs/self-hosting/https-and-proxy/), [backup and upgrade](https://dbtablesketch.com/docs/self-hosting/backup-and-upgrade/)
 
 ## Contributing
 

@@ -4,7 +4,7 @@ description: Make your first diagram by hand or from SQL, save it, and run DBTab
 ---
 
 The first sections use
-[the app on this site](https://shibbir.me/dbtablesketch/app/), with nothing
+[the app on this site](https://dbtablesketch.com/app/), with nothing
 to install. The last ones are about a server of your own, where people can work
 together.
 
@@ -22,7 +22,7 @@ nothing you change there is kept. **Next** and **Back** go from step to step, an
 
 ## Create a diagram
 
-1. Open [the app](https://shibbir.me/dbtablesketch/app/).
+1. Open [the app](https://dbtablesketch.com/app/).
 2. The first time, it asks **Where should new diagrams be saved?** Pick
    **Browser** and click **Save choice**. You can change this later in
    **Preferences**.

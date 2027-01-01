@@ -234,14 +234,15 @@ dbtablesketch.com unregistered. Register the domain soon.
 | --- | --- |
 | Product | DBTableSketch |
 | Repository | https://github.com/shibbirweb/dbtablesketch |
-| Static mode URL | https://shibbirweb.github.io/dbtablesketch/ (custom domain dbtablesketch.com later) |
+| Static mode URL | https://dbtablesketch.com/app/, with the website at the root (the owner's domain, 2027-01-01, #1567; before it https://shibbir.me/dbtablesketch/, which redirects) |
 | Rust crates | `dbtablesketch-core`, `dbtablesketch-server` |
 | npm package (frontend) | `dbtablesketch` |
 | Docker image | `ghcr.io/shibbirweb/dbtablesketch` |
 | Server binary | `dbtablesketch` (optional short alias `dbts`) |
 
-Note: a GitHub Pages project site is served under `/dbtablesketch/`, so the
-static build must use that base path (or `/` once the custom domain is set).
+Note: on its own domain the site is served at `/`. Without one, GitHub Pages
+serves a project site under `/dbtablesketch/`, and every build takes its base
+path from `PAGES_BASE_PATH`, so both work.
 
 ## D10. Deployment modes
 
@@ -279,15 +280,15 @@ How the frontend supports both
 - Single-threaded WASM only, since GitHub Pages cannot send the headers
   multi-threaded WASM needs
 
-GitHub Pages hosting details (https://shibbirweb.github.io/dbtablesketch/)
+GitHub Pages hosting details (https://dbtablesketch.com/)
 - The `.wasm` files ship in the same build folder as the JS and CSS
 - Deploy with a GitHub Actions workflow (build Rust to WASM, build the
   Svelte app, upload, deploy-pages). This skips Jekyll; if a branch deploy is
   ever used instead, add a `.nojekyll` file, or Jekyll drops folders that
   start with `_` (such as SvelteKit's `_app`)
-- Build with base path `/dbtablesketch/`; load WASM and worker files by
+- Build with the base path `/app`; load WASM and worker files by
   relative URL (`new URL('./x.wasm', import.meta.url)`) so they work under
-  the base path and later under the custom domain
+  any base path
 - Load WASM on the page with `WebAssembly.compileStreaming` and post the
   compiled modules to the workers (CR-04 D22), which needs the
   `application/wasm` content type (GitHub Pages sends it, spike #307; the

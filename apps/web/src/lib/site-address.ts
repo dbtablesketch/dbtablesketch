@@ -3,7 +3,7 @@
 import type { AppMode } from "./app-mode";
 
 /** The published website, for an app that is not on a site of its own. */
-const publishedSiteAddress = "https://shibbir.me/dbtablesketch/";
+const publishedSiteAddress = "https://dbtablesketch.com/";
 
 /** Where the site keeps its app (scripts/build-pages-site.ts). */
 const appFolder = "/app";

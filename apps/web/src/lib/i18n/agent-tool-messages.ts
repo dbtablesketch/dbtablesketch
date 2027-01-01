@@ -14,7 +14,7 @@ export const agentToolMessages = {
       ddl: "The schema as SQL: CREATE TABLE statements and what belongs to them.",
       dbml: "The schema as DBML.",
       patch:
-        'The schema as changes to an empty diagram, { "ops": [...] }, which can also place tables and add groups and notes. The format: https://shibbir.me/dbtablesketch/schema-patch-contract.json',
+        'The schema as changes to an empty diagram, { "ops": [...] }, which can also place tables and add groups and notes. The format: https://dbtablesketch.com/schema-patch-contract.json',
       dialect:
         "The database the schema is for. Left out, it is detected from the SQL or DBML. A diagram that is already open keeps its own.",
     },
@@ -94,7 +94,7 @@ export const agentToolMessages = {
     fields: {
       title: "What the changes are for, in a few words. The person reads it above them.",
       patch:
-        'The changes, { "ops": [...] }, by the ids that get_schema answers with with_ids. For what you add choose ids of your own, which are replaced. Only what the review can show is taken: the name, settings, database and sample rows of the diagram stay as they are. The format: "proposal" in what get_dialect_rules answers for "patch", also at https://shibbir.me/dbtablesketch/schema-patch-contract.json',
+        'The changes, { "ops": [...] }, by the ids that get_schema answers with with_ids. For what you add choose ids of your own, which are replaced. Only what the review can show is taken: the name, settings, database and sample rows of the diagram stay as they are. The format: "proposal" in what get_dialect_rules answers for "patch", also at https://dbtablesketch.com/schema-patch-contract.json',
     },
     /** The name of the undo step of what the person applied. */
     undoLabel: "Apply changes from an agent",

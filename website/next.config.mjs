@@ -1,5 +1,5 @@
 // The website build, as in SendMock: a static export with every page at a folder with a
-// trailing slash. GitHub Pages serves it under /dbtablesketch/ (NEXT_PUBLIC_BASE_PATH, set by
+// trailing slash. The path it is served under is NEXT_PUBLIC_BASE_PATH (empty on its own domain, set by
 // scripts/build-pages-site.ts); the app is built separately into <base>/app/.
 import { createMDX } from "fumadocs-mdx/next";
 

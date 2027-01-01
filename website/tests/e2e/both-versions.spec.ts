@@ -49,7 +49,7 @@ test("WS-04.4 /sitemap.xml and /llms.txt name only stable pages", async ({ reque
   expect(llmsText).toContain("# DBTableSketch");
   expect(llmsText).not.toContain("/next/");
   // Both list the same docs.
-  const llmsDocs = [...llmsText.matchAll(/\]\((\/[^)\s]*\/docs\/[^)\s]*)\)/g)].map(
+  const llmsDocs = [...llmsText.matchAll(/\]\((\/(?:[^)\s]*\/)?docs\/[^)\s]*)\)/g)].map(
     ([, path = ""]) => path,
   );
   expect(llmsDocs.sort()).toEqual(

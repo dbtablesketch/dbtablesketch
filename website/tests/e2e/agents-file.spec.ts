@@ -9,7 +9,7 @@ import { basePath, siteOrigin } from "../../playwright.config";
 import { exampleSchemaFile } from "../../lib/agents/example-schema-file";
 import { test } from "./checkout-site";
 
-const publishedSite = "https://shibbir.me/dbtablesketch/";
+const publishedSite = "https://dbtablesketch.com/";
 
 async function readAgentsFile(request: APIRequestContext, checkoutPath: string): Promise<string> {
   const response = await request.get(`${checkoutPath}/agents.md`);
