@@ -12,6 +12,7 @@ import {
   openDiagramFile,
   withOptimizedView,
 } from "../e2e/canvas-diagrams";
+import { type LongTaskSpan, traceCollections } from "./garbage-collections";
 
 /** The long-task and dropped-frame budgets one scenario at one zoom is held to. */
 export type PanBudget = {
@@ -50,6 +51,10 @@ export type FrameReport = {
   droppedFrameShare: number;
   longTaskCount: number;
   longestTaskMilliseconds: number;
+  /** When each long task began, to find it in a trace of the same time. */
+  longTaskSpans: LongTaskSpan[];
+  /** The garbage collections in each long task, for the attempts that name them (#1485). */
+  collections?: string[];
   /** The longest gap between two frames, which also shows tasks under 50 ms. */
   longestFrameMilliseconds: number;
   /** PF-01.5: the longest gap between frames while the lasso was drawn and released. */
@@ -119,7 +124,7 @@ export function installFrameRecorder() {
   const recorder = {
     refresh: 1000 / 60,
     frameTimes: [] as number[],
-    longTasks: [] as number[],
+    longTasks: [] as LongTaskSpan[],
     longFrames: [] as LongAnimationFrame[],
     isRecording: false,
     startedAt: 0,
@@ -169,8 +174,8 @@ export function installFrameRecorder() {
       this.isRecording = true;
       this.startedAt = performance.now();
       this.observer = new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) {
-          this.longTasks.push(entry.duration);
+        for (const { startTime, duration } of list.getEntries()) {
+          this.longTasks.push({ startTime, duration });
         }
       });
       this.observer.observe({ type: "longtask", buffered: false });
@@ -190,8 +195,8 @@ export function installFrameRecorder() {
     },
     stop(): FrameReport {
       this.isRecording = false;
-      for (const entry of this.observer?.takeRecords() ?? []) {
-        this.longTasks.push(entry.duration);
+      for (const { startTime, duration } of this.observer?.takeRecords() ?? []) {
+        this.longTasks.push({ startTime, duration });
       }
       this.observer?.disconnect();
       this.keepLongFrames(this.frameObserver?.takeRecords() ?? []);
@@ -211,7 +216,8 @@ export function installFrameRecorder() {
         framesPerSecond: intervals.length / (duration / 1000),
         droppedFrameShare: expected === 0 ? 0 : missed / expected,
         longTaskCount: this.longTasks.length,
-        longestTaskMilliseconds: Math.max(0, ...this.longTasks),
+        longestTaskMilliseconds: Math.max(0, ...this.longTasks.map((task) => task.duration)),
+        longTaskSpans: this.longTasks,
         longestFrameMilliseconds: Math.max(0, ...intervals),
         longFrames: this.longFrames,
       };
@@ -319,7 +325,8 @@ export type TraceEvent = {
 
 /**
  * The 2 longest tasks on the page's main thread in a browser trace, each as its length and the 8
- * kinds of work with the most self time in it (`name milliseconds`).
+ * kinds of work with the most self time in it (`name milliseconds`). A task that is the start of the
+ * trace itself (the browser's tools interrupt the page to list its functions, #1485) is left out.
  */
 export function longestTaskWorkOf(traceEvents: TraceEvent[]): string[] {
   const mainThreads = new Set(
@@ -331,8 +338,19 @@ export function longestTaskWorkOf(traceEvents: TraceEvent[]): string[] {
     (event) =>
       event.ph === "X" && event.dur !== undefined && mainThreads.has(`${event.pid}:${event.tid}`),
   );
+  const interruptions = onMain.filter((event) => event.name === "V8.InvokeApiInterruptCallbacks");
+  const isStartOfTrace = (task: TraceEvent) =>
+    interruptions.some(
+      (event) =>
+        event.pid === task.pid &&
+        event.tid === task.tid &&
+        event.ts >= task.ts &&
+        event.ts + event.dur! <= task.ts + task.dur! &&
+        event.dur! > task.dur! / 2,
+    );
   const longestTasks = onMain
     .filter((event) => event.name === "RunTask" || event.name === "ThreadControllerImpl::RunTask")
+    .filter((event) => !isStartOfTrace(event))
     .sort((first, second) => second.dur! - first.dur!)
     .slice(0, 2);
   const invalidationCounts = new Map<string, number>();
@@ -684,6 +702,7 @@ export async function lassoThenPan(page: Page): Promise<FrameReport> {
       panReport.longestTaskMilliseconds,
       lassoReport.longestTaskMilliseconds,
     ),
+    longTaskSpans: [...lassoReport.longTaskSpans, ...panReport.longTaskSpans],
     lassoLongestFrameMilliseconds: lassoReport.longestFrameMilliseconds,
     longFrames: [...lassoReport.longFrames, ...panReport.longFrames],
     lassoReleaseWork,
@@ -818,10 +837,14 @@ export async function measurePan(
       ...(tracePath ? { path: tracePath } : {}),
     });
   }
+  // PF-01.5 names the collections in its long tasks (#1485); the browser makes one trace at a time.
+  const collectionTrace =
+    scenario !== "pan" && browser === null ? await traceCollections(page) : undefined;
   const report =
     scenario === "lasso"
       ? await lassoThenPan(page)
       : { ...(await panInASquare(page)), drawnDrawings };
+  report.collections = await collectionTrace?.stop(report.longTaskSpans);
   if (browser) {
     const trace = JSON.parse((await browser.stopTracing()).toString("utf8")) as {
       traceEvents: TraceEvent[];
@@ -900,5 +923,5 @@ export function describeFrameReport(report: FrameReport): string {
   const elements = report.drawnElements
     ? ` (${report.drawnElements.tableElements} elements and ${report.drawnElements.tableTextNodes} text nodes under the tables, ${report.drawnElements.lineElements} elements under the lines)`
     : "";
-  return `${report.drawnTables} tables and ${report.drawnLines} lines drawn${elements}, moved ${report.firstStrokeMoved?.toFixed(0)} px, ${(report.droppedFrameShare * 100).toFixed(1)}% dropped, ${report.framesPerSecond.toFixed(0)} fps, ${report.longTaskCount} long tasks, longest ${report.longestTaskMilliseconds.toFixed(0)} ms, longest frame ${report.longestFrameMilliseconds.toFixed(0)} ms${report.lassoLongestFrameMilliseconds === undefined ? "" : ` (lasso ${report.lassoLongestFrameMilliseconds.toFixed(0)} ms)`}${report.drawnDrawings === undefined ? "" : `, ${report.drawnDrawings} drawings`}${describeLongestFrame(report)}${describeLongFrameScripts(report)}${report.longestTaskWork ? `, longest task: ${report.longestTaskWork.join(" | ")}` : ""}${report.lassoReleaseWork ? `, lasso release: ${report.lassoReleaseWork.join(" | ")}` : ""}`;
+  return `${report.drawnTables} tables and ${report.drawnLines} lines drawn${elements}, moved ${report.firstStrokeMoved?.toFixed(0)} px, ${(report.droppedFrameShare * 100).toFixed(1)}% dropped, ${report.framesPerSecond.toFixed(0)} fps, ${report.longTaskCount} long tasks, longest ${report.longestTaskMilliseconds.toFixed(0)} ms, longest frame ${report.longestFrameMilliseconds.toFixed(0)} ms${report.lassoLongestFrameMilliseconds === undefined ? "" : ` (lasso ${report.lassoLongestFrameMilliseconds.toFixed(0)} ms)`}${report.drawnDrawings === undefined ? "" : `, ${report.drawnDrawings} drawings`}${describeLongestFrame(report)}${describeLongFrameScripts(report)}${report.collections ? `, ${report.collections.join(" | ")}` : ""}${report.longestTaskWork ? `, longest task: ${report.longestTaskWork.join(" | ")}` : ""}${report.lassoReleaseWork ? `, lasso release: ${report.lassoReleaseWork.join(" | ")}` : ""}`;
 }

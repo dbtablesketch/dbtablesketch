@@ -411,7 +411,8 @@ function tableNodeFor(
   const isSelected = context.selectedIds.has(table.id);
   const height = context.tableHeights.get(table.id)!;
   // The selection and the settings are part of what the node is built from.
-  const reuseKey = { table, isSelected, settingsKey: context.settingsKey };
+  const change = context.tableChanges?.get(table.id);
+  const reuseKey = { table, isSelected, change, settingsKey: context.settingsKey };
   const previous = previousNodes.get(table.id);
   const previousKey = previous?.data as typeof reuseKey | undefined;
   const localBox = context.localBoxes.get(table.id);
@@ -420,6 +421,7 @@ function tableNodeFor(
     previousKey !== undefined &&
     previousKey.table === table &&
     previousKey.isSelected === isSelected &&
+    previousKey.change === change &&
     previousKey.settingsKey === context.settingsKey;
   const width = localBox?.width ?? table.w;
   const nodeHeight = height + nodeBorderHeight(nodeType);
@@ -451,7 +453,7 @@ function tableNodeFor(
         // node's own label and its card has no hidden one: hundreds mount in a pan (PF-01.4).
         ariaRole: "button",
         ...(nodeType === "table-collapsed"
-          ? { ariaLabel: tableAccessibleLabel(table, context.tableChanges?.get(table.id)) }
+          ? { ariaLabel: tableAccessibleLabel(table, change) }
           : {}),
         domAttributes: {
           "aria-pressed": isSelected,

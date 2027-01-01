@@ -232,6 +232,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - A new name that you give a diagram in the list of diagrams is no longer undone by another tab that has the diagram open. That tab's next Save keeps the new name together with its own changes, and asks which name to keep only when you renamed it there too.
 - In presentation mode the pointer looks like the chosen tool: a pen, a highlighter, an eraser, a crosshair for Arrow and Box, a text cursor, the laser's dot, and a hand for Pan alone. Before, it was a hand for every tool. While editing, the empty canvas has an arrow with the Select tool, not a hand.
 - In presentation mode the laser pointer starts at its thick size, and keeps a size of its own. The other tools start at medium, as before.
+- While presenting, the view scrolls when you draw, erase or move a drawing near its edge, as it does when you drag a table there.
 - The Tables list shows an index on an expression with its text, such as `(lower(email))`, in place of `()`. Choosing an index's columns there keeps its expressions, and the descending order and prefix length of the columns that stay.
 - The Issues panel, and the warnings of a review, call a relationship without a name by its two tables. Before, they showed its internal id.
 - In the docs view, the PK, UK and FK marks of a column no longer break in the middle of the word.

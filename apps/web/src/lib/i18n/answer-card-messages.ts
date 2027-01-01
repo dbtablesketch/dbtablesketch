@@ -1,4 +1,20 @@
-// The words on the cards of the assistant's answers (AI-04, AI-06.7), loaded with the first of them.
+// The words on the cards of the assistant's answers (AI-04, AI-06.7, AI-07), loaded with the first of them.
+import type { ChangedKind, SuggestionCounts } from "#lib/features/assistant/assistant-chat.ts";
+import type { ChangeMark } from "#lib/features/canvas-ui/change-marks.ts";
+
+const kindNames: Record<ChangedKind, [one: string, several: string]> = {
+  schema: ["schema", "schemas"],
+  table: ["table", "tables"],
+  column: ["column", "columns"],
+  index: ["index", "indexes"],
+  check: ["check", "checks"],
+  relationship: ["relationship", "relationships"],
+  enum: ["enum", "enums"],
+  group: ["group", "groups"],
+  note: ["note", "notes"],
+};
+const markOrder: readonly ChangeMark[] = ["added", "changed", "removed"];
+
 const counted = (count: number, [one, several]: [string, string]) =>
   `${count.toLocaleString("en")} ${count === 1 ? one : several}`;
 
@@ -53,5 +69,28 @@ export const answerCardMessages = {
       nothing_moves: "Nothing was moved, because locked tables stay where they are.",
       failed: "The tables could not be arranged. Try again.",
     },
+  },
+
+  /** The line of a suggestion (AI-07.1, AI-07.4). */
+  suggestion: {
+    /** What a suggestion does in one line, such as "3 tables added, 1 column changed, 2 layout changes". */
+    counts: ({ changes, layoutChangeCount }: SuggestionCounts): string =>
+      [
+        ...markOrder.flatMap((mark) =>
+          changes
+            .filter((change) => change.mark === mark && change.count > 0)
+            .map(({ kind, count }) => `${counted(count, kindNames[kind])} ${mark}`),
+        ),
+        ...(layoutChangeCount > 0
+          ? [counted(layoutChangeCount, ["layout change", "layout changes"])]
+          : []),
+      ].join(", ") || "Nothing to change: the diagram has all of this already.",
+    viewChanges: "View changes",
+    /** Above the issues that a suggestion would add, and those it would solve (AI-05.3). */
+    newIssues: (count: number) => `Adds ${counted(count, ["issue", "issues"])}`,
+    solvedIssues: (count: number) => `Solves ${counted(count, ["issue", "issues"])}`,
+    undoAll: "Undo all",
+    applied: "Applied",
+    undone: "Undone",
   },
 };

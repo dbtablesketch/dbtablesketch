@@ -154,6 +154,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - PG-09.7, reworded: `saving-linked-files.spec.ts`, `saving-file-changed-notice.spec.ts`, `merge-linked-file.test.ts`.
 - axe in both themes: the preview's four states in `merge-dialog-preview.spec.ts`, the editor's dialog, message and old choices in `merge-keyboard.spec.ts`.
 - Known and left: a program that writes the file in the milliseconds between our last look and the end of our write is not seen. The playground's table cap makes one more reading of three documents, in one task, which is not measured.
+- PG-09.7 is ticked again in this branch, as the adviser asked (2027-01-01): PG-09 is Accepted, so the acceptance job fails on an open criterion of it. PG-19.1 to PG-19.9 are left for the fold.
+- The first run of the speed test (`7a8fffd5`) missed by a little, twice alike: 58 to 61 ms at the click on Theirs for all and 52 ms at the click on Merge, both in frames without any script of the app. The test found those buttons by role, which walks through the whole page, so they are found by CSS now, the test's own garbage is collected before, and a trace in the log names what is left. The limit is still 50 ms. Whether that was all of it, the next run shows.
+- Two more failed in that job and are not this branch's: AI-09.1 (87 ms, 72 of 89 in its trace are the garbage collector; 70 and 71 ms in the traces of runs that passed) and RT-09.11 (a ratio of 1.512 for 1.5).
 - Left: nothing but the checks and `gh pr ready`.
 - Decisions: D1 to D46.
 - Files: in `apps/web/src/lib/`: `features/diagrams/` (`file-merge.svelte.ts`, `merge-conflict-words.ts`, `merge-dialog.svelte`, `file-changed-notice.ts`, `browser-copy-merge.ts`, `diagram-storage-controller.svelte.ts`), `storage/browser-storage.ts`, `i18n/`; the specs named above; `performance-budgets.json`, `CHANGELOG.md`, `website/lib/landing/feature-comparison.ts`.

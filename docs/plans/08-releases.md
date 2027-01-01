@@ -169,7 +169,8 @@ needs no commit and no release:
    tag) and the beta without the worker, and deploys both.
 3. A browser that has the worker gets the new one at its next start. That start
    may still show the old app, or fail as before; the one after it comes from the
-   network. Diagrams and settings are not touched.
+   network, or for up to ten minutes from the browser's own cache, which may
+   still have the old page (GitHub Pages allows it that long). Diagrams and settings are not touched.
 4. Once the fix is published at the root and at `/next/`, delete the variable and
    run `website.yml` again. Visitors get the worker again when a page is idle. A
    browser that did not come by in between goes from the broken worker to the

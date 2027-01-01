@@ -55,11 +55,18 @@ async function expectWorkerAndFilesGone(pageBesideApp: Page): Promise<void> {
   }).toPass({ timeout: 20_000 });
 }
 
+/**
+ * The second start comes from the network. The browser's own cache is emptied first, which stands for
+ * the ten minutes that GitHub Pages lets it keep the page: until then it may still start the old one,
+ * which registers the removing worker once more and ends the same way.
+ */
 async function expectSecondStartFromNetwork(
   context: BrowserContext,
   diagramId: string,
 ): Promise<void> {
   const page = await context.newPage();
+  const devTools = await context.newCDPSession(page);
+  await devTools.send("Network.clearBrowserCache");
   await page.addInitScript(() => {
     const counter = globalThis as { registerCount?: number };
     counter.registerCount = 0;

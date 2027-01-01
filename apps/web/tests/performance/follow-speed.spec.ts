@@ -5,6 +5,7 @@ import { connectPerson, keepMoving, makeCrowd } from "../server/presence-crowd-s
 import { isPresence, peopleHere, recordLiveFrames } from "../server/presence-steps";
 import { expect, test } from "../server/server-fixture";
 import { type FrameReport, installFrameRecorder, measureRefresh } from "./canvas-speed-pages";
+import { traceCollections } from "./garbage-collections";
 import {
   budget,
   describeReport,
@@ -66,14 +67,21 @@ test(`RT-08.7 following somebody who pans ${budget.tableCount} tables makes no m
   const isWithinBudget = (report: FrameReport) =>
     report.longestTaskMilliseconds <= budget.longestTaskMilliseconds;
   while (attempts.length < budget.attempts && !attempts.some(isWithinBudget)) {
+    const collectionTrace = await traceCollections(page);
     const startedAt = Date.now();
     const report = await recordWhile(page, () => page.waitForTimeout(measuredMilliseconds));
     const endedAt = Date.now();
+    // Names the collections in a long task (#1485); no budget reads them.
+    report.collections = await collectionTrace.stop(report.longTaskSpans);
     attempts.push(report);
-    console.log(describeReport("Following somebody who pans", report));
+    console.log(
+      `${describeReport("Following somebody who pans", report)}, ${report.collections.join(" | ")}`,
+    );
 
     const seconds = (endedAt - startedAt) / 1000;
-    const meanwhile = frames.filter((each) => isPresence(each) && each.at >= startedAt);
+    const meanwhile = frames.filter(
+      (each) => isPresence(each) && each.at >= startedAt && each.at <= endedAt,
+    );
     const sent = meanwhile.filter(({ isSent }) => isSent).length;
     const received = meanwhile.length - sent;
     console.log(`In ${seconds.toFixed(1)} s the page got ${received} messages and sent ${sent}`);

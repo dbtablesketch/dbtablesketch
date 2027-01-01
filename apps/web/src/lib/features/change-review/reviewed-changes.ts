@@ -87,6 +87,11 @@ export type ReviewRowText = {
 
 export type ReviewedChanges = {
   comparison: Comparison;
+  /**
+   * `comparison.document` as the core wrote it, so that the page need not write it again; null when what
+   * was removed is put back in it, or when the file has more than is drawn.
+   */
+  drawnFile: ArrayBuffer | null;
   /** The changes by mark, those of named schemas too. */
   counts: Record<ChangeMark, number>;
   layoutChangeCount: number;
@@ -132,11 +137,9 @@ export async function compareReviewedPatch({ base, answer }: ReviewedPatch): Pro
     // Read as files are, which brings an older one up to this version.
     return compareSides(base, answer.bytes, answer);
   }
-  // The core writes nothing that this version does not know, so the document to draw is the newer side
-  // read once more. Looking for unknown parts in both and copying one takes several times as long.
-  const drawnDocument = readOwnDocument(answer.bytes);
-  await nextTask();
-  const bothSides = putBackRemoved(baseDocument, drawnDocument, answer.removed);
+  // The core writes nothing that this version does not know, and looking for it in both sides takes
+  // several times as long.
+  const bothSides = putBackRemoved(baseDocument, otherDocument, answer.removed);
   await nextTask();
   return compareDocuments(baseDocument, otherDocument, answer, bothSides);
 }
@@ -146,6 +149,14 @@ export async function reviewedChanges(reviewed: ReviewedPatch): Promise<Reviewed
   const comparison = await compareReviewedPatch(reviewed);
   await nextTask();
   return changesOf(comparison, reviewed.answer);
+}
+
+function drawnFileOf({ other }: Comparison, { bytes, removed }: PatchReview): ArrayBuffer | null {
+  const isDrawnAsWritten =
+    removed.length === 0 &&
+    other.dbml_text === null &&
+    other.format_version === currentFormatVersion;
+  return isDrawnAsWritten ? bytes : null;
 }
 
 function changesOf(comparison: Comparison, answer: PatchReview): ReviewedChanges {
@@ -419,6 +430,7 @@ function changesOf(comparison: Comparison, answer: PatchReview): ReviewedChanges
 
   return {
     comparison,
+    drawnFile: drawnFileOf(comparison, answer),
     counts,
     isEditedSince: changedKeys.some((object) => editedObjects.has(objectKey(object))),
     unchangedIds,

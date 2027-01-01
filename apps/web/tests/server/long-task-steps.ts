@@ -1,9 +1,12 @@
 // How long the main thread of a page was busy at a time, for the tests of what may not make it wait.
 import type { Page } from "@playwright/test";
 
+/** When a long task began, in the page's own time, and how long it took. */
+type LongTaskSpan = { startTime: number; duration: number };
 type LongFrame = { duration: number; description: string };
 type PageWithLongTasks = {
-  longTasks: number[];
+  longTasks: LongTaskSpan[];
+  longTasksTaken: LongTaskSpan[];
   longFrames: LongFrame[];
   longFramesTaken: LongFrame[];
 };
@@ -25,7 +28,9 @@ export async function recordLongTasks(page: Page): Promise<void> {
     const report = window as unknown as PageWithLongTasks;
     report.longTasks = [];
     new PerformanceObserver((entries) => {
-      report.longTasks.push(...entries.getEntries().map(({ duration }) => Math.round(duration)));
+      report.longTasks.push(
+        ...entries.getEntries().map(({ startTime, duration }) => ({ startTime, duration })),
+      );
     }).observe({ type: "longtask" });
     report.longFrames = [];
     const round = Math.round;
@@ -56,12 +61,17 @@ export async function takeLongTasks(page: Page): Promise<number[]> {
   await page.waitForTimeout(300);
   return page.evaluate(() => {
     const report = window as unknown as PageWithLongTasks;
-    const { longTasks } = report;
+    report.longTasksTaken = report.longTasks;
     report.longTasks = [];
     report.longFramesTaken = report.longFrames;
     report.longFrames = [];
-    return longTasks;
+    return report.longTasksTaken.map(({ duration }) => Math.round(duration));
   });
+}
+
+/** When each of the long tasks that were taken last began, for a trace of the same time. */
+export function longTaskSpansTaken(page: Page): Promise<LongTaskSpan[]> {
+  return page.evaluate(() => (window as unknown as PageWithLongTasks).longTasksTaken);
 }
 
 /** What the frames of the long tasks that were taken last were busy with, the longest first. */

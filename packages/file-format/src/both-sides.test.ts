@@ -65,11 +65,26 @@ describe.each(pairNames)("both sides of %s", (pairName) => {
     const { base: baseFile, other, removed, document, drawnIdOf } = bothSidesOf(pairName);
     // It takes documents without parts of a newer format alone.
     const base = knownDiagramParts(baseFile);
-    const olderBefore = structuredClone(base);
-    const made = putBackRemoved(base, structuredClone(knownDiagramParts(other)), removed);
+    const newer = knownDiagramParts(other);
+    const [olderBefore, newerBefore] = structuredClone([base, newer]);
+    const made = putBackRemoved(base, newer, removed);
     expect(made.document).toEqual(document);
     expect(removed.map(made.drawnIdOf)).toEqual(removed.map(drawnIdOf));
     expect(base).toEqual(olderBefore);
+    expect(newer).toEqual(newerBefore);
+  });
+
+  test("PR-03.7 a table that nothing was removed from is not copied", () => {
+    const { base: baseFile, other, removed } = bothSidesOf(pairName);
+    const newer = knownDiagramParts(other);
+    const { document } = putBackRemoved(knownDiagramParts(baseFile), newer, removed);
+    const tableIdsWithRemoved = new Set(removed.map(({ table_id: tableId }) => tableId));
+    for (const table of newer.schema.tables) {
+      const drawnTable = tableOf(document, table.id);
+      if (!tableIdsWithRemoved.has(table.id) && drawnTable?.group_id === table.group_id) {
+        expect(drawnTable).toBe(table);
+      }
+    }
   });
 
   test("VH-05.2 it is a valid document that has every removed object once", () => {

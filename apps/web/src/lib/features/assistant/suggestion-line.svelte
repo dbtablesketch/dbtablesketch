@@ -6,11 +6,13 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
   import ChangeLosses from "#lib/features/change-review/change-losses.svelte";
-  import { assistantMessages } from "#lib/i18n/assistant-messages.ts";
+  import { answerCardMessages } from "#lib/i18n/answer-card-messages.ts";
   import { changeLossMessages } from "#lib/i18n/change-loss-messages.ts";
   import { afterFrame } from "#lib/state/after-frame.ts";
 
   import type { AssistantSuggestion } from "./assistant-chat.ts";
+
+  const labels = answerCardMessages.suggestion;
 
   type Props = {
     suggestion: AssistantSuggestion;
@@ -81,15 +83,15 @@
   {/if}
   <p id={countsId} class="wrap-anywhere">
     {#if suggestion.state !== "open"}
-      <span class="font-medium">{assistantMessages[suggestion.state]}:</span>
+      <span class="font-medium">{labels[suggestion.state]}:</span>
     {/if}
     {#if suggestion.counts !== null}
-      <span data-suggestion-counts>{assistantMessages.counts(suggestion.counts)}</span>
+      <span data-suggestion-counts>{labels.counts(suggestion.counts)}</span>
     {/if}
   </p>
   {#each issueLists as { list, count, texts } (list)}
     <div class="w-full" data-suggestion-issues={list}>
-      <p class="font-medium">{assistantMessages[list](count)}</p>
+      <p class="font-medium">{labels[list](count)}</p>
       <ul class="list-disc ps-5 wrap-anywhere">
         {#each texts as text, position (position)}
           <li dir="auto">{text}</li>
@@ -111,7 +113,7 @@
       aria-describedby={undoProblem === null ? undefined : reasonId}
       onclick={() => void undoAll()}
     >
-      {assistantMessages.undoAll}
+      {labels.undoAll}
     </Button>
     {#if undoProblem !== null}
       <p id={reasonId} class="text-muted-foreground">{undoProblem}</p>
@@ -124,7 +126,7 @@
       aria-describedby={suggestion.viewProblem === null ? undefined : reasonId}
       onclick={() => void viewChanges()}
     >
-      {assistantMessages.viewChanges}
+      {labels.viewChanges}
     </Button>
     {#if suggestion.viewProblem !== null}
       <p id={reasonId} class="text-muted-foreground">{suggestion.viewProblem}</p>

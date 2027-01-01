@@ -33,6 +33,7 @@ import {
   type PanScenario,
   type TraceVariant,
 } from "./canvas-speed-pages";
+import { withMachineSpeed } from "./garbage-collections";
 
 /**
  * #694: one more measurement of the scenario with a browser trace saved in the test's output
@@ -176,13 +177,17 @@ for (const tableCount of [500, 2000]) {
   test(`PF-01.5 a lasso selecting several tables, then panning ${tableCount.toLocaleString("en")} tables in groups with notes, hand-shaped lines, enums and attribute badges, with them selected, at ${panZoomList}, stays within the same budgets`, async ({
     browser,
   }, testInfo) => {
-    await checkBudgets(browser, testInfo, tableCount, "lasso");
+    await withMachineSpeed(browser, `a lasso on ${tableCount} tables`, () =>
+      checkBudgets(browser, testInfo, tableCount, "lasso"),
+    );
   });
 
   test(`PF-01.5 presenting ${tableCount.toLocaleString("en")} tables in groups with notes, hand-shaped lines, enums and attribute badges, drawing on them and panning with the presentation's Pan tool at ${panZoomList} stays within the same budgets`, async ({
     browser,
   }, testInfo) => {
-    await checkBudgets(browser, testInfo, tableCount, "presentation");
+    await withMachineSpeed(browser, `presenting ${tableCount} tables`, () =>
+      checkBudgets(browser, testInfo, tableCount, "presentation"),
+    );
   });
 }
 
