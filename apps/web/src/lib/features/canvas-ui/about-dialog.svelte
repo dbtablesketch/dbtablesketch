@@ -1,7 +1,9 @@
 <script lang="ts">
   // Help > About DBTableSketch (PG-10.3): the version, the channel, the license and links: what the
-  // app is, what is new in it, the docs, the source code, and where a problem or a question goes. Shared by the preview and the real editor. The static build links its
-  // own source; server mode the shared link, which follows the server's (SV-09.2, SV-09.3).
+  // app is, what is new in it, the docs, the source code, and where a problem or a question goes.
+  // With an address to support the project, a Donate button. Shared by the preview and the real
+  // editor. The static build links its own source; server mode the shared link, which follows the
+  // server's (SV-09.2, SV-09.3).
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
   import HeartIcon from "@lucide/svelte/icons/heart";
