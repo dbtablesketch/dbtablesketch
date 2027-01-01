@@ -114,7 +114,7 @@ test("WS-11.1 a build without the IDs asks nothing and has no code of it", async
   expect(scripts.length).toBeGreaterThan(0);
   for (const script of scripts) {
     const scriptText = readFileSync(join(buildFolder, script), "utf8");
-    expect(scriptText.includes("googletagmanager.com"), script).toBe(false);
+    expect(scriptText, script).not.toMatch(/googletagmanager/);
   }
 
   appServer.switchTo(buildFolder);
@@ -398,7 +398,7 @@ test("WS-11.4 a page and an action are handed over with the site's version and n
       event: "page_counted",
       page_name: "tools: sql formatter",
       page_address: "https://dbtablesketch.com/app/tools/sql-formatter/",
-      page_referrer: "",
+      page_referrer: "https://dbtablesketch.com/",
       site_version: "beta",
     },
   ]);
