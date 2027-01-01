@@ -671,7 +671,7 @@
   },
   {
     "feature": "DM-12",
-    "missing": "working-together/access.md, working-together/live-editing.md and ai-and-programs/proposals.md: a locked diagram on a server, who may lock and unlock it, and what its proposals can do (editor/saving.md, Lock a diagram, has the rest)"
+    "missing": "ai-and-programs/proposals.md: what the proposals of a locked diagram can do (working-together/access.md, A locked diagram, and editor/saving.md, Lock a diagram, have the rest)"
   },
   {
     "feature": "PG-01",
@@ -1180,11 +1180,13 @@
   },
   {
     "feature": "RT-08",
-    "missing": "working-together/live-editing.md, Who else is here: a click on an avatar follows the person until you stop (the page says that it moves the canvas once and does not follow)"
+    "page": "working-together/live-editing.md",
+    "heading": "Follow somebody"
   },
   {
     "feature": "RT-09",
-    "missing": "working-together/live-editing.md: Share my drawings, with a link to editor/canvas.md, Draw together, which describes it"
+    "page": "editor/canvas.md",
+    "heading": "Draw together"
   },
   {
     "feature": "DS-01",
@@ -1213,8 +1215,8 @@
   },
   {
     "feature": "DS-06",
-    "page": "working-together/discussions.md",
-    "heading": "Discussions"
+    "page": "working-together/access.md",
+    "heading": "What each level allows"
   },
   {
     "feature": "DS-07",
@@ -1238,15 +1240,18 @@
   },
   {
     "feature": "DS-11",
-    "missing": "working-together/discussions.md or a page of its own: put a thread on the canvas with Thread or C, and who may"
+    "page": "working-together/discussions.md",
+    "heading": "Put a thread on the canvas"
   },
   {
     "feature": "DS-12",
-    "missing": "working-together/discussions.md or a page of its own: read and answer a thread in its bubble, and the Threads tab"
+    "page": "working-together/discussions.md",
+    "heading": "Read and answer a thread"
   },
   {
     "feature": "DS-13",
-    "missing": "working-together/discussions.md or a page of its own: move, connect and disconnect a pin, resolved pins, and Show threads"
+    "page": "working-together/discussions.md",
+    "heading": "Move and connect a pin"
   },
   {
     "feature": "PR-01",
@@ -1450,7 +1455,7 @@
   },
   {
     "feature": "AI-13",
-    "missing": "ai-and-programs/assistant.md and self-hosting/accounts-and-settings.md, Your account: Your own AI key; self-hosting/assistant.md: People's own keys (only configuration.md names the two settings)"
+    "missing": "ai-and-programs/assistant.md: that a key of one's own works too, and where the messages go then (self-hosting/accounts-and-settings.md, Your own AI key, and self-hosting/assistant.md, People's own keys, have the rest)"
   },
   {
     "feature": "CR-01",
@@ -1588,7 +1593,8 @@
   },
   {
     "feature": "DR-05",
-    "missing": "self-hosting/binaries.md, a new page: the server as a file for Linux, macOS and Windows, which the stable release has again, with its checksums and how to open it on a Mac"
+    "page": "self-hosting/binaries.md",
+    "heading": "Download"
   },
   {
     "feature": "DR-06",

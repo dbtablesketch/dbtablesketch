@@ -107,10 +107,11 @@ A diagram kept on your own server has no **Save as**.
 | Show or hide discussions | `Ctrl+;` | `⌘;` |
 | New discussion | `Ctrl+Shift+;` | `⌘⇧;` |
 | Show or hide discussion badges | `Ctrl+Alt+;` | `⌘⌥;` |
-| Put a thread on the canvas | `C` | `C` |
+| Thread | `C` | `C` |
 
-`C` needs at least [comment access](../working-together/access.md) to the
-diagram.
+`C` puts a [thread](../working-together/discussions.md#threads-on-the-canvas) on
+the canvas. It needs at least [comment access](../working-together/access.md) to
+the diagram.
 
 ## Without a mouse
 

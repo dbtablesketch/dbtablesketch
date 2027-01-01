@@ -10,7 +10,7 @@ DBTableSketch handles database schemas, which can describe sensitive systems. In
 | Latest beta from `develop` | Yes, fixed in the next beta |
 | Older releases | No; please upgrade |
 
-There is no stable release yet, so the newest beta is the supported version.
+The first stable release is 1.0.0. Until it is out, the newest beta is the supported version.
 
 ## Reporting a vulnerability
 

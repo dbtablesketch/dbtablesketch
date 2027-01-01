@@ -159,6 +159,36 @@ One message can be several requests, for example when the model reads more table
 or corrects a change that did not fit. To limit what you spend, set a limit at the
 provider too.
 
+## People's own keys
+
+Everybody with an account can ask the assistant with
+[a key of their own](./accounts-and-settings.md#your-own-ai-key), which they pay for.
+This works from the start, also while you have set up no assistant. Under **People's own
+keys**, in the same section, you decide about it:
+
+- **People can use their own key** is on at first. Turned off, no such key is used from the
+  next question on.
+- **More addresses to choose from** adds providers to the list, beside OpenAI and
+  Anthropic: a name, the kind and the address. People cannot enter an address themselves,
+  since your server connects to it.
+
+Turning the switch off or removing an address deletes no keys. Their owners read why theirs
+is not used, and can delete it.
+
+You never see anybody's key. The [audit log](./audit-log.md) says who added, changed or
+deleted one and for which provider. Questions asked with an own key count neither for
+**Messages a day for each person** nor in the numbers below. The limits in the table above
+hold for them too.
+
+To set both from outside, use `DBTABLESKETCH_ASSISTANT_OWN_KEYS_ALLOWED` and
+`DBTABLESKETCH_ASSISTANT_OWN_KEY_ADDRESSES`:
+
+```yaml
+environment:
+  DBTABLESKETCH_ASSISTANT_OWN_KEYS_ALLOWED: "true"
+  DBTABLESKETCH_ASSISTANT_OWN_KEY_ADDRESSES: Company models | openai_compatible | https://models.example.com/v1
+```
+
 ## See how it goes
 
 The same section has:
@@ -179,7 +209,7 @@ message, only the host and the model.
 
 Turn off **Turn the assistant on** and save. New questions are refused at once, and
 the assistant is gone from the app when people load the page again. The settings and
-the key are kept.
+the key are kept. [People's own keys](#peoples-own-keys) have a switch of their own.
 
 If the address is set from outside, remove it there and restart the server.
 

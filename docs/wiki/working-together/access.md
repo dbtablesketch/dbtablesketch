@@ -16,13 +16,14 @@ Each level includes the ones before it.
 | --- | --- | --- | --- | --- |
 | Open the diagram, its code, docs and history | Yes | Yes | Yes | Yes |
 | Star it, export it, make a copy | Yes | Yes | Yes | Yes |
-| Read its discussions | Yes | Yes | Yes | Yes |
-| Start and answer discussions, resolve them | No | Yes | Yes | Yes |
+| Read its [discussions and threads](./discussions.md) | Yes | Yes | Yes | Yes |
+| Start, answer, move and resolve discussions and threads | No | Yes | Yes | Yes |
 | Read its [proposals](../ai-and-programs/proposals.md) | Yes | Yes | Yes | Yes |
 | Have a program or an agent send a proposal | No | Yes | Yes | Yes |
 | Delete a proposal | No | Only those of your own token | Yes | Yes |
 | Apply, decline and reopen proposals | No | No | Yes | Yes |
 | Change the diagram, import into it | No | No | Yes | Yes |
+| [Lock and unlock](#a-locked-diagram) it | No | No | Yes | Yes |
 | Ask [the assistant](../ai-and-programs/assistant.md) about it | No | No | Yes | Yes |
 | Tag and restore versions | No | No | Yes | Yes |
 | Put it into a folder | No | No | Yes | Yes |
@@ -47,6 +48,13 @@ Whoever makes a diagram in a team gets **Can manage access** on it too, but can
 be given less later.
 
 The server's admin gets no access to a diagram by being the admin.
+
+### A locked diagram
+
+While a diagram is [locked](../editor/saving.md#lock-a-diagram), nobody can change or
+rename it, whatever their level. Its [proposals](../ai-and-programs/proposals.md) can be
+read and declined, and applied only once it is unlocked. Everything beside the diagram
+goes on: discussions, folders, access, the public link, and deleting it.
 
 ## Manage access
 
@@ -133,13 +141,13 @@ is in the card's menu and in **Diagram settings**, for:
 - the owners and admins of the team it is in. **Can manage access** on the
   diagram alone is not enough.
 
-**What goes with it**: its versions, its discussions, its proposals, and its
-public link if it has one.
+**What goes with it**: its versions, its discussions and threads, its proposals, and
+its public link if it has one.
 
 **What does not**: its folder, and the access people were given, guests and
 open invitations included. In a team, the groups get their
 [default level](./teams.md#default-level) on it, as on a new diagram, and you
 keep **Can manage access**. In **Personal**, only you can open it.
 
-Before you click **Move**, the dialog says how many people lose access and how many
-proposals go along.
+Before you click **Move**, the dialog says how many people lose access, and how many
+discussions, threads and proposals go along.

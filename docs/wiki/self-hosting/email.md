@@ -160,8 +160,9 @@ hand.
 ## The secret key
 
 The server encrypts the password of the mail server, the client secret of
-[single sign-on](./single-sign-on.md) and the key of the
-[assistant](./assistant.md)'s provider with a key of its own, so that a copy of the
+[single sign-on](./single-sign-on.md), the key of the
+[assistant](./assistant.md)'s provider and people's
+[own AI keys](./accounts-and-settings.md#your-own-ai-key) with a key of its own, so that a copy of the
 database alone does not give them away. The first start makes this secret key and
 puts it into the file `secret.key` in the data folder. You can set
 `DBTABLESKETCH_SECRET_KEY` instead. This makes one:
@@ -175,5 +176,6 @@ lost, the server starts with another one. Then:
 
 - no email goes out until you enter the password again;
 - nobody can sign in at the provider until you enter its client secret again;
-- the assistant stops until you enter the key of its provider again;
+- the assistant stops until you enter the key of its provider again, and everybody
+  with an AI key of their own has to enter theirs again;
 - the links in earlier emails that turn a kind off stop working.

@@ -44,9 +44,9 @@ async function shortcutFormatOn(platform: string): Promise<FormatShortcut> {
 /** The shortcuts that only an editor on a server has, which the app shows after the others. */
 async function discussionShortcuts(): Promise<ShortcutSection> {
   const discussionCommands = (await import(discussionCommandsPath)) as {
-    createDiscussionShortcutSection: () => ShortcutSection;
+    createDiscussionShortcutSection: (hasThreadTool: boolean) => ShortcutSection;
   };
-  return discussionCommands.createDiscussionShortcutSection();
+  return discussionCommands.createDiscussionShortcutSection(true);
 }
 
 function writtenKeys(keys: string, formatShortcut: FormatShortcut): string {

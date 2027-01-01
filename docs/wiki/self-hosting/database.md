@@ -10,7 +10,8 @@ as well.
 ## SQLite, the default
 
 There is nothing to set up. The file is `dbtablesketch.sqlite3` in the data
-folder, `/data` in the Docker image. It suits most servers.
+folder: `/data` in the Docker image, and `data` where you start the
+[single file](./binaries.md). It suits most servers.
 
 Keep the folder on a disk of the machine itself. SQLite does not work reliably
 on network drives.
@@ -71,7 +72,7 @@ name: dbtablesketch
 
 services:
   dbtablesketch:
-    image: ghcr.io/shibbirweb/dbtablesketch:beta
+    image: ghcr.io/shibbirweb/dbtablesketch:latest
     restart: unless-stopped
     depends_on:
       - database

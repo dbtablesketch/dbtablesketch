@@ -27,6 +27,8 @@ they are not in. Of a deleted team, the server's log has only the id.
   disconnected;
 - [API tokens](../ai-and-programs/api-tokens.md) for personal diagrams that were
   made or revoked;
+- [AI keys of their own](./accounts-and-settings.md#your-own-ai-key) that people added,
+  changed or deleted, with the provider and never the key;
 - photos that an admin removed;
 - changed settings of the server, and deleted teams.
 

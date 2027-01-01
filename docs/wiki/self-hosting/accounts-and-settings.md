@@ -53,6 +53,8 @@ to **Settings > Account**, which has:
 - **Password**: a new one signs you out everywhere except in this browser.
 - **Sign in with** and the provider's name, on a server with single sign-on:
   [connect your account](./single-sign-on.md#connect-the-account-you-have) to it.
+- **Your own AI key**, unless the server's admin turned it off: see
+  [below](#your-own-ai-key).
 - **Session**: **Sign out** ends it in this browser, and **Sign out
   everywhere** on every device.
 - **Delete account**: see below.
@@ -80,6 +82,34 @@ says of the place where it was taken.
 
 **Change photo** and **Remove photo** are in the same place. An admin of the server
 can [remove a photo](./users.md#remove-a-photo) too.
+
+### Your own AI key
+
+You can ask [the assistant](../ai-and-programs/assistant.md) with a key that you pay for
+yourself, also on a server whose admin has set up no assistant. **AI** in the top bar of
+the editor then has **Use your own AI key**, which leads here.
+
+1. Under **Your own AI key**, choose a **Provider**: OpenAI, Anthropic, or one that
+   the admin added.
+2. Enter the **Model**, by the name the provider gives it, and your **Key**.
+3. Click **Save AI key**, then **Send a test request**. The test is paid with your key,
+   and says at which step it fails.
+
+Your questions are then paid with your key, and do not count for the messages you have
+in a day. Each one sends the chat and the schema of the diagram from this server to
+the provider. The assistant says whose key it uses, and asks you again before your
+questions go somewhere else.
+
+- **The key** is stored encrypted and never shown again, not to you and not to an admin.
+  **Replace** takes a new one.
+- **If the server has an assistant too**, your key is used. **Use the server's AI in place
+  of my key** switches, and keeps your key. When one of the two fails, the other is never
+  used in its place.
+- **Delete** makes the server forget the key, the provider and the model. To end the key
+  itself, revoke it at the provider.
+
+If the admin turns off people's own keys or removes your provider, the page says that your
+key is not used any more. It stays saved until you delete it.
 
 ### Delete your account
 
@@ -110,7 +140,9 @@ It asks for the new password twice, and signs that person out everywhere. They
 can then change it under **Settings > Account**. The app has no page where an
 admin sets the password of somebody else.
 
-With Compose, use `docker compose exec` in place of `docker exec -it`. In a script, add
+With Compose, use `docker compose exec` in place of `docker exec -it`. Without Docker, run
+`./dbtablesketch reset-password --email ana@example.com` in the folder that has the server's
+`data` folder, with the [settings](./configuration.md) it runs with. In a script, add
 `--password-stdin` and send the password as one line.
 
 ## The dashboard
@@ -208,5 +240,6 @@ and stable releases.
 
 The request holds the version you run, and nothing about your diagrams or
 accounts. Apart from it, the server connects only to what you set up: your
-[mail server](./email.md), a [sign-in provider](./single-sign-on.md) and your
-[database](./database.md).
+[mail server](./email.md), a [sign-in provider](./single-sign-on.md), your
+[database](./database.md), the provider of the [assistant](./assistant.md), and those
+of [people's own AI keys](./assistant.md#peoples-own-keys).

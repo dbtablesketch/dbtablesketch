@@ -88,12 +88,13 @@ commands with the address of your database server.
    with the command you used the first time:
 
    ```sh
-   docker pull ghcr.io/shibbirweb/dbtablesketch:beta
+   docker pull ghcr.io/shibbirweb/dbtablesketch:latest
    docker rm -f dbtablesketch
-   docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:beta
+   docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:latest
    ```
 
-   A server that runs from a file [moves to Docker](#from-a-file-to-docker).
+   A server that runs from a [file](./binaries.md): stop it, put the new file in
+   place of the old one, and start it in the same folder, the one that has `data`.
 
 The server updates its database when it starts. People stay signed in, and
 changes that somebody had not saved yet are still in their browser.
@@ -101,10 +102,32 @@ changes that somebody had not saved yet are still in their browser.
 An admin can have the server
 [look for new versions](./accounts-and-settings.md#updates).
 
+### From a beta to 1.0.0
+
+Accounts, diagrams and settings come along from every beta, also when you skip some.
+
+1. **Make a backup first.** A beta does not start on a database that 1.0.0 has updated,
+   so the backup is your [way back](#going-back).
+2. Change the tag `beta` to `latest`, in the `image` line of `compose.yaml` or in your
+   `docker run` command. The tag `beta` does not lead to 1.0.0.
+3. Replace the server, with the commands [above](#upgrade).
+4. Ask people to reload the diagrams they have open. The editor offers it too.
+
+Two things to know afterwards:
+
+- **Diagram files** that people export from 1.0.0 open in older versions only to look
+  at. Upgrade every server that should take them.
+- **People can use an AI key of their own** for the assistant. If you do not want that,
+  turn off [**People can use their own key**](./assistant.md#peoples-own-keys).
+
+If you ran a beta from a file, take the [file of 1.0.0](./binaries.md) in its place, or
+move to Docker.
+
+To go on testing betas, keep the tag `beta`.
+
 ### From a file to Docker
 
-The betas up to 0.1.0-beta.3 could also be downloaded as a single file. Newer ones
-come with Docker alone. To go on with the same accounts and diagrams:
+To go on with the same accounts and diagrams:
 
 1. Stop the server and make a backup.
 2. The volume has to be new, since the copy writes over what is in it. List the
@@ -135,11 +158,11 @@ An older version does not start on a database that a newer one has updated. It
 says so and changes nothing. To go back you need the backup from before the
 upgrade. It works with the version it was made with, and with every newer one.
 
-1. Put the old version in place of the new one, by its number instead of `beta`.
-   In these examples it is `0.1.0-beta.3`.
+1. Put the old version in place of the new one, by its number instead of `latest`.
+   In these examples it is `0.1.0-beta.4`.
 
    With Compose, change the `image` line in `compose.yaml` to
-   `ghcr.io/shibbirweb/dbtablesketch:0.1.0-beta.3`, then:
+   `ghcr.io/shibbirweb/dbtablesketch:0.1.0-beta.4`, then:
 
    ```sh
    docker compose up -d
@@ -149,12 +172,15 @@ upgrade. It works with the version it was made with, and with every newer one.
 
    ```sh
    docker rm -f dbtablesketch
-   docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:0.1.0-beta.3
+   docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:0.1.0-beta.4
    ```
 
-   If the old version ran from a file, stop the container and start that file
-   again in the folder that has `data`. With SQLite you are done: that folder is
-   still as it was when you copied it.
+   If both versions run from a file, stop the new one, restore the backup, and start
+   the old file. That is all.
+
+   If you moved from a file to Docker with this upgrade, stop the container and start
+   that file again in the folder that has `data`. With SQLite you are done: that
+   folder is still as it was when you copied it.
 2. The old version now stops as soon as it starts, because the database is still
    the new one. Restore the backup, for [SQLite](#sqlite-in-docker) or for
    [PostgreSQL](#postgresql). The last command there starts the old version.
