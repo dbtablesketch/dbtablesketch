@@ -66,8 +66,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 Each line its own relationship (2027-01-01; CI on the commit still open)
-- [x] Part 2 Changed, moved and found (2027-01-01; the size of `core.wasm` and the rest of CI on `ce2c2a61` still open)
-- [ ] Part 3 The simulation, and ready
+- [x] Part 2 Changed, moved and found (2027-01-01; its modules were over their budgets, part 3 made them fit)
+- [x] Part 3 The simulation, and ready (2027-01-01; the pull request is a draft until every check on its head commit has passed)
 
 ## Decisions
 
@@ -81,20 +81,20 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Part 3, under way: the random operations can choose the lock (answered with `None`, as the issue says), and seeds 379 and 622 pass. With the fix taken out for a moment both fail with "the text says something else", so they still meet the bug. Changelog line written.
-- Size of `ce2c2a61`, measured from its `wasm-modules` with `Bun.gzipSync` (the `js` job's own way; on develop it gives the job's numbers to the byte): `core.wasm` 491,629 of 491,000 and `dbml.wasm` 407,984 of 406,600, both over. The sizes of part 2 further down came from `gzip -9`, which gives about 700 less. So the code got smaller: with one map for the three (D7, `2da68898`) `core.wasm` is 490,687 and `dbml.wasm` 406,845, still 245 over. Then the lines of a `Ref` block are read in one place too (`read_lines` in `syntax_view.rs`).
-- Done: part 2; its size is not confirmed yet (see Left). Changing, moving and finding one of two relationships on the same columns touches its own line.
-  - Already right with part 1's match, now tested: the kind, name, color and a swap of either; a setting that has to become a `Ref`; renaming the table; deleting the shared column and bringing both back; moving them to the columns and to `Ref` lines. `follow_blocks.rs` is not changed: with two new ones at once its own reading reports the second line, so the whole text is read.
-  - Mended, `places.rs`: each `Ref` line leads to its own relationship (`WrittenRelationship`, `id_of_written`). Of lines that say the very same, the first is the first in the diagram, `ref` settings before `Ref` lines. When such twins name their table in different ways (an alias and a name), both lead to the first.
-  - Mended, the notice: `forget_known_links` in `matching/mod.rs`, called before `diagnose` in `edits/mod.rs` and `code_reader.rs`.
-- What a person reads: nothing when the diagram has a relationship for each line. For a line more than that: "Line N links the same columns, so the diagram shows only that relationship.", at that line.
-- Tests: the 56 of `dbml::edits` passed on the laptop, the 13 of `duplicate_relationship_tests.rs` among them. Not run yet: everything else, with two new ones in `code_mode/finding_tests.rs`, clippy and the speed checks.
-- CI of part 1 (`09c49ea7`): what had run passed (the changes jobs and `wasm`), nothing had failed; the rest was still queued and is cancelled by this push.
-- Develop is merged in (`f90ff476`, with the lock), so part 3 can start from it.
-- Size: the first commit of this part (`a6e56755`) was too large (gzip: `core.wasm` 491,073 of 491,000, `dbml.wasm` 407,543 of 406,600; after part 1 they were 489,815 and 403,642), so the next one says the same with less code.
-- Checked by the adviser on the Handoff and the changed files were read; the size of core.wasm and CI on ce2c2a61 were still open
-- Left: the size of `core.wasm` on `ce2c2a61` is still open. Part 3 reads it from the `js` job of that commit first, with `dbml.wasm` beside it, before it pushes anything (a push cancels the run), and writes both here. When one is over its budget, the code has to get smaller still; the budget is not raised. Then part 3 itself, which also writes the changelog line (D3).
-- This commit is only local, so that the run goes on; part 3's first push takes it along.
-- Decisions: D1 to D6.
-- Files: `dbml/places.rs`, `dbml/matching/mod.rs`, `dbml/mapping/mod.rs`, `dbml/mapping/relationships.rs`, `dbml/mapping/problems.rs`, `dbml/edits/mod.rs`, `dbml/edits/relationships.rs`, `dbml/edits/duplicate_relationship_tests.rs`, `dbml/mod.rs`, `code_mode/code_reader.rs`, `code_mode/finding_tests.rs`.
+- Done: part 3, and with it the plan.
+  - `Operations::any` chooses among all operations again, the lock too, and answers `None` for it. So every random run is another one than before. Seeds 379 and 622 pass; with the fix taken out for a moment both failed with "the text says something else", so they do meet the bug. The lock stays among the choices, since a choice of it costs nothing.
+  - One line in the changelog under Fixed (D3).
+  - The modules got smaller (D7): one map of the relationships on the same columns (`places_by_columns`) for the mapping, the matching and the edits, a found line that travels as a plain `Relationship`, and one reader for the lines of a `Ref` block (`read_lines` in `syntax_view.rs`), which three places had each.
+- Sizes, gzip, from the `wasm-modules` of each commit with `Bun.gzipSync`, which gives the numbers of the `js` job to the byte on develop. The sizes part 2 wrote down came from `gzip -9` and were about 700 too low.
+
+| Module | develop | `ce2c2a61` (part 2) | `c52ccd1b` | Budget |
+|---|---|---|---|---|
+| `core.wasm` | 490,673 | 491,629 | 490,686 | 491,000 |
+| `dbml.wasm` | 401,925 | 407,984 | 406,588 | 406,600 |
+| `live-core.wasm` | 572,792 | 573,702 | 572,658 | 600,000 |
+
+- `dbml.wasm` has 12 bytes left: the next change of the parser, the mapping or the text edits will meet its budget. `core.wasm` is 13 bytes larger than on develop, so `feat/merge-changes` has nearly all it counted on.
+- Tests on the laptop: the two seeds, and 137 of `dbml::edits`, `dbml::matching`, `dbml::mapping`, `dbml::diagnostics`, `finding_tests` and `relationship_choice_tests`. Everything else, the 1,000 usual runs, clippy and the speed checks among them, runs in CI.
+- Left for the adviser: merge once the pull request is ready, tick the criteria the tests name (CM-03.4, CM-04.1, CM-07.2, CM-13.4, RT-06.3 and RT-06.6, as far as they are not), fold and archive.
+- Decisions: D1 to D7.
 - Open questions: none.
