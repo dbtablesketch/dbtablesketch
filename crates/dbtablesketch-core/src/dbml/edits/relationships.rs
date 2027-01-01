@@ -3,16 +3,17 @@
 //! no words for (a `ref` setting has no name, color or actions) moves to a new `Ref`. A new one, or
 //! one that has to move, stands where the diagram's setting says (CM-13).
 
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use super::super::dbml_text::dbml_name;
-use super::super::mapping::linked_ends;
+use super::super::mapping::{LinkedColumns, linked_ends, relationship_of};
 use super::super::syntax_kind::SyntaxKind;
 use super::super::syntax_tree::NodeView;
 use super::super::syntax_view::{
-    EndpointSyntax, NamedSyntax, RelationshipLineSyntax, RelationshipSyntax, SettingSyntax,
-    SyntaxView, SyntaxWithSettings,
+    EndpointSyntax, NamedSyntax, RelationshipLineSyntax, RelationshipOperatorSyntax,
+    RelationshipSyntax, SettingSyntax, SyntaxView, SyntaxWithSettings,
 };
 use super::super::write_dbml::{
     fits_in_column, present, referential_action_text, relationship_operator,
@@ -46,7 +47,7 @@ enum Fate {
 struct FoundLine<'line, 'tree, 'run> {
     syntax: &'line RelationshipLineSyntax<'tree>,
     /// The relationship it says, with its left and right side; `None` when it says none.
-    said: Option<(&'run Relationship, [RelationshipEnd; 2])>,
+    said: SaidByLine<'run>,
     fate: Fate,
 }
 
@@ -72,7 +73,8 @@ fn said_settings(relationship: &Relationship) -> [(&'static str, Option<String>)
     ]
 }
 
-fn is_same_relationship(first: &Relationship, second: &Relationship) -> bool {
+/// Whether two relationships say the same, whatever their ids.
+pub(in crate::dbml) fn is_same_relationship(first: &Relationship, second: &Relationship) -> bool {
     first.kind == second.kind
         && first.from == second.from
         && first.to == second.to
@@ -86,9 +88,36 @@ fn is_many_to_one(relationship: &Relationship) -> bool {
     relationship.kind == RelationshipKind::ManyToOne
 }
 
-/// The relationship that links these columns.
+/// The relationships of the text that link the same columns, and whether a line was given each.
 type RelationshipsByColumns<'schema> =
-    HashMap<Vec<(&'schema str, &'schema str)>, &'schema Relationship>;
+    HashMap<LinkedColumns<'schema>, Vec<(&'schema Relationship, Cell<bool>)>>;
+
+/// What a line of a `Ref` says: its relationship, with its left and right side.
+type SaidByLine<'run> = Option<(&'run Relationship, [RelationshipEnd; 2])>;
+
+/// The relationship of a line with these sides. Of several on the same columns it is the next that
+/// says the same and has no line yet. A line beyond those, as in a text with a link written twice,
+/// goes with the first.
+fn relationship_said<'run>(
+    by_columns: &RelationshipsByColumns<'run>,
+    ends: &[RelationshipEnd; 2],
+    operator: &RelationshipOperatorSyntax,
+    name: Option<String>,
+    settings: &[SettingSyntax],
+) -> Option<&'run Relationship> {
+    let [left, right] = ends;
+    let same_columns = by_columns.get(&linked_ends(left, right))?;
+    if same_columns.len() > 1 {
+        let (left, right) = (left.clone(), right.clone());
+        let said = relationship_of(Id::new(), left, operator, right, name, settings)?;
+        let mut free = same_columns.iter().filter(|(_, has_line)| !has_line.get());
+        if let Some((one, has_line)) = free.find(|(one, _)| is_same_relationship(one, &said)) {
+            has_line.set(true);
+            return Some(*one);
+        }
+    }
+    same_columns.first().map(|(one, _)| *one)
+}
 
 impl<'run> Editing<'run> {
     /// The table and columns an endpoint means before the change.
@@ -201,8 +230,8 @@ impl<'run> Editing<'run> {
             let lines: Vec<RelationshipLineSyntax> = block.lines().collect();
             let found: Vec<FoundLine> = lines
                 .iter()
-                .map(|syntax| {
-                    let said = self.said_by_line(syntax, &by_columns);
+                .zip(self.said_by_lines(block, &by_columns))
+                .map(|(syntax, said)| {
                     let fate = said.as_ref().map(|(one, _)| fate_of(&one.id));
                     FoundLine {
                         syntax,
@@ -219,10 +248,12 @@ impl<'run> Editing<'run> {
     }
 
     fn relationships_by_columns(&self) -> RelationshipsByColumns<'run> {
-        let relationships = self.before.schema.relationships.iter();
-        relationships
-            .map(|one| (linked_ends(&one.from, &one.to), one))
-            .collect()
+        let mut by_columns = RelationshipsByColumns::new();
+        for one in &self.before.schema.relationships {
+            let same_columns = by_columns.entry(linked_ends(&one.from, &one.to));
+            same_columns.or_default().push((one, Cell::new(false)));
+        }
+        by_columns
     }
 
     /// The relationship that a `ref` setting of the column `left` says, with its other side.
@@ -232,24 +263,35 @@ impl<'run> Editing<'run> {
         left: &RelationshipEnd,
         by_columns: &RelationshipsByColumns<'run>,
     ) -> Option<(&'run Relationship, RelationshipEnd)> {
-        let (_, endpoint) = setting.value()?.relationship()?;
+        let (operator, endpoint) = setting.value()?.relationship()?;
         let right = self.end_of(&endpoint)?;
-        let relationship = by_columns.get(&linked_ends(left, &right)).copied()?;
+        let ends = [left.clone(), right];
+        let relationship = relationship_said(by_columns, &ends, &operator, None, &[])?;
+        let [_, right] = ends;
         Some((relationship, right))
     }
 
-    /// The relationship that a line of a `Ref` says, with its left and right side.
-    fn said_by_line(
+    /// The relationship that each line of a `Ref` says, with its left and right side.
+    fn said_by_lines(
         &self,
-        line: &RelationshipLineSyntax,
+        block: &RelationshipSyntax,
         by_columns: &RelationshipsByColumns<'run>,
-    ) -> Option<(&'run Relationship, [RelationshipEnd; 2])> {
-        let ends = [
-            self.end_of(&line.left_side()?)?,
-            self.end_of(&line.right_side()?)?,
-        ];
-        let relationship = by_columns.get(&linked_ends(&ends[0], &ends[1])).copied()?;
-        Some((relationship, ends))
+    ) -> Vec<SaidByLine<'run>> {
+        let block_settings = block.settings();
+        // The name is the first line's.
+        let mut block_name = block.name().and_then(|name| name.parts().pop());
+        let said = block.lines().map(|line| {
+            let name = block_name.take();
+            let ends = [
+                self.end_of(&line.left_side()?)?,
+                self.end_of(&line.right_side()?)?,
+            ];
+            let settings = [block_settings.clone(), line.settings()].concat();
+            let operator = line.operator()?;
+            let relationship = relationship_said(by_columns, &ends, &operator, name, &settings)?;
+            Some((relationship, ends))
+        });
+        said.collect()
     }
 
     /// Takes out the relationships that can stand where `code_relationships` says and do not, and
@@ -298,7 +340,7 @@ impl<'run> Editing<'run> {
     /// The sides of each relationship that the text says more than once.
     fn columns_linked_twice(&self, blocks: &WrittenBlocks) -> Vec<[&'run RelationshipEnd; 2]> {
         let by_columns = self.relationships_by_columns();
-        let mut said: Vec<&Relationship> = Vec::new();
+        let mut said: Vec<&'run Relationship> = Vec::new();
         for &(syntax, table) in &blocks.tables {
             for (column_syntax, column) in syntax.columns().zip(&table.columns) {
                 let left = RelationshipEnd {
@@ -313,9 +355,15 @@ impl<'run> Editing<'run> {
                 }));
             }
         }
-        let lines = blocks.relationships.iter();
-        let lines = lines.flat_map(RelationshipSyntax::lines);
-        said.extend(lines.filter_map(|line| Some(self.said_by_line(&line, &by_columns)?.0)));
+        for block in &blocks.relationships {
+            let lines = self.said_by_lines(block, &by_columns);
+            said.extend(
+                lines
+                    .into_iter()
+                    .flatten()
+                    .map(|(relationship, _)| relationship),
+            );
+        }
         let mut known = HashSet::new();
         said.retain(|one| !known.insert(&one.id));
         said.into_iter().map(|one| [&one.from, &one.to]).collect()
@@ -334,10 +382,10 @@ impl<'run> Editing<'run> {
             return;
         }
         let mut lines = Vec::new();
-        for line in block.lines() {
+        for (line, said) in block.lines().zip(self.said_by_lines(block, by_columns)) {
             let is_movable = line.settings().is_empty() && !has_comment(line.syntax());
-            let said = is_movable.then(|| self.said_by_line(&line, by_columns));
-            let relationship = said.flatten().map(|(relationship, _)| relationship);
+            let said = said.filter(|_| is_movable);
+            let relationship = said.map(|(relationship, _)| relationship);
             if let Some(relationship) = relationship.filter(|one| fits_in_column(one)) {
                 lines.push((bytes(line.syntax().text_range()), &relationship.id));
             }

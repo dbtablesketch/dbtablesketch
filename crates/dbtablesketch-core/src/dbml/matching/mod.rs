@@ -10,7 +10,8 @@ mod objects;
 
 use std::collections::{HashMap, HashSet};
 
-use super::mapping::linked_columns;
+use super::edits::is_same_relationship;
+use super::mapping::{LinkedColumns, linked_columns};
 use crate::model::{ColumnType, Id, IndexPart, Relationship, SchemaSection, Table};
 use kept_details::{
     generated_note_name, keep_identity, keep_note_details, keep_part_lengths, keep_schemas,
@@ -66,7 +67,18 @@ fn at_place<Known>(previous: &[Known], place: Option<usize>) -> Option<&Known> {
 /// An object is the same when its name is, with its schema or table; or when it stands in the same
 /// place of a list in which only its name changed.
 pub fn keep_known_objects(
+    mapped: SchemaSection,
+    previous: &SchemaSection,
+    new_id: &mut dyn FnMut() -> Id,
+) -> SchemaSection {
+    keep_known_text(mapped, Vec::new(), previous, new_id)
+}
+
+/// `keep_known_objects` with the relationships that the mapping left out because an earlier one
+/// links the same columns. Where `previous` has several on these columns, each keeps its line.
+pub fn keep_known_text(
     mut mapped: SchemaSection,
+    linked_again: Vec<(usize, Relationship)>,
     previous: &SchemaSection,
     new_id: &mut dyn FnMut() -> Id,
 ) -> SchemaSection {
@@ -113,7 +125,12 @@ pub fn keep_known_objects(
     for (table, place) in mapped.tables.iter_mut().zip(&table_places) {
         keep_table(table, at_place(&previous.tables, *place), &mut ids);
     }
-    keep_relationship_ids(&mut mapped.relationships, &previous.relationships, &mut ids);
+    keep_relationships(
+        &mut mapped.relationships,
+        linked_again,
+        &previous.relationships,
+        &mut ids,
+    );
     keep_notes(&mut mapped, previous, &mut ids);
     keep_schemas(&mut mapped, previous, &enum_places, &table_places);
     mapped
@@ -243,12 +260,19 @@ fn keep_checks(
 }
 
 /// Relationships are the same by a name that no other one has, else by the columns they link, from
-/// whichever side.
-fn keep_relationship_ids(
-    relationships: &mut [Relationship],
+/// whichever side. Of several on the same columns, each is first the one that says the same.
+///
+/// One that is linked again is there only when it is one that the diagram has.
+fn keep_relationships(
+    relationships: &mut Vec<Relationship>,
+    linked_again: Vec<(usize, Relationship)>,
     known: &[Relationship],
     ids: &mut FinalIds,
 ) {
+    let first_count = relationships.len();
+    let (text_places, linked_again): (Vec<usize>, Vec<Relationship>) =
+        linked_again.into_iter().unzip();
+    relationships.extend(linked_again);
     for relationship in &mut *relationships {
         for end in [&mut relationship.from, &mut relationship.to] {
             ids.follow(&mut end.table_id);
@@ -258,18 +282,51 @@ fn keep_relationship_ids(
         }
     }
     let mut pairing = Pairing::new(relationships.len(), known.len());
-    pairing.pair_equal(names_of_one(relationships), names_of_one(known));
+    pairing.pair_equal(
+        names_of_one(&relationships[..first_count]),
+        names_of_one(known),
+    );
+    let mut same_columns: HashMap<LinkedColumns, Vec<usize>> = HashMap::new();
+    for (place, one) in known.iter().enumerate() {
+        same_columns
+            .entry(linked_columns(one))
+            .or_default()
+            .push(place);
+    }
+    same_columns.retain(|_, places| places.len() > 1);
+    if !same_columns.is_empty() {
+        for (place, found) in relationships.iter().enumerate() {
+            if !pairing.is_paired(place)
+                && let Some(known_places) = same_columns.get(&linked_columns(found))
+            {
+                pairing.pair_with_first(place, known_places, |known_place| {
+                    is_same_relationship(found, &known[known_place])
+                });
+            }
+        }
+    }
     pairing.pair_equal(
         relationships
             .iter()
             .map(|found| Some(linked_columns(found))),
         known.iter().map(|known| Some(linked_columns(known))),
     );
-    for (relationship, place) in relationships.iter_mut().zip(pairing.into_places()) {
+    let known_places = pairing.into_places();
+    let linked_again = relationships.split_off(first_count);
+    for (relationship, place) in relationships.iter_mut().zip(&known_places) {
         ids.give(
             &mut relationship.id,
-            at_place(known, place).map(|known| &known.id),
+            at_place(known, *place).map(|known| &known.id),
         );
+    }
+    let again = linked_again.into_iter().zip(text_places);
+    let again = again.zip(&known_places[first_count..]);
+    // From the last to the first, so the places before stay.
+    for ((mut relationship, text_place), place) in again.rev() {
+        if let Some(known) = at_place(known, *place) {
+            ids.give(&mut relationship.id, Some(&known.id));
+            relationships.insert(text_place, relationship);
+        }
     }
 }
 

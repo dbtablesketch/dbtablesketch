@@ -25,13 +25,13 @@ use super::syntax_view::{
     TableSyntax, WrittenName, blocks_at_the_top, dotted_text, range_of_names,
 };
 use super::type_text::TypeNames;
-use crate::model::{Dialect, Enum, EnumValue, Id, Schema, SchemaSection, Table};
+use crate::model::{Dialect, Enum, EnumValue, Id, Relationship, Schema, SchemaSection, Table};
 
 pub(super) use one_table::{known_enum_id, map_table_alone, table_links};
 pub use outside_relationships::OutsideRelationship;
 pub use problems::{DefinedKind, MappingProblem, MappingProblemKind, similar_name};
 use relationships::ColumnRelationship;
-pub(super) use relationships::{linked_columns, linked_ends};
+pub(super) use relationships::{LinkedColumns, linked_columns, linked_ends, relationship_of};
 pub(super) use table_lookup::TableLookup;
 
 /// DBML's default schema, which is the diagram's own in every dialect (D15 of the dbml-parser
@@ -45,6 +45,9 @@ pub struct MappedText {
     pub project: Option<ProjectDetails>,
     /// The database objects.
     pub schema: SchemaSection,
+    /// The relationships left out of `schema` because an earlier one links the same columns (D18
+    /// of the dbml-parser plan), in text order, each with its place among those of `schema`.
+    pub linked_again: Vec<(usize, Relationship)>,
     /// What was left out or changed, in no order.
     pub problems: Vec<MappingProblem>,
     /// Foreign keys to tables the text does not have, each of them in `problems` too.
@@ -108,6 +111,7 @@ pub fn map_to_schema(parsed: &ParsedText, dialect: Dialect) -> MappedText {
             groups,
             notes,
         },
+        linked_again: mapping.linked_again,
         problems: mapping.problems,
         outside_relationships: mapping.outside_relationships,
     }
@@ -212,6 +216,7 @@ struct Mapping {
     /// The enum of each name, whatever its schema; `None` when several schemas have one.
     only_enum_ids: HashMap<String, Option<Id>>,
     table_lookup: TableLookup,
+    linked_again: Vec<(usize, Relationship)>,
     /// Where each name stands for the first time.
     first_places: HashMap<DefinedName, TextSize>,
     problems: Vec<MappingProblem>,
@@ -235,6 +240,7 @@ impl Mapping {
             enum_ids: HashMap::new(),
             only_enum_ids: HashMap::new(),
             table_lookup: TableLookup::default(),
+            linked_again: Vec::new(),
             first_places: HashMap::new(),
             problems: Vec::new(),
             suggestion_count: 0,

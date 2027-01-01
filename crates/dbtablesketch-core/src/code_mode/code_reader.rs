@@ -11,8 +11,8 @@ use super::{
 };
 use crate::dbml::{
     Diagnostic, FollowedText, KnownText, ProjectDetails, ReadText, Severity, diagnose,
-    differing_ids, follow_schema, format_dbml, keep_known_objects, map_to_schema,
-    move_relationships, parse, place_at, place_of_table,
+    differing_ids, follow_schema, format_dbml, keep_known_text, map_to_schema, move_relationships,
+    parse, place_at, place_of_table,
 };
 #[cfg(feature = "live")]
 use crate::model::Diagram;
@@ -251,7 +251,7 @@ impl CodeReader {
             });
             return Ok(CodeReadingAnswer::Read(Box::new(reading)));
         }
-        let schema = keep_known_objects(mapped.schema, &previous.schema, new_id);
+        let schema = keep_known_text(mapped.schema, mapped.linked_again, &previous.schema, new_id);
         reading.change = SchemaChange::between(&previous.schema, &schema);
         let LastReading {
             schema: previous_schema,

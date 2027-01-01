@@ -54,7 +54,7 @@ pub use edits::{
 };
 pub use format_dbml::format_dbml;
 pub use mapping::{MappedText, OutsideRelationship, ProjectDetails, map_to_schema};
-pub use matching::keep_known_objects;
+pub use matching::{keep_known_objects, keep_known_text};
 pub use parser::{ParsedText, parse};
 pub use places::{
     WrittenEnd, WrittenObject, WrittenPlace, id_of_written, place_at, place_of_table,

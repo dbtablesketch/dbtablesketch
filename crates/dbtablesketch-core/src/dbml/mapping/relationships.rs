@@ -57,7 +57,8 @@ impl Mapping {
                 if !self.have_equal_column_counts(written.range, &left, &right) {
                     continue;
                 }
-                let relationship = self.new_relationship(left, &written.operator, right, None, &[]);
+                let id = self.next_id();
+                let relationship = relationship_of(id, left, &written.operator, right, None, &[]);
                 found.extend(relationship.map(|relationship| (written.range, relationship)));
             }
         }
@@ -110,11 +111,13 @@ impl Mapping {
                 if !self.have_equal_column_counts(sides_range, &left, &right) {
                     continue;
                 }
-                let relationship = self.new_relationship(left, &operator, right, name, &settings);
+                let id = self.next_id();
+                let relationship = relationship_of(id, left, &operator, right, name, &settings);
                 found.extend(relationship.map(|relationship| (sides_range, relationship)));
             }
         }
-        // Of a link written twice, the first one stays (D18).
+        // Of a link written twice, the first one stays (D18). Whether the diagram has the others
+        // too is seen when the text is compared with it.
         let mut first_places: HashMap<LinkedColumns, TextSize> = HashMap::new();
         let earlier_places: Vec<Option<TextSize>> = found
             .iter()
@@ -133,6 +136,7 @@ impl Mapping {
             match earlier_place {
                 Some(first_place) => {
                     self.report(range, MappingProblemKind::LinkedBefore { first_place });
+                    self.linked_again.push((relationships.len(), relationship));
                 }
                 None => relationships.push(relationship),
             }
@@ -191,45 +195,45 @@ impl Mapping {
             column_ids,
         })
     }
+}
 
-    /// Makes a relationship as the model stores it: the side with the foreign key is `from`, so
-    /// one to many has its sides swapped. `None` when the operator has no sign.
-    fn new_relationship(
-        &mut self,
-        left: RelationshipEnd,
-        operator: &RelationshipOperatorSyntax,
-        right: RelationshipEnd,
-        name: Option<String>,
-        settings: &[SettingSyntax],
-    ) -> Option<Relationship> {
-        let (kind, is_swapped) = match operator.sign()? {
-            SyntaxKind::GreaterThan => (RelationshipKind::ManyToOne, false),
-            SyntaxKind::LessThan => (RelationshipKind::ManyToOne, true),
-            SyntaxKind::Minus => (RelationshipKind::OneToOne, false),
-            SyntaxKind::ManyToMany => (RelationshipKind::ManyToMany, false),
-            _ => return None,
-        };
-        let left = (left, operator.is_left_optional());
-        let right = (right, operator.is_right_optional());
-        let ((from, from_optional), (to, to_optional)) = if is_swapped {
-            (right, left)
-        } else {
-            (left, right)
-        };
-        Some(Relationship {
-            id: self.next_id(),
-            name,
-            kind,
-            from,
-            to,
-            from_optional,
-            to_optional,
-            on_delete: referential_action(settings, "delete"),
-            on_update: referential_action(settings, "update"),
-            color: last_setting(settings, "color").and_then(|setting| setting.value()?.color()),
-            comment: setting_text(settings, "note").unwrap_or_default(),
-        })
-    }
+/// A relationship as the model stores it: the side with the foreign key is `from`, so one to many
+/// has its sides swapped. `None` when the operator has no sign.
+pub(in crate::dbml) fn relationship_of(
+    id: Id,
+    left: RelationshipEnd,
+    operator: &RelationshipOperatorSyntax,
+    right: RelationshipEnd,
+    name: Option<String>,
+    settings: &[SettingSyntax],
+) -> Option<Relationship> {
+    let (kind, is_swapped) = match operator.sign()? {
+        SyntaxKind::GreaterThan => (RelationshipKind::ManyToOne, false),
+        SyntaxKind::LessThan => (RelationshipKind::ManyToOne, true),
+        SyntaxKind::Minus => (RelationshipKind::OneToOne, false),
+        SyntaxKind::ManyToMany => (RelationshipKind::ManyToMany, false),
+        _ => return None,
+    };
+    let left = (left, operator.is_left_optional());
+    let right = (right, operator.is_right_optional());
+    let ((from, from_optional), (to, to_optional)) = if is_swapped {
+        (right, left)
+    } else {
+        (left, right)
+    };
+    Some(Relationship {
+        id,
+        name,
+        kind,
+        from,
+        to,
+        from_optional,
+        to_optional,
+        on_delete: referential_action(settings, "delete"),
+        on_update: referential_action(settings, "update"),
+        color: last_setting(settings, "color").and_then(|setting| setting.value()?.color()),
+        comment: setting_text(settings, "note").unwrap_or_default(),
+    })
 }
 
 /// The action the last setting of this name gives (`delete: set null`).
