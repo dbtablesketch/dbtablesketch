@@ -64,6 +64,10 @@ export async function uncoverLowerRightTables(page: Page): Promise<void> {
   await page.keyboard.press("Alt+m");
   await expect(page.locator("[data-minimap]")).toHaveCount(0);
   await closeIssuesPanel(page);
+  // The canvas takes the panel's room. Playwright tries a click on a table that moves again after it
+  // has scrolled the preview's view until the table is in its corner, and the boxes measured then
+  // change with the next click.
+  await waitUntilStill(card(page, "audit_events"));
 }
 
 export const header = (page: Page, tableId: string) => card(page, tableId).locator(".table-header");

@@ -141,6 +141,17 @@ for (const side of sides) {
       expect((await boxOf(divider(page))).x).toBeLessThan(dividerBefore);
       await divider(page).press("Shift+ArrowRight");
       expect(await codeWidth(page)).toBe(318);
+      // A key that is held down repeats faster than a slow page draws: no step is lost.
+      await divider(page).evaluate((element) => {
+        for (let press = 0; press < 3; press += 1) {
+          element.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }),
+          );
+        }
+      });
+      await expect.poll(() => codeWidth(page)).toBe(366);
+      await divider(page).press("Shift+ArrowRight");
+      await expect.poll(() => codeWidth(page)).toBe(318);
 
       await openSample(page, side);
       await expectEditorSide(page, "Right");
