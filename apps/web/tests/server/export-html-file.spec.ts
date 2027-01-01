@@ -11,7 +11,7 @@ test("EX-14.3 on a server the HTML file opens the website's app, and never names
   await openOnlineShopFromServer(page);
   const dialog = await openExportWithFormat(page, "HTML file");
   const address = await dialog.locator("[data-export-html-address]").textContent();
-  expect(address).toMatch(/^https:\/\/shibbir\.me\/dbtablesketch\/(next\/)?app\/$/);
+  expect(address).toMatch(/^https:\/\/dbtablesketch\.com\/(next\/)?app\/$/);
   const html = (await downloadBytes(page, dialog)).toString("utf8");
   expect(html).toContain(`<a href="${address}" data-takes-diagram=`);
   expect(html).not.toContain(new URL(server.origin).host);
