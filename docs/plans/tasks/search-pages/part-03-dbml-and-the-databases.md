@@ -14,6 +14,7 @@ Who works with DBML or with one of the two databases finds what is special for t
 ## Known facts
 
 - Typed most: dbml editor (online, free, open source), dbml viewer, dbml to sql, sql to dbml; postgresql er diagram (tool, generator, online), mysql er diagram (generator, online).
+The adviser merged `feat/landing-seo` at `b73d9356` into the branch (a test that looks for noindex itself), not pushed yet: it goes with this part's push. No other change to the plan.
 
 ## Code
 
