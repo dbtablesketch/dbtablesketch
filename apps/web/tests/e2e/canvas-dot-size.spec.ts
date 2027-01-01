@@ -79,7 +79,7 @@ async function findUncoveredRow(page: Page) {
   return row;
 }
 
-/** A table with rows and lines, drawn at every zoom that the tests use. */
+/** A table with rows that both canvases draw at every zoom used here. */
 const middleTableId = "orders";
 /** The trackpad pan of one wheel event, kept small so it is never taken for a mouse wheel notch. */
 const largestWheelStep = 40;
@@ -124,8 +124,10 @@ for (const side of sides) {
       }
       await expect(page.locator("[data-zoom-level]")).toContainText(`${zoom * 100}%`);
       await waitUntilStill(card(page, middleTableId));
-      // Zoomed in, there may be no whole row in view.
-      await panTableToMiddle(page, middleTableId);
+      if (zoom > 1) {
+        // Zoomed in, there may be no whole row in view.
+        await panTableToMiddle(page, middleTableId);
+      }
 
       await expect.poll(() => tablesShowingDots(page)).toBe(0);
       if (zoom >= 0.5) {

@@ -68,7 +68,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 What the zoom styles (2027-01-01; written and linted, CI on its commit still open, so the counts are not read yet: see Handoff)
-- [ ] Part 2 Following with room (2027-01-01: prepared, not pushed; the samples and the counts are not read yet, see Handoff)
+- [ ] Part 2 Following with room (2027-01-01: pushed; the samples are not read yet, see Handoff)
 - [ ] Part 3 Ready
 
 ## Decisions
@@ -80,20 +80,18 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 1, and of part 2 everything but the numbers. Prepared, not pushed: the commits after `7eb8bdae` are only local, since a push cancels the run that is queued on it.
+- Done: part 1, and of part 2 everything but the table of the samples.
 - CI on `7eb8bdae`, run 53107427659, read by the adviser on 2027-01-01 (step 1 of Left is done by this):
   - `performance` passed (job 164461486922, 55 tests). The counts of part 1: a step of the zoom from 50% styles 3 elements, and 1555 when everything inherits a number that changes with it (2579 are drawn); from 100% 3 and 633 (619 are drawn). So the quarter in the test has much room.
-  - `e2e (app 1/6)` failed (job 164461487005) in `canvas-dot-size.spec.ts` alone, twice each, and both causes are in the test:
-    - On the preview at all four zooms: it opens fitted to the view, at 45% in this window, not at 100%, so the presses lead to 10%, 10%, 45% and 90%. `ControlOrMeta+0` before the presses sets 100% on both pages (`change-review-preview.spec.ts` does it); wait for 100% to show, then press.
-    - On the real canvas at 200%: "No uncovered row on the canvas". No whole row lies in view at that place; bring one there first (for example pan, or select a table and centre it), the same way on both pages. 25%, 50% and 100% passed.
+  - `e2e (app 1/6)` failed (job 164461487005) in `canvas-dot-size.spec.ts` alone, and both causes were in the test. Mended: it starts from 100% on both pages (the preview opens fitted to the view), and at 200% it pans `orders` to the middle, since no whole row lay in view there.
   - Everything else had passed but one `server e2e` job that was still running.
-- `fix/steady-speed` is in develop since `c0964237` (#1503). Merge develop in before the push: `git fetch && git merge origin/develop -m "chore:[#1557] merge develop into fix/steady-zoom"`.
+- develop is merged in up to `c0964237` (#1503, following, the lock of a diagram), and `before` in the samples is now the app's code of `c0964237`, so that the two apps differ by this task alone (four files in `features/canvas/`).
 - Part 2 changed: the see-through dots take their zoom from a style rule that only they match (D4), so no change of the zoom should style the whole canvas any more. `zoom-styles.spec.ts` now also counts one step together with the 500 ms after it, and expects less than half of the same with everything styled once more.
 - Checked on the laptop: ESLint on the changed files of the app and `workflow-gates.test.ts` (31 pass). Not run yet, only CI can: svelte-check, the other unit tests and every Playwright test, among them `zoom-styles.spec.ts` and `canvas-dot-size.spec.ts` (which covers the size of the see-through dots at 50%, 100% and 200%).
 - Left: for part 2, in this order (then part 3):
-  1. Read the check runs of `7eb8bdae`. Its `performance` job owes the counts of part 1: `A step of the zoom from 50% styles N elements, and M when everything inherits a number that changes with it` (and from 100%). N is after, M stands for before. Write both here, and look at the quarter in the test against them; it was chosen without a run.
-  2. Mend what failed there, then push once. That starts `.github/workflows/speed-samples.yml`. A push that changes only `docs/` measures nothing, but it runs the workflow too.
-  3. The samples: four runners, six repeats of RT-08.7 and of the two pans of PF-01.5 with 500 tables for each app, so 24 of each. `before` is the app's code of `fa1eb57d`. On each runner both the server binary (RT-08.7) and the files that Playwright builds the site from (PF-01.5) are those of the app that is measured. Each log begins its app in the job's output with `<app> has --canvas-zoom in N files`: 1 for before, 0 for after; with anything else the comparison is void.
+  1. Done: the check runs of `7eb8bdae` are read and what failed there is mended.
+  2. Done on 2027-01-01: pushed once, which starts `.github/workflows/speed-samples.yml`. A later push does not cancel it (it has no concurrency group), but one that changes more than `docs/` measures everything again.
+  3. The samples: four runners, six repeats of RT-08.7 and of the two pans of PF-01.5 with 500 tables for each app, so 24 of each. `before` is the app's code of `c0964237`. On each runner both the server binary (RT-08.7) and the files that Playwright builds the site from (PF-01.5) are those of the app that is measured. Each log begins its app in the job's output with `<app> has --canvas-zoom in N files`: 1 for before, 0 for after; with anything else the comparison is void.
   4. Get the logs with `gh run download <run> --dir ~/prefetch/dbtablesketch/steady-zoom/samples` and write the table here: attempts over 50 ms, the longest task, dropped frames and repeats that failed, for each app and processor (the processor is in the job's output, not in the logs).
   5. If RT-08.7 still fails after the change, say what its long frames are made of.
 - Part 3 takes `speed-samples.yml` out and sets the number of Chromium jobs in `scripts/ci/workflow-gates.test.ts` back from 7 to 6.
