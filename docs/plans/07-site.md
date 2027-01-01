@@ -308,9 +308,9 @@ How the container works:
   empty: whether Tag Manager passes an empty value on is not documented (verify)
 - All three tags wait for the consent to `analytics_storage`
 
-Not tried yet, since there is no real container (verify): that Tag Manager imports
-the file as it is (its form follows published exports of 2024 and the API's
-reference), and what Google really receives. The steps below end with that check.
+Tag Manager imported the file without an error (owner, 2027-01-01). Its form follows
+published exports of 2024 and the API's reference. Not tried yet (verify): what
+Google really receives. The steps below end with that check.
 
 ### Steps for the owner
 

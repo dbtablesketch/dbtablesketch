@@ -72,7 +72,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 What may be sent (2027-01-01; CI on its commit still open)
 - [x] Part 2 On the website (2027-01-01; CI on its commit still open)
 - [x] Part 3 In the app (2027-01-01; CI on its commit still open)
-- [x] Part 4 The container, and ready (2027-01-01; CI on its commit still open, and `gh pr ready` waits for it and for #1570)
+- [x] Part 4 The container, and ready (2027-01-01; CI on its commit still open, and `gh pr ready` waits for it)
 
 ## Decisions
 
@@ -106,11 +106,11 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Not passed yet on the head commit: every check, since this push starts them again. Read `js` and `offline app` first.
 - Checked on the laptop: eslint on the changed files, the package's 23 tests and the 13 tests of the changed scripts.
 - Only the real IDs can show these (D7):
-  - that Tag Manager imports the file as it is; its form follows published exports of 2024 and the API's reference
   - that `"false"` as a text turns `send_page_view`, `allow_google_signals` and ad personalization off; exports have it so for the first
   - what Google's own events (`session_start`, `first_visit`, `user_engagement`) carry
 - For that, after the owner's steps: `cd apps/web && nvm use && ANALYTICS_SITE_URL=https://dbtablesketch.com/ bun run check:live-analytics`. It prints every request to Google with its address, title and referrer, and fails on made-up words, a diagram's id or anything that is not in our lists. It has never run. No CI job runs it, and each run counts as a visit.
-- Left: every check on the head commit, the merge of #1570, then `gh pr ready 1575`.
+- The owner imported the container file without an error on 2027-01-01 and has not published it yet; it has not changed since, so nothing has to be imported again. `GOOGLE_TAG_MANAGER_ID` is set, `GOOGLE_ANALYTICS_ID` is not, so no build counts anything. Of the owner's steps 1 to 10, 17, 20 and on are left, as far as part 4 knows.
+- Left: every check on the head commit, then `gh pr ready 1575`. #1570 is merged (`8ccc461d`) and `develop` is merged in.
 - For the adviser: `roadmap-issue-numbers.json` names #1568 for WS-11 (the sync's state may lack the hash and the item), so the next sync makes no double. It replaces the title and text of #1568 by the plan's and puts it on the board. `PROGRESS.md` still says 339 features and 1453 criteria; it is 340 and 1459.
 - Decisions: D1 to D18.
 - Files: (part 4) `website/analytics/tag-manager-container.json`, `scripts/tag-manager-container.test.ts`, `scripts/analytics-requests.ts` and its test, `apps/web/playwright.live-analytics.config.ts`, `apps/web/tests/live-analytics/`, `apps/web/src/lib/features/usage-analytics/usage-components.ts`, `packages/usage-analytics/src/` (`usage-names.ts`, `send-usage.ts`), `scripts/usage-analytics-size.ts`, `docs/plans/07-site.md`, `docs/plans/04-decisions.md`.
