@@ -1,5 +1,5 @@
-// The adapter to the browser's tools (MC-08.1, MC-08.6) with a stand-in for the published API; the
-// real one is in tests/e2e/agent-tools-in-browser.spec.ts.
+// The adapter to the browser's tools (MC-08.1, MC-08.6, MC-08.8) with a stand-in for each of the two
+// APIs a browser can have; the real older one is in tests/e2e/agent-tools-in-browser.spec.ts.
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { agentToolMessages } from "#lib/i18n/agent-tool-messages.ts";
@@ -9,21 +9,37 @@ import { offerTool } from "./browser-tools.ts";
 
 type RegisteredTool = {
   name: string;
-  annotations: object;
-  execute: (input: Record<string, unknown>, call?: { signal?: AbortSignal }) => Promise<string>;
+  signal?: AbortSignal;
+  execute: (input: Record<string, unknown>, call: { signal: AbortSignal }) => Promise<string>;
 };
 
-function browserWithTools(refusal?: Error) {
-  const registered: RegisteredTool[] = [];
-  const registerTool = vi.fn<
-    (tool: RegisteredTool, options: { signal: AbortSignal }) => Promise<void>
-  >((tool) => {
-    registered.push(tool);
-    return refusal === undefined ? Promise.resolve() : Promise.reject(refusal);
-  });
-  vi.stubGlobal("document", { modelContext: { registerTool } });
-  return { registered, registerTool };
+/** One browser's `registerTool`, which takes every tool or refuses each with `refusal`. */
+const registerToolStandIn = (refusal?: Error) =>
+  vi.fn<(tool: RegisteredTool, options?: { signal: AbortSignal }) => Promise<void>>(() =>
+    refusal === undefined ? Promise.resolve() : Promise.reject(refusal),
+  );
+
+type RegisterTool = ReturnType<typeof registerToolStandIn>;
+
+function stubBrowser(has: { toolManager?: RegisterTool; modelContext?: RegisterTool }) {
+  const { toolManager, modelContext } = has;
+  vi.stubGlobal(
+    "window",
+    toolManager === undefined ? {} : { toolManager: { registerTool: toolManager } },
+  );
+  vi.stubGlobal(
+    "document",
+    modelContext === undefined ? {} : { modelContext: { registerTool: modelContext } },
+  );
 }
+
+const browsers = [
+  { api: "window.toolManager", stub: (toolManager: RegisterTool) => stubBrowser({ toolManager }) },
+  {
+    api: "document.modelContext",
+    stub: (modelContext: RegisterTool) => stubBrowser({ modelContext }),
+  },
+];
 
 const toolThat = (run: AgentTool["run"]): AgentTool => ({
   name: "say_hello",
@@ -34,46 +50,105 @@ const toolThat = (run: AgentTool["run"]): AgentTool => ({
   run,
 });
 
-/** Offers a tool that does `run`, and calls it as the browser does. */
-async function offerAndCall(run: AgentTool["run"], call?: { signal?: AbortSignal }) {
-  const { registered } = browserWithTools();
-  const offered = new AbortController();
-  await offerTool(toolThat(run), offered.signal);
-  return { offered, callTool: () => registered[0]!.execute({ name: "Ada" }, call) };
-}
-
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 describe("offering a tool", () => {
-  test("MC-08.1 the browser gets its name, text, schema and annotations, until the signal ends", async () => {
-    const { registerTool } = browserWithTools();
+  test("MC-08.1 window.toolManager gets one argument, with its text and schemas for the agent", async () => {
+    const registerTool = registerToolStandIn();
+    stubBrowser({ toolManager: registerTool });
     const offered = new AbortController();
     const tool = toolThat(() => Promise.resolve("Hello"));
     await offerTool(tool, offered.signal);
-    expect(registerTool).toHaveBeenCalledOnce();
-    expect(registerTool.mock.calls[0]).toEqual([
-      {
-        name: tool.name,
-        description: tool.description,
-        inputSchema: tool.inputSchema,
-        annotations: { readOnlyHint: true, untrustedContentHint: false },
-        execute: expect.any(Function) as unknown,
-      },
-      { signal: offered.signal },
+    expect(registerTool.mock.calls).toEqual([
+      [
+        {
+          name: tool.name,
+          naturalLanguageProperties: {
+            description: tool.description,
+            inputSchema: tool.inputSchema,
+            outputSchema: { type: "string" },
+            annotations: { effectHint: "none", outputTrustHint: "trusted", audienceHint: "user" },
+          },
+          signal: offered.signal,
+          execute: expect.any(Function) as unknown,
+        },
+      ],
+    ]);
+    // To toEqual, two signals that have not ended are the same.
+    expect(registerTool.mock.calls[0]![0].signal).toBe(offered.signal);
+  });
+
+  test("MC-08.1 document.modelContext gets its name, text, schema and annotations, until the signal ends", async () => {
+    const registerTool = registerToolStandIn();
+    stubBrowser({ modelContext: registerTool });
+    const offered = new AbortController();
+    const tool = toolThat(() => Promise.resolve("Hello"));
+    await offerTool(tool, offered.signal);
+    expect(registerTool.mock.calls).toEqual([
+      [
+        {
+          name: tool.name,
+          description: tool.description,
+          inputSchema: tool.inputSchema,
+          annotations: { readOnlyHint: true, untrustedContentHint: false },
+          execute: expect.any(Function) as unknown,
+        },
+        { signal: offered.signal },
+      ],
     ]);
   });
 
-  test("MC-08.6 a browser without the API is offered nothing, without an error", async () => {
-    vi.stubGlobal("document", {});
-    const tool = toolThat(() => Promise.resolve("Hello"));
-    await expect(offerTool(tool, new AbortController().signal)).resolves.toBeUndefined();
+  test("MC-08.8 a tool that does more than read, or answers what people typed, says so", async () => {
+    const tool = {
+      ...toolThat(() => Promise.resolve("Hello")),
+      isReadOnly: false,
+      answersWhatPeopleTyped: true,
+    };
+    const toolManager = registerToolStandIn();
+    stubBrowser({ toolManager });
+    await offerTool(tool, new AbortController().signal);
+    expect(toolManager.mock.calls[0]![0]).toMatchObject({
+      naturalLanguageProperties: {
+        annotations: { effectHint: "modifies", outputTrustHint: "untrusted", audienceHint: "user" },
+      },
+    });
+
+    const modelContext = registerToolStandIn();
+    stubBrowser({ modelContext });
+    await offerTool(tool, new AbortController().signal);
+    expect(modelContext.mock.calls[0]![0]).toMatchObject({
+      annotations: { readOnlyHint: false, untrustedContentHint: true },
+    });
   });
 
+  test("MC-08.1 a browser with both gets the tool once, under the new name", async () => {
+    const toolManager = registerToolStandIn();
+    const modelContext = registerToolStandIn();
+    stubBrowser({ toolManager, modelContext });
+    await offerTool(
+      toolThat(() => Promise.resolve("Hello")),
+      new AbortController().signal,
+    );
+    expect(toolManager).toHaveBeenCalledOnce();
+    expect(modelContext).not.toHaveBeenCalled();
+  });
+
+  test("MC-08.6 a browser with neither is offered nothing, without an error or a message", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    stubBrowser({});
+    const tool = toolThat(() => Promise.resolve("Hello"));
+    await expect(offerTool(tool, new AbortController().signal)).resolves.toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe.each(browsers)("offering a tool to $api", ({ stub }) => {
   test("a tool taken away before is not offered", async () => {
-    const { registerTool } = browserWithTools();
+    const registerTool = registerToolStandIn();
+    stub(registerTool);
     await offerTool(
       toolThat(() => Promise.resolve("Hello")),
       AbortSignal.abort(),
@@ -83,14 +158,44 @@ describe("offering a tool", () => {
 
   test("a browser that refuses the tool breaks nothing on the page", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    browserWithTools(new Error("Duplicate tool name"));
+    stub(registerToolStandIn(new Error("Duplicate tool name")));
     const tool = toolThat(() => Promise.resolve("Hello"));
     await expect(offerTool(tool, new AbortController().signal)).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalledOnce();
   });
+
+  test("a tool taken away while the browser takes it is no failure", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const offered = new AbortController();
+    const registerTool = registerToolStandIn();
+    registerTool.mockImplementation(() => {
+      offered.abort();
+      return Promise.reject(offered.signal.reason as Error);
+    });
+    stub(registerTool);
+    await offerTool(
+      toolThat(() => Promise.resolve("Hello")),
+      offered.signal,
+    );
+    expect(registerTool).toHaveBeenCalledOnce();
+    expect(warn).not.toHaveBeenCalled();
+  });
 });
 
-describe("calling a tool", () => {
+describe.each(browsers)("calling a tool of $api", ({ stub }) => {
+  /** Offers a tool that does `run`, and calls it as the browser does. */
+  async function offerAndCall(
+    run: AgentTool["run"],
+    call = { signal: new AbortController().signal },
+  ) {
+    const registerTool = registerToolStandIn();
+    stub(registerTool);
+    const offered = new AbortController();
+    await offerTool(toolThat(run), offered.signal);
+    const registeredTool = registerTool.mock.calls[0]![0];
+    return { offered, callTool: () => registeredTool.execute({ name: "Ada" }, call) };
+  }
+
   test("answers the tool's text for the input", async () => {
     const { callTool } = await offerAndCall((input) => Promise.resolve(`Hello ${input.name}`));
     expect(await callTool()).toBe("Hello Ada");

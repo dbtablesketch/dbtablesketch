@@ -115,6 +115,25 @@ impl Pairing {
         }
     }
 
+    /// Pairs the object of the text at `place`, when it is not paired yet, with the first of
+    /// `known_places` that is free and fits.
+    pub(super) fn pair_with_first(
+        &mut self,
+        place: usize,
+        known_places: &[usize],
+        fits: impl Fn(usize) -> bool,
+    ) {
+        if self.places[place].is_some() {
+            return;
+        }
+        let mut known_places = known_places.iter().copied();
+        let found = known_places.find(|known| !self.is_taken[*known] && fits(*known));
+        if let Some(known_place) = found {
+            self.places[place] = found;
+            self.is_taken[known_place] = true;
+        }
+    }
+
     pub(super) fn into_places(self) -> Vec<Option<usize>> {
         self.places
     }
