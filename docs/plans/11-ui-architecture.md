@@ -1102,6 +1102,19 @@ it differs from the system.
   mount faster, and every node is given its height in the page (the 1px
   border included), so Svelte Flow does not measure it again on mount.
   Drop a patch when Svelte Flow fixes the same thing upstream
+- Long garbage collections (#1485, 2027-01-01): a full collection walks
+  through all that the page keeps, its elements too, and one that falls
+  into a task of the page makes that task long. So keep little and make
+  little: a long answer of the assistant is drawn by a script with one
+  listener for all of its buttons, not by a component for each element; a
+  review that follows keeps its canvas and the index entries that say the
+  same, and what it covers (`heldWhile`) is worked out once it is uncovered
+- A moving view has tables and lines put on the page a few with each step,
+  ahead of the side it moves to, and taken off the same way
+  (`canvas/mount-ahead.ts`, asked by the patch of Svelte Flow through
+  `onlyRenderVisibleElements`), since tables stand in columns and a whole
+  one came in with one frame (PF-01.5). What is in view is always there; at
+  rest after opening, a jump or a zoom only that is
 - Large lists are virtualized (tables list, search results, issue list)
 - Large collections in `$state.raw`
 - The core batches `changed` events per frame of work

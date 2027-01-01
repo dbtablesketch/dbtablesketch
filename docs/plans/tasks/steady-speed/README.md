@@ -85,6 +85,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
+- Part 4, under way: `11-ui-architecture.md`, Performance rules, says what makes long collections and how a moving view brings tables in.
 - Part 4, under way: the run on `9364b79c` failed in one test, the first of `change-review-follows.spec.ts`. The new table stood 10 pixels right of the review's view, so it was rightly not drawn; the test fits the view now. Nothing was wrong in the app.
 - Part 4, under way: develop is merged in. Drawing, erasing and moving a drawing near an edge of the view scroll it while presenting, as in the preview (`trackDrawing` in `canvas-view.svelte`, `presentation-edge-scroll.spec.ts`, a step in `follow-presenting.spec.ts`). Nothing of it has run in a browser yet.
 - Part 4, under way: while the view moves, tables and lines come on the page a few with each step, ahead of the view (`mount-ahead.ts` and the patch of Svelte Flow), since a whole column of them came in with one frame. Calculated with the patched functions on the grid of the speed test, not measured in a browser: 5 tables at most in one step of the pan where it was 13, 225 on the page at most where it was 182, 0.24 ms for each step where it was 0.11. `speed-samples.yml` compares it with `906a96e4`, and a profiled run of each app is to say whether that is the cause.
