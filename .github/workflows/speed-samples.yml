@@ -16,7 +16,7 @@ defaults:
     shell: bash
 
 jobs:
-  # `before` has the app's code of the commit in APP_BEFORE, the one just before the change, and all
+  # `before` has the app's code of the commit in APP_BEFORE, develop without the change, and all
   # else is the same.
   build:
     name: speed samples build (${{ matrix.app }})
@@ -45,7 +45,7 @@ jobs:
         name: The app as it was
         run: git checkout "$APP_BEFORE" -- apps/web/src
         env:
-          APP_BEFORE: fa1eb57d2182c5e41ecb9aa25a484f7864c113bf
+          APP_BEFORE: c0964237419e977128fee10ac3aad4d1f990fbf5
       - if: steps.changes.outputs.measures == 'true'
         name: Install the pinned toolchain (rust-toolchain.toml)
         run: rustup toolchain install
@@ -161,7 +161,7 @@ jobs:
           done
         env:
           RUNNER_NUMBER: ${{ matrix.runner }}
-          APP_BEFORE: fa1eb57d2182c5e41ecb9aa25a484f7864c113bf
+          APP_BEFORE: c0964237419e977128fee10ac3aad4d1f990fbf5
       - if: always() && needs.build.outputs.measures == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

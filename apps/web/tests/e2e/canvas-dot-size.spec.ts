@@ -4,7 +4,7 @@
 // shown, and the others once the zoom stands still (#1557).
 import { expect, test, type Page } from "@playwright/test";
 
-import { boxOf, openSample, sides, waitUntilStill } from "./canvas-behavior-pages";
+import { boxOf, card, centerOf, openSample, sides, waitUntilStill } from "./canvas-behavior-pages";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -79,6 +79,36 @@ async function findUncoveredRow(page: Page) {
   return row;
 }
 
+/** A table with rows and lines, drawn at every zoom that the tests use. */
+const middleTableId = "orders";
+/** The trackpad pan of one wheel event, kept small so it is never taken for a mouse wheel notch. */
+const largestWheelStep = 40;
+
+/** Pans, as with a trackpad, until the table is in the middle of the canvas, and moves the pointer away. */
+async function panTableToMiddle(page: Page, tableId: string): Promise<void> {
+  const canvasMiddle = await centerOf(page.getByRole("region", { name: "Diagram canvas" }));
+  const table = card(page, tableId);
+  const tableMiddle = await centerOf(table);
+  let leftX = tableMiddle.x - canvasMiddle.x;
+  let leftY = tableMiddle.y - canvasMiddle.y;
+  await page.mouse.move(canvasMiddle.x, canvasMiddle.y);
+  while (Math.abs(leftX) >= 1 || Math.abs(leftY) >= 1) {
+    const stepX = Math.max(-largestWheelStep, Math.min(largestWheelStep, leftX));
+    const stepY = Math.max(-largestWheelStep, Math.min(largestWheelStep, leftY));
+    await page.mouse.wheel(stepX, stepY);
+    leftX -= stepX;
+    leftY -= stepY;
+  }
+  await expect
+    .poll(async () => {
+      const middle = await centerOf(table);
+      return Math.hypot(middle.x - canvasMiddle.x, middle.y - canvasMiddle.y);
+    })
+    .toBeLessThan(10);
+  await page.mouse.move(2, 2);
+  await waitUntilStill(table);
+}
+
 for (const side of sides) {
   for (const { zoom, key, presses } of zooms) {
     test(`CV-19.1 the connection dots are 10px on screen at ${zoom * 100}%, with the pointer on a table and while a line is drawn (${side})`, async ({
@@ -86,13 +116,18 @@ for (const side of sides) {
     }) => {
       await openSample(page, side);
       await page.mouse.move(2, 2);
+      // The preview opens fitted to the view.
+      await page.keyboard.press("ControlOrMeta+0");
+      await expect(page.locator("[data-zoom-level]")).toContainText("100%");
       for (let press = 0; press < presses; press++) {
         await page.keyboard.press(key);
       }
       await expect(page.locator("[data-zoom-level]")).toContainText(`${zoom * 100}%`);
-      await waitUntilStill(page.locator("[data-table-node]").first());
+      await waitUntilStill(card(page, middleTableId));
+      // Zoomed in, there may be no whole row in view.
+      await panTableToMiddle(page, middleTableId);
 
-      expect(await tablesShowingDots(page)).toBe(0);
+      await expect.poll(() => tablesShowingDots(page)).toBe(0);
       if (zoom >= 0.5) {
         // Further out the real canvas's resting dots are not there for the pointer.
         await expect.poll(() => dotSizes(page, "0")).toEqual(["10.0 x 10.0"]);
