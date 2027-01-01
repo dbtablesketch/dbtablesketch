@@ -68,7 +68,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 A miss names its cause (2027-01-01; CI on its last commit is still open)
-- [ ] Part 2 A long answer keeps less
+- [x] Part 2 A long answer keeps less (2027-01-01; the test passed in 72 of 72 repeats, its room is small, see Handoff)
 - [ ] Part 3 A review that follows does less
 - [ ] Part 4 Presenting with room, and ready
 
@@ -82,21 +82,21 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Part 2, the change is in and measured (Samples of part 2): a finished text of 128,000 tokens adds 4 MB of the scripts and 92,000 nodes to the page, where it added 159 MB and 301,000. No task over 50 ms in 24 of 24 repeats, each at its first attempt; the app before it failed 2 of 24 on the same runners. No limit changed.
-- How: D5, and what a finished section was read as is forgotten once it is drawn. What the person wrote is drawn in the same way, so `message-text.svelte` is for the discussions alone and out of the panel. Step 3 of the part's Code (sections far out of view not in the page) is not done, since the numbers do not ask for it.
-- The size of the assistant's panel: 44,617 bytes of 45,000 on `f42daa06`, after 46,041 on `4f032231`; the budget is as it was.
+- Done: part 2. A finished text of 128,000 tokens adds 4 MB of the scripts and 92,000 nodes to the page, where it added 159 MB and 301,000 (Samples of part 2). AI-03.4 passed in 72 of 72 repeats over three sets, each at its first attempt; the app before it failed 2 of 24 on the same runners as the first of them. No limit changed.
+- The room that is left is small: one of the 72 had a task of 50 ms, the limit itself (18.5 ms of marking in steps, 28.4 ms of other work), and two had one full collection of 53 and 59 ms outside any long task, which the test does not count. What is left to mark is mostly the page's elements. If AI-03.4 ever misses again, step 3 of the part's Code (sections far out of view not in the page) is what is next; the samples did not ask for it now.
+- How: D5, and what a finished section was read as is forgotten once it is drawn. What the person wrote is drawn in the same way, so `message-text.svelte` is for the discussions alone and out of the panel.
+- The size of the assistant's panel: 44,587 bytes of 45,000 on `ec1809c4`, after 46,041 on `4f032231`; the budget is as it was.
 - The buttons in a text are drawn once off the page and copied (`answer-buttons.ts`, `copy-code-button.svelte`).
 - `answer-section.svelte` stays a file of its own; folding it into `answer-text.svelte` would save few bytes and needs the file deleted.
 - New tests: `answer-section-drawing.test.ts` (unit, same elements as the discussions' after every piece), `tests/server/assistant-answer-reading.spec.ts` (finding a word, copying all, the buttons, what a screen reader gets). A test cannot press the browser's own search bar: a script's search only selects what it finds, so the test looks that the word is found in a section out of view and that the chat stays there once it is scrolled to. That the bar itself scrolls there is only thought; `skipped-out-of-view.ts` is as it was.
-- CI on `f42daa06`: all passed but two tests of `server e2e (1/5)`, both mended in the commit after it (templates in a message, which the attack test refuses, and the search test above), and `server tests (PostgreSQL 15)`, where every test passed and the upgrade step met 0.1.0-beta.4 while it was being published. AC-06.1 in `confirm-email.spec.ts` passed at its retry.
+- CI on `ec1809c4`: every check had passed when this was written but the gate `passed`, which was still queued. AC-06.1 in `confirm-email.spec.ts` failed once on `f42daa06` and passed at its retry. The commit with this text changes only the docs.
 - The sampling job measures all three tests again. To compare two apps, its comment says what to add.
 
 - Done: part 1. The log of each counted attempt of AI-03.4 (the text), PR-03.7 and PF-01.5 names the collections in its long tasks and the longest one outside them (`apps/web/tests/performance/garbage-collections.ts`), and a fixed piece of work is timed before and after each test. No limit, number of attempts or size of a measurement changed.
 - Checked by the adviser on the commits, the table of samples against its two runs' numbers, and that no limit changed
-- Left: parts 2 to 4.
-- Decisions: D1 to D4.
+- Left: parts 3 and 4. Part 3 begins with the check runs of the commit it starts from.
+- Decisions: D1 to D5.
 - Files: `garbage-collections.ts` and its test (`.test.ts`, since a `.spec.ts` there must hold a budget), the three speed specs, `canvas-speed-pages.ts`, `long-task-steps.ts`. Temporary (D4): `speed-samples.yml` and the count in `workflow-gates.test.ts`.
-- CI: on `cf743023` only `js` and `acceptance` failed (the name of the new test file), mended in `d96673b2`, whose e2e, server e2e, performance and Rust checks were still running when this was written. Part 2 reads the checks of the commit it starts from.
 - Open questions: none.
 
 ### Samples
@@ -154,8 +154,10 @@ Causes of the failed tests: AI-03.4 on 1.5 was not traced (105 and 52 ms, 77 ms 
 | 7 | EPYC 9V74 | 12.4 ms | 71, 129, 17 | 8, 32, 7 | none | none |
 | 8 | Xeon 6975P-C | 9.4 ms | 16, 15, 15 | 7, 6, 42 | none | none |
 
-- Together: the middle one 20 ms before and 8 after, the worst 139 and 42, over 50 ms 4 of 26 and none of 24. The longest young collection: 25 ms at worst before, 7 after.
-- The two longest after it (32 and 42 ms) are nearly all marking of the page's elements. So what is left there is the number of elements, and the worst one has 8 ms of room.
+- Together, in this set: the middle one 20 ms before and 8 after, the worst 139 and 42, over 50 ms 4 of 26 and none of 24. The longest young collection: 25 ms at worst before, 7 after.
+- The two longest after it (32 and 42 ms) are nearly all marking of the page's elements. So what is left there is the number of elements.
 - The browser names only tasks over 50 ms, so the longest task of an attempt without one is not known, only that it was at most that.
 
 All three tests on `f42daa06` (run 53039207790), 24 repeats, traced, attempts over 50 ms: AI-03.4 none of 24 again, each at its first attempt; opening a review 2 of 60 (51 ms at worst); a review that follows 6 of 30 (102 ms); presenting 500 tables at 35% 2 of 26 (52 ms). Those at 2,000 tables have limits of their own.
+
+All three tests on `ec1809c4` (run 53048991342), the same way: AI-03.4 none over 50 of 24, one at 50, each at its first attempt; opening a review 3 of 56 (64 ms); a review that follows 3 of 28 (108 ms), and PR-03.7 failed once of 24; presenting and a lasso on 500 tables none. The longest full collections of AI-03.4 were 53 and 49 ms on `f42daa06` and 59 and 11 here.
