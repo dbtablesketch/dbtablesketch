@@ -19,6 +19,11 @@ The merge is right for changes nobody thought of, and a person's comments in the
 - "Every change of either side is in it or was listed": walk the changes from `base` to each side and look for each value in the result, or for its conflict. This is written apart from the merge's own code, else it proves nothing.
 - `dbml_text` null means that there is no text of a person's. When only `other` changed the text, its text is taken; when only `mine` has, mine stays and the merged changes are written into it by the edits that follow every operation (`dbml/edits/`); when both did, the same, and `other_text_changed` says that comments of the other's are left out. With nothing changed on my side the result is `other` byte for byte, its text included.
 - `core.wasm` reads no DBML; `dbml.wasm` does, outside of it, and the core waits for the answer (`code_mode/code_session.rs`, `wait_for_text`). A text taken from `other` was read by whoever wrote it, but may read to another schema than the merged one: it is then written again, as on open.
+- The run on `8d4fb0f5` is the first with part 3's code and gives the size of `core.wasm` (job `js`). Hold your first push until `js`, `rust (ubuntu-latest)`, `rust tests (SQLite)` and `server tests (PostgreSQL 15)` on it have ended, and mend what they show in a commit of its own. Write this part meanwhile. `js` prints every size also when it fails on the app's total JavaScript.
+- Two small gaps part 3's Handoff names belong to this part: no test of the two ways the text goes yet, and `merge.apply` does not look at another `code_relationships` while the code has errors, which `apply` refuses (`refuse_unwritable_choice`).
+- Heavy cargo runs stay in CI (owner, 2027-01-01: light tests only on this laptop): run the one test file you work on, with few pairs, and let CI run the thousand.
+- #1482 is about to merge. Once it is in develop, merge develop in with your push, so that `js` can become green.
+- The weekly limit was reset at 08:00 on 2027-01-01, so earlier words about stopping near it are past.
 
 ## Code
 
