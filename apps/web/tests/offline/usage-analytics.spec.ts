@@ -150,22 +150,16 @@ test("WS-11.2 before an answer nothing is asked of Google, and No thanks is kept
   expect(await handedOverText(page)).toBe("[]");
 });
 
-test("WS-11.2 the question waits for the one about where diagrams are saved", async ({
+test("WS-11.2 on a first visit it is the only question, and it lies over no window", async ({
   context,
   page,
 }) => {
   await watchOtherSites(context);
-  // Nothing answered yet.
+  // Nothing stored yet.
   await page.addInitScript(() => localStorage.clear());
   await page.goto(listAddress);
-  const firstVisitDialog = page.getByRole("dialog", {
-    name: "Where should new diagrams be saved?",
-  });
-  await expect(firstVisitDialog).toBeVisible();
-  await waitForIdleApp(page);
-  await expect(page.locator("[data-usage-question]")).toHaveCount(0);
-  await firstVisitDialog.getByRole("button", { name: "Decide later" }).click();
   await expect(questionOf(page)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("WS-11.2 in the editor the question covers no control, and the keyboard answers it", async ({

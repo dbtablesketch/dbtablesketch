@@ -947,9 +947,16 @@ export class DiagramStorageController {
       return;
     }
     const base = this.#baseOfBrowserCopy;
+    const isUnchanged = !this.hasUnsavedChanges;
     const bytes = await this.readOpenDocument();
     const writtenAt = this.#now();
-    await this.#recoveryDrafts.write({ diagramId, bytes, writtenAt, ...(base && { base }) });
+    await this.#recoveryDrafts.write({
+      diagramId,
+      bytes,
+      writtenAt,
+      ...(base && { base }),
+      ...(isUnchanged && { isUnchanged }),
+    });
   }
 
   /**
@@ -1013,13 +1020,44 @@ export class DiagramStorageController {
       await this.#openBytes(draft.bytes);
       // Another tab may have saved since the draft was made from an older copy.
       this.#baseOfBrowserCopy = draft.base ?? this.#baseOfBrowserCopy;
-      this.#hasUnwrittenChanges = true;
+      this.#hasUnwrittenChanges = !draft.isUnchanged;
       if (draft.kept) {
         this.#live?.followDraft(draft.kept);
       }
     });
     this.recoveryDraft = null;
     return "opened";
+  }
+
+  /**
+   * Opens work that was never saved here from its recovery draft, without asking (PG-08.11). Says
+   * "saved" when the diagram was saved meanwhile and "none" without a draft, and opens nothing then.
+   */
+  async openNeverSaved(diagramId: string): Promise<"opened" | "saved" | "none"> {
+    if ((await this.#savedSummaryOf(diagramId)) !== null) {
+      return "saved";
+    }
+    const draft = await this.#recoveryDrafts.read(diagramId).catch(() => null);
+    if (draft === null) {
+      return "none";
+    }
+    this.recoveryDraft = draft;
+    await this.restoreRecoveryDraft();
+    return "opened";
+  }
+
+  /**
+   * Don't save for a diagram that was never saved (PG-08.11): its draft goes, so the start page does
+   * not list what somebody did not want. The draft of a saved diagram stays, and is offered.
+   */
+  async dropNeverSaved(): Promise<void> {
+    const diagramId = this.#session.documentId;
+    if (diagramId === null || this.savePlace !== null) {
+      return;
+    }
+    await this.stopWriting();
+    this.recoveryDraft = null;
+    await this.#removeDrafts(diagramId);
   }
 
   /**

@@ -1,5 +1,5 @@
-// Where new diagrams are saved, the first-visit question, autosave and the place Save as used
-// last, remembered in this browser (PG-11.2, PG-11.4, PG-17.2).
+// Where new diagrams are saved, autosave and the place Save as used last, remembered in this browser
+// (PG-11.2, PG-11.4, PG-17.2).
 import { describe, expect, test } from "vitest";
 
 import {
@@ -20,44 +20,37 @@ function memoryStorage(initial: Record<string, string> = {}) {
 }
 
 describe("saving preferences", () => {
-  test("PG-11.4 the question shows until a place is chosen or it is turned off", () => {
-    const fresh = new SavingPreferences(memoryStorage());
-    expect(fresh.shouldAskOnFirstVisit).toBe(true);
-
-    fresh.answerFirstVisit({ place: "browser", isQuestionOff: false });
-    expect(fresh.newDiagramPlace).toBe("browser");
-    expect(fresh.shouldAskOnFirstVisit).toBe(false);
-
-    const turnedOff = new SavingPreferences(memoryStorage());
-    turnedOff.answerFirstVisit({ place: "later", isQuestionOff: true });
-    expect(turnedOff.newDiagramPlace).toBeNull();
-    expect(turnedOff.shouldAskOnFirstVisit).toBe(false);
-  });
-
-  test("PG-11.4 Decide later asks again on the next visit", () => {
+  test("PG-11.4 no place is chosen at first, and a chosen one is remembered in this browser", () => {
     const storage = memoryStorage();
-    new SavingPreferences(storage).answerFirstVisit({ place: "later", isQuestionOff: false });
-    const nextVisit = new SavingPreferences(storage);
-    expect(nextVisit.newDiagramPlace).toBeNull();
-    expect(nextVisit.shouldAskOnFirstVisit).toBe(true);
-  });
-
-  test("PG-11.4 the answers are remembered in this browser", () => {
-    const storage = memoryStorage();
-    new SavingPreferences(storage).answerFirstVisit({ place: "device", isQuestionOff: true });
+    const preferences = new SavingPreferences(storage);
+    expect(preferences.newDiagramPlace).toBeNull();
+    for (const place of ["device", "browser", "later"] as const) {
+      preferences.update({ newDiagramPlace: place });
+      expect(new SavingPreferences(storage).newDiagramPlace).toBe(place);
+    }
     expect(JSON.parse(storage.entries.get(savingPreferencesStorageKey) ?? "{}")).toEqual({
-      newDiagramPlace: "device",
-      isFirstVisitQuestionOn: false,
+      newDiagramPlace: "later",
       isAutosaveOn: true,
       lastSavePlace: null,
     });
-    const nextVisit = new SavingPreferences(storage);
-    expect(nextVisit.newDiagramPlace).toBe("device");
-    expect(nextVisit.isFirstVisitQuestionOn).toBe(false);
+  });
 
-    nextVisit.update({ newDiagramPlace: "browser", isFirstVisitQuestionOn: true });
-    expect(new SavingPreferences(storage).newDiagramPlace).toBe("browser");
-    expect(new SavingPreferences(storage).isFirstVisitQuestionOn).toBe(true);
+  test("PG-11.4 what an earlier version stored stays valid, and its question is ignored", () => {
+    for (const isFirstVisitQuestionOn of [true, false, "yes", null]) {
+      const preferences = new SavingPreferences(
+        memoryStorage({
+          [savingPreferencesStorageKey]: JSON.stringify({
+            newDiagramPlace: "device",
+            isFirstVisitQuestionOn,
+            isAutosaveOn: false,
+            lastSavePlace: "browser",
+          }),
+        }),
+      );
+      expect(preferences.newDiagramPlace).toBe("device");
+      expect(preferences.isAutosaveOn).toBe(false);
+      expect(preferences.lastSavePlace).toBe("browser");
+    }
   });
 
   test("PG-17.2 autosave is on by default and remembered", () => {
@@ -84,7 +77,7 @@ describe("saving preferences", () => {
     const notJson = new SavingPreferences(
       memoryStorage({ [savingPreferencesStorageKey]: "not json" }),
     );
-    expect(notJson.shouldAskOnFirstVisit).toBe(true);
+    expect(notJson.newDiagramPlace).toBeNull();
     expect(notJson.isAutosaveOn).toBe(true);
 
     const halfStored = new SavingPreferences(
@@ -96,7 +89,6 @@ describe("saving preferences", () => {
       }),
     );
     expect(halfStored.newDiagramPlace).toBeNull();
-    expect(halfStored.isFirstVisitQuestionOn).toBe(true);
     expect(halfStored.isAutosaveOn).toBe(false);
   });
 

@@ -1,13 +1,16 @@
 // The diagram list's state (PG-08.2): every diagram saved in this browser, the most recently
-// saved first, with rename and delete, and each linked diagram's folder and file (PG-09.8).
+// saved first, with rename and delete, each linked diagram's folder and file (PG-09.8), and the work
+// that was never saved (PG-08.11).
 // Components render it; only this class talks to storage.
 import { getContext, setContext } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 
 import type { LinkedFile } from "./save-places.ts";
+import type { UnsavedWork } from "./unsaved-work.ts";
 
 import { compareBySavedTime } from "#lib/storage/browser-storage.ts";
 import type { FileLinks } from "#lib/storage/file-links.ts";
+import type { RecoveryDrafts } from "#lib/storage/recovery-drafts.ts";
 import {
   storageProblemOf,
   type DiagramSummary,
@@ -15,27 +18,40 @@ import {
   type StorageProblem,
 } from "#lib/storage/storage-adapter.ts";
 
+type ListedDrafts = Pick<RecoveryDrafts, "idsBeginningWith" | "read" | "remove">;
+
 export type DiagramListStatus = "loading" | "ready" | "failed";
 
 export class DiagramListState {
   readonly #storage: StorageAdapter;
   readonly #fileLinks: FileLinks | null;
+  readonly #recoveryDrafts: ListedDrafts | null;
   diagrams = $state.raw<DiagramSummary[]>([]);
+  /** What was drawn and never saved, the one changed last first (PG-08.11). */
+  unsavedWork = $state.raw<UnsavedWork[]>([]);
   /** Each linked diagram's folder and file name by diagram id (PG-09.8). */
   readonly linkedFilePaths = new SvelteMap<string, LinkedFile>();
   status = $state<DiagramListStatus>("loading");
   /** Why the list could not be read, when status is `failed`. */
   problem = $state<StorageProblem | null>(null);
 
-  /** `fileLinks` is null where the browser keeps no linked files. */
-  constructor(storage: StorageAdapter, fileLinks: FileLinks | null = null) {
+  /** `fileLinks` is null where the browser keeps no linked files, `recoveryDrafts` where none are listed. */
+  constructor(
+    storage: StorageAdapter,
+    fileLinks: FileLinks | null = null,
+    recoveryDrafts: ListedDrafts | null = null,
+  ) {
     this.#storage = storage;
     this.#fileLinks = fileLinks;
+    this.#recoveryDrafts = recoveryDrafts;
   }
 
   async load(): Promise<void> {
     try {
-      this.diagrams = await this.#storage.list();
+      const diagrams = await this.#storage.list();
+      // Before the list shows, so nothing moves down when it comes.
+      this.unsavedWork = await this.#readUnsavedWork(diagrams);
+      this.diagrams = diagrams;
       this.status = "ready";
       this.problem = null;
     } catch (error) {
@@ -66,6 +82,31 @@ export class DiagramListState {
     this.linkedFilePaths.delete(diagramId);
   }
 
+  /** Throws work that was never saved away. Throws a StorageError. */
+  async discard(diagramId: string): Promise<void> {
+    await this.#recoveryDrafts?.remove(diagramId);
+    this.unsavedWork = this.unsavedWork.filter((work) => work.id !== diagramId);
+  }
+
+  /** The draft of a saved diagram is offered when that one opens (PG-08.3), so it is not listed. */
+  async #readUnsavedWork(diagrams: readonly DiagramSummary[]): Promise<UnsavedWork[]> {
+    if (!this.#recoveryDrafts) {
+      return [];
+    }
+    try {
+      const draftIds = await this.#recoveryDrafts.idsBeginningWith("");
+      const unsavedIds = draftIds.filter((draftId) => !diagrams.some(({ id }) => id === draftId));
+      if (unsavedIds.length === 0) {
+        return [];
+      }
+      const { readUnsavedWork } = await import("./unsaved-work.ts");
+      return await readUnsavedWork(this.#recoveryDrafts, unsavedIds);
+    } catch {
+      // The saved diagrams still show.
+      return [];
+    }
+  }
+
   /** A link that cannot be read only hides the file names; the list still shows. */
   async #loadLinkedFilePaths(): Promise<void> {
     if (!this.#fileLinks) {
@@ -90,8 +131,9 @@ const contextKey = Symbol("diagram-list-state");
 export function provideDiagramListState(
   storage: StorageAdapter,
   fileLinks: FileLinks | null = null,
+  recoveryDrafts: ListedDrafts | null = null,
 ): DiagramListState {
-  return setContext(contextKey, new DiagramListState(storage, fileLinks));
+  return setContext(contextKey, new DiagramListState(storage, fileLinks, recoveryDrafts));
 }
 
 export function useDiagramListState(): DiagramListState {

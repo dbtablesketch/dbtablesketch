@@ -105,7 +105,7 @@ CREATE TABLE order_items (
       {
         title: "Get the SQL",
         description:
-          "Take the CREATE TABLE statements you have, or let your database write them. Replace shop with the name of yours.",
+          "Take the CREATE TABLE statements you have, or let your database write them. Replace shop with the name of yours. For SQL Server, use Tasks > Generate Scripts in Management Studio.",
         commands: [
           "mysqldump --no-data shop > shop.sql",
           "pg_dump --schema-only shop > shop.sql",
@@ -115,7 +115,7 @@ CREATE TABLE order_items (
       {
         title: "Paste it",
         description:
-          "Open SQL to diagram and paste the text. The database is detected, or you choose it. To upload a file of up to 10 MB, open a diagram and use File > Import.",
+          "Open SQL to diagram and paste the text. The database is detected, or you choose it. For a file instead of text, up to 10 MB, open a diagram and use File > Import. It is read in your browser too.",
       },
       {
         title: "Look, then create",
@@ -125,7 +125,7 @@ CREATE TABLE order_items (
     ],
   },
   limits: {
-    title: "What the diagram has of your SQL",
+    title: "What comes in, and what stays out",
     description:
       "A statement that cannot be read is skipped, and the rest still comes in. A log lists what was left out or changed.",
     keptTitle: "Comes in",

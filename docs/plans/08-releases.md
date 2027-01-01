@@ -118,6 +118,10 @@ bun scripts/version.ts notes 0.4.0
 | `platforms.yml` (Platforms) | push to `main`; by hand | The app's browser tests on Windows and macOS, on one build made on Linux, and in Edge on Windows the tests of files and of the installed app; the same tests in Firefox on Linux and in WebKit, the engine of Safari, on macOS (DR-08.8). Never on a pull request, since GitHub may be short of Macs. A stable release needs it (DR-08.10) |
 | `platforms-server.yml` (Platforms server) | push to `main`; by hand | Builds the server's file for every target as `release.yml` does, runs the docs' commands with each on its own system, and the server's browser tests against those for Linux, Windows and macOS on ARM; tests the image for ARM (DR-08.9). Never on a pull request. A stable release needs it (DR-08.10) |
 
+Only a push to this repository publishes: Publish beta, Promote stable and
+Publish stable ask for it in their first step, before they check anything out
+(DR-04.5).
+
 Repository settings: allow GitHub Actions to create and approve pull
 requests; Pages source GitHub Actions; container registry permissions.
 

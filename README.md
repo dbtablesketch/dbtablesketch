@@ -31,6 +31,8 @@
 <p align="center">
   <a href="https://dbtablesketch.com/docs/editor/databases/">
     <img alt="Databases: PostgreSQL, MySQL, MariaDB, SQL Server and SQLite" src="https://img.shields.io/badge/databases-PostgreSQL%20%7C%20MySQL%20%7C%20MariaDB%20%7C%20SQL%20Server%20%7C%20SQLite-336791.svg"></a>
+  <a href="https://hub.docker.com/r/shibbirweb/dbtablesketch">
+    <img alt="Newest version on Docker Hub" src="https://img.shields.io/docker/v/shibbirweb/dbtablesketch?sort=semver&label=docker%20hub&logo=docker&logoColor=white"></a>
   <a href="https://dbtablesketch.com/docs/self-hosting/docker/">
     <img alt="Docker image for amd64 and arm64" src="https://img.shields.io/badge/docker-amd64%20%7C%20arm64-2496ED.svg?logo=docker&logoColor=white"></a>
 </p>
@@ -122,6 +124,10 @@ You help most by telling us what is wrong and what is missing:
 The [contributing guide](.github/CONTRIBUTING.md) says what a good report has, and how to build the project yourself.
 
 DBTableSketch is built with Rust, which also runs in the browser as WebAssembly, and with Svelte. The website uses Next.js, and Bun runs all scripts.
+
+## Sponsors
+
+DBTableSketch is free, with every feature, and sponsors help to keep it going. Sponsors are named here and on the website, with a logo and a link if they like. Nobody is here yet: [be the first](https://dbtablesketch.com/sponsor/).
 
 ## License
 
