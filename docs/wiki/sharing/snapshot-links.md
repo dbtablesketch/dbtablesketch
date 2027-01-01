@@ -25,7 +25,8 @@ the diagram.
 
 The link gets long, and some programs cut long links. If it does not open, the
 app says that part of it may be missing. A diagram that is too large for a link
-offers **Save as**: send the file instead.
+offers **Save as**: send the file instead. For somebody who does not use
+DBTableSketch, an [HTML file](../editor/export.md#html-file) is easier to open.
 
 ## In a server's playground
 

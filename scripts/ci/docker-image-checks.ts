@@ -4,7 +4,8 @@
 //     bun scripts/ci/docker-image-checks.ts <image> --version <version> --revision <commit>
 //     bun scripts/ci/docker-image-checks.ts <image> --run [--port 8080]
 //
-// The configuration checks also run `<image> --version` and compare it with the version.
+// The configuration checks also run `<image> --version` and compare it with the version, and look for
+// the design preview in the image's binary (DR-08.6).
 //
 // The run starts the image with a fresh named volume and no other setting, waits for `healthy`,
 // checks the server's user and the database file in the volume, sets up the admin and stores a
@@ -13,6 +14,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+
+import { designPreviewInBinary } from "../design-preview-flag";
 
 export const repositoryUrl = "https://github.com/shibbirweb/dbtablesketch";
 export const dataFolder = "/data";
@@ -157,6 +160,16 @@ export function versionOutputCheck(output: string, version: string): CheckResult
   );
 }
 
+/** DR-08.6: the image's binary, which has the app's files in it, has nothing of the design preview. */
+export function designPreviewCheck(binary: Uint8Array): CheckResult {
+  const traces = designPreviewInBinary(binary);
+  return check(
+    "DR-08.6",
+    "the app in the image has no design preview",
+    traces.length === 0 ? null : traces.join(", "),
+  );
+}
+
 /** The user ids of the processes `docker top <container> -o pid,uid` lists. */
 export function processUserIds(processList: string): number[] {
   const [header = "", ...rows] = processList.trim().split("\n");
@@ -243,6 +256,18 @@ function dockerBytes(dockerArguments: string[]): Uint8Array {
 
 function inspectImage(image: string): ImageConfig {
   return JSON.parse(docker(["image", "inspect", "--format", "{{json .Config}}", image]));
+}
+
+const binaryPath = "/usr/local/bin/dbtablesketch";
+
+/** The server's binary out of an image, in the tar archive that `docker cp` writes. */
+function binaryOfImage(image: string): Uint8Array {
+  const container = docker(["create", image]);
+  try {
+    return dockerBytes(["cp", `${container}:${binaryPath}`, "-"]);
+  } finally {
+    docker(["rm", "--volumes", container]);
+  }
 }
 
 function passed(criterion: string, description: string): void {
@@ -471,6 +496,7 @@ if (import.meta.main) {
         revision: values.revision,
       }),
       versionOutputCheck(docker(["run", "--rm", image, "--version"]), values.version),
+      designPreviewCheck(binaryOfImage(image)),
     ]);
     if (failures > 0) {
       console.log(`${failures} image check(s) failed.`);

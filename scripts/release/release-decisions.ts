@@ -1,6 +1,7 @@
 // What the release workflows decide, as pure functions with no I/O
 // (docs/plans/08-releases.md, Workflows; docs/plans/archive/release-workflows/release-design.md).
 // `release.ts` reads the repository and GitHub, then asks these functions what to do.
+import type { StatusRow } from "../acceptance";
 import { formatVersion, parseVersion, releaseNotes } from "../version";
 
 /** A pull request a release workflow opens. */
@@ -92,6 +93,71 @@ export function findReleaseBlockers(readiness: ReleaseReadiness): string[] {
     );
   }
   return blockers;
+}
+
+/** The last phase before 1.0.0 is Phase 4b; features of Phase 5 and later hold no stable back. */
+const firstPhaseAfterStable = 5;
+
+/** Whether a stable release needs a phase's features; a phase that cannot be read counts too. */
+function isPhaseOfStable(phase: string): boolean {
+  const phaseNumber = /^Phase (\d+)[a-z]?$/.exec(phase)?.[1];
+  return phaseNumber === undefined || Number(phaseNumber) < firstPhaseAfterStable;
+}
+
+/**
+ * The features of Phase 0 to Phase 4b that are neither Accepted nor Dropped in the table of
+ * docs/plans/acceptance/README.md (DR-08.4), one line each. A table without a feature could not
+ * be read, so it is refused, never taken for "all done".
+ */
+export function findUnfinishedFeatures(status: StatusRow[]): string[] {
+  if (status.length === 0) {
+    return ["The table of docs/plans/acceptance/README.md has no feature that could be read"];
+  }
+  return status
+    .filter((feature) => isPhaseOfStable(feature.phase))
+    .filter((feature) => !/^(Accepted|Dropped)\b/.test(feature.status))
+    .map((feature) => `${feature.id} ${feature.name} (${feature.phase}): ${feature.status}`);
+}
+
+/** A job of a CI run as GitHub's REST API gives it, as far as the release reads it. */
+export type WorkflowJob = {
+  name: string;
+  /** What the job asked of its runner, for example `macos-latest`. */
+  labels: string[];
+  status: string;
+  conclusion: string | null;
+  run_attempt: number;
+};
+
+/** The systems besides Linux whose Rust tests a stable release needs, with their job in ci.yml. */
+export const systemsOfStable = [
+  { systemName: "macOS", jobName: "rust (macos-latest)", runnerPrefix: "macos-" },
+  { systemName: "Windows", jobName: "rust (windows-latest)", runnerPrefix: "windows-" },
+] as const;
+
+/**
+ * Why the Rust tests of a CI run do not show that macOS and Windows work, empty when they do
+ * (DR-08.5). The runner is read and not only the name, since both jobs also pass on Ubuntu when
+ * they had nothing to test. Of a job that ran again the last attempt counts.
+ */
+export function findUntestedSystems(jobs: WorkflowJob[]): string[] {
+  return systemsOfStable.flatMap(({ systemName, jobName, runnerPrefix }) => {
+    const [lastJob] = jobs
+      .filter((job) => job.name === jobName)
+      .sort((left, right) => right.run_attempt - left.run_attempt);
+    if (lastJob === undefined) {
+      return [`${systemName}: the CI run has no job "${jobName}"`];
+    }
+    if (!lastJob.labels.some((label) => label.startsWith(runnerPrefix))) {
+      return [
+        `${systemName}: "${jobName}" ran on ${lastJob.labels.join(", ") || "an unknown runner"}, so it tested nothing there`,
+      ];
+    }
+    if (lastJob.conclusion !== "success") {
+      return [`${systemName}: "${jobName}" is ${lastJob.conclusion ?? lastJob.status}`];
+    }
+    return [];
+  });
 }
 
 /** The version in the code when it was merged but not published, else null. */

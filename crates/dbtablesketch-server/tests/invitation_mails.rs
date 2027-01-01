@@ -4,15 +4,12 @@
 
 mod common;
 
-use std::io::{self, Write};
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Mutex};
 use std::time::{Duration as StdDuration, Instant};
 
 use axum::extract::FromRef;
 use axum::http::{Method, StatusCode};
-use dbtablesketch_server::config::{LogFormat, LogLevel};
-use dbtablesketch_server::features::auth::clock::Clock;
 use dbtablesketch_server::features::email::mail_queue::{MAIL_QUEUE_CAPACITY, MailQueue};
 use dbtablesketch_server::features::email::mail_sender::Mail;
 use dbtablesketch_server::features::email::mail_text::TestMail;
@@ -20,187 +17,17 @@ use dbtablesketch_server::features::invitations::mail_limits::{
     ADDRESS_LIMIT_WINDOW, INVITER_LIMIT_WINDOW, MAILS_PER_INVITED_ADDRESS, MAILS_PER_INVITER,
 };
 use dbtablesketch_server::features::invitations::service::InvitationService;
-use dbtablesketch_server::logging::log_subscriber;
 use serde_json::{Value, json};
 use time::Duration;
 use tokio::sync::Semaphore;
 
-use common::email_server::{EmailServer, working_email_settings};
-use common::invitation_steps::{
-    ACCEPT_PATH, NEW_EMAIL, READ_PATH, assert_error, field_names, token_body,
-};
-use common::keeping_sender::{HeldTimer, KeepingSender, refused_for_good, refused_for_now, settle};
-use common::sharing_server::{Answer, LIBRARY_ID, MEMBER_EMAIL, OWNER_NAME, diagram_path};
+use common::invitation_steps::{ACCEPT_PATH, NEW_EMAIL, assert_error, field_names, token_body};
+use common::inviting_server::{InvitingServer, PLACES, Place, TEAM_NAME, text_of};
+use common::keeping_sender::{HeldTimer, KeepingSender, refused_for_good, refused_for_now};
+use common::sharing_server::{MEMBER_EMAIL, OWNER_NAME};
 
 /// How long a test waits for the background before it fails.
 const PATIENCE: StdDuration = StdDuration::from_secs(30);
-
-/// A name that is in no other text of a mail.
-const TEAM_NAME: &str = "Bookbinders";
-
-/// What an invitation is to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Place {
-    Team,
-    Diagram,
-    Instance,
-}
-
-const PLACES: [Place; 3] = [Place::Team, Place::Diagram, Place::Instance];
-
-/// Every log line of the test's own thread, which also runs its tasks.
-#[derive(Clone, Default)]
-struct CapturedLogs(Arc<Mutex<Vec<u8>>>);
-
-impl CapturedLogs {
-    fn text(&self) -> String {
-        let captured = self.0.lock().expect("the log buffer is not poisoned");
-        String::from_utf8_lossy(&captured).into_owned()
-    }
-}
-
-impl Write for CapturedLogs {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        let mut captured = self.0.lock().expect("the log buffer is not poisoned");
-        captured.extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
-/// A server whose owner invites to a team, to the library in it and to the instance.
-struct InvitingServer {
-    server: EmailServer,
-    team_id: String,
-}
-
-impl InvitingServer {
-    /// With email on and this sender.
-    async fn start(test_name: &str, mail_sender: Arc<KeepingSender>) -> Self {
-        let mut inviting = Self::start_without_email(test_name).await;
-        inviting.server.mail_sender = mail_sender;
-        inviting
-            .server
-            .save_accepted(working_email_settings())
-            .await;
-        inviting
-    }
-
-    async fn start_without_email(test_name: &str) -> Self {
-        let server = EmailServer::start(&format!("invitations-{test_name}")).await;
-        let body = json!({ "name": TEAM_NAME }).to_string();
-        let owner_token = Some(server.people.owner_token.as_str());
-        let made = server
-            .send(Method::POST, "/api/teams", Some(&body), owner_token)
-            .await;
-        assert_eq!(made.status, StatusCode::CREATED);
-        let team_id = made.json()["id"]
-            .as_str()
-            .expect("a team has an id")
-            .to_owned();
-        server
-            .people
-            .database
-            .execute(
-                "UPDATE diagrams SET team_id = ?, owner_user_id = NULL WHERE id = ?",
-                &[&team_id, LIBRARY_ID],
-            )
-            .await;
-        Self { server, team_id }
-    }
-
-    async fn owner_sends(&self, method: Method, path: &str, body: Option<&str>) -> Answer {
-        let owner_token = Some(self.server.people.owner_token.as_str());
-        self.server.send(method, path, body, owner_token).await
-    }
-
-    fn invitations_path(&self, place: Place) -> String {
-        match place {
-            Place::Team => format!("/api/teams/{}/invitations", self.team_id),
-            Place::Diagram => format!("{}/invitations", diagram_path()),
-            Place::Instance => "/api/instance/invitations".to_owned(),
-        }
-    }
-
-    /// The owner's invitation of this email, with these fields beside it.
-    async fn invite_with(&self, place: Place, email: &str, other_fields: &Value) -> Value {
-        let mut body = match place {
-            Place::Team => json!({ "email": email, "role": "admin" }),
-            Place::Diagram => json!({ "email": email, "level": "comment" }),
-            Place::Instance => json!({ "email": email }),
-        };
-        for (name, value) in other_fields.as_object().expect("the fields are an object") {
-            body[name] = value.clone();
-        }
-        let made = self
-            .owner_sends(
-                Method::POST,
-                &self.invitations_path(place),
-                Some(&body.to_string()),
-            )
-            .await;
-        assert_eq!(made.status, StatusCode::CREATED, "{place:?}");
-        made.json()
-    }
-
-    async fn invite(&self, place: Place, email: &str) -> Value {
-        self.invite_with(place, email, &json!({})).await
-    }
-
-    async fn send_again(&self, place: Place, invitation_id: &str) -> Answer {
-        let path = format!(
-            "{}/{invitation_id}/send-again",
-            self.invitations_path(place)
-        );
-        self.owner_sends(Method::POST, &path, None).await
-    }
-
-    /// The mail status of each pending invitation, by email.
-    async fn listed_statuses(&self, place: Place) -> Vec<Value> {
-        let path = match place {
-            Place::Diagram => format!("{}/access", diagram_path()),
-            Place::Team | Place::Instance => self.invitations_path(place),
-        };
-        let listed = self.owner_sends(Method::GET, &path, None).await;
-        assert_eq!(listed.status, StatusCode::OK, "{place:?}");
-        let body = listed.json();
-        let invitations = match place {
-            Place::Diagram => &body["invitations"],
-            Place::Team | Place::Instance => &body,
-        };
-        invitations
-            .as_array()
-            .expect("the invitations are a list")
-            .iter()
-            .map(|invitation| invitation["email_status"].clone())
-            .collect()
-    }
-
-    /// Waits until every mail is sent or dropped, and that is stored.
-    async fn settle(&self) {
-        settle(&self.server.mail_queue).await;
-    }
-
-    /// What the link's page answers to somebody signed out.
-    async fn open(&self, link: &str) -> Answer {
-        let (_, token) = link.split_once('#').expect("the token is after the #");
-        self.server
-            .send(Method::POST, READ_PATH, Some(&token_body(token)), None)
-            .await
-    }
-
-    fn advance(&self, length: Duration) {
-        let clock = &self.server.people.clock;
-        clock.set(clock.now() + length);
-    }
-}
-
-fn text_of<'a>(made: &'a Value, field_name: &str) -> &'a str {
-    made[field_name].as_str().expect("the field is a text")
-}
 
 // AC: TM-09.1
 #[tokio::test]
@@ -643,41 +470,4 @@ async fn tm_09_5_a_refused_request_counts_for_nothing() {
     }
     let made = inviting.invite(Place::Team, NEW_EMAIL).await;
     assert_eq!(made["email_status"], "queued");
-}
-
-// AC: SV-11.6
-#[tokio::test]
-async fn sv_11_6_no_table_and_no_log_line_holds_the_token_or_the_text_of_an_invitations_mail() {
-    let captured_logs = CapturedLogs::default();
-    let log_writer = captured_logs.clone();
-    let _subscriber = tracing::subscriber::set_default(log_subscriber(
-        LogFormat::Text,
-        LogLevel::Debug,
-        move || log_writer.clone(),
-    ));
-    let sender = KeepingSender::new(vec![refused_for_good()], Semaphore::MAX_PERMITS);
-    let inviting = InvitingServer::start("secrets", sender.clone()).await;
-    let mut tokens = Vec::new();
-    for place in PLACES {
-        let made = inviting.invite(place, NEW_EMAIL).await;
-        let (_, token) = text_of(&made, "link")
-            .split_once('#')
-            .expect("the token is after the #");
-        tokens.push(token.to_owned());
-        inviting.settle().await;
-    }
-    let logs = captured_logs.text();
-    assert!(
-        logs.contains("team_invitation"),
-        "the failed mail is logged"
-    );
-    let tables = format!("{:?}", inviting.server.people.database.contents().await);
-    for (place, text) in [("a log line", &logs), ("a table", &tables)] {
-        assert!(!text.contains("invited you"), "{place} holds a mail's text");
-        assert!(
-            tokens.iter().all(|token| !text.contains(token)),
-            "{place} holds a token"
-        );
-    }
-    assert!(!logs.contains(NEW_EMAIL), "a log line holds the address");
 }

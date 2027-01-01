@@ -2,7 +2,9 @@
 // (GITHUB_TOKEN) on its repository (GITHUB_REPOSITORY). The decisions in
 // `release-decisions.ts` never import this file, so they are tested without the network.
 
-type WorkflowRun = { status: string; conclusion: string | null };
+import type { WorkflowJob } from "./release-decisions";
+
+type WorkflowRun = { id: number; status: string; conclusion: string | null };
 type PullRequest = { number: number; head: { ref: string } };
 type CodeScanningAlert = {
   number: number;
@@ -38,19 +40,44 @@ export async function fetchGitHubJson<Body>(repositoryPath: string): Promise<Bod
   return (await response.json()) as Body;
 }
 
-/**
- * The latest CI run on a commit pushed to a branch: its conclusion once finished, its status
- * (`queued`, `in_progress`) while it runs, null when CI never ran on it.
- */
-export async function fetchCiConclusion(commitSha: string): Promise<string | null> {
+/** The latest CI run on a commit pushed to a branch, null when CI never ran on it. */
+async function fetchLatestCiRun(commitSha: string): Promise<WorkflowRun | null> {
   const answer = await fetchGitHubJson<{ workflow_runs?: WorkflowRun[] }>(
     `/actions/workflows/ci.yml/runs?head_sha=${encodeURIComponent(commitSha)}&event=push&per_page=1`,
   );
-  const latestRun = (answer.workflow_runs ?? [])[0];
-  if (!latestRun) {
-    return null;
+  return answer.workflow_runs?.[0] ?? null;
+}
+
+/**
+ * How the latest CI run on a pushed commit ended: its conclusion once finished, its status
+ * (`queued`, `in_progress`) while it runs, null when CI never ran on it.
+ */
+export async function fetchCiConclusion(commitSha: string): Promise<string | null> {
+  const latestRun = await fetchLatestCiRun(commitSha);
+  return latestRun === null ? null : (latestRun.conclusion ?? latestRun.status);
+}
+
+/** The id of the latest CI run on a pushed commit, null when CI never ran on it. */
+export async function fetchCiRunId(commitSha: string): Promise<string | null> {
+  const latestRun = await fetchLatestCiRun(commitSha);
+  return latestRun === null ? null : String(latestRun.id);
+}
+
+const jobsPerPage = 100;
+
+/** Every job of a workflow run, of all its attempts, page by page. */
+export async function fetchWorkflowJobs(runId: string): Promise<WorkflowJob[]> {
+  const jobs: WorkflowJob[] = [];
+  for (let page = 1; ; page += 1) {
+    const answer = await fetchGitHubJson<{ jobs?: WorkflowJob[] }>(
+      `/actions/runs/${encodeURIComponent(runId)}/jobs?filter=all&per_page=${jobsPerPage}&page=${page}`,
+    );
+    const jobsOfPage = answer.jobs ?? [];
+    jobs.push(...jobsOfPage);
+    if (jobsOfPage.length < jobsPerPage) {
+      return jobs;
+    }
   }
-  return latestRun.conclusion ?? latestRun.status;
 }
 
 /** Open release pull requests (`release/*` into develop) and open develop into main ones. */

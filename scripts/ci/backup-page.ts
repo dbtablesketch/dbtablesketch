@@ -4,10 +4,13 @@
 //     bun scripts/ci/backup-page.ts <image>   # the image of this commit, already built
 //
 // The commands are read out of docs/wiki/self-hosting/, so a page that loses one fails here. For
-// SQLite in Docker and for PostgreSQL with Compose it starts the published beta, fills it, makes
+// SQLite in Docker and for PostgreSQL with Compose it starts the published release, fills it, makes
 // the backup, changes a diagram and deletes another, restores, and finds the server as it was.
 // Then it upgrades to the given image, which gets the published tag once the page's own pull is
 // done, and follows Going back to the published release. Nothing is pushed and nobody logs in.
+//
+// The pages name the tag `latest`, which the first stable release brings. While there is none, the
+// commands run with `beta` in its place, as the Docker page tells people to write it.
 //
 // The commands name the container and volume a real server has, so it refuses to run where these
 // exist. Passwords are made at run time; neither they nor a session cookie are printed.
@@ -31,7 +34,8 @@ import { parseVersion } from "../version";
 
 const pagesFolder = join(import.meta.dir, "..", "..", "docs", "wiki", "self-hosting");
 const publishedImage = "ghcr.io/shibbirweb/dbtablesketch";
-const publishedTag = `${publishedImage}:beta`;
+const tagInPage = "latest";
+const tagBeforeStable = "beta";
 const serverUrl = "http://127.0.0.1:8080";
 const composeFileName = "compose.yaml";
 const composeProject = "dbtablesketch";
@@ -173,6 +177,32 @@ export function withImageVersion(text: string, version: string): string {
   return text.replace(imageWithTag, `${publishedImage}:${version}`);
 }
 
+/** The pages' commands with the published tag in place of `latest`; versions stay as they are. */
+export function withPublishedTag(pageCommands: PageCommands, tag: string): PageCommands {
+  const replaceTag = (text: string) =>
+    text.replace(
+      new RegExp(`${publishedImage.replaceAll(".", "\\.")}:${tagInPage}(?![\\w.-])`, "g"),
+      `${publishedImage}:${tag}`,
+    );
+  const replaceInCommands = (commands: DatabaseCommands): DatabaseCommands => ({
+    start: replaceTag(commands.start),
+    backUp: replaceTag(commands.backUp),
+    restore: replaceTag(commands.restore),
+    upgrade: replaceTag(commands.upgrade),
+    goBack: replaceTag(commands.goBack),
+  });
+  return {
+    sqlite: replaceInCommands(pageCommands.sqlite),
+    postgresql: replaceInCommands(pageCommands.postgresql),
+    composeFile: replaceTag(pageCommands.composeFile),
+  };
+}
+
+/** Whether a failed pull says that the registry has no such tag, and not that it did not answer. */
+export function isMissingTag(pullError: string): boolean {
+  return /manifest unknown|not found/i.test(pullError);
+}
+
 /** How a restored server differs from the one that was backed up, also by what it has too much. */
 export function restoreDifferences(before: ServerAnswers, after: ServerAnswers): string[] {
   const lost = answerDifferences(before, after);
@@ -206,6 +236,22 @@ function docker(...dockerArguments: string[]): string {
     throw new Error(`docker ${dockerArguments[0]} failed: ${result.stderr.toString().trim()}`);
   }
   return result.stdout.toString().trim();
+}
+
+/** The tag people can pull today: `latest`, or `beta` while no stable release is out. */
+function findPublishedTag(): string {
+  const pull = Bun.spawnSync(["docker", "pull", "--quiet", `${publishedImage}:${tagInPage}`], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  if (pull.success) {
+    return tagInPage;
+  }
+  const pullError = pull.stderr.toString().trim();
+  if (!isMissingTag(pullError)) {
+    throw new Error(`docker pull failed: ${pullError}`);
+  }
+  return tagBeforeStable;
 }
 
 /** The version and the commit an image or a container was built from. */
@@ -294,7 +340,11 @@ function serverSetups(pageCommands: PageCommands): ServerSetup[] {
 }
 
 /** Follows the pages for one database; throws on the first problem, without a secret in it. */
-async function followPage(setup: ServerSetup, builtImage: string): Promise<void> {
+async function followPage(
+  setup: ServerSetup,
+  builtImage: string,
+  publishedTag: string,
+): Promise<void> {
   const { commands, label } = setup;
   const startedAt = Date.now();
   const folder = mkdtempSync(join(tmpdir(), "dbtablesketch-backup-page-"));
@@ -355,7 +405,7 @@ async function followPage(setup: ServerSetup, builtImage: string): Promise<void>
     await waitUntilHealthy();
     const { pull, replace } = splitAfterPull(commands.upgrade);
     follow("upgrade, get the new image", pull);
-    // As if this commit were the newest beta.
+    // As if this commit were the newest release.
     docker("tag", builtImage, publishedTag);
     follow("upgrade, replace the server", replace);
     await requireRunning(built);
@@ -447,8 +497,10 @@ if (import.meta.main) {
         `A server is on this machine, which the page's commands would replace: ${existingParts.join(", ")}.`,
       );
     }
-    for (const setup of serverSetups(pageCommands)) {
-      await followPage(setup, builtImage);
+    const tag = findPublishedTag();
+    console.log(`The published release is the one with the tag ${tag}.`);
+    for (const setup of serverSetups(withPublishedTag(pageCommands, tag))) {
+      await followPage(setup, builtImage, `${publishedImage}:${tag}`);
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));

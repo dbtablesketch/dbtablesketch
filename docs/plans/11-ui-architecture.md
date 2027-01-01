@@ -349,7 +349,9 @@ storage.
 ### Design preview parity (CV-19, owner 2026-12-02)
 
 - The design preview (`features/design-preview/`, `/d/online-shop`) is the
-  reference look and behavior. Every canvas feature the real editor builds
+  reference look and behavior. It is for developers alone (DR-08.6): `bun run
+  dev` has it, and a build only with `PUBLIC_DESIGN_PREVIEW=true`
+  (`design-preview-setting.ts`), as CI's test builds. Every canvas feature the real editor builds
   matches the preview's version of it; Svelte Flow parts (handles,
   `NodeResizeControl`, selection) are restyled to the preview's look, never
   left at their defaults

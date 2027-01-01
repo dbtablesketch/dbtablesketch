@@ -30,6 +30,9 @@ jobs:
       rust: ${{ steps.areas.outputs.rust }}
       js: ${{ steps.areas.outputs.js }}
       canvas: ${{ steps.areas.outputs.canvas }}
+      # Whether the Rust tests run on Windows and macOS: on main always, whatever changed, since
+      # Publish stable refuses a commit without them (DR-08.5).
+      desktop: ${{ github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -240,12 +243,14 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
-    runs-on: ${{ needs.changes.outputs.rust == 'true' && github.ref == 'refs/heads/main' && matrix.os || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.desktop == 'true' && matrix.os || 'ubuntu-latest' }}
     env:
-      RUNS_ON_DESKTOP: ${{ needs.changes.outputs.rust == 'true' && github.ref == 'refs/heads/main' }}
+      RUNS_ON_DESKTOP: ${{ needs.changes.outputs.desktop }}
+      # As in the job `rust tests (SQLite)`: full debug information fills the runner's disk.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - if: env.RUNS_ON_DESKTOP != 'true'
-        run: echo "No Rust changes, or not on main, since only a stable release is tested on Windows and macOS."
+        run: echo "Not on main, since only a stable release is tested on Windows and macOS."
       - if: env.RUNS_ON_DESKTOP == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: env.RUNS_ON_DESKTOP == 'true'
@@ -256,7 +261,7 @@ jobs:
       - if: env.RUNS_ON_DESKTOP == 'true'
         run: cargo clippy --all-targets --locked -- -D warnings
       - if: env.RUNS_ON_DESKTOP == 'true'
-        run: cargo test --locked
+        run: cargo test --locked --no-fail-fast
 
   # The core's WebAssembly modules for every job that builds or type-checks the app (CR-04.2):
   # built once with the pinned toolchain and the checksum-checked wasm-bindgen CLI, then passed
@@ -648,6 +653,10 @@ jobs:
         name: The app's server build
         working-directory: apps/web
         run: bun run build:server
+        # Tests of the jobs below open the design preview. The image that docker.yml builds and tests
+        # has none, as every published build (DR-08.6).
+        env:
+          PUBLIC_DESIGN_PREVIEW: "true"
       - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
         name: The panels of a server against their budgets (DS-10.6, AI-01.7)
         run: bun scripts/bundle-size.ts --server

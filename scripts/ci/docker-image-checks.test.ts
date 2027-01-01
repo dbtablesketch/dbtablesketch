@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  designPreviewCheck,
   firstArchiveEntry,
   type ImageConfig,
   imageConfigChecks,
@@ -58,6 +59,14 @@ describe("image configuration checks", () => {
     expect(results.filter((result) => result.problem !== null)).toEqual([]);
     expect(new Set(results.map((result) => result.criterion))).toEqual(
       new Set(["SV-02.3", "SV-02.4", "SV-02.5", "SV-02.8", "SV-08.6"]),
+    );
+  });
+
+  test("DR-08.6 the image's binary must have nothing of the design preview", () => {
+    const binaryWith = (text: string) => new TextEncoder().encode(`\0_app/immutable/a.js\0${text}`);
+    expect(designPreviewCheck(binaryWith("const id=1;")).problem).toBeNull();
+    expect(designPreviewCheck(binaryWith("Readers, authors and editors")).problem).toBe(
+      'has "Readers, authors and editors"',
     );
   });
 

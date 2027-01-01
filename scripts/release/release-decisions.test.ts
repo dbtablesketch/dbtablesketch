@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import type { StatusRow } from "../acceptance";
 import {
   decidePublication,
   decidePublishRun,
@@ -7,7 +8,9 @@ import {
   findNextReleaseNumber,
   findReleaseBlockers,
   findReleaseBodyDifferences,
+  findUnfinishedFeatures,
   findUnpublishedVersion,
+  findUntestedSystems,
   planPromotePullRequest,
   planReleasePullRequest,
   pullRequestBodyLimit,
@@ -16,6 +19,7 @@ import {
   releaseBodyProblem,
   releasePullRequestDescription,
   type ReleaseReadiness,
+  type WorkflowJob,
 } from "./release-decisions";
 
 const changelog = `# Changelog
@@ -187,6 +191,102 @@ describe("Prepare release: refusals", () => {
     expect(findUnpublishedVersion("0.1.0-beta.1", [])).toBe("0.1.0-beta.1");
     expect(findUnpublishedVersion("0.1.0-beta.1", ["v0.1.0-beta.1"])).toBeNull();
     expect(findUnpublishedVersion("0.1.0", ["v0.1.0-beta.1"])).toBe("0.1.0");
+  });
+});
+
+describe("Prepare release: a stable with unfinished features", () => {
+  const feature = (id: string, phase: string, status: string): StatusRow => ({
+    id,
+    name: `Feature ${id}`,
+    phase,
+    criteria: 1,
+    status,
+  });
+
+  test("DR-08.4 a feature that is neither Accepted nor Dropped refuses stable and is named", () => {
+    expect(
+      findUnfinishedFeatures([
+        feature("CR-01", "Phase 0", "Accepted 2026-12-24"),
+        feature("CV-01", "Phase 1", "In progress"),
+        feature("SV-01", "Phase 1b", "Not started"),
+        feature("DR-08", "Phase 4b", "In progress"),
+        feature("CV-02", "Phase 1", "Dropped"),
+      ]),
+    ).toEqual([
+      "CV-01 Feature CV-01 (Phase 1): In progress",
+      "SV-01 Feature SV-01 (Phase 1b): Not started",
+      "DR-08 Feature DR-08 (Phase 4b): In progress",
+    ]);
+  });
+
+  test("DR-08.4 stable is not refused once every feature up to Phase 4b is Accepted or Dropped", () => {
+    expect(
+      findUnfinishedFeatures([
+        feature("CR-01", "Phase 0", "Accepted 2026-12-24"),
+        feature("CV-02", "Phase 1", "Dropped"),
+        feature("DR-08", "Phase 4b", "Accepted 2027-01-20"),
+        feature("TB-99", "Phase 5", "Not started"),
+      ]),
+    ).toEqual([]);
+  });
+
+  test("DR-08.4 a table or a phase that cannot be read refuses (fails closed)", () => {
+    expect(findUnfinishedFeatures([])).toHaveLength(1);
+    expect(findUnfinishedFeatures([feature("CV-01", "Later", "In progress")])).toHaveLength(1);
+  });
+});
+
+describe("Publish stable: the Rust tests on macOS and Windows", () => {
+  const job = (name: string, label: string, changes: Partial<WorkflowJob> = {}): WorkflowJob => ({
+    name,
+    labels: [label],
+    status: "completed",
+    conclusion: "success",
+    run_attempt: 1,
+    ...changes,
+  });
+  const macosJob = job("rust (macos-latest)", "macos-latest");
+  const windowsJob = job("rust (windows-latest)", "windows-latest");
+  const linuxJob = job("rust (ubuntu-latest)", "ubuntu-latest");
+
+  test("DR-08.5 a commit whose tests passed on macOS and on Windows is not refused", () => {
+    expect(findUntestedSystems([linuxJob, macosJob, windowsJob])).toEqual([]);
+  });
+
+  test("DR-08.5 jobs that passed on Ubuntu, since they had nothing to test, refuse", () => {
+    expect(
+      findUntestedSystems([
+        linuxJob,
+        job("rust (macos-latest)", "ubuntu-latest"),
+        job("rust (windows-latest)", "ubuntu-latest"),
+      ]),
+    ).toEqual([
+      'macOS: "rust (macos-latest)" ran on ubuntu-latest, so it tested nothing there',
+      'Windows: "rust (windows-latest)" ran on ubuntu-latest, so it tested nothing there',
+    ]);
+  });
+
+  test("DR-08.5 a job that failed, still waits for a Mac or is missing refuses", () => {
+    expect(
+      findUntestedSystems([{ ...macosJob, status: "queued", conclusion: null }, windowsJob]),
+    ).toEqual(['macOS: "rust (macos-latest)" is queued']);
+    expect(findUntestedSystems([macosJob, { ...windowsJob, conclusion: "failure" }])).toEqual([
+      'Windows: "rust (windows-latest)" is failure',
+    ]);
+    expect(findUntestedSystems([macosJob])).toEqual([
+      'Windows: the CI run has no job "rust (windows-latest)"',
+    ]);
+  });
+
+  test("DR-08.5 of a job that ran again the last attempt counts, so no new commit is needed", () => {
+    const failedMacosJob = { ...macosJob, conclusion: "failure" };
+    const secondAttempt = { run_attempt: 2 };
+    expect(
+      findUntestedSystems([failedMacosJob, windowsJob, { ...macosJob, ...secondAttempt }]),
+    ).toEqual([]);
+    expect(
+      findUntestedSystems([macosJob, windowsJob, { ...failedMacosJob, ...secondAttempt }]),
+    ).toEqual(['macOS: "rust (macos-latest)" is failure']);
   });
 });
 

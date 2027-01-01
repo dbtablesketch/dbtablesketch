@@ -3,6 +3,7 @@
   "defaultOpen": true,
   "pages": [
     "docker",
+    "binaries",
     "configuration",
     "https-and-proxy",
     "database",

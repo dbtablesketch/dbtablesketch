@@ -1,6 +1,6 @@
 ---
 title: Export
-description: Get SQL, DBML, Laravel or AdonisJS files, documentation, an image or a PDF out of a diagram, for all of it or a part, and what each format can and cannot hold.
+description: Get SQL, DBML, Laravel or AdonisJS files, documentation, an image, a PDF or an HTML file out of a diagram, for all of it or a part, and what each format can and cannot hold.
 ---
 
 Choose **File > Export** (Ctrl+E, or Cmd+E on a Mac), then a format. The
@@ -21,12 +21,14 @@ A diagram with [issues](./issues.md) can be exported too.
 | --- | --- |
 | To create the tables in a database | [SQL](#sql) |
 | To keep or send the whole diagram | [JSON](#json) |
+| To send the diagram to someone who does not use DBTableSketch | [HTML file](#html-file) |
 | The schema as text you can edit | [DBML](#dbml) |
 | Files for a Laravel application | [Laravel migrations](#laravel-migrations) or [Laravel Blueprint](#laravel-blueprint) |
 | Files for an AdonisJS application | [AdonisJS migrations](#adonisjs-migrations) |
 | To give the schema to an AI assistant | [Markdown for AI](#markdown-for-ai) |
 | A document to read or print | [Data dictionary (PDF)](#data-dictionary-pdf) |
 | A picture | [An image](#images) |
+| A picture that opens as a diagram again | [PNG or SVG with the diagram in it](#the-diagram-in-an-image) |
 | The diagram on one page, to print or send | [PDF](#pdf) |
 
 ## A part of the diagram
@@ -72,6 +74,26 @@ and the diagram's settings. It is the same content as a [`.dbts.json` file](../r
 
 The file is a copy. Later saves do not change it, and it has no
 [versions](./versions.md).
+
+## HTML file
+
+**HTML file**, under **Code**, writes one file that ends in `.dbts.html`. Send it
+to somebody, and a double click opens it in their browser. They need no account
+and install nothing.
+
+- The file opens DBTableSketch with the diagram, as a new diagram of their own. It
+  is not saved until they save it. The export dialog names the address of the app
+  that the file opens.
+- Opening the app needs a connection. The diagram itself stays in the browser and
+  is sent to no server.
+- A diagram that is too large to hand over with one click, or a browser without a
+  connection or JavaScript, shows a page with the diagram's name and what to do.
+  **Save the diagram** on it gives a `.dbts.json` file.
+- **Open file** in DBTableSketch [takes the file too](./saving.md#open-a-diagram).
+
+**Whoever has the file can open the diagram**, with its comments, notes and sample
+rows. To send only a part, choose **Selected tables** or **A group**: nothing else
+is in the file then.
 
 ## DBML
 
@@ -169,6 +191,22 @@ or use SVG or [PDF](#pdf).
 
 If an SVG looks different on another computer, that computer has other fonts:
 the file does not contain any.
+
+### The diagram in an image
+
+PNG and SVG have the option **Include the diagram**. The picture looks the same,
+and the file also holds the diagram:
+[open the image](./saving.md#open-a-diagram) in DBTableSketch, and you have a
+diagram that you can change.
+
+**Whoever has the image can open the diagram**, with its comments, notes and
+sample rows, which the picture does not show. Only the tables you export are in
+it. Turn the option off to give away the picture alone.
+
+- It is on when the dialog opens. For a private diagram on a self-hosted server it
+  is off.
+- Some chats and websites convert the images you upload, and the diagram is lost
+  then. Send the image as a file, or use an [HTML file](#html-file).
 
 ## PDF
 

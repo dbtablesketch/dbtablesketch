@@ -123,8 +123,8 @@ app, and goes up by one with every change to the format.
 - **A newer file** opens read-only, so that nothing in it is lost. If too much
   has changed, it does not open, and the app says that it needs an update.
 
-Version 8 came with the app's version 0.1.0-beta.2, and 0.1.0-beta.1 wrote
-version 6. A self-hosted server has to be updated before it takes a newer
+The app's versions 0.1.0-beta.2 to 0.1.0-beta.4 wrote version 8 of the format, and
+0.1.0-beta.1 wrote version 6. A self-hosted server has to be updated before it takes a newer
 file.
 
 ## Make or check a file with a program

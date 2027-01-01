@@ -1,6 +1,6 @@
 ---
-title: Discussions
-description: Talk about a table, a group, a note or the whole diagram on your server, mention people, and resolve what is settled.
+title: Discussions and threads
+description: Talk about a table, a group, a note or the whole diagram on your server, pin a thread to a spot on the canvas, mention people, and resolve what is settled.
 ---
 
 A discussion is a conversation beside the diagram. It needs a
@@ -8,6 +8,10 @@ A discussion is a conversation beside the diagram. It needs a
 can open the diagram can read its discussions. To write, you need **Can
 comment** or more: [what each level allows](./access.md#what-each-level-allows)
 has the details.
+
+A **thread** is a conversation too, with a pin at a spot on the canvas:
+[Threads on the canvas](#threads-on-the-canvas). Messages, mentions, links, emails
+and **Resolve** work the same in both.
 
 Discussions are in the **Discussions** tab of the panel on the right. **View >
 Discussions** opens and closes it, and so does Ctrl+; (Cmd+; on a Mac).
@@ -95,6 +99,60 @@ The menu of a discussion has:
 
 The messages stay, and so does what everybody has read.
 
+## Threads on the canvas
+
+A thread shows as a round pin with the initials of the person who started it.
+
+### Put a thread on the canvas
+
+You need **Can comment** or more.
+
+1. Choose **Thread** in the toolbar, or press `C`.
+2. Click a spot, and write your message beside the pin.
+3. Click **Send**. Until then nothing is stored, and Escape takes an empty pin away.
+
+On a table or a group, the pin is connected to it and moves along. Anywhere else, on
+a note too, it stays at its spot.
+
+Without a mouse, press `C`, move the pin with the arrow keys, and put it there with
+Enter. It starts on the selected object, or in the middle of the canvas.
+
+### Read and answer a thread
+
+Click a pin. The thread opens beside it, with its messages, a field for your reply,
+**Resolve**, **Copy link** and a menu. Escape or a click on the empty canvas closes
+it. A dot on the pin means that there is something you have not read.
+
+The **Threads** tab, beside **Discussions**, lists all of them under **Open** and
+**Resolved**, with the number of unread ones. **View > Threads** opens it. **Show on
+canvas** goes to a thread's pin. In a narrow window, threads open in this tab.
+
+The two tabs are apart: a thread is not under **Discussions**, and the badges on
+tables do not count it.
+
+### Move and connect a pin
+
+With **Can comment** or more, drag a pin to another spot. Drop it on a table or a
+group to connect it, and on the empty canvas to free it. The menu of the thread does
+it too:
+
+- **Connect to**: then click a table or a group, on the canvas or in the Tables list.
+  Escape cancels.
+- **Disconnect** leaves the pin where it is.
+
+Undo does not move a pin back. If the table or the group is deleted, the pin stays at
+its spot with all its messages. When the object comes back, the pin is connected again,
+unless somebody has moved it meanwhile.
+
+### Resolved, close together, hidden
+
+- The pin of a **resolved** thread is faded and has a check mark. It opens as before,
+  and a reply opens the thread again.
+- Pins that would **cover each other** show as one, with the number of open threads.
+  A click zooms in until they part, or lists them if they are at the same spot.
+- **Show threads**, in the canvas controls and the **View** menu, hides all pins and
+  shows them again, for you in this browser. The **Threads** tab stays.
+
 ## When the object is deleted
 
 Its discussions stay, under "Deleted table users" for example. You can still
@@ -104,7 +162,7 @@ on it again.
 
 ## Delete
 
-**Delete discussion**, in its menu, deletes all its messages for everybody. It
+**Delete discussion**, or **Delete thread**, in its menu, deletes all its messages for everybody. It
 is there with **Can edit**, and for whoever started the discussion as long as
 nobody else has written in it.
 
@@ -143,6 +201,6 @@ within 30 seconds.
 
 ## Where discussions do not show
 
-Discussions are not part of the diagram. They are not in its exports, copies,
-images and versions. Visitors of a [public link](../sharing/public-link.md) or
+Discussions and threads are not part of the diagram. They are not in its exports,
+copies, images and versions, and no pins show while you present. Visitors of a [public link](../sharing/public-link.md) or
 an [embed](../sharing/embeds.md) do not see that there are any.

@@ -2,7 +2,7 @@
 // writes a diagram's PDF. A new commit changes the names of the files that hold it and of those that
 // import them, and that worker is a bundle of its own that imports nothing of the app, so without
 // this both versions would have the same one and no test could tell whose code wrote a PDF (PG-18.5).
-import type { Plugin } from "vite";
+import { defineConfig, type Plugin } from "vite";
 
 import appConfig from "../../vite.config.ts";
 
@@ -26,10 +26,13 @@ function testVersionInPdfWorker(): Plugin {
   };
 }
 
-export default {
-  ...appConfig,
-  worker: {
-    ...appConfig.worker,
-    plugins: () => [...(appConfig.worker?.plugins?.() ?? []), testVersionInPdfWorker()],
-  },
-};
+export default defineConfig((environment) => {
+  const appSettings = appConfig(environment);
+  return {
+    ...appSettings,
+    worker: {
+      ...appSettings.worker,
+      plugins: () => [...(appSettings.worker?.plugins?.() ?? []), testVersionInPdfWorker()],
+    },
+  };
+});

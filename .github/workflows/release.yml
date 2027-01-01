@@ -20,7 +20,9 @@
 # tag, build both images, and by hand every target too, as a dry run that publishes nothing
 # (DR-05.9). A pull request and a beta build no server files, only the images: until the stable
 # release the server comes with Docker alone (owner, 2026-12-29). A run by hand builds all of them, for
-# a beta's tag too. Before any build the tag must match the repository's version at its commit (DR-05.3).
+# a beta's tag too. A stable without the files of every target is refused, by the plan before any
+# build and by the manifest before anything is attached (DR-08.5). Before any build the tag must
+# match the repository's version at its commit (DR-05.3).
 #
 # Follows the gate rules (scripts/ci/workflow-gates.ts): no path filters and no job-level if, so
 # every job always reports; steps run only when the `changes` job's plan says the binaries build.
@@ -172,11 +174,15 @@ jobs:
           PUBLIC_APP_COMMIT: ${{ needs.changes.outputs.revision }}
           PUBLIC_APP_RELEASE_TAG: ${{ needs.changes.outputs.release_tag }}
       - if: needs.changes.outputs.has_server_files == 'true'
+        name: No design preview in the app that every binary embeds (DR-08.6)
+        run: bun scripts/design-preview-flag.ts --server-app apps/web/build
+      - if: needs.changes.outputs.has_server_files == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-app
           path: apps/web/build/
-          retention-days: 1
+          # A release keeps it for a build that is run again days later, when a Mac is free (DR-08.5).
+          retention-days: ${{ needs.changes.outputs.is_dry_run == 'true' && 1 || 7 }}
           if-no-files-found: error
 
   # D1, DR-05.1, DR-05.2: each target built natively on its own runner, packed, then unpacked and

@@ -5,17 +5,21 @@
 //
 // It unpacks the archive into a new temp folder, checks that it holds the binary, LICENSE and
 // README.md, that `dbtablesketch --version` prints the version, and with `--static` (the Linux
-// targets) that `file` calls the binary statically linked. Then it starts the binary on
+// targets) that `file` calls the binary statically linked, and that the app in the binary has no
+// design preview (DR-08.6). Then it starts the binary on
 // 127.0.0.1 and a free port with an empty data folder, and checks that `/api/health` answers 200
-// within 30 seconds, that `/` answers the app's HTML and that one hashed script file the HTML
-// names answers 200. It always stops the server and removes the folder, and exits 1 naming the
+// within 30 seconds, that `/` answers the app's HTML, that one hashed script file the HTML
+// names answers 200, and that the API for programs (`/v1`) and the agents' door (`/mcp`) answer in
+// JSON that the server has to be set up first. It always stops the server and removes the folder, and exits 1 naming the
 // first check that failed.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+
+import { designPreviewInBinary } from "../design-preview-flag";
 
 /** How long the server has to answer `/api/health` with 200 (DR-05.2). */
 export const healthTimeoutMilliseconds = 30_000;
@@ -44,6 +48,31 @@ export function staticLinkProblem(fileDescription: string): string | null {
     return null;
   }
   return `The binary is not statically linked: file says "${fileDescription.trim()}".`;
+}
+
+/** What `/v1` and `/mcp` answer with while the server has no account (SV-03.1). */
+const setupRequiredCode = "setup_required";
+
+/** Why an answer is not the one of a server without an account, or null when it is: 409, in JSON. */
+export function setupRequiredProblem({
+  path,
+  status,
+  contentType,
+  body,
+}: {
+  path: string;
+  status: number;
+  contentType: string;
+  body: string;
+}): string | null {
+  if (
+    status === 409 &&
+    contentType.includes("application/json") &&
+    body.includes(`"${setupRequiredCode}"`)
+  ) {
+    return null;
+  }
+  return `${path} answered ${status} ${contentType}, not 409 and "${setupRequiredCode}" in JSON.`;
 }
 
 /** The command that unpacks an archive into a folder: Windows' own bsdtar for the zip. */
@@ -164,6 +193,12 @@ export async function smokeTestArchive({
       pass("the binary is statically linked");
     }
 
+    const previewTraces = designPreviewInBinary(readFileSync(binaryPath));
+    if (previewTraces.length > 0) {
+      throw new Error(`The binary has the design preview: ${previewTraces.join(", ")}.`);
+    }
+    pass("the app in the binary has no design preview");
+
     const dataFolder = join(folder, "data");
     mkdirSync(dataFolder);
     const port = await freePort();
@@ -200,6 +235,23 @@ export async function smokeTestArchive({
       throw new Error(`${scriptPath} answered ${scriptResponse.status}, not 200.`);
     }
     pass(`${scriptPath} answers 200`);
+
+    for (const { path, method } of [
+      { path: "/v1/openapi.json", method: "GET" },
+      { path: "/mcp", method: "POST" },
+    ]) {
+      const response = await fetch(`${baseUrl}${path}`, { method });
+      const problem = setupRequiredProblem({
+        path,
+        status: response.status,
+        contentType: response.headers.get("content-type") ?? "",
+        body: await response.text(),
+      });
+      if (problem !== null) {
+        throw new Error(problem);
+      }
+      pass(`${path} answers that the server has to be set up first`);
+    }
   } finally {
     if (server !== null) {
       server.kill();

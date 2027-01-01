@@ -23,7 +23,7 @@ declare global {
   const __APP_BUILD_NAME__: string;
   /** Whether the app has its service worker: false for a server, and with PUBLIC_OFFLINE_APP=false. */
   const __HAS_OFFLINE_APP__: boolean;
-  /** False for the stable channel and with PUBLIC_DESIGN_PREVIEW=false, true otherwise. */
+  /** True in `bun run dev` and in a build with PUBLIC_DESIGN_PREVIEW=true (design-preview-setting.ts). */
   const __HAS_DESIGN_PREVIEW__: boolean;
 }
 

@@ -8,6 +8,18 @@ The first sections use
 to install. The last ones are about a server of your own, where people can work
 together.
 
+## Take the tour
+
+The tour points at the parts of the editor, one after the other, and takes a few
+minutes. Start it with **Start the tour** on the start page, which shows the
+offer until you have a diagram or click **No thanks**. Later, choose **Help >
+Take the tour** in the editor: it opens in a new tab, so the diagram you have
+open stays as it is.
+
+It runs on a copy of the **Online shop** template. Try out whatever you like:
+nothing you change there is kept. **Next** and **Back** go from step to step, and
+**Skip tour** or Escape ends it.
+
 ## Create a diagram
 
 1. Open [the app](https://shibbir.me/dbtablesketch/app/).
@@ -108,8 +120,11 @@ A server gives everyone an account and saves diagrams in one place. With
 [Docker](https://docs.docker.com/get-started/get-docker/) installed, run:
 
 ```sh
-docker run -d -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:beta
+docker run -d -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:latest
 ```
+
+The tag `latest` is there from version 1.0.0 on. Before that release, write `beta` in
+its place.
 
 1. Open `http://localhost:8080`. The first time, it shows **Set up this
    server**.
@@ -131,7 +146,7 @@ command for the newest release.
 Then:
 
 - [Run it with Docker](./self-hosting/docker.md) has a Compose file and a
-  setup token.
+  setup token. Without Docker, [run it from a single file](./self-hosting/binaries.md).
 - [HTTPS and a proxy](./self-hosting/https-and-proxy.md) comes before people
   use it over a network.
 - [Accounts and settings](./self-hosting/accounts-and-settings.md) lets other
@@ -153,7 +168,8 @@ On a server, people work on the same diagrams:
 2. Open a diagram together. Everyone sees each change
    [as it is made](./working-together/live-editing.md).
 3. Right-click a table and choose **Discuss** to start a
-   [discussion](./working-together/discussions.md) about it.
+   [discussion](./working-together/discussions.md) about it. To write at any spot of the
+   canvas, press `C` and click there.
 
 [Access to a diagram](./working-together/access.md) says who can view, comment,
 edit or manage, and how to invite a guest to a single diagram.
@@ -165,7 +181,8 @@ edit or manage, and how to invite a guest to a single diagram.
   changes in the answer [before you apply
   them](./ai-and-programs/your-own-ai.md).
 - **On a server**, [the assistant](./ai-and-programs/assistant.md) answers beside
-  the diagram once an admin has set it up. An AI agent
+  the diagram once an admin has set it up, or you have set [your own AI
+  key](./self-hosting/accounts-and-settings.md#your-own-ai-key). An AI agent
   [with a token](./ai-and-programs/connect-an-agent.md) can read your diagrams,
   make new ones and [propose changes](./ai-and-programs/proposals.md).
 

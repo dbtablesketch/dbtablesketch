@@ -88,11 +88,13 @@ Mount the file into the container, and add `--config` with its path after the
 image's name:
 
 ```sh
-docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data -v "$PWD/settings.toml":/settings.toml:ro ghcr.io/shibbirweb/dbtablesketch:beta --config /settings.toml
+docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data -v "$PWD/settings.toml":/settings.toml:ro ghcr.io/shibbirweb/dbtablesketch:latest --config /settings.toml
 ```
 
-The user the server runs as, number 65532, must be able to read it. The image sets the host, the port and the data folder as environment
-variables, so those three lines of a file have no effect there. To use another
+Without Docker, use `./dbtablesketch --config settings.toml`.
+
+In Docker, the user the server runs as, number 65532, must be able to read the file. The
+image sets the host, the port and the data folder as environment variables, so those three lines of a file have no effect there. To use another
 port, change the first number of `-p 8080:8080`.
 
 A name that is not a setting stops the server too, so a typing mistake does

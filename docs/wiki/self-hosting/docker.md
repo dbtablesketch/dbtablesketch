@@ -4,13 +4,17 @@ description: Start a DBTableSketch server from the Docker image, create the admi
 ---
 
 The Docker image holds the whole server: the app, its API and a database. It
-needs one port and one volume.
+needs one port and one volume. To run it without Docker, take the
+[single file](./binaries.md).
 
 ## Start it
 
 ```sh
-docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:beta
+docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:latest
 ```
+
+The tag `latest` is there from version 1.0.0 on. Before that release, write `beta`
+in its place: see [Tags](#tags).
 
 Open `http://localhost:8080`, or the address of the machine it runs on.
 
@@ -27,7 +31,7 @@ Until then, anyone who can open the address can create that account. If other
 people can reach the server before you do, start it with a setup token:
 
 ```sh
-docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data -e DBTABLESKETCH_SETUP_TOKEN=change-me ghcr.io/shibbirweb/dbtablesketch:beta
+docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data -e DBTABLESKETCH_SETUP_TOKEN=change-me ghcr.io/shibbirweb/dbtablesketch:latest
 ```
 
 Use a long random text in place of `change-me`. The setup page then asks for
@@ -42,7 +46,7 @@ name: dbtablesketch
 
 services:
   dbtablesketch:
-    image: ghcr.io/shibbirweb/dbtablesketch:beta
+    image: ghcr.io/shibbirweb/dbtablesketch:latest
     restart: unless-stopped
     ports:
       - "8080:8080"
@@ -68,8 +72,11 @@ Any other [setting](./configuration.md) goes under `environment` too.
 
 | Tag | What you get |
 | --- | --- |
-| `beta` | The newest beta. It changes with each beta release |
-| A version, such as `0.1.0-beta.3` | That release, always |
+| `latest` | The newest stable release, from version 1.0.0 on |
+| `1` | The newest release whose version starts with `1.` |
+| `1.0` | The newest release whose version starts with `1.0.` |
+| A version, such as `1.0.0` or `0.1.0-beta.4` | That release, always |
+| `beta` | The newest beta. It does not move to a stable release, so it can be older than `latest` |
 
 The image runs on `amd64` and `arm64` machines. Docker picks the right one.
 

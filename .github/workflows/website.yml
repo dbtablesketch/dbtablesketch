@@ -143,6 +143,10 @@ jobs:
           # The build reads the shown release from the Releases API (WS-07.1).
           GITHUB_TOKEN: ${{ github.token }}
           TAGGED_APP_CACHE: ${{ runner.temp }}/tagged-apps
+      # On the files that are uploaded below, /next/app/ among them once there is a stable release.
+      - if: needs.changes.outputs.website == 'true'
+        name: No design preview in the site's apps (DR-08.6)
+        run: bun scripts/design-preview-flag.ts --site website/out
       # D4 of the acceptance-test-results plan: the website's own e2e results, checked here since
       # artifacts stay in their workflow run; ci.yml's acceptance job checks the docs.
       - if: always() && needs.changes.outputs.website == 'true'

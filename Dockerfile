@@ -13,7 +13,7 @@ FROM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb472
 
 FROM rust:1.100.1-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS build
 ARG TARGETARCH
-# The app channel (`dev`, `beta` or `stable`), shown in the app and deciding the design preview.
+# The app channel (`dev`, `beta` or `stable`), shown in the app. No image has the design preview.
 ARG APP_CHANNEL=dev
 # SV-09.1: the commit the image is built from and, for a release image, its release tag
 # (`v<version>`), which give the source link. The build has no `.git` to ask (`.dockerignore`).

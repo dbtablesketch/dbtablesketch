@@ -30,12 +30,13 @@ async function betaRelease(): Promise<ShownRelease> {
 }
 
 describe("download commands", () => {
-  test("WS-03.4 the getting started page gives the Docker command and address the site shows", async () => {
+  test("WS-03.4 the getting started page gives the Docker command and address the site shows", () => {
     const gettingStartedPage = readFileSync(
       join(import.meta.dir, "..", "..", "..", "docs", "wiki", "getting-started.md"),
       "utf8",
     );
-    expect(gettingStartedPage).toContain(`${dockerRunCommand(await betaRelease())}\n`);
+    const stableImage = { dockerImage: "ghcr.io/shibbirweb/dbtablesketch:latest" };
+    expect(gettingStartedPage).toContain(`${dockerRunCommand(stableImage)}\n`);
     expect(gettingStartedPage).toContain(serverAddress);
   });
 
@@ -50,12 +51,13 @@ describe("download commands", () => {
     expect(serverAddress).toBe("http://localhost:8080");
   });
 
-  test("WS-07.9 the Compose file and its command are the ones of the docs' Docker page", async () => {
+  test("WS-07.9 the Compose file and its command are the ones of the docs' Docker page", () => {
     const dockerPage = readFileSync(
       join(import.meta.dir, "..", "..", "..", "docs", "wiki", "self-hosting", "docker.md"),
       "utf8",
     );
-    expect(dockerPage).toContain(`\`\`\`yaml\n${dockerComposeFile(await betaRelease())}\`\`\``);
+    const stableImage = { dockerImage: "ghcr.io/shibbirweb/dbtablesketch:latest" };
+    expect(dockerPage).toContain(`\`\`\`yaml\n${dockerComposeFile(stableImage)}\`\`\``);
     expect(dockerPage).toContain(`${dockerComposeCommand}\n`);
   });
 

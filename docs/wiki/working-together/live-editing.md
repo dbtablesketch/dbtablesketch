@@ -16,11 +16,33 @@ a narrow window it is one button, such as "2 here", with the list.
 
 - **Point at an avatar** to read the name, and whether the person can only view
   or comment, or is a guest.
-- **Click an avatar** to move your canvas to what that person sees. This happens
-  once; your canvas does not follow them.
+- **Click an avatar** to [follow](#follow-somebody) that person.
 
 Somebody who closes the tab is gone within seconds. Somebody whose network is
 lost is gone within a minute.
+
+## Follow somebody
+
+Click a person's avatar, and your canvas stays with what they see while they move
+around and zoom. **Follow** and their name in the command palette (Ctrl+K, or Cmd+K
+on a Mac) does the same. Everybody who can open the diagram can follow and be
+followed, guests too.
+
+A frame in the person's color says whom you follow. You can go on selecting and
+editing. To end it, click **Stop** or the avatar again, press Escape, or move the
+canvas yourself. It also ends when they leave or the connection is lost.
+
+- **When they present**, you [present](../editor/canvas.md#present) along
+  until they stop. Escape leaves both.
+- **While they are in the code or the docs**, your canvas stays where it is, and the
+  frame says where they are.
+- **Whoever is followed** sees how many people follow them. Point at the number to
+  read the names.
+- **Two people cannot follow each other.** The avatar of somebody who follows you
+  says **Follows you**.
+
+To draw for each other while you present, turn on **Share my drawings**: see
+[Draw together](../editor/canvas.md#draw-together).
 
 ## Pointers and selections
 
@@ -62,6 +84,17 @@ its type, both changes stay. When they do meet, a message tells you:
 | Two tables get the same name | Both stay, and are listed in [Issues](../editor/issues.md). |
 
 Moving the same table gives no message: the last move stays.
+
+## When somebody locks the diagram
+
+Everyone with **Can edit** can [lock](../editor/saving.md#lock-a-diagram) a diagram
+and unlock it again. The others read who did it, such as "Omar locked this diagram.",
+and the editor turns read-only for everybody until somebody unlocks it. Discussions
+and threads go on.
+
+If a change of yours was on its way at that moment, or you made it while you were
+offline, it is not in the diagram. You see it in a list, and **Save as a copy** keeps
+it in a new diagram, which is not locked.
 
 ## Undo
 

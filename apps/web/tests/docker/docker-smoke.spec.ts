@@ -2,7 +2,7 @@
 // `-p 8080:8080 -v <volume>:/data` and this spec walks a new user's first minutes through the
 // pages: set up the admin, sign in, create a diagram, add a table, import SQL, save, reload and
 // find both tables. It never starts or stops the container (playwright.docker.config.ts), and it
-// sets the instance up for good, so it is the only test and runs once.
+// sets the instance up for good, so it runs once, before no-design-preview.spec.ts (by file name).
 import { expect, type Page, test } from "@playwright/test";
 
 import { tableCount } from "../e2e/canvas-behavior-pages";

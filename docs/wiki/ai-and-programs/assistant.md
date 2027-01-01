@@ -8,9 +8,10 @@ diagram, reviews it, and suggests changes. It changes nothing itself: you apply
 what you want.
 
 It is there on a [self-hosted server](../getting-started.md#run-your-own-server)
-whose admin has [set it up](../self-hosting/assistant.md), for people who
-[can edit](../working-together/access.md) the diagram. Without it, you can use
-[your own AI](./your-own-ai.md).
+whose admin has [set it up](../self-hosting/assistant.md), or with
+[a key of your own](#with-a-key-of-your-own), for people who
+[can edit](../working-together/access.md) the diagram. Without it, you can take the
+diagram to [any AI chat](./your-own-ai.md).
 
 An AI can be wrong. Read what it suggests before you apply it.
 
@@ -62,8 +63,20 @@ sends:
 - the changes suggested so far, when you continue an answer.
 
 A review also sends the [issues](../editor/issues.md) of the diagram and how its
-names are written. Your name, sample rows, discussions, versions and other diagrams
-are not sent. If the admin chooses a provider at another host, you are asked again.
+names are written. Your name, sample rows, discussions, threads, versions and other
+diagrams are not sent. If your messages are to go to another host, or are paid with
+another key than before, you are asked again.
+
+### With a key of your own
+
+You can also ask with an AI key that you pay for yourself, even when the admin has set
+up no assistant. **AI** in the top bar then has **Use your own AI key**. [Your own AI
+key](../self-hosting/accounts-and-settings.md#your-own-ai-key) says how to set it.
+
+Your messages then go from your server to the provider you chose, with the same content
+as above. The panel begins the line about the provider with **Your own key**, or with
+**The server's AI** when the admin's is used. **Change** leads to your settings, where
+you choose between the two. If one of them fails, the other is not used in its place.
 
 ## Apply a suggestion
 
@@ -87,6 +100,9 @@ off, with the reason beside it, when:
 - you opened the diagram again, which ends the undo history;
 - you applied the changes in another tab: undo them there;
 - somebody else has changed a part of them.
+
+While the diagram is [locked](../editor/saving.md#lock-a-diagram), you can ask and look
+at suggestions, and apply them once it is unlocked.
 
 The assistant cannot change the diagram's name, its settings, its database or the
 sample rows of a table. If a part of an answer does not fit the diagram, it is left
@@ -148,11 +164,11 @@ The panel says what went wrong and what you can do. Your message is back in the
 field, with **Try again**.
 
 - **You have no messages left today**: the admin has set a limit for each person. The
-  panel says at what time you can ask again.
+  panel says at what time you can ask again. Questions with your own key do not count.
 - **Your last message is still being answered**, maybe in another tab: wait for it or
   stop it. You can have one answer at a time.
 - **The provider refused the key, is out of credit or does not have the model**: tell
-  the admin of the server.
+  the admin of the server. If it is your own key, change it in your settings.
 - **The assistant took too long to answer**: try again, or ask for less at once.
 
 A message can have up to 10,000 characters.

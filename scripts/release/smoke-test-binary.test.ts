@@ -7,6 +7,7 @@ import { packArchive, releaseTargetNamed } from "./release-assets";
 import {
   extractCommand,
   hashedScriptPath,
+  setupRequiredProblem,
   smokeTestArchive,
   staticLinkProblem,
   versionOutputProblem,
@@ -41,6 +42,27 @@ describe("smoke test checks", () => {
       "/app/_app/immutable/chunks/x.9z.js",
     );
     expect(hashedScriptPath("<html><body>No scripts</body></html>")).toBeNull();
+  });
+
+  test("DR-05.2 the API and the agents' door answer in JSON, never with the app's page", () => {
+    const answer = {
+      path: "/v1/openapi.json",
+      status: 409,
+      contentType: "application/json",
+      body: '{"error":{"code":"setup_required","message":"Set up this server first."}}',
+    };
+    expect(setupRequiredProblem(answer)).toBeNull();
+    expect(
+      setupRequiredProblem({
+        path: "/mcp",
+        status: 200,
+        contentType: "text/html",
+        body: "<!doctype html>",
+      }),
+    ).toBe('/mcp answered 200 text/html, not 409 and "setup_required" in JSON.');
+    expect(
+      setupRequiredProblem({ ...answer, body: '{"error":{"code":"internal"}}' }),
+    ).not.toBeNull();
   });
 
   test("DR-05.2 the Linux binaries must be statically linked", () => {

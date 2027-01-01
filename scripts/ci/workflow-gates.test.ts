@@ -105,15 +105,18 @@ describe("ci.yml", () => {
     expect(ciWorkflow.jobs.rust?.["runs-on"]).toContain("'ubuntu-latest'");
   });
 
-  test("DR-02.1 the Windows and macOS jobs run only on main, and are no-ops without Rust changes", () => {
+  test("DR-02.1 DR-08.5 the Windows and macOS jobs always test on main, and are no-ops elsewhere", () => {
     const desktopJob = ciWorkflow.jobs["rust-desktop"] as {
       "runs-on"?: string;
       env?: Record<string, string>;
       steps?: { if?: string; run?: string }[];
     };
-    const runsOnDesktop = "needs.changes.outputs.rust == 'true' && github.ref == 'refs/heads/main'";
-    expect(desktopJob.env?.RUNS_ON_DESKTOP).toBe(`\${{ ${runsOnDesktop} }}`);
-    expect(desktopJob["runs-on"]).toBe(`\${{ ${runsOnDesktop} && matrix.os || 'ubuntu-latest' }}`);
+    const changesJob = ciWorkflow.jobs.changes as { outputs?: Record<string, string> };
+    expect(changesJob.outputs?.desktop).toBe("${{ github.ref == 'refs/heads/main' }}");
+    expect(desktopJob.env?.RUNS_ON_DESKTOP).toBe("${{ needs.changes.outputs.desktop }}");
+    expect(desktopJob["runs-on"]).toBe(
+      "${{ needs.changes.outputs.desktop == 'true' && matrix.os || 'ubuntu-latest' }}",
+    );
     const [noOp, ...real] = desktopJob.steps ?? [];
     expect(noOp?.if).toBe("env.RUNS_ON_DESKTOP != 'true'");
     expect(noOp?.run).toStartWith("echo ");
@@ -544,7 +547,7 @@ describe("ci.yml", () => {
     // The tests have a disk of their own: with the lints and the release builds they filled one.
     expect(runsOf("rust-tests").some((run) => run.includes("cargo nextest run"))).toBe(true);
     expect(runsOf("rust").some((run) => run.includes("cargo nextest run"))).toBe(false);
-    expect(runsOf("rust-desktop")).toContain("cargo test --locked");
+    expect(runsOf("rust-desktop")).toContain("cargo test --locked --no-fail-fast");
   });
 
   // Ubuntu 26.04 (ubuntu-latest) lacks fonts Playwright's --with-deps installs (#548).

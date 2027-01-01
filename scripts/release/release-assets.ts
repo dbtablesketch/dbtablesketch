@@ -20,7 +20,8 @@
 // changes release.yml or its scripts (without server files) build the workspace version as a
 // `dev` dry run; anything else
 // builds nothing, and its matrix runs every target's no-op job on ubuntu-latest so no pull request
-// waits for a macOS or Windows runner (D7). It also gives the version docker.yml builds the images
+// waits for a macOS or Windows runner (D7). It exits 1 for a stable version when the matrix leaves a
+// target out (DR-08.5). It also gives the version docker.yml builds the images
 // for (D12). It reads CALLED_CHANNEL, CALLED_VERSION, CALLED_REVISION, CALLED_DRY_RUN, EVENT_NAME,
 // DISPATCH_TAG, RELEASE_FILES_CHANGED and COMMIT_SHA. `check-tag` exits 1 when the tag is not `v` plus the root
 // Cargo.toml's version, read at `--revision` when given (the release commit, never checked out in
@@ -253,6 +254,23 @@ export function hasServerFilesFor(run: { eventName: string; calledChannel: strin
 /** Whether a release may come without a target's archive: a beta, which has the Docker image. */
 function canLackArchives(channel: ReleaseChannel): boolean {
   return channel === "beta";
+}
+
+/** Why a run may not go on: it would release a stable version without its server files (DR-08.5). */
+export function serverFilesProblem(
+  plan: BinaryReleasePlan,
+  matrix: { include: ReleaseBuildJob[] },
+): string | null {
+  if (!plan.shouldBuild || plan.channel === "dev" || canLackArchives(plan.channel)) {
+    return null;
+  }
+  const missingTargets = releaseTargets
+    .map((releaseTarget) => releaseTarget.target)
+    .filter((target) => !matrix.include.some((job) => job.target === target && job.builds));
+  if (missingTargets.length === 0) {
+    return null;
+  }
+  return `${plan.version} is a stable version and needs the server files of every target; this run does not build ${missingTargets.join(", ")}.`;
 }
 
 /** The runner a target's job takes when nothing builds: every no-op job runs here (D7). */
@@ -535,15 +553,17 @@ export function writeSha256Sums(folder: string): string {
  * version's channel cannot leave out.
  */
 export function archiveRecordsIn(folder: string, version: string): ArchiveRecord[] {
-  const channel = releaseChannelOf(version);
+  const missingFileNames = releaseTargets
+    .map((releaseTarget) => archiveFileName(version, releaseTarget))
+    .filter((fileName) => !existsSync(join(folder, fileName)));
+  if (missingFileNames.length > 0 && !canLackArchives(releaseChannelOf(version))) {
+    throw new Error(`${folder} has no ${missingFileNames.join(", ")}`);
+  }
   return releaseTargets.flatMap((releaseTarget) => {
     const fileName = archiveFileName(version, releaseTarget);
     const filePath = join(folder, fileName);
     if (!existsSync(filePath)) {
-      if (canLackArchives(channel)) {
-        return [];
-      }
-      throw new Error(`${folder} has no ${fileName}`);
+      return [];
     }
     return [
       {
@@ -833,6 +853,11 @@ if (import.meta.main) {
           readFileSync(join(repositoryRoot, "Cargo.toml"), "utf8"),
         ),
       });
+      const matrix = buildMatrix(plan.shouldBuild, hasServerFiles);
+      const problem = serverFilesProblem(plan, matrix);
+      if (problem !== null) {
+        throw new Error(problem);
+      }
       writeOutputs([
         `should_build=${plan.shouldBuild}`,
         `is_dry_run=${plan.isDryRun}`,
@@ -843,7 +868,7 @@ if (import.meta.main) {
         `image_version=${plan.imageVersion}`,
         `image_channel=${plan.imageChannel}`,
         `has_server_files=${plan.shouldBuild && hasServerFiles}`,
-        `matrix=${JSON.stringify(buildMatrix(plan.shouldBuild, hasServerFiles))}`,
+        `matrix=${JSON.stringify(matrix)}`,
       ]);
     } else if (command === "check-tag" && rest.length === 1) {
       const repositoryVersion = workspaceVersion(cargoManifestAt(values.revision));

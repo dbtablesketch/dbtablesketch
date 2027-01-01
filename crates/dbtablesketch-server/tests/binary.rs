@@ -623,24 +623,30 @@ async fn join_library(address: SocketAddr, session_token: &str, revision: i64) -
     client
 }
 
+/// The id of the batch that a frame confirms, if it is no other frame.
+#[cfg(unix)]
+fn confirmed_batch_id(frame: &Message) -> Option<Value> {
+    let Message::Text(text) = frame else {
+        return None;
+    };
+    let message: Value = serde_json::from_str(text).expect("a message is JSON");
+    if message["type"] == "presence" {
+        // Who else is here, such as an editor whose connection ended first.
+        return None;
+    }
+    assert_eq!(message["type"], "batch", "{message}");
+    Some(message["batch_id"].clone())
+}
+
 /// The batches confirmed until the connection ends, by their ids, and the code it ends with.
 #[cfg(unix)]
 async fn read_confirmed(client: &mut LiveClient) -> (Vec<Value>, Option<u16>) {
     let mut confirmed = Vec::new();
     let mut close_code = None;
     while let Some(frame) = client.next_frame().await {
-        match frame {
-            Message::Text(text) => {
-                let message: Value = serde_json::from_str(&text).expect("a message is JSON");
-                if message["type"] == "presence" {
-                    // Who else is here, such as an editor whose connection ended first.
-                    continue;
-                }
-                assert_eq!(message["type"], "batch", "{message}");
-                confirmed.push(message["batch_id"].clone());
-            }
-            Message::Close(frame) => close_code = frame.map(|frame| frame.code.into()),
-            _ => {}
+        confirmed.extend(confirmed_batch_id(&frame));
+        if let Message::Close(close_frame) = frame {
+            close_code = close_frame.map(|close_frame| close_frame.code.into());
         }
     }
     (confirmed, close_code)
@@ -683,7 +689,9 @@ async fn a_server_killed_during_a_run_of_batches_has_every_confirmed_one_once() 
     server
         .wait_for_exit(Duration::from_secs(10))
         .expect("nothing survives this signal");
-    confirmed.extend(read_confirmed(&mut client).await.0);
+    while let Some(frame) = client.next_frame_of_a_killed_server().await {
+        confirmed.extend(confirmed_batch_id(&frame));
+    }
     let confirmed_count = i64::try_from(confirmed.len()).expect("a small number");
     let expected: Vec<Value> = (1..=confirmed_count).map(|n| json!(batch_id(n))).collect();
     assert_eq!(confirmed, expected, "confirmed in the order they were sent");
