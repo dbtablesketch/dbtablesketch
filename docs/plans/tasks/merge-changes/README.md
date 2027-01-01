@@ -122,6 +122,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D34 (2027-01-01, part 6): `code_has_errors` also has `details.side`, and the app has a sentence for each side. Reason: a person has to know which code to mend.
 - D35 (2027-01-01, part 6): a file with the very bytes of the base only gets its new stamp, without a merge, a message or an undo step. Reason: programs that sync or touch files change the time alone.
 - D36 (2027-01-01, part 6): the preview's fifth conflict is two primary keys, no longer two tables with one name. Reason: D21, the second is no conflict, and the parity test compares real conflicts. The look is the same.
+- D37 (2027-01-01, part 6): the budget of the app's JavaScript is 1,190,000 bytes (1,170,000 before), for 1,179,087 measured on `83281051` and what parts 7 and 8 add. All of the merge, its dialog and its words load on demand; the first load has 184,026 of its unchanged 190,000. Reason: the owner's rule of 2026-12-24.
 
 ## Handoff
 
@@ -138,8 +139,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - For part 8: `other_text_changed` of the review is not shown yet, so nobody is told of comments that are left out (PG-19.9).
 - More tables than the playground's cap are not merged: its sentence is shown and nothing is written (`not_merged` of `SaveResult`).
 - Checked on the laptop: `merge_code` (13 tests), the unit tests of `features/diagrams`, `features/version-history` and `state` (534), eslint on the changed files, svelte-check. Not run: the other Rust tests, the WASM builds and every Playwright test. New ones: `merge-linked-file`, `merge-conflicts`, `merge-refused`, `design-parity-merge`, `tests/server/merge-linked-file-playground`; changed ones: `saving-linked-files`, `saving-autosave`, `version-restore`, `merge-dialog-preview`.
-- CI: every job of the run on `7616dea7` that part 6 waited for passed (`js`, the Rust jobs, the app shards with `merge-base.spec.ts`, `performance`). `core.wasm` had 505,530 bytes with D26, so its budget is 506,100 (506,500 before), about 500 of room for #1530. The app's JavaScript had 1,169,139 of 1,170,000 and its first load 183,563 of 190,000, both without part 6; the first run with part 6 measures them anew.
+- CI: every job of the run on `7616dea7` that part 6 waited for passed (`js`, the Rust jobs, the app shards with `merge-base.spec.ts`, `performance`). `core.wasm` had 505,530 bytes with D26, so its budget is 506,100 (506,500 before), about 500 of room for #1530. The app's JavaScript had 1,169,139 of 1,170,000 and its first load 183,563 of 190,000, both without part 6; with it, on `83281051`, 1,179,087 and 184,026, so the first budget is 1,190,000 (D37).
 - Left: parts 7 and 8.
-- Decisions: D1 to D36.
+- Decisions: D1 to D37.
 - Files: in `apps/web/src/lib/features/diagrams/`: `file-merge.svelte.ts`, `merge-conflict-words.ts`, `load-file-merge.ts` (new), `merge-view.ts`, `diagram-storage-controller.svelte.ts`, `create-diagram-commands.ts`, `file-changed-notice.ts`; `features/shell/diagram-editor.svelte`, `state/core-session.svelte.ts` (`reviewMerge`, `applyMerge`), `i18n/en.ts`, `i18n/merge-messages.ts`, `app-prefetch.ts`; `tests/e2e/merge-pages.ts` (new, the shared steps); `crates/dbtablesketch-core/src/merging/merged_text.rs`.
 - Open questions: none.
