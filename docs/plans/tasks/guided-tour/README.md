@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2027-01-01.
-- [ ] Part 1 In the design preview
+- [x] Part 1 In the design preview (2027-01-01; CI on its commit still open)
 - [ ] Part 2 A page that keeps nothing
 - [ ] Part 3 Every step at its control
 - [ ] Part 4 The card, the keyboard, and ready
@@ -86,12 +86,20 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D7 (2027-01-01, adviser): a step may open what it shows (the right panel's tab, Split, the import dialog's menu) and puts the editor back as it was when it is left. A dialog is not opened: the step points at the command that opens it. Reason: a dialog holds the focus, which the step needs.
 - D8 (2027-01-01, adviser): the nine steps, ten on a server: the Tables list, the canvas, a relationship, the inspector, code, import, export, Issues, saving, and sharing. Reason: NV-10.4's list, in the order of a first diagram.
 - D9 (2027-01-01, adviser): part 1 is built before the other features of 1.0.0 have merged. Reason: most of the time goes into waiting for CI, and the owner wants it used for building (2027-01-01); part 3 looks once more whether each text is true of the finished editor.
+- D10 (2027-01-01, part 1): import and export point at the File menu's button with the menu closed, and so does saving below 1024 px, where the top bar has no save status (`narrowStop`). Reason: an open menu holds the focus as a dialog does (D7).
+- D11 (2027-01-01, part 1): the bubble has a small placement of its own, `tour-bubble-place.ts`, and not Bits UI's Popover. Reason: that one covers a control that leaves no side free, as the canvas or a panel on a phone; here the bubble then stands at the bottom and only the part of the control above it is lit.
+- D12 (2027-01-01, part 1): the dimmed page is not blocked. Reason: the tour's diagram is a copy, and somebody may try what a step says at once.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 4.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D9.
-- Files: none yet.
+- Done: part 1. The tour runs in the design preview: `/d/online-shop?show=tour` (nine steps), `?show=tour&sharing` (ten, as on a server; a server build has ten anyway), `?show=tour-end`, and the card at `/design-preview/places/first-time`. Run here: eslint on the changed files and the 13 unit tests of `features/guided-tour/`, all passing.
+- Not run yet: svelte-check, every Playwright test (`guided-tour-preview.spec.ts` is new) and the builds. CI on part 1's commit is still open, and nobody has looked at the pictures yet (`tour-*.png` in CI's `pictures-*` artifacts). Part 2 reads these check runs first and fixes what failed.
+- The texts were checked against `docs/wiki/` and the code, not by trying each one in a browser; part 3 looks at them again (D9).
+- Left: parts 2 to 4. Part 2 starts once `merge-changes` (#1528) and `offline-app` (#1542) are in develop, and merges develop in first.
+- For part 2: `GuidedTourView` takes `tour`, `stage`, `startPagePath` and `onNewDiagram`; render it outside the editor's own element and load it with `import()`, as `preview-editor.svelte` does. `LayoutState` has `isRemembered: false`, which keeps the tour from writing the layout; the first-visit question has to stay away too. In the preview New diagram only goes to the start page.
+- For part 3: the real editor needs a `TourStage` of its own (`preview-tour-stage.ts` is the pattern) and `data-tour-stop` on its canvas region and its relationship lines. The shared parts have it already: both panels' tab contents (by tab id), the File menu, the save status, Share and the code pane. Lines drawn without an element of their own (`plain-lines-layer.svelte`) cannot be pointed at.
+- For part 4: each step's bubble takes the focus already, as a dialog labelled by its title and described by its number and text, and nothing moves with an animation. axe has run on no step yet, only on the end and the card in the new spec.
+- No changelog line yet: only the design preview has the tour.
+- Decisions: D1 to D12.
+- Files: `apps/web/src/lib/features/guided-tour/`, `apps/web/src/lib/i18n/tour-messages.ts`, `features/design-preview/preview-tour.svelte` and `preview-tour-stage.ts`, `apps/web/tests/e2e/guided-tour-preview.spec.ts`.
 - Open questions: none.

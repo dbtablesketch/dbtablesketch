@@ -1,15 +1,20 @@
 <script lang="ts">
   // The dashboard's places in the design preview (DM-06.1, DM-06.3): the app's own switcher and the
   // dialogs that ask where to save, on sample teams, and the cards of Shared with me with Leave
-  // (TM-06.4), or the folders of a place (DM-02). Nothing is asked of a server or kept.
+  // (TM-06.4), or the folders of a place (DM-02), and the offer of the guided tour (NV-10.1). Nothing is
+  // asked of a server or kept.
   import CopyIcon from "@lucide/svelte/icons/copy";
   import PlusIcon from "@lucide/svelte/icons/plus";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
+  import { goto } from "$app/navigation";
+  import { resolve } from "$app/paths";
+
   import PlaceSwitcher from "#lib/features/dashboard/place-switcher.svelte";
   import LaunchpadDialog from "#lib/features/diagrams/launchpad-dialog.svelte";
   import MakeCopyDialog from "#lib/features/diagrams/make-copy-dialog.svelte";
+  import TourCard from "#lib/features/guided-tour/tour-card.svelte";
   import NewTeamDialog from "#lib/features/teams/new-team-dialog.svelte";
   import { TeamListState } from "#lib/features/teams/team-list-state.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
@@ -27,14 +32,16 @@
   import PreviewSharedCards from "./preview-shared-cards.svelte";
   import { previewTeams } from "./preview-team.ts";
 
-  type Props = { viewName: "personal" | "team" | "no-teams" | "shared" | PreviewFolderView };
+  type Props = {
+    viewName: "personal" | "team" | "no-teams" | "shared" | "first-time" | PreviewFolderView;
+  };
 
   let { viewName }: Props = $props();
 
   // The page is made anew for each state (its route's key).
   // svelte-ignore state_referenced_locally
   const openedView = viewName;
-  const hasTeams = openedView !== "no-teams";
+  const hasTeams = openedView !== "no-teams" && openedView !== "first-time";
   const folderView = previewFolderViews.find((folderView) => folderView === openedView);
 
   let place = $state.raw<AccountPlace>(
@@ -47,6 +54,14 @@
   let isNewDiagramOpen = $state(false);
   let isMakeCopyOpen = $state(false);
   let isNewTeamOpen = $state(false);
+  /** The guided tour is offered to somebody with no diagram yet (NV-10.1). */
+  let isTourOffered = $state(openedView === "first-time");
+
+  function startTour() {
+    isTourOffered = false;
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, with a query
+    void goto(`${resolve("/d/[id]", { id: "online-shop" })}?show=tour`);
+  }
 
   const teamList = new TeamListState(
     {
@@ -79,6 +94,9 @@
       <CopyIcon aria-hidden="true" />{messages.makeCopyDialog.title}
     </Button>
   </div>
+  {#if isTourOffered}
+    <TourCard onStart={startTour} onDecline={() => (isTourOffered = false)} />
+  {/if}
   <div>
     <PlaceSwitcher
       {place}

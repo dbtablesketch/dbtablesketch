@@ -132,6 +132,7 @@
         ]}
         title={saveProblem ?? saveStatusHint ?? messages.saveStatus.clickToSave}
         data-testid="saved-state"
+        data-tour-stop="saving"
         onclick={onSaveStatusClick}
       >
         {savedState}{#if saveStatusHint}<span data-save-status-hint>{` · ${saveStatusHint}`}</span
@@ -142,6 +143,7 @@
         class="hidden min-w-0 shrink-[9999] truncate font-mono text-xs text-muted-foreground lg:inline"
         title={savedState}
         data-testid="saved-state"
+        data-tour-stop="saving"
       >
         {savedState}
       </span>

@@ -2317,6 +2317,7 @@
   aria-label={messages.canvasLabel}
   aria-describedby="canvas-help"
   data-editor-region="canvas"
+  data-tour-stop="canvas"
   class="relative min-h-0 min-w-0 flex-1 bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
   onkeydown={leaveRegionOnTab}
 >
@@ -2447,6 +2448,7 @@
                   dimmedTableIds.has(line.relationship.toTableId)}
                 isFlowReversed={Boolean(line.relationship.isFlowReversed)}
                 color={lineColorOf(line.relationship)}
+                attributes={{ "data-tour-stop": "relationship" }}
               >
                 {#snippet hitArea()}
                   <path

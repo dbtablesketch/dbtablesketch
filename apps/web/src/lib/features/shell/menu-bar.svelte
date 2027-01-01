@@ -241,6 +241,7 @@
   {#each menus as menu (menu.label)}
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
+        data-tour-stop={menu.label === menuLabels.file ? "file-menu" : undefined}
         class="rounded px-1 py-1 text-sm sm:px-2 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none data-[state=open]:bg-accent data-[state=open]:text-foreground"
       >
         {menu.label}
