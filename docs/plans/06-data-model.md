@@ -373,7 +373,8 @@ Stored next to the document, not inside it (server mode):
   opened and its expiry; no owner, never changed after it is stored
 - The list fields the dashboard reads without loading the document (name,
   description, dialect, table count, whether it is locked), taken from it at every save, and its
-  thumbnail: a small WebP of a saved revision, rendered by the browser
+  thumbnail: a small WebP, or a PNG from a browser that writes no WebP, of a saved
+  revision, rendered by the browser; its first bytes say which
   (DM-01, SV-06.12 to SV-06.14)
 - Version history (VH-01, D23 in `04-decisions.md`): tagged versions, each a
   copy of a saved document with `version_id` (UUIDv7), `name` (1 to 100

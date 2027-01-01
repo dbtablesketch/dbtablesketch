@@ -429,13 +429,13 @@ async fn create_full_team(team_server: &TeamServer, name: &str, diagram_id: &str
             .await;
         assert!(answer.status.is_success(), "{path}: {}", answer.status);
     }
-    for (path, content_type) in [("/thumbnail", "image/webp"), ("/share-image", "image/png")] {
+    for path in ["/thumbnail", "/share-image"] {
         let request = Request::put(format!("{diagram_path}{path}?revision=1"))
             .header(
                 COOKIE,
                 format!("dbtablesketch_session={}", server.owner_token),
             )
-            .header(CONTENT_TYPE, content_type)
+            .header(CONTENT_TYPE, "image/png")
             .body(Body::from(fake_png(64, 1)))
             .expect("the request is valid");
         let answer = server.send_request(request).await;

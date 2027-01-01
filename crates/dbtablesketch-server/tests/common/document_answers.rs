@@ -6,7 +6,7 @@ use axum::http::header::{CONTENT_TYPE, COOKIE, DATE};
 use axum::http::{Method, Request, StatusCode};
 use serde_json::Value;
 
-use super::sharing_server::{Answer, SharingServer, diagram_path};
+use super::sharing_server::{Answer, FAKE_WEBP, SharingServer, diagram_path};
 
 /// Everything the owner reads that is made from the document, with its name for the messages.
 pub async fn answers_from_the_document(
@@ -41,7 +41,7 @@ pub async fn upload_thumbnail(server: &SharingServer) {
             COOKIE,
             format!("dbtablesketch_session={}", server.owner_token),
         )
-        .body(Body::from("a small image"))
+        .body(Body::from(FAKE_WEBP))
         .expect("the request is valid");
     let uploaded = server.send_request(request).await;
     assert_eq!(uploaded.status, StatusCode::NO_CONTENT);

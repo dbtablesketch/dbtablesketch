@@ -19,6 +19,7 @@ use super::repository::{
     CreateOutcome, DiagramChange, DiagramListEntry, DiagramListFields, DiagramPlace,
     DiagramPosition, DiagramRepository, NewDiagram, SaveOutcome, StoredDiagram, ThumbnailOutcome,
 };
+use super::thumbnail_format::ThumbnailFormat;
 use crate::error::{AppError, FieldError};
 use crate::features::access::access_changes::{AccessChange, AccessChanges};
 use crate::features::access::level::{AccessLevel, LevelCheck};
@@ -36,9 +37,6 @@ use crate::state::AppState;
 /// The message a missing diagram answers with; one the user has no level on answers the same
 /// (SV-06.6).
 pub const DIAGRAM_NOT_FOUND_MESSAGE: &str = "No diagram has this id.";
-
-/// The one content type a thumbnail is stored with and answered with (SV-06.13, SV-06.14).
-pub const THUMBNAIL_CONTENT_TYPE: &str = "image/webp";
 
 /// The field error a thumbnail's missing, non-integer or unknown `revision` answers with.
 const THUMBNAIL_REVISION_INVALID: FieldError = FieldError {
@@ -352,9 +350,10 @@ impl DiagramService {
 
     /// Stores `image` as the diagram's thumbnail at `revision` (SV-06.13). Checked in this order:
     /// the user has edit (else the refusal of [`LevelCheck::judge`]), the content type is
-    /// `image/webp` (else 415), the body fits the route's limit (else the 413 in `image`), and the
-    /// revision is one the diagram has had, from 1 to its current one (else 422). An upload for an
-    /// older revision than the stored thumbnail's answers `thumbnail_outdated` and keeps it.
+    /// `image/webp` or `image/png` (else 415), the body fits the route's limit (else the 413 in
+    /// `image`) and begins as a file of that type does (else 415), and the revision is one the
+    /// diagram has had, from 1 to its current one (else 422). An upload for an older revision than
+    /// the stored thumbnail's answers `thumbnail_outdated` and keeps it.
     pub async fn save_thumbnail(
         &self,
         user: &User,
@@ -367,12 +366,12 @@ impl DiagramService {
             .require_level(user, diagram_id, AccessLevel::Edit)
             .await?;
         let stored = self.find_stored(diagram_id).await?;
-        if !is_content_type(content_type, THUMBNAIL_CONTENT_TYPE) {
-            return Err(AppError::UnsupportedMediaType {
-                message: "Thumbnails must be WebP images.",
-            });
-        }
+        let format =
+            ThumbnailFormat::named_by(content_type).ok_or_else(thumbnail_format_invalid)?;
         let image = image?;
+        if !format.begins(&image) {
+            return Err(thumbnail_format_invalid());
+        }
         let revision = revision
             .filter(|revision| (1..=stored.revision).contains(revision))
             .ok_or_else(|| AppError::InvalidFields(vec![THUMBNAIL_REVISION_INVALID]))?;
@@ -482,6 +481,13 @@ impl DiagramService {
 pub(crate) fn diagram_not_found() -> AppError {
     AppError::NotFound {
         message: DIAGRAM_NOT_FOUND_MESSAGE.to_owned(),
+    }
+}
+
+/// The 415 of a thumbnail that is neither WebP nor PNG, or not what it says (SV-06.13).
+fn thumbnail_format_invalid() -> AppError {
+    AppError::UnsupportedMediaType {
+        message: "Thumbnails must be WebP or PNG images.",
     }
 }
 

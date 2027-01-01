@@ -17,7 +17,8 @@ use super::dto::{
     wire_time,
 };
 use super::repository::DiagramPlace;
-use super::service::{DiagramService, OpenedDiagram, THUMBNAIL_CONTENT_TYPE};
+use super::service::{DiagramService, OpenedDiagram};
+use super::thumbnail_format::ThumbnailFormat;
 use crate::error::{AppError, FieldError};
 use crate::features::auth::current_user::CurrentUser;
 use crate::features::entity_tag::answer_unless_held;
@@ -245,10 +246,10 @@ pub async fn upload_thumbnail(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `GET /api/diagrams/{diagram_id}/thumbnail` (SV-06.14): 200 with the stored WebP image; 404
-/// `not_found` when the user has no level on the diagram or it has no thumbnail. The dashboard adds
-/// the revision to the address to load a newer one, so the browser checks before it reuses its
-/// copy.
+/// `GET /api/diagrams/{diagram_id}/thumbnail` (SV-06.14): 200 with the stored image under its own
+/// content type, WebP or PNG; 404 `not_found` when the user has no level on the diagram or it has no
+/// thumbnail. The dashboard adds the revision to the address to load a newer one, so the browser
+/// checks before it reuses its copy.
 pub async fn read_thumbnail(
     State(diagram_service): State<DiagramService>,
     current_user: CurrentUser,
@@ -261,7 +262,7 @@ pub async fn read_thumbnail(
         [
             (
                 CONTENT_TYPE,
-                HeaderValue::from_static(THUMBNAIL_CONTENT_TYPE),
+                HeaderValue::from_static(ThumbnailFormat::of_stored(&image).content_type()),
             ),
             (CACHE_CONTROL, HeaderValue::from_static("private, no-cache")),
         ],

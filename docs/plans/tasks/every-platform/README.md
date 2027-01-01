@@ -78,6 +78,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D1 (2027-01-02, adviser): standing approvals apply (owner, 2026-12-03, 2026-12-05): parts commit and push to `feat/every-platform`, CI on every part, a draft pull request and part issues; the adviser merges on green. Reason: delivery mode.
 - D2 (2027-01-02, adviser): also Firefox and Safari's engine, which the owner did not name. Reason: a Mac's own browser is Safari, so a feature that fails there does not work on macOS for many people.
 - D3 (2027-01-02, adviser): the last beta does not wait for this task, 1.0.0 does. Reason: the owner asked for it with the stable release.
+- D4 (2027-01-02, adviser): a diagram saved from Safari on a server gets its thumbnail too, built in part 2: the server takes PNG beside WebP (SV-06.13, SV-06.14, DM-01.6 reworded and unticked until their tests pass in CI). Reason: the owner wants every feature on every platform before 1.0.0. Part 3 is built meanwhile in another worktree, in a workflow file of its own.
 
 ## Handoff
 
@@ -88,7 +89,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - Safari takes a copy only when the write begins within the key press or click. Copy on the canvas and Copy DBML link waited for the core first; they begin at once now and get the text later (`write-later-texts.ts`).
 - Part 2, what a browser cannot do: the specs of WebMCP are left out of both (`apps/web/tests/other-browsers.ts`); single tests skip themselves with the reason (`e2e/browser-abilities.ts`: linked files, files for the installed app, long tasks; the phone in Firefox; installing and the app's own window). Safari writes no WebP: the tests expect the app's message, and `export.md` says it. `large-diagrams.md` says that both offer no installing here.
 - Part 2, expected in the first runs: Safari on a Mac moves the focus with Tab to fields alone and gives a clicked button no focus, so tests of the keyboard may fail there; whether that is a fact of the browser or ours to mend is to be decided for each.
-- For the adviser: a server's diagram gets no thumbnail from Safari, since the server takes WebP alone (SV-06.13) and Safari writes none. To mend it the server has to take PNG or JPEG too, a change of its API and criterion, so it is not done here.
+- Part 2, D4: Safari's thumbnails are built. The server takes PNG beside WebP and looks at the first bytes (`features/diagrams/thumbnail_format.rs`). The stored bytes alone say the format, so there is no new column and no migration, backups and restores stay as they are, and a stored image that does not begin as a PNG is answered as WebP, as all old ones. The editor sends WebP where the browser writes it, else PNG at 1, 0.75, 0.5 and 0.25 of the size until it fits (`thumbnails/thumbnail-format.ts`). SV-06.13, SV-06.14 and DM-01.6 are reworded and unticked. The OpenAPI document is of `/v1` alone, which has no thumbnails.
+- For the adviser, other places that need WebP from the browser: only the image export. WebP is chosen first there (EX-07.1), so Safari's first click on Download answers with the message to pick PNG or JPG. Choosing PNG first in such a browser would change EX-07.1, so it is left. Share images are PNG and profile photos JPEG.
 - Not proven yet: no run has passed on both systems, and no CI run on Linux has come to its end for this part (they were cancelled or replaced). Best so far, run 53198436331: every job on Windows passed, Edge and the installed app too; on macOS the installed app and app 3/4 passed, app 1/4 failed for the redo alone, 2/4 and 4/4 were cancelled (in run 53190824446 4/4 passed, and 2/4 failed in three tests that wait now).
 - Faults of the app, mended, each with a line in `CHANGELOG.md`:
   - Windows: copied tables were not known again when pasted with Ctrl+V, since the clipboard there ends lines with `\r\n` (SE-03.3, `clipboard-actions.svelte.test.ts`).
@@ -98,8 +100,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Known: outside Linux the browser says its own system (`desktop-chrome.ts`) and CI runs one browser at a time, since all share the system's clipboard. Macs are slow and scarce: two to nine tests needed a second try in a whole run. `platforms.yml` also starts on a push to this branch; part 4 takes that out.
 - For the adviser: in the design preview, Export right after typing in the code misses what was typed (CM-10.1); the real editor does not, and the preview was not changed.
 - Part 1 checked by the adviser 2027-01-02: committed, the runs on f07fcc66 still open
-- Checked on the laptop for part 2: eslint and prettier on the changed files, and the unit tests of `write-later-texts`, `clipboard-actions`, `code-actions` and `platforms-workflow`. Not run: svelte-check, every browser test.
+- Checked on the laptop for part 2: eslint and prettier on the changed files, and the unit tests of `write-later-texts`, `clipboard-actions`, `code-actions`, `platforms-workflow`, `thumbnails` and `server-storage`. Not run: svelte-check, every browser test, and everything of Rust but its formatting (`rustfmt`): the server's change has not been compiled yet.
 - Left: the runs of part 2, then parts 3 and 4.
-- Decisions: D1 to D3.
+- Decisions: D1 to D4.
 - Files: `.github/workflows/platforms.yml`, `scripts/ci/platform-report.ts`, `scripts/ci/platforms-workflow.test.ts`, `apps/web/tests/desktop-chrome.ts`, `apps/web/tests/e2e/clipboard-steps.ts`, `apps/web/tests/e2e/zip-steps.ts`; `apps/web/tests/other-browsers.ts`, `apps/web/tests/e2e/browser-abilities.ts`; DR-08.8 in the acceptance files, unticked, with Firefox and WebKit added to it.
 - Open questions: none.
