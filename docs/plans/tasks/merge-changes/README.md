@@ -133,16 +133,17 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D45 (2027-01-01, part 8): the three documents of a question, and the two of a comparison, are read each in a task of its own, and without the schema's validator, since the core has read them already; only a file of an older format goes through the reader. Reason: together they were one task of about 75 ms on the laptop (PG-19.9).
 - D46 (2027-01-01, part 8, #1556): a rename in the diagram list writes `renamedAt` into the diagram's summary in the browser, and a tab compares it with `savedAt` to see that the stored copy changed. Reason: `savedAt` orders the list, which stays as it was. The file format has nothing of it, and a summary without it reads as before.
 - D47 (2027-01-01, adviser): the budget of `dbml.wasm` is 427,000 bytes (406,600 before), its size on CI plus 5% as the rule in `performance-budgets.json` says. Reason: 406,639 measured on `61988d83` (feat/offline-app, with this branch and #1530 in it), 39 bytes over; #1530 had left 12. `core.wasm` has 505,461 of 506,100 there.
+- D48 (2027-01-01, part 8): the merge dialog does without the dialog library's lock on selecting text outside it (`preventOverflowTextSelection={false}`). Reason: the lock sets `user-select` on the page's body at each press and takes it off at the release, and each of the two restyled 4,194 elements, 24 to 30 ms in the trace, so a click was over 50 ms (PG-19.9). What it costs: a selection of text dragged out of the dialog can go on into the page behind it.
 
 ## Handoff
 
-- 2027-01-01, by the adviser: #1534 (#1530) is in develop as `cb48f700` and met this branch in the changelog, so develop was merged in and pushed; that replaced the run of `efc8d0ab` before its `performance` and `js` jobs began. Look first at both of them on the new head: the merge test's long task (the mend of `efc8d0ab` has not run yet), and the sizes of `core.wasm` (13 bytes more by #1530) and `dbml.wasm` (12 bytes left on develop).
+- develop was merged in twice on 2027-01-01 (`7857536c`, `63bc167b`), with #1530 and #1562, and `dbml.wasm` got a larger budget (D47).
 - Done: part 8, and with it the plan. #1528 stays a draft until every check on its head commit has passed; the part's session waits for them, mends what fails and then runs `gh pr ready`.
 - Not proven yet, since only CI runs them: that no main-thread task of a merge in 2,000 tables is over 50 ms (`tests/performance/merge.spec.ts`), and the new specs `merge-keyboard`, `merge-whole-way`, `merge-renamed-in-list` and `agent-tools-switch`. Also svelte-check and the sizes with part 8.
 - CI on `a87d065b` (parts 6 and 7 in a browser for the first time): 65 of 66 checks had passed and none had failed when develop (`31776712`) was merged in; `server e2e (3/5)` was still running.
 - New in part 8: each document is read in a task of its own (D45), code left out is told of (D44), the changelog, a row in the landing page's comparison, the `merge` budget.
 - Asked by the adviser on the way: #1556, a rename in the diagram list is merged by an open tab's next Save (D46, for the adviser to close); MC-08.7's test of the switched off API is two tests now, with nothing checked less.
-- Sizes, gzip, on `a87d065b`: `core.wasm` 505,565 of 506,100, `live-core.wasm` 586,948 of 600,000, all JavaScript 1,181,001 of 1,190,000, the first load 184,199 of 190,000. Part 8 changes nothing in Rust and raises no budget.
+- Sizes, gzip, on `7857536c`: `core.wasm` 505,461 of 506,100, `live-core.wasm` 586,773 of 600,000, `dbml.wasm` 406,639 of 427,000 (D47), all JavaScript 1,182,102 of 1,190,000, the first load 184,269 of 190,000. Part 8 changes nothing in Rust.
 - Which test proves what, for the fold (e2e in `apps/web/tests/e2e/`, unit tests in `features/diagrams/`, Rust in `crates/dbtablesketch-core/`):
   - PG-19.1: `merge-base.spec.ts`, `file-links.test.ts`, `recovery-drafts.test.ts`.
   - PG-19.2: `merge-linked-file.spec.ts`, `merge-whole-way.spec.ts`, `every_field_tests.rs`; on `/draw` `tests/server/merge-linked-file-playground.spec.ts`.
@@ -157,9 +158,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - axe in both themes: the preview's four states in `merge-dialog-preview.spec.ts`, the editor's dialog, message and old choices in `merge-keyboard.spec.ts`.
 - Known and left: a program that writes the file in the milliseconds between our last look and the end of our write is not seen. The playground's table cap makes one more reading of three documents, in one task, which is not measured.
 - PG-09.7 is ticked again in this branch, as the adviser asked (2027-01-01): PG-09 is Accepted, so the acceptance job fails on an open criterion of it. PG-19.1 to PG-19.9 are left for the fold.
-- The first run of the speed test (`7a8fffd5`) missed by a little, twice alike: 58 to 61 ms at the click on Theirs for all and 52 ms at the click on Merge, both in frames without any script of the app. The test found those buttons by role, which walks through the whole page, so they are found by CSS now, the test's own garbage is collected before, and a trace in the log names what is left. The limit is still 50 ms. Whether that was all of it, the next run shows.
-- Two more failed in that job and are not this branch's: AI-09.1 (87 ms, 72 of 89 in its trace are the garbage collector; 70 and 71 ms in the traces of runs that passed) and RT-09.11 (a ratio of 1.512 for 1.5).
+- The speed test missed in both of its runs (`7a8fffd5`: 58 to 61 ms and 52 ms; `63bc167b`: 56 ms and 57 to 66 ms), at the clicks on Theirs for all and Merge. Finding the buttons by CSS in place of by role did not mend it; the trace of `63bc167b` named the cause, the dialog's lock on selecting text, which is off now (D48). The limit is still 50 ms, and the next run shows whether it is met.
+- Two more failed in the job of `7a8fffd5` and passed on `63bc167b`, so they are not this branch's: AI-09.1 (87 ms, mostly the garbage collector) and RT-09.11 (a ratio of 1.512 for 1.5).
 - Left: nothing but the checks and `gh pr ready`.
-- Decisions: D1 to D46.
+- Decisions: D1 to D48.
 - Files: in `apps/web/src/lib/`: `features/diagrams/` (`file-merge.svelte.ts`, `merge-conflict-words.ts`, `merge-dialog.svelte`, `file-changed-notice.ts`, `browser-copy-merge.ts`, `diagram-storage-controller.svelte.ts`), `storage/browser-storage.ts`, `i18n/`; the specs named above; `performance-budgets.json`, `CHANGELOG.md`, `website/lib/landing/feature-comparison.ts`.
 - Open questions: none.
