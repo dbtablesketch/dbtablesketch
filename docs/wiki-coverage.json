@@ -1,0 +1,615 @@
+[
+  {
+    "feature": "CV-01",
+    "page": "editor/canvas.md",
+    "heading": "Move around"
+  },
+  {
+    "feature": "CV-02",
+    "page": "editor/canvas.md",
+    "heading": "Grid and snapping"
+  },
+  {
+    "feature": "CV-03",
+    "noDocs": "The editor does this by itself to stay fast."
+  },
+  {
+    "feature": "CV-04",
+    "page": "editor/canvas.md",
+    "heading": "Minimap"
+  },
+  {
+    "feature": "CV-05",
+    "page": "editor/canvas.md",
+    "heading": "Lay out everything again"
+  },
+  {
+    "feature": "CV-06",
+    "page": "editor/import.md",
+    "heading": "Into a diagram that has tables"
+  },
+  {
+    "feature": "CV-07",
+    "noDocs": "A user sees this while working and has nothing to choose."
+  },
+  {
+    "feature": "CV-08",
+    "page": "editor/tables.md",
+    "heading": "The Tables list"
+  },
+  {
+    "feature": "CV-09",
+    "page": "editor/relationships.md",
+    "heading": "Read the lines"
+  },
+  {
+    "feature": "CV-10",
+    "noDocs": "A user sees this while working and has nothing to choose."
+  },
+  {
+    "feature": "CV-11",
+    "page": "editor/canvas.md",
+    "heading": "The canvas"
+  },
+  {
+    "feature": "CV-12",
+    "page": "editor/canvas.md",
+    "heading": "Choose what tables show"
+  },
+  {
+    "feature": "CV-13",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Change a group"
+  },
+  {
+    "feature": "CV-14",
+    "page": "editor/canvas.md",
+    "heading": "Grid and snapping"
+  },
+  {
+    "feature": "CV-15",
+    "page": "editor/canvas.md",
+    "heading": "Panels and fullscreen"
+  },
+  {
+    "feature": "CV-16",
+    "noDocs": "The editor does this by itself to stay fast."
+  },
+  {
+    "feature": "CV-17",
+    "page": "editor/canvas.md",
+    "heading": "Zoom"
+  },
+  {
+    "feature": "CV-18",
+    "noDocs": "A user sees this while working and has nothing to choose."
+  },
+  {
+    "feature": "CV-19",
+    "noDocs": "It is about how the editor is built, not about using it."
+  },
+  {
+    "feature": "CV-20",
+    "page": "editor/canvas.md",
+    "heading": "Present"
+  },
+  {
+    "feature": "CV-21",
+    "page": "editor/canvas.md",
+    "heading": "Choose what tables show"
+  },
+  {
+    "feature": "CV-22",
+    "page": "editor/canvas.md",
+    "heading": "Choose what tables show"
+  },
+  {
+    "feature": "CV-23",
+    "page": "editor/tables.md",
+    "heading": "The Tables list"
+  },
+  {
+    "feature": "CV-24",
+    "page": "editor/canvas.md",
+    "heading": "The canvas"
+  },
+  {
+    "feature": "CV-25",
+    "page": "editor/large-diagrams.md",
+    "heading": "Optimized view"
+  },
+  {
+    "feature": "TB-01",
+    "page": "editor/tables.md",
+    "heading": "Add a table"
+  },
+  {
+    "feature": "TB-02",
+    "page": "editor/tables.md",
+    "heading": "Add a table"
+  },
+  {
+    "feature": "TB-03",
+    "page": "editor/tables.md",
+    "heading": "Rename"
+  },
+  {
+    "feature": "TB-04",
+    "page": "editor/tables.md",
+    "heading": "Table settings"
+  },
+  {
+    "feature": "TB-05",
+    "page": "editor/tables.md",
+    "heading": "Table settings"
+  },
+  {
+    "feature": "TB-06",
+    "page": "editor/tables.md",
+    "heading": "Duplicate and delete"
+  },
+  {
+    "feature": "TB-07",
+    "page": "editor/tables.md",
+    "heading": "Duplicate and delete"
+  },
+  {
+    "feature": "TB-09",
+    "page": "editor/tables.md",
+    "heading": "Rename"
+  },
+  {
+    "feature": "TB-10",
+    "page": "editor/tables.md",
+    "heading": "The Tables list"
+  },
+  {
+    "feature": "TB-11",
+    "page": "editor/tables.md",
+    "heading": "Move and resize"
+  },
+  {
+    "feature": "TB-12",
+    "noDocs": "The editor gives a table without a name a new one by itself."
+  },
+  {
+    "feature": "TB-13",
+    "page": "editor/tables.md",
+    "heading": "Collapse and lock"
+  },
+  {
+    "feature": "TB-14",
+    "page": "editor/tables.md",
+    "heading": "Collapse and lock"
+  },
+  {
+    "feature": "CO-01",
+    "page": "editor/columns.md",
+    "heading": "Add a column"
+  },
+  {
+    "feature": "CO-02",
+    "page": "editor/columns.md",
+    "heading": "Nullable and keys"
+  },
+  {
+    "feature": "CO-03",
+    "page": "editor/columns.md",
+    "heading": "Types"
+  },
+  {
+    "feature": "CO-04",
+    "page": "editor/columns.md",
+    "heading": "Attributes"
+  },
+  {
+    "feature": "CO-05",
+    "page": "editor/columns.md",
+    "heading": "Attributes"
+  },
+  {
+    "feature": "CO-06",
+    "page": "editor/columns.md",
+    "heading": "Attributes"
+  },
+  {
+    "feature": "CO-07",
+    "page": "editor/columns.md",
+    "heading": "Identity on SQL Server"
+  },
+  {
+    "feature": "CO-08",
+    "page": "editor/columns.md",
+    "heading": "Attributes"
+  },
+  {
+    "feature": "CO-09",
+    "page": "editor/columns.md",
+    "heading": "Enum values"
+  },
+  {
+    "feature": "CO-10",
+    "page": "editor/columns.md",
+    "heading": "Enum values"
+  },
+  {
+    "feature": "CO-11",
+    "page": "editor/columns.md",
+    "heading": "Types"
+  },
+  {
+    "feature": "CO-12",
+    "page": "editor/columns.md",
+    "heading": "Comments"
+  },
+  {
+    "feature": "CO-13",
+    "page": "editor/columns.md",
+    "heading": "Order"
+  },
+  {
+    "feature": "CO-14",
+    "page": "editor/columns.md",
+    "heading": "Delete"
+  },
+  {
+    "feature": "CO-15",
+    "page": "editor/columns.md",
+    "heading": "Types"
+  },
+  {
+    "feature": "CO-16",
+    "page": "editor/columns.md",
+    "heading": "Links"
+  },
+  {
+    "feature": "CO-17",
+    "noDocs": "A user sees this while working and has nothing to choose."
+  },
+  {
+    "feature": "CO-18",
+    "page": "editor/databases.md",
+    "heading": "Diagram settings"
+  },
+  {
+    "feature": "CO-19",
+    "page": "editor/keyboard-shortcuts.md",
+    "heading": "Keyboard shortcuts"
+  },
+  {
+    "feature": "CO-20",
+    "page": "editor/columns.md",
+    "heading": "Attributes"
+  },
+  {
+    "feature": "CO-21",
+    "page": "editor/columns.md",
+    "heading": "Templates"
+  },
+  {
+    "feature": "DB-01",
+    "page": "editor/databases.md",
+    "heading": "Choose a database"
+  },
+  {
+    "feature": "DB-02",
+    "page": "editor/databases.md",
+    "heading": "Databases"
+  },
+  {
+    "feature": "DB-03",
+    "page": "editor/import.md",
+    "heading": "Hosted databases"
+  },
+  {
+    "feature": "DB-04",
+    "page": "editor/databases.md",
+    "heading": "Databases"
+  },
+  {
+    "feature": "DB-05",
+    "page": "editor/links-and-tools.md",
+    "heading": "Name the database"
+  },
+  {
+    "feature": "DB-06",
+    "page": "editor/columns.md",
+    "heading": "Types"
+  },
+  {
+    "feature": "DB-07",
+    "page": "editor/columns.md",
+    "heading": "Types"
+  },
+  {
+    "feature": "DB-08",
+    "page": "editor/databases.md",
+    "heading": "Choose a database"
+  },
+  {
+    "feature": "DB-09",
+    "page": "editor/tables.md",
+    "heading": "Schemas"
+  },
+  {
+    "feature": "DB-10",
+    "page": "editor/databases.md",
+    "heading": "Databases"
+  },
+  {
+    "feature": "DB-11",
+    "page": "editor/databases.md",
+    "heading": "Databases"
+  },
+  {
+    "feature": "DB-14",
+    "page": "editor/databases.md",
+    "heading": "Switch to another database"
+  },
+  {
+    "feature": "DB-15",
+    "page": "editor/databases.md",
+    "heading": "Databases"
+  },
+  {
+    "feature": "IX-01",
+    "page": "editor/indexes.md",
+    "heading": "On one column"
+  },
+  {
+    "feature": "IX-02",
+    "page": "editor/indexes.md",
+    "heading": "On several columns"
+  },
+  {
+    "feature": "IX-03",
+    "page": "editor/indexes.md",
+    "heading": "Change an index"
+  },
+  {
+    "feature": "IX-04",
+    "page": "editor/indexes.md",
+    "heading": "On several columns"
+  },
+  {
+    "feature": "IX-05",
+    "page": "editor/indexes.md",
+    "heading": "Change an index"
+  },
+  {
+    "feature": "RL-01",
+    "page": "editor/relationships.md",
+    "heading": "Link two columns"
+  },
+  {
+    "feature": "RL-02",
+    "page": "editor/relationships.md",
+    "heading": "Change a relationship"
+  },
+  {
+    "feature": "RL-03",
+    "page": "editor/relationships.md",
+    "heading": "Change a relationship"
+  },
+  {
+    "feature": "RL-04",
+    "page": "editor/relationships.md",
+    "heading": "Change a relationship"
+  },
+  {
+    "feature": "RL-05",
+    "page": "editor/relationships.md",
+    "heading": "Change a relationship"
+  },
+  {
+    "feature": "RL-06",
+    "page": "editor/import.md",
+    "heading": "SQL"
+  },
+  {
+    "feature": "RL-07",
+    "page": "editor/relationships.md",
+    "heading": "Change a relationship"
+  },
+  {
+    "feature": "RL-08",
+    "page": "editor/relationships.md",
+    "heading": "Change a relationship"
+  },
+  {
+    "feature": "RL-09",
+    "page": "editor/relationships.md",
+    "heading": "Shape a line"
+  },
+  {
+    "feature": "RL-10",
+    "page": "editor/relationships.md",
+    "heading": "Read the lines"
+  },
+  {
+    "feature": "RL-12",
+    "page": "editor/relationships.md",
+    "heading": "Shape a line"
+  },
+  {
+    "feature": "RL-13",
+    "page": "editor/relationships.md",
+    "heading": "Change a relationship"
+  },
+  {
+    "feature": "GR-01",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Make a group"
+  },
+  {
+    "feature": "GR-02",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Add or remove tables"
+  },
+  {
+    "feature": "GR-03",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Change a group"
+  },
+  {
+    "feature": "GR-04",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Make a group"
+  },
+  {
+    "feature": "GR-05",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Change a group"
+  },
+  {
+    "feature": "GR-06",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Groups and notes"
+  },
+  {
+    "feature": "GR-07",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Make a group"
+  },
+  {
+    "feature": "GR-09",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Change a group"
+  },
+  {
+    "feature": "GR-10",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Change a group"
+  },
+  {
+    "feature": "SN-01",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Notes"
+  },
+  {
+    "feature": "SN-02",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Notes"
+  },
+  {
+    "feature": "SN-03",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Notes"
+  },
+  {
+    "feature": "SN-04",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Notes"
+  },
+  {
+    "feature": "SN-05",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Notes"
+  },
+  {
+    "feature": "SE-01",
+    "page": "editor/selecting-and-editing.md",
+    "heading": "Select"
+  },
+  {
+    "feature": "SE-02",
+    "page": "editor/selecting-and-editing.md",
+    "heading": "Select"
+  },
+  {
+    "feature": "SE-03",
+    "page": "editor/selecting-and-editing.md",
+    "heading": "Copy and paste"
+  },
+  {
+    "feature": "SE-04",
+    "page": "editor/selecting-and-editing.md",
+    "heading": "Undo and redo"
+  },
+  {
+    "feature": "SE-05",
+    "page": "editor/selecting-and-editing.md",
+    "heading": "Right-click menus"
+  },
+  {
+    "feature": "SE-06",
+    "page": "editor/selecting-and-editing.md",
+    "heading": "Select"
+  },
+  {
+    "feature": "SE-08",
+    "page": "editor/canvas.md",
+    "heading": "Zoom"
+  },
+  {
+    "feature": "SE-09",
+    "page": "editor/keyboard-shortcuts.md",
+    "heading": "Editing"
+  },
+  {
+    "feature": "SE-10",
+    "page": "editor/selecting-and-editing.md",
+    "heading": "Arrange and nudge"
+  },
+  {
+    "feature": "SE-11",
+    "page": "editor/selecting-and-editing.md",
+    "heading": "Arrange and nudge"
+  },
+  {
+    "feature": "NV-01",
+    "page": "editor/canvas.md",
+    "heading": "Panels and fullscreen"
+  },
+  {
+    "feature": "NV-02",
+    "page": "editor/tables.md",
+    "heading": "The Tables list"
+  },
+  {
+    "feature": "NV-03",
+    "page": "editor/canvas.md",
+    "heading": "Find a table"
+  },
+  {
+    "feature": "NV-04",
+    "page": "editor/canvas.md",
+    "heading": "Panels and fullscreen"
+  },
+  {
+    "feature": "NV-05",
+    "noDocs": "The pages name each menu command where they describe what it does."
+  },
+  {
+    "feature": "NV-06",
+    "noDocs": "A user sees this while working and has nothing to choose."
+  },
+  {
+    "feature": "NV-07",
+    "page": "editor/canvas.md",
+    "heading": "Find a table"
+  },
+  {
+    "feature": "NV-08",
+    "page": "editor/saving.md",
+    "heading": "Go to another diagram"
+  },
+  {
+    "feature": "NV-09",
+    "page": "editor/keyboard-shortcuts.md",
+    "heading": "Keyboard shortcuts"
+  },
+  {
+    "feature": "NV-10",
+    "missing": "getting-started.md: the guided tour, from the start page's card, Help > Take the tour or the command palette, on a copy that is not kept"
+  },
+  {
+    "feature": "NV-11",
+    "page": "editor/keyboard-shortcuts.md",
+    "heading": "Keyboard shortcuts"
+  },
+  {
+    "feature": "NV-12",
+    "missing": "editor/canvas.md: the command palette also finds pages and headings of these docs, and opens them in a new tab"
+  }
+]
