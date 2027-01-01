@@ -13,7 +13,7 @@ use super::{
 };
 use crate::Core;
 use crate::core::tests::FixedEnvironment;
-use crate::model::{Column, ColumnDefault, ColumnType, Diagram};
+use crate::model::{Column, ColumnDefault, ColumnType, Diagram, TypeParameter};
 use crate::protocol::Bytes;
 
 /// The empty diagram fixture (MySQL), whose schema the tests replace.
@@ -1107,6 +1107,71 @@ fn mysql_puts_a_default_in_parentheses_where_the_type_takes_no_plain_one() {
         ),
     ] {
         assert_eq!(written_default(&value, &long_text, &MySqlDialect), written);
+    }
+}
+
+// AC: DR-08.7
+#[test]
+fn mysql_writes_the_current_time_bare_only_in_a_moment_of_as_many_digits() {
+    for (expression, type_name, params, written) in [
+        (
+            "CURRENT_TIMESTAMP(6)",
+            "datetime",
+            &[6.0][..],
+            "CURRENT_TIMESTAMP(6)",
+        ),
+        (
+            "CURRENT_TIMESTAMP",
+            "datetime",
+            &[3.0],
+            "CURRENT_TIMESTAMP(3)",
+        ),
+        ("now(6)", "TIMESTAMP", &[], "now()"),
+        ("now()", "datetime", &[], "now()"),
+        ("localtime", "datetime", &[], "localtime"),
+        ("CURRENT_TIMESTAMP", "date", &[], "(CURRENT_TIMESTAMP)"),
+        ("CURRENT_DATE", "date", &[], "(CURRENT_DATE)"),
+        ("current_time(6)", "time", &[6.0], "(current_time(6))"),
+    ] {
+        let value = ColumnDefault::Expression {
+            value: expression.to_string(),
+        };
+        let column_type = ColumnType::Named {
+            name: type_name.to_string(),
+            params: params.iter().copied().map(TypeParameter::Number).collect(),
+            array_dims: 0,
+            values: None,
+        };
+        let dialects: [&dyn SqlDialect; 2] = [&MySqlDialect, &MariaDbDialect];
+        for dialect in dialects {
+            assert_eq!(
+                written_default(&value, &column_type, dialect),
+                written,
+                "{expression} on {type_name}"
+            );
+        }
+    }
+}
+
+// AC: DR-08.7
+#[test]
+fn postgresql_reads_one_and_zero_as_booleans_only_when_they_are_written_so() {
+    for (number, type_name, written) in [
+        (1.0, "boolean", "TRUE"),
+        (0.0, "BOOL", "FALSE"),
+        (1.0, "integer", "1"),
+    ] {
+        let column_type = ColumnType::Named {
+            name: type_name.to_string(),
+            params: Vec::new(),
+            array_dims: 0,
+            values: None,
+        };
+        let value = ColumnDefault::Number { value: number };
+        assert_eq!(
+            written_default(&value, &column_type, &PostgreSqlDialect),
+            written
+        );
     }
 }
 

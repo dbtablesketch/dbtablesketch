@@ -2,7 +2,7 @@
 // parentheses, and for the column checks and expression indexes it refuses (MariaDB 12.3).
 import type { Default } from "@dbtablesketch/core-protocol";
 
-import { mysqlDialect } from "./mysql-dialect";
+import { mysqlDialect, refusedByType } from "./mysql-dialect";
 import { hasExpressionPart, type SqlDialect } from "./sql-dialect";
 
 /** The UUID functions, written as they are in a default. */
@@ -18,6 +18,9 @@ export const mariadbDialect: SqlDialect = {
   },
   takesPlainDefault: () => true,
   takesOneUnnamedColumnCheck: true,
-  refusedIndexReason: (index) =>
-    hasExpressionPart(index) ? "is on an expression, which MariaDB does not index" : null,
+  takesChangedForeignKeysInChecks: true,
+  refusedIndexReason: (index, table) =>
+    hasExpressionPart(index)
+      ? "is on an expression, which MariaDB does not index"
+      : refusedByType(index, table),
 };

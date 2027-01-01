@@ -4,6 +4,7 @@
 // type with no entry is kept as it is. A new pair is a new entry here, never a growing match.
 import type { Dialect } from "@dbtablesketch/core-protocol";
 
+import type { SqliteAffinity } from "../type-catalog/sqlite-affinity";
 import { wordsNeedingQuotes } from "../sqlite-reserved-words";
 import { sqlserverReservedWords } from "../sqlserver-reserved-words";
 
@@ -56,6 +57,16 @@ export type DialectConversion = {
   /** Whether only an `integer` that is its table's whole primary key counts by itself there. */
   countsOnlyIntegerPrimaryKey?: boolean;
   /**
+   * The types a long text and long bytes get in a key, where the dialect takes only types with a
+   * length there (MySQL, MariaDB and SQL Server).
+   */
+  keyTypes?: { text: StandInType; bytes: StandInType };
+  /**
+   * The type a name that the dialect does not know gets by SQLite's affinity for it, in a switch
+   * from SQLite, which takes any name.
+   */
+  typesByAffinity?: Record<SqliteAffinity, StandInType>;
+  /**
    * Set where no type holds values: the type an enum column gets with a check of its values, the
    * type an array gets, and the words the check writes in quotes as a column's name.
    */
@@ -79,6 +90,33 @@ const nearest = (from: string, to: string, toParams?: (number | string)[]): Type
   ...(toParams ? { toParams } : {}),
   isExact: false,
 });
+
+const standIn = (name: string, ...params: TypeParams): StandInType => ({ name, params });
+
+const mysqlKeyTypes = { text: standIn("varchar", 255), bytes: standIn("varbinary", 255) };
+
+const sixPrecisions = [0, 1, 2, 3, 4, 5, 6];
+
+/** `name()` and `name(0)` to `name(6)`, and the bare word where it is one. */
+const callsOf = (functionName: string) => [
+  functionName,
+  `${functionName}()`,
+  ...sixPrecisions.map((precision) => `${functionName}(${precision})`),
+];
+
+const rewrittenTo = (expressions: string[], rewritten: string): Record<string, string> =>
+  Object.fromEntries(expressions.map((expression) => [expression, rewritten]));
+
+/** PostgreSQL's functions for the time of a statement, whose differences no other dialect has. */
+const postgresqlMomentFunctions = [
+  "clock_timestamp()",
+  "statement_timestamp()",
+  "transaction_timestamp()",
+];
+
+const postgresqlUuidFunctions = ["gen_random_uuid()", "uuid_generate_v4()", "uuid_generate_v1()"];
+
+const postgresqlUtcTime = "timezone('utc', now())";
 
 const postgresqlToMysqlTypes: TypeMapping[] = [
   exact("integer", "int"),
@@ -104,6 +142,9 @@ const postgresqlToMysqlTypes: TypeMapping[] = [
   nearest("interval", "varchar", [64]),
   nearest("xml", "text"),
   nearest("tsvector", "text"),
+  // MySQL reads a bare `decimal` as whole numbers.
+  { from: "numeric", fromParams: [], to: "decimal", toParams: [38, 10], isExact: false },
+  { from: "decimal", fromParams: [], to: "decimal", toParams: [38, 10], isExact: false },
 ];
 
 const mysqlToPostgresqlTypes: TypeMapping[] = [
@@ -124,22 +165,58 @@ const mysqlToPostgresqlTypes: TypeMapping[] = [
   exact("longtext", "text"),
   nearest("year", "smallint"),
   nearest("bit", "boolean", []),
+  // Without values, which would have become an enum.
+  nearest("enum", "text", []),
+  nearest("set", "text", []),
 ];
+
+const postgresqlToMysqlDefaults = {
+  ...rewrittenTo(["now()", ...postgresqlMomentFunctions], "CURRENT_TIMESTAMP"),
+  ...rewrittenTo(postgresqlUuidFunctions, "uuid()"),
+  // A time of day there, the whole moment in MySQL.
+  localtime: "curtime()",
+  [postgresqlUtcTime]: "utc_timestamp()",
+};
 
 const postgresqlToMysql = {
   types: postgresqlToMysqlTypes,
-  defaultFunctions: { "now()": "CURRENT_TIMESTAMP", "gen_random_uuid()": "uuid()" },
+  defaultFunctions: postgresqlToMysqlDefaults,
+  keyTypes: mysqlKeyTypes,
+};
+
+/** What MySQL and MariaDB write otherwise than PostgreSQL, which reads `CURRENT_TIMESTAMP(6)` too. */
+const mysqlToPostgresqlDefaults: Record<string, string> = {
+  ...rewrittenTo(
+    ["current_timestamp", "current_timestamp()", "now(0)", "localtimestamp()"],
+    "now()",
+  ),
+  ...rewrittenTo(["localtime", "localtime()"], "now()"),
+  ...Object.fromEntries(
+    sixPrecisions
+      .slice(1)
+      .flatMap((precision) =>
+        ["now", "localtime"].map((name) => [
+          `${name}(${precision})`,
+          `CURRENT_TIMESTAMP(${precision})`,
+        ]),
+      ),
+  ),
+  ...rewrittenTo(["curdate()", "current_date()"], "CURRENT_DATE"),
+  ...rewrittenTo(["curtime()", "current_time()"], "CURRENT_TIME"),
+  "utc_timestamp()": postgresqlUtcTime,
+  ...rewrittenTo(["uuid()", "uuid_v4()", "uuid_v7()"], "gen_random_uuid()"),
 };
 
 const mysqlToPostgresql = {
   types: mysqlToPostgresqlTypes,
-  defaultFunctions: { current_timestamp: "now()", "uuid()": "gen_random_uuid()" },
+  defaultFunctions: mysqlToPostgresqlDefaults,
 };
 
 // MariaDB's lists put its own types before MySQL's, so its entry for a name both have is used.
 const postgresqlToMariadb = {
   types: [exact("uuid", "uuid"), nearest("inet", "inet6"), ...postgresqlToMysqlTypes],
-  defaultFunctions: { "now()": "CURRENT_TIMESTAMP", "gen_random_uuid()": "uuid()" },
+  defaultFunctions: postgresqlToMysqlDefaults,
+  keyTypes: mysqlKeyTypes,
 };
 
 const mariadbToPostgresql = {
@@ -151,11 +228,7 @@ const mariadbToPostgresql = {
     ...mysqlToPostgresqlTypes,
   ],
   // `mariadb-dump` writes `current_timestamp()`, which PostgreSQL refuses.
-  defaultFunctions: {
-    current_timestamp: "now()",
-    "current_timestamp()": "now()",
-    "uuid()": "gen_random_uuid()",
-  },
+  defaultFunctions: mysqlToPostgresqlDefaults,
 };
 
 const mariadbToMysql = {
@@ -165,7 +238,7 @@ const mariadbToMysql = {
     nearest("inet6", "varchar", [39]),
     nearest("xmltype", "longtext"),
   ],
-  defaultFunctions: {},
+  defaultFunctions: rewrittenTo(["uuid_v4()", "uuid_v7()"], "uuid()"),
   keepsDisplayWidths: true,
 };
 
@@ -232,6 +305,11 @@ const toSqlite = {
     "gen_random_uuid()": sqliteRandomHex,
     "uuid_generate_v4()": sqliteRandomHex,
     "uuid_v4()": sqliteRandomHex,
+    "uuid_v7()": sqliteRandomHex,
+    "uuid_generate_v1()": sqliteRandomHex,
+    ...rewrittenTo(postgresqlMomentFunctions, "CURRENT_TIMESTAMP"),
+    ...rewrittenTo([postgresqlUtcTime, "utc_timestamp()"], "CURRENT_TIMESTAMP"),
+    ...rewrittenTo(callsOf("localtime"), "CURRENT_TIMESTAMP"),
   },
   dropsUnsigned: true,
   countsOnlyIntegerPrimaryKey: true,
@@ -254,8 +332,12 @@ const sqliteIntegerTypes: TypeMapping[] = [
   "int8",
 ].map((typeName) => exact(typeName, "bigint", []));
 
+/** What SQLite's own calls for the day and the time of day are in the others. */
+const sqliteDayFunctions = { "date('now')": "CURRENT_DATE", "time('now')": "CURRENT_TIME" };
+
 const sqliteToMysql = {
   types: [
+    nearest("vector", "blob", []),
     // MySQL's boolean, which goes before the plain `tinyint`.
     { from: "tinyint", fromParams: [1], to: "tinyint", isExact: true },
     ...sqliteIntegerTypes,
@@ -268,6 +350,15 @@ const sqliteToMysql = {
   defaultFunctions: {
     [sqliteRandomHex]: "uuid()",
     "datetime('now')": "CURRENT_TIMESTAMP",
+    ...sqliteDayFunctions,
+  },
+  keyTypes: mysqlKeyTypes,
+  typesByAffinity: {
+    integer: standIn("bigint"),
+    text: standIn("text"),
+    blob: standIn("blob"),
+    real: standIn("double"),
+    numeric: standIn("decimal", 19, 4),
   },
   // SQLite takes any type name, so a `tinyint(1)` from MySQL is still written that way.
   keepsDisplayWidths: true,
@@ -275,6 +366,7 @@ const sqliteToMysql = {
 
 const sqliteToPostgresql = {
   types: [
+    nearest("vector", "bytea", []),
     { from: "tinyint", fromParams: [1], to: "boolean", toParams: [], isExact: false },
     ...sqliteIntegerTypes,
     exact("real", "double precision"),
@@ -286,6 +378,14 @@ const sqliteToPostgresql = {
     [sqliteRandomHex]: "gen_random_uuid()",
     "datetime('now')": "now()",
     current_timestamp: "now()",
+    ...sqliteDayFunctions,
+  },
+  typesByAffinity: {
+    integer: standIn("bigint"),
+    text: standIn("text"),
+    blob: standIn("bytea"),
+    real: standIn("double precision"),
+    numeric: standIn("numeric"),
   },
 };
 
@@ -444,21 +544,9 @@ const sqliteToSqlserverOwnTypes: TypeMapping[] = [
   exact("float", "float", []),
 ];
 
-const precisions = [0, 1, 2, 3, 4, 5, 6];
-
-/** `name()` and `name(0)` to `name(6)`, and the bare word where it is one. */
-const callsOf = (functionName: string) => [
-  functionName,
-  `${functionName}()`,
-  ...precisions.map((precision) => `${functionName}(${precision})`),
-];
-
-const rewrittenTo = (expressions: string[], rewritten: string): Record<string, string> =>
-  Object.fromEntries(expressions.map((expression) => [expression, rewritten]));
-
 const currentTimeExpressions = [
-  ...["now", "current_timestamp", "localtimestamp"].flatMap(callsOf),
-  ...["clock_timestamp()", "statement_timestamp()", "transaction_timestamp()", "datetime('now')"],
+  ...["now", "current_timestamp", "localtimestamp", "localtime"].flatMap(callsOf),
+  ...[...postgresqlMomentFunctions, "datetime('now')"],
 ];
 const currentDateInSqlserver = "cast(sysdatetime() as date)";
 const currentTimeOfDayInSqlserver = "cast(sysdatetime() as time)";
@@ -466,9 +554,15 @@ const currentTimeOfDayInSqlserver = "cast(sysdatetime() as time)";
 const toSqlserver = {
   defaultFunctions: {
     ...rewrittenTo(currentTimeExpressions, "sysdatetime()"),
-    "utc_timestamp()": "sysutcdatetime()",
-    ...rewrittenTo(["curdate()", "current_date", "current_date()"], currentDateInSqlserver),
-    ...rewrittenTo(["curtime", "current_time"].flatMap(callsOf), currentTimeOfDayInSqlserver),
+    ...rewrittenTo(["utc_timestamp()", postgresqlUtcTime], "sysutcdatetime()"),
+    ...rewrittenTo(
+      ["curdate()", "current_date", "current_date()", "date('now')"],
+      currentDateInSqlserver,
+    ),
+    ...rewrittenTo(
+      [...["curtime", "current_time"].flatMap(callsOf), "time('now')"],
+      currentTimeOfDayInSqlserver,
+    ),
     ...rewrittenTo(["uuid()", "uuid_v4()", "uuid_v7()", "gen_random_uuid()"], "newid()"),
     ...rewrittenTo(["uuid_generate_v4()", "uuid_generate_v1()", sqliteRandomHex], "newid()"),
   },
@@ -483,6 +577,7 @@ const toSqlserver = {
     binary: { largest: 8000, to: "varbinary", firstParam: "max", isExact: false },
     decimal: { largest: 38, to: "decimal", firstParam: 38, isExact: false },
   } satisfies Record<string, TypeLimit>,
+  keyTypes: { text: standIn("nvarchar", 255), bytes: standIn("varbinary", 255) },
   dropsUnsigned: true,
   valuesBecomeChecks: {
     values: { name: "nvarchar", params: [255] },
@@ -579,7 +674,7 @@ const sqlserverToPostgresqlTypes: TypeMapping[] = [
   exact("uniqueidentifier", "uuid", []),
   exact("json", "jsonb", []),
   ...nearestOfEach(["varbinary", "binary varying", "binary", "rowversion", "timestamp"], "bytea"),
-  ...nearestOfEach(["vector"], "text"),
+  ...nearestOfEach(["vector", "set", "enum"], "text"),
 ];
 
 const sqlserverToMysqlTypes: TypeMapping[] = [
@@ -649,6 +744,7 @@ const sqlserverToMysql = {
     utcTime: "utc_timestamp()",
     newUuid: "uuid()",
   }),
+  keyTypes: mysqlKeyTypes,
   typeLimits: {
     char: { largest: 255, to: "varchar", isExact: false },
     binary: { largest: 255, to: "varbinary", isExact: false },
@@ -696,6 +792,8 @@ export const dialectConversions: DialectConversion[] = [
     to: "sqlite",
     types: [...postgresqlToSqliteOwnTypes, ...toSqliteTypes],
     ...toSqlite,
+    // A time of day in PostgreSQL alone.
+    defaultFunctions: { ...toSqlite.defaultFunctions, localtime: "CURRENT_TIME" },
   },
   { from: "sqlite", to: "mysql", ...sqliteToMysql },
   { from: "sqlite", to: "mariadb", ...sqliteToMysql },
@@ -723,6 +821,13 @@ export const dialectConversions: DialectConversion[] = [
     to: "sqlserver",
     types: [...sqliteToSqlserverOwnTypes, ...toSqlserverTypes],
     ...toSqlserver,
+    typesByAffinity: {
+      integer: standIn("bigint"),
+      text: standIn("nvarchar", "max"),
+      blob: standIn("varbinary", "max"),
+      real: standIn("float"),
+      numeric: standIn("decimal", 38, 10),
+    },
   },
   { from: "sqlserver", to: "mysql", types: sqlserverToMysqlTypes, ...sqlserverToMysql },
   {

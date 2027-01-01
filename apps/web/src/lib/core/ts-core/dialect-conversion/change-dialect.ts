@@ -4,7 +4,9 @@
 // functions are rewritten, and enums move between named enums, values on the column and a check of
 // the values, where a default's cast to the enum goes too. A column also loses `unsigned` and auto
 // increment where the dialect has no place for them (DB-10.8), and an identity column becomes an auto
-// increment one or the other way (CO-07.6). Returns every column whose type had
+// increment one or the other way (CO-07.6). Checks, indexed expressions and the expressions of sample
+// rows are written the new dialect's way, and a long text in a key gets a length where the dialect asks
+// for one (DR-08.7). Returns every column whose type had
 // no exact match, that lost one of these or whose default still casts to its enum.
 import type {
   Check,
@@ -12,10 +14,12 @@ import type {
   ColumnType,
   ColumnWithoutExactMatch,
   Default,
+  Diagram,
   Dialect,
   DialectChangeReport,
   Enum,
   Id,
+  RecordValue,
   Table,
 } from "@dbtablesketch/core-protocol";
 
@@ -27,10 +31,13 @@ import {
   hasIdentityColumns,
   identityFields,
 } from "../identity-columns";
+import { withCountedValues } from "../export/counted-values";
+import { primaryKeyColumnIds } from "../export/primary-key";
 import { defaultWithoutEnum, enumTypeName } from "../operations/enum-casts";
 import type { OperationContext } from "../operations/operation-context";
 import { findCatalogType, takesAnyTypeName } from "../type-catalog";
 import { sqliteAffinity } from "../type-catalog/sqlite-affinity";
+import { convertExpression } from "./convert-expression";
 import {
   type DialectConversion,
   dialectsWithNamedEnums,
@@ -91,17 +98,21 @@ export function convertNamedType(
       candidate.from === typeName &&
       (!candidate.fromParams || sameParams(candidate.fromParams, type.params)),
   );
-  const name = mapping?.to ?? type.name;
+  const standIn =
+    mapping || findCatalogType(conversion.to, type.name)
+      ? undefined
+      : conversion.typesByAffinity?.[sqliteAffinity(type.name)];
+  const name = mapping?.to ?? standIn?.name ?? type.name;
   const catalogType = findCatalogType(conversion.to, name);
   const isWidthOnly =
     !conversion.keepsDisplayWidths &&
     catalogType?.family === "integer" &&
     catalogType.params.length === 0;
-  const params = isWidthOnly ? [] : (mapping?.toParams ?? type.params);
+  const params = isWidthOnly ? [] : (mapping?.toParams ?? standIn?.params ?? type.params);
   const holdsArrays = type.array_dims === 0 || catalogType?.supports.includes("array") === true;
   const isKnownName = catalogType !== undefined || takesAnyTypeName(conversion.to);
   const limited = withinLimit(
-    { name, params, isExact: (mapping?.isExact ?? isKnownName) && holdsArrays },
+    { name, params, isExact: (mapping?.isExact ?? (isKnownName && !standIn)) && holdsArrays },
     conversion.typeLimits,
   );
   return {
@@ -115,6 +126,9 @@ export function convertNamedType(
   };
 }
 
+/** A text that PostgreSQL casts to the type of its column, as `pg_dump` writes it: `'new'::text`. */
+const castText = /^'((?:[^']|'')*)'::[a-z_][a-z0-9_ ]*(?:\(\d+(?:, *\d+)?\))?(?:\[\])*$/i;
+
 /**
  * A default function written the other dialect's way (`now()`, `CURRENT_TIMESTAMP`), for a column
  * of the new type (SQL Server has another one for a time with an offset).
@@ -126,6 +140,10 @@ export function convertDefault(
 ): Default | null {
   if (value?.kind !== "expression") {
     return value;
+  }
+  const text = conversion.from === "postgresql" ? castText.exec(value.value.trim()) : null;
+  if (text) {
+    return { kind: "string", value: text[1]!.replaceAll("''", "'") };
   }
   const written = value.value.trim().toLowerCase();
   const functionsOfType =
@@ -155,6 +173,24 @@ function isWholePrimaryKey(table: Table, column: Column): boolean {
   );
 }
 
+/** The columns of a table's keys: the primary key, the unique ones and both ends of foreign keys. */
+function keyColumnIdsOf(table: Table, { schema }: Diagram): ReadonlySet<Id> {
+  return new Set([
+    ...primaryKeyColumnIds(table),
+    ...table.columns.filter(({ unique }) => unique).map(({ id }) => id),
+    ...table.indexes
+      .filter(({ kind }) => kind !== "index")
+      .flatMap(({ parts }) =>
+        parts.flatMap((part) => ("column_id" in part ? [part.column_id] : [])),
+      ),
+    ...schema.relationships
+      .filter(({ kind }) => kind !== "many_to_many")
+      .flatMap(({ from, to }) => [from, to])
+      .filter(({ table_id }) => table_id === table.id)
+      .flatMap(({ column_ids }) => column_ids),
+  ]);
+}
+
 /** Whether the dialect counts in a column of this type; a type it does not know is left as it is. */
 function canCountByItself(dialect: Dialect, type: ColumnType): boolean {
   return (
@@ -174,6 +210,10 @@ class DialectChange {
   private readonly enumNames = new Map<Id, string>();
   private readonly enumsById = new Map<Id, Enum>();
   readonly columnsWithoutExactMatch: ColumnWithoutExactMatch[] = [];
+  /** The columns of the table at hand that no longer count, with what they counted by. */
+  private readonly lostCounters = new Map<Column, { seed: number; increment: number }>();
+  /** The checks that the switch adds, which are in the new dialect already. */
+  private readonly addedChecks = new Set<Check>();
 
   constructor(
     private readonly context: OperationContext,
@@ -276,16 +316,100 @@ class DialectChange {
     const { recorder, change, newId } = this.context;
     const expression = valuesCheckExpression(column.name, values, wordsNeedingQuotes);
     const check: Check = { id: newId(), name: null, expression };
+    this.addedChecks.add(check);
     recorder.insertAt(column.checks, column.checks.length, check);
     change.touch(check.id, column.id, table.id);
   }
 
-  convertColumn(table: Table, column: Column): void {
+  /** A long text or bytes in a key as the type with a length that the dialect takes there. */
+  private asKeyType(converted: ConvertedType): ConvertedType {
+    const { keyTypes, to } = this.conversion;
+    const { type } = converted;
+    if (!keyTypes || !("name" in type) || type.array_dims > 0 || type.values) {
+      return converted;
+    }
+    const family = findCatalogType(to, type.name)?.family;
+    const isLong =
+      to === "sqlserver"
+        ? String(type.params[0]).toLowerCase() === "max"
+        : family === "text" || /blob$/i.test(type.name);
+    if (!isLong || (family !== "text" && family !== "string" && family !== "binary")) {
+      return converted;
+    }
+    const { name, params } = family === "binary" ? keyTypes.bytes : keyTypes.text;
+    return { type: { name, params: [...params], array_dims: 0 }, isExact: false };
+  }
+
+  /** The checks, indexed expressions and sample rows of a table whose columns are converted. */
+  convertExpressions(table: Table): void {
+    const { recorder, change } = this.context;
+    const { from, to } = this.conversion;
+    for (const owner of [...table.columns, table]) {
+      for (const check of owner.checks) {
+        const expression = this.addedChecks.has(check)
+          ? check.expression
+          : convertExpression(check.expression, table, from, to);
+        if (expression !== check.expression) {
+          recorder.setField(check, "expression", expression);
+          change.touch(check.id, owner.id, table.id);
+        }
+      }
+    }
+    for (const index of table.indexes) {
+      const parts = index.parts.map((part) =>
+        "expression" in part
+          ? { ...part, expression: convertExpression(part.expression, table, from, to) }
+          : part,
+      );
+      if (JSON.stringify(parts) !== JSON.stringify(index.parts)) {
+        recorder.setField(index, "parts", parts);
+        change.touch(index.id, table.id);
+      }
+    }
+    this.convertRecords(table);
+  }
+
+  private convertRecords(table: Table): void {
+    if (!table.records) {
+      return;
+    }
+    const counters = [...this.lostCounters].filter(([column]) => table.columns.includes(column));
+    const records = withCountedValues(table.records, counters);
+    const { recorder, change } = this.context;
+    const types = records.columns.map(
+      (columnId) => table.columns.find(({ id }) => id === columnId)?.type,
+    );
+    const rows = records.rows.map((row) =>
+      row.map((value, position): RecordValue => {
+        const type = types[position];
+        if (value === null || typeof value !== "object" || !type) {
+          return value;
+        }
+        const converted = convertDefault(
+          { kind: "expression", value: value.expression },
+          type,
+          this.conversion,
+        );
+        return converted?.kind === "expression"
+          ? { expression: converted.value }
+          : converted?.kind === "string"
+            ? converted.value
+            : value;
+      }),
+    );
+    if (JSON.stringify(rows) !== JSON.stringify(table.records.rows)) {
+      recorder.setField(table, "records", { columns: [...records.columns], rows });
+      change.touch(table.id);
+    }
+  }
+
+  convertColumn(table: Table, column: Column, isInKey: boolean): void {
     const { recorder, change } = this.context;
     const { countsOnlyIntegerPrimaryKey, dropsUnsigned, valuesBecomeChecks } = this.conversion;
     const oldTypeText = columnTypeText(column.type, this.enumNames);
     const checkedValues = valuesBecomeChecks ? this.enumValues(column.type) : [];
-    const converted = this.convertType(table, column);
+    const nearest = this.convertType(table, column);
+    const converted = isInKey ? this.asKeyType(nearest) : nearest;
     const hadIdentities = hasIdentityColumns(this.conversion.from);
     const getsIdentities = hasIdentityColumns(this.conversion.to);
     const counts =
@@ -300,6 +424,9 @@ class DialectChange {
         ? canBeIdentity(newType)
         : !hadIdentities || canCountByItself(this.conversion.to, newType);
     const stopsCounting = counts && !canCount;
+    if (stopsCounting) {
+      this.lostCounters.set(column, column.identity ?? defaultIdentity);
+    }
     const counted = getsIdentities
       ? identityFields(column, counts && canCount)
       : {
@@ -413,9 +540,11 @@ export function changeDialect(context: OperationContext, dialect: Dialect): Dial
   }
   const dialectChange = new DialectChange(context, conversion);
   for (const table of document.schema.tables) {
+    const keyColumnIds = keyColumnIdsOf(table, document);
     for (const column of table.columns) {
-      dialectChange.convertColumn(table, column);
+      dialectChange.convertColumn(table, column, keyColumnIds.has(column.id));
     }
+    dialectChange.convertExpressions(table);
   }
   dialectChange.convertDefaultColumnType();
   dialectChange.removeNamedEnums();

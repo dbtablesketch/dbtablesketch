@@ -2,9 +2,9 @@
 //! writes without parentheses, and for the column checks and expression indexes it refuses
 //! (MariaDB 12.3).
 
-use super::mysql_dialect::MySqlDialect;
-use super::sql_dialect::{SqlColumnContext, SqlDialect, has_expression_part};
-use crate::model::{Column, ColumnDefault, Dialect, Index, Table};
+use super::mysql_dialect::{MySqlDialect, refused_by_type};
+use super::sql_dialect::{SetDefaultRule, SqlColumnContext, SqlDialect, has_expression_part};
+use crate::model::{Column, ColumnDefault, ColumnType, Dialect, Index, Table};
 
 /// The UUID functions, written as they are in a default (in any letter case).
 const UUID_DEFAULT_EXPRESSIONS: [&str; 3] = ["uuid()", "uuid_v4()", "uuid_v7()"];
@@ -85,8 +85,35 @@ impl SqlDialect for MariaDbDialect {
         true
     }
 
-    fn refused_index_reason(&self, index: &Index, _table: &Table) -> Option<&'static str> {
-        has_expression_part(index).then_some("is on an expression, which MariaDB does not index")
+    fn refused_index_reason(&self, index: &Index, table: &Table) -> Option<String> {
+        if has_expression_part(index) {
+            return Some("is on an expression, which MariaDB does not index".to_string());
+        }
+        refused_by_type(index, table)
+    }
+
+    fn expression_default(&self, expression: &str, column_type: &ColumnType) -> Option<String> {
+        MySqlDialect.expression_default(expression, column_type)
+    }
+
+    fn keeps_arrays_as_json(&self) -> bool {
+        true
+    }
+
+    fn bytes_value(&self, digits: &str) -> String {
+        MySqlDialect.bytes_value(digits)
+    }
+
+    fn set_default_rule(&self) -> SetDefaultRule {
+        SetDefaultRule::Never
+    }
+
+    fn indexes_start_of_text(&self) -> bool {
+        true
+    }
+
+    fn counts_only_in_keys(&self) -> bool {
+        true
     }
 
     fn expression_part(&self, expression: &str) -> String {

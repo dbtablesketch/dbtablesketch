@@ -35,6 +35,7 @@ import {
   scriptInFreshDatabase,
   type TestedDialect,
 } from "./database-under-test";
+import { openSwitchCase, switchCases, switchDialect, type SwitchCase } from "./every-switch-cases";
 import { mariadbHardCases } from "./mariadb-hard-cases";
 import { mysqlRefusedCases } from "./mysql-refused-cases";
 import { schemaFixtureScript } from "./schema-fixtures";
@@ -50,8 +51,8 @@ type ExportFixture = {
   criterion?: string;
   /** Writes the sample rows too. */
   hasRecords?: boolean;
-  /** Switches the diagram to `dialect` once it is open. */
-  isSwitched?: boolean;
+  /** The switch that brings the diagram to `dialect`; its first run is without sample rows. */
+  switchCase?: SwitchCase;
   /** SQL that runs once before the export: the types its columns have and a diagram does not. */
   typesMadeFirst?: string;
 };
@@ -100,21 +101,26 @@ const templateFixtures: ExportFixture[] = await Promise.all(
   })),
 );
 
-/** The templates of another dialect, switched to MySQL and to MariaDB (#1594). */
-const switchedTemplateFixtures = (["mysql", "mariadb"] as const).flatMap((dialect) =>
-  templateFixtures
-    .filter((fixture) => fixture.dialect !== dialect)
-    .map((fixture) => ({
-      ...fixture,
-      slug: `${fixture.slug}_as_${dialect}`,
-      dialect,
-      isSwitched: true,
-    })),
-);
+/**
+ * PostGIS, which PostgreSQL's own image does not have, as far as a switch needs it: types of these
+ * names that hold a point and have an index in `gist`.
+ */
+const postgisStandIns = "CREATE DOMAIN geometry AS point;\nCREATE DOMAIN geography AS point;";
+
+/** Every switch from one database to another, with its hard cases and every template (DR-08.7). */
+const switchedFixtures: ExportFixture[] = switchCases.map((switchCase) => ({
+  slug: switchCase.slug,
+  dialect: switchCase.to,
+  source: switchCase.source,
+  switchCase,
+  criterion: "DR-08.7",
+  hasRecords: true,
+  ...(switchCase.to === "postgresql" ? { typesMadeFirst: postgisStandIns } : {}),
+}));
 
 const exportFixtures: ExportFixture[] = [
   ...templateFixtures,
-  ...switchedTemplateFixtures,
+  ...switchedFixtures,
   {
     slug: "refused_cases_mysql",
     dialect: "mysql",
@@ -195,15 +201,13 @@ function bytesOf(source: string | ArrayBuffer): ArrayBuffer {
 
 /** A core with the fixture's diagram open, in the dialect it is exported in. */
 async function openFixture(fixture: ExportFixture): Promise<CoreClient> {
+  if (fixture.switchCase) {
+    const switched = await openSwitchCase(fixture.switchCase);
+    await switchDialect(switched, fixture.dialect);
+    return switched;
+  }
   const client = new CoreClient(inProcessTransport(createTypescriptCore()));
   await client.request("open", { bytes: bytesOf(fixture.source), name: fixture.slug });
-  if (fixture.isSwitched) {
-    await client.request("apply", {
-      label: "Change dialect",
-      merge_key: null,
-      ops: [{ op: "dialect.change", dialect: fixture.dialect }],
-    });
-  }
   return client;
 }
 
@@ -230,7 +234,7 @@ describe("SQL export on real databases", () => {
         const exported = await client.request("export", {
           format: "sql",
           scope: "all",
-          options: { include_records: fixture.hasRecords ?? false },
+          options: { include_records: fixture.switchCase ? false : (fixture.hasRecords ?? false) },
         });
         const exportedSql = new TextDecoder().decode(exported.bytes);
         expectRunsCleanly(

@@ -1,9 +1,14 @@
 // MySQL SQL (EX-02.1; MariaDB builds on it, ./mariadb-dialect.ts): backtick names, inline keys and comments, `AUTO_INCREMENT`,
 // `unsigned`, and named enums written as inline `enum(...)` values.
-import type { Column, Default } from "@dbtablesketch/core-protocol";
+import type { Column, ColumnType, Default, Index, Table } from "@dbtablesketch/core-protocol";
 
 import { findCatalogType } from "../../type-catalog";
-import { usualSqlRules, type SqlColumnContext, type SqlDialect } from "./sql-dialect";
+import {
+  indexedColumnOf,
+  usualSqlRules,
+  type SqlColumnContext,
+  type SqlDialect,
+} from "./sql-dialect";
 
 /**
  * A string literal. NUL and Ctrl-Z are written as `\0` and `\Z`, as mysqldump writes them: the
@@ -26,6 +31,54 @@ const bareDefaultExpression = /^(current_timestamp|now|localtime|localtimestamp)
 
 /** The families of types that take a default only as an expression in parentheses, as the blobs do. */
 const familiesWithoutPlainDefault = new Set(["text", "json", "spatial"]);
+
+/**
+ * The current time as a default: bare in a `datetime` or `timestamp`, with as many digits of a second
+ * as the column has, and in parentheses elsewhere (Automatic Initialization and Updating).
+ */
+function currentTimeDefault(expression: string, type: ColumnType): string | null {
+  const match = bareDefaultExpression.exec(expression);
+  if (!match) {
+    return null;
+  }
+  const isMoment =
+    "name" in type && type.array_dims === 0 && /^(datetime|timestamp)$/i.test(type.name);
+  if (!isMoment) {
+    return `(${expression})`;
+  }
+  const columnDigits = Number("name" in type ? (type.params[0] ?? 0) : 0);
+  const writtenDigits = Number(match[2]?.slice(1, -1) || 0);
+  if (columnDigits === writtenDigits) {
+    return expression;
+  }
+  return `${match[1]}(${columnDigits > 0 ? columnDigits : ""})`;
+}
+
+/** Why MySQL and MariaDB do not make an index, by the types of its columns. */
+export function refusedByType(index: Index, table: Table): string | null {
+  const familyOf = ({ type }: Column) =>
+    "name" in type ? findCatalogType("mysql", type.name)?.family : undefined;
+  const json = indexedColumnOf(
+    index,
+    table,
+    (column) => column.type.array_dims > 0 || familyOf(column) === "json",
+  );
+  if (json) {
+    return `is on the column ${json.name}, kept as JSON, which has no index of its own`;
+  }
+  const isSpatialIndex = index.method?.toLowerCase() === "spatial";
+  const shape = indexedColumnOf(
+    index,
+    table,
+    (column) => familyOf(column) === "spatial" && (!isSpatialIndex || column.nullable),
+  );
+  if (!shape) {
+    return null;
+  }
+  return isSpatialIndex
+    ? `is a spatial index on the column ${shape.name}, which may be null`
+    : `is on the column ${shape.name}, a ${shape.typeName}, which only a spatial index takes`;
+}
 
 function typeParams(params: (number | string)[]): string {
   return params.length > 0 ? `(${params.join(", ")})` : "";
@@ -69,6 +122,10 @@ export const mysqlDialect: SqlDialect = {
         return bareDefaultExpression.test(value.value) ? value.value : `(${value.value})`;
     }
   },
+  expressionDefault: currentTimeDefault,
+  keepsArraysAsJson: true,
+  bytesValue: (digits) => (digits === "" ? "''" : `0x${digits}`),
+  refusedIndexReason: refusedByType,
   takesPlainDefault(type) {
     // An array is kept as JSON.
     if (type.array_dims > 0) {
@@ -116,6 +173,10 @@ export const mysqlDialect: SqlDialect = {
   foreignKeySwitch: null,
   createSchema: () => "",
   takesSetNullOnRequiredColumns: false,
+  takesSetDefault: "never",
+  takesChangedForeignKeysInChecks: false,
+  indexesStartOfText: true,
+  countsOnlyInKeys: true,
   takesEnumsWithoutValues: false,
   createsTablesWithoutColumns: false,
   takesCountersInChecks: false,

@@ -1,7 +1,7 @@
 //! The primary key of a table as the exports write it (`primary-key.ts`).
 
 use super::sql::SqlDialect;
-use crate::model::{Id, Index, IndexKind, IndexPart, Table};
+use crate::model::{Column, Id, Index, IndexKind, IndexPart, Table};
 
 /// The ids of the key's columns: the flagged columns, or the parts of the composite primary index.
 pub fn primary_key_column_ids(table: &Table) -> Vec<Id> {
@@ -61,4 +61,14 @@ pub fn ordered_primary_index<'table>(
 pub fn ordered_key_column_ids(table: &Table, sql: &dyn SqlDialect) -> Vec<Id> {
     ordered_primary_index(table, sql)
         .map_or_else(|| primary_key_column_ids(table), index_column_ids)
+}
+
+/// Whether a key starts with the column.
+pub(super) fn starts_key(table: &Table, column: &Column) -> bool {
+    column.unique
+        || primary_key_column_ids(table).first() == Some(&column.id)
+        || table.indexes.iter().any(|index| {
+            matches!(index.parts.first(), Some(IndexPart::Column { column_id, .. })
+                if *column_id == column.id)
+        })
 }

@@ -55,6 +55,12 @@ export const postgresqlDialect: SqlDialect = {
         return value.value;
     }
   },
+  readsNumbersAsBooleans: false,
+  bytesValue: (digits) => `'\\x${digits}'`,
+  refusedIndexReason: (index) =>
+    index.method?.toLowerCase() === "fulltext"
+      ? "is a full-text index, which PostgreSQL makes on a tsvector"
+      : null,
   hasEnumTypes: true,
   namesPrimaryKeys: true,
   hasSchemas: true,
@@ -62,7 +68,9 @@ export const postgresqlDialect: SqlDialect = {
   inlineIndex: null,
   createIndex(index, tableName, parts) {
     const name = index.name === null ? "" : ` ${postgresqlDialect.quoteName(index.name)}`;
-    const method = index.method ? ` USING ${index.method.toLowerCase()}` : "";
+    // A shape has its index in `gist`, where MySQL and SQL Server have one of its own.
+    const methodName = index.method?.toLowerCase();
+    const method = methodName ? ` USING ${methodName === "spatial" ? "gist" : methodName}` : "";
     return `CREATE ${index.kind === "unique" ? "UNIQUE INDEX" : "INDEX"}${name} ON ${tableName}${method} (${parts});`;
   },
   writesIndexPrefixLength: false,

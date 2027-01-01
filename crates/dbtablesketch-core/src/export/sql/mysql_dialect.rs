@@ -2,10 +2,12 @@
 //! names, inline keys and comments, `AUTO_INCREMENT`, `UNSIGNED`, and named enums written as
 //! inline `enum(...)` values.
 
-use super::sql_dialect::{SqlColumnContext, SqlDialect};
+use super::sql_dialect::{
+    SetDefaultRule, SqlColumnContext, SqlDialect, array_dims_of, indexed_column_of,
+};
 use super::type_parameters_text;
 use crate::file_format::javascript_number_text;
-use crate::model::{Column, ColumnDefault, ColumnType, Dialect, Index, Table};
+use crate::model::{Column, ColumnDefault, ColumnType, Dialect, Index, Table, TypeParameter};
 use crate::type_catalog::{TypeFamily, find_catalog_type};
 
 /// Defaults MySQL takes without parentheses (with an optional `(<digits>)`, in any letter case), all
@@ -14,22 +16,98 @@ use crate::type_catalog::{TypeFamily, find_catalog_type};
 const BARE_DEFAULT_EXPRESSIONS: [&str; 4] =
     ["current_timestamp", "now", "localtime", "localtimestamp"];
 
-/// Whether an expression default is written without parentheses: one of
+/// The name and the digits of an expression default that is written without parentheses: one of
 /// [`BARE_DEFAULT_EXPRESSIONS`], then nothing or `(` digits `)`.
-fn is_bare_default_expression(expression: &str) -> bool {
-    BARE_DEFAULT_EXPRESSIONS.iter().any(|word| {
-        let Some(start) = expression.get(..word.len()) else {
-            return false;
-        };
-        if !start.eq_ignore_ascii_case(word) {
-            return false;
+fn bare_default_expression(expression: &str) -> Option<(&str, &str)> {
+    BARE_DEFAULT_EXPRESSIONS.iter().find_map(|word| {
+        let (name, rest) = expression.split_at_checked(word.len())?;
+        if !name.eq_ignore_ascii_case(word) {
+            return None;
         }
-        let rest = &expression[word.len()..];
-        rest.is_empty()
-            || rest
-                .strip_prefix('(')
-                .and_then(|inside| inside.strip_suffix(')'))
-                .is_some_and(|digits| digits.bytes().all(|byte| byte.is_ascii_digit()))
+        let digits = if rest.is_empty() {
+            rest
+        } else {
+            rest.strip_prefix('(')?.strip_suffix(')')?
+        };
+        digits
+            .bytes()
+            .all(|byte| byte.is_ascii_digit())
+            .then_some((name, digits))
+    })
+}
+
+/// The current time as a default: bare in a `datetime` or `timestamp`, with as many digits of a
+/// second as the column has, and in parentheses elsewhere (Automatic Initialization and Updating).
+fn current_time_default(expression: &str, column_type: &ColumnType) -> Option<String> {
+    let (name, digits) = bare_default_expression(expression)?;
+    let params = match column_type {
+        ColumnType::Named {
+            name,
+            params,
+            array_dims: 0,
+            ..
+        } if name.eq_ignore_ascii_case("datetime") || name.eq_ignore_ascii_case("timestamp") => {
+            params
+        }
+        _ => return Some(format!("({expression})")),
+    };
+    let column_digits = match params.first() {
+        Some(TypeParameter::Number(number)) => *number,
+        Some(TypeParameter::Text(text)) => text.trim().parse().unwrap_or(0.0),
+        None => 0.0,
+    };
+    let written_digits: f64 = digits.parse().unwrap_or(0.0);
+    Some(if column_digits == written_digits {
+        expression.to_string()
+    } else if column_digits > 0.0 {
+        format!("{name}({})", javascript_number_text(column_digits))
+    } else {
+        format!("{name}()")
+    })
+}
+
+/// The name of a column's type, as the reason of an index that is left out says it.
+fn shown_type_name(column: &Column) -> String {
+    match &column.column_type {
+        ColumnType::Named { name, .. } => name.to_lowercase(),
+        ColumnType::NamedEnum { .. } => "enum".to_string(),
+    }
+}
+
+/// Why MySQL and MariaDB do not make an index, by the types of its columns.
+pub(super) fn refused_by_type(index: &Index, table: &Table) -> Option<String> {
+    let is_of_family = |column: &Column, family: TypeFamily| {
+        matches!(&column.column_type, ColumnType::Named { name, .. }
+            if find_catalog_type(Dialect::Mysql, name)
+                .is_some_and(|catalog_type| catalog_type.family == family))
+    };
+    let json = indexed_column_of(index, table, |column| {
+        array_dims_of(&column.column_type) > 0 || is_of_family(column, TypeFamily::Json)
+    });
+    if let Some(column) = json {
+        return Some(format!(
+            "is on the column {}, kept as JSON, which has no index of its own",
+            column.name
+        ));
+    }
+    let is_spatial_index = index
+        .method
+        .as_deref()
+        .is_some_and(|method| method.eq_ignore_ascii_case("spatial"));
+    let shape = indexed_column_of(index, table, |column| {
+        is_of_family(column, TypeFamily::Spatial) && (!is_spatial_index || column.nullable)
+    })?;
+    Some(if is_spatial_index {
+        format!(
+            "is a spatial index on the column {}, which may be null",
+            shape.name
+        )
+    } else {
+        format!(
+            "is on the column {}, a {}, which only a spatial index takes",
+            shape.name,
+            shown_type_name(shape)
+        )
     })
 }
 
@@ -132,13 +210,49 @@ impl SqlDialect for MySqlDialect {
             }
             ColumnDefault::Null => "NULL".to_string(),
             ColumnDefault::Expression { value } => {
-                if is_bare_default_expression(value) {
+                if bare_default_expression(value).is_some() {
                     value.clone()
                 } else {
                     format!("({value})")
                 }
             }
         }
+    }
+
+    fn expression_default(&self, expression: &str, column_type: &ColumnType) -> Option<String> {
+        current_time_default(expression, column_type)
+    }
+
+    fn keeps_arrays_as_json(&self) -> bool {
+        true
+    }
+
+    fn bytes_value(&self, digits: &str) -> String {
+        if digits.is_empty() {
+            "''".to_string()
+        } else {
+            format!("0x{digits}")
+        }
+    }
+
+    fn refused_index_reason(&self, index: &Index, table: &Table) -> Option<String> {
+        refused_by_type(index, table)
+    }
+
+    fn set_default_rule(&self) -> SetDefaultRule {
+        SetDefaultRule::Never
+    }
+
+    fn takes_changed_foreign_keys_in_checks(&self) -> bool {
+        false
+    }
+
+    fn indexes_start_of_text(&self) -> bool {
+        true
+    }
+
+    fn counts_only_in_keys(&self) -> bool {
+        true
     }
 
     fn takes_plain_default(&self, column_type: &ColumnType) -> bool {

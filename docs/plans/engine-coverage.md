@@ -59,7 +59,7 @@ fixtures in `packages/core-protocol/fixtures/` hold the Rust core, which the app
 | Import into a diagram that has tables | `core/import/links-to-diagram.test.ts` | `core/import/links-to-diagram.test.ts` | none yet (part 4) | none yet (part 4) | none yet (part 4) |
 | Out and in again with the database's own tool | none yet (part 3) | none yet (part 3) | none yet (part 3) | none yet (part 3) | none yet (part 3) |
 | Switching to it from each of the others | `core/dialect-conversion/change-dialect.test.ts` | `core/dialect-conversion/change-dialect.test.ts` | `core/dialect-conversion/change-dialect.test.ts` | `core/dialect-conversion/change-dialect-sqlite.test.ts` | `core/dialect-conversion/change-dialect-sqlserver.test.ts` |
-| The SQL of a switched diagram on its database | none yet (part 2) | none yet (part 2) | none yet (part 2) | none yet (part 2) | none yet (part 2) |
+| The SQL of a switched diagram on its database (16) | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` |
 | Laravel migrations | `core/export/laravel-on-databases.test.ts` | `core/export/laravel-on-databases.test.ts` | `core/export/laravel-on-databases.test.ts` | `core/export/laravel-on-databases.test.ts` | `core/export/laravel-on-databases.test.ts` |
 | Laravel Blueprint drafts | `core/export/blueprint-on-databases.test.ts` | `core/export/blueprint-on-databases.test.ts` | `core/export/blueprint-on-databases.test.ts` | `core/export/blueprint-on-databases.test.ts` | `core/export/blueprint-on-databases.test.ts` |
 | AdonisJS migrations | `core/export/adonisjs-on-databases.test.ts` | `core/export/adonisjs-on-databases.test.ts` | `core/export/adonisjs-on-databases.test.ts` | `core/export/adonisjs-on-databases.test.ts` | `core/export/adonisjs-on-databases.test.ts` |
@@ -75,7 +75,7 @@ fixtures in `packages/core-protocol/fixtures/` hold the Rust core, which the app
 | Code mode's errors | none yet (part 4) | none yet (part 4) | none yet (part 4) | none yet (part 4) | none yet (part 4) |
 | The rules of the Issues panel | `core/validation/issue-fixtures.test.ts` | `core/validation/issue-fixtures.test.ts` | none yet (part 4) | `core/validation/issue-fixtures.test.ts` | `core/validation/issue-fixtures.test.ts` |
 | The same steps in a diagram of each database | none yet (part 4) | none yet (part 4) | none yet (part 4) | none yet (part 4) | none yet (part 4) |
-| Templates | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | none yet (part 2) | none yet (part 2) | none yet (part 2) |
+| Templates | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` |
 | The docs view | `app/features/docs/docs-description.test.ts` | `app/features/docs/docs-description.test.ts` | `app/features/docs/docs-description.test.ts` | `app/features/docs/docs-description.test.ts` | `app/features/docs/docs-description.test.ts` |
 | Comparing two diagrams | `core/document-diff-fixtures.test.ts` | none yet (part 4) | none yet (part 4) | none yet (part 4) | none yet (part 4) |
 | Links with a schema or with changes | `app/features/diagram-links/prompt-links.test.ts` | `app/features/diagram-links/prompt-links.test.ts` | `app/features/diagram-links/prompt-links.test.ts` | `app/features/diagram-links/prompt-links.test.ts` | `app/features/diagram-links/prompt-links.test.ts` |
@@ -125,3 +125,16 @@ fixtures in `packages/core-protocol/fixtures/` hold the Rust core, which the app
 13. [SQL Server, CREATE INDEX](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-index-transact-sql)
 14. The import says so for each index: `docs/wiki/editor/import.md`.
 15. DB-15.6, `e2e/dialect-sqlserver.spec.ts`.
+16. All 20 switches, each with the hard cases of the database it starts from and the five templates,
+    with and without sample data. `core/export/every-switch-cases.test.ts` switches each there and
+    back, and compares both cores. PostgreSQL has stand-ins for the types of PostGIS there. What the
+    new database does not take is left out with a comment in the script:
+    - MySQL and MariaDB: `SET DEFAULT`, a counter that no key starts with, an index on JSON, and in
+      MySQL a check on a column that a foreign key changes
+      ([MySQL, FOREIGN KEY](https://dev.mysql.com/doc/refman/8.4/en/create-table-foreign-keys.html),
+      [MySQL, CHECK](https://dev.mysql.com/doc/refman/8.4/en/create-table-check-constraints.html),
+      [MariaDB, Foreign Keys](https://mariadb.com/kb/en/foreign-keys/)).
+    - SQL Server: a second way for a change to reach a table
+      ([error 1785](https://learn.microsoft.com/en-us/sql/relational-databases/errors-events/mssqlserver-1785-database-engine-error)),
+      and an index on a type of any length.
+    - PostgreSQL and SQLite: full-text indexes, and in SQLite spatial ones.

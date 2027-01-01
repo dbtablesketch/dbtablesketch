@@ -4,14 +4,15 @@
 //! Management Studio read them.
 
 use super::sql_dialect::{
-    Batches, DescribedPlace, SqlColumnContext, SqlDialect, Transaction, has_expression_part,
+    Batches, DescribedPlace, SetDefaultRule, SqlColumnContext, SqlDialect, Transaction,
+    has_expression_part, indexed_column_of,
 };
 use super::type_parameters_text;
 use crate::file_format::javascript_number_text;
 use crate::identity_columns::{DEFAULT_IDENTITY, can_be_identity};
 use crate::model::{
     Column, ColumnDefault, ColumnType, Dialect, Identity, Index, IndexKind, IndexPart, Schema,
-    Table,
+    Table, TypeParameter,
 };
 use crate::sqlserver_reserved_words::SQLSERVER_RESERVED_WORDS;
 
@@ -99,6 +100,40 @@ pub fn missing_schema_statements(schema: &Schema) -> Vec<String> {
         ));
     }
     statements
+}
+
+/// The types that no key and no plain index takes (CREATE INDEX), besides those of any length.
+const TYPES_WITHOUT_INDEX: [&str; 9] = [
+    "text",
+    "ntext",
+    "national text",
+    "image",
+    "xml",
+    "geometry",
+    "geography",
+    "json",
+    "vector",
+];
+
+fn is_not_indexed(column: &Column) -> bool {
+    match &column.column_type {
+        ColumnType::Named {
+            name,
+            params,
+            array_dims: 0,
+            ..
+        } => {
+            let is_of_any_length = matches!(params.first(), Some(TypeParameter::Text(word))
+                if word.eq_ignore_ascii_case("max"));
+            is_of_any_length
+                || name.eq_ignore_ascii_case("set")
+                || TYPES_WITHOUT_INDEX
+                    .iter()
+                    .any(|type_name| type_name.eq_ignore_ascii_case(name))
+        }
+        ColumnType::NamedEnum { array_dims: 0, .. } => false,
+        _ => true,
+    }
 }
 
 /// SQL Server and Azure SQL.
@@ -209,21 +244,54 @@ impl SqlDialect for SqlServerDialect {
         false
     }
 
-    fn refused_index_reason(&self, index: &Index, table: &Table) -> Option<&'static str> {
+    fn refused_index_reason(&self, index: &Index, table: &Table) -> Option<String> {
         if has_expression_part(index) {
-            return Some("is on an expression, which SQL Server does not index");
+            return Some("is on an expression, which SQL Server does not index".to_string());
         }
-        match index.method.as_deref() {
+        let reason = match index.method.as_deref() {
             Some("fulltext") => {
-                Some("is a full-text index, which SQL Server keeps in a catalog of its own")
+                "is a full-text index, which SQL Server keeps in a catalog of its own"
             }
             // CREATE SPATIAL INDEX takes a bounding box for `geometry`, which a diagram does not
             // have.
-            Some("spatial") if !is_on_geography(index, table) => Some(
-                "is a spatial index, which SQL Server makes only with the bounds of its values",
-            ),
-            _ => None,
-        }
+            Some("spatial") if !is_on_geography(index, table) => {
+                "is a spatial index, which SQL Server makes only with the bounds of its values"
+            }
+            Some("spatial") => return None,
+            _ => {
+                let column = indexed_column_of(index, table, is_not_indexed)?;
+                return Some(format!(
+                    "is on the column {}, whose type SQL Server takes in no index",
+                    column.name
+                ));
+            }
+        };
+        Some(reason.to_string())
+    }
+
+    fn bytes_value(&self, digits: &str) -> String {
+        format!("0x{digits}")
+    }
+
+    fn text_as_bytes(&self, quoted_text: &str) -> Option<String> {
+        Some(format!("CONVERT(varbinary(max), {quoted_text})"))
+    }
+
+    fn writes_whole_offsets(&self) -> bool {
+        true
+    }
+
+    fn set_default_rule(&self) -> SetDefaultRule {
+        SetDefaultRule::WithDefaults
+    }
+
+    fn takes_several_cascade_paths(&self) -> bool {
+        false
+    }
+
+    /// Error 1776.
+    fn orders_foreign_keys(&self) -> bool {
+        true
     }
 
     fn expression_part(&self, expression: &str) -> String {

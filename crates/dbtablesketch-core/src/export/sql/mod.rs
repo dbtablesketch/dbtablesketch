@@ -9,6 +9,7 @@
 mod mariadb_dialect;
 mod mysql_dialect;
 mod postgresql_dialect;
+mod sample_values;
 mod sql_dialect;
 mod sqlite_dialect;
 #[cfg(test)]
@@ -32,8 +33,8 @@ pub use mariadb_dialect::MariaDbDialect;
 pub use mysql_dialect::MySqlDialect;
 pub use postgresql_dialect::PostgreSqlDialect;
 pub use sql_dialect::{
-    Batches, DescribedPlace, ForeignKeySwitch, SqlColumnContext, SqlDialect, Transaction,
-    written_default,
+    Batches, DescribedPlace, ForeignKeySwitch, SetDefaultRule, SqlColumnContext, SqlDialect,
+    Transaction, written_default,
 };
 pub use sqlite_dialect::SqliteDialect;
 pub use sqlserver_dialect::{SqlServerDialect, missing_schema_statements};

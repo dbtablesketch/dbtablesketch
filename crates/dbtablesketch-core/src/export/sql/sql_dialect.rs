@@ -2,6 +2,7 @@
 //! column types and counters, defaults, comments, where indexes go, dropping and transactions. A
 //! new dialect is a new type in [`super::SQL_DIALECTS`], written against this trait.
 
+use super::sample_values::array_as_json;
 use crate::model::{
     Column, ColumnDefault, ColumnType, Dialect, Enum, Index, IndexPart, Schema, Table,
 };
@@ -53,6 +54,17 @@ pub struct DescribedPlace<'name> {
     pub part: Option<(&'static str, &'name str)>,
 }
 
+/// Where a foreign key may have the action `SET DEFAULT`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SetDefaultRule {
+    /// Everywhere.
+    Always,
+    /// Where every column may be null or has a default (SQL Server).
+    WithDefaults,
+    /// Nowhere (MySQL and MariaDB).
+    Never,
+}
+
 /// One SQL dialect the exporter writes.
 pub trait SqlDialect: Sync {
     /// The diagram dialects this SQL dialect writes.
@@ -75,6 +87,35 @@ pub trait SqlDialect: Sync {
 
     /// A default value as the dialect writes it.
     fn default_value(&self, value: &ColumnDefault) -> String;
+
+    /// An expression as a default of the type, where that depends on the type (MySQL's current
+    /// time), or `None` for the one `default_value` writes.
+    fn expression_default(&self, _expression: &str, _column_type: &ColumnType) -> Option<String> {
+        None
+    }
+
+    /// Reads `1` and `0` as true and false in a boolean column (not PostgreSQL).
+    fn reads_numbers_as_booleans(&self) -> bool {
+        true
+    }
+
+    /// Keeps an array as JSON (MySQL).
+    fn keeps_arrays_as_json(&self) -> bool {
+        false
+    }
+
+    /// Bytes by their hexadecimal digits.
+    fn bytes_value(&self, digits: &str) -> String;
+
+    /// A text as the value of a column of bytes, where the text alone is refused (SQL Server).
+    fn text_as_bytes(&self, _quoted_text: &str) -> Option<String> {
+        None
+    }
+
+    /// Reads an offset only with its minutes (SQL Server).
+    fn writes_whole_offsets(&self) -> bool {
+        false
+    }
 
     /// Whether a column of the type takes a default without parentheses (not MySQL's `text` and
     /// `json`).
@@ -109,7 +150,7 @@ pub trait SqlDialect: Sync {
 
     /// Why the dialect cannot have an index (on an expression in MariaDB), as what follows its
     /// name: "is on an expression, which MariaDB does not index"; `None` when it can.
-    fn refused_index_reason(&self, _index: &Index, _table: &Table) -> Option<&'static str> {
+    fn refused_index_reason(&self, _index: &Index, _table: &Table) -> Option<String> {
         None
     }
 
@@ -238,6 +279,28 @@ pub trait SqlDialect: Sync {
         true
     }
 
+    /// Where a foreign key may have the action `SET DEFAULT`.
+    fn set_default_rule(&self) -> SetDefaultRule {
+        SetDefaultRule::Always
+    }
+
+    /// A change may reach a table by several foreign keys, or come back to it (not in SQL
+    /// Server).
+    fn takes_several_cascade_paths(&self) -> bool {
+        true
+    }
+
+    /// A check may name a column that a foreign key changes (not in MySQL).
+    fn takes_changed_foreign_keys_in_checks(&self) -> bool {
+        true
+    }
+
+    /// Indexes a long text only by its first letters, so an index without a length gets one
+    /// (MySQL).
+    fn indexes_start_of_text(&self) -> bool {
+        false
+    }
+
     /// An enum may have no values yet (not in MySQL).
     fn takes_enums_without_values(&self) -> bool {
         true
@@ -246,6 +309,11 @@ pub trait SqlDialect: Sync {
     /// Creates a table without columns (PostgreSQL); one that is refused is left out.
     fn creates_tables_without_columns(&self) -> bool {
         true
+    }
+
+    /// A column counts only where a key starts with it (MySQL).
+    fn counts_only_in_keys(&self) -> bool {
+        false
     }
 
     /// Only one column of a table may count, and a second one is written without its counter.
@@ -259,7 +327,7 @@ pub trait SqlDialect: Sync {
     }
 
     /// A foreign key over several columns names them in the order of the key it points to (MySQL
-    /// and MariaDB, whose index has to start with them in that order).
+    /// and MariaDB, whose index has to start with them in that order, and SQL Server).
     fn orders_foreign_keys(&self) -> bool {
         false
     }
@@ -282,6 +350,13 @@ pub fn written_default(
     column_type: &ColumnType,
     sql: &dyn SqlDialect,
 ) -> String {
+    let fitted = fitted_default(value, column_type, sql);
+    let value = fitted.as_ref().unwrap_or(value);
+    if let ColumnDefault::Expression { value } = value
+        && let Some(written) = sql.expression_default(value, column_type)
+    {
+        return written;
+    }
     let written = sql.default_value(value);
     let is_plain = matches!(value, ColumnDefault::Null)
         || written.starts_with('(')
@@ -291,6 +366,66 @@ pub fn written_default(
     } else {
         format!("({written})")
     }
+}
+
+/// Whether the type is a boolean by one of its names.
+pub(super) fn is_boolean_type(column_type: &ColumnType) -> bool {
+    matches!(column_type, ColumnType::Named { name, array_dims: 0, .. }
+        if name.eq_ignore_ascii_case("bool") || name.eq_ignore_ascii_case("boolean"))
+}
+
+/// The value as the type holds it in this dialect, when that is another one.
+fn fitted_default(
+    value: &ColumnDefault,
+    column_type: &ColumnType,
+    sql: &dyn SqlDialect,
+) -> Option<ColumnDefault> {
+    match value {
+        ColumnDefault::Number { value }
+            if !sql.reads_numbers_as_booleans()
+                && is_boolean_type(column_type)
+                && (*value == 0.0 || *value == 1.0) =>
+        {
+            Some(ColumnDefault::Boolean {
+                value: *value == 1.0,
+            })
+        }
+        ColumnDefault::String { value }
+            if sql.keeps_arrays_as_json() && array_dims_of(column_type) > 0 =>
+        {
+            Some(ColumnDefault::String {
+                value: array_as_json(value),
+            })
+        }
+        _ => None,
+    }
+}
+
+/// How many brackets the type has.
+pub(super) fn array_dims_of(column_type: &ColumnType) -> u32 {
+    match column_type {
+        ColumnType::NamedEnum { array_dims, .. } | ColumnType::Named { array_dims, .. } => {
+            *array_dims
+        }
+    }
+}
+
+/// The first column of the index whose type passes.
+pub(super) fn indexed_column_of<'table>(
+    index: &Index,
+    table: &'table Table,
+    passes: impl Fn(&Column) -> bool,
+) -> Option<&'table Column> {
+    index
+        .parts
+        .iter()
+        .filter_map(|part| match part {
+            IndexPart::Column { column_id, .. } => {
+                table.columns.iter().find(|column| column.id == *column_id)
+            }
+            IndexPart::Expression { .. } => None,
+        })
+        .find(|column| passes(column))
 }
 
 /// Whether a part of the index is an expression.

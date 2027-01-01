@@ -6700,7 +6700,7 @@
         }
       ],
       "lines": [
-        "$table->time('value')->default(DB::raw('CURRENT_TIMESTAMP'));"
+        "$table->time('value')->default(DB::raw('(CURRENT_TIMESTAMP)'));"
       ],
       "is_primary_key": false
     },
@@ -6722,7 +6722,7 @@
         }
       ],
       "lines": [
-        "$table->time('value', 3)->default(DB::raw('current_timestamp(3)'));"
+        "$table->time('value', 3)->default(DB::raw('(current_timestamp(3))'));"
       ],
       "is_primary_key": false
     },
@@ -6744,7 +6744,7 @@
         }
       ],
       "lines": [
-        "$table->time('value', 0)->default(DB::raw('current_timestamp'));"
+        "$table->time('value', 0)->default(DB::raw('(current_timestamp)'));"
       ],
       "is_primary_key": false
     },

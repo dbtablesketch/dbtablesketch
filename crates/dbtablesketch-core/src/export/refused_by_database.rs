@@ -3,46 +3,130 @@
 //! without it, and a comment at the table says what is different. The columns of a foreign key may
 //! only change places, which no comment says.
 
-use super::primary_key::primary_key_column_ids;
-use super::sql::SqlDialect;
+use std::collections::{HashMap, HashSet};
+
+use super::cascade_paths::CascadePaths;
+use super::foreign_expressions::{compared_with_no_value, foreign_part_of};
+use super::primary_key::{primary_key_column_ids, starts_key};
+use super::sql::{SetDefaultRule, SqlDialect, referential_action_words};
+use crate::counted_values::add_counted_values;
+use crate::identity_columns::DEFAULT_IDENTITY;
 use crate::model::{
-    Check, Column, ColumnType, Diagram, Dialect, Enum, Id, IndexKind, IndexPart, ReferentialAction,
-    Relationship, RelationshipKind, Table, TypeParameter,
+    Check, Column, ColumnDefault, ColumnType, Diagram, Dialect, Enum, Id, Index, IndexKind,
+    IndexPart, ReferentialAction, Relationship, RelationshipKind, Table, TypeParameter,
 };
 use crate::operations::check_expressions::names_column;
+use crate::type_catalog::{TypeFamily, find_catalog_type};
 
 /// Whether the column counts: SQL Server's by either field of an identity column (CO-07).
 fn counts(column: &Column, sql: &dyn SqlDialect) -> bool {
     column.auto_increment || (sql.counts_one_column() && column.identity.is_some())
 }
 
-/// The actions of a foreign key that the database refuses.
-#[derive(Clone, Copy, Default)]
-struct RefusedActions {
-    on_delete: bool,
-    on_update: bool,
+/// The actions of a foreign key that the database refuses, each with the reason, as what follows
+/// its name.
+#[derive(Clone, Default)]
+pub(super) struct RefusedActions {
+    on_delete: Option<String>,
+    on_update: Option<String>,
 }
 
-/// MySQL and SQL Server take no `SET NULL` on a column that is never null. Without it the row of
-/// the other table cannot be deleted, which is what the action comes to on such a column elsewhere.
-fn refused_actions(
+/// The refused actions of every foreign key that has some, by the relationship's id.
+pub(super) type RefusedActionsById = HashMap<Id, RefusedActions>;
+
+/// Why the database does not take the action on these columns (`refusedActionReason`).
+fn refused_action_reason(
+    action: Option<ReferentialAction>,
     relationship: &Relationship,
     from: &Table,
+    dialect: Dialect,
     sql: &dyn SqlDialect,
-) -> RefusedActions {
-    if sql.takes_set_null_on_required_columns() {
-        return RefusedActions::default();
-    }
+) -> Option<String> {
+    let database = dialect.display_name();
     let primary_key = primary_key_column_ids(from);
-    let is_required = from.columns.iter().any(|column| {
-        relationship.from.column_ids.contains(&column.id)
-            && (!column.nullable || counts(column, sql) || primary_key.contains(&column.id))
-    });
-    let is_refused = |action| is_required && action == Some(ReferentialAction::SetNull);
-    RefusedActions {
-        on_delete: is_refused(relationship.on_delete),
-        on_update: is_refused(relationship.on_update),
+    let is_required = |column: &Column| {
+        !column.nullable || counts(column, sql) || primary_key.contains(&column.id)
+    };
+    let mut columns = from
+        .columns
+        .iter()
+        .filter(|column| relationship.from.column_ids.contains(&column.id));
+    match action? {
+        // Without it the row of the other table cannot be deleted, which is what the action comes
+        // to on a column that is never null elsewhere.
+        ReferentialAction::SetNull => (!sql.takes_set_null_on_required_columns()
+            && columns.any(is_required))
+        .then(|| format!("which {database} refuses on a column that is never null")),
+        ReferentialAction::SetDefault => match sql.set_default_rule() {
+            SetDefaultRule::Never => Some(format!("which {database} does not have")),
+            SetDefaultRule::WithDefaults => columns
+                .any(|column| is_required(column) && column.default.is_none())
+                .then(|| {
+                    format!("which {database} refuses on a required column without a default")
+                }),
+            SetDefaultRule::Always => None,
+        },
+        _ => None,
     }
+}
+
+/// Whether the action changes the rows of its table.
+fn changes_rows(action: Option<ReferentialAction>) -> bool {
+    matches!(
+        action,
+        Some(
+            ReferentialAction::Cascade | ReferentialAction::SetNull | ReferentialAction::SetDefault
+        )
+    )
+}
+
+/// What the database refuses of the diagram's foreign keys (`refusedActions`).
+pub(super) fn refused_actions(document: &Diagram, sql: &dyn SqlDialect) -> RefusedActionsById {
+    let dialect = document.dialect;
+    let tables_by_id: HashMap<&str, &Table> = document
+        .schema
+        .tables
+        .iter()
+        .map(|table| (table.id.as_str(), table))
+        .collect();
+    let mut cascade_paths = CascadePaths::default();
+    let mut refused_by_id = RefusedActionsById::new();
+    for relationship in &document.schema.relationships {
+        let to_id = relationship.to.table_id.as_str();
+        let Some(from) = tables_by_id.get(relationship.from.table_id.as_str()) else {
+            continue;
+        };
+        if !tables_by_id.contains_key(to_id) || relationship.kind == RelationshipKind::ManyToMany {
+            continue;
+        }
+        let reason_of = |action| refused_action_reason(action, relationship, from, dialect, sql);
+        let mut refused = RefusedActions {
+            on_delete: reason_of(relationship.on_delete),
+            on_update: reason_of(relationship.on_update),
+        };
+        let changes_on_delete = changes_rows(relationship.on_delete) && refused.on_delete.is_none();
+        let changes_on_update = changes_rows(relationship.on_update) && refused.on_update.is_none();
+        if !sql.takes_several_cascade_paths()
+            && (changes_on_delete || changes_on_update)
+            && !cascade_paths.add(to_id, from.id.as_str())
+        {
+            let reason = format!(
+                "since {} lets a change reach {} in one way only",
+                dialect.display_name(),
+                from.name
+            );
+            if changes_on_delete {
+                refused.on_delete = Some(reason.clone());
+            }
+            if changes_on_update {
+                refused.on_update = Some(reason);
+            }
+        }
+        if refused.on_delete.is_some() || refused.on_update.is_some() {
+            refused_by_id.insert(relationship.id.clone(), refused);
+        }
+    }
+    refused_by_id
 }
 
 /// Whether the column's type is an enum or a set without values that the database refuses.
@@ -71,80 +155,242 @@ pub(super) fn is_refused_enum(column: &Column, enums: &[Enum], sql: &dyn SqlDial
     }
 }
 
-/// The places of the counting columns after the first, where the database counts in only one
-/// column of a table.
-fn refused_counters(table: &Table, sql: &dyn SqlDialect) -> Vec<usize> {
-    if !sql.counts_one_column() {
-        return Vec::new();
+/// The places of the counting columns the database does not let count, each with the reason
+/// (`refusedCounters`).
+fn refused_counters(table: &Table, dialect: Dialect, sql: &dyn SqlDialect) -> Vec<(usize, String)> {
+    let database = dialect.display_name();
+    let mut has_counter = false;
+    let mut refused = Vec::new();
+    for (position, column) in table.columns.iter().enumerate() {
+        if !counts(column, sql) || sql.auto_increment(column).is_none() {
+            continue;
+        }
+        if sql.counts_only_in_keys() && !starts_key(table, column) {
+            refused.push((
+                position,
+                format!("{database} counts only in a column that a key starts with"),
+            ));
+        } else if sql.counts_one_column() && has_counter {
+            refused.push((
+                position,
+                format!("{database} counts in only one column of a table"),
+            ));
+        } else {
+            has_counter = true;
+        }
     }
-    table
-        .columns
+    refused
+}
+
+/// The columns of a table that the actions of its foreign keys change, by what is left of them
+/// (`changedColumnIds`).
+fn changed_column_ids<'document>(
+    table: &Table,
+    document: &'document Diagram,
+    sql: &dyn SqlDialect,
+    refused_by_id: &RefusedActionsById,
+) -> HashSet<&'document str> {
+    if sql.takes_changed_foreign_keys_in_checks() {
+        return HashSet::new();
+    }
+    document
+        .schema
+        .relationships
         .iter()
-        .enumerate()
-        .filter(|(_, column)| counts(column, sql) && sql.auto_increment(column).is_some())
-        .map(|(position, _)| position)
-        .skip(1)
-        .collect()
-}
-
-/// What comments say of the counting columns that are refused, one text each.
-pub(super) fn refused_counter_texts(
-    table: &Table,
-    dialect: Dialect,
-    sql: &dyn SqlDialect,
-) -> Vec<String> {
-    refused_counters(table, sql)
-        .into_iter()
-        .map(|position| {
-            format!(
-                "The column {} does not count, since {} counts in only one column of a table",
-                table.columns[position].name,
-                dialect.display_name()
-            )
+        .filter(|relationship| {
+            let refused = refused_by_id.get(&relationship.id);
+            let takes_delete = refused.is_none_or(|refused| refused.on_delete.is_none());
+            let takes_update = refused.is_none_or(|refused| refused.on_update.is_none());
+            // A deleted row changes no column.
+            let is_changed_by_delete =
+                relationship.on_delete == Some(ReferentialAction::SetNull) && takes_delete;
+            let is_changed_by_update = matches!(
+                relationship.on_update,
+                Some(ReferentialAction::Cascade | ReferentialAction::SetNull)
+            ) && takes_update;
+            relationship.kind != RelationshipKind::ManyToMany
+                && relationship.from.table_id == table.id
+                && (is_changed_by_delete || is_changed_by_update)
         })
+        .flat_map(|relationship| relationship.from.column_ids.iter().map(String::as_str))
         .collect()
 }
 
-/// The counting column a check names, where the database refuses such a check.
-fn refused_counter_of<'table>(
-    check: &Check,
-    table: &'table Table,
-    dialect: Dialect,
+/// Why the database refuses each check of a table and its columns that it does not take, by the
+/// check's id (`refusedChecks`).
+fn refused_checks<'document>(
+    table: &'document Table,
+    document: &'document Diagram,
     sql: &dyn SqlDialect,
-) -> Option<&'table Column> {
-    if sql.takes_counters_in_checks() {
-        return None;
-    }
-    table.columns.iter().find(|column| {
-        counts(column, sql) && names_column(dialect, &table.name, &check.expression, &column.name)
-    })
-}
-
-/// What comments say of the checks that are refused, the columns' and then the table's own.
-pub(super) fn refused_check_texts(
-    table: &Table,
-    dialect: Dialect,
-    sql: &dyn SqlDialect,
-) -> Vec<String> {
-    table
+    refused_by_id: &RefusedActionsById,
+) -> Vec<(&'document Check, String)> {
+    let dialect = document.dialect;
+    let database = dialect.display_name();
+    let checks: Vec<&Check> = table
         .columns
         .iter()
         .flat_map(|column| &column.checks)
         .chain(&table.checks)
-        .filter_map(|check| {
-            let counter = refused_counter_of(check, table, dialect, sql)?;
-            let name = match check.name.as_deref() {
-                Some(name) if !name.is_empty() => format!(" {name}"),
-                _ => String::new(),
+        .collect();
+    if checks.is_empty() {
+        return Vec::new();
+    }
+    let changed_ids = changed_column_ids(table, document, sql, refused_by_id);
+    let reason_of = |check: &Check| {
+        let names =
+            |column: &Column| names_column(dialect, &table.name, &check.expression, &column.name);
+        let counter = table
+            .columns
+            .iter()
+            .find(|column| !sql.takes_counters_in_checks() && counts(column, sql) && names(column));
+        if let Some(counter) = counter {
+            return Some(format!(
+                "names the AUTO_INCREMENT column {}, which {database} refuses",
+                counter.name
+            ));
+        }
+        let changed = table
+            .columns
+            .iter()
+            .find(|column| changed_ids.contains(column.id.as_str()) && names(column));
+        if let Some(changed) = changed {
+            return Some(format!(
+                "names the column {}, which a foreign key changes, and {database} refuses that",
+                changed.name
+            ));
+        }
+        if let Some(foreign_part) = foreign_part_of(dialect, &check.expression) {
+            return Some(format!(
+                "uses {foreign_part}, which {database} does not have"
+            ));
+        }
+        if !sql.has_enum_types() {
+            return None;
+        }
+        compared_with_no_value(dialect, table, &check.expression, &document.schema.enums).map(
+            |(column, text)| {
+                format!(
+                    "compares the enum {} with '{text}', which is none of its values",
+                    column.name
+                )
+            },
+        )
+    };
+    checks
+        .into_iter()
+        .filter_map(|check| Some((check, reason_of(check)?)))
+        .collect()
+}
+
+/// What of a default only another database has.
+fn foreign_part_of_default(default: Option<&ColumnDefault>, dialect: Dialect) -> Option<String> {
+    match default {
+        Some(ColumnDefault::Expression { value }) => foreign_part_of(dialect, value),
+        _ => None,
+    }
+}
+
+/// How many letters of a long text an index has where the diagram says none and the database asks.
+const INDEXED_LETTERS: f64 = 255.0;
+
+/// The ids and names of the long texts that a plain index names without a length, where the
+/// database needs one (`wholeTextsOf`).
+fn whole_texts_of<'table>(
+    index: &Index,
+    table: &'table Table,
+    dialect: Dialect,
+    sql: &dyn SqlDialect,
+) -> Vec<&'table Column> {
+    let is_full_text = index
+        .method
+        .as_deref()
+        .is_some_and(|method| method.eq_ignore_ascii_case("fulltext"));
+    if !sql.indexes_start_of_text() || index.kind != IndexKind::Index || is_full_text {
+        return Vec::new();
+    }
+    index
+        .parts
+        .iter()
+        .filter_map(|part| {
+            let IndexPart::Column {
+                column_id,
+                length: None,
+                ..
+            } = part
+            else {
+                return None;
             };
-            Some(format!(
-                "The check{name} ({}) names the AUTO_INCREMENT column {}, which {} refuses, so it is not written",
-                check.expression,
-                counter.name,
-                dialect.display_name()
-            ))
+            let column = table
+                .columns
+                .iter()
+                .find(|column| column.id == *column_id)?;
+            let ColumnType::Named {
+                name,
+                array_dims: 0,
+                ..
+            } = &column.column_type
+            else {
+                return None;
+            };
+            let catalog_type = find_catalog_type(dialect, name)?;
+            (catalog_type.family == TypeFamily::Text || catalog_type.name.ends_with("blob"))
+                .then_some(column)
         })
         .collect()
+}
+
+/// What comments say of a table's columns, checks and indexes otherwise than the diagram
+/// (`refusedPartTexts`).
+pub(super) fn refused_part_texts(
+    table: &Table,
+    document: &Diagram,
+    sql: &dyn SqlDialect,
+    refused_by_id: &RefusedActionsById,
+) -> Vec<String> {
+    let dialect = document.dialect;
+    let database = dialect.display_name();
+    let mut texts: Vec<String> = refused_counters(table, dialect, sql)
+        .into_iter()
+        .map(|(position, reason)| {
+            let name = &table.columns[position].name;
+            format!("The column {name} does not count, since {reason}")
+        })
+        .collect();
+    texts.extend(table.columns.iter().filter_map(|column| {
+        let default = column.default.as_ref();
+        let foreign_part = foreign_part_of_default(default, dialect)?;
+        let Some(ColumnDefault::Expression { value }) = default else {
+            return None;
+        };
+        Some(format!(
+            "The default of the column {} ({value}) uses {foreign_part}, which {database} does not have, so it is not written",
+            column.name
+        ))
+    }));
+    let checks = refused_checks(table, document, sql, refused_by_id);
+    texts.extend(checks.into_iter().map(|(check, reason)| {
+        let name = match check.name.as_deref() {
+            Some(name) if !name.is_empty() => format!(" {name}"),
+            _ => String::new(),
+        };
+        format!(
+            "The check{name} ({}) {reason}, so it is not written",
+            check.expression
+        )
+    }));
+    for index in &table.indexes {
+        for column in whole_texts_of(index, table, dialect, sql) {
+            let index_name = index
+                .name
+                .clone()
+                .unwrap_or_else(|| format!("on {}", column.name));
+            texts.push(format!(
+                "The index {index_name} has the first {INDEXED_LETTERS} letters of {}, since {database} indexes no whole text",
+                column.name
+            ));
+        }
+    }
+    texts
 }
 
 /// Puts the pairs of a foreign key in the order of the key it points to, which means the same.
@@ -252,116 +498,157 @@ pub(super) fn refused_action_texts(
     relationship: &Relationship,
     from: &Table,
     to: &Table,
-    dialect: Dialect,
-    sql: &dyn SqlDialect,
+    refused_by_id: &RefusedActionsById,
 ) -> Vec<String> {
-    let refused = refused_actions(relationship, from, sql);
+    let Some(refused) = refused_by_id.get(&relationship.id) else {
+        return Vec::new();
+    };
     [
-        (refused.on_delete, "ON DELETE"),
-        (refused.on_update, "ON UPDATE"),
+        ("ON DELETE", relationship.on_delete, &refused.on_delete),
+        ("ON UPDATE", relationship.on_update, &refused.on_update),
     ]
     .into_iter()
-    .filter(|(is_refused, _)| *is_refused)
-    .map(|(_, words)| {
-        format!(
-            "{} has no {words} SET NULL, which {} refuses on a column that is never null",
+    .filter_map(|(event, action, reason)| {
+        Some(format!(
+            "{} has no {event} {}, {}",
             foreign_key_text(relationship, from, to),
-            dialect.display_name()
-        )
+            referential_action_words(action?),
+            reason.as_ref()?
+        ))
     })
     .collect()
 }
 
-/// Whether the dialect takes everything a diagram may hold, so no copy of it is needed.
-pub(super) fn refuses_nothing(sql: &dyn SqlDialect) -> bool {
-    sql.takes_set_null_on_required_columns()
-        && sql.takes_enums_without_values()
-        && sql.creates_tables_without_columns()
-        && !sql.counts_one_column()
-        && sql.takes_counters_in_checks()
-        && !sql.orders_foreign_keys()
-}
-
-/// Everything the table's SQL has otherwise than the diagram, one text each.
-pub(super) fn refused_texts(
-    table: &Table,
+/// Everything each table's SQL has otherwise than the diagram, one text each, by the table's id
+/// (`refusedTextsByTable`).
+pub(super) fn refused_texts_by_table(
     document: &Diagram,
     sql: &dyn SqlDialect,
-) -> Vec<String> {
-    if refuses_nothing(sql) {
-        return Vec::new();
-    }
+) -> HashMap<Id, Vec<String>> {
     let schema = &document.schema;
     let dialect = document.dialect;
-    if is_refused_table(table, sql) {
-        return vec![refused_table_text(table, dialect)];
-    }
-    let mut texts: Vec<String> = table
-        .columns
-        .iter()
-        .filter(|column| is_refused_enum(column, &schema.enums, sql))
-        .map(|column| refused_enum_text(column, dialect))
-        .collect();
-    texts.extend(refused_counter_texts(table, dialect, sql));
-    texts.extend(refused_check_texts(table, dialect, sql));
-    for relationship in &schema.relationships {
-        if relationship.from.table_id != table.id
-            || relationship.kind == RelationshipKind::ManyToMany
-        {
-            continue;
+    let refused_by_id = refused_actions(document, sql);
+    let texts_of = |table: &Table| {
+        if is_refused_table(table, sql) {
+            return vec![refused_table_text(table, dialect)];
         }
-        let to = schema
-            .tables
+        let mut texts: Vec<String> = table
+            .columns
             .iter()
-            .find(|to| to.id == relationship.to.table_id);
-        if let Some(to) = to {
-            texts.extend(refused_action_texts(relationship, table, to, dialect, sql));
+            .filter(|column| is_refused_enum(column, &schema.enums, sql))
+            .map(|column| refused_enum_text(column, dialect))
+            .collect();
+        texts.extend(refused_part_texts(table, document, sql, &refused_by_id));
+        for relationship in &schema.relationships {
+            if relationship.from.table_id != table.id {
+                continue;
+            }
+            let to = schema
+                .tables
+                .iter()
+                .find(|to| to.id == relationship.to.table_id);
+            if let Some(to) = to {
+                texts.extend(refused_action_texts(
+                    relationship,
+                    table,
+                    to,
+                    &refused_by_id,
+                ));
+            }
+        }
+        texts
+    };
+    schema
+        .tables
+        .iter()
+        .map(|table| (table.id.clone(), texts_of(table)))
+        .collect()
+}
+
+/// The table as its database takes it, but for its foreign keys.
+fn table_without_refused(
+    whole_table: &Table,
+    document: &Diagram,
+    sql: &dyn SqlDialect,
+    refused_by_id: &RefusedActionsById,
+) -> Table {
+    let dialect = document.dialect;
+    let mut table = whole_table.clone();
+    let refused_checks = refused_checks(whole_table, document, sql, refused_by_id);
+    let is_taken = |check: &Check| {
+        !refused_checks
+            .iter()
+            .any(|(refused_check, _)| refused_check.id == check.id)
+    };
+    table.checks.retain(is_taken);
+    let refused_positions: Vec<usize> = refused_counters(whole_table, dialect, sql)
+        .into_iter()
+        .map(|(position, _)| position)
+        .collect();
+    for (position, column) in table.columns.iter_mut().enumerate() {
+        column.checks.retain(is_taken);
+        column.auto_increment = counts(column, sql) && !refused_positions.contains(&position);
+        if foreign_part_of_default(column.default.as_ref(), dialect).is_some() {
+            column.default = None;
+        }
+        if is_refused_enum(column, &document.schema.enums, sql) {
+            // A text of any value, which may have a key and a default.
+            column.column_type = ColumnType::Named {
+                name: "varchar".to_owned(),
+                params: vec![TypeParameter::Number(255.0)],
+                array_dims: 0,
+                values: None,
+            };
         }
     }
-    texts
+    if let Some(records) = &mut table.records {
+        let lost_counters: Vec<_> = refused_positions
+            .iter()
+            .map(|position| {
+                let column = &whole_table.columns[*position];
+                let counting = column.identity.clone().unwrap_or(DEFAULT_IDENTITY);
+                (column, counting)
+            })
+            .collect();
+        add_counted_values(records, &lost_counters);
+    }
+    for index in &mut table.indexes {
+        let text_ids: Vec<&str> = whole_texts_of(index, whole_table, dialect, sql)
+            .into_iter()
+            .map(|column| column.id.as_str())
+            .collect();
+        for part in &mut index.parts {
+            if let IndexPart::Column {
+                column_id, length, ..
+            } = part
+                && length.is_none()
+                && text_ids.contains(&column_id.as_str())
+            {
+                *length = Some(INDEXED_LETTERS);
+            }
+        }
+    }
+    table
 }
 
 /// The diagram as its database takes it.
 pub(super) fn document_without_refused(document: &Diagram, sql: &dyn SqlDialect) -> Diagram {
+    let refused_by_id = refused_actions(document, sql);
     let mut taken = document.clone();
-    for (table, whole_table) in taken.schema.tables.iter_mut().zip(&document.schema.tables) {
-        let is_taken =
-            |check: &Check| refused_counter_of(check, whole_table, document.dialect, sql).is_none();
-        table.checks.retain(is_taken);
-        for column in &mut table.columns {
-            column.checks.retain(is_taken);
-        }
-        let refused_positions = refused_counters(table, sql);
-        for (position, column) in table.columns.iter_mut().enumerate() {
-            column.auto_increment = counts(column, sql) && !refused_positions.contains(&position);
-        }
-        for column in &mut table.columns {
-            if is_refused_enum(column, &document.schema.enums, sql) {
-                // A text of any value, which may have a key and a default.
-                column.column_type = ColumnType::Named {
-                    name: "varchar".to_owned(),
-                    params: vec![TypeParameter::Number(255.0)],
-                    array_dims: 0,
-                    values: None,
-                };
-            }
-        }
-    }
+    taken.schema.tables = document
+        .schema
+        .tables
+        .iter()
+        .map(|table| table_without_refused(table, document, sql, &refused_by_id))
+        .collect();
     for relationship in &mut taken.schema.relationships {
-        // From the document, whose columns still count.
-        let from = document
-            .schema
-            .tables
-            .iter()
-            .find(|table| table.id == relationship.from.table_id);
-        let refused = from.map_or_else(RefusedActions::default, |from| {
-            refused_actions(relationship, from, sql)
-        });
-        if refused.on_delete {
-            relationship.on_delete = None;
-        }
-        if refused.on_update {
-            relationship.on_update = None;
+        if let Some(refused) = refused_by_id.get(&relationship.id) {
+            if refused.on_delete.is_some() {
+                relationship.on_delete = None;
+            }
+            if refused.on_update.is_some() {
+                relationship.on_update = None;
+            }
         }
         let to = document
             .schema

@@ -9,7 +9,7 @@ import {
   documentWithoutRefused,
   isRefusedTable,
   refusedTableText,
-  refusedTexts,
+  refusedTextsByTable,
 } from "../refused-by-database";
 import { onOneLine, SqlWriter } from "../sql/write-sql";
 import { tablesByDependency } from "../table-order";
@@ -55,7 +55,7 @@ export function blueprintDraft(
   const document = documentWithoutRefused(diagram, sql);
   const writer = new SqlWriter(document, sql);
   const models = draftModels(document.schema.tables, (table) => writer.schemaName(table.schema_id));
-  const refusedTables = new Map(diagram.schema.tables.map((table) => [table.id, table]));
+  const refusedTexts = refusedTextsByTable(diagram, sql);
   const drafts = new Map<Id, DraftTable>();
   // SQL has a way to write one for SQLite, which Laravel's migrations have not.
   const isLeftOut = ({ columns }: Table) =>
@@ -75,7 +75,7 @@ export function blueprintDraft(
       relationships: { belongsTo: [], hasOne: [], hasMany: [] },
       indexes: [],
       omissions: [
-        ...refusedTexts(refusedTables.get(table.id) ?? table, diagram, sql).map(onOneLine),
+        ...(refusedTexts.get(table.id) ?? []).map(onOneLine),
         ...(model.refusedName !== null
           ? [`the table is named ${model.tableName}, since Laravel cannot name it so`]
           : []),

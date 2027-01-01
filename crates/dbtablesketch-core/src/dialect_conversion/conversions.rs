@@ -7,6 +7,7 @@
 use crate::model::Dialect;
 use crate::sqlite_reserved_words::WORDS_NEEDING_QUOTES;
 use crate::sqlserver_reserved_words::SQLSERVER_RESERVED_WORDS;
+use crate::type_catalog::SqliteAffinity;
 
 /// The parameters an entry looks for or gives.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -24,6 +25,16 @@ pub struct StandInType {
     pub name: &'static str,
     /// Its parameters.
     pub params: MappedParams,
+}
+
+/// The types a long text and long bytes get in a key, where the dialect takes only types with a
+/// length there (`keyTypes`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct KeyTypes {
+    /// The type of a long text.
+    pub text: StandInType,
+    /// The type of long bytes.
+    pub bytes: StandInType,
 }
 
 /// How a dialect where no type holds values keeps them (`valuesBecomeChecks`).
@@ -98,6 +109,11 @@ pub struct DialectConversion {
     pub drops_unsigned: bool,
     /// Whether only an `integer` that is its table's whole primary key counts by itself there.
     pub counts_only_integer_primary_key: bool,
+    /// Set where a key takes only types with a length (MySQL, MariaDB and SQL Server).
+    pub key_types: Option<KeyTypes>,
+    /// The type a name that the dialect does not know gets by SQLite's affinity for it, in a
+    /// switch from SQLite, which takes any name.
+    pub types_by_affinity: &'static [(SqliteAffinity, StandInType)],
     /// Set where no type holds values: what an enum column and an array become.
     pub values_become_checks: Option<ValuesAsChecks>,
 }
@@ -163,6 +179,30 @@ const fn nearest_of_each<const COUNT: usize>(
     for_each_name(type_names, nearest_with_params("", to, &[]))
 }
 
+/// An entry for a type written without parameters, which gets the given ones.
+const fn nearest_when_bare(
+    from: &'static str,
+    to: &'static str,
+    to_params: &'static [f64],
+) -> TypeMapping {
+    TypeMapping {
+        from_params: Some(MappedParams::Numbers(&[])),
+        ..nearest_with_params(from, to, to_params)
+    }
+}
+
+const fn stand_in(name: &'static str, params: &'static [f64]) -> StandInType {
+    StandInType {
+        name,
+        params: MappedParams::Numbers(params),
+    }
+}
+
+const MYSQL_KEY_TYPES: KeyTypes = KeyTypes {
+    text: stand_in("varchar", &[255.0]),
+    bytes: stand_in("varbinary", &[255.0]),
+};
+
 const POSTGRESQL_TO_MYSQL_TYPES: &[TypeMapping] = &[
     exact("integer", "int"),
     exact("int", "int"),
@@ -187,6 +227,9 @@ const POSTGRESQL_TO_MYSQL_TYPES: &[TypeMapping] = &[
     nearest_with_params("interval", "varchar", &[64.0]),
     nearest("xml", "text"),
     nearest("tsvector", "text"),
+    // MySQL reads a bare `decimal` as whole numbers.
+    nearest_when_bare("numeric", "decimal", &[38.0, 10.0]),
+    nearest_when_bare("decimal", "decimal", &[38.0, 10.0]),
 ];
 
 /// MySQL's boolean, `tinyint(1)`.
@@ -222,6 +265,9 @@ const MYSQL_TO_POSTGRESQL_TYPES: &[TypeMapping] = &[
     exact("longtext", "text"),
     nearest("year", "smallint"),
     nearest_with_params("bit", "boolean", &[]),
+    // Without values, which would have become an enum.
+    nearest_with_params("enum", "text", &[]),
+    nearest_with_params("set", "text", &[]),
 ];
 
 // MariaDB's own entries, checked before MySQL's list for the same pair.
@@ -245,24 +291,55 @@ const MARIADB_TO_MYSQL_TYPES: &[TypeMapping] = &[
 // MySQL's other name for the type, which MariaDB does not read.
 const MYSQL_TO_MARIADB_TYPES: &[TypeMapping] = &[exact("geomcollection", "geometrycollection")];
 
+/// PostgreSQL's time in UTC, as a switch from SQL Server writes it.
+const POSTGRESQL_UTC_TIME: &str = "timezone('utc', now())";
+
 const POSTGRESQL_TO_MYSQL_DEFAULTS: &[(&str, &str)] = &[
     ("now()", "CURRENT_TIMESTAMP"),
+    ("clock_timestamp()", "CURRENT_TIMESTAMP"),
+    ("statement_timestamp()", "CURRENT_TIMESTAMP"),
+    ("transaction_timestamp()", "CURRENT_TIMESTAMP"),
     ("gen_random_uuid()", "uuid()"),
+    ("uuid_generate_v4()", "uuid()"),
+    ("uuid_generate_v1()", "uuid()"),
+    // A time of day there, the whole moment in MySQL.
+    ("localtime", "curtime()"),
+    (POSTGRESQL_UTC_TIME, "utc_timestamp()"),
 ];
+
+/// What MySQL and MariaDB write otherwise than PostgreSQL, which reads `CURRENT_TIMESTAMP(6)` too.
+/// `mariadb-dump` writes `current_timestamp()`, which PostgreSQL refuses.
 const MYSQL_TO_POSTGRESQL_DEFAULTS: &[(&str, &str)] = &[
     ("current_timestamp", "now()"),
-    ("uuid()", "gen_random_uuid()"),
-];
-const POSTGRESQL_TO_MARIADB_DEFAULTS: &[(&str, &str)] = &[
-    ("now()", "CURRENT_TIMESTAMP"),
-    ("gen_random_uuid()", "uuid()"),
-];
-// `mariadb-dump` writes `current_timestamp()`, which PostgreSQL refuses.
-const MARIADB_TO_POSTGRESQL_DEFAULTS: &[(&str, &str)] = &[
-    ("current_timestamp", "now()"),
     ("current_timestamp()", "now()"),
+    ("now(0)", "now()"),
+    ("localtimestamp()", "now()"),
+    ("localtime", "now()"),
+    ("localtime()", "now()"),
+    ("now(1)", "CURRENT_TIMESTAMP(1)"),
+    ("now(2)", "CURRENT_TIMESTAMP(2)"),
+    ("now(3)", "CURRENT_TIMESTAMP(3)"),
+    ("now(4)", "CURRENT_TIMESTAMP(4)"),
+    ("now(5)", "CURRENT_TIMESTAMP(5)"),
+    ("now(6)", "CURRENT_TIMESTAMP(6)"),
+    ("localtime(1)", "CURRENT_TIMESTAMP(1)"),
+    ("localtime(2)", "CURRENT_TIMESTAMP(2)"),
+    ("localtime(3)", "CURRENT_TIMESTAMP(3)"),
+    ("localtime(4)", "CURRENT_TIMESTAMP(4)"),
+    ("localtime(5)", "CURRENT_TIMESTAMP(5)"),
+    ("localtime(6)", "CURRENT_TIMESTAMP(6)"),
+    ("curdate()", "CURRENT_DATE"),
+    ("current_date()", "CURRENT_DATE"),
+    ("curtime()", "CURRENT_TIME"),
+    ("current_time()", "CURRENT_TIME"),
+    ("utc_timestamp()", POSTGRESQL_UTC_TIME),
     ("uuid()", "gen_random_uuid()"),
+    ("uuid_v4()", "gen_random_uuid()"),
+    ("uuid_v7()", "gen_random_uuid()"),
 ];
+
+const MARIADB_TO_MYSQL_DEFAULTS: &[(&str, &str)] =
+    &[("uuid_v4()", "uuid()"), ("uuid_v7()", "uuid()")];
 
 // SQLite reads a type name only by its affinity, so a name whose affinity suits its family stays
 // and the rest become the nearest name that does (DB-10.8). The lists serve all three dialects,
@@ -382,6 +459,22 @@ const TO_SQLITE_DEFAULTS: &[(&str, &str)] = &[
     ("gen_random_uuid()", SQLITE_RANDOM_HEX),
     ("uuid_generate_v4()", SQLITE_RANDOM_HEX),
     ("uuid_v4()", SQLITE_RANDOM_HEX),
+    ("uuid_v7()", SQLITE_RANDOM_HEX),
+    ("uuid_generate_v1()", SQLITE_RANDOM_HEX),
+    ("clock_timestamp()", "CURRENT_TIMESTAMP"),
+    ("statement_timestamp()", "CURRENT_TIMESTAMP"),
+    ("transaction_timestamp()", "CURRENT_TIMESTAMP"),
+    (POSTGRESQL_UTC_TIME, "CURRENT_TIMESTAMP"),
+    ("utc_timestamp()", "CURRENT_TIMESTAMP"),
+    ("localtime", "CURRENT_TIMESTAMP"),
+    ("localtime()", "CURRENT_TIMESTAMP"),
+    ("localtime(0)", "CURRENT_TIMESTAMP"),
+    ("localtime(1)", "CURRENT_TIMESTAMP"),
+    ("localtime(2)", "CURRENT_TIMESTAMP"),
+    ("localtime(3)", "CURRENT_TIMESTAMP"),
+    ("localtime(4)", "CURRENT_TIMESTAMP"),
+    ("localtime(5)", "CURRENT_TIMESTAMP"),
+    ("localtime(6)", "CURRENT_TIMESTAMP"),
 ];
 
 /// An entry for a plain integer name of SQLite, written without its display width.
@@ -411,19 +504,8 @@ const SQLITE_TO_MYSQL_BOOLEAN: &[TypeMapping] = &[TypeMapping {
     ..exact("tinyint", "tinyint")
 }];
 
-/// An entry for a type written without parameters, which gets the given ones.
-const fn nearest_when_bare(
-    from: &'static str,
-    to: &'static str,
-    to_params: &'static [f64],
-) -> TypeMapping {
-    TypeMapping {
-        from_params: Some(MappedParams::Numbers(&[])),
-        ..nearest_with_params(from, to, to_params)
-    }
-}
-
 const SQLITE_TO_MYSQL_TYPES: &[TypeMapping] = &[
+    nearest_with_params("vector", "blob", &[]),
     exact("real", "double"),
     // MySQL refuses a `varchar` without a length and reads a bare `decimal` as whole numbers.
     nearest_when_bare("varchar", "varchar", &[255.0]),
@@ -432,6 +514,7 @@ const SQLITE_TO_MYSQL_TYPES: &[TypeMapping] = &[
 ];
 
 const SQLITE_TO_POSTGRESQL_OWN_TYPES: &[TypeMapping] = &[
+    nearest_with_params("vector", "bytea", &[]),
     exact("real", "double precision"),
     exact("double", "double precision"),
     exact("float", "double precision"),
@@ -440,11 +523,15 @@ const SQLITE_TO_POSTGRESQL_OWN_TYPES: &[TypeMapping] = &[
 const SQLITE_TO_MYSQL_DEFAULTS: &[(&str, &str)] = &[
     (SQLITE_RANDOM_HEX, "uuid()"),
     ("datetime('now')", "CURRENT_TIMESTAMP"),
+    ("date('now')", "CURRENT_DATE"),
+    ("time('now')", "CURRENT_TIME"),
 ];
 const SQLITE_TO_POSTGRESQL_DEFAULTS: &[(&str, &str)] = &[
     (SQLITE_RANDOM_HEX, "gen_random_uuid()"),
     ("datetime('now')", "now()"),
     ("current_timestamp", "now()"),
+    ("date('now')", "CURRENT_DATE"),
+    ("time('now')", "CURRENT_TIME"),
 ];
 
 /// What a pair that sets nothing of its own does: every fact off.
@@ -458,6 +545,8 @@ const PLAIN_CONVERSION: DialectConversion = DialectConversion {
     keeps_display_widths: false,
     drops_unsigned: false,
     counts_only_integer_primary_key: false,
+    key_types: None,
+    types_by_affinity: &[],
     values_become_checks: None,
 };
 
@@ -498,6 +587,14 @@ const SQLITE_TO_MYSQL: DialectConversion = DialectConversion {
         SQLITE_TO_MYSQL_TYPES,
     ],
     default_functions: &[SQLITE_TO_MYSQL_DEFAULTS],
+    key_types: Some(MYSQL_KEY_TYPES),
+    types_by_affinity: &[
+        (SqliteAffinity::Integer, stand_in("bigint", &[])),
+        (SqliteAffinity::Text, stand_in("text", &[])),
+        (SqliteAffinity::Blob, stand_in("blob", &[])),
+        (SqliteAffinity::Real, stand_in("double", &[])),
+        (SqliteAffinity::Numeric, stand_in("decimal", &[19.0, 4.0])),
+    ],
     // SQLite takes any type name, so a `tinyint(1)` from MySQL is still written that way.
     keeps_display_widths: true,
     ..PLAIN_CONVERSION
@@ -764,7 +861,7 @@ const fn rewritten_to<const COUNT: usize>(
     defaults
 }
 
-const CURRENT_TIME_EXPRESSIONS: [&str; 31] = [
+const CURRENT_TIME_EXPRESSIONS: [&str; 40] = [
     "now",
     "now()",
     "now(0)",
@@ -792,6 +889,15 @@ const CURRENT_TIME_EXPRESSIONS: [&str; 31] = [
     "localtimestamp(4)",
     "localtimestamp(5)",
     "localtimestamp(6)",
+    "localtime",
+    "localtime()",
+    "localtime(0)",
+    "localtime(1)",
+    "localtime(2)",
+    "localtime(3)",
+    "localtime(4)",
+    "localtime(5)",
+    "localtime(6)",
     "clock_timestamp()",
     "statement_timestamp()",
     "transaction_timestamp()",
@@ -832,9 +938,9 @@ const TO_SQLSERVER: DialectConversion = DialectConversion {
     to: Dialect::Sqlserver,
     default_functions: &[
         &rewritten_to(CURRENT_TIME_EXPRESSIONS, "sysdatetime()"),
-        &[("utc_timestamp()", "sysutcdatetime()")],
+        &rewritten_to(["utc_timestamp()", POSTGRESQL_UTC_TIME], "sysutcdatetime()"),
         &rewritten_to(
-            ["curdate()", "current_date", "current_date()"],
+            ["curdate()", "current_date", "current_date()", "date('now')"],
             CURRENT_DATE_IN_SQLSERVER,
         ),
         &rewritten_to(
@@ -857,6 +963,7 @@ const TO_SQLSERVER: DialectConversion = DialectConversion {
                 "current_time(4)",
                 "current_time(5)",
                 "current_time(6)",
+                "time('now')",
             ],
             CURRENT_TIME_OF_DAY_IN_SQLSERVER,
         ),
@@ -891,6 +998,10 @@ const TO_SQLSERVER: DialectConversion = DialectConversion {
             is_exact: false,
         },
     ],
+    key_types: Some(KeyTypes {
+        text: stand_in("nvarchar", &[255.0]),
+        bytes: stand_in("varbinary", &[255.0]),
+    }),
     drops_unsigned: true,
     values_become_checks: Some(SQLSERVER_VALUES_AS_CHECKS),
     ..PLAIN_CONVERSION
@@ -1025,6 +1136,8 @@ const SQLSERVER_TO_POSTGRESQL_OWN_TYPES: &[TypeMapping] = &[
     exact_with_params("uniqueidentifier", "uuid", &[]),
     exact_with_params("json", "jsonb", &[]),
     nearest_with_params("vector", "text", &[]),
+    nearest_with_params("set", "text", &[]),
+    nearest_with_params("enum", "text", &[]),
 ];
 const SQLSERVER_BYTES_NAMES: [&str; 5] = [
     "varbinary",
@@ -1135,6 +1248,7 @@ const SQLSERVER_TO_MYSQL: DialectConversion = DialectConversion {
         "utc_timestamp()",
         "uuid()",
     )],
+    key_types: Some(MYSQL_KEY_TYPES),
     type_limits: &[
         longer_than_255("char", "varchar"),
         longer_than_255("binary", "varbinary"),
@@ -1151,13 +1265,15 @@ pub static DIALECT_CONVERSIONS: &[DialectConversion] = &[
         to: Dialect::Mysql,
         types: &[POSTGRESQL_TO_MYSQL_TYPES],
         default_functions: &[POSTGRESQL_TO_MYSQL_DEFAULTS],
+        key_types: Some(MYSQL_KEY_TYPES),
         ..PLAIN_CONVERSION
     },
     DialectConversion {
         from: Dialect::Postgresql,
         to: Dialect::Mariadb,
         types: &[POSTGRESQL_TO_MARIADB_OWN_TYPES, POSTGRESQL_TO_MYSQL_TYPES],
-        default_functions: &[POSTGRESQL_TO_MARIADB_DEFAULTS],
+        default_functions: &[POSTGRESQL_TO_MYSQL_DEFAULTS],
+        key_types: Some(MYSQL_KEY_TYPES),
         ..PLAIN_CONVERSION
     },
     DialectConversion {
@@ -1171,7 +1287,7 @@ pub static DIALECT_CONVERSIONS: &[DialectConversion] = &[
         from: Dialect::Mariadb,
         to: Dialect::Postgresql,
         types: &[MARIADB_TO_POSTGRESQL_OWN_TYPES, MYSQL_TO_POSTGRESQL_TYPES],
-        default_functions: &[MARIADB_TO_POSTGRESQL_DEFAULTS],
+        default_functions: &[MYSQL_TO_POSTGRESQL_DEFAULTS],
         ..PLAIN_CONVERSION
     },
     DialectConversion {
@@ -1186,7 +1302,7 @@ pub static DIALECT_CONVERSIONS: &[DialectConversion] = &[
         from: Dialect::Mariadb,
         to: Dialect::Mysql,
         types: &[MARIADB_TO_MYSQL_TYPES],
-        default_functions: &[],
+        default_functions: &[MARIADB_TO_MYSQL_DEFAULTS],
         keeps_display_widths: true,
         ..PLAIN_CONVERSION
     },
@@ -1208,6 +1324,8 @@ pub static DIALECT_CONVERSIONS: &[DialectConversion] = &[
             TO_SQLITE_NUMERIC_TYPES,
             TO_SQLITE_DATETIME_TYPES,
         ],
+        // A time of day in PostgreSQL alone.
+        default_functions: &[&[("localtime", "CURRENT_TIME")], TO_SQLITE_DEFAULTS],
         ..TO_SQLITE
     },
     DialectConversion {
@@ -1230,6 +1348,13 @@ pub static DIALECT_CONVERSIONS: &[DialectConversion] = &[
             MYSQL_TO_POSTGRESQL_TYPES,
         ],
         default_functions: &[SQLITE_TO_POSTGRESQL_DEFAULTS],
+        types_by_affinity: &[
+            (SqliteAffinity::Integer, stand_in("bigint", &[])),
+            (SqliteAffinity::Text, stand_in("text", &[])),
+            (SqliteAffinity::Blob, stand_in("bytea", &[])),
+            (SqliteAffinity::Real, stand_in("double precision", &[])),
+            (SqliteAffinity::Numeric, stand_in("numeric", &[])),
+        ],
         ..PLAIN_CONVERSION
     },
     DialectConversion {
@@ -1294,6 +1419,25 @@ pub static DIALECT_CONVERSIONS: &[DialectConversion] = &[
             TO_SQLSERVER_BYTES_TYPES,
             TO_SQLSERVER_SHAPE_TYPES,
             TO_SQLSERVER_OTHER_TYPES,
+        ],
+        types_by_affinity: &[
+            (SqliteAffinity::Integer, stand_in("bigint", &[])),
+            (
+                SqliteAffinity::Text,
+                StandInType {
+                    name: "nvarchar",
+                    params: MAX,
+                },
+            ),
+            (
+                SqliteAffinity::Blob,
+                StandInType {
+                    name: "varbinary",
+                    params: MAX,
+                },
+            ),
+            (SqliteAffinity::Real, stand_in("float", &[])),
+            (SqliteAffinity::Numeric, stand_in("decimal", &[38.0, 10.0])),
         ],
         ..TO_SQLSERVER
     },

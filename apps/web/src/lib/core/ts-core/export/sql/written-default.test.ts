@@ -37,14 +37,38 @@ describe("defaults of MySQL", () => {
     expect(writtenDefault(value, typeOf("text"), mysqlDialect)).toBe(written);
   });
 
-  test("DR-08.7 only the names of the current date and time go without parentheses", () => {
-    const written = (value: string) =>
-      writtenDefault({ kind: "expression", value }, typeOf("date"), mysqlDialect);
-    expect(written("CURRENT_TIMESTAMP(6)")).toBe("CURRENT_TIMESTAMP(6)");
-    expect(written("localtime")).toBe("localtime");
-    expect(written("CURRENT_DATE")).toBe("(CURRENT_DATE)");
-    expect(written("current_time(6)")).toBe("(current_time(6))");
+  test.each<[string, ColumnType, string]>([
+    ["CURRENT_TIMESTAMP(6)", typeOf("datetime", [6]), "CURRENT_TIMESTAMP(6)"],
+    ["CURRENT_TIMESTAMP", typeOf("datetime", [3]), "CURRENT_TIMESTAMP(3)"],
+    ["now(6)", typeOf("TIMESTAMP"), "now()"],
+    ["now()", typeOf("datetime"), "now()"],
+    ["localtime", typeOf("datetime"), "localtime"],
+    ["CURRENT_TIMESTAMP", typeOf("date"), "(CURRENT_TIMESTAMP)"],
+    ["CURRENT_DATE", typeOf("date"), "(CURRENT_DATE)"],
+    ["current_time(6)", typeOf("time", [6]), "(current_time(6))"],
+  ])(
+    "DR-08.7 the default %s goes bare only in a moment of as many digits",
+    (value, type, written) => {
+      const expression: Default = { kind: "expression", value };
+      expect(writtenDefault(expression, type, mysqlDialect)).toBe(written);
+      expect(writtenDefault(expression, type, mariadbDialect)).toBe(written);
+    },
+  );
+
+  test("DR-08.7 an array is a list of JSON", () => {
+    const type = { ...typeOf("text"), array_dims: 1 };
+    expect(writtenDefault({ kind: "string", value: "{a,b}" }, type, mysqlDialect)).toBe(
+      `('["a", "b"]')`,
+    );
   });
+});
+
+test("DR-08.7 PostgreSQL reads 1 and 0 as booleans only when they are written so", () => {
+  const written = (value: number, typeName: string) =>
+    writtenDefault({ kind: "number", value }, typeOf(typeName), postgresqlDialect);
+  expect(written(1, "boolean")).toBe("TRUE");
+  expect(written(0, "BOOL")).toBe("FALSE");
+  expect(written(1, "integer")).toBe("1");
 });
 
 test("DR-08.7 PostgreSQL has double only as double precision", () => {

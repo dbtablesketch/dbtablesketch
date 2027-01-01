@@ -15,9 +15,8 @@ import {
   isRefusedEnum,
   refusedActions,
   refusedActionText,
-  refusedCheckTexts,
-  refusedCounterTexts,
   refusedEnumText,
+  refusedPartTexts,
 } from "../refused-by-database";
 import { writtenDefault } from "../sql/sql-dialect";
 import { manyToManyText, onOneLine, SqlWriter } from "../sql/write-sql";
@@ -225,8 +224,7 @@ class MigrationWriter {
       comments: [
         ...this.headerComments(),
         ...this.enumComments(table),
-        ...this.counterComments(table),
-        ...this.checkComments(table),
+        ...this.refusedPartComments(table),
         ...this.relationshipComments(table),
       ],
       up: this.tableBlocks(table, foreignKeys),
@@ -256,25 +254,18 @@ class MigrationWriter {
       .map((column) => onOneLine(refusedEnumText(column, this.document.dialect)));
   }
 
-  /** The columns the database does not let count as well. */
-  private counterComments({ id }: Table): string[] {
+  /** The counters, defaults, checks and indexes the database takes otherwise or not at all. */
+  private refusedPartComments({ id }: Table): string[] {
     const wholeTable = this.wholeTables.get(id);
     return wholeTable
-      ? refusedCounterTexts(wholeTable, this.document.dialect, this.laravel.sql).map(onOneLine)
-      : [];
-  }
-
-  /** The checks the database refuses. */
-  private checkComments({ id }: Table): string[] {
-    const wholeTable = this.wholeTables.get(id);
-    return wholeTable
-      ? refusedCheckTexts(wholeTable, this.document.dialect, this.laravel.sql).map(onOneLine)
+      ? refusedPartTexts(wholeTable, this.wholeDocument, this.laravel.sql).map(onOneLine)
       : [];
   }
 
   /** What the table's file says of its relationships otherwise than the diagram, and why. */
   private relationshipComments(table: Table): string[] {
     const { writer } = this.context;
+    const refusedById = refusedActions(this.wholeDocument, this.laravel.sql);
     return this.wholeDocument.schema.relationships.flatMap((relationship) => {
       const to = this.wholeTables.get(relationship.to.table_id);
       if (relationship.from.table_id !== table.id || !to) {
@@ -288,8 +279,8 @@ class MigrationWriter {
       if (!isExported) {
         return [onOneLine(`${foreignKey} is left out, since ${to.name} is not in this export`)];
       }
-      return refusedActions(relationship, table, this.laravel.sql).map((action) =>
-        onOneLine(refusedActionText(foreignKey, action, this.document.dialect)),
+      return (refusedById.get(relationship.id) ?? []).map((action) =>
+        onOneLine(refusedActionText(foreignKey, relationship, action)),
       );
     });
   }

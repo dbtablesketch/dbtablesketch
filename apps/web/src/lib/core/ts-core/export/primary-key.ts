@@ -1,5 +1,5 @@
 // The primary key of a table as the exports write it.
-import type { Id, Index, Table } from "@dbtablesketch/core-protocol";
+import type { Column, Id, Index, Table } from "@dbtablesketch/core-protocol";
 
 import type { SqlDialect } from "./sql/sql-dialect";
 
@@ -19,4 +19,16 @@ export function orderedPrimaryIndex(table: Table, sql: SqlDialect): Index | unde
   return sql.ordersPrimaryKeys && index?.parts.length === primaryKeyColumnIds(table).length
     ? index
     : undefined;
+}
+
+/** Whether a key starts with the column. */
+export function startsKey(table: Table, column: Column): boolean {
+  return (
+    column.unique ||
+    primaryKeyColumnIds(table)[0] === column.id ||
+    table.indexes.some(
+      ({ parts: [first] }) =>
+        first !== undefined && "column_id" in first && first.column_id === column.id,
+    )
+  );
 }

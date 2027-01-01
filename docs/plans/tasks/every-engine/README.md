@@ -70,7 +70,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 
 - [x] Plan drafted 2027-01-02.
 - [x] Part 1 The table of features and engines, and every type (2027-01-02; CI on its commit still open)
-- [ ] Part 2 Every switch from one engine to another
+- [x] Part 2 Every switch from one engine to another (2027-01-02; CI on its commit still open)
 - [ ] Part 3 Out and in again
 - [ ] Part 4 The same walk in the browser on each engine
 - [ ] Part 5 On a server, and ready
@@ -82,18 +82,19 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 
 ## Handoff
 
-- Done: part 1.
-  - `docs/plans/engine-coverage.md` has a row for each feature and no empty cell: 184 cells with tests, 26 that do not apply with the reason, 60 `none yet (part N)`. `scripts/engine-coverage.ts` and its test hold it; the criterion is DR-08.7.
-  - `every-type-cases.ts` (in `apps/web/src/lib/core/ts-core/export/`) makes a diagram for each engine from its catalog: every type by every name, arrays, unsigned, a counting key of each type that counts, every default of the catalog or of a switch, plain defaults, and every kind of index. `every-type-on-databases.test.ts` runs each table in the job `sql`. When a table is refused, its columns and indexes run one by one, so the failure names all of them. `every-type-cases.test.ts` fails when a new type or function has no case, and compares the SQL of both cores.
-  - Left out, with reasons in `typesLeftOut`: `geometry` and `geography` of PostgreSQL, `vector` of MySQL, `json` and `vector` of SQL Server.
-  - Found by reading the exporter, and mended in both cores: MySQL refuses `CURRENT_DATE` and `CURRENT_TIME` as defaults without parentheses, and every plain default on `text`, `json`, blob and spatial columns (`writtenDefault`, `written_default`; Laravel, Blueprint and AdonisJS too). PostgreSQL has no type `double`, a name its catalog takes; it is written as `double precision`.
-- Not run yet: CI on part 1's commit is open. On the laptop the new tests ran on SQLite alone, and eslint and the changed unit tests passed. MySQL, MariaDB, PostgreSQL and SQL Server have not run `every-type-on-databases.test.ts`, no Rust was compiled, the comparison of both cores needs the WebAssembly modules, and `adonisjs-columns.json` was changed by hand for two cases.
-- Checked by the adviser on its commit and Handoff were read; the runs on the real databases were still open
-- Left: parts 2 to 5.
-- For part 2: first read the check runs of part 1's commit and mend what failed, above all the jobs `sql`. Should a database refuse a type, mend it, or list it in `typesLeftOut` and in note 1 of the table. Then merge `fix/mysql-conversion` (#1595) if it is not in develop yet. Likely failures of a switch, seen in the code and not tried:
-  - An index keeps its method, so `fulltext` or `spatial` from MySQL becomes `USING fulltext` in PostgreSQL.
-  - `datetime(6)` with `CURRENT_TIMESTAMP` is refused by MySQL, which wants the same digits in both.
-- For part 3: MySQL's InnoDB takes no `SET DEFAULT` on a foreign key, and nothing in the export says so (not tried).
+- Done: parts 1 and 2. Part 2 merged `fix/mysql-conversion` (#1595) in, and its test of switched templates became the test of all 20 switches.
+  - `every-switch-cases.ts` (in `apps/web/src/lib/core/ts-core/export/`) has each switch with the hard cases of its first database and the five templates; `sql-on-databases.test.ts` runs them in the job `sql`, once without sample data and once twice over with every option. `switch-hard-cases.ts` has the new hard cases of PostgreSQL and MySQL. `every-switch-cases.test.ts` switches there and back, and compares the report and the SQL of both cores.
+  - The switch (`dialect-conversion/`): checks, indexed expressions and expressions in sample rows are converted (`convert-expression.ts`), a long text in a key gets a length, SQLite's free type names go by their affinity, more default functions are known, and rows get the numbers of a counter that is lost.
+  - The export: what a database refuses is left out with a comment (`refused-by-database.ts`, `foreign-expressions.ts`, `cascade-paths.ts`), and arrays, bytes, offsets and booleans are written its way (`sql/sample-values.ts`). The Rust twins have the same names.
+- Not run yet: everything of part 2 on MySQL, MariaDB, PostgreSQL 15 and 19 and SQL Server, all Rust (formatted, never compiled), svelte-check, the comparison of both cores, and the size budgets of the WebAssembly modules, which grew. On the laptop: the unit tests of the changed folders, eslint, the job's tests on SQLite, and the switches to PostgreSQL on an in-process PostgreSQL (PGlite) in the scratch folder, before `desk_floor_known` was added.
+- CI of part 1's commit `a6f72750`, when part 2 ended: MySQL 8.4 passed, the other databases had not finished. The failures of `docker passed`, `release passed` and `website passed` there are jobs that were cancelled.
+- Left: parts 3 to 5.
+- For part 3: first read the check runs of part 2's commit. Likely to fail, in this order:
+  - Rust that does not compile or clippy refuses, then `every-switch-cases.test.ts` where the cores differ.
+  - MySQL may refuse the check `desk_floor_known`: its column has a foreign key with `ON DELETE CASCADE`. The manual forbids checks on columns of every action, this code only of those that change the column. If it is refused, add `cascade` on delete to `changedColumnIds` and `changed_column_ids`.
+  - SQL Server: `CascadePaths` takes both actions of a foreign key as one way, which may leave out more than it must.
+- Known limits: a function in a check that no list knows is kept as it is, and so is a sample value that calls one, such as `ST_GeomFromText`. MySQL's shapes other than `point` and `polygon` have no type in PostgreSQL without PostGIS. The types of `every-type-cases.ts` are not switched.
+- MySQL's missing `SET DEFAULT`, which part 1 noted for part 3, is done.
 - Decisions: D1 to D2.
-- Files: those above, `.github/workflows/ci.yml` (one more test file in the job `sql`), `scripts/engine-coverage.ts`.
+- Files: those above, `packages/core-protocol/fixtures/dialect-conversion/expressions.json`, `docs/plans/engine-coverage.md` (note 16).
 - Open questions: none.

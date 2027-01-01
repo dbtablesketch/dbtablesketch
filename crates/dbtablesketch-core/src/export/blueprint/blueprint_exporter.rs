@@ -18,7 +18,7 @@ use super::yaml_text::{YamlValue, yaml_line};
 use crate::export::laravel::column_types::{LaravelDialect, laravel_dialect_for};
 use crate::export::laravel::columns::LaravelColumnContext;
 use crate::export::refused_by_database::{
-    document_without_refused, is_refused_table, refused_table_text, refused_texts,
+    document_without_refused, is_refused_table, refused_table_text, refused_texts_by_table,
 };
 use crate::export::sql::{SqlWriter, on_one_line};
 use crate::export::table_order::tables_by_dependency;
@@ -32,20 +32,17 @@ fn is_left_out(table: &Table, laravel: &LaravelDialect) -> bool {
     table.columns.is_empty() && !laravel.takes_tables_without_columns
 }
 
-/// The model of a table with its columns; `whole_table` is the table with what the database
-/// refuses.
+/// The model of a table with its columns; `refused_texts` says what the database takes otherwise
+/// than the diagram has it.
 fn draft_of<'document>(
     table: &'document Table,
     model: DraftModel,
-    whole_table: &Table,
+    refused_texts: &[String],
     diagram: &Diagram,
     laravel: &'static LaravelDialect,
     writer: &SqlWriter<'_>,
 ) -> DraftTable<'document> {
-    let mut omissions: Vec<String> = refused_texts(whole_table, diagram, laravel.sql)
-        .iter()
-        .map(|text| on_one_line(text))
-        .collect();
+    let mut omissions: Vec<String> = refused_texts.iter().map(|text| on_one_line(text)).collect();
     if model.refused_name.is_some() {
         omissions.push(format!(
             "the table is named {}, since Laravel cannot name it so",
@@ -140,13 +137,17 @@ fn blueprint_draft(
     let document = document_without_refused(diagram, laravel.sql);
     let writer = SqlWriter::new(&document, laravel.sql);
     let tables = &document.schema.tables;
-    // The copy has the diagram's tables in the diagram's order.
+    let refused_texts = refused_texts_by_table(diagram, laravel.sql);
     let mut drafts: Vec<DraftTable<'_>> =
         draft_models(tables, |table| writer.schema_name(table.schema_id.as_ref()))
             .into_iter()
-            .zip(tables.iter().zip(&diagram.schema.tables))
-            .map(|(model, (table, whole_table))| {
-                draft_of(table, model, whole_table, diagram, laravel, &writer)
+            .zip(tables)
+            .map(|(model, table)| {
+                let refused_texts = refused_texts
+                    .get(&table.id)
+                    .map(Vec::as_slice)
+                    .unwrap_or_default();
+                draft_of(table, model, refused_texts, diagram, laravel, &writer)
             })
             .collect();
     let order = tables_by_dependency(&document);

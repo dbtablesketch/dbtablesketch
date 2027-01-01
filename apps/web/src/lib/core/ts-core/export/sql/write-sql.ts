@@ -23,14 +23,20 @@ import type {
 import { generatedIndexName, shortenedName } from "../../index-names";
 import { isDefaultSchemaName, schemaNameKey } from "../../schema-names";
 import { orderedPrimaryIndex, primaryKeyColumnIds } from "../primary-key";
-import { documentWithoutRefused, isRefusedTable, refusedTexts } from "../refused-by-database";
+import {
+  documentWithoutRefused,
+  isRefusedTable,
+  refusedTextsByTable,
+} from "../refused-by-database";
 import {
   hasExpressionPart,
+  isBooleanType,
   writtenDefault,
   type DescribedPlace,
   type SqlColumnContext,
   type SqlDialect,
 } from "./sql-dialect";
+import { arrayAsJson, bytesDigits, holdsBytes, timeWithWholeOffset } from "./sample-values";
 import { timeInUtc } from "./time-in-utc";
 
 /** The export dialog's SQL options (09-core-interface.md, Export). */
@@ -71,6 +77,8 @@ export class SqlWriter {
   readonly tables: Map<Id, Table>;
   /** The names of the `CREATE INDEX` statements where index names are global, by index. */
   private readonly globalIndexNames: Map<Index, string>;
+  /** What each table has otherwise than the diagram, once it is asked for. */
+  private refusedTexts: Map<Id, string[]> | null = null;
 
   constructor(
     private readonly document: Diagram,
@@ -223,12 +231,8 @@ export class SqlWriter {
 
   /** What the table has otherwise than the diagram, as `--` lines. */
   private refusedLines(table: Table): string[] {
-    const wholeTable = this.wholeDocument.schema.tables.find(({ id }) => id === table.id);
-    return wholeTable
-      ? refusedTexts(wholeTable, this.wholeDocument, this.sql).map(
-          (text) => `-- ${onOneLine(text)}`,
-        )
-      : [];
+    this.refusedTexts ??= refusedTextsByTable(this.wholeDocument, this.sql);
+    return (this.refusedTexts.get(table.id) ?? []).map((text) => `-- ${onOneLine(text)}`);
   }
 
   /** The types of the named enums, then those of the enum columns with their own values (CO-09.2). */
@@ -643,27 +647,44 @@ export class SqlWriter {
     return words.join(" ");
   }
 
+  /** A sample text as the column's type reads it. */
+  private sampleText(text: string, { type }: Column): string {
+    const { sql } = this;
+    if (type.array_dims > 0) {
+      return sql.keepsArraysAsJson ? arrayAsJson(text) : text;
+    }
+    const typeName = "name" in type ? type.name.toLowerCase() : "";
+    if (sql.writesWholeOffsets && typeName === "datetimeoffset") {
+      return timeWithWholeOffset(text);
+    }
+    return sql.writesDatetimesInUtc && typeName === "datetime" ? timeInUtc(text) : text;
+  }
+
   private recordValue(value: RecordValue, column: Column | undefined): string {
     if (value === null) {
       return "NULL";
     }
+    const { sql } = this;
+    const isOfBytes = column !== undefined && holdsBytes(this.document.dialect, column);
     if (typeof value === "string") {
-      const isDatetime =
-        column !== undefined &&
-        "name" in column.type &&
-        column.type.name.toLowerCase() === "datetime" &&
-        column.type.array_dims === 0;
-      return this.sql.quoteText(
-        this.sql.writesDatetimesInUtc && isDatetime ? timeInUtc(value) : value,
-      );
+      const digits = isOfBytes ? bytesDigits(value, false) : null;
+      if (digits !== null) {
+        return sql.bytesValue(digits);
+      }
+      const text = sql.quoteText(column ? this.sampleText(value, column) : value);
+      return isOfBytes && sql.textAsBytes ? sql.textAsBytes(text) : text;
     }
     if (typeof value === "number") {
-      return String(value);
+      const isBoolean = column !== undefined && isBooleanType(column.type);
+      return !sql.readsNumbersAsBooleans && isBoolean && (value === 0 || value === 1)
+        ? sql.defaultValue({ kind: "boolean", value: value === 1 })
+        : String(value);
     }
     if (typeof value === "boolean") {
-      return this.sql.defaultValue({ kind: "boolean", value });
+      return sql.defaultValue({ kind: "boolean", value });
     }
-    return value.expression;
+    const digits = isOfBytes ? bytesDigits(value.expression, true) : null;
+    return digits === null ? value.expression : sql.bytesValue(digits);
   }
 
   private recordStatements(table: Table): string | null {

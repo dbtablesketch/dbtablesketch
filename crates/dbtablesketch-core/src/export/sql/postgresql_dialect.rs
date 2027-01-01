@@ -105,6 +105,22 @@ impl SqlDialect for PostgreSqlDialect {
         }
     }
 
+    fn reads_numbers_as_booleans(&self) -> bool {
+        false
+    }
+
+    fn bytes_value(&self, digits: &str) -> String {
+        format!("'\\x{digits}'")
+    }
+
+    fn refused_index_reason(&self, index: &Index, _table: &Table) -> Option<String> {
+        index
+            .method
+            .as_deref()
+            .filter(|method| method.eq_ignore_ascii_case("fulltext"))
+            .map(|_| "is a full-text index, which PostgreSQL makes on a tsvector".to_string())
+    }
+
     fn has_enum_types(&self) -> bool {
         true
     }
@@ -134,7 +150,10 @@ impl SqlDialect for PostgreSqlDialect {
             .as_deref()
             .filter(|method| !method.is_empty())
             .map_or_else(String::new, |method| {
-                format!(" USING {}", method.to_lowercase())
+                // A shape has its index in `gist`, where MySQL and SQL Server have one of its own.
+                let method = method.to_lowercase();
+                let name = if method == "spatial" { "gist" } else { &method };
+                format!(" USING {name}")
             });
         let kind = if index.kind == IndexKind::Unique {
             "UNIQUE INDEX"

@@ -77,6 +77,9 @@ export const defaultCases: Record<TestedDialect, readonly DefaultCase[]> = {
   postgresql: [
     defaultCase("now()", "timestamptz"),
     defaultCase("CURRENT_TIMESTAMP", "timestamptz"),
+    ...[1, 2, 3, 4, 5, 6].map((digits) =>
+      defaultCase(`CURRENT_TIMESTAMP(${digits})`, "timestamptz", digits),
+    ),
     defaultCase("CURRENT_DATE", "date"),
     // A switch gives a `time` column this one, which has an offset.
     defaultCase("CURRENT_TIME", "time"),
