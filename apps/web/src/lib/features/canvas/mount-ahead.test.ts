@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  farPixels,
   marginPixels,
   MountAhead,
   type MovingView,
@@ -72,12 +73,16 @@ describe("PF-01.5 tables and lines come in a few at a time", () => {
     expect([...choose([above, ...waitingOnes(2)], []).added]).toEqual(["1", "0", "above"]);
   });
 
-  test("PF-01.5 what the view left goes a few at a time", () => {
-    expect([...startedPan(0.35).step.choose([], ["a", "b", "c", "d"]).removed]).toEqual([
-      "a",
-      "b",
-      "c",
-    ]);
+  test("PF-01.5 what the view left goes a few at a time, and all that is far off at once", () => {
+    const { choose } = startedPan(0.35).step;
+    const near = waitingOnes(4);
+    expect([...choose([], near).removed]).toEqual(["0", "1", "2"]);
+    const far = waitingOnes(20).map((one) => ({
+      ...one,
+      id: `far ${one.id}`,
+      distance: farPixels + one.distance,
+    }));
+    expect([...choose([], [...near, ...far]).removed]).toHaveLength(23);
   });
 
   test("PF-01.5 a pan of 500 tables at 35% brings in three at most with a step, and a few more where it began beside a column", () => {
@@ -114,7 +119,14 @@ describe("PF-01.5 tables and lines come in a few at a time", () => {
             side: "right" as const,
             distance: Math.max(0, table.left * zoom + at.x - at.width),
           })),
-        [...mounted].filter((id) => !nearIds.has(id)),
+        tables
+          .filter(({ id }) => mounted.has(id) && !nearIds.has(id))
+          .map((table) => ({
+            id: table.id,
+            isInView: false,
+            side: "left" as const,
+            distance: -((table.left + 240) * zoom + at.x),
+          })),
       );
       const next = chosen
         ? new Set([...mounted, ...chosen.added].filter((id) => !chosen.removed.has(id)))

@@ -123,10 +123,24 @@ index 7fd2fae4e94cf708b03759f690dedc6a9073807c..3ba965ab1ebf9fab209a17a0b8fde21d
          autoPanOnNodeDrag?: boolean;
          autoPanOnSelection?: boolean;
 diff --git a/dist/container/SvelteFlow/types.d.ts b/dist/container/SvelteFlow/types.d.ts
-index 2a0eecaaed208afc13bd3e6482774d35121c2ce4..f734c82f5e5ce6242e05c7ec92e5bdfddb732cd5 100644
+index 2a0eecaaed208afc13bd3e6482774d35121c2ce4..9cfed496f7c5872de2e955bd6eebc1649783cabb 100644
 --- a/dist/container/SvelteFlow/types.d.ts
 +++ b/dist/container/SvelteFlow/types.d.ts
-@@ -291,7 +291,27 @@ export type SvelteFlowProps<NodeType extends Node = Node, EdgeType extends Edge
+@@ -3,6 +3,13 @@ import type { ConnectionLineType, NodeOrigin, Viewport, SelectionMode, SnapGrid,
+ import type { Edge, Node, NodeTypes, KeyDefinition, EdgeTypes, DefaultEdgeOptions, FitViewOptions, OnDelete, OnBeforeConnect, OnBeforeDelete, IsValidConnection, OnBeforeReconnect, OnSelectionChange, OnNodesChange, OnEdgesChange, ProOptions } from '../../types/index.js';
+ import type { Component } from 'svelte';
+ import type { EdgeEvents, NodeEvents, NodeSelectionEvents, OnSelectionDrag, PaneEvents } from '../../types/events.js';
++/** DBTableSketch patch (PF-01.5, #1485): an element near a moving view, beside which side and how far. */
++type BesideView = {
++    id: string;
++    isInView: boolean;
++    side: 'left' | 'right' | 'top' | 'bottom';
++    distance: number;
++};
+ export type SvelteFlowProps<NodeType extends Node = Node, EdgeType extends Edge = Edge> = NodeEvents<NodeType> & NodeSelectionEvents<NodeType> & EdgeEvents<EdgeType> & PaneEvents & {
+     /**
+      * The id of the flow. This is necessary if you want to render multiple flows.
+@@ -291,7 +298,22 @@ export type SvelteFlowProps<NodeType extends Node = Node, EdgeType extends Edge
       * This might improve performance when you have a large number of nodes and edges but also adds an overhead.
       * @default false
       */
@@ -141,12 +155,7 @@ index 2a0eecaaed208afc13bd3e6482774d35121c2ce4..f734c82f5e5ce6242e05c7ec92e5bdfd
 +            height: number;
 +        }) => null | {
 +            reach: { left: number; right: number; top: number; bottom: number };
-+            choose: (waiting: readonly {
-+                id: string;
-+                isInView: boolean;
-+                side: 'left' | 'right' | 'top' | 'bottom';
-+                distance: number;
-+            }[], leftIds: readonly string[]) => {
++            choose: (waiting: readonly BesideView[], left: readonly BesideView[]) => {
 +                added: ReadonlySet<string>;
 +                removed: ReadonlySet<string>;
 +            };
@@ -276,10 +285,10 @@ index 09ef666d3522feebdf8d54ab3dfd6f4aee8ef576..a4ec3bb9d1357086243f4255d015b64f
          nodesDraggable = $derived(signals.props.nodesDraggable ?? true);
          nodesConnectable = $derived(signals.props.nodesConnectable ?? true);
 diff --git a/dist/store/visibleElements.js b/dist/store/visibleElements.js
-index 0a70c5190699111bd3fc73be0b3ae5e5402d735b..8d38e274456203baff3a224328191c1a71c84186 100644
+index 0a70c5190699111bd3fc73be0b3ae5e5402d735b..38e05ec26929a5faf6327060a458b4c64e639eb9 100644
 --- a/dist/store/visibleElements.js
 +++ b/dist/store/visibleElements.js
-@@ -1,4 +1,26 @@
+@@ -1,4 +1,29 @@
 -import { ConnectionMode, getEdgePosition, getElevatedEdgeZIndex, getNodesInside, isEdgeVisible } from '@xyflow/system';
 +import { boxToRect, ConnectionMode, getBoundsOfBoxes, getEdgePosition, getElevatedEdgeZIndex, getNodesInside, getOverlappingArea, isEdgeVisible, nodeToBox } from '@xyflow/system';
 +// DBTableSketch patch (CV-03.3): a line that runs outside the box of its two nodes (a bent or
@@ -287,15 +296,18 @@ index 0a70c5190699111bd3fc73be0b3ae5e5402d735b..8d38e274456203baff3a224328191c1a
 +// nodes' box, and the x of each vertical run and the y of each horizontal run it is drawn
 +// through. The edge counts as visible when that larger box meets the view, so it stays drawn
 +// when both its nodes are out of view. The nodes' box is read live, so the span follows a drag.
-+function isSpanVisible({ sourceNode, targetNode, visibleSpan, width, height, transform }) {
++function boxWithSpan(sourceNode, targetNode, visibleSpan) {
 +    const nodesBox = getBoundsOfBoxes(nodeToBox(sourceNode), nodeToBox(targetNode));
 +    const { margin, xs, ys } = visibleSpan;
-+    const spanBox = {
++    return {
 +        x: Math.min(nodesBox.x, ...xs) - margin,
 +        y: Math.min(nodesBox.y, ...ys) - margin,
 +        x2: Math.max(nodesBox.x2, ...xs) + margin,
 +        y2: Math.max(nodesBox.y2, ...ys) + margin
 +    };
++}
++function isSpanVisible({ sourceNode, targetNode, visibleSpan, width, height, transform }) {
++    const spanBox = boxWithSpan(sourceNode, targetNode, visibleSpan);
 +    const viewRect = {
 +        x: -transform[0] / transform[2],
 +        y: -transform[1] / transform[2],
@@ -307,7 +319,7 @@ index 0a70c5190699111bd3fc73be0b3ae5e5402d735b..8d38e274456203baff3a224328191c1a
  export function getVisibleNodes(nodeLookup, transform, width, height) {
      const visibleNodes = new Map();
      getNodesInside(nodeLookup, { x: 0, y: 0, width: width, height: height }, transform, true).forEach((node) => {
-@@ -6,9 +28,91 @@ export function getVisibleNodes(nodeLookup, transform, width, height) {
+@@ -6,9 +31,96 @@ export function getVisibleNodes(nodeLookup, transform, width, height) {
      });
      return visibleNodes;
  }
@@ -332,12 +344,12 @@ index 0a70c5190699111bd3fc73be0b3ae5e5402d735b..8d38e274456203baff3a224328191c1a
 +export function getNodesOfStep({ nodeLookup, mountedNodes, near, view, choose }) {
 +    const nearNodes = getVisibleNodes(nodeLookup, near.transform, near.width, near.height);
 +    const waiting = [];
-+    const leftIds = [];
++    const left = [];
 +    for (const [id, node] of nodeLookup) {
 +        const isNear = nearNodes.has(id);
 +        if (mountedNodes.has(id)) {
 +            if (!isNear) {
-+                leftIds.push(id);
++                left.push({ id, ...placeBesideView(nodeToBox(node), view, false) });
 +            }
 +        }
 +        else if (isNear) {
@@ -345,7 +357,7 @@ index 0a70c5190699111bd3fc73be0b3ae5e5402d735b..8d38e274456203baff3a224328191c1a
 +            waiting.push({ id, ...placeBesideView(nodeToBox(node), view, isInView) });
 +        }
 +    }
-+    const chosen = choose(waiting, leftIds);
++    const chosen = choose(waiting, left);
 +    const nodes = new Map();
 +    for (const [id, node] of nodeLookup) {
 +        if (!node.hidden && isMountedAfter(id, nearNodes.has(id), mountedNodes.has(id), chosen)) {
@@ -360,10 +372,16 @@ index 0a70c5190699111bd3fc73be0b3ae5e5402d735b..8d38e274456203baff3a224328191c1a
 +        ? isSpanVisible({ sourceNode, targetNode, visibleSpan, ...view })
 +        : isEdgeVisible({ sourceNode, targetNode, ...view });
 +}
++// The box an edge is drawn in: of its two nodes, with its span where it has one.
++function edgeBox(edge, sourceNode, targetNode) {
++    return edge.data?.visibleSpan
++        ? boxWithSpan(sourceNode, targetNode, edge.data.visibleSpan)
++        : getBoundsOfBoxes(nodeToBox(sourceNode), nodeToBox(targetNode));
++}
 +function getEdgeIdsOfStep({ edges, nodeLookup, previousEdges, near, view, choose }) {
 +    const nearIds = new Set();
 +    const waiting = [];
-+    const leftIds = [];
++    const left = [];
 +    for (const edge of edges) {
 +        const sourceNode = nodeLookup.get(edge.source);
 +        const targetNode = nodeLookup.get(edge.target);
@@ -376,18 +394,17 @@ index 0a70c5190699111bd3fc73be0b3ae5e5402d735b..8d38e274456203baff3a224328191c1a
 +        }
 +        if (previousEdges.has(edge.id)) {
 +            if (!isNear) {
-+                leftIds.push(edge.id);
++                left.push({ id: edge.id, ...placeBesideView(edgeBox(edge, sourceNode, targetNode), view, false) });
 +            }
 +        }
 +        else if (isNear) {
-+            const nodesBox = getBoundsOfBoxes(nodeToBox(sourceNode), nodeToBox(targetNode));
 +            waiting.push({
 +                id: edge.id,
-+                ...placeBesideView(nodesBox, view, isEdgeInView(edge, sourceNode, targetNode, view))
++                ...placeBesideView(edgeBox(edge, sourceNode, targetNode), view, isEdgeInView(edge, sourceNode, targetNode, view))
 +            });
 +        }
 +    }
-+    const chosen = choose(waiting, leftIds);
++    const chosen = choose(waiting, left);
 +    return new Set(edges
 +        .filter(({ id }) => isMountedAfter(id, nearIds.has(id), previousEdges.has(id), chosen))
 +        .map(({ id }) => id));
@@ -399,7 +416,7 @@ index 0a70c5190699111bd3fc73be0b3ae5e5402d735b..8d38e274456203baff3a224328191c1a
      for (const edge of edges) {
          const sourceNode = nodeLookup.get(edge.source);
          const targetNode = nodeLookup.get(edge.target);
-@@ -17,19 +121,20 @@ export function getLayoutedEdges(options) {
+@@ -17,19 +129,20 @@ export function getLayoutedEdges(options) {
          }
          if (onlyRenderVisible) {
              const { visibleNodes, transform, width, height } = options;

@@ -85,6 +85,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
+- Part 4, under way: the run on `4b79dcf8` failed in PF-01.1 of `canvas-large-diagram.spec.ts`: after a quick pan tables stayed on the page far out of the view, since they went one at a time. What is more than 160 pixels off goes at once now. CM-11.2 (`code-mode-files.spec.ts`, the code too large for a link, real) failed once there and passed at its retry; it is not among the known flakes.
 - Part 4, under way: `11-ui-architecture.md`, Performance rules, says what makes long collections and how a moving view brings tables in.
 - Part 4, under way: the run on `9364b79c` failed in one test, the first of `change-review-follows.spec.ts`. The new table stood 10 pixels right of the review's view, so it was rightly not drawn; the test fits the view now. Nothing was wrong in the app.
 - Part 4, under way: develop is merged in. Drawing, erasing and moving a drawing near an edge of the view scroll it while presenting, as in the preview (`trackDrawing` in `canvas-view.svelte`, `presentation-edge-scroll.spec.ts`, a step in `follow-presenting.spec.ts`). Nothing of it has run in a browser yet.

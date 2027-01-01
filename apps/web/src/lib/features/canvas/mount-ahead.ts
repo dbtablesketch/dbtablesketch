@@ -11,8 +11,8 @@ export type MovingView = { x: number; y: number; zoom: number; width: number; he
 /** How many screen pixels beyond each side of the view count as near. */
 export type Reach = { left: number; right: number; top: number; bottom: number };
 
-/** An element that is near and not on the page yet: whether it is in view, or beside which side and how far. */
-export type WaitingElement = {
+/** An element that waits or was left: whether it is in view, or beside which side and how many pixels off. */
+export type ElementBesideView = {
   id: string;
   isInView: boolean;
   side: keyof Reach;
@@ -21,14 +21,16 @@ export type WaitingElement = {
 
 /** Which of those that wait come on the page with this step, and which of those the view left go. */
 export type ChooseMounts = (
-  waiting: readonly WaitingElement[],
-  leftIds: readonly string[],
+  waiting: readonly ElementBesideView[],
+  left: readonly ElementBesideView[],
 ) => { added: ReadonlySet<string>; removed: ReadonlySet<string> };
 
 /** How far ahead of a moving view elements are put on the page, in screen pixels. */
 export const reachPixels = 112;
 /** And on its other sides, so that a turn does not bring back at once what just left. */
 export const marginPixels = 48;
+/** What was left is on the page no further from the view than this. */
+export const farPixels = 160;
 /** An axis has come to rest after this many steps that took it no further. */
 const restSteps = 12;
 /** A hand trembles: the view has turned once it went back this many screen pixels. */
@@ -70,11 +72,12 @@ const mostPerStep = (zoom: number) => Math.max(1, Math.round(1.2 / zoom));
 
 /**
  * All that is in view, then up to the count of a step those on the sides the view moves to and the others,
- * the nearest first. What was left goes by that count too.
+ * the nearest first. What was left goes by that count too, but all that is far off at once: a quick pan
+ * leaves more than the steps could take away.
  */
 const chooseUpTo =
   (most: number, isAhead: Readonly<Record<keyof Reach, boolean>>): ChooseMounts =>
-  (waiting, leftIds) => {
+  (waiting, left) => {
     const inView = waiting.filter((element) => element.isInView);
     const ahead = waiting
       .filter((element) => !element.isInView)
@@ -83,9 +86,11 @@ const chooseUpTo =
           Number(isAhead[other.side]) - Number(isAhead[one.side]) || one.distance - other.distance,
       )
       .slice(0, Math.max(0, most - inView.length));
+    const farOff = left.filter(({ distance }) => distance > farPixels);
+    const closeBy = left.filter(({ distance }) => distance <= farPixels);
     return {
       added: new Set([...inView, ...ahead].map(({ id }) => id)),
-      removed: new Set(leftIds.slice(0, most)),
+      removed: new Set([...farOff, ...closeBy.slice(0, most)].map(({ id }) => id)),
     };
   };
 
