@@ -31,6 +31,8 @@
 <p align="center">
   <a href="https://dbtablesketch.com/docs/editor/databases/">
     <img alt="Databases: PostgreSQL, MySQL, MariaDB, SQL Server and SQLite" src="https://img.shields.io/badge/databases-PostgreSQL%20%7C%20MySQL%20%7C%20MariaDB%20%7C%20SQL%20Server%20%7C%20SQLite-336791.svg"></a>
+  <a href="https://hub.docker.com/r/shibbirweb/dbtablesketch">
+    <img alt="Newest version on Docker Hub" src="https://img.shields.io/docker/v/shibbirweb/dbtablesketch?sort=semver&label=docker%20hub&logo=docker&logoColor=white"></a>
   <a href="https://dbtablesketch.com/docs/self-hosting/docker/">
     <img alt="Docker image for amd64 and arm64" src="https://img.shields.io/badge/docker-amd64%20%7C%20arm64-2496ED.svg?logo=docker&logoColor=white"></a>
 </p>

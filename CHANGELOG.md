@@ -6,9 +6,23 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ## [Unreleased]
 
+### In short
+
+- **Draw a database or write it.** Tables, columns, relationships, groups and notes on a canvas, or the same diagram as DBML beside it. Each side follows the other.
+- **Five databases.** PostgreSQL, MySQL, MariaDB, SQL Server and SQLite, each with its own types. A diagram can be switched from one to another.
+- **Start from what you have.** Import SQL, a dump, DBML or a Rails `schema.rb`, or begin with one of five finished designs.
+- **Take it with you.** Export SQL, DBML, migrations for Laravel and AdonisJS, images, PDF, or a page that opens without the app.
+- **Find mistakes early.** The Issues panel names what a database would refuse or what is easily forgotten, and often has a fix.
+- **Keep track.** Tag versions, compare two of them on the canvas, and restore one.
+- **Present it.** Show the canvas alone, and draw on it with a pen, arrows and a laser pointer.
+- **Work with AI, in control.** Take a diagram to any AI chat and bring its suggestions back. You see them on the diagram first, and nothing changes until you apply it.
+- **In your browser.** No account, nothing is uploaded, and it opens without a network once it has loaded.
+- **On your own server.** One Docker container for teams, with live editing, discussions, public links, single sign-on, an assistant, a REST API and an MCP server.
+- **Free, every feature.** No plans, no paid tiers, and the Apache-2.0 license.
+
 ### Upgrade notes
 
-- The Docker image has a new address on GitHub's registry: `ghcr.io/dbtablesketch/dbtablesketch`, in place of `ghcr.io/shibbirweb/dbtablesketch`. Change it in your `compose.yaml` or your `docker run` command, once: this release and every later one are only at the new address, and a pull from the old one brings nothing new. Versions up to 0.1.0-beta.5 stay at the old address, and Docker Hub keeps `shibbirweb/dbtablesketch`.
+- The Docker image has a new address on GitHub's registry: `ghcr.io/dbtablesketch/dbtablesketch`, in place of `ghcr.io/shibbirweb/dbtablesketch`. Change it in your `compose.yaml` or your `docker run` command, once: this release and every later one are only at the new address, and a pull from the old one brings nothing new. Versions up to 0.1.0-beta.4 stay at the old address, and Docker Hub keeps `shibbirweb/dbtablesketch`.
 - Servers of a version up to 0.1.0-beta.4 say "Could not check for updates" from now on, since the project's address on GitHub changed. Upgrade once by hand, and the check works again.
 
 ### Added
