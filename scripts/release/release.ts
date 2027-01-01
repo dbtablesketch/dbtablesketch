@@ -2,7 +2,9 @@
 //
 //     bun scripts/release/release.ts readiness                     (GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA)
 //     bun scripts/release/release.ts finished-features
-//     bun scripts/release/release.ts tested-systems [ci-run-id]    (GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA)
+//     bun scripts/release/release.ts ci-run                        (GITHUB_TOKEN, GITHUB_REPOSITORY, COMMIT_SHA, COMMIT_BRANCH)
+//     bun scripts/release/release.ts tested-systems <ci-run-id>    (GITHUB_TOKEN, GITHUB_REPOSITORY)
+//     bun scripts/release/release.ts tested-platforms              (GITHUB_TOKEN, GITHUB_REPOSITORY, COMMIT_SHA, COMMIT_BRANCH)
 //     bun scripts/release/release.ts release-number
 //     bun scripts/release/release.ts release-body <version>
 //     bun scripts/release/release.ts release-description <version>
@@ -22,9 +24,9 @@ import { parseReadmeStatus } from "../acceptance";
 import { workspaceVersion } from "../version";
 import {
   fetchCiConclusion,
-  fetchCiRunId,
   fetchCodeScanningAlerts,
   fetchOpenReleasePullRequestNumbers,
+  fetchRunOnBranch,
   fetchWorkflowJobs,
 } from "./github-api";
 import {
@@ -35,6 +37,7 @@ import {
   findReleaseBlockers,
   findReleaseBodyDifferences,
   findUnfinishedFeatures,
+  findUnpassedWorkflows,
   findUnpublishedVersion,
   findUntestedSystems,
   planPromotePullRequest,
@@ -44,6 +47,7 @@ import {
   readReleaseBody,
   releaseBodyProblem,
   releasePullRequestDescription,
+  workflowsOfStable,
 } from "./release-decisions";
 
 const root = join(import.meta.dir, "..", "..");
@@ -80,16 +84,24 @@ function writeStepOutputs(outputs: Record<string, string>): void {
   appendFileSync(outputPath, lines.join(""));
 }
 
-function requiredCommitSha(): string {
-  const commitSha = process.env.GITHUB_SHA ?? "";
-  if (commitSha === "") {
-    throw new Error("GITHUB_SHA is not set");
+function requiredVariable(name: string): string {
+  const value = process.env[name] ?? "";
+  if (value === "") {
+    throw new Error(`${name} is not set`);
   }
-  return commitSha;
+  return value;
+}
+
+/** The commit a release is made of; GITHUB_SHA is another one in a run that another run started. */
+function requiredReleaseCommit(): { commitSha: string; branchName: string } {
+  return {
+    commitSha: requiredVariable("COMMIT_SHA"),
+    branchName: requiredVariable("COMMIT_BRANCH"),
+  };
 }
 
 async function checkReadiness(): Promise<void> {
-  const commitSha = requiredCommitSha();
+  const commitSha = requiredVariable("GITHUB_SHA");
   const [ciConclusion, openReleasePullRequestNumbers, codeScanning] = await Promise.all([
     fetchCiConclusion(commitSha),
     fetchOpenReleasePullRequestNumbers(),
@@ -128,10 +140,21 @@ function checkFinishedFeatures(): void {
   console.log("Every feature of Phase 0 to Phase 4b is Accepted or Dropped.");
 }
 
-/** DR-08.5: the given CI run, or the latest one on this commit, tested macOS and Windows. */
-async function checkTestedSystems(givenRunId: string | undefined): Promise<void> {
-  const runId = givenRunId || (await fetchCiRunId(requiredCommitSha()));
-  if (runId === null) {
+/** The CI run that a push of the release's commit started, for the steps that follow (DR-04.4). */
+async function printCiRun(): Promise<void> {
+  const { commitSha, branchName } = requiredReleaseCommit();
+  const ciRun = await fetchRunOnBranch("ci.yml", commitSha, branchName);
+  writeStepOutputs({
+    run_id: ciRun === null ? "" : String(ciRun.id),
+    conclusion: ciRun === null ? "" : (ciRun.conclusion ?? ciRun.status),
+    event: ciRun?.event ?? "",
+  });
+  console.log(ciRun === null ? "CI has not run on this commit." : JSON.stringify(ciRun));
+}
+
+/** DR-08.5: the given CI run tested macOS and Windows. */
+async function checkTestedSystems(runId: string | undefined): Promise<void> {
+  if (!runId) {
     throw new ReleaseRefused(
       "The stable release is refused: CI has not run on this commit, so nothing was tested on macOS and Windows",
     );
@@ -143,6 +166,27 @@ async function checkTestedSystems(givenRunId: string | undefined): Promise<void>
     );
   }
   console.log(`The Rust tests passed on macOS and on Windows in CI run ${runId}.`);
+}
+
+/** DR-08.10: CI, Platforms and Platforms server have each passed on the release's commit. */
+async function checkTestedPlatforms(): Promise<void> {
+  const { commitSha, branchName } = requiredReleaseCommit();
+  const runs = await Promise.all(
+    workflowsOfStable.map(async ({ workflowName, fileName }) => ({
+      workflowName,
+      fileName,
+      run: await fetchRunOnBranch(fileName, commitSha, branchName),
+    })),
+  );
+  const unpassedWorkflows = findUnpassedWorkflows(branchName, runs);
+  if (unpassedWorkflows.length > 0) {
+    throw new ReleaseRefused(
+      `The stable release is refused, since not every workflow it needs has passed on ${commitSha}:\n${unpassedWorkflows.map((problem) => `- ${problem}`).join("\n")}`,
+    );
+  }
+  console.log(
+    `${workflowsOfStable.map(({ workflowName }) => workflowName).join(", ")} have passed on ${commitSha}.`,
+  );
 }
 
 function printReleasePullRequest(version: string): void {
@@ -232,8 +276,14 @@ async function main(args: string[]): Promise<void> {
     case "finished-features":
       checkFinishedFeatures();
       return;
+    case "ci-run":
+      await printCiRun();
+      return;
     case "tested-systems":
       await checkTestedSystems(rest[0]);
+      return;
+    case "tested-platforms":
+      await checkTestedPlatforms();
       return;
     case "release-number":
       console.log(findNextReleaseNumber(readTagNames()));
@@ -273,7 +323,7 @@ async function main(args: string[]): Promise<void> {
       return;
     default:
       throw new Error(
-        "Commands: readiness, finished-features, tested-systems [ci-run-id], release-number, release-body <version>, release-description <version>, release-pull-request <version>, publish-trigger, decide <workflow>, code-scanning <branch>, check-release-body <version> <file>, promote-pull-request <version>",
+        "Commands: readiness, finished-features, ci-run, tested-systems <ci-run-id>, tested-platforms, release-number, release-body <version>, release-description <version>, release-pull-request <version>, publish-trigger, decide <workflow>, code-scanning <branch>, check-release-body <version> <file>, promote-pull-request <version>",
       );
   }
 }

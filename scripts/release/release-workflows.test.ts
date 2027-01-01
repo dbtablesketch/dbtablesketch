@@ -4,7 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { systemsOfStable } from "./release-decisions";
+import { systemsOfStable, workflowsOfStable } from "./release-decisions";
 import { releaseFilesFolder } from "./release-files";
 
 type Step = {
@@ -43,7 +43,9 @@ const workflowNames = [
 ] as const;
 type WorkflowName = (typeof workflowNames)[number];
 
-function readWorkflow(name: WorkflowName | "docker" | "ci"): Workflow {
+function readWorkflow(
+  name: WorkflowName | "docker" | "ci" | "platforms" | "platforms-server",
+): Workflow {
   const workflowPath = join(import.meta.dir, "..", "..", ".github", "workflows", `${name}.yml`);
   return Bun.YAML.parse(readFileSync(workflowPath, "utf8")) as Workflow;
 }
@@ -228,7 +230,7 @@ describe("release workflows", () => {
     const step = steps[systemsIndex];
     expect(step?.if).toBe("${{ steps.decision.outputs.should_act == 'true' }}");
     expect(step?.run).toBe('bun scripts/release/release.ts tested-systems "$CI_RUN_ID"');
-    expect(step?.env?.CI_RUN_ID).toBe("${{ github.event.workflow_run.id }}");
+    expect(step?.env?.CI_RUN_ID).toBe("${{ steps.ci_run.outputs.run_id }}");
     // A beta is published without them.
     expect(readWorkflowText("beta-publish")).not.toContain("tested-systems");
     expect(readWorkflowText("beta-publish")).not.toContain("finished-features");
@@ -242,6 +244,43 @@ describe("release workflows", () => {
     );
     for (const { jobName, runnerPrefix } of systemsOfStable) {
       expect(jobName).toStartWith(`rust (${runnerPrefix}`);
+    }
+  });
+
+  test("DR-08.10 Publish stable looks for the platform runs on its commit before it publishes, in a dry run too", () => {
+    const steps = stepsOf(readWorkflow("stable-publish"), "publish");
+    const platformsIndex = steps.findIndex(
+      (step) => step.run === "bun scripts/release/release.ts tested-platforms",
+    );
+    expect(platformsIndex).toBeGreaterThan(-1);
+    expect(platformsIndex).toBeLessThan(steps.findIndex((step) => step.if === publishCondition));
+    expect(steps[platformsIndex]?.if).toBe("${{ steps.decision.outputs.should_act == 'true' }}");
+    for (const step of [steps[platformsIndex], steps.find((step) => step.id === "ci_run")]) {
+      expect(step?.env).toEqual({
+        GITHUB_TOKEN: "${{ github.token }}",
+        COMMIT_SHA: "${{ github.event.workflow_run.head_sha || github.sha }}",
+        COMMIT_BRANCH: "${{ github.event.workflow_run.head_branch || github.ref_name }}",
+      });
+    }
+    expect(readWorkflowText("beta-publish")).not.toContain("tested-platforms");
+  });
+
+  test("DR-08.10 every workflow Publish stable looks for runs on a push to main, and the last to end starts it", () => {
+    const publishTrigger = readWorkflow("stable-publish").on.workflow_run as {
+      workflows: string[];
+    };
+    expect(publishTrigger.workflows).toEqual(
+      workflowsOfStable.map(({ workflowName }) => workflowName),
+    );
+    for (const { workflowName, fileName } of workflowsOfStable) {
+      const workflow = readWorkflow(
+        fileName.replace(/\.yml$/, "") as "ci" | "platforms" | "platforms-server",
+      );
+      expect((workflow as { name?: string }).name).toBe(workflowName);
+      expect((workflow.on.push as { branches: string[] }).branches).toContain("main");
+    }
+    for (const name of ["platforms", "platforms-server"] as const) {
+      expect(readWorkflow(name).on).toHaveProperty("workflow_dispatch");
     }
   });
 
@@ -265,9 +304,10 @@ describe("release workflows", () => {
     } as const;
     for (const name of Object.keys(publicationJobs) as (keyof typeof publicationJobs)[]) {
       const workflow = readWorkflow(name);
+      const isStablePublish = name === "stable-publish";
       expect(Object.keys(workflow.on).sort()).toEqual(["workflow_dispatch", "workflow_run"]);
       expect(workflow.on.workflow_run).toEqual({
-        workflows: ["CI"],
+        workflows: isStablePublish ? ["CI", "Platforms", "Platforms server"] : ["CI"],
         types: ["completed"],
         branches: expectedBranches[name],
       });
@@ -280,9 +320,12 @@ describe("release workflows", () => {
       const workflow = readWorkflow(name as WorkflowName);
       const trigger = stepsOf(workflow, jobName).find((step) => step.id === "trigger");
       expect(trigger?.run).toBe("bun scripts/release/release.ts publish-trigger");
+      // A run of Platforms can start Publish stable, so that one looks CI's run up by itself.
+      const ciRun =
+        name === "stable-publish" ? "steps.ci_run.outputs" : "github.event.workflow_run";
       expect(trigger?.env).toEqual({
-        CI_CONCLUSION: "${{ github.event.workflow_run.conclusion }}",
-        CI_EVENT: "${{ github.event.workflow_run.event }}",
+        CI_CONCLUSION: `\${{ ${ciRun}.conclusion }}`,
+        CI_EVENT: `\${{ ${ciRun}.event }}`,
       });
     }
   });

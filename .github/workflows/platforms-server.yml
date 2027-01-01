@@ -15,9 +15,10 @@ name: Platforms server
 
 on:
   workflow_dispatch:
-  # Until this file is on the default branch nobody can start it by hand.
+  # A stable release needs a run that passed on its commit (stable-publish.yml, DR-08.10). The other
+  # branch is there until this file is on the default branch, since nobody can start it by hand before.
   push:
-    branches: [feat/every-platform-server]
+    branches: [main, feat/every-platform-server]
 
 permissions:
   contents: read

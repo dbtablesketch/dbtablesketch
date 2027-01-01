@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { StatusRow } from "../acceptance";
 import {
+  type CommitRun,
   decidePublication,
   decidePublishRun,
   findCodeScanningBlockers,
@@ -9,6 +10,7 @@ import {
   findReleaseBlockers,
   findReleaseBodyDifferences,
   findUnfinishedFeatures,
+  findUnpassedWorkflows,
   findUnpublishedVersion,
   findUntestedSystems,
   planPromotePullRequest,
@@ -20,6 +22,7 @@ import {
   releasePullRequestDescription,
   type ReleaseReadiness,
   type WorkflowJob,
+  workflowsOfStable,
 } from "./release-decisions";
 
 const changelog = `# Changelog
@@ -287,6 +290,54 @@ describe("Publish stable: the Rust tests on macOS and Windows", () => {
     expect(
       findUntestedSystems([macosJob, windowsJob, { ...failedMacosJob, ...secondAttempt }]),
     ).toEqual(['macOS: "rust (macos-latest)" is failure']);
+  });
+});
+
+describe("Publish stable: the platform runs", () => {
+  const passedRun: CommitRun = { id: 7, event: "push", status: "completed", conclusion: "success" };
+  const runsWith = (changes: Record<string, CommitRun | null>) =>
+    workflowsOfStable.map((workflow) => ({
+      ...workflow,
+      run: workflow.workflowName in changes ? changes[workflow.workflowName]! : passedRun,
+    }));
+
+  test("DR-08.10 a commit on which all of them have passed is not refused", () => {
+    expect(findUnpassedWorkflows("main", runsWith({}))).toEqual([]);
+  });
+
+  test("DR-08.10 a workflow that has not run refuses, and says how to start it", () => {
+    const problems = findUnpassedWorkflows(
+      "main",
+      runsWith({ Platforms: null, "Platforms server": null }),
+    );
+    expect(problems).toHaveLength(2);
+    expect(problems[0]).toStartWith("Platforms: it has not run on this commit");
+    expect(problems[0]).toContain("gh workflow run platforms.yml --ref main");
+    expect(problems[1]).toContain("gh workflow run platforms-server.yml --ref main");
+  });
+
+  test("DR-08.10 a run that waits for a Mac refuses, and says that the release goes on by itself", () => {
+    for (const status of ["queued", "in_progress", "waiting", "pending"]) {
+      const [problem, ...others] = findUnpassedWorkflows(
+        "main",
+        runsWith({ Platforms: { ...passedRun, status, conclusion: null } }),
+      );
+      expect(others).toEqual([]);
+      expect(problem).toStartWith(`Platforms: run 7 is ${status}.`);
+      expect(problem).toContain("free Mac");
+      expect(problem).toContain("starts again by itself");
+    }
+  });
+
+  test("DR-08.10 a run that did not pass refuses, and says how to run it again", () => {
+    for (const conclusion of ["failure", "cancelled", "timed_out", "skipped", "startup_failure"]) {
+      const [problem] = findUnpassedWorkflows(
+        "main",
+        runsWith({ "Platforms server": { ...passedRun, id: 9, conclusion } }),
+      );
+      expect(problem).toStartWith(`Platforms server: run 9 is ${conclusion}.`);
+      expect(problem).toContain("gh run rerun 9 --failed");
+    }
   });
 });
 

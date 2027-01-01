@@ -160,6 +160,51 @@ export function findUntestedSystems(jobs: WorkflowJob[]): string[] {
   });
 }
 
+/** The workflows that each need a passed run on the commit of a stable release (DR-08.10). */
+export const workflowsOfStable = [
+  { workflowName: "CI", fileName: "ci.yml" },
+  { workflowName: "Platforms", fileName: "platforms.yml" },
+  { workflowName: "Platforms server", fileName: "platforms-server.yml" },
+] as const;
+
+/** The newest run of a workflow on a commit, as far as the release reads it. */
+export type CommitRun = {
+  id: number;
+  event: string;
+  status: string;
+  /** How its last attempt ended, null while it runs or waits for a runner. */
+  conclusion: string | null;
+};
+
+/**
+ * Why a commit may not be released as a stable, one line for each workflow whose newest run on it has
+ * not passed, with what to do about it; empty when all have (DR-08.10). A run is read as a whole, so
+ * one job that failed or was cancelled is enough, and its last attempt counts.
+ */
+export function findUnpassedWorkflows(
+  branchName: string,
+  runs: { workflowName: string; fileName: string; run: CommitRun | null }[],
+): string[] {
+  return runs.flatMap(({ workflowName, fileName, run }) => {
+    if (run === null) {
+      return [
+        `${workflowName}: it has not run on this commit. Start it with \`gh workflow run ${fileName} --ref ${branchName}\`, while this is still the newest commit there`,
+      ];
+    }
+    if (run.status !== "completed") {
+      return [
+        `${workflowName}: run ${run.id} is ${run.status}. Nothing to do: it may wait for a free Mac, and Publish stable starts again by itself when it ends`,
+      ];
+    }
+    if (run.conclusion !== "success") {
+      return [
+        `${workflowName}: run ${run.id} is ${run.conclusion ?? "unknown"}. If no Mac was free, or a test failed that passes otherwise, \`gh run rerun ${run.id} --failed\`; Publish stable starts again by itself when it ends. A real fault needs a fix on develop`,
+      ];
+    }
+    return [];
+  });
+}
+
 /** The version in the code when it was merged but not published, else null. */
 export function findUnpublishedVersion(
   versionInCode: string,
