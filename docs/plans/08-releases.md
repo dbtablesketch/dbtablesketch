@@ -356,11 +356,11 @@ project board, and the proof that the domain is ours.
     `docker pull ghcr.io/shibbirweb/dbtablesketch:0.1.0-beta.1`. If not, account
     `shibbirweb` > Packages > `dbtablesketch`: visibility public. Nobody deletes that
     package: the upgrade tests and everybody's way back need it
-14. **The board.** It stays at `github.com/users/shibbirweb/projects/8`, and its items
-    follow the issues. The repository's Projects tab cannot list it any more, since a
-    repository lists only boards of its own owner. `bun scripts/roadmap/sync.ts` with a
-    dry run first: every issue's text changes once, for the links to the plan. Shows it:
-    as many items as in `before/board.json`
+14. **The board.** The organization has a board of its own, `github.com/orgs/dbtablesketch/projects/1`
+    (#1619), since a repository lists only boards of its own owner. The old one,
+    `github.com/users/shibbirweb/projects/8`, is closed and leads to it.
+    `bun scripts/roadmap/sync.ts` with a dry run first: every issue's text changes once,
+    for the links to the plan. Shows it: a second dry run with nothing to change
 15. **What is pasted by hand** (owner): `.github/docker-hub-overview.md` into Docker Hub's
     page, and the repository's address where it stands elsewhere, such as a profile.
     `PROGRESS.md` names the new address (adviser)
