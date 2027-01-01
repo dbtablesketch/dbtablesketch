@@ -20,6 +20,9 @@ Somebody who works with the app in the browser finds everything it does.
 - The palette's search reads these pages (`apps/web/src/lib/features/docs-search/find-docs.test.ts`): ten questions each have a page that has to come first. A new page or title can move them. The file has a size budget of its own.
 - Likely gaps by the tasks since the third beta: merging a file that changed elsewhere, the lock and the read-only view, images and an HTML file that hold the diagram, the installed app and working offline, finding docs in the palette, the tour, Take to your AI, links that hold changes.
 - What part 5 of `offline-app` found out about `.dbts.json` files opened from the system decides what may be promised there.
+- **Commit, and do not push**, and do not wait for CI: run 53106711026 (Windows and macOS) is open. Look at it once right before you end, mend what has failed, and leave the rest to the next part.
+- What is true only once 1.0.0 is out is worded so that it is right before and after the release. Where that is not possible, leave the page as it is and name it in Handoff under "Only with the release".
+- The offline app's tests of deleting old versions' files failed in CI and are being mended; what the docs say about it (Reload, open tabs go on with their own code) stays true.
 
 ## Code
 
