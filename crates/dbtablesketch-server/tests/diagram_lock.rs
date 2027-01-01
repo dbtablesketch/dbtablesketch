@@ -194,6 +194,9 @@ async fn check_batches_at_every_level(live: &LiveServer) {
                 let refused = member.receive().await;
                 assert_eq!(refused["type"], "refused", "{case}: {refused}");
                 assert_eq!(refused["code"], "forbidden", "{case}");
+                // Who is refused for the level is told what it is (RT-04.2).
+                let access = json!({ "type": "access", "access": level });
+                assert_eq!(member.receive().await, access, "{case}");
                 assert_eq!(live.stored().await.0, revision, "{case}");
                 number += 1;
                 owner

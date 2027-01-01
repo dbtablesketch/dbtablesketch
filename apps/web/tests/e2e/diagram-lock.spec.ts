@@ -165,7 +165,9 @@ test("DM-12.1 a lock that could not be saved stays on screen, and Save tries aga
   await setStorageFull(page, true);
   await lockDiagram(page);
   await expect(unlockButton(page)).toBeVisible();
-  await expect(saveStatus(page)).toContainText("not saved");
+  // The message says it, while the save status of the static build keeps its words (SV-06.11).
+  await expect(page.getByText("The diagram was not saved", { exact: true })).toBeVisible();
+  await expect(saveStatus(page)).toHaveText("unsaved changes · in this browser");
   await setStorageFull(page, false);
   expect(lockedAndNamed(await readSavedDocumentText(page, blogId)).isLocked).toBe(false);
 

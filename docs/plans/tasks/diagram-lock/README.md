@@ -104,24 +104,31 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D20 (2027-01-01, part 5): a refusal says "Ada locked this diagram." when it is known who did, else "This diagram is locked.", both chosen by the code, never the core's message.
 - D21 (2027-01-01, part 5): Edit on a dashboard card is off as a whole for a locked diagram, since the description is a part of the document as the name is. Edit there and Rename in the browser's list stay reachable by the arrow keys with the reason under them, as the AI menu does it.
 - D22 (2027-01-01, part 5): `locked` is a storage problem of its own, so a rename or a save that the lock refuses says "This diagram is locked." everywhere.
+- D23 (2027-01-01, part 6): View > Read-only is a reason in `isEditable`, not in `isInUseHere` as the part file says: that one would also take Save, Save as, Tag a version and Make a copy away, which D7 keeps. Turning it on and ending it is read out ("This tab is read-only.", "This tab is not read-only any more."); nobody sees these words, so the design preview has no such message.
 
 ## Handoff
 
-- Done: part 5, pushed with develop merged (`d87aa912`). **CI on that push is open**: part 6 begins with its check runs.
-- Checked on the laptop: eslint, prettier and svelte-check on all of it, and the 1,001 unit tests of the live, diagrams, dashboard, version history, review, storage, state and command folders. No Playwright test of parts 1, 3 and 5 has run yet, and no Rust test of part 4.
-- What CI showed of `27321f81` (the first run with part 4's Rust): `rust (ubuntu-latest)` failed in clippy, on two borrowed temporaries in `crates/dbtablesketch-server/tests/diagram_repository.rs`, mended in a commit of its own. It was the only error, so the server's code compiles. The Rust test jobs were still queued and would have stopped at the same error, so the second push did not wait for them: **their first real result is on this push**, look at `rust tests (SQLite)` and `server tests (PostgreSQL 15)` first.
-- `js` on `27321f81` failed on one number alone: 1,162,007 bytes of 1,160,000 for the app's JavaScript, before part 5's code. #1482 raises the budget to 1,170,000 and is still open, so `js` stays red until it is merged. Look at part 5's number against 1,170,000. `core.wasm` had 490,673 of 491,000, and part 5 added one comparison to it.
-- What part 5 made: the toast "Ada locked this diagram." or "unlocked" for everybody but the tab that did it; the list of refused changes with Save as a copy (D18 to D20); the message "This Blog is locked." is right again in the core (`explain` in `live_session.rs`), and the editor does not read it any more; Edit and Rename off in the lists (D21).
-- Apply was off with the reason already, for a proposal, the assistant and an agent in the page, through `changeRefusal`, and discussions and pinned threads follow the level alone: part 5 added the tests and no code there.
-- The session reads the summary after every change of the document's own fields now, also while an own change is on its way: else a change refused by somebody else's lock left the editor editable.
-- "Your changes are added to the diagram." is not said any more when kept changes are restored on a locked diagram.
+- Done: part 6 is written, not finished: its Playwright tests have not run yet, and the pull request is a draft.
+- Made: View > Read-only, its mark and the reason "This tab is read-only." in the editor (`diagram-editor.svelte`: `isTabReadOnly`, `setTabReadOnly`, `lockReason`; `editor-commands.ts`: `tabReadOnly`), the changelog (the lock, Read-only, format version 9 in place of 8) and the landing page's row under Saving and versions.
+- Checked on the laptop: eslint, prettier and svelte-check on the app, and `editor-commands.test.ts`.
+- Tests by criterion:
+  - DM-12.1: `e2e/diagram-lock.spec.ts`, `server/diagram-lock-playground.spec.ts`, the core's upgrade fixtures.
+  - DM-12.2, DM-12.4: the core's Rust tests; DM-12.4 also in `e2e/diagram-lock.spec.ts` and `e2e/diagram-lock-what-works.spec.ts`.
+  - DM-12.3: `e2e/diagram-lock.spec.ts`, `e2e/diagram-lock-what-works.spec.ts`, `e2e/diagram-lock-keyboard.spec.ts`, `server/diagram-lock.spec.ts`.
+  - DM-12.5: `server/diagram-lock.spec.ts`, `server/diagram-lock-levels.spec.ts` and the server's Rust tests.
+  - DM-12.6: `server/diagram-lock-at-the-same-moment.spec.ts` and the server's Rust tests.
+  - DM-12.7: `server/diagram-lock-review.spec.ts`, `e2e/diagram-lock-what-works.spec.ts` and the server's Rust tests.
+  - DM-12.8: `server/diagram-lock-lists.spec.ts`, `server/diagram-lock.spec.ts`, `e2e/diagram-lock-list.spec.ts`.
+  - DM-12.9: `e2e/read-only-tab.spec.ts`, `e2e/diagram-lock-keyboard.spec.ts`, `server/read-only-tab.spec.ts`, `e2e/diagram-lock-preview.spec.ts`, `editor-commands.test.ts`.
+- What the run on `b5f8ea28` showed, the first with the tests of parts 1, 3, 4 and 5: every server e2e shard, every parity shard and five of six app shards passed. Three tests had mistakes of their own, mended in two commits and not run again yet: the two of DM-12.5 with a live batch did not read the `access` message that follows a refusal for the level (RT-04.2), and the one of DM-12.1 with a full storage expected the server build's "not saved".
+- `performance` on `b5f8ea28` missed 50 ms in three tests: RT-08.7 (51 ms, of #1482), PF-04.1 (63 ms, 57 of them not the editor's own) and PR-03.7 (67 ms, which the draft #1503 works on). Nothing in the log names the lock, and that is no proof: look whether the same ones miss again. None is mended here.
+- `js` on `b5f8ea28`: 1,163,085 bytes of JavaScript in total, `core.wasm` 490,673 of 491,000, the first load 182,960 of 190,000.
+- Left: the check runs of this push; then #1482 in develop and develop in this branch, every check on the head, the description and `gh pr ready`.
+- `js` stays red on the app's total JavaScript until #1482 is in develop (1,160,000 to 1,170,000 bytes).
 - Known limit: when a person is offline while the diagram is locked and unlocked again, the list can name a change as not applied that the server took, as RT-04.5 can for other refusals. Nothing is lost.
-- The design preview's `?show=refused-changes` shows the same dialog without Save as a copy; no view of the preview has the locked form of it.
-- Left: part 6. `diagram-editor.svelte` hands `documentLock` a fixed `isTabReadOnly: false`, and `view.readOnly` is not registered. The words are there (`editorMessages.diagramLock`), and `isTaggingKept` of `HistoryPanel` is in use. `leaveTypedField` and the list belong to the lock alone; a tab made read-only by its own person needs neither.
-- The changelog needs the lock, the list with Save as a copy and that files have format version 9 now (the line about version 8 under Unreleased). The landing page's comparison (`website/lib/landing/feature-comparison.ts`) has no row for the lock yet.
-- **A bug from before this task, an issue of its own, not to be mended here**: two relationships on the same columns, one of them deleted, can lose the DBML lines of both (`dbml/edits/relationships.rs`).
-- One case to know from part 4: a diagram whose stored DBML text does not say what its schema has, and that is unlocked by a `PUT`, is refused when the editor wrote the text again after unlocking (D10). A live batch unlocks it.
-- Tests of part 5: `tests/server/diagram-lock.spec.ts` (DM-12.3, DM-12.5, DM-12.8), `diagram-lock-at-the-same-moment.spec.ts` (DM-12.6), `diagram-lock-levels.spec.ts` (DM-12.5), `diagram-lock-review.spec.ts` (DM-12.7), `diagram-lock-lists.spec.ts` (DM-12.8), `tests/e2e/diagram-lock-list.spec.ts` (DM-12.8), and unit tests beside `live-saving.svelte.ts`, `locked-out-changes.ts`, `conflict-sentences.ts`, `core-session.svelte.ts` and the storages.
-- Files: `apps/web/src/lib/features/live/` (`locked-out-changes.ts`, `lock-notice.ts`, `live-saving.svelte.ts`, `live-session.svelte.ts`, `refused-changes-dialog.svelte`), `features/diagrams/locked-menu-item.svelte`, `saved-diagram-card.svelte`, `features/dashboard/diagram-card-menu.svelte`, `i18n/diagram-lock-messages.ts`, `storage/`.
-- Decisions: D18 to D22.
+- A recovery offer that is still open when the tab is made read-only can still be restored: it is the person's own unsaved work, as Save is.
+- One case from part 4: a diagram whose stored DBML text does not say what its schema has, and that is unlocked by a `PUT`, is refused when the editor wrote the text again after unlocking (D10). A live batch unlocks it.
+- An older bug with an issue of its own, not mended here: #1530.
+- Files: `apps/web/src/lib/features/shell/diagram-editor.svelte`, `apps/web/src/lib/commands/editor-commands.ts`, `apps/web/src/lib/i18n/editor-messages.ts`, the three new spec files of DM-12.9, `CHANGELOG.md`, `website/lib/landing/feature-comparison.ts`.
+- Decisions: D23.
 - Open questions: none.

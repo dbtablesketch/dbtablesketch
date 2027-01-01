@@ -18,6 +18,19 @@ export const diagramIsLocked = "This diagram is locked.";
 
 export const lockDiagram = (page: Page) => chooseMenuItem(page, "File", /^Lock diagram/);
 
+export const viewMenuButton = (page: Page) =>
+  page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "View" });
+export const readOnlyItem = (page: Page) =>
+  page.getByRole("menuitemcheckbox", { name: "Read-only" });
+
+/** View > Read-only; a switch leaves the menu open, as Autosave does, so Escape closes it. */
+export async function switchTabReadOnly(page: Page): Promise<void> {
+  await viewMenuButton(page).click();
+  await readOnlyItem(page).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}
+
 /** Opens the File menu and checks which items can be chosen. */
 export async function expectFileMenu(
   page: Page,
