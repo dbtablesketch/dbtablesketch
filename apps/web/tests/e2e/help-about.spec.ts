@@ -33,6 +33,16 @@ for (const side of sides) {
       "href",
       `${new URL(page.url()).origin}/dbtablesketch/docs/`,
     );
+    for (const [name, address] of [
+      ["Website", /^https?:\/\/[^/]+\/(?:.*\/)?$/],
+      ["What's new", /\/changelog\/$/],
+      ["Report a problem", /\/issues\/new\?template=bug_report\.yml$/],
+      ["Ask a question", /\/discussions\/categories\/q-a$/],
+    ] as const) {
+      const link = about.getByRole("link", { name, exact: true });
+      await expect(link).toHaveAttribute("href", address);
+      await expect(link).toHaveAttribute("target", "_blank");
+    }
     await page.keyboard.press("Escape");
     await expect(about).toHaveCount(0);
   });

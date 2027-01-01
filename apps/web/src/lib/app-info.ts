@@ -3,7 +3,7 @@
 // PUBLIC_APP_MODE, and the commit and release tag the build was made from (source-code-link.ts).
 import type { AppMode } from "./app-mode";
 import { siteAddressFor, staticAppAddressFor, type SiteAddressBuild } from "./site-address.ts";
-import { sourceCodeLinkFor } from "./source-code-link.ts";
+import { repositoryUrl, sourceCodeLinkFor } from "./source-code-link.ts";
 import { appBasePath } from "./storage/app-base-path.ts";
 
 export const appVersion: string = __APP_VERSION__;
@@ -35,3 +35,8 @@ export const siteAddress = siteAddressFor(siteAddressBuild);
 /** The static app of this version, which a diagram's HTML file opens (EX-14.3). */
 export const staticAppAddress = staticAppAddressFor(siteAddressBuild);
 export const docsUrl = `${siteAddress}docs/`;
+/** What each release brought, on the website. */
+export const changelogUrl = `${siteAddress}changelog/`;
+/** The form for a bug and the place for questions, where people get an answer. */
+export const bugReportUrl = `${repositoryUrl}/issues/new?template=bug_report.yml`;
+export const questionsUrl = `${repositoryUrl}/discussions/categories/q-a`;
