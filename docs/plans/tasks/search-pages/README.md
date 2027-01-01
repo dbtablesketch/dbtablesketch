@@ -86,6 +86,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - Done: part 1. All 46 docs pages have a `searchTitle` (at most 45 characters, each once), used for `<title>` and `og:title`. `/llms.txt` and `/llms-full.txt` have whole addresses, also in the docs' own links, and `/llms.txt` begins with plain facts. The sitemap has the day of each docs page's newest commit. IndexNow: `scripts/index-now.ts`, its key in `website/public/`, two steps in `website.yml`. `ERD` is in the hero and in the question about SQL. `07-site.md` has the section Search engines with the sources.
 - Checked on the laptop: eslint and the unit tests of the changed files pass; every docs link in whole form answers on the live site. Not run yet: type check, build and Playwright (`search-engines`, `site`, `both-versions` and `versioned-site` specs changed). CI on the commit is still open; part 2 reads it first. The two IndexNow steps run only with a deploy from develop, so look at `website build` and `website live` after the merge (a failure is a warning there).
+- Checked by the adviser on the 46 titles, the facts of /llms.txt, the IndexNow script and its two steps were read in the diff; its CI run was still open
 - Left: parts 2 to 5.
 - For the next parts: a new page goes into `website/lib/sitemap-pages.ts` (then IndexNow sends it by itself) and into `buildLlmsText` in `website/lib/llms/llms-text.ts`. Search phrases of the landing page are in `website/lib/landing/search-phrases.ts`.
 - Decisions: D1 to D4.

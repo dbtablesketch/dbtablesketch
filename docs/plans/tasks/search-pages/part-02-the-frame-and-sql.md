@@ -18,6 +18,7 @@ Somebody who searches for SQL to ER diagram lands on a page that shows it done a
 - Typed most (`~/prefetch/dbtablesketch/landing-seo/suggestions.json`): sql to er diagram (converter, generator, online free), sql to erd, generate er diagram from sql.
 - Google calls pages that differ only in a name doorway pages and lowers the whole site for them. So a page exists only when it has something of its own to show.
 - `website/lib/landing/dialect-examples.json` has one table in each database's own types and SQL, written by the app's core and held by a test.
+No change to the plan. The app's page has sharing tags since #1581 (`apps/web/src/lib/page-sharing-tags.ts`), and the docs have a breadcrumb (`website/lib/docs/docs-trail.ts`): use the same form for the search pages.
 
 ## Code
 
