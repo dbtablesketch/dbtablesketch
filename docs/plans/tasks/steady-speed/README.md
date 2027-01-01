@@ -87,6 +87,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - Done: part 3. With a review open while somebody else makes ten changes a second, no attempt of 48 had a task over 50 ms; the app before had them in 13 of 57 attempts and failed 4 of 48 repeats, on the same runners in the same run (Samples of part 3). No limit, number of attempts or size of a measurement changed.
 - How, in the order it was made: the review's session opens the file the core wrote while nothing is removed (`drawnFile`), the answer is parsed once, `putBackRemoved` copies only what it changes, and the canvas stays (D6, `caf92cac`); `DiagramIndex.load` keeps the entries that say the same (`aba4f39a`); the lists of the covered editor wait (D8, `9364b79c`). The first two alone did not show in the misses.
+- Checked by the adviser on the commits, the samples of its three runs and that no limit changed; CI on `9364b79c` was still running with no failure.
 - Left: part 4. CI on `9364b79c` was still running when this was written, with nothing failed; the commit with this text changes only the docs and is only local, so that the run goes on. Part 4 reads that run first. Not run by anything yet then: the end of the first test in `change-review-follows.spec.ts` (the editor's lists after the review is closed). On `caf92cac` no check had failed when the next push came, the server tests among them.
 - For part 4: `speed-samples.yml` measures PR-03.7 alone now, 6 times with each of two apps (`before` is `20c299ef`). For PF-01.5 change the `-g` and APP_BEFORE. `heldWhile` and the kept index entries touch the editor's canvas too, so PF-01.5 may have changed with them; nothing here measured it.
 - New tests: `change-review-follows.spec.ts` (the last of several changes is in the review that stays, its canvas and selection go on, a mark goes), `change-marks.test.ts`, `held-while.svelte.test.ts`, and some in `both-sides`, `reviewed-changes`, `change-review-state`, `flow-elements` and `diagram-index`.
@@ -105,7 +106,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - The sampling job measures all three tests again. To compare two apps, its comment says what to add.
 
 - Done: part 1. The log of each counted attempt of AI-03.4 (the text), PR-03.7 and PF-01.5 names the collections in its long tasks and the longest one outside them (`apps/web/tests/performance/garbage-collections.ts`), and a fixed piece of work is timed before and after each test. No limit, number of attempts or size of a measurement changed.
-- Checked by the adviser on the commits, the check runs of `ec1809c4` (all passed) and the samples in Handoff; no limit changed.
 - Decisions: D1 to D5.
 - Files: `garbage-collections.ts` and its test (`.test.ts`, since a `.spec.ts` there must hold a budget), the three speed specs, `canvas-speed-pages.ts`, `long-task-steps.ts`. Temporary (D4): `speed-samples.yml` and the count in `workflow-gates.test.ts`.
 - Open questions: none.

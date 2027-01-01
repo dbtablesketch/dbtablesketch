@@ -14,6 +14,13 @@ The pan of 500 tables at 35% while presenting has room below 50 ms, the whole su
 
 - With five drawings the pan of 500 tables at 35% has 186 tables and about 200 lines in 4,672 elements, 5 to 8% dropped frames and one task of 52 or 54 ms in `perf-1490.txt` and `perf-1493.txt`. The same pan without drawings has 96 tables and passes with no long task.
 - `canvas-threads` measures its own pan with 500 pins and is not on this branch.
+- Hold your first push until the run on `9364b79c` has ended or has shown a failure, above all the `server e2e` shards (`change-review-follows.spec.ts`). Mend what it shows in a commit of its own. Write this part meanwhile.
+- Merge develop in with your first push (`git fetch && git merge origin/develop -m "chore:[#1485] merge develop into feat/steady-speed"`, no conflict now): it has following and drawing together (#1482) and the threads on the canvas, which change the presentation and the canvas you measure.
+- **One test more, RT-08.7** (`grep -rn "RT-08.7" apps/web/tests/performance`): following somebody who pans 500 tables had a task of 55 ms (`494a8f6d`) and one of 59 ms (`e4da340d`, Xeon 8573C) at the first attempt, 50 allowed, and passed on the retry. Its long frames are rendering and no script, as far as the log says, and nobody looked into it. Sample it together with PF-01.5 and mend it when the cause is the same (tables that come into view in one step); when it is another one, name it in Handoff with the numbers and leave it.
+- **One small thing in the same files, in a commit of its own (CV-19)**: near an edge of the view the design preview scrolls while one draws or moves a drawing, and the editor does not (`scrollAtEdgeDuring` in `canvas-view.svelte`). Make the editor do as the preview does, with one behavior test that runs the same steps on both pages. Following somebody must not end by it, as dragging a table to the edge does not end it.
+- The sampling of part 3 compared two apps on the same runners in one run. Do the same, since runs differ too much to compare across.
+- Before `gh pr ready`, `speed-samples.yml` is gone, and the count in `workflow-gates.test.ts` is back. A green code commit is enough for `gh pr ready`: leave the last Status and Handoff uncommitted in the worktree after that, and say so in your end line; the adviser takes them into the fold.
+- AC-06.1 in `confirm-email.spec.ts` is mended on `feat/diagram-lock`: when it fails here, run it again and change nothing.
 
 ## Code
 
