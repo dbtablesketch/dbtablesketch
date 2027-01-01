@@ -17,7 +17,7 @@ test(
       openSource.getByRole("heading", { level: 3, name: "Support the project" }),
     ).toBeVisible();
     await expect(openSource.locator("[data-support-block]")).toContainText(
-      "Every feature stays free",
+      "Support pays for the domain, the tools and services behind the development, and the time that goes into it. Every feature stays free either way.",
     );
     await expect(openSource.getByRole("link", { name: "Support DBTableSketch" })).toHaveAttribute(
       "href",

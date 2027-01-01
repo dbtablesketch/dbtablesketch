@@ -80,6 +80,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D3 (2027-01-01, adviser): the h1 stays. Reason: the owner chose it, and the title, the first paragraph and ten h2 carry the phrases.
 - D4 (2027-01-01, adviser): the support block waits for an address. Reason: the site shows only what works, and the owner has no account yet.
 - D5 (2027-01-01, adviser): the owner looks at the page before it is merged. Reason: the owner's rule for this page (2026-12-30).
+- D6 (2027-01-01, owner through the adviser): the support block names three things the money pays for: the domain, the tools and services behind the development, and the time. It names no product or kind of tool, no amount and no goal.
 
 ## Handoff
 
@@ -91,7 +92,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - When the owner has an account (not in this plan):
   1. Set the repository variable `SUPPORT_ADDRESS` to its `https:` address, then run the Website workflow on `develop`.
   2. Write `.github/FUNDING.yml` with one line: `custom: ["<the address>"]`, or for an Open Collective account `open_collective: <its name>`. GitHub shows its Sponsor button from that file.
-  3. Add to `README.md`: `DBTableSketch is free, with every feature. If you want to help pay for the domain and the development, you can [support the project](<the address>).`
-- Decisions: D1 to D5.
+  3. Add to `README.md`: `DBTableSketch is free, with every feature. If you want to help pay for the domain, the tools and services behind the development, and the time that goes into it, you can [support the project](<the address>).`
+- Decisions: D1 to D6.
 - Files: part 1's `website/lib/page-metadata.ts` and `website/lib/landing/search-phrases.ts`; part 2's `website/lib/landing/questions.ts`, `website/components/landing/questions-section.tsx`, `docs-links.tsx`, `website/lib/structured-data.ts`, tests in `website/tests/e2e/landing-page.spec.ts`, `landing-self-host.spec.ts` and `search-engines.spec.ts`; part 3's files above with `site-footer.tsx`, `open-source-section.tsx`, `website/scripts/build-fixture-sites.ts`, `website/scripts/fixtures/support-address.ts`, `website/tests/e2e/landing-support.spec.ts`; `docs/plans/07-site.md`.
 - Open questions: none.

@@ -15,8 +15,8 @@ export function SupportBlock({ address }: { address: string | null }) {
       <div>
         <h3 className="font-semibold">Support the project</h3>
         <p className="mt-1 max-w-2xl text-sm text-fd-muted-foreground">
-          Money pays for the domain and the time for development. Every feature stays free, whether
-          you give or not.
+          Support pays for the domain, the tools and services behind the development, and the time
+          that goes into it. Every feature stays free either way.
         </p>
       </div>
       <a href={address} className={`${buttonClassName("secondary")} shrink-0`}>
