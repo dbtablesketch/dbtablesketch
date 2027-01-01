@@ -1,17 +1,16 @@
 //! Relationships, from `Ref` blocks and from the `ref` settings of columns.
 
 use std::collections::HashMap;
-use std::collections::hash_map::Entry;
 
-use rowan::{TextRange, TextSize};
+use rowan::TextRange;
 
 use super::super::syntax_kind::SyntaxKind;
 use super::super::syntax_view::{
-    EndpointSyntax, NamedSyntax, RelationshipOperatorSyntax, RelationshipSyntax, SettingSyntax,
-    SyntaxView, SyntaxWithSettings, dotted_text, range_of_names,
+    EndpointSyntax, RelationshipOperatorSyntax, RelationshipSyntax, SettingSyntax, SyntaxView,
+    dotted_text, range_of_names,
 };
 use super::outside_relationships::{HalfFoundRelationship, table_name_keys};
-use super::{MappedTable, Mapping, MappingProblemKind, last_name, last_setting, setting_text};
+use super::{MappedTable, Mapping, MappingProblemKind, last_setting, setting_text};
 use crate::model::{Id, ReferentialAction, Relationship, RelationshipEnd, RelationshipKind};
 
 /// A `ref` setting of a column, whose other side is found once every table has its columns.
@@ -24,7 +23,10 @@ pub(super) struct ColumnRelationship<'tree> {
 }
 
 /// The pairs of columns a relationship links, the same from whichever side it is written.
-pub(in crate::dbml) type LinkedColumns<'schema> = Vec<(&'schema str, &'schema str)>;
+type LinkedColumns<'schema> = Vec<(&'schema str, &'schema str)>;
+
+/// The places in a list of the relationships that link the same columns, in order.
+pub(in crate::dbml) type PlacesByColumns<'schema> = HashMap<LinkedColumns<'schema>, Vec<usize>>;
 
 impl Mapping {
     /// Makes the relationships: those written on columns first, then those of the blocks (D17 of
@@ -57,85 +59,74 @@ impl Mapping {
                 if !self.have_equal_column_counts(written.range, &left, &right) {
                     continue;
                 }
-                let relationship = self.new_relationship(left, &written.operator, right, None, &[]);
+                let id = self.next_id();
+                let relationship = relationship_of(id, left, &written.operator, right, None, &[]);
                 found.extend(relationship.map(|relationship| (written.range, relationship)));
             }
         }
         for block in blocks {
-            let block_settings = block.settings();
-            let mut block_name = last_name(block.name());
-            for line in block.lines() {
-                // The name is the first line's, also when that one is left out.
-                let name = block_name.take();
-                let (Some(left_side), Some(operator), Some(right_side)) =
-                    (line.left_side(), line.operator(), line.right_side())
-                else {
-                    continue;
+            block.read_lines(&mut |line| {
+                let Some(line) = line else {
+                    return;
                 };
-                let sides_range = left_side.range().cover(right_side.range());
-                // The last setting of a name counts, so the line's win over the block's.
-                let settings = [block_settings.clone(), line.settings()].concat();
+                let sides_range = line.left_side.range().cover(line.right_side.range());
                 let ends = (
-                    self.find_end(tables, &left_side),
-                    self.find_end(tables, &right_side),
+                    self.find_end(tables, &line.left_side),
+                    self.find_end(tables, &line.right_side),
                 );
                 let (left, right) = match ends {
                     (Some(left), Some(right)) => (left, right),
-                    (None, None) => continue,
-                    (Some(found_side), None) => {
+                    (left, right) => {
+                        let is_found_side_left = left.is_some();
+                        let Some(found_side) = left.or(right) else {
+                            return;
+                        };
                         let half_found = HalfFoundRelationship {
                             found_side,
-                            is_found_side_left: true,
-                            operator: &operator,
-                            other_side: &right_side,
-                            name,
-                            settings: &settings,
+                            is_found_side_left,
+                            operator: &line.operator,
+                            other_side: if is_found_side_left {
+                                &line.right_side
+                            } else {
+                                &line.left_side
+                            },
+                            name: line.name,
+                            settings: &line.settings,
                         };
                         self.keep_outside_relationship(half_found, &table_name_keys);
-                        continue;
-                    }
-                    (None, Some(found_side)) => {
-                        let half_found = HalfFoundRelationship {
-                            found_side,
-                            is_found_side_left: false,
-                            operator: &operator,
-                            other_side: &left_side,
-                            name,
-                            settings: &settings,
-                        };
-                        self.keep_outside_relationship(half_found, &table_name_keys);
-                        continue;
+                        return;
                     }
                 };
                 if !self.have_equal_column_counts(sides_range, &left, &right) {
-                    continue;
+                    return;
                 }
-                let relationship = self.new_relationship(left, &operator, right, name, &settings);
+                let id = self.next_id();
+                let relationship =
+                    relationship_of(id, left, &line.operator, right, line.name, &line.settings);
                 found.extend(relationship.map(|relationship| (sides_range, relationship)));
+            });
+        }
+        // Of a link written twice, the first one stays (D18). Whether the diagram has the others
+        // too is seen when the text is compared with it.
+        let (ranges, found): (Vec<TextRange>, Vec<Relationship>) = found.into_iter().unzip();
+        let mut first_places: Vec<usize> = (0..found.len()).collect();
+        for same_columns in places_by_columns(&found).values() {
+            for place in same_columns {
+                first_places[*place] = same_columns[0];
             }
         }
-        // Of a link written twice, the first one stays (D18).
-        let mut first_places: HashMap<LinkedColumns, TextSize> = HashMap::new();
-        let earlier_places: Vec<Option<TextSize>> = found
-            .iter()
-            .map(
-                |(range, relationship)| match first_places.entry(linked_columns(relationship)) {
-                    Entry::Occupied(first_place) => Some(*first_place.get()),
-                    Entry::Vacant(free) => {
-                        free.insert(range.start());
-                        None
-                    }
-                },
-            )
-            .collect();
         let mut relationships = Vec::with_capacity(found.len());
-        for ((range, relationship), earlier_place) in found.into_iter().zip(earlier_places) {
-            match earlier_place {
-                Some(first_place) => {
-                    self.report(range, MappingProblemKind::LinkedBefore { first_place });
-                }
-                None => relationships.push(relationship),
+        for (place, relationship) in found.into_iter().enumerate() {
+            if first_places[place] == place {
+                relationships.push(relationship);
+                continue;
             }
+            let first_place = ranges[first_places[place]].start();
+            self.report(
+                ranges[place],
+                MappingProblemKind::LinkedBefore { first_place },
+            );
+            self.linked_again.push((relationships.len(), relationship));
         }
         relationships
     }
@@ -191,45 +182,45 @@ impl Mapping {
             column_ids,
         })
     }
+}
 
-    /// Makes a relationship as the model stores it: the side with the foreign key is `from`, so
-    /// one to many has its sides swapped. `None` when the operator has no sign.
-    fn new_relationship(
-        &mut self,
-        left: RelationshipEnd,
-        operator: &RelationshipOperatorSyntax,
-        right: RelationshipEnd,
-        name: Option<String>,
-        settings: &[SettingSyntax],
-    ) -> Option<Relationship> {
-        let (kind, is_swapped) = match operator.sign()? {
-            SyntaxKind::GreaterThan => (RelationshipKind::ManyToOne, false),
-            SyntaxKind::LessThan => (RelationshipKind::ManyToOne, true),
-            SyntaxKind::Minus => (RelationshipKind::OneToOne, false),
-            SyntaxKind::ManyToMany => (RelationshipKind::ManyToMany, false),
-            _ => return None,
-        };
-        let left = (left, operator.is_left_optional());
-        let right = (right, operator.is_right_optional());
-        let ((from, from_optional), (to, to_optional)) = if is_swapped {
-            (right, left)
-        } else {
-            (left, right)
-        };
-        Some(Relationship {
-            id: self.next_id(),
-            name,
-            kind,
-            from,
-            to,
-            from_optional,
-            to_optional,
-            on_delete: referential_action(settings, "delete"),
-            on_update: referential_action(settings, "update"),
-            color: last_setting(settings, "color").and_then(|setting| setting.value()?.color()),
-            comment: setting_text(settings, "note").unwrap_or_default(),
-        })
-    }
+/// A relationship as the model stores it: the side with the foreign key is `from`, so one to many
+/// has its sides swapped. `None` when the operator has no sign.
+pub(in crate::dbml) fn relationship_of(
+    id: Id,
+    left: RelationshipEnd,
+    operator: &RelationshipOperatorSyntax,
+    right: RelationshipEnd,
+    name: Option<String>,
+    settings: &[SettingSyntax],
+) -> Option<Relationship> {
+    let (kind, is_swapped) = match operator.sign()? {
+        SyntaxKind::GreaterThan => (RelationshipKind::ManyToOne, false),
+        SyntaxKind::LessThan => (RelationshipKind::ManyToOne, true),
+        SyntaxKind::Minus => (RelationshipKind::OneToOne, false),
+        SyntaxKind::ManyToMany => (RelationshipKind::ManyToMany, false),
+        _ => return None,
+    };
+    let left = (left, operator.is_left_optional());
+    let right = (right, operator.is_right_optional());
+    let ((from, from_optional), (to, to_optional)) = if is_swapped {
+        (right, left)
+    } else {
+        (left, right)
+    };
+    Some(Relationship {
+        id,
+        name,
+        kind,
+        from,
+        to,
+        from_optional,
+        to_optional,
+        on_delete: referential_action(settings, "delete"),
+        on_update: referential_action(settings, "update"),
+        color: last_setting(settings, "color").and_then(|setting| setting.value()?.color()),
+        comment: setting_text(settings, "note").unwrap_or_default(),
+    })
 }
 
 /// The action the last setting of this name gives (`delete: set null`).
@@ -246,6 +237,15 @@ pub(super) fn referential_action(
         "no action" => Some(ReferentialAction::NoAction),
         _ => None,
     }
+}
+
+/// The places of `relationships` by what they link.
+pub(in crate::dbml) fn places_by_columns(relationships: &[Relationship]) -> PlacesByColumns<'_> {
+    let mut places = PlacesByColumns::new();
+    for (place, one) in relationships.iter().enumerate() {
+        places.entry(linked_columns(one)).or_default().push(place);
+    }
+    places
 }
 
 /// What `relationship` links, to tell it from others.

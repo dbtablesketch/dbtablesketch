@@ -114,6 +114,55 @@ fn a_place_in_the_code_gives_the_table_or_the_relationship_there() {
 
 // AC: CM-07.2
 #[test]
+fn each_of_two_relationships_on_the_same_columns_is_found_at_its_own_line() {
+    let first = "Ref: a.b_id > b.id // the first\n";
+    let text = format!("Table a {{\n  b_id int\n}}\n\nTable b {{\n  id int\n}}\n\n{first}");
+    for is_outside in [false, true] {
+        for (number, (fields, start)) in [
+            (json!({ "name": "second" }), "Ref second"),
+            (
+                json!({ "on_delete": "cascade" }),
+                "Ref: a.b_id > b.id [delete",
+            ),
+            (json!({ "kind": "one_to_one" }), "Ref: a.b_id - b.id"),
+            // The very same in both lines: the new one's stands last.
+            (json!({}), "Ref: a.b_id > b.id\n"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut editor = Editor::with_text(is_outside, &text);
+            let mut second = json!(editor.diagram().schema.relationships[0]);
+            let first_id = second["id"].clone();
+            let second_id = json!(format!("01a2291d-7571-7000-8000-00000000000{number}"));
+            second["id"] = second_id.clone();
+            let second_fields = second.as_object_mut().expect("an object");
+            second_fields.extend(fields.as_object().expect("the fields").clone());
+            editor.change(json!([{ "op": "relationship.add", "relationship": second }]));
+            for (found, id) in [(first, first_id), (start, second_id)] {
+                let object = json!({ "kind": "relationship", "id": id });
+                let block = locate_at(&mut editor, found);
+                assert_eq!(block["object"], object, "{found:?} in\n{}", editor.text);
+            }
+        }
+    }
+}
+
+// AC: CM-07.2
+#[test]
+fn a_line_that_says_the_same_as_a_column_is_the_second_one() {
+    let text = "Table a {\n  b_id int [ref: > b.id]\n}\n\nTable b {\n  id int\n}\n";
+    let mut editor = Editor::with_text(false, text);
+    let mut second = json!(editor.diagram().schema.relationships[0]);
+    let second_id = json!("01a2291d-7571-7000-8000-000000000001");
+    second["id"] = second_id.clone();
+    editor.change(json!([{ "op": "relationship.add", "relationship": second }]));
+    let block = locate_at(&mut editor, "Ref: a.b_id > b.id");
+    assert_eq!(block["object"]["id"], second_id, "{}", editor.text);
+}
+
+// AC: CM-07.2
+#[test]
 fn a_code_with_a_mistake_still_leads_to_what_the_diagram_has() {
     let mut editor = Editor::with_text(false, TEXT);
     let tables = editor.diagram().schema.tables;
