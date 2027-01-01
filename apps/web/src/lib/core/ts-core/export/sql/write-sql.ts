@@ -26,6 +26,7 @@ import { orderedPrimaryIndex, primaryKeyColumnIds } from "../primary-key";
 import { documentWithoutRefused, isRefusedTable, refusedTexts } from "../refused-by-database";
 import {
   hasExpressionPart,
+  writtenDefault,
   type DescribedPlace,
   type SqlColumnContext,
   type SqlDialect,
@@ -620,7 +621,7 @@ export class SqlWriter {
     }
     // A counting column takes its values from the counter, not from a default.
     if (!counter && column.default) {
-      words.push(`DEFAULT ${this.sql.defaultValue(column.default)}`);
+      words.push(`DEFAULT ${writtenDefault(column.default, column.type, this.sql)}`);
     }
     if (column.unique && !column.primary_key && !this.isUniqueWithNulls(table, column)) {
       words.push("UNIQUE");

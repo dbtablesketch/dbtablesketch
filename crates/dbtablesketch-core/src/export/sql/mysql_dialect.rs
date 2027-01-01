@@ -6,17 +6,13 @@ use super::sql_dialect::{SqlColumnContext, SqlDialect};
 use super::type_parameters_text;
 use crate::file_format::javascript_number_text;
 use crate::model::{Column, ColumnDefault, ColumnType, Dialect, Index, Table};
+use crate::type_catalog::{TypeFamily, find_catalog_type};
 
-/// Defaults MySQL takes without parentheses (with an optional `(<digits>)`, in any letter case);
-/// other expressions need them (MySQL 8).
-const BARE_DEFAULT_EXPRESSIONS: [&str; 6] = [
-    "current_timestamp",
-    "now",
-    "localtime",
-    "localtimestamp",
-    "current_date",
-    "current_time",
-];
+/// Defaults MySQL takes without parentheses (with an optional `(<digits>)`, in any letter case), all
+/// names of the current date and time; other expressions need them, `CURRENT_DATE` and
+/// `CURRENT_TIME` too (MySQL 8.4, Data Type Default Values).
+const BARE_DEFAULT_EXPRESSIONS: [&str; 4] =
+    ["current_timestamp", "now", "localtime", "localtimestamp"];
 
 /// Whether an expression default is written without parentheses: one of
 /// [`BARE_DEFAULT_EXPRESSIONS`], then nothing or `(` digits `)`.
@@ -141,6 +137,26 @@ impl SqlDialect for MySqlDialect {
                 } else {
                     format!("({value})")
                 }
+            }
+        }
+    }
+
+    fn takes_plain_default(&self, column_type: &ColumnType) -> bool {
+        match column_type {
+            // An array is kept as JSON.
+            ColumnType::Named { array_dims, .. } | ColumnType::NamedEnum { array_dims, .. }
+                if *array_dims > 0 =>
+            {
+                false
+            }
+            ColumnType::NamedEnum { .. } => true,
+            ColumnType::Named { name, .. } => {
+                !find_catalog_type(Dialect::Mysql, name).is_some_and(|catalog_type| {
+                    matches!(
+                        catalog_type.family,
+                        TypeFamily::Text | TypeFamily::Json | TypeFamily::Spatial
+                    ) || catalog_type.name.ends_with("blob")
+                })
             }
         }
     }

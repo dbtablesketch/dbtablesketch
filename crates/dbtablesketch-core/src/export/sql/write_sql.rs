@@ -11,7 +11,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::sql_dialect::{DescribedPlace, SqlColumnContext, SqlDialect, has_expression_part};
+use super::sql_dialect::{
+    DescribedPlace, SqlColumnContext, SqlDialect, has_expression_part, written_default,
+};
 use crate::export::primary_key::{ordered_primary_index, primary_key_column_ids, primary_key_name};
 use crate::export::refused_by_database::{
     document_without_refused, is_refused_table, refused_texts, refuses_nothing,
@@ -920,7 +922,10 @@ impl<'writer> SqlWriter<'writer> {
         }
         // A counting column takes its values from the counter, not from a default.
         if let (false, Some(default)) = (has_counter, &column.default) {
-            words.push(format!("DEFAULT {}", self.sql.default_value(default)));
+            words.push(format!(
+                "DEFAULT {}",
+                written_default(default, &column.column_type, self.sql)
+            ));
         }
         if column.unique && !column.primary_key && !self.is_unique_with_nulls(table, column) {
             words.push("UNIQUE".to_string());

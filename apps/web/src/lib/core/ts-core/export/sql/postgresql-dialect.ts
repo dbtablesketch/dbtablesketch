@@ -33,7 +33,9 @@ export const postgresqlDialect: SqlDialect = {
     if (type.values) {
       return `${context.enumTypeName ?? "text"}${arrays}`;
     }
-    return `${type.name}${typeParams(type.params)}${arrays}`;
+    // Another name the catalog takes for it, which PostgreSQL does not.
+    const name = type.name.toLowerCase() === "double" ? "double precision" : type.name;
+    return `${name}${typeParams(type.params)}${arrays}`;
   },
   autoIncrement: (column) =>
     "name" in column.type && countingTypes.has(column.type.name) && column.type.array_dims === 0

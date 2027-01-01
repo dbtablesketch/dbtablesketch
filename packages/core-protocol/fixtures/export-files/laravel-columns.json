@@ -7140,7 +7140,7 @@
         }
       ],
       "lines": [
-        "$table->text('value')->default('');"
+        "$table->text('value')->default(DB::raw('(\\'\\')'));"
       ],
       "is_primary_key": false
     },
@@ -7159,7 +7159,7 @@
         }
       ],
       "lines": [
-        "$table->text('value')->default(DB::raw('\\'a\\\\\\\\b\\''));"
+        "$table->text('value')->default(DB::raw('(\\'a\\\\\\\\b\\')'));"
       ],
       "is_primary_key": false
     },

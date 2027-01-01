@@ -6659,8 +6659,10 @@
           }
         }
       ],
-      "definition": "text default:\"\"",
-      "omissions": []
+      "definition": "text",
+      "omissions": [
+        "value has no default, since a draft cannot say ('')"
+      ]
     },
     {
       "name": "mysql: a backslash in a default",
@@ -6678,7 +6680,7 @@
       ],
       "definition": "text",
       "omissions": [
-        "value has no default, since a draft cannot say 'a\\\\b'"
+        "value has no default, since a draft cannot say ('a\\\\b')"
       ]
     },
     {

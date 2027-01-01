@@ -18,6 +18,7 @@ import {
   refusedCounterTexts,
   refusedEnumText,
 } from "../refused-by-database";
+import { writtenDefault } from "../sql/sql-dialect";
 import { manyToManyText, onOneLine, SqlWriter } from "../sql/write-sql";
 import { tablesByDependency } from "../table-order";
 import { zipMimeType } from "../zip-file";
@@ -319,7 +320,7 @@ class MigrationWriter {
   private hasPlaceholderInTable(table: Table): boolean {
     const { sql } = this.laravel;
     const defaults = table.columns.flatMap((column) =>
-      column.default ? [sql.defaultValue(column.default)] : [],
+      column.default ? [writtenDefault(column.default, column.type, sql)] : [],
     );
     const checks = sql.foreignKeysInTable
       ? [...table.columns.flatMap((column) => column.checks), ...table.checks]

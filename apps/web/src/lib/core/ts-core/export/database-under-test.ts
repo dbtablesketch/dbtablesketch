@@ -57,3 +57,28 @@ export function clientCommand(dialect: string, sqlcmdOptions = ""): string[] {
   const clientName = dialect === "mariadb" ? "mariadb" : "mysql";
   return [clientName, "--user=root", "--password=root", "--batch"];
 }
+
+/** The SQL in a new database of this name; SQLite's check then lists every row that breaks a key. */
+export function scriptInFreshDatabase(
+  dialect: TestedDialect,
+  freshDatabaseName: string,
+  sql: string,
+): string {
+  if (dialect === "sqlite") {
+    // Each run has an empty database in memory; the check lists every row that breaks a key.
+    return `PRAGMA foreign_keys = ON;\n${sql}\nPRAGMA foreign_key_check;\n`;
+  }
+  if (dialect === "sqlserver") {
+    return `CREATE DATABASE ${freshDatabaseName};\nGO\nUSE ${freshDatabaseName};\nGO\n${sql}`;
+  }
+  return dialect === "postgresql"
+    ? `CREATE DATABASE ${freshDatabaseName};\n\\connect ${freshDatabaseName}\n${sql}`
+    : `CREATE DATABASE ${freshDatabaseName};\nUSE ${freshDatabaseName};\n${sql}`;
+}
+
+/** Runs the script with the client of the database; it ends at the first error. */
+export function runOnDatabase(script: string): ProgramRun {
+  return isSqlite
+    ? runProgram("sqlite3", ["-bail", ":memory:"], { input: script })
+    : runInContainer(clientCommand(databaseDialect), script);
+}

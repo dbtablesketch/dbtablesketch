@@ -16,6 +16,7 @@ export const mariadbDialect: SqlDialect = {
       ? value.value
       : mysqlDialect.defaultValue(value);
   },
+  takesPlainDefault: () => true,
   takesOneUnnamedColumnCheck: true,
   refusedIndexReason: (index) =>
     hasExpressionPart(index) ? "is on an expression, which MariaDB does not index" : null,

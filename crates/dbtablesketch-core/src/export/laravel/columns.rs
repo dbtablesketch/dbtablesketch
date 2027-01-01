@@ -7,7 +7,7 @@ use super::column_types::{KeptType, LaravelDialect, TypeMethod};
 use super::keys::is_split_name;
 use super::php_text::{php_comment_lines, php_text};
 use crate::export::primary_key::{ordered_primary_index, primary_key_column_ids, primary_key_name};
-use crate::export::sql::{SqlColumnContext, on_one_line};
+use crate::export::sql::{SqlColumnContext, on_one_line, written_default};
 use crate::file_format::javascript_number_text;
 use crate::model::{
     Column, ColumnDefault, ColumnType, Enum, IndexPart, SortOrder, Table, TypeParameter,
@@ -381,9 +381,11 @@ impl<'column> ResolvedType<'column> {
     fn default_modifier(
         &self,
         value: &ColumnDefault,
+        column_type: &ColumnType,
         laravel: &LaravelDialect,
         is_raw: bool,
     ) -> String {
+        let takes_plain_default = laravel.sql.takes_plain_default(column_type);
         let by_value = match value {
             ColumnDefault::Null => return String::new(),
             // Laravel reads `useCurrent()` in its types' methods only, never on a raw column.
@@ -393,17 +395,22 @@ impl<'column> ResolvedType<'column> {
                 }
                 None
             }
-            ColumnDefault::String { value } => {
-                (!(laravel.is_default_text_raw)(value)).then(|| php_text(value))
-            }
-            ColumnDefault::Number { value } => (!(laravel.is_default_number_raw)(&self.type_name))
-                .then(|| javascript_number_text(*value)),
-            ColumnDefault::Boolean { value } => {
-                (!(laravel.is_default_number_raw)(&self.type_name)).then(|| value.to_string())
-            }
+            ColumnDefault::String { value } => (takes_plain_default
+                && !(laravel.is_default_text_raw)(value))
+            .then(|| php_text(value)),
+            ColumnDefault::Number { value } => (takes_plain_default
+                && !(laravel.is_default_number_raw)(&self.type_name))
+            .then(|| javascript_number_text(*value)),
+            ColumnDefault::Boolean { value } => (takes_plain_default
+                && !(laravel.is_default_number_raw)(&self.type_name))
+            .then(|| value.to_string()),
         };
-        let written = by_value
-            .unwrap_or_else(|| format!("DB::raw({})", php_text(&laravel.sql.default_value(value))));
+        let written = by_value.unwrap_or_else(|| {
+            format!(
+                "DB::raw({})",
+                php_text(&written_default(value, column_type, laravel.sql))
+            )
+        });
         format!("->default({written})")
     }
 }
@@ -463,7 +470,12 @@ pub fn column_modifiers(
     // A counting column takes its values from the counter, not from a default.
     if let Some(value) = column.default.as_ref().filter(|_| !form.is_counting) {
         let resolved = ResolvedType::of(column, context);
-        modifiers.push_str(&resolved.default_modifier(value, laravel, form.is_raw));
+        modifiers.push_str(&resolved.default_modifier(
+            value,
+            &column.column_type,
+            laravel,
+            form.is_raw,
+        ));
     }
     if !column.comment.is_empty() && !laravel.sql.comment_lines() && !laravel.sql.has_descriptions()
     {

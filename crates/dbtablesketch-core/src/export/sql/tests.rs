@@ -8,11 +8,12 @@
 use serde_json::{Value, json};
 
 use super::{
-    MariaDbDialect, MySqlDialect, PostgreSqlDialect, SqlDialect, SqlWriteOptions, write_sql,
+    MariaDbDialect, MySqlDialect, PostgreSqlDialect, SqlColumnContext, SqlDialect, SqlWriteOptions,
+    write_sql, written_default,
 };
 use crate::Core;
 use crate::core::tests::FixedEnvironment;
-use crate::model::{ColumnDefault, Diagram};
+use crate::model::{Column, ColumnDefault, ColumnType, Diagram};
 use crate::protocol::Bytes;
 
 /// The empty diagram fixture (MySQL), whose schema the tests replace.
@@ -1039,18 +1040,90 @@ fn mysql_writes_only_the_listed_expressions_without_parentheses() {
     for (expression, written) in [
         ("now", "now"),
         ("NOW()", "NOW()"),
-        ("Current_Time(6)", "Current_Time(6)"),
+        ("Current_Time(6)", "(Current_Time(6))"),
         ("current_timestamp(x)", "(current_timestamp(x))"),
         ("nowx", "(nowx)"),
         ("localtimestamp()", "localtimestamp()"),
         ("now() ", "(now() )"),
-        ("CURRENT_DATE", "CURRENT_DATE"),
+        ("CURRENT_DATE", "(CURRENT_DATE)"),
     ] {
         let value = ColumnDefault::Expression {
             value: expression.to_string(),
         };
         assert_eq!(MySqlDialect.default_value(&value), written, "{expression}");
     }
+}
+
+// AC: DR-08.7
+#[test]
+fn mysql_puts_a_default_in_parentheses_where_the_type_takes_no_plain_one() {
+    let text = ColumnDefault::String {
+        value: "it's new".to_string(),
+    };
+    let type_named = |name: &str, array_dims: u32| ColumnType::Named {
+        name: name.to_string(),
+        params: Vec::new(),
+        array_dims,
+        values: None,
+    };
+    for (name, array_dims, written) in [
+        ("varchar", 0, "'it''s new'"),
+        ("varbinary", 0, "'it''s new'"),
+        ("text", 0, "('it''s new')"),
+        ("LONGTEXT", 0, "('it''s new')"),
+        ("long varchar", 0, "('it''s new')"),
+        ("json", 0, "('it''s new')"),
+        ("mediumblob", 0, "('it''s new')"),
+        ("point", 0, "('it''s new')"),
+        ("varchar", 1, "('it''s new')"),
+    ] {
+        let column_type = type_named(name, array_dims);
+        assert_eq!(
+            written_default(&text, &column_type, &MySqlDialect),
+            written,
+            "{name}"
+        );
+        assert_eq!(
+            written_default(&text, &column_type, &MariaDbDialect),
+            "'it''s new'",
+            "{name} in MariaDB"
+        );
+    }
+    let long_text = type_named("text", 0);
+    for (value, written) in [
+        (ColumnDefault::Null, "NULL"),
+        (ColumnDefault::Number { value: 1.0 }, "(1)"),
+        (
+            ColumnDefault::Expression {
+                value: "uuid()".to_string(),
+            },
+            "(uuid())",
+        ),
+        (
+            ColumnDefault::Expression {
+                value: "now()".to_string(),
+            },
+            "(now())",
+        ),
+    ] {
+        assert_eq!(written_default(&value, &long_text, &MySqlDialect), written);
+    }
+}
+
+// AC: DR-08.7
+#[test]
+fn postgresql_writes_double_as_double_precision() {
+    let column: Column = serde_json::from_value(json!({
+        "id": "c-length", "name": "length",
+        "type": { "name": "double", "params": [], "array_dims": 1 },
+        "nullable": false, "primary_key": false, "unique": false, "auto_increment": false,
+        "identity": null, "unsigned": false, "default": null, "checks": [], "comment": "",
+    }))
+    .expect("a column");
+    assert_eq!(
+        PostgreSqlDialect.column_type(&column, &SqlColumnContext::default()),
+        "double precision[]"
+    );
 }
 
 #[test]

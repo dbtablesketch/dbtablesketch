@@ -62,11 +62,19 @@ impl SqlDialect for PostgreSqlDialect {
                 params,
                 array_dims,
                 values: None,
-            } => format!(
-                "{name}{}{}",
-                type_parameters_text(params),
-                array_suffix(*array_dims)
-            ),
+            } => {
+                // Another name the catalog takes for it, which PostgreSQL does not.
+                let name = if name.eq_ignore_ascii_case("double") {
+                    "double precision"
+                } else {
+                    name.as_str()
+                };
+                format!(
+                    "{name}{}{}",
+                    type_parameters_text(params),
+                    array_suffix(*array_dims)
+                )
+            }
         }
     }
 

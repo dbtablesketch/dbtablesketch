@@ -2,6 +2,7 @@
 // `unsigned`, and named enums written as inline `enum(...)` values.
 import type { Column, Default } from "@dbtablesketch/core-protocol";
 
+import { findCatalogType } from "../../type-catalog";
 import { usualSqlRules, type SqlColumnContext, type SqlDialect } from "./sql-dialect";
 
 /**
@@ -17,9 +18,14 @@ function quoteText(text: string): string {
   return `'${escaped}'`;
 }
 
-/** Defaults MySQL takes without parentheses; other expressions need them (MySQL 8). */
-const bareDefaultExpression =
-  /^(current_timestamp|now|localtime|localtimestamp|current_date|current_time)(\(\d*\))?$/i;
+/**
+ * Defaults MySQL takes without parentheses, all names of the current date and time; other expressions
+ * need them, `CURRENT_DATE` and `CURRENT_TIME` too (MySQL 8.4, Data Type Default Values).
+ */
+const bareDefaultExpression = /^(current_timestamp|now|localtime|localtimestamp)(\(\d*\))?$/i;
+
+/** The families of types that take a default only as an expression in parentheses, as the blobs do. */
+const familiesWithoutPlainDefault = new Set(["text", "json", "spatial"]);
 
 function typeParams(params: (number | string)[]): string {
   return params.length > 0 ? `(${params.join(", ")})` : "";
@@ -62,6 +68,17 @@ export const mysqlDialect: SqlDialect = {
       case "expression":
         return bareDefaultExpression.test(value.value) ? value.value : `(${value.value})`;
     }
+  },
+  takesPlainDefault(type) {
+    // An array is kept as JSON.
+    if (type.array_dims > 0) {
+      return false;
+    }
+    const catalogType = "name" in type ? findCatalogType("mysql", type.name) : undefined;
+    return !(
+      catalogType &&
+      (familiesWithoutPlainDefault.has(catalogType.family) || catalogType.name.endsWith("blob"))
+    );
   },
   hasEnumTypes: false,
   namesPrimaryKeys: false,

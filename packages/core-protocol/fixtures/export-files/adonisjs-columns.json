@@ -2085,12 +2085,12 @@
     "name": "mysql: a null default is not written"
   },
   {
-    "call": "table.specificType('value', 'text').notNullable().defaultTo('')",
+    "call": "table.specificType('value', 'text').notNullable().defaultTo(this.raw('(\\'\\')'))",
     "is_increments": false,
     "name": "mysql: an empty text"
   },
   {
-    "call": "table.specificType('value', 'text').notNullable().defaultTo('a\\\\b')",
+    "call": "table.specificType('value', 'text').notNullable().defaultTo(this.raw('(\\'a\\\\\\\\b\\')'))",
     "is_increments": false,
     "name": "mysql: a backslash in a default"
   },

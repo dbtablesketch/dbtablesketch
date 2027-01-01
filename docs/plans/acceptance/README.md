@@ -434,7 +434,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [DR-05](08-distribution-website.md#dr-05-release-build) | Release build | Phase 1b | 9 | Accepted 2026-12-24 |
 | [DR-06](08-distribution-website.md#dr-06-acceptance-check) | Acceptance check | Phase 0 | 2 | Accepted 2026-12-24 |
 | [DR-07](08-distribution-website.md#dr-07-roadmap-sync) | Roadmap sync | Phase 0 | 4 | Accepted 2026-12-24 |
-| [DR-08](08-distribution-website.md#dr-08-first-stable-release) | First stable release | Phase 4b | 6 | In progress |
+| [DR-08](08-distribution-website.md#dr-08-first-stable-release) | First stable release | Phase 4b | 7 | In progress |
 | [WS-01](08-distribution-website.md#ws-01-website-skeleton-and-pages-deploy) | Website skeleton and Pages deploy | Phase 0 | 3 | Accepted 2026-12-24 |
 | [WS-02](08-distribution-website.md#ws-02-landing-page) | Landing page | Phase 1 | 3 | Accepted 2026-12-24 |
 | [WS-03](08-distribution-website.md#ws-03-docs-pages-with-search) | Docs pages with search | Phase 1 | 4 | In progress |

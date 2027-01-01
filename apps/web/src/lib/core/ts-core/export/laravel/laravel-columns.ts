@@ -6,6 +6,7 @@ import type { Column, Default, Enum, Table } from "@dbtablesketch/core-protocol"
 
 import { findCatalogType } from "../../type-catalog";
 import { orderedPrimaryIndex, primaryKeyColumnIds } from "../primary-key";
+import { writtenDefault } from "../sql/sql-dialect";
 import {
   catalogTypeName,
   type KeptType,
@@ -290,7 +291,9 @@ function defaultModifier(
 ): string {
   const { laravel } = context;
   const type = resolvedType(column, context);
-  const asSql = () => `->default(DB::raw(${phpText(laravel.sql.defaultValue(value))}))`;
+  const asSql = () =>
+    `->default(DB::raw(${phpText(writtenDefault(value, column.type, laravel.sql))}))`;
+  const takesPlainDefault = laravel.sql.takesPlainDefault(column.type);
   switch (value.kind) {
     case "null":
       return "";
@@ -298,10 +301,12 @@ function defaultModifier(
       // Laravel reads `useCurrent()` in its types' methods only, never on a raw column.
       return !isRaw && isCurrentTime(value.value, type, laravel) ? "->useCurrent()" : asSql();
     case "string":
-      return laravel.isDefaultTextRaw(value.value) ? asSql() : `->default(${phpText(value.value)})`;
+      return !takesPlainDefault || laravel.isDefaultTextRaw(value.value)
+        ? asSql()
+        : `->default(${phpText(value.value)})`;
     case "number":
     case "boolean":
-      return laravel.isDefaultNumberRaw(type.typeName)
+      return !takesPlainDefault || laravel.isDefaultNumberRaw(type.typeName)
         ? asSql()
         : `->default(${phpValue(value.value)})`;
   }

@@ -27,14 +27,12 @@ import {
   insertProduct,
 } from "./check-constraint-fixtures";
 import {
-  clientCommand,
   databaseDialect,
   databaseName,
   hasDatabase,
   isSqlite,
-  runInContainer,
-  runProgram,
-  type ProgramRun,
+  runOnDatabase,
+  scriptInFreshDatabase,
   type TestedDialect,
 } from "./database-under-test";
 import { mariadbHardCases } from "./mariadb-hard-cases";
@@ -165,29 +163,6 @@ function bytesOf(source: string | ArrayBuffer): ArrayBuffer {
   return typeof source === "string"
     ? (new TextEncoder().encode(source).buffer as ArrayBuffer)
     : source.slice(0);
-}
-
-function scriptInFreshDatabase(
-  dialect: TestedDialect,
-  freshDatabaseName: string,
-  sql: string,
-): string {
-  if (dialect === "sqlite") {
-    // Each run has an empty database in memory; the check lists every row that breaks a key.
-    return `PRAGMA foreign_keys = ON;\n${sql}\nPRAGMA foreign_key_check;\n`;
-  }
-  if (dialect === "sqlserver") {
-    return `CREATE DATABASE ${freshDatabaseName};\nGO\nUSE ${freshDatabaseName};\nGO\n${sql}`;
-  }
-  return dialect === "postgresql"
-    ? `CREATE DATABASE ${freshDatabaseName};\n\\connect ${freshDatabaseName}\n${sql}`
-    : `CREATE DATABASE ${freshDatabaseName};\nUSE ${freshDatabaseName};\n${sql}`;
-}
-
-function runOnDatabase(script: string): ProgramRun {
-  return isSqlite
-    ? runProgram("sqlite3", ["-bail", ":memory:"], { input: script })
-    : runInContainer(clientCommand(databaseDialect), script);
 }
 
 /** Runs the script and expects no error, and in SQLite no output: no row breaks a foreign key. */

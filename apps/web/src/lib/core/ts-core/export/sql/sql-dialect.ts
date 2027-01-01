@@ -3,6 +3,7 @@
 // new entry in the registry (./sql-exporter.ts), written against this shape.
 import type {
   Column,
+  ColumnType,
   Default,
   Dialect,
   Enum,
@@ -31,6 +32,8 @@ export type SqlDialect = {
   /** What follows the type for a counting column, or null when the type cannot count. */
   autoIncrement: (column: Column) => string | null;
   defaultValue: (value: Default) => string;
+  /** Whether a column of the type takes a default without parentheses (not MySQL's `text` and `json`). */
+  takesPlainDefault: (type: ColumnType) => boolean;
   /** Writes named enums as types before the tables (PostgreSQL), or inline (MySQL). */
   hasEnumTypes: boolean;
   /** Keeps the name of a composite primary key (MySQL always calls it PRIMARY). */
@@ -134,6 +137,7 @@ export type DescribedPlace = {
 /** What a dialect does unless it says otherwise. */
 export const usualSqlRules = {
   refusedIndexReason: () => null,
+  takesPlainDefault: () => true,
   transaction: { begin: "BEGIN;", commit: "COMMIT;" },
   batches: null,
   describe: null,
@@ -149,6 +153,13 @@ export const usualSqlRules = {
   countsOneColumn: false,
   takesOneColumnCheck: false,
 } satisfies Partial<SqlDialect>;
+
+/** A column's default as the dialect takes it for the column's type. */
+export function writtenDefault(value: Default, type: ColumnType, sql: SqlDialect): string {
+  const written = sql.defaultValue(value);
+  const isPlain = value.kind === "null" || written.startsWith("(") || sql.takesPlainDefault(type);
+  return isPlain ? written : `(${written})`;
+}
 
 export function hasExpressionPart(index: Index): boolean {
   return index.parts.some((part) => "expression" in part);

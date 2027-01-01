@@ -2,7 +2,9 @@
 //! column types and counters, defaults, comments, where indexes go, dropping and transactions. A
 //! new dialect is a new type in [`super::SQL_DIALECTS`], written against this trait.
 
-use crate::model::{Column, ColumnDefault, Dialect, Enum, Index, IndexPart, Schema, Table};
+use crate::model::{
+    Column, ColumnDefault, ColumnType, Dialect, Enum, Index, IndexPart, Schema, Table,
+};
 
 /// What a column's type needs beyond the column itself.
 #[derive(Debug, Clone, Copy, Default)]
@@ -73,6 +75,12 @@ pub trait SqlDialect: Sync {
 
     /// A default value as the dialect writes it.
     fn default_value(&self, value: &ColumnDefault) -> String;
+
+    /// Whether a column of the type takes a default without parentheses (not MySQL's `text` and
+    /// `json`).
+    fn takes_plain_default(&self, _column_type: &ColumnType) -> bool {
+        true
+    }
 
     /// Writes named enums as types before the tables (PostgreSQL), or inline (MySQL).
     fn has_enum_types(&self) -> bool;
@@ -248,6 +256,23 @@ pub trait SqlDialect: Sync {
     /// Takes one check in a column's definition, the check of its values too (SQL Server).
     fn takes_one_column_check(&self) -> bool {
         false
+    }
+}
+
+/// A column's default as the dialect takes it for the column's type.
+pub fn written_default(
+    value: &ColumnDefault,
+    column_type: &ColumnType,
+    sql: &dyn SqlDialect,
+) -> String {
+    let written = sql.default_value(value);
+    let is_plain = matches!(value, ColumnDefault::Null)
+        || written.starts_with('(')
+        || sql.takes_plain_default(column_type);
+    if is_plain {
+        written
+    } else {
+        format!("({written})")
     }
 }
 

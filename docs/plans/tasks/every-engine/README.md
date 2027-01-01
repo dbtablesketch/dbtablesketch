@@ -54,7 +54,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 
 ## Shared result files
 
-None: the output is the code and its tests. Handoff carries what the next part needs.
+`docs/plans/engine-coverage.md`: the table of features and engines. A part that closes a gap puts its test file in the cell in place of `none yet (part N)`; `bun scripts/engine-coverage.ts` counts the cells and names what is wrong. Handoff carries the rest.
 
 ## Parts
 
@@ -69,7 +69,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2027-01-02.
-- [ ] Part 1 The table of features and engines, and every type
+- [x] Part 1 The table of features and engines, and every type (2027-01-02; CI on its commit still open)
 - [ ] Part 2 Every switch from one engine to another
 - [ ] Part 3 Out and in again
 - [ ] Part 4 The same walk in the browser on each engine
@@ -82,9 +82,17 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 5.
-- For part 1: start from this README and the part's Code section.
+- Done: part 1.
+  - `docs/plans/engine-coverage.md` has a row for each feature and no empty cell: 184 cells with tests, 26 that do not apply with the reason, 60 `none yet (part N)`. `scripts/engine-coverage.ts` and its test hold it; the criterion is DR-08.7.
+  - `every-type-cases.ts` (in `apps/web/src/lib/core/ts-core/export/`) makes a diagram for each engine from its catalog: every type by every name, arrays, unsigned, a counting key of each type that counts, every default of the catalog or of a switch, plain defaults, and every kind of index. `every-type-on-databases.test.ts` runs each table in the job `sql`. When a table is refused, its columns and indexes run one by one, so the failure names all of them. `every-type-cases.test.ts` fails when a new type or function has no case, and compares the SQL of both cores.
+  - Left out, with reasons in `typesLeftOut`: `geometry` and `geography` of PostgreSQL, `vector` of MySQL, `json` and `vector` of SQL Server.
+  - Found by reading the exporter, and mended in both cores: MySQL refuses `CURRENT_DATE` and `CURRENT_TIME` as defaults without parentheses, and every plain default on `text`, `json`, blob and spatial columns (`writtenDefault`, `written_default`; Laravel, Blueprint and AdonisJS too). PostgreSQL has no type `double`, a name its catalog takes; it is written as `double precision`.
+- Not run yet: CI on part 1's commit is open. On the laptop the new tests ran on SQLite alone, and eslint and the changed unit tests passed. MySQL, MariaDB, PostgreSQL and SQL Server have not run `every-type-on-databases.test.ts`, no Rust was compiled, the comparison of both cores needs the WebAssembly modules, and `adonisjs-columns.json` was changed by hand for two cases.
+- Left: parts 2 to 5.
+- For part 2: first read the check runs of part 1's commit and mend what failed, above all the jobs `sql`. Should a database refuse a type, mend it, or list it in `typesLeftOut` and in note 1 of the table. Then merge `fix/mysql-conversion` (#1595) if it is not in develop yet. Likely failures of a switch, seen in the code and not tried:
+  - An index keeps its method, so `fulltext` or `spatial` from MySQL becomes `USING fulltext` in PostgreSQL.
+  - `datetime(6)` with `CURRENT_TIMESTAMP` is refused by MySQL, which wants the same digits in both.
+- For part 3: MySQL's InnoDB takes no `SET DEFAULT` on a foreign key, and nothing in the export says so (not tried).
 - Decisions: D1 to D2.
-- Files: none yet.
+- Files: those above, `.github/workflows/ci.yml` (one more test file in the job `sql`), `scripts/engine-coverage.ts`.
 - Open questions: none.
