@@ -86,4 +86,6 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - Done: parts 1 and 2. What CI run 53188082481 found in part 2 is mended with this part's first commit: checks of one column that name another (MySQL error 3813, SQL Server error 8141), checks on columns that a foreign key changes (MariaDB error 1901), sample times with an offset in a `datetime2`, the cascades of SQL Server, and one clippy lint.
 - The way round: `way-round-on-databases.test.ts` (on the databases), `way-round.test.ts` (both cores on the app's own SQL), `way-round-cases.ts`, `way-round-steps.ts`, `way-round-losses.ts` and `as-the-database-keeps-it.ts`, all in `apps/web/src/lib/core/ts-core/export/`.
 - Left: parts 4 and 5.
+- Decisions: D1 to D2.
+- Files: those above, `docs/plans/engine-coverage.md` (note 17), `docs/wiki/editor/import.md`.
 - Open questions: none.

@@ -115,7 +115,8 @@ fn read_extended_property(reader: &mut TokenReader<'_, '_>) -> Option<ExtendedPr
     Some(values)
 }
 
-/// `sp_addextendedproperty` with `MS_Description`: the comment of a schema, a table, a column or an index.
+/// `sp_addextendedproperty` with `MS_Description`: the comment of a schema, a table, a column or an
+/// index.
 pub struct ExtendedProperty;
 
 impl StatementKind for ExtendedProperty {

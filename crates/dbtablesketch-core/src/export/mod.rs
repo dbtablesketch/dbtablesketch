@@ -11,7 +11,6 @@ pub mod adonisjs;
 mod agent_text;
 #[cfg(feature = "file-exports")]
 pub mod blueprint;
-#[cfg(feature = "file-exports")]
 mod dbml_exporter;
 #[cfg(feature = "file-exports")]
 mod dialect_types_text;

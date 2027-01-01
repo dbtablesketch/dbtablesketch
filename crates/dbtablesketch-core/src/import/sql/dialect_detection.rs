@@ -41,10 +41,11 @@ fn own_export_dialect(sample: &str) -> Option<Dialect> {
 }
 
 /// The dialect the SQL looks like, or `None` when it shows as many signs of each (none at all,
-/// for example). Our own export says which it is (DR-08.7). Otherwise one of SQLite's signs is enough, unless the text holds something SQLite's SQL
-/// never does (DB-10.7). SQL Server needs as many signs as the others, or more when the text holds
-/// something of theirs (DB-15.6). A MariaDB sign makes it MariaDB unless PostgreSQL has more signs than MySQL; a tie
-/// is MariaDB's too, since `uuid` is also a PostgreSQL sign (DB-02.3).
+/// for example). Our own export says which it is (DR-08.7). Otherwise one of SQLite's signs is
+/// enough, unless the text holds something SQLite's SQL never does (DB-10.7). SQL Server needs
+/// as many signs as the others, or more when the text holds something of theirs (DB-15.6). A
+/// MariaDB sign makes it MariaDB unless PostgreSQL has more signs than MySQL; a tie is
+/// MariaDB's too, since `uuid` is also a PostgreSQL sign (DB-02.3).
 pub fn detect_sql_dialect(text: &str) -> Option<Dialect> {
     let own_dialect = own_export_dialect(detection_sample(text));
     if own_dialect.is_some() {
