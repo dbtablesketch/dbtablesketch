@@ -576,3 +576,6 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   PG-01.3 reworded, D20). The start page and `/draw` list work that was never saved, to open again or discard
   (PG-08.11), and below 1024 px an icon has the save status (PG-11.5): 1462 / 1462. Its unit tests pass here;
   Playwright has not run yet. Left open: an untouched new diagram that is loaded again says it is not in this browser.
+- 2027-01-02: The one failure of CI run 53210314587 on `chore/repository-move` (#1617) was the test, not the app
+  (PG-11.4, `saving-first-visit.spec.ts`): the closed tab's work was offered back in both tries, but on the page for a
+  diagram that is not in this browser, where the buttons are beside the offer's text and the test looked inside it.

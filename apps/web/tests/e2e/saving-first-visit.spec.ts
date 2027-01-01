@@ -103,8 +103,10 @@ test.describe("first visit", () => {
     await page.close({ runBeforeUnload: false });
     const reopenedPage = await context.newPage();
     await reopenedPage.goto(diagramAddress);
-    const offer = reopenedPage.getByTestId("recovery-offer");
-    await offer.getByRole("button", { name: "Restore changes" }).click();
+    // Never saved, so the page that says it is not in this browser makes the offer, with its buttons
+    // beside the text and not in it as in the editor.
+    await expect(reopenedPage.getByTestId("recovery-offer")).toBeVisible();
+    await reopenedPage.getByRole("button", { name: "Restore changes" }).click();
     await expect(reopenedPage.getByTestId("editor-title")).toHaveText("Shop orders");
     await expect(saveStatus(reopenedPage)).toHaveText("not saved yet");
   });
