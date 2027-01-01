@@ -281,6 +281,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - SQL export for SQL Server runs when a column has more than one check, such as an enum with a check of its own, which SQL Server refuses in a column: the column's own checks are written as the table's.
 - On a SQL Server diagram, the Issues panel lists only the cascading foreign keys SQL Server refuses. A key with `SET NULL` or `SET DEFAULT` on delete no longer counts as passing the delete on to further tables, and a delete that goes on by `ON UPDATE` keys from there is now found.
 - A PostgreSQL type name written in quotes keeps them. Importing `"Name"` no longer turns it into `name`, another type, so the exported SQL, Laravel migrations and DBML say the same type as the script you imported, and an enum `"Mood"` stays apart from an enum `mood`.
+- After you restore unsaved changes of a saved diagram, you can go on editing and saving at once. Before, the tab took itself for a second one: it said that the diagram was open in another tab and was read-only until Edit here.
 
 ### Added
 

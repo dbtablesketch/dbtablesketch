@@ -113,6 +113,8 @@ async function openLinkedShop(page: Page): Promise<void> {
   await chooseDeviceFile(page, "open", fileName);
   await page.getByRole("button", { name: "Open file" }).click();
   await expect(page).toHaveURL(new RegExp(`${basePath}/d/${shopId}$`));
+  // Save is heard once the editor is there.
+  await expect(page.locator(".svelte-flow__node[data-id]").first()).toBeVisible();
   await pressSave(page);
   await expect(message(page, `Saved to ${fileName}`)).toBeVisible();
   await replaceSavedDocument(page, shopId, shopAfter(asBefore, asMine));

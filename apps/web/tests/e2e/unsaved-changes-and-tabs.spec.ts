@@ -236,6 +236,9 @@ test.describe("recovered changes and history", () => {
     await expect(offer).toBeHidden();
     await expect(reopened.getByTestId("editor-title")).toHaveText("Company blog");
     await expect(reopened.getByTestId("saved-state")).toContainText("unsaved changes");
+    // The tab still edits the diagram: it is no second one beside itself.
+    await saveInBrowser(reopened);
+    await expect(reopened.getByTestId("read-only-banner")).toHaveCount(0);
   });
 
   test("Discard drops the recovered changes", async ({ page, context }) => {
