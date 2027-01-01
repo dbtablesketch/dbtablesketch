@@ -43,6 +43,9 @@ export async function saveBeforeTagging(options: SaveBeforeTaggingOptions): Prom
   if (result.reason === "file_changed") {
     return labels.fileChanged(result.fileName);
   }
+  if (result.reason === "not_merged") {
+    return result.message;
+  }
   if (result.reason === "read_only") {
     return messages.saving.readOnly;
   }

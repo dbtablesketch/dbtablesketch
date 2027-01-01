@@ -11,6 +11,8 @@ type ConflictBasics = {
   kindName: string;
   /** Its name with its table's ("orders.status"). */
   objectName: string;
+  /** What else the choice takes or leaves, in words, where no other line has it ("table posts"). */
+  goesWith?: readonly string[];
 };
 
 /** One field changed to two values; an empty value is said in words ("none"). */
@@ -26,13 +28,13 @@ export type FieldConflict = ConflictBasics & {
 export type DeleteConflict = ConflictBasics & {
   type: "delete";
   deletedBy: MergeSide;
-  /** What the side that kept the object did in it ("2 new columns"). */
-  changesInIt: string;
+  /** What the side that kept the object did, as it follows "The file has" ("2 new columns in it"). */
+  whatChanged: string;
   /** Those changes by name. */
   changedNames: readonly string[];
 };
 
-/** Two changes that together break a rule, such as one name used twice; there is no value before. */
+/** Two changes that together break a rule, such as two primary keys; there is no value before. */
 export type RuleConflict = ConflictBasics & {
   type: "rule";
   reason: string;
@@ -49,5 +51,29 @@ export function chosenSide(choices: MergeChoices, conflictKey: string): MergeSid
   return choices[conflictKey] ?? "mine";
 }
 
-/** Why the two versions cannot be put together (PG-19.8), as `merge_refused` of the core names it. */
-export type MergeRefusal = "other_diagram" | "newer_format" | "unreadable" | "other_is_locked";
+/**
+ * Why the two versions cannot be put together (PG-19.8), as `merge_refused` of the core names it, and for
+ * code with errors whose code that is.
+ */
+export type MergeRefusal =
+  | "other_diagram"
+  | "newer_format"
+  | "unreadable"
+  | "other_is_locked"
+  | "my_code_has_errors"
+  | "other_code_has_errors";
+
+/** What a merge dialog is closed with. */
+export type MergeAnswer = "merge" | "overwrite" | "open_file_version" | "cancel";
+
+/** What a merge brought in, for the message after it (PG-19.2). */
+export type MergedChanges = {
+  /** The file's path, as the top bar shows it. */
+  fileName: string;
+  /** How many changes, as compare counts them; 0 when only a name, settings, places or looks came in. */
+  count: number;
+  /** How many undo steps it is: more than one when the file changed again meanwhile. */
+  stepCount: number;
+  /** The diagram as it was here before, for View. */
+  before: ArrayBuffer;
+};

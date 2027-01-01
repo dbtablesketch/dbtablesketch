@@ -871,7 +871,8 @@ goes out.
   Such a text would delete what was merged once it is mended. So it is too when the
   merge would take the text of `other`, that one has errors, and the document has
   another schema, name or description than `base`: the mended text would delete what
-  was drawn here. With none of these changed, it is taken with its errors
+  was drawn here. With none of these changed, it is taken with its errors.
+  `details.side` then says whose text has the errors, `mine` or `other`
 - Both requests are answered once the text of code mode was read, as `serialize` is,
   and once the text of `other` was, where they have to know of its errors,
   and fail with `unsupported` on a diagram that is edited live

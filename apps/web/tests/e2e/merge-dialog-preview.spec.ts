@@ -3,6 +3,17 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import {
+  conflictRow,
+  conflictRows,
+  dialogButton,
+  mergeDialog,
+  message,
+  mine,
+  oldChoice,
+  tabTo,
+  theirs,
+} from "./merge-pages";
 import { saveStatus } from "./saving-editor-pages";
 import { expectNoAxeViolationsInBothThemes } from "./shared-view-pages";
 import { comparedCanvas, exitCompare } from "./version-compare-pages";
@@ -10,28 +21,9 @@ import { drawnTables } from "./version-pages";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
-const mergeDialog = (page: Page) => page.getByRole("dialog", { name: "Merge changes" });
-const oldChoice = (page: Page) => page.getByRole("dialog", { name: "The file changed on disk" });
-const conflictRows = (page: Page) => mergeDialog(page).getByRole("listitem");
-const conflictRow = (page: Page, name: string) => conflictRows(page).filter({ hasText: name });
-const mine = (scope: Locator) => scope.locator('input[value="mine"]');
-const theirs = (scope: Locator) => scope.locator('input[value="other"]');
-const dialogButton = (dialog: Locator, name: string) =>
-  dialog.getByRole("button", { name, exact: true });
-const message = (page: Page, text: string) =>
-  page.locator("[data-sonner-toast]").filter({ hasText: text });
-
 async function openShop(page: Page, query: string): Promise<void> {
   await page.goto(`${basePath}/d/online-shop${query}`);
   await expect(drawnTables(page).first()).toBeVisible();
-}
-
-/** Presses Tab until the element has the focus. */
-async function tabTo(page: Page, target: Locator): Promise<void> {
-  await expect(async () => {
-    await page.keyboard.press("Tab");
-    await expect(target).toBeFocused({ timeout: 100 });
-  }).toPass({ intervals: [0] });
 }
 
 test("PG-19.3 each conflict has the value before, mine and theirs, and Mine is chosen", async ({
@@ -142,6 +134,8 @@ const refusals = [
   { reason: "other_diagram", words: "The file now holds another diagram" },
   { reason: "newer_format", words: "saved by a newer version of the app" },
   { reason: "unreadable", words: "cannot be read as a diagram" },
+  { reason: "my_code_has_errors", words: "Your code has errors" },
+  { reason: "other_code_has_errors", words: "The code in the file has errors" },
 ];
 
 for (const { reason, words } of refusals) {

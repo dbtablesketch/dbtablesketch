@@ -5,7 +5,7 @@
 
 use serde_json::Value;
 
-use super::three_documents::{Sides, refused};
+use super::three_documents::{MINE, OTHER, SIDE_NAMES, Sides, refused};
 use crate::protocol::CoreFailure;
 use crate::session::CoreState;
 
@@ -35,7 +35,7 @@ pub(super) fn leave_own_text(
     let is_text_changed = is_any_changed(mine, merged);
     let is_lost = is_text_changed && !state.code.was_readable;
     if state.code.has_errors() && (is_choice_changed || is_lost) {
-        return Err(refused_for_errors());
+        return Err(refused_for_errors(MINE));
     }
     Ok(true)
 }
@@ -54,7 +54,7 @@ fn is_other_text_safe(
         return Ok(true);
     }
     match state.code.has_errors_in_other(text, dialect) {
-        Some(true) => Err(refused_for_errors()),
+        Some(true) => Err(refused_for_errors(OTHER)),
         Some(false) => Ok(true),
         None => Ok(false),
     }
@@ -65,9 +65,14 @@ fn is_any_changed(before: &Value, after: &Value) -> bool {
     fields.any(|field| before[field] != after[field])
 }
 
-fn refused_for_errors() -> CoreFailure {
-    refused(
+/// Says which of the two texts has to be mended first.
+fn refused_for_errors(side: usize) -> CoreFailure {
+    let mut failure = refused(
         "code_has_errors",
         "The code has errors, so the merged changes cannot be written into it",
-    )
+    );
+    if let Some(details) = &mut failure.details {
+        details.insert("side".to_string(), SIDE_NAMES[side].into());
+    }
+    failure
 }

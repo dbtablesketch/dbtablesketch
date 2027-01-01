@@ -272,12 +272,13 @@ fn no_text_stays_no_text() {
 }
 
 /// Fails when the merge is not refused for the errors in the code, or changes something.
-fn require_refused(writer: &mut Writer, payload: &Value) {
+fn require_refused(writer: &mut Writer, payload: &Value, side_with_errors: &str) {
     let before = writer.saved();
     for request_type in ["merge.review", "merge.apply"] {
         let error = &writer.ask(request_type, payload.clone())["error"];
         assert_eq!(error["code"], "merge_refused", "{request_type}: {error}");
         assert_eq!(error["details"]["reason"], "code_has_errors");
+        assert_eq!(error["details"]["side"], side_with_errors);
         let mut told = writer.messages.iter();
         assert!(!told.any(|message| message["event"] == "changed"));
     }
@@ -328,7 +329,7 @@ fn a_file_whose_text_was_never_readable_takes_no_change_that_the_text_would_undo
         }
         let payload = json!({ "base": bytes_of(&base), "other": bytes_of(&other),
             "choices": {}, "label": "Merge changes" });
-        require_refused(&mut writer, &payload);
+        require_refused(&mut writer, &payload, "mine");
         // A place is nothing that a text says.
         assert!(!writer.merge(&base, &moved));
         let merged = writer.saved();
@@ -372,9 +373,9 @@ fn another_text_with_errors_is_not_taken_over_what_i_drew() {
         if is_shown {
             writer.call("dbml.get", json!({}));
         }
-        require_refused(&mut writer, &payload);
+        require_refused(&mut writer, &payload, "other");
         // Asked again, what is known of the text is enough.
-        require_refused(&mut writer, &payload);
+        require_refused(&mut writer, &payload, "other");
         let text = writer.call("dbml.get", json!({}))["text"].to_string();
         assert!(text.contains("suppliers"), "{text}");
         // Once the other side has mended its text, both are in the diagram and in the text.
@@ -448,7 +449,7 @@ fn another_place_for_relationships_waits_until_the_errors_are_fixed() {
     assert_ne!(writer.write(&read_text("unfinished.dbml")), json!([]));
     let payload = json!({ "base": bytes_of(&base), "other": bytes_of(&other),
         "choices": {}, "label": "Merge changes" });
-    require_refused(&mut writer, &payload);
+    require_refused(&mut writer, &payload, "mine");
     assert_eq!(writer.write(&read_text("mine.dbml")), json!([]));
     writer.call("merge.apply", payload);
     let line = "customer_id int [ref: > customers.id]";

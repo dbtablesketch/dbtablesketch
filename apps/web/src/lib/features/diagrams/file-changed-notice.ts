@@ -40,11 +40,13 @@ export function showMergedNotice(
   merged: { count: number; fileName: string },
   { onView, onUndo }: { onView: () => void; onUndo: () => void },
 ): void {
+  const viewButton = { label: messages.fileChanged.viewMerged, onClick: onView };
   toast(messages.fileChanged.merged(merged.count, merged.fileName), {
     id: mergedNoticeId,
     duration: mergedNoticeMilliseconds,
     classes: { title: "wrap-anywhere" },
-    cancel: { label: messages.fileChanged.viewMerged, onClick: onView },
+    // Compare shows nothing of what it does not count.
+    cancel: merged.count > 0 ? viewButton : undefined,
     action: { label: messages.undoFeedback.undo, onClick: onUndo },
   });
 }

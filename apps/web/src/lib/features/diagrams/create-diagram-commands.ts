@@ -22,9 +22,12 @@ import type {
 } from "./diagram-storage-controller.svelte.ts";
 import {
   dismissFileChangedNotice,
+  dismissMergedNotice,
   showFileChangedNotice,
+  showMergedNotice,
   type FileChangedNotice,
 } from "./file-changed-notice.ts";
+import type { MergeAnswer, MergedChanges } from "./merge-view.ts";
 import type { MakeCopyChoice } from "./make-copy-dialog.svelte";
 import { copyIntoDiagram, makeDiagramCopy } from "./make-diagram-copy.ts";
 import { openFileInEditor, type OpenFilePlace } from "./open-file-command.ts";
@@ -92,6 +95,8 @@ type CommandOptions = {
   restoreSteps?: RestoreSteps;
   /** What is known of single steps, such as applied proposals (PR-04.4). */
   stepNotes?: StepNotes;
+  /** View after a merge (PG-19.2): compares the diagram from before with the open one. */
+  viewMergedChanges?: (before: ArrayBuffer) => void;
   /** The current time as ISO 8601. */
   now: () => string;
   /**
@@ -236,6 +241,14 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
       // So do those of a session that ended (RT-04.4) and of an update (RT-04.8).
       return;
     }
+    if (!result.ok && result.reason === "not_merged") {
+      toast.error(messages.fileChanged.notMerged, {
+        description: result.message,
+        duration: storageProblemToastMilliseconds,
+        ...saveAsInstead,
+      });
+      return;
+    }
     if (!result.ok && result.reason === "code_waits") {
       toast.error(messages.saveStatus.codeWaits(result.hasErrors));
       return;
@@ -252,7 +265,10 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
         ...saveAsInstead,
       });
     } else if (result.ok && linkedFile) {
-      toast.success(messages.saving.savedToFile(linkedFilePath(linkedFile)));
+      if (!result.isMerged) {
+        // After a merge its own message says it, with Undo (PG-19.2).
+        toast.success(messages.saving.savedToFile(linkedFilePath(linkedFile)));
+      }
     } else if (result.ok && controller.downloadFileName !== null) {
       toast.success(messages.saving.downloaded(controller.downloadFileName));
     } else if (result.ok) {
@@ -346,6 +362,48 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
     await controller.openFileVersion();
     if (controller.status === "ready") {
       toast.success(messages.fileChanged.opened(linkedFilePath(linkedFile)));
+    }
+  }
+
+  /** The merge dialog's answer (PG-19.3, PG-19.8), which the save waits for. */
+  async function answerMerge(answer: MergeAnswer): Promise<void> {
+    const linkedFile = controller?.linkedFile;
+    if (!controller || !linkedFile) {
+      return;
+    }
+    if (answer !== "cancel") {
+      dismissFileChangedNotice();
+    }
+    controller.answerMerge(answer);
+    if (answer === "open_file_version") {
+      await controller.waitForSaves();
+      if (controller.status === "ready") {
+        toast.success(messages.fileChanged.opened(linkedFilePath(linkedFile)));
+      }
+    }
+  }
+
+  /** The message after a merge, until another step follows, which Undo would take back instead. */
+  function tellMerged(merged: MergedChanges): void {
+    dismissFileChangedNotice();
+    const stopFollowing = session?.onHistory(() => {
+      stopFollowing?.();
+      dismissMergedNotice();
+    });
+    showMergedNotice(merged, {
+      onView: () => options.viewMergedChanges?.(merged.before),
+      onUndo: () => void undoMerge(merged),
+    });
+  }
+
+  async function undoMerge({ fileName, stepCount }: MergedChanges): Promise<void> {
+    await session?.whenEditsSettle();
+    for (let undone = 0; undone < stepCount; undone += 1) {
+      // What was typed in the code is a later step.
+      if (session?.history.undoLabel !== messages.fileChanged.mergeStep(fileName)) {
+        return;
+      }
+      await undo();
     }
   }
 
@@ -525,6 +583,8 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
     openFileVersion,
     tellFileChanged,
     cancelFileChanged: () => controller?.cancelFileChanged(),
+    answerMerge,
+    tellMerged,
     reloadStoredVersion,
     saveChangesAsCopy,
     closeConflictQuestion: () => controller?.closeConflictDialog(),

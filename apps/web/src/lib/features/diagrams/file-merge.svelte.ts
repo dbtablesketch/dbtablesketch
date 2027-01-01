@@ -1,0 +1,213 @@
+// The merge of a linked file that changed elsewhere (PG-19), for one save: it reviews the changes, asks
+// about the ones that contradict, and takes them into the open document as one undo step. It writes
+// nothing: the storage controller reads and writes the file, and loads this when a file changed.
+import type { Diagram, MergeConflict as ReviewedConflict } from "@dbtablesketch/core-protocol";
+
+import { CoreRequestError } from "#lib/core";
+import { messages } from "#lib/i18n/en.ts";
+import type { CoreSession } from "#lib/state/core-session.svelte.ts";
+
+import { describeConflicts } from "./merge-conflict-words.ts";
+import {
+  chosenSide,
+  type MergeAnswer,
+  type MergeChoices,
+  type MergeConflict,
+  type MergedChanges,
+  type MergeRefusal,
+  type MergeSide,
+} from "./merge-view.ts";
+
+/** The dialog's question (PG-19.3), with what is chosen so far. */
+export class MergeQuestion {
+  readonly fileName: string;
+  /** How many changes of the file go in without a question. */
+  readonly mergedCount: number;
+  readonly conflicts: readonly MergeConflict[];
+  choices = $state.raw<MergeChoices>({});
+  /** Resolves once, with the first answer. */
+  readonly answered: Promise<MergeAnswer>;
+  #answer!: (answer: MergeAnswer) => void;
+
+  constructor(asked: Pick<MergeQuestion, "fileName" | "mergedCount" | "conflicts" | "choices">) {
+    this.fileName = asked.fileName;
+    this.mergedCount = asked.mergedCount;
+    this.conflicts = asked.conflicts;
+    this.choices = asked.choices;
+    this.answered = new Promise((resolve) => {
+      this.#answer = resolve;
+    });
+  }
+
+  choose(conflictKey: string, side: MergeSide): void {
+    this.choices = { ...this.choices, [conflictKey]: side };
+  }
+
+  chooseAll(side: MergeSide): void {
+    this.choices = Object.fromEntries(this.conflicts.map(({ key }) => [key, side]));
+  }
+
+  answer(answer: MergeAnswer): void {
+    this.#answer(answer);
+  }
+}
+
+/** What became of the changes: `merged` is in the open document, and with the others that is as it was. */
+export type FileMergeOutcome =
+  | { outcome: "merged" }
+  | { outcome: Exclude<MergeAnswer, "merge"> }
+  /** Without a reason when it is known from before that they cannot be merged, as on a locked diagram. */
+  | { outcome: "refused"; refusal: MergeRefusal | null };
+
+type FileMergeOptions = {
+  session: CoreSession;
+  /** The file's path, as the top bar shows it. */
+  fileName: string;
+  /** Shows the question, and takes it away with null. */
+  onQuestion: (question: MergeQuestion | null) => void;
+};
+
+export class FileMerge {
+  readonly #options: FileMergeOptions;
+  /** The open diagram before the first merge of this save. */
+  #before: ArrayBuffer | null = null;
+  #stepCount = 0;
+  /** What the one review counted; null once a choice or another merge made it something else. */
+  #reviewedCount: number | null = null;
+  /** About as many, for when the core cannot count them. */
+  #expectedCount = 0;
+
+  constructor(options: FileMergeOptions) {
+    this.#options = options;
+  }
+
+  /**
+   * Merges what changed from `base` to `other` into the open document. Called again when the file
+   * changed once more, with what was merged as the base, so nobody is asked about the same twice.
+   * Throws what the core or the table cap refuses for any other reason; the document then stays.
+   */
+  async start(base: ArrayBuffer, other: ArrayBuffer): Promise<FileMergeOutcome> {
+    const { session } = this.#options;
+    await session.whenEditsSettle();
+    if (session.isDiagramLocked || !session.can("merge.apply")) {
+      return { outcome: "refused", refusal: null };
+    }
+    try {
+      return await this.#merge(base, other);
+    } catch (error) {
+      if (error instanceof CoreRequestError && error.code === "merge_refused") {
+        return { outcome: "refused", refusal: refusalOf(error) };
+      }
+      throw error;
+    }
+  }
+
+  async #merge(base: ArrayBuffer, other: ArrayBuffer): Promise<FileMergeOutcome> {
+    const { session, fileName } = this.#options;
+    let keptChoices: MergeChoices = {};
+    for (;;) {
+      const mine = await session.serialize({ markSaved: false });
+      const { revision } = session;
+      const review = await session.reviewMerge(base, other);
+      if (review.conflicts.length > 0) {
+        const question = new MergeQuestion({
+          fileName,
+          mergedCount: review.merged,
+          conflicts: describeConflicts(review.conflicts, { base, mine, other }),
+          choices: keptChoices,
+        });
+        const answer = await this.#ask(question);
+        if (answer !== "merge") {
+          return { outcome: answer };
+        }
+        keptChoices = question.choices;
+        await session.whenEditsSettle();
+        if (session.revision !== revision) {
+          // The document changed behind the question, so what was asked may be something else now.
+          continue;
+        }
+      }
+      const choices = Object.fromEntries(
+        review.conflicts.map(({ key }) => [key, chosenSide(keptChoices, key)]),
+      );
+      await session.applyMerge(
+        messages.fileChanged.mergeStep(fileName),
+        { base, other, choices },
+        () => countAddedTables({ base, mine, other }, review.conflicts, choices),
+      );
+      const takenCount = Object.values(choices).filter((side) => side === "other").length;
+      const isMineAlone = takenCount === 0;
+      this.#expectedCount += review.merged + takenCount;
+      this.#reviewedCount = this.#stepCount === 0 && isMineAlone ? review.merged : null;
+      this.#before ??= mine;
+      this.#stepCount += 1;
+      return { outcome: "merged" };
+    }
+  }
+
+  async #ask(question: MergeQuestion): Promise<MergeAnswer> {
+    this.#options.onQuestion(question);
+    try {
+      return await question.answered;
+    } finally {
+      this.#options.onQuestion(null);
+    }
+  }
+
+  /**
+   * What all merges of this save brought in, for the message; null when nothing did. `after` is the
+   * open document with them. The number is the one that compare shows (D7): what a merge from `after`
+   * back to the document of before would change, which the core counts.
+   */
+  async mergedChanges(after: ArrayBuffer): Promise<MergedChanges | null> {
+    const before = this.#before;
+    if (before === null) {
+      return null;
+    }
+    const { session, fileName } = this.#options;
+    const count =
+      this.#reviewedCount ??
+      (await session.reviewMerge(after, before).then(
+        ({ merged }) => merged,
+        () => this.#expectedCount,
+      ));
+    if (count === 0 && isSameBesidesMeta(before, after)) {
+      return null;
+    }
+    return { fileName, count, stepCount: this.#stepCount, before };
+  }
+}
+
+function refusalOf({ details }: CoreRequestError): MergeRefusal {
+  if (details.reason === "code_has_errors") {
+    return details.side === "other" ? "other_code_has_errors" : "my_code_has_errors";
+  }
+  return details.reason as MergeRefusal;
+}
+
+/** How many tables come in that are not in my document, for the playground's table cap. */
+function countAddedTables(
+  files: Record<"base" | MergeSide, ArrayBuffer>,
+  conflicts: readonly ReviewedConflict[],
+  choices: MergeChoices,
+): number {
+  const tableIdsOf = (bytes: ArrayBuffer) =>
+    new Set(documentOf(bytes).schema.tables.map(({ id }) => id));
+  const [baseIds, mineIds] = [tableIdsOf(files.base), tableIdsOf(files.mine)];
+  // One deleted here comes back only with a choice.
+  const takenBackIds = new Set(
+    conflicts.flatMap(({ key, id, also }) =>
+      choices[key] === "other" ? [id, ...also.map((change) => change.id)] : [],
+    ),
+  );
+  return [...tableIdsOf(files.other)].filter(
+    (tableId) => !mineIds.has(tableId) && (!baseIds.has(tableId) || takenBackIds.has(tableId)),
+  ).length;
+}
+
+function isSameBesidesMeta(first: ArrayBuffer, second: ArrayBuffer): boolean {
+  const textOf = (bytes: ArrayBuffer) => JSON.stringify({ ...documentOf(bytes), meta: null });
+  return textOf(first) === textOf(second);
+}
+
+const documentOf = (bytes: ArrayBuffer): Diagram => JSON.parse(new TextDecoder().decode(bytes));

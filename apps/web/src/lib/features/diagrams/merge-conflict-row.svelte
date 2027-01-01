@@ -35,7 +35,7 @@
     }
     const sentence = conflict.deletedBy === "mine" ? labels.youDeleted : labels.theyDeleted;
     const objectText = `${conflict.kindName.toLowerCase()} ${conflict.objectName}`;
-    return sentence(objectText, conflict.changesInIt);
+    return sentence(objectText, conflict.whatChanged);
   });
 </script>
 
@@ -60,6 +60,12 @@
     {#if conflict.changedNames.length > 0}
       <p class="font-mono text-xs text-muted-foreground">{conflict.changedNames.join(", ")}</p>
     {/if}
+  {/if}
+
+  {#if conflict.goesWith && conflict.goesWith.length > 0}
+    <p data-conflict-goes-with class="text-xs text-muted-foreground">
+      {labels.goesWith(conflict.goesWith.join(", "))}
+    </p>
   {/if}
 
   <div class="grid gap-1.5 sm:grid-cols-2">

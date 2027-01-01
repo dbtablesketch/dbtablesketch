@@ -38,7 +38,7 @@ const previewConflicts: readonly MergeConflict[] = [
     kindName: "Table",
     objectName: "wishlists",
     deletedBy: "mine",
-    changesInIt: "2 new columns",
+    whatChanged: "2 new columns in it",
     changedNames: ["shared_with_email_address", "is_gift_list"],
   },
   {
@@ -47,7 +47,7 @@ const previewConflicts: readonly MergeConflict[] = [
     kindName: "Table",
     objectName: "archived_orders",
     deletedBy: "other",
-    changesInIt: "1 changed column",
+    whatChanged: "1 changed column in it",
     changedNames: ["archived_at"],
   },
   {
@@ -55,9 +55,9 @@ const previewConflicts: readonly MergeConflict[] = [
     key: "customer_communication_preferences_and_consent_history",
     kindName: "Table",
     objectName: "customer_communication_preferences_and_consent_history",
-    reason: "Both sides added a table with this name.",
-    mine: "New table with 4 columns",
-    other: "New table with 6 columns",
+    reason: "Both together would give the table two primary keys.",
+    mine: "column customer_id: primary key",
+    other: "column consent_id: primary key",
   },
 ];
 
@@ -81,6 +81,8 @@ const refusals: readonly MergeRefusal[] = [
   "newer_format",
   "unreadable",
   "other_is_locked",
+  "my_code_has_errors",
+  "other_code_has_errors",
 ];
 
 /** What `?show=` pretends, with `&reason=` for a file that cannot be merged. */

@@ -7,6 +7,7 @@ import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 
 import type { SaveAsChoice, SaveResult } from "./diagram-storage-controller.svelte.ts";
 import type { FileChangedNotice } from "./file-changed-notice.ts";
+import type { MergeAnswer, MergedChanges } from "./merge-view.ts";
 import type { MakeCopyChoice } from "./make-copy-dialog.svelte";
 import type { OpenFilePlace } from "./open-file-command.ts";
 
@@ -60,6 +61,10 @@ export type DiagramCommands = {
   tellFileChanged: (notice: FileChangedNotice) => void;
   /** Cancel in the file changed on disk question (PG-09.7): nothing is written. */
   cancelFileChanged: () => void;
+  /** What the merge dialog was closed with (PG-19.3, PG-19.8); called in the click. */
+  answerMerge: (answer: MergeAnswer) => Promise<void>;
+  /** Says what a merge brought in, with View and Undo (PG-19.2). */
+  tellMerged: (merged: MergedChanges) => void;
   /** Reload in the revision conflict question (SV-06.10): opens the version the server holds. */
   reloadStoredVersion: () => Promise<void>;
   /**

@@ -398,10 +398,19 @@ export const messages = {
       unreadable: "The file cannot be read as a diagram, so the changes cannot be merged.",
       other_is_locked:
         "The diagram in the file is locked, so it cannot be overwritten. Save as a copy keeps your version beside it.",
+      my_code_has_errors:
+        "Your code has errors, so the file's changes cannot be merged into it. Cancel, fix the errors in Code mode and save again.",
+      other_code_has_errors:
+        "The code in the file has errors, so it cannot be merged with your changes. Cancel, fix the errors where the file was written and save again.",
     },
-    /** After a merge (PG-19.2). */
+    /** After a merge (PG-19.2). Compare counts no name, settings, places or looks. */
     merged: (count: number, fileName: string) =>
-      `Merged ${count} ${count === 1 ? "change" : "changes"} from ${fileName}.`,
+      count === 0
+        ? `Merged the name, settings, places or looks from ${fileName}.`
+        : `Merged ${count} ${count === 1 ? "change" : "changes"} from ${fileName}.`,
+    notMerged: "The changes could not be merged",
+    /** The older side of View. */
+    beforeMerge: "Your diagram before the merge",
     /** The merge as an undo step (PG-19.5). */
     mergeStep: (fileName: string) => `Merge changes from ${fileName}`,
     viewMerged: "View",
