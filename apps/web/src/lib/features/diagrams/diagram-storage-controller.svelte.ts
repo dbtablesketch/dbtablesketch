@@ -950,6 +950,29 @@ export class DiagramStorageController {
   }
 
   /**
+   * Before the page is loaded again for a new version (PG-18.4): what is not saved is in the recovery
+   * draft, which the next page offers, and a save that runs is over. A draft that is offered and not
+   * answered stays as it is. Fails when the browser does not store it, and in a tab that gave editing
+   * to another one (`isEditingHere`) when the diagram's one draft has that tab's changes.
+   */
+  async keepForReload({ isEditingHere }: { isEditingHere: boolean }): Promise<void> {
+    if (this.status !== "ready" || (this.recoveryDraft !== null && !this.hasUnsavedChanges)) {
+      return;
+    }
+    const diagramId = this.#session.documentId;
+    if (!isEditingHere && diagramId !== null) {
+      const draft = await this.#recoveryDrafts.read(diagramId);
+      if (draft !== null && draft.writtenAt !== this.#draftWriter.lastWrittenAt) {
+        if (!this.hasUnsavedChanges) {
+          return;
+        }
+        throw new Error("The recovery draft has the changes of another tab.");
+      }
+    }
+    await this.keepUnsavedChanges();
+  }
+
+  /**
    * Drops the autosave and the draft that wait, and resolves once nothing is being written, so
    * nothing of the diagram is stored after it is removed (PG-03.2).
    */

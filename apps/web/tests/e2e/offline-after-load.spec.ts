@@ -1,6 +1,6 @@
 // Static mode with the network gone once the app has loaded (PG-10.2, D3 of the offline and deep
 // links plan): the app prefetches its on-demand code after start, so the list, the editor and a
-// second core session still work offline. A reload offline needs install (PG-18) and is not tested.
+// second core session still work offline. A start offline is in tests/offline/ (PG-18.2).
 import { expect, test } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";

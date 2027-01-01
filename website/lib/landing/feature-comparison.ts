@@ -47,6 +47,7 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
       differs("Diagrams are kept in", "Browser or files", "Your database"),
       differs("People on one diagram", "One", "Many, live"),
       differs("Draw without signing in", true, "Playground"),
+      differs("Install the app, and start it without a network", true, false),
       ...inBoth(
         "Open source under the Apache License 2.0",
         "No limit on the number of tables",

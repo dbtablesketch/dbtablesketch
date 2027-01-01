@@ -36,7 +36,31 @@ async function expectNothingOffered(
   expect(await scriptsWithToolCode()).toEqual([]);
 }
 
-test("MC-08.7 with the API turned off by the admin nobody gets a tool, signed in or not", async ({
+/** Every address is loaded in turn, and none of them gives the page a tool. */
+async function expectNoToolsAt(page: Page, addresses: string[]): Promise<void> {
+  await giveTestTool(page);
+  const scriptsWithToolCode = followToolCode(page);
+  for (const address of addresses) {
+    await page.goto(address);
+    await whenPrefetched(page);
+    await expectNothingOffered(page, scriptsWithToolCode);
+  }
+}
+
+// A test for each person, since every page is loaded until nothing more comes.
+test("MC-08.7 with the API turned off by the admin a signed-in person gets no tool, and with it on again they do", async ({
+  page,
+}) => {
+  await storeOnlineShop(page);
+  await setApiOpen(page.request, false);
+  await expectNoToolsAt(page, ["/", "/tools", `/d/${onlineShopId}`]);
+
+  await setApiOpen(page.request, true);
+  await openOnlineShop(page);
+  await expectTool(page, testToolName);
+});
+
+test("MC-08.7 with the API turned off by the admin a visitor gets no tool, and with it on again they do", async ({
   page,
   browser,
   server,
@@ -44,22 +68,9 @@ test("MC-08.7 with the API turned off by the admin nobody gets a tool, signed in
   await storeOnlineShop(page);
   await setApiOpen(page.request, false);
   const visitor = await openVisitorPage(browser, server.origin);
-  for (const { openPage, addresses } of [
-    { openPage: page, addresses: ["/", "/tools", `/d/${onlineShopId}`] },
-    { openPage: visitor, addresses: ["/draw", "/tools"] },
-  ]) {
-    await giveTestTool(openPage);
-    const scriptsWithToolCode = followToolCode(openPage);
-    for (const address of addresses) {
-      await openPage.goto(address);
-      await whenPrefetched(openPage);
-      await expectNothingOffered(openPage, scriptsWithToolCode);
-    }
-  }
+  await expectNoToolsAt(visitor, ["/draw", "/tools"]);
 
   await setApiOpen(page.request, true);
-  await openOnlineShop(page);
-  await expectTool(page, testToolName);
   await visitor.goto("/draw");
   await expectTool(visitor, testToolName);
   await visitor.context().close();

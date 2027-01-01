@@ -384,12 +384,24 @@ jobs:
 
   # Runs on every change (W5): any acceptance file, test or README edit can break the rules.
   # It runs the script tests and every package's and app's Vitest suite itself for JUnit
-  # reports, and reads the JUnit reports the e2e shards, the server e2e shards, the performance job,
+  # reports, and reads the JUnit reports the e2e shards, the offline app job, the server e2e shards, the performance job,
   # the Rust jobs and the server's PostgreSQL run upload, so it waits for them. A suite whose
   # job was a no-op has no report, and its tests count as not run (scripts/acceptance.ts,
   # criterionPassed).
   acceptance:
-    needs: [changes, wasm, rust, rust-tests, e2e, server-e2e, server-postgres, sql, performance]
+    needs:
+      [
+        changes,
+        wasm,
+        rust,
+        rust-tests,
+        e2e,
+        offline-app,
+        server-e2e,
+        server-postgres,
+        sql,
+        performance,
+      ]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -531,6 +543,71 @@ jobs:
         with:
           name: junit-e2e-${{ matrix.project }}-${{ strategy.job-index }}
           path: apps/web/test-results/e2e-junit.xml
+          retention-days: 1
+          if-no-files-found: ignore
+
+  # The installed app (PG-18): two builds of the app, and tests whose own server goes from one to the
+  # other and stops (apps/web/playwright.offline.config.ts). Every other run blocks service workers.
+  offline-app:
+    name: offline app
+    needs: [changes, wasm]
+    # ubuntu-24.04, not ubuntu-latest (26.04): Playwright's --with-deps fonts are missing there (#548).
+    runs-on: ubuntu-24.04
+    steps:
+      - if: needs.changes.outputs.js != 'true'
+        run: echo "No JavaScript or TypeScript changes, no installed app to test."
+      - if: needs.changes.outputs.js == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: needs.changes.outputs.js == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: needs.changes.outputs.js == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - if: needs.changes.outputs.js == 'true'
+        run: bun install --frozen-lockfile
+      - if: needs.changes.outputs.js == 'true'
+        name: The core's WebAssembly modules from the wasm job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wasm-modules
+          path: apps/web/src/lib/core/wasm-modules
+      - if: needs.changes.outputs.js == 'true'
+        name: Install Chromium for Playwright
+        working-directory: apps/web
+        run: bunx playwright install --with-deps chromium
+      - if: needs.changes.outputs.js == 'true'
+        name: Two versions of the app
+        working-directory: apps/web
+        run: bun run build:offline-versions
+      - if: needs.changes.outputs.js == 'true'
+        name: Playwright tests of the installed app
+        working-directory: apps/web
+        run: bun run test:offline
+      - if: failure() && needs.changes.outputs.js == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-results-offline-app
+          path: apps/web/test-results/
+          retention-days: 1
+      # What the app says where something needs a network (PG-18.2), for a person to look at.
+      - if: always() && needs.changes.outputs.js == 'true'
+        name: Pictures of the messages without a network
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: offline-app-pictures
+          path: apps/web/test-results/**/*-offline.png
+          if-no-files-found: ignore
+          retention-days: 3
+      # The JUnit report for the acceptance job; its tests count among the app's end-to-end ones.
+      - if: always() && needs.changes.outputs.js == 'true'
+        name: JUnit report for the acceptance check
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-offline-app
+          path: apps/web/test-results/offline-app-junit.xml
           retention-days: 1
           if-no-files-found: ignore
 
@@ -1024,6 +1101,7 @@ jobs:
         acceptance,
         roadmap,
         e2e,
+        offline-app,
         server-e2e-build,
         server-e2e,
         server-postgres,

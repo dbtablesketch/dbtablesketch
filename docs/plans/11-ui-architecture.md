@@ -991,6 +991,10 @@ images are not taken from it (EX-07, EX-08):
   read or written as the base of a merge (PG-19); a locked diagram and View >
   Read-only show an icon beside the save status (DM-12); the static build
   registers a service worker once the page is idle (PG-18)
+- A new version of the static build is offered in a message that stays until it
+  is answered (PG-18.4, preview `?show=new-version`), not while presenting.
+  Reload lets the new worker take over, writes the recovery draft and loads the
+  page without the browser's question; the other tabs keep their own code
 - A recovery draft of 1 MB or more is stored by a worker
   (`storage/draft-worker.ts`), since storing it holds its thread up for
   about 35 ms with 2,000 tables (CM-03.6); a hidden page stores it itself

@@ -43,6 +43,12 @@ describe("the name of a tag's built app", () => {
     expect(taggedAppName("a1", { ...environment })).toBe(names[0]!);
   });
 
+  test("PG-18.8 the app that removes its service worker is another build", () => {
+    const withoutWorker = appBuildEnvironment("/dbtablesketch", "stable", "false");
+    expect(withoutWorker).toEqual({ ...environment, PUBLIC_OFFLINE_APP: "false" });
+    expect(taggedAppName("a1", withoutWorker)).not.toBe(taggedAppName("a1", environment));
+  });
+
   test("WS-04.2 a deploy takes only a build with its own token, a pull request any of them", () => {
     const deployKeys = taggedAppCacheKeys("a1", "token");
     const pullRequestKeys = taggedAppCacheKeys("a1", "");
