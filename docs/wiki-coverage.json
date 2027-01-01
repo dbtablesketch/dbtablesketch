@@ -1562,5 +1562,77 @@
     "feature": "TP-01",
     "page": "editor/saving.md",
     "heading": "Start from a template"
+  },
+  {
+    "feature": "DR-01",
+    "noDocs": "It is about how the project is built and released, not about using the app."
+  },
+  {
+    "feature": "DR-02",
+    "noDocs": "It is about how the project is built and released, not about using the app."
+  },
+  {
+    "feature": "DR-03",
+    "noDocs": "It is about how the project is built and released, not about using the app."
+  },
+  {
+    "feature": "DR-04",
+    "noDocs": "It is about how the project is built and released, not about using the app."
+  },
+  {
+    "feature": "DR-05",
+    "missing": "self-hosting/binaries.md, a new page: the server as a file for Linux, macOS and Windows, which the stable release has again, with its checksums and how to open it on a Mac"
+  },
+  {
+    "feature": "DR-06",
+    "noDocs": "It is about how the project is built and released, not about using the app."
+  },
+  {
+    "feature": "DR-07",
+    "noDocs": "It is about how the project is built and released, not about using the app."
+  },
+  {
+    "feature": "DR-08",
+    "noDocs": "It is about how the project is built and released, not about using the app."
+  },
+  {
+    "feature": "WS-01",
+    "noDocs": "It is about the website itself, which a reader sees without help."
+  },
+  {
+    "feature": "WS-02",
+    "noDocs": "It is about the website itself, which a reader sees without help."
+  },
+  {
+    "feature": "WS-03",
+    "noDocs": "It is about the website itself, which a reader sees without help."
+  },
+  {
+    "feature": "WS-04",
+    "missing": "index.md, Still in development: the stable app and docs and the beta's under /next/, once 1.0.0 is out (the page says that the app on the site always has the newest changes)"
+  },
+  {
+    "feature": "WS-05",
+    "page": "getting-started.md",
+    "heading": "Run your own server"
+  },
+  {
+    "feature": "WS-06",
+    "page": "index.md",
+    "heading": "Still in development"
+  },
+  {
+    "feature": "WS-07",
+    "page": "getting-started.md",
+    "heading": "Run your own server"
+  },
+  {
+    "feature": "WS-08",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Every request"
+  },
+  {
+    "feature": "WS-10",
+    "noDocs": "It is about the website itself, which a reader sees without help."
   }
 ]
