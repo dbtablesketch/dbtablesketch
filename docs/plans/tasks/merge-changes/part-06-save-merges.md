@@ -21,6 +21,11 @@ A person presses Save and has both sides in the file.
 - `save-before-tagging.ts` answers `file_changed` with a sentence of its own, Lock diagram of `diagram-lock` saves too, and leaving with Save waits for the answer: each of them goes on after the merge and stops with Cancel. `git grep -n "file_changed"` finds them.
 - `device-files.ts` in `apps/web/tests/e2e/` is the pretended device; `putDeviceFile` changes a file while the page is open.
 - Tests name PG-09.7 in four spec files, for the case that now merges. The criterion is reworded to what is left of it (no base, another diagram, a newer app, not readable, locked), and unticked until its tests have run.
+- PG-19.8 has the case of code with errors since D26, so that point of Handoff is done. The sentence for `code_has_errors` has to be right for both sides: the errors can be in the code here or in the code of the file, and the person has to read which.
+- The run on `7616dea7` is the first with parts 4's mended size, D26 and part 5: hold your first push until `js`, the Rust jobs and the `e2e (app ...)` shards on it have ended (`merge-base.spec.ts` runs for the first time), and mend what they show in a commit of its own. Write this part meanwhile. Set `coreGzipBytes` from what `js` measures, with about 500 bytes of room for #1530.
+- The app's JavaScript had 1,491 bytes left of 1,170,000 before part 5. Load the dialog, its words and the steps of the merge on demand first; then raise `totalGzipBytes` by what parts 6 to 8 need, by the rule in `$comment`, with the number measured. `firstLoadGzipBytes` stays.
+- Ask nothing of a person twice, and lose nothing without a word: for each way out of the dialog (Cancel, Escape, the tab closed, the file changed again, the permission taken away) a test says what the document, the file and the unsaved state are then.
+- #1512, #1519 and #1503 are about to merge. Merge develop in with a push you make anyway.
 
 ## Code
 
