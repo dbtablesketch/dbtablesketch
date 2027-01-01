@@ -29,6 +29,13 @@ export const keysDetailZoom = 0.25;
 export const restingDotsUnpaintedBelowZoom = fullDetailZoom;
 
 /**
+ * How long the zoom stands still before the resting connection dots take their size from it. They
+ * are see-through, so only where the pointer finds them depends on it, and their number stands on
+ * the canvas's outer element: each change of it styles every element of the canvas (#1557).
+ */
+export const restingDotsFollowZoomAfterMilliseconds = 200;
+
+/**
  * The level of detail drawn at this zoom. Only Optimized view uses the levels (CV-25.3); with it
  * off every table keeps every row at every zoom (CV-25.2).
  */

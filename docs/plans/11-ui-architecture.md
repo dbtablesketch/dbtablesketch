@@ -277,9 +277,12 @@ storage.
   header; they only anchor lines and are never shown (CV-19.1). `table`
   nodes also have one handle per column on each side, and `table-keys`
   nodes per key column, drawn as the design preview's connection dots:
-  round, a ring in the card color, 10 px on screen at every zoom (the
-  canvas sets `--canvas-zoom`), shown on hover, on the selected table and
-  while a line is drawn
+  round, a ring in the card color, 10 px on screen at every zoom, shown on
+  hover, on the selected table and while a line is drawn. Only the tables
+  that show their dots follow each step of the zoom (`--shown-dot-zoom`);
+  the see-through ones take their size once the zoom stands still
+  (`--resting-dot-zoom`), since a number on the canvas's outer element
+  styles the whole canvas again (#1557)
 - A line's ends come from the node's position and our row geometry (header
   34, row 26 from the table's top, as the preview computes them), not from
   the handles Svelte Flow measures in the DOM, which sit a pixel lower

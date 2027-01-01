@@ -67,7 +67,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2027-01-01.
-- [ ] Part 1 What the zoom styles
+- [x] Part 1 What the zoom styles (2027-01-01; written and linted, CI on its commit still open, so the counts are not read yet: see Handoff)
 - [ ] Part 2 Following with room
 - [ ] Part 3 Ready
 
@@ -75,12 +75,17 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - D1 (2027-01-01, adviser): standing approvals apply (owner, 2026-12-03, 2026-12-05): parts commit and push to `fix/steady-zoom`, CI on every part, a draft pull request and part issues; the adviser merges on green. Reason: delivery mode.
 - D2 (2027-01-01, adviser): no line in the changelog unless the samples show that zooming is smoother by what a person can notice. Reason: the changelog is written for users.
+- D3 (2027-01-01, part 1): the tables that show their dots (pointer on them, selected, or a line is drawn) get the zoom at each step, on their own card; the see-through dots take theirs 200 ms after the last step, and not at all below 50%, where they are not there for the pointer. Reason: a see-through dot's size still decides where the pointer finds it, as in the design preview, so it may lag but not stay behind.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 3.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D2.
-- Files: none yet.
+- Done: part 1, written but not yet run. `feat/steady-speed` at `4aa95070` is merged in, without a conflict. `--canvas-zoom` is gone: `table-node.svelte` sets `--shown-dot-zoom` on the card of a table that shows its dots, and `canvas-view.svelte` sets `--resting-dot-zoom` on the outer element once the zoom stands still (D3).
+- Not run yet, only CI can: svelte-check, the unit tests and every Playwright test, the two new spec files among them. ESLint passed on the changed files.
+- Read in the code, no change needed: the resize edges of `table-card.svelte`, the route handles of a line and the handles of a note follow the zoom only when selected; each group and its toolbar toggle change one element or two.
+- Left: parts 2 and 3.
+- For part 2, first the check runs of part 1's commit. Then the counts that part 1 owes: the `performance` job logs `A step of the zoom from 50% styles N elements, and M when everything inherits a number that changes with it` (and from 100%). N is after; M stands for before, made in the same run by changing an inherited number on the outer element at each step, as `--canvas-zoom` did. Write both here. The test expects N below a quarter of M; that quarter was chosen without a run, so look at it against the real numbers.
+- One styling of the whole canvas is left, 200 ms after the zoom stands still (from 50% up). A leader who zooms in steps further apart than that still causes one for each step: look for it in the samples of RT-08.7. If it shows, set the resting number by a style rule that only the dots match.
+- CI at the start: on `66d5ff2b` the three CodeQL runs had been canceled by hand and the rest was queued, so there was no failure to fix. On #1503 `performance` was still running.
+- Decisions: D1 to D3.
+- Files: `apps/web/src/lib/features/canvas/canvas-view.svelte`, `canvas-geometry.ts`, `nodes/table-node.svelte`, `apps/web/tests/performance/zoom-styles.spec.ts`, `apps/web/tests/e2e/canvas-dot-size.spec.ts`, `code-mode-far-jump.spec.ts` (it read the old variable), `docs/plans/11-ui-architecture.md`.
 - Open questions: none.
