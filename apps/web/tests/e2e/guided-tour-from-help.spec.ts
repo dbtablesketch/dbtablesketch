@@ -8,7 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { basePath } from "../../playwright.config";
 import { clickHeader, openSample, selectedTables, sides } from "./canvas-behavior-pages";
 import { expectTourPage } from "./guided-tour-pages";
-import { chooseMenuItem, saveStatus } from "./saving-editor-pages";
+import { chooseMenuItem, fileMenuButton, saveStatus } from "./saving-editor-pages";
 
 const tourItem = /^Take the tour/;
 
@@ -62,6 +62,11 @@ for (const side of sides) {
     page,
   }) => {
     await openSample(page, side);
+    // Autosave off (PG-17.2), so what is not saved stays so for as long as the tour is open.
+    await fileMenuButton(page).click();
+    await page.getByRole("menuitemcheckbox", { name: "Autosave" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
     await clickHeader(page, "orders");
     await clickHeader(page, "users", ["Shift"]);
     await page.keyboard.press("Shift+ArrowRight");

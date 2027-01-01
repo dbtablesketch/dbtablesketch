@@ -63,6 +63,8 @@
   );
 </script>
 
+<!-- Without the lock on selecting text outside the dialog: it is set on the page's body at each press and
+  taken off at the release, and both restyle every drawn table, over 50 ms in a large diagram (PG-19.9). -->
 <Dialog.Root
   open={isOpen}
   onOpenChange={(open) => {
@@ -73,6 +75,7 @@
 >
   <Dialog.Content
     data-merge-dialog
+    preventOverflowTextSelection={false}
     class="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
   >
     <Dialog.Header class="shrink-0 border-b p-4 pr-12">

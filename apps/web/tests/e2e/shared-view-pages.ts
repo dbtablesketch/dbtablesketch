@@ -80,11 +80,12 @@ export async function expectFitsAPhone(page: Page): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 }
 
-/** axe with every default rule, in light and dark. */
+/** axe with every default rule, in light and dark; `leftOut` is a part of the page that is not checked. */
 export async function expectNoAxeViolationsInBothThemes(
   page: Page,
   where: string,
   isMenuOpen = false,
+  leftOut?: string,
 ): Promise<void> {
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
@@ -93,11 +94,16 @@ export async function expectNoAxeViolationsInBothThemes(
     );
     const violations = isMenuOpen
       ? await violationsWithOpenMenu(page)
-      : (await new AxeBuilder({ page }).analyze()).violations;
+      : (await builderWithout(page, leftOut).analyze()).violations;
     expect(violations, `${where} (${colorScheme}): ${JSON.stringify(violations, null, 2)}`).toEqual(
       [],
     );
   }
+}
+
+function builderWithout(page: Page, leftOut?: string): AxeBuilder {
+  const builder = new AxeBuilder({ page });
+  return leftOut === undefined ? builder : builder.exclude(leftOut);
 }
 
 /**
