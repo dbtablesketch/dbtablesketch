@@ -22,6 +22,7 @@ Somebody who hosts the server, and everybody on it, finds what they need.
 - The Docker tags: before 1.0.0 `beta`, from then on `latest`. The commands of `backup-and-upgrade.md` are run by a test (`scripts/ci/backup-page.ts`), so it has to understand what is written there.
 - Likely gaps: threads pinned on the canvas, the lock, a person's own AI key, the assistant's settings, API tokens and the switch `api_open`, proposals, and what an upgrade from a beta does.
 - `docs/wiki/self-hosting/configuration.md` lists every variable: compare it with the code that reads them.
+- Do not push: run 53106711026 is still open and a push cancels it. Commit, and the adviser pushes once it is read. Look once at its jobs `rust (windows-latest)` and `rust (macos-latest)` at the start; do not wait for them.
 
 ## Code
 
