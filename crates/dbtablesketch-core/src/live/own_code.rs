@@ -47,6 +47,14 @@ pub(super) struct TypedCode {
 }
 
 impl TypedCode {
+    /// The longest text that the person typed in it; none for an undo or a redo.
+    pub(super) fn typed_text(&self) -> Option<String> {
+        let changes = self.code_changes.iter().filter(|_| self.reverts.is_none());
+        let texts = changes.map(|change| change.insert.trim());
+        let texts = texts.filter(|text| !text.is_empty());
+        texts.max_by_key(|text| text.len()).map(str::to_owned)
+    }
+
     /// Its part of the `batch` message.
     pub(super) fn fields(&self) -> Value {
         let mut fields = json!({
@@ -80,10 +88,11 @@ pub(crate) fn send_typed_code(
     let Some(live) = &state.live else {
         return;
     };
-    if state.code.is_code_held || !live.can_edit() {
+    let is_text_behind = live.is_text_behind;
+    if state.code.is_code_held || !live.can_edit() || state.is_code_stopped_by_lock() {
         return;
     }
-    if live.is_text_behind {
+    if is_text_behind {
         ask_for_text(state, environment);
         return;
     }
@@ -182,7 +191,8 @@ pub(crate) fn note_text_behind(state: &mut CoreState, environment: &mut dyn Core
         return;
     };
     live.is_text_behind = true;
-    if live.can_edit() {
+    // The batch that unlocks a diagram does it too.
+    if live.can_edit() && !state.is_code_stopped_by_lock() {
         ask_for_text(state, environment);
     }
 }

@@ -848,8 +848,8 @@ impl PostgresDatabase {
         // An id any user's diagram has already changes no row (decision D2).
         let inserted = sqlx::query(
             "INSERT INTO diagrams (id, owner_user_id, team_id, creator_user_id, revision, \
-             name, description, dialect, table_count, created_at, updated_at) \
-             VALUES ($1, $2, $3, $4, 1, $5, $6, $7, $8, $9, $9) \
+             name, description, dialect, table_count, is_locked, created_at, updated_at) \
+             VALUES ($1, $2, $3, $4, 1, $5, $6, $7, $8, $9, $10, $10) \
              ON CONFLICT (id) DO NOTHING",
         )
         .bind(&new_diagram.id)
@@ -860,6 +860,7 @@ impl PostgresDatabase {
         .bind(&list_fields.description)
         .bind(&list_fields.dialect)
         .bind(list_fields.table_count)
+        .bind(list_fields.is_locked)
         .bind(&created_at)
         .execute(&mut *transaction)
         .await
@@ -924,7 +925,7 @@ impl DiagramRepository for PostgresDatabase {
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         base_revision: i64,
-        change: DiagramChange,
+        change: &DiagramChange,
     ) -> Result<SaveOutcome, AppError> {
         let list_fields = &change.list_fields;
         let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
@@ -934,27 +935,33 @@ impl DiagramRepository for PostgresDatabase {
         // finds it (decision D5).
         let saved = sqlx::query_as::<_, (i64, String, Option<String>)>(
             "UPDATE diagrams SET name = $1, description = $2, dialect = $3, table_count = $4, \
-             revision = revision + 1, updated_at = $5 \
-             WHERE id = $6 AND revision = $7 RETURNING revision, visibility, share_id",
+             is_locked = $5, revision = revision + 1, updated_at = $6 \
+             WHERE id = $7 AND revision = $8 AND (NOT is_locked OR $9) \
+             RETURNING revision, visibility, share_id",
         )
         .bind(&list_fields.name)
         .bind(&list_fields.description)
         .bind(&list_fields.dialect)
         .bind(list_fields.table_count)
+        .bind(list_fields.is_locked)
         .bind(stored_time(change.updated_at)?)
         .bind(diagram_id)
         .bind(base_revision)
+        .bind(change.is_same_but_for_lock)
         .fetch_optional(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
         let Some((revision, visibility, share_id)) = saved else {
-            // No row changed: another save moved the revision on.
+            // No row changed: another save moved the revision on, or the diagram is locked.
             let stored_revision =
                 sqlx::query_scalar::<_, i64>("SELECT revision FROM diagrams WHERE id = $1")
                     .bind(diagram_id)
                     .fetch_one(&mut *transaction)
                     .await
                     .map_err(AppError::internal)?;
+            if stored_revision == base_revision {
+                return Ok(SaveOutcome::Locked);
+            }
             return Ok(SaveOutcome::RevisionConflict { stored_revision });
         };
         sqlx::query(document_sql::REPLACE_DOCUMENT)

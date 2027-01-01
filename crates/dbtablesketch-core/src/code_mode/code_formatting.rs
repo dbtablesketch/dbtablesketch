@@ -28,7 +28,7 @@ pub(super) fn dbml_format_request(
     state: &mut CoreState,
     environment: &mut dyn CoreEnvironment,
 ) -> Result<Value, CoreFailure> {
-    state.require_editable_document("dbml.format")?;
+    state.require_changeable_document("dbml.format")?;
     let payload: DbmlFormatPayload = serde_json::from_value(Value::Object(payload.clone()))
         .map_err(|error| {
             CoreFailure::new(

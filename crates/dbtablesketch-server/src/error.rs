@@ -205,6 +205,10 @@ use crate::features::proposals::proposal::ProposalState;
 /// The message an unexpected failure answers with; its cause goes to the log only.
 pub const INTERNAL_ERROR_MESSAGE: &str = "Something went wrong on the server.";
 
+/// The code of a change that a locked diagram does not take, of a request and of a live batch
+/// (DM-12.6).
+pub const DIAGRAM_LOCKED_CODE: &str = "diagram_locked";
+
 /// The code of a missing or wrong current password on the account page (AC-01.5, AC-01.6).
 pub const WRONG_PASSWORD_CODE: &str = "wrong_password";
 
@@ -455,6 +459,10 @@ pub enum AppError {
         /// Who decided, `None` for an expired one and when the account is deleted.
         closed_by: Option<Box<ParticipantBody>>,
     },
+    /// The diagram is locked, and the request would change more than that: 409, code `diagram_locked`
+    /// (DM-12.6, DM-12.7).
+    #[error("diagram locked")]
+    DiagramLocked,
     /// Applying the proposal would do something else than the person saw: 409, code `review_outdated`
     /// (PR-05.4).
     #[error("review outdated")]
@@ -802,6 +810,7 @@ impl AppError {
             Self::IdempotencyKeyReused => "idempotency_key_reused",
             Self::TooManyProposals => "too_many_proposals",
             Self::ProposalClosed { .. } => "proposal_closed",
+            Self::DiagramLocked => DIAGRAM_LOCKED_CODE,
             Self::ReviewOutdated => "review_outdated",
             Self::ProposalDoesNotFit { .. } => "proposal_does_not_fit",
             Self::InvalidVersion(_) => "invalid_version",
@@ -935,6 +944,7 @@ impl AppError {
             | Self::IdTaken
             | Self::TooManyProposals
             | Self::ProposalClosed { .. }
+            | Self::DiagramLocked
             | Self::ReviewOutdated
             | Self::ProposalDoesNotFit { .. }
             | Self::NothingToApply
@@ -1108,6 +1118,7 @@ impl AppError {
                 "This diagram has 100 open proposals, and no room for another until one of them is closed."
             }
             Self::ProposalClosed { .. } => "This proposal is not open any more.",
+            Self::DiagramLocked => "This diagram is locked.",
             Self::ReviewOutdated => {
                 "The diagram was changed since you looked, and this proposal would change something else now. Look at it again."
             }

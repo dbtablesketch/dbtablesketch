@@ -53,6 +53,7 @@ const storedSettings: Settings = {
   autosave_seconds: 20,
   relationship_style: "labels",
   code_relationships: "separate",
+  locked: false,
 };
 
 const storedValues: DiagramSettingsValues = {

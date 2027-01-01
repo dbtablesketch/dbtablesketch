@@ -133,7 +133,8 @@ test.describe("with email on", () => {
     await expectNoAxeViolationsInBothThemes(page, "/confirm-email with somebody else's link");
 
     await page.getByRole("button", { name: "Sign in with another account" }).click();
-    await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+    // Exactly this name: the button just clicked begins with it, and stays until the session ended.
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
     expect(await signedInUser(page)).toBeNull();
     await signInAsMember(page);
     await expect(page).toHaveURL(`${server.origin}/confirm-email`);

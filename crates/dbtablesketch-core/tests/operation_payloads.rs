@@ -77,7 +77,7 @@ fn bigint() -> Value {
 }
 
 /// Operations before `objects.paste`, in an order the core applies one by one: every operation
-/// of the protocol is here at least once, except `objects.paste` and the deletes.
+/// of the protocol is here at least once, except `objects.paste`, the deletes and the lock.
 fn building_operations() -> Vec<Value> {
     vec![
         json!({ "op": "diagram.update", "set": { "name": "Shop", "description": "Orders" } }),
@@ -232,6 +232,14 @@ fn building_operations() -> Vec<Value> {
     ]
 }
 
+/// The lock and the operation that ends it, last of all.
+fn locking_operations() -> Vec<Value> {
+    vec![
+        json!({ "op": "diagram.lock", "locked": true }),
+        json!({ "op": "diagram.lock", "locked": false }),
+    ]
+}
+
 /// The deletes, after `objects.paste`.
 fn deleting_operations() -> Vec<Value> {
     vec![
@@ -321,7 +329,10 @@ fn an_example_of_every_operation_the_core_applies_reads_as_a_typed_operation() {
     restore["restored_version"] = json!("Before launch");
     apply_one(&mut core, &mut environment, &restore);
     examples.push(restore);
-    for operation in deleting_operations() {
+    for operation in deleting_operations()
+        .into_iter()
+        .chain(locking_operations())
+    {
         apply_one(&mut core, &mut environment, &operation);
         examples.push(operation);
     }

@@ -70,7 +70,7 @@ pub(super) fn layout_auto_request(
     state: &mut CoreState,
     environment: &mut dyn CoreEnvironment,
 ) -> Result<Value, CoreFailure> {
-    let document = state.require_editable_document("layout.auto")?;
+    let document = state.require_changeable_document("layout.auto")?;
     let table_ids = tables_in_scope(document, payload.get("scope"))?;
     let Some(label) = payload.get("label").and_then(Value::as_str) else {
         return Err(CoreFailure::new(

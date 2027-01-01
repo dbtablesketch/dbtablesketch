@@ -92,6 +92,8 @@ pub struct CodeSession {
     pub(super) pending: Vec<PendingText>,
     /// Whether `pending` waits for the next request, since making edits of it failed.
     pub(super) is_paused: bool,
+    /// Whether the text says something that the document did not get, since it is locked.
+    pub(crate) is_stopped_by_lock: bool,
     /// The reading whose schema, with `known_changes`, is the document's before `pending`.
     pub(super) known_reading: Option<u64>,
     pub(super) known_changes: Vec<DiagramChange>,
@@ -333,6 +335,15 @@ impl CodeSession {
     ) -> Option<DiagramChange> {
         self.known_document
             .change_since(diagram, touched, is_schema_changed)
+    }
+
+    /// Lets the text be compared with the document again, which can be changed now.
+    pub(crate) fn read_after_unlocking(&mut self) {
+        self.is_stopped_by_lock = false;
+        self.is_checked = false;
+        self.is_paused = false;
+        self.diagnostics = None;
+        self.forget_reading();
     }
 
     /// Whether the last reading of this very text found a mistake.

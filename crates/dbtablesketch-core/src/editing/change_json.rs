@@ -62,6 +62,7 @@ fn write_value(value: &DiagramValue) -> Option<Value> {
         DiagramValue::Name(text) | DiagramValue::Description(text) => json!(text),
         DiagramValue::Dialect(dialect) => json!(dialect),
         DiagramValue::Settings(settings) => json!(settings),
+        DiagramValue::IsLocked(is_locked) => json!(is_locked),
         DiagramValue::Whole(_) => return None,
     })
 }
@@ -174,7 +175,12 @@ fn read_value(field: &str, value: &Value) -> Option<DiagramValue> {
         "name" => DiagramValue::Name(text()?),
         "description" => DiagramValue::Description(text()?),
         "dialect" => DiagramValue::Dialect(serde_json::from_value(value.clone()).ok()?),
-        "settings" => DiagramValue::Settings(serde_json::from_value(value.clone()).ok()?),
+        "settings" => {
+            let mut fields = value.as_object()?.clone();
+            // No undo locks a diagram, and an app before format version 9 does not send the field.
+            fields.insert("locked".to_string(), Value::from(false));
+            DiagramValue::Settings(serde_json::from_value(Value::Object(fields)).ok()?)
+        }
         _ => return None,
     })
 }

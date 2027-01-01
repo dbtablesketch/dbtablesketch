@@ -226,7 +226,7 @@ export function generateDiagram(
   const id = generatedId(0, tableCount);
   const diagram = {
     format: "dbtablesketch",
-    format_version: 8,
+    format_version: 9,
     id,
     name: options.name ?? `Generated ${tableCount}`,
     description: "",
@@ -238,6 +238,7 @@ export function generateDiagram(
       autosave_seconds: null,
       relationship_style: "labels",
       code_relationships: "separate",
+      locked: false,
     },
     schema: { schemas: [], enums, tables, relationships, groups, notes },
     layout: {

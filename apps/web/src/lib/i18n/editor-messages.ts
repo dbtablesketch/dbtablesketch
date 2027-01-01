@@ -1,6 +1,8 @@
 // The strings only the editor and the design preview show: SQLite's types, export,
 // import, shortcuts, memory and presentation. They are a file of their own because the start page loads `en.ts` whole, and its
 // first load has a budget (PF-03.1); the start page must never import this file.
+import { diagramLockMessages } from "./diagram-lock-messages.ts";
+
 export const editorMessages = {
   // Params of the default column type that only some types take (DM-05.4, DB-15.2)
   settingsTypeParams: {
@@ -21,6 +23,28 @@ export const editorMessages = {
     affinityOf: (typeText: string, affinity: string) => `${typeText}: ${affinity} affinity`,
     anyTypeName: (affinity: string) =>
       `SQLite takes any type name; this one has ${affinity} affinity`,
+  },
+  // A locked diagram and a tab that is read-only for itself (DM-12). The lock guards against slips: no
+  // text says that it protects from a person.
+  diagramLock: {
+    lock: "Lock diagram",
+    unlock: "Unlock diagram",
+    locked: "Locked",
+    diagramIsLocked: diagramLockMessages.diagramIsLocked,
+    /** The name of the lock beside the save status, which begins with the word it shows. */
+    lockedUnlock: "Locked. Unlock diagram",
+    unlockHint: "This diagram is locked. Click to unlock it.",
+    announced: { locked: "Diagram locked", unlocked: "Diagram unlocked" },
+    notLocked: "The diagram was not locked",
+    notUnlocked: "The diagram was not unlocked",
+    otherDiagramIsLocked: (diagramName: string) =>
+      `"${diagramName}" is locked. Open it and unlock it first.`,
+    readOnly: "Read-only",
+    endReadOnly: "End read-only",
+    endReadOnlyHint: "Only this tab is read-only. Click to edit again.",
+    tabIsReadOnly: "This tab is read-only.",
+    /** Only heard, by a screen reader, since the mark is gone. */
+    readOnlyEnded: "This tab is not read-only any more.",
   },
   // The docs view from the editor (DC-07, CO-16)
   docs: {

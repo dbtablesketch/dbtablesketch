@@ -7,6 +7,7 @@ mod change_checks;
 mod change_json;
 mod change_recorder;
 mod changes;
+mod diagram_lock;
 #[cfg(feature = "live")]
 mod growth;
 mod history;
@@ -38,6 +39,9 @@ pub use changes::{
     ObjectChange, ObjectPlace, OwnerPlace, Place, PlaceChange, RecordsChange, position_of,
     undo_all,
 };
+pub(crate) use diagram_lock::{LOCK_OPERATION, require_unlocked};
+#[cfg(feature = "live")]
+pub(crate) use diagram_lock::{is_lock, is_lock_alone, require_runnable, without_lock};
 #[cfg(feature = "live")]
 pub(crate) use growth::{growth_of, json_bytes};
 pub use history::{History, HistoryEntry};
@@ -57,6 +61,8 @@ pub use revert::{Revert, RevertMode, Reverted, revert_changes, revert_with, turn
 mod came_and_went_tests;
 #[cfg(test)]
 pub(crate) mod changes_tests;
+#[cfg(test)]
+mod diagram_lock_tests;
 #[cfg(test)]
 mod link_patch_tests;
 #[cfg(test)]

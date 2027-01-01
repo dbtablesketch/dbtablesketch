@@ -56,6 +56,21 @@ function notApplied(changes: Partial<LiveNotApplied>) {
   return conflictsOf(received, people)[0];
 }
 
+test("DM-12.6 what a lock refused says who locked the diagram, and never the core's words", () => {
+  for (const code of ["locked", "diagram_locked"] as const) {
+    const refused = (user_id: string | undefined) =>
+      notApplied({ code, message: "This Blog is locked.", details: { user_id } })?.text;
+    expect(refused("omar")).toBe(
+      '"Column users.email changed" was not applied: Omar locked this diagram.',
+    );
+    for (const nobodyKnown of [undefined, someId]) {
+      expect(refused(nobodyKnown)).toBe(
+        '"Column users.email changed" was not applied: This diagram is locked.',
+      );
+    }
+  }
+});
+
 const textsOf = (conflicts: { text: string }[]) => conflicts.map(({ text }) => text);
 
 describe("RT-01.4 a field that both set", () => {

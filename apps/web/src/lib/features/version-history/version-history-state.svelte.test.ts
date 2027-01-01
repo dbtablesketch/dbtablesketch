@@ -3,8 +3,8 @@
 import { describe, expect, test, vi } from "vitest";
 
 import blogText from "../../../../../../packages/file-format/fixtures/valid/blog.dbts.json?raw";
-import newerBlogText from "../../../../../../packages/file-format/fixtures/newer/blog-version-9.dbts.json?raw";
-import unreadableNewerText from "../../../../../../packages/file-format/fixtures/newer/tables-as-map-version-9.dbts.json?raw";
+import newerBlogText from "../../../../../../packages/file-format/fixtures/newer/blog-version-10.dbts.json?raw";
+import unreadableNewerText from "../../../../../../packages/file-format/fixtures/newer/tables-as-map-version-10.dbts.json?raw";
 import olderBlogText from "../../../../../../packages/file-format/fixtures/upgrade/blog-version-1.dbts.json?raw";
 import { editorMessages } from "#lib/i18n/editor-messages.ts";
 import { messages } from "#lib/i18n/en.ts";
@@ -38,6 +38,7 @@ function heldAnswer<Answer>() {
 type SetUpOptions = {
   isOnServer?: boolean;
   readOnlyReason?: string | null;
+  taggingRefusal?: () => string | null;
   /** The text of the document every version has. */
   documentText?: string;
   saveDiagram?: () => Promise<string | null>;
@@ -68,6 +69,7 @@ function setUp(options: SetUpOptions = {}) {
     openStorage: async () => storage,
     saveDiagram,
     readOnlyReason: () => readOnlyReason,
+    taggingRefusal: options.taggingRefusal,
     reportConflict,
     replaceDocument,
     isOnServer: options.isOnServer ?? false,
@@ -77,6 +79,21 @@ function setUp(options: SetUpOptions = {}) {
 }
 
 describe("VersionHistoryState", () => {
+  test("DM-12.3 a locked diagram is tagged, and no version of it is restored or deleted", async () => {
+    const reason = editorMessages.diagramLock.diagramIsLocked;
+    const { history, storage, saveDiagram, replaceDocument } = setUp({
+      readOnlyReason: reason,
+      taggingRefusal: () => null,
+    });
+    expect(await history.tag({ name: "Final", note: "" })).toBeNull();
+    expect(saveDiagram).toHaveBeenCalledOnce();
+    expect(storage.tag).toHaveBeenCalledOnce();
+    expect(await history.restore(versionNamed("First"), true)).toBe(reason);
+    expect(await history.remove(versionNamed("First"))).toBe(reason);
+    expect(replaceDocument).not.toHaveBeenCalled();
+    expect(storage.remove).not.toHaveBeenCalled();
+  });
+
   test("VH-02.1 is loading until the first list, which it keeps in the storage's order", async () => {
     const { history, names, storage } = setUp();
     expect(history.isLoading).toBe(true);

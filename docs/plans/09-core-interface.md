@@ -98,7 +98,7 @@ the last stable release too (AL-03.5).
 
 Error codes: `invalid_request`, `invalid_op`, `not_found`, `conflict`,
 `parse_error`, `unsupported`, `too_large`, `cancelled`, `no_document`,
-`internal`.
+`locked`, `internal`.
 
 ## Session requests
 
@@ -110,7 +110,7 @@ Error codes: `invalid_request`, `invalid_op`, `not_found`, `conflict`,
 | `close` | | |
 | `serialize` | `{ format: "dbtablesketch", mark_saved? }` | `{ bytes }` (pretty JSON, stable key order); `mark_saved` defaults to true, false is for recovery drafts (added 2026-11-30). Waits a short time for the DBML text to follow the diagram (Code mode) |
 | `stats` | | `{ wasm_memory_bytes, core_heap_bytes?, tables, columns, relationships, revision }` (for the memory panel, D12; core_heap_bytes only from the TypeScript core) |
-| `diagram.summary` | | `{ document_id, name, dialect, relationship_style, read_only, tables, columns, relationships, groups, notes }` (for the diagram list and the title bar; added 2026-11-30; `relationship_style`, the line notation the canvas draws, added 2026-12-01, RL-10) |
+| `diagram.summary` | | `{ document_id, name, dialect, relationship_style, read_only, locked, tables, columns, relationships, groups, notes }` (for the diagram list and the title bar; added 2026-11-30; `relationship_style`, the line notation the canvas draws, added 2026-12-01, RL-10) |
 | `cancel` | `{ job_id }` | |
 
 A document opened with `read_only: true` can be viewed, searched and
@@ -182,9 +182,18 @@ atomic (all or nothing) and is one undo step.
   operation rules below)
 - The core sends `changed`, `history` and `dirty` before the response, so
   the UI holds the change when the request's promise resolves
-- On a document with `settings.locked` every batch fails with `locked` but the
-  one that is only `diagram.lock { locked }`, which is no undo step; so do
-  `undo`, `redo`, `import.apply` and `dbml.edit` (DM-12, Phase 4b, D33)
+- On a document with `settings.locked` every batch fails with `locked` ("This
+  diagram is locked.") but the one that is only `diagram.lock { locked }`; so do
+  `undo`, `redo`, `import.apply`, `patch.apply`, `layout.auto`, `dbml.edit` and
+  `dbml.format` (DM-12, D33, built 2027-01-01). Whatever only reads goes on:
+  `serialize`, exports, `patch.review`, `search` and `dbml.get`. A text that does
+  not say what its locked diagram has is written again once that is unlocked
+- `diagram.lock` is no undo step: the history stays as it was and works again
+  after unlocking. Setting what is set already announces nothing. A batch is judged
+  by the document before its first operation, so on an unlocked one the lock may
+  follow other operations, which are a step without it. It waits until code that
+  was typed before it was read, as `serialize` does. `settings.update` refuses the
+  field, and neither `document.replace` nor `changes.revert` locks anything
 - An empty `ops` list fails with `invalid_request`. A failing operation
   rolls the whole batch back and its error carries `details.op_index`
   (settled 2026-11-30)
@@ -217,8 +226,8 @@ link's writer chose them, which may look like names (`"id": "users"`):
   that object was deleted. Every failure carries `details.op_index` (from 0),
   tells the link's own ids and leaves the diagram as it was
 - Every operation is taken but `document.replace`, `objects.paste` and
-  `changes.revert`, which carry whole objects with ids of their own
-  (`invalid_request`); so are an empty list and a diagram that has objects
+  `changes.revert`, which carry whole objects with ids of their own, and
+  `diagram.lock` (`invalid_request`); so are an empty list and a diagram that has objects
 - A field that nothing reads fails with `invalid_op` and `details.field`, also
   beside `op` and in a position, a move, a bend, a route and a changed cell,
   where `apply`, live batches and files pass over it (AL-03.3): the writer of
@@ -247,7 +256,7 @@ link's writer chose them, which may look like names (`"id": "users"`):
 
 | Group | Operations |
 | --- | --- |
-| Diagram | `diagram.update` (name, description), `settings.update`, `dialect.change` (converts types, returns a report), `document.replace` (the whole document, added 2026-12-23, VH-04.2) |
+| Diagram | `diagram.update` (name, description), `settings.update`, `diagram.lock` (against changes, added 2027-01-01, DM-12), `dialect.change` (converts types, returns a report), `document.replace` (the whole document, added 2026-12-23, VH-04.2) |
 | Schemas, enums | `schema.add`, `schema.update`, `schema.delete`; `enum.add`, `enum.update`, `enum.delete` |
 | Tables | `table.add`, `table.update` (name, comment, color, alias, schema), `table.delete` (removes its relationships), `table.duplicate` |
 | Columns | `column.add`, `column.update`, `column.delete` (removes its index parts and relationships), `column.move` (reorder) |
@@ -358,7 +367,7 @@ Operation rules (settled 2026-11-30, while building the TypeScript core):
 
 - `document.replace { json }` gives the open diagram everything the text of a `.dbts.json` file
   holds, its name, dialect, settings, layout and `meta.created_at` too, but keeps the open
-  diagram's id (Restore version, VH-04, added 2026-12-23). The text is read as `open` reads a
+  diagram's id (Restore version, VH-04, added 2026-12-23) and leaves it unlocked (DM-12.4). The text is read as `open` reads a
   file: an older format version is upgraded, and a damaged or unknown one fails with the same
   code, message and `details.problem`. One of a newer format version that `open` would show
   read-only fails with `unsupported` ("This version was tagged by a newer app."). It is one undo
@@ -1148,6 +1157,8 @@ Sharing (SH-01, D21, server mode only) has these requests:
 - `GET /api/diagrams/{diagram_id}` has an `ETag` (the revision, with the share id
   while it is public) and answers 304 to a matching `If-None-Match`: the owner's
   docs ask with it for a newer save (DC-01.4)
+- Each entry of `GET /api/diagrams` has `is_locked`, whether the diagram is locked
+  (DM-12.8)
 - `GET /api/diagrams/{diagram_id}` and each entry of `GET /api/diagrams` also
   have `visibility` and `share_id` (null while private)
 - A save (`PUT /api/diagrams/{diagram_id}`) answers `{ revision, updated_at,
@@ -1575,7 +1586,13 @@ connection with 1008.
 - **`is_code_written_again`** is true when the server wrote the whole text again, so
   its comments are gone (CM-03.7); the editor tells the person with `dbml.rewritten`
 - **A `document.replace`** beside other operations is `unsupported` when either
-  document has a text
+  document has a text, but a `diagram.lock` may follow it
+- **A locked diagram** refuses every batch with `locked` but the one that is only
+  `diagram.lock` (DM-12.6). Waiting batches that a lock comes before are in
+  `not_applied` with the code `locked`, typed code with the longest text of it in
+  `written_text`, and `details.user_id` is who locked. Code that was not sent stays in
+  the text (`has_unsent_code`) and is sent after unlocking. The server's own refusals of
+  such a batch say `diagram_locked`
 - **An app of another version** cannot join: `reload_needed` then has the server's
   `app_version`, and the editor loads its page again, not only the diagram. Every copy
   of a diagram writes the first text itself (The first code, below), and a tab from
@@ -1585,7 +1602,10 @@ connection with 1008.
   connected it reaches everybody as one `batch` with a `document.replace`, whose
   `connection_id` is null and whose `user_id` is who saved. A `base_revision` that
   is not the current one answers 409 `revision_conflict`, changes nothing and is
-  told to nobody. Those connected to another server than the one that took it get
+  told to nobody. A document that locks brings its `diagram.lock` after the
+  `document.replace`, and one that differs from the diagram in nothing but the lock and
+  `meta` is the `diagram.lock` alone. Any other answers 409 `diagram_locked` on a locked
+  diagram, connected or not (DM-12.6). Those connected to another server than the one that took it get
   `reload_needed` when nobody was connected to that one
 - **Tagging a version** (`POST /api/diagrams/{diagram_id}/versions`) without a
   `revision`, or with null, tags the diagram as it is then and names the revision
@@ -1643,7 +1663,8 @@ connection with 1008.
 - **Code for a text that is behind the diagram** is `refused` with `conflict`, since it
   would take back what the diagram has and the text does not. The next batch of
   operations writes the text again
-- **Refused** codes: those of the core, `forbidden` (the level), `code_conflict`
+- **Refused** codes: those of the core, `forbidden` (the level), `diagram_locked` (in
+  place of the core's `locked`), `code_conflict`
   and `diagram_too_large`
 - **The order of what an editor is told**: `joined`, the missing batches, then
   everything else as it happens. An answer to its own batch comes after all that

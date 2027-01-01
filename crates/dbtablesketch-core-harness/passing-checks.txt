@@ -3,6 +3,9 @@ AI-08.3 patch.apply with a review's digest gives the diagram the review showed a
 CM-03.7 a diagram keeps its code mode text through moving a table, undo, redo and saving, a new one has none, and a part exported as JSON goes without it
 CM-03.7 diff does not compare the code mode texts
 DB-14.2 dialect.change converts types, defaults and enums both ways, reports columns without an exact match and is one undo step
+DM-12.2 a locked diagram refuses every change with locked and stays as it is; reading and saving go on
+DM-12.4 a batch may lock what it changed, and a document that takes the place of another is unlocked
+DM-12.4 diagram.lock locks and unlocks without an undo step, and undo and redo work again after unlocking
 EX-12.4 validate warns about a one-to-one key that is not unique, a foreign key without an index and an unlinked <name>_id column with its suggested link
 IX-02.2 a second primary key definition in a table fails with conflict and changes nothing
 PG-04.3 patch.apply gives a link's objects new ids and places them as one undo step, and a failing operation names its index

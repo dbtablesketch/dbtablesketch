@@ -174,6 +174,7 @@ export const sessionRequests: RequestHandlers = {
       autosave_seconds: document.settings.autosave_seconds,
       comments_collapsed: document.settings.comments_collapsed,
       read_only: readOnly,
+      locked: document.settings.locked,
       tables: schema.tables.length,
       columns: schema.tables.reduce((sum, table) => sum + table.columns.length, 0),
       relationships: schema.relationships.length,

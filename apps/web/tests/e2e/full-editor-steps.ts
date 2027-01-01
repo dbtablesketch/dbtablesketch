@@ -70,7 +70,7 @@ async function openBlog(page: Page, diagrams: BrowserDiagrams): Promise<void> {
 }
 
 /** Switches File > Autosave, which is on by default (PG-17.2). */
-async function switchAutosave(page: Page): Promise<void> {
+export async function switchAutosave(page: Page): Promise<void> {
   await fileMenuButton(page).click();
   await page.getByRole("menuitemcheckbox", { name: "Autosave" }).click();
   await page.keyboard.press("Escape");

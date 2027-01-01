@@ -253,6 +253,8 @@ pub struct DiagramSummaryResult {
     pub comments_collapsed: bool,
     /// Whether the diagram is read only (a file from a newer format_version).
     pub read_only: bool,
+    /// Whether the diagram is locked against changes (DM-12).
+    pub locked: bool,
     /// The number of tables.
     pub tables: usize,
     /// The number of columns.
@@ -314,7 +316,8 @@ pub struct ApplyResult {
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
 #[serde(deny_unknown_fields)]
 pub struct PatchApplyPayload {
-    /// The operations, in order; `document.replace`, `objects.paste` and `changes.revert` are refused.
+    /// The operations, in order; `document.replace`, `objects.paste`, `changes.revert` and
+    /// `diagram.lock` are refused.
     pub ops: Vec<OperationPayload>,
     /// The undo step's name.
     pub label: String,

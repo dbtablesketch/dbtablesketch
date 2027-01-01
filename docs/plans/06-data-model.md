@@ -33,7 +33,7 @@ schemas, check constraints).
 ```json
 {
   "format": "dbtablesketch",
-  "format_version": 8,
+  "format_version": 9,
   "id": "0193b2c4-...",
   "name": "Blog",
   "description": "",
@@ -77,12 +77,7 @@ schemas, check constraints).
 | `autosave_seconds` | integer or null | 20 | DM-03: in server mode the most an autosave waits while editing goes on (a save also runs about a second after editing stops, as PG-17.1); `null` is autosave off. Diagram settings offers 20, 60 and 300 (DM-05.6). Static mode ignores it and keeps its File menu switch (PG-17.2). From format version 6 (Phase 1b); its upgrade step turns an older file's `null`, which no app could set, into 20 (DM-03.5, decided 2026-12-12) |
 | `relationship_style` | enum | `crows_foot` | RL-10: `labels` (`1`, `0..*`) or `crows_foot`. A diagram setting, not a user preference, so exports and shared views look the same for everyone. New diagrams start with crow's foot, as the design preview draws every line (owner, 2026-12-02; it was `labels`) |
 | `code_relationships` | enum | `separate` | CM-13: where code mode writes a relationship, `separate` (a `Ref`) or `in_column` (a column's `ref` setting). A relationship a column cannot say in full stays a `Ref` (CM-13.3). From format version 8 (2026-12-25); its upgrade step gives every older file `separate` |
-
-Planned, not in the format yet: a boolean `locked`, false by default (DM-12,
-Phase 4b, D33). The diagram is read-only until it is unlocked. It comes with the
-next format version, whose upgrade step gives every older file `false`, and gets
-its row in the table then. A table's `locked` in the layout section is another
-thing (TB-14).
+| `locked` | boolean | false | DM-12 (Phase 4b, D33): the diagram is read-only until it is unlocked. Only the operation `diagram.lock` sets it, never `settings.update`, and it is no undo step (`09-core-interface.md`, `apply`). A document that takes the place of another one (`document.replace`) is always unlocked. From format version 9 (2027-01-01); its upgrade step gives every older file `false`. A table's `locked` in the layout section is another thing (TB-14) |
 
 ## Schema section
 
@@ -377,7 +372,7 @@ Stored next to the document, not inside it (server mode):
   document under a snapshot id (16 random bytes), with when it was made, last
   opened and its expiry; no owner, never changed after it is stored
 - The list fields the dashboard reads without loading the document (name,
-  description, dialect, table count), taken from it at every save, and its
+  description, dialect, table count, whether it is locked), taken from it at every save, and its
   thumbnail: a small WebP of a saved revision, rendered by the browser
   (DM-01, SV-06.12 to SV-06.14)
 - Version history (VH-01, D23 in `04-decisions.md`): tagged versions, each a
@@ -712,7 +707,7 @@ compresses about 10x for saving and transfer.
 ```json
 {
   "format": "dbtablesketch",
-  "format_version": 8,
+  "format_version": 9,
   "id": "d1",
   "name": "Blog",
   "description": "",
@@ -723,7 +718,8 @@ compresses about 10x for saving and transfer.
     "comments_collapsed": false,
     "autosave_seconds": 20,
     "relationship_style": "labels",
-    "code_relationships": "separate"
+    "code_relationships": "separate",
+    "locked": false
   },
   "schema": {
     "schemas": [],

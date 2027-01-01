@@ -73,7 +73,7 @@ fn dbml_edit_request(
     state: &mut CoreState,
     environment: &mut dyn CoreEnvironment,
 ) -> Result<Value, CoreFailure> {
-    state.require_editable_document("dbml.edit")?;
+    state.require_changeable_document("dbml.edit")?;
     let snap_step = require_snap_step(payload)?;
     let edit: DbmlEditPayload =
         serde_json::from_value(Value::Object(payload.clone())).map_err(|error| {
@@ -373,6 +373,9 @@ fn make_step(
     change: DocumentChange,
     edit_count: usize,
 ) {
+    if state.is_code_stopped_by_lock() {
+        return;
+    }
     let (view, snap_step) = (state.view, state.code.snap_step);
     let Some(open) = &mut state.open else {
         return;
@@ -418,6 +421,9 @@ pub(super) fn write_text_again(state: &mut CoreState, environment: &mut dyn Core
     if state.live.is_some() {
         // The server writes it again with the next change of the diagram.
         crate::live::note_text_behind(state, environment);
+        return;
+    }
+    if state.is_code_stopped_by_lock() {
         return;
     }
     let Some(open) = state.open.as_ref().filter(|open| !open.is_read_only) else {

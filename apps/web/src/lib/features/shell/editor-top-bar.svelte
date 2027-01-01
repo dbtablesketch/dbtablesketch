@@ -7,7 +7,7 @@
   import PanelLeftIcon from "@lucide/svelte/icons/panel-left";
   import PanelRightIcon from "@lucide/svelte/icons/panel-right";
 
-  import type { Snippet } from "svelte";
+  import type { ComponentProps, Snippet } from "svelte";
 
   import { ThemeToggle } from "@dbtablesketch/ui/components/theme/index.js";
   import * as Tooltip from "@dbtablesketch/ui/components/ui/tooltip/index.js";
@@ -22,6 +22,7 @@
   import { useDiagramPlace } from "#lib/storage/storage-context.ts";
 
   import AiMenu from "./ai-menu.svelte";
+  import DocumentLockButton from "./document-lock-button.svelte";
   import MenuBar from "./menu-bar.svelte";
   import ViewSwitch from "./view-switch.svelte";
 
@@ -32,6 +33,7 @@
     saveStatusHint,
     saveProblem,
     onSaveStatusClick,
+    documentLock,
     diagramSwitch,
     afterName,
     peopleHere,
@@ -53,6 +55,8 @@
     saveProblem?: string;
     /** When given, the save status is a button that saves (PG-11.3). */
     onSaveStatusClick?: () => void;
+    /** When given, the lock and the read-only mark stand beside the save status (DM-12). */
+    documentLock?: ComponentProps<typeof DocumentLockButton>;
     /** When given, the File menu has Switch diagram (NV-08.1). */
     diagramSwitch?: DiagramSwitch;
     /** Rendered after the diagram's name (the Public badge, DM-09.1). */
@@ -100,7 +104,8 @@
 
   <span aria-hidden="true" class="mx-1 hidden h-5 w-px bg-border md:block"></span>
 
-  <div class="flex min-w-0 items-baseline gap-2">
+  <!-- Too narrow for all of it, the save status is cut first, then the name; badges and marks stay. -->
+  <div class="flex min-w-0 items-baseline gap-1 sm:gap-2">
     <!-- A long name is cut with the full name in a tooltip (DM-08.4), kept in the header. -->
     <Tooltip.Provider>
       <CutText
@@ -122,7 +127,7 @@
       <button
         type="button"
         class={[
-          "hidden rounded px-1 font-mono text-xs whitespace-nowrap hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none lg:inline",
+          "hidden min-w-0 shrink-[9999] truncate rounded px-1 font-mono text-xs hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none lg:inline",
           saveProblem ? "text-destructive" : "text-muted-foreground",
         ]}
         title={saveProblem ?? saveStatusHint ?? messages.saveStatus.clickToSave}
@@ -134,11 +139,15 @@
       </button>
     {:else}
       <span
-        class="hidden font-mono text-xs whitespace-nowrap text-muted-foreground lg:inline"
+        class="hidden min-w-0 shrink-[9999] truncate font-mono text-xs text-muted-foreground lg:inline"
+        title={savedState}
         data-testid="saved-state"
       >
         {savedState}
       </span>
+    {/if}
+    {#if documentLock}
+      <DocumentLockButton {...documentLock} />
     {/if}
   </div>
 

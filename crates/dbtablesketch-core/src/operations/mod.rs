@@ -56,6 +56,7 @@ pub trait Operation: Sync {
 pub static OPERATIONS: &[&dyn Operation] = &[
     &diagram_operations::DiagramUpdate,
     &diagram_operations::SettingsUpdate,
+    &diagram_operations::DiagramLock,
     &diagram_operations::DialectChange,
     &document_operations::DocumentReplace,
     &schema_operations::SchemaAdd,
@@ -119,9 +120,10 @@ pub fn find_operation_in<'registry>(
 
 /// Every operation name of the protocol (`operationTypes` in `packages/core-protocol`); a name
 /// outside it is an unknown operation, a name in it without a registered type is unsupported.
-pub const OPERATION_TYPES: [&str; 50] = [
+pub const OPERATION_TYPES: [&str; 51] = [
     "diagram.update",
     "settings.update",
+    "diagram.lock",
     "dialect.change",
     "document.replace",
     "schema.add",

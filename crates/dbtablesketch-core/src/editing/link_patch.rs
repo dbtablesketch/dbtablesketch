@@ -24,15 +24,21 @@ use crate::tools::require_snap_step;
 
 const REQUEST: &str = "patch.apply";
 
-/// The operations that carry whole objects with ids of their own, which no patch needs.
-pub const REFUSED_OPERATIONS: [&str; 3] = ["document.replace", "objects.paste", "changes.revert"];
+/// The operations that no patch may hold: those that carry whole objects with ids of their own, and
+/// the lock, which only a person sets (DM-12.7).
+pub const REFUSED_OPERATIONS: [&str; 4] = [
+    "document.replace",
+    "objects.paste",
+    "changes.revert",
+    "diagram.lock",
+];
 
 pub(super) fn patch_apply_request(
     payload: &Map<String, Value>,
     state: &mut CoreState,
     environment: &mut dyn CoreEnvironment,
 ) -> Result<Value, CoreFailure> {
-    let document = state.require_editable_document(REQUEST)?;
+    let document = state.require_changeable_document(REQUEST)?;
     let Some(label) = payload.get("label").and_then(Value::as_str) else {
         return Err(CoreFailure::new(
             ErrorCode::InvalidRequest,

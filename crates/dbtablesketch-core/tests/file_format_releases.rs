@@ -76,6 +76,7 @@ fn a_diagram_saved_by_any_release_opens_with_everything_it_had() {
             .unwrap_or_else(|problem| panic!("{name} opens: {problem}"));
         let is_older_format = saved_version < CURRENT_FORMAT_VERSION;
         assert!(!opened.is_read_only, "{name} can be edited");
+        assert!(!opened.diagram.settings.locked, "{name} is unlocked");
         assert_eq!(
             opened.upgraded_from,
             is_older_format.then_some(saved_version),

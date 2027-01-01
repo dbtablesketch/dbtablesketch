@@ -245,7 +245,7 @@ export function documentFromSample(sample: SampleDiagramData, identity: DiagramI
   }
   return {
     format: "dbtablesketch",
-    format_version: 8,
+    format_version: 9,
     id: identity.id,
     name: identity.name,
     description: identity.description ?? "",
@@ -261,6 +261,7 @@ export function documentFromSample(sample: SampleDiagramData, identity: DiagramI
       autosave_seconds: null,
       relationship_style: "crows_foot",
       code_relationships: "separate",
+      locked: false,
     },
     schema: {
       schemas: (sample.schemas ?? []).map((schema) => ({ ...schema, comment: "" })),

@@ -17,11 +17,33 @@ function unusedDependency<Dependency>(): Dependency {
   return new Proxy({}, { get: () => () => undefined }) as Dependency;
 }
 
-function editorCommands(isOnServer: boolean, saveToAccount?: () => void) {
+/** What of the diagram the commands go by; without it nothing keeps it from being changed. */
+type DiagramNow = {
+  canSave?: boolean;
+  canKeep?: boolean;
+  isEditable?: boolean;
+  isLocked?: boolean;
+  mayLock?: boolean;
+  setDiagramLocked?: (isDiagramLocked: boolean) => Promise<void>;
+  isTabReadOnly?: boolean;
+  toggleTabReadOnly?: () => void;
+};
+
+function editorCommands(
+  isOnServer: boolean,
+  saveToAccount?: () => void,
+  diagramNow: DiagramNow = {},
+) {
   const registry = new CommandRegistry();
   registry.register(
     ...createEditorCommands({
-      diagramCommands: { ...unusedDependency(), history: null, canSave: () => true },
+      diagramCommands: {
+        ...unusedDependency(),
+        history: null,
+        canSave: () => diagramNow.canSave ?? true,
+        canKeep: () => diagramNow.canKeep ?? true,
+        setDiagramLocked: diagramNow.setDiagramLocked ?? (async () => undefined),
+      },
       actions: unusedDependency(),
       columnActions: unusedDependency(),
       relationshipActions: unusedDependency(),
@@ -39,6 +61,15 @@ function editorCommands(isOnServer: boolean, saveToAccount?: () => void) {
       openFromBrowser: () => undefined,
       takeToAi: () => undefined,
       tagVersion: () => undefined,
+      diagramLock: {
+        isLocked: () => diagramNow.isLocked ?? false,
+        isOffered: () => diagramNow.mayLock ?? true,
+      },
+      tabReadOnly: {
+        isOn: () => diagramNow.isTabReadOnly ?? false,
+        toggle: diagramNow.toggleTabReadOnly ?? (() => undefined),
+        isOffered: () => diagramNow.mayLock ?? true,
+      },
       autosave: { isOn: () => true, toggle: () => undefined },
       setCommentsShown: () => undefined,
       canvas: unusedDependency(),
@@ -46,7 +77,7 @@ function editorCommands(isOnServer: boolean, saveToAccount?: () => void) {
       layout: unusedDependency(),
       selection: unusedDependency(),
       viewport: unusedDependency(),
-      isEditable: () => true,
+      isEditable: () => diagramNow.isEditable ?? true,
       saveToAccount,
       isOnServer,
     }),
@@ -103,6 +134,68 @@ describe("editor commands by mode", () => {
   test("VH-01.1 both modes register Tag a version", () => {
     expect(editorCommands(true).find("file.tagVersion")?.label).toBe("Tag a version");
     expect(editorCommands(false).find("file.tagVersion")?.label).toBe("Tag a version");
+  });
+
+  test("DM-12.1 one item locks the diagram and unlocks it", () => {
+    const setDiagramLocked = vi.fn(async () => undefined);
+    for (const isOnServer of [true, false]) {
+      const lock = editorCommands(isOnServer, undefined, { setDiagramLocked });
+      expect(lock.find("file.lockDiagram")?.label).toBe("Lock diagram");
+      lock.run("file.lockDiagram");
+      expect(setDiagramLocked).toHaveBeenLastCalledWith(true);
+
+      const unlock = editorCommands(isOnServer, undefined, { setDiagramLocked, isLocked: true });
+      expect(unlock.find("file.lockDiagram")?.label).toBe("Unlock diagram");
+      unlock.run("file.lockDiagram");
+      expect(setDiagramLocked).toHaveBeenLastCalledWith(false);
+    }
+  });
+
+  test("DM-12.9 both modes have Read-only as a switch, for a person who may edit alone", () => {
+    for (const isOnServer of [false, true]) {
+      const toggleTabReadOnly = vi.fn();
+      const command = editorCommands(isOnServer, undefined, { toggleTabReadOnly }).find(
+        "view.readOnly",
+      );
+      expect(command?.label).toBe("Read-only");
+      expect(command?.isChecked?.()).toBe(false);
+      command?.run?.();
+      expect(toggleTabReadOnly).toHaveBeenCalledOnce();
+      const isOn = editorCommands(isOnServer, undefined, { isTabReadOnly: true });
+      expect(isOn.find("view.readOnly")?.isChecked?.()).toBe(true);
+      const withView = editorCommands(isOnServer, undefined, { mayLock: false });
+      expect(withView.find("view.readOnly")).toBeUndefined();
+    }
+  });
+
+  test("DM-12.3 on a locked diagram what keeps it as it is works, and what changes it does not", () => {
+    const registry = editorCommands(false, undefined, {
+      isLocked: true,
+      isEditable: false,
+      canSave: false,
+    });
+    const isAvailable = (commandId: CommandId) => registry.find(commandId)?.isAvailable?.() ?? true;
+    for (const commandId of [
+      "file.saveAs",
+      "file.tagVersion",
+      "file.lockDiagram",
+      "file.export",
+      "file.versionHistory",
+    ] as const) {
+      expect(isAvailable(commandId), commandId).toBe(true);
+    }
+    for (const commandId of ["file.save", "file.settings", "file.import"] as const) {
+      expect(isAvailable(commandId), commandId).toBe(false);
+    }
+    // Something not saved yet lets Save work, but not Diagram settings.
+    const unsaved = editorCommands(false, undefined, { isLocked: true, isEditable: false });
+    expect(unsaved.find("file.save")?.isAvailable?.()).toBe(true);
+    expect(unsaved.find("file.settings")?.isAvailable?.()).toBe(false);
+  });
+
+  test("DM-12.5 the item is not offered to somebody who may not lock", () => {
+    const registry = editorCommands(true, undefined, { mayLock: false });
+    expect(registry.find("file.lockDiagram")).toBeUndefined();
   });
 
   test("CV-25.1 both modes register Preferences", () => {

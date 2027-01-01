@@ -25,7 +25,7 @@ export const toolRequests: RequestHandlers = {
    * left where they are, every line back on its automatic route, as one undo step.
    */
   "layout.auto": (payload, state) => {
-    const document = state.requireEditableDocument("layout.auto");
+    const document = state.requireChangeableDocument("layout.auto");
     if (payload.scope !== "all") {
       throw new CoreFailure(
         "unsupported",

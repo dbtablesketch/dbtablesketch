@@ -13,6 +13,7 @@ import { liveMessages } from "#lib/i18n/live-messages.ts";
 
 import type { Conflict } from "./conflict-notice.ts";
 import { fieldText, objectText, valueText } from "./conflict-values.ts";
+import { isLockCode, lockReason } from "./locked-out-changes.ts";
 import type { LiveReceived } from "./live-session.svelte.ts";
 import { shortened } from "./typed-text.ts";
 
@@ -195,7 +196,11 @@ function reasonText(
   people: KnownPeople,
 ): string {
   const userId = typeof details?.user_id === "string" ? details.user_id : null;
-  const person = personName(userId, userId === null ? null : people.nameOf(userId));
+  const name = userId === null ? null : people.nameOf(userId);
+  if (isLockCode(code)) {
+    return lockReason(name === null ? null : personName(userId, name));
+  }
+  const person = personName(userId, name);
   if (deleted !== undefined) {
     return deleted.kind === "diagram"
       ? texts.diagramReplaced(person)

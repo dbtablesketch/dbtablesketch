@@ -223,7 +223,7 @@ pub(super) fn move_layer(
     difference: Option<TextEdit>,
 ) -> Option<TextEdit> {
     let is_code = matches!(batch.content, BatchContent::Code(_));
-    let is_only_layout = batch.run.is_only_layout();
+    let is_beside_text = batch.run.is_beside_text();
     let layer = &mut batch.text;
     let document = document(state)?;
     if layer.edit_of_new_text.is_some() {
@@ -240,7 +240,7 @@ pub(super) fn move_layer(
         // The diagram kept no text here before, or keeps none now. The server says how one follows.
         *layer = TextLayer {
             keeps_text: new.is_some() && !is_code,
-            is_settled: new.is_none() || is_only_layout,
+            is_settled: new.is_none() || is_beside_text,
             ..TextLayer::default()
         };
         document.dbml_text = new;
