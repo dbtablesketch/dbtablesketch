@@ -14,6 +14,12 @@ The last two pages, all six looked at, and every check green.
 ## Known facts
 
 - Typed most: ai er diagram generator (free, from text), ai database schema generator; laravel migration generator (online, from database).
+- First: the Website run 53179356116 on part 3's `6da382ca` failed in `website build`: `next build` of the fixture site ends with "Failed to type check." and the log does not show the error. So one type check of `website/` may run on the laptop, through the lock below, and is repeated until it is clean (part 4's files are in it too). Make the log show such an error, if that is a small change in `website/scripts/build-fixture-sites.ts` or its caller.
+- Commit and do not push until the whole part is done; then push once and wait for every check on that head, which is the last part's job.
+- eslint and the unit tests of changed files may run on the laptop, one at a time through `lockf -k ~/prefetch/dbtablesketch/one-check.lock <command>`. No build and no Playwright.
+- The app's wrong MySQL text that part 4 found is mended in a task of its own, in another worktree. Leave `sqlNotes` as they are: the adviser takes the MySQL notes out once that is merged.
+- The online shop's yellow note is cut in its picture: leave it, the template is the app's.
+- One line in `CHANGELOG.md` under `[Unreleased]` for all search and example pages together.
 
 ## Code
 
