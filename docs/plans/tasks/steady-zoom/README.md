@@ -81,7 +81,13 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Handoff
 
 - Done: part 1, and of part 2 everything but the numbers. Prepared, not pushed: the commits after `7eb8bdae` are only local, since a push cancels the run that is queued on it.
-- State of CI when this was written: on `7eb8bdae` only the three CodeQL runs existed, queued; CI, Website, Docker and Release were pending without a job. So nothing has failed there and nothing has been read.
+- CI on `7eb8bdae`, run 53107427659, read by the adviser on 2027-01-01 (step 1 of Left is done by this):
+  - `performance` passed (job 164461486922, 55 tests). The counts of part 1: a step of the zoom from 50% styles 3 elements, and 1555 when everything inherits a number that changes with it (2579 are drawn); from 100% 3 and 633 (619 are drawn). So the quarter in the test has much room.
+  - `e2e (app 1/6)` failed (job 164461487005) in `canvas-dot-size.spec.ts` alone, twice each, and both causes are in the test:
+    - On the preview at all four zooms: it opens fitted to the view, at 45% in this window, not at 100%, so the presses lead to 10%, 10%, 45% and 90%. `ControlOrMeta+0` before the presses sets 100% on both pages (`change-review-preview.spec.ts` does it); wait for 100% to show, then press.
+    - On the real canvas at 200%: "No uncovered row on the canvas". No whole row lies in view at that place; bring one there first (for example pan, or select a table and centre it), the same way on both pages. 25%, 50% and 100% passed.
+  - Everything else had passed but one `server e2e` job that was still running.
+- `fix/steady-speed` is in develop since `c0964237` (#1503). Merge develop in before the push: `git fetch && git merge origin/develop -m "chore:[#1557] merge develop into fix/steady-zoom"`.
 - Part 2 changed: the see-through dots take their zoom from a style rule that only they match (D4), so no change of the zoom should style the whole canvas any more. `zoom-styles.spec.ts` now also counts one step together with the 500 ms after it, and expects less than half of the same with everything styled once more.
 - Checked on the laptop: ESLint on the changed files of the app and `workflow-gates.test.ts` (31 pass). Not run yet, only CI can: svelte-check, the other unit tests and every Playwright test, among them `zoom-styles.spec.ts` and `canvas-dot-size.spec.ts` (which covers the size of the see-through dots at 50%, 100% and 200%).
 - Left: for part 2, in this order (then part 3):
