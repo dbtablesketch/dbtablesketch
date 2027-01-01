@@ -16,6 +16,10 @@ Somebody who switches a diagram gets SQL that runs.
 - #1594 mends three things of the switch from PostgreSQL to MySQL on the branch `fix/mysql-conversion`; merge that branch in first if it is not in develop yet.
 - Some fixtures of the job `sql` are switched before they run (`isSwitched`), but not every pair.
 - Each fixture needs about a second on a server; keep the whole job near its time of today and share one database server among the tests, each with a database of its own.
+- First bring in the branch of #1594, which is not in develop yet: `git fetch && git merge origin/fix/mysql-conversion -m "chore:[#1596] merge fix/mysql-conversion into feat/every-engine"`. Both changed how defaults are written for MySQL and MariaDB: keep both fixes and no double parentheses. That branch already runs every template switched to MySQL and MariaDB in the job `sql`: build on its test, do not write a second one.
+- Then read the check runs of part 1's commit, above all the job `sql` on each database and the conformance of the two cores, and mend what they found before the switches.
+- Try the three likely failures that part 1 lists in Handoff, such as a full-text index of MySQL that becomes `USING fulltext` on PostgreSQL.
+- Push once when the part is done. `cargo` stays in CI.
 
 ## Code
 

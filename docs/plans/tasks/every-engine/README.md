@@ -88,6 +88,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
   - Left out, with reasons in `typesLeftOut`: `geometry` and `geography` of PostgreSQL, `vector` of MySQL, `json` and `vector` of SQL Server.
   - Found by reading the exporter, and mended in both cores: MySQL refuses `CURRENT_DATE` and `CURRENT_TIME` as defaults without parentheses, and every plain default on `text`, `json`, blob and spatial columns (`writtenDefault`, `written_default`; Laravel, Blueprint and AdonisJS too). PostgreSQL has no type `double`, a name its catalog takes; it is written as `double precision`.
 - Not run yet: CI on part 1's commit is open. On the laptop the new tests ran on SQLite alone, and eslint and the changed unit tests passed. MySQL, MariaDB, PostgreSQL and SQL Server have not run `every-type-on-databases.test.ts`, no Rust was compiled, the comparison of both cores needs the WebAssembly modules, and `adonisjs-columns.json` was changed by hand for two cases.
+- Checked by the adviser on its commit and Handoff were read; the runs on the real databases were still open
 - Left: parts 2 to 5.
 - For part 2: first read the check runs of part 1's commit and mend what failed, above all the jobs `sql`. Should a database refuse a type, mend it, or list it in `typesLeftOut` and in note 1 of the table. Then merge `fix/mysql-conversion` (#1595) if it is not in develop yet. Likely failures of a switch, seen in the code and not tried:
   - An index keeps its method, so `fulltext` or `spatial` from MySQL becomes `USING fulltext` in PostgreSQL.
