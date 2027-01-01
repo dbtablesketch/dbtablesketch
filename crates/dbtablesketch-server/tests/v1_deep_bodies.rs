@@ -4,8 +4,8 @@
 
 mod common;
 
-use std::io::{self, ErrorKind, Read, Write};
-use std::net::{SocketAddr, TcpStream};
+use std::io::{Read, Write};
+use std::net::{Shutdown, SocketAddr, TcpStream};
 use std::time::Duration;
 
 use dbtablesketch_server::features::mcp::revisions::LARGEST_MESSAGE_WITHOUT_A_TOKEN;
@@ -43,57 +43,64 @@ impl HttpAnswer {
 const SEND_ATTEMPTS: usize = 10;
 
 /// Sends a request with this header line, and with a JSON body when one is given. A body that is too
-/// large is refused before all of it is read, and the connection then ends. macOS can throw the answer
-/// away with what was not read, so the request is sent again. A process that has ended accepts none.
+/// large is refused before all of it is read, and the connection then ends. macOS throws away what was
+/// not read by then, so the answer is read while the body is sent, as HTTP clients do, and the request
+/// is sent again when the answer got lost all the same. A process that has ended accepts none.
 fn send(
     address: SocketAddr,
     method_and_path: &str,
     header_line: &str,
     body: Option<&str>,
 ) -> HttpAnswer {
-    for _ in 0..SEND_ATTEMPTS {
-        match try_to_send(address, method_and_path, header_line, body) {
-            Err(error) if was_cut_off(&error) => {}
-            answer => return answer.expect("the answer is read"),
-        }
-    }
-    panic!("{method_and_path} was cut off {SEND_ATTEMPTS} times");
-}
-
-/// Whether the other end closed the connection while something was still on its way.
-fn was_cut_off(error: &io::Error) -> bool {
-    matches!(
-        error.kind(),
-        ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted | ErrorKind::BrokenPipe
-    )
-}
-
-fn try_to_send(
-    address: SocketAddr,
-    method_and_path: &str,
-    header_line: &str,
-    body: Option<&str>,
-) -> io::Result<HttpAnswer> {
     let body = body.unwrap_or_default();
-    let mut stream = TcpStream::connect(address).expect("the server accepts the connection");
-    stream
-        .set_read_timeout(Some(Duration::from_secs(60)))
-        .expect("a read timeout");
-    write!(
-        stream,
+    let request = format!(
         "{method_and_path} HTTP/1.1\r\nHost: {address}\r\n{header_line}\r\n\
          Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
-    )?;
-    let mut answer = String::new();
-    stream.read_to_string(&mut answer)?;
-    let (head, body) = answer.split_once("\r\n\r\n").expect("a head and a body");
-    let status = head
-        .split(' ')
-        .nth(1)
-        .and_then(|status| status.parse().ok());
-    Ok(HttpAnswer {
-        status: status.expect("a status"),
+    );
+    for _ in 0..SEND_ATTEMPTS {
+        if let Some(answer) = whole_answer(&answer_bytes(address, &request)) {
+            return answer;
+        }
+    }
+    panic!("{method_and_path} got no whole answer in {SEND_ATTEMPTS} attempts");
+}
+
+/// What comes back until the connection ends, however it ends.
+fn answer_bytes(address: SocketAddr, request: &str) -> Vec<u8> {
+    let stream = TcpStream::connect(address).expect("the server accepts the connection");
+    stream
+        .set_read_timeout(Some(Duration::from_secs(60)))
+        .expect("a read timeout");
+    let mut answer = Vec::new();
+    std::thread::scope(|scope| {
+        // Fails when the server closes before it has read everything; the answer says why.
+        scope.spawn(|| (&stream).write_all(request.as_bytes()));
+        let mut part = [0; 4096];
+        while let Ok(length @ 1..) = (&stream).read(&mut part) {
+            answer.extend_from_slice(&part[..length]);
+        }
+        // Ends the writing too when the server reads no more and says nothing.
+        let _ = stream.shutdown(Shutdown::Both);
+    });
+    answer
+}
+
+/// The answer in these bytes, unless its head or a part of its body is missing.
+fn whole_answer(bytes: &[u8]) -> Option<HttpAnswer> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let (head, body) = text.split_once("\r\n\r\n")?;
+    let body_length = head.lines().find_map(|line| {
+        let (name, value) = line.split_once(':')?;
+        let is_length = name.eq_ignore_ascii_case("content-length");
+        is_length.then(|| value.trim().parse::<usize>().expect("a length"))
+    });
+    if body_length.is_some_and(|length| body.len() < length) {
+        return None;
+    }
+    let status = head.split(' ').nth(1)?.parse().ok()?;
+    Some(HttpAnswer {
+        status,
         head: head.to_owned(),
         body: body.to_owned(),
     })
