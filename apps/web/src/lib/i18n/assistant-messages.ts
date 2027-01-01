@@ -1,20 +1,5 @@
-// The words of the assistant's panel (AI-01, AI-03, AI-07, AI-11), loaded with it only.
-import type { ChangeMark } from "#lib/features/canvas-ui/change-marks.ts";
-import type { ChangedKind, SuggestionCounts } from "#lib/features/assistant/assistant-chat.ts";
-
-const kindNames: Record<ChangedKind, [one: string, several: string]> = {
-  schema: ["schema", "schemas"],
-  table: ["table", "tables"],
-  column: ["column", "columns"],
-  index: ["index", "indexes"],
-  check: ["check", "checks"],
-  relationship: ["relationship", "relationships"],
-  enum: ["enum", "enums"],
-  group: ["group", "groups"],
-  note: ["note", "notes"],
-};
-const markOrder: readonly ChangeMark[] = ["added", "changed", "removed"];
-
+// The words of the assistant's panel (AI-01, AI-03, AI-07, AI-11), loaded with it only. Those that only the
+// cards of an answer have are in `answer-card-messages.ts`, so that the panel comes sooner.
 const counted = (count: number, [one, several]: [string, string]) =>
   `${count.toLocaleString("en")} ${count === 1 ? one : several}`;
 
@@ -89,7 +74,7 @@ export const assistantMessages = {
         }).format(endsAt)}.`,
 
   writing: "Writing...",
-  tablesSoFar: (count: number) => `${counted(count, kindNames.table)} so far`,
+  tablesSoFar: (count: number) => `${counted(count, ["table", "tables"])} so far`,
   stopped: "You stopped this answer.",
   cutOff: "The answer was cut off.",
   continueAnswer: "Continue",
@@ -118,24 +103,8 @@ export const assistantMessages = {
     undoLabel: "Tables arranged",
   },
 
-  /** What a suggestion does in one line, such as "3 tables added, 1 column changed, 2 layout changes". */
-  counts: ({ changes, layoutChangeCount }: SuggestionCounts): string =>
-    [
-      ...markOrder.flatMap((mark) =>
-        changes
-          .filter((change) => change.mark === mark && change.count > 0)
-          .map(({ kind, count }) => `${counted(count, kindNames[kind])} ${mark}`),
-      ),
-      ...(layoutChangeCount > 0
-        ? [counted(layoutChangeCount, ["layout change", "layout changes"])]
-        : []),
-    ].join(", ") || "Nothing to change: the diagram has all of this already.",
   /** When the core gave no answer at all. */
   notCounted: "The changes could not be counted. Open them to try again.",
-  viewChanges: "View changes",
-  /** Above the issues that a suggestion would add, and those it would solve (AI-05.3). */
-  newIssues: (count: number) => `Adds ${counted(count, ["issue", "issues"])}`,
-  solvedIssues: (count: number) => `Solves ${counted(count, ["issue", "issues"])}`,
   isContinued: "The answer is being continued, and these changes will be part of it.",
   isInLaterAnswer: "The answer that goes on from this one has these changes too.",
   /** Of a large chat only the newest changes are stored. */
@@ -145,9 +114,6 @@ export const assistantMessages = {
   reviewTitle: "Changes the assistant suggests",
   /** The undo step's name (AI-07.4). */
   undoLabel: "Apply the assistant's changes",
-  undoAll: "Undo all",
-  applied: "Applied",
-  undone: "Undone",
   /** Replaces the last answer by a new one (AI-07.6). */
   askAgain: "Ask again",
   undoBeforeAskingAgain: "Undo the changes before you ask again.",

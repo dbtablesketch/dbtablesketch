@@ -2,6 +2,7 @@
 import type { EventPayload, IndexEntry } from "@dbtablesketch/core-protocol";
 import { describe, expect, test } from "vitest";
 
+import type { CoreSession } from "./core-session.svelte.ts";
 import { DiagramIndex } from "./diagram-index.svelte.ts";
 
 function entry(id: string, name: string, x = 0): IndexEntry {
@@ -97,6 +98,25 @@ describe("DiagramIndex", () => {
     // The whole index in a new order (a restored version) is taken, though no entry changed.
     index.applyChange(change({ index: [entry("b", "posts", 800), entry("a", "accounts")] }));
     expect(index.tables.map((table) => table.id)).toEqual(["b", "a"]);
+  });
+
+  test("PR-03.7 reading it again keeps what says the same, and takes a new order and a new name", async () => {
+    const index = new DiagramIndex();
+    const load = (...entries: IndexEntry[]) =>
+      index.load({ objectIndex: async () => entries } as unknown as CoreSession);
+    await load(entry("t1", "users"), entry("t2", "orders"));
+    const before = index.entries;
+    await load(entry("t1", "users"), entry("t2", "orders"));
+    expect(index.entries).toBe(before);
+
+    await load(entry("t1", "users"), entry("t2", "purchases"));
+    expect(index.get("t1")).toBe(before.get("t1"));
+    expect(index.get("t2")?.name).toBe("purchases");
+
+    await load(entry("t2", "purchases"), entry("t1", "users"));
+    expect(index.tables.map(({ id }) => id)).toEqual(["t2", "t1"]);
+    await load(entry("t1", "users"));
+    expect(index.tables.map(({ id }) => id)).toEqual(["t1"]);
   });
 
   test("TB-02.1 TB-12.1 the next table name is the first free table_N", () => {

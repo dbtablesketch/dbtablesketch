@@ -41,19 +41,26 @@ type OpenCode = { start: number; isMovedIn: boolean; ending: RegExp };
 
 export class AnswerSection {
   readonly text: string;
+  /** Whether nothing more comes in it. */
+  readonly isDone: boolean;
   readonly #isCode: boolean;
   #earlierNodes: MessageNode[] | null;
   #nodes: MessageNode[] | null = null;
 
   /** `earlier` is the same section when it was shorter: what it had already is not drawn again. */
-  constructor(text: string, isCode: boolean, earlier: AnswerSection | null = null) {
+  constructor(
+    text: string,
+    { isCode, isDone }: { isCode: boolean; isDone: boolean },
+    earlier: AnswerSection | null,
+  ) {
     this.text = text;
+    this.isDone = isDone;
     this.#isCode = isCode;
     // Only its nodes, since a section that held the one before it would keep all of them.
     this.#earlierNodes = earlier === null ? null : earlier.#nodes;
   }
 
-  /** Read once, when the section is first drawn. */
+  /** Read when the section is first drawn, and kept until they are forgotten. */
   get nodes(): MessageNode[] {
     if (this.#nodes === null) {
       const nodes = this.#isCode ? [codeNode(this.text)] : readMessageWithoutLinks(this.text);
@@ -61,6 +68,11 @@ export class AnswerSection {
       this.#earlierNodes = null;
     }
     return this.#nodes;
+  }
+
+  /** For a section that is done and drawn: a long answer would keep all it was read as, beside its text. */
+  forgetNodes(): void {
+    this.#nodes = null;
   }
 }
 
@@ -119,7 +131,8 @@ export class AnswerSectionReader {
     if (rest === "") {
       return [...this.#doneSections];
     }
-    this.#openSection = new AnswerSection(rest, this.#isOnlyCode(text.length), this.#openSection);
+    const isCode = this.#isOnlyCode(text.length);
+    this.#openSection = new AnswerSection(rest, { isCode, isDone: false }, this.#openSection);
     return [...this.#doneSections, this.#openSection];
   }
 
@@ -178,7 +191,7 @@ export class AnswerSectionReader {
 
   #endSection(end: number, isCode: boolean): void {
     const text = ownCopy(this.#text.slice(this.#sectionStart, end));
-    this.#doneSections.push(new AnswerSection(text, isCode, this.#openSection));
+    this.#doneSections.push(new AnswerSection(text, { isCode, isDone: true }, this.#openSection));
     this.#openSection = null;
     this.#sectionStart = end;
   }
