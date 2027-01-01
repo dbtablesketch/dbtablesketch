@@ -22,6 +22,10 @@ A release reaches people when they want it, and breaks no open tab.
 - The new worker's page and files come from the new cache; the tab that reloads must not meet the old one: wait for `controllerchange` before `location.reload()`, with a limit of a few seconds.
 - Messages of the app are toasts (`@dbtablesketch/ui/components/ui/sonner`). This one stays until it is answered, once for each version and tab, and is not shown while presenting. `en.ts` and the files beside it have the words.
 - The design preview shows every look first (`/d/online-shop?show=...`).
+- This part does not wait for `merge-changes` to be in develop any more, in place of what the README says (owner, 2027-01-01: the time of waiting for CI is used for building). Its code is written, so merge its branch in first: `git merge feat/merge-changes -m "chore:[#416] merge feat/merge-changes into feat/offline-app"`. Two small conflicts, in `CHANGELOG.md` and `docs/plans/06-data-model.md`: keep both sides. This branch merges after that one; change nothing that it brought.
+- **Commit, and do not push**, in place of every other line about pushing: a push cancels the run on `82912686`, which is the first to build the worker. Say in Handoff what has not run. The adviser pushes once that run is read.
+- `guided-tour` part 2 runs beside this part and adds a storage in memory: leave `storage/storage-context.ts` alone, and keep what you change in `diagram-editor.svelte` small.
+- Begin with the check runs of `82912686`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
