@@ -20,8 +20,9 @@ entries are for an AI of your own:
 - **AI prompts** opens a page with prompts, with which a chat designs a new
   diagram. See [AI prompts](../editor/links-and-tools.md#ai-prompts).
 
-On a server whose admin has set it up, the button also has
-[the assistant](./assistant.md), which answers beside the diagram.
+On a server, the button also has [the assistant](./assistant.md), which answers beside
+the diagram, once the admin has set it up or you have set [a key of your
+own](./assistant.md#with-a-key-of-your-own).
 
 In a narrow window the button is not there. **Take to your AI** is also in the
 **Edit** menu.
@@ -110,6 +111,8 @@ too, that works until somebody
 - **There is nothing to apply**: the diagram has all of this already.
 - **A change cannot be made**: the review says which one and why, for example
   because its table was deleted. If that is undone, you can apply again.
+- **The diagram is locked**: [unlock it](../editor/saving.md#lock-a-diagram) first. **Take
+  to your AI** has no place for an answer until then.
 - **The code has errors**: correct them in [code mode](../editor/code-mode.md)
   first.
 - **The diagram is being edited in another tab**, or you can no longer edit it.

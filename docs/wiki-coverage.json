@@ -671,7 +671,8 @@
   },
   {
     "feature": "DM-12",
-    "missing": "ai-and-programs/proposals.md: what the proposals of a locked diagram can do (working-together/access.md, A locked diagram, and editor/saving.md, Lock a diagram, have the rest)"
+    "page": "ai-and-programs/proposals.md",
+    "heading": "While the diagram is locked"
   },
   {
     "feature": "PG-01",
@@ -1455,7 +1456,8 @@
   },
   {
     "feature": "AI-13",
-    "missing": "ai-and-programs/assistant.md: that a key of one's own works too, and where the messages go then (self-hosting/accounts-and-settings.md, Your own AI key, and self-hosting/assistant.md, People's own keys, have the rest)"
+    "page": "ai-and-programs/assistant.md",
+    "heading": "With a key of your own"
   },
   {
     "feature": "CR-01",
@@ -1622,7 +1624,8 @@
   },
   {
     "feature": "WS-04",
-    "missing": "index.md, Still in development: the stable app and docs and the beta's under /next/, once 1.0.0 is out (the page says that the app on the site always has the newest changes)"
+    "page": "index.md",
+    "heading": "Stable and beta"
   },
   {
     "feature": "WS-05",
@@ -1632,7 +1635,7 @@
   {
     "feature": "WS-06",
     "page": "index.md",
-    "heading": "Still in development"
+    "heading": "Stable and beta"
   },
   {
     "feature": "WS-07",

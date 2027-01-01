@@ -39,11 +39,10 @@ const describedEntry = {
 };
 
 describe("the list of this checkout", () => {
-  // `missing` is allowed until the docs of the first stable release are written.
   test("WS-03.4 has a page with a heading, or a reason for none, for every feature", () => {
     const { features, entries, pages } = readWikiCoverage();
     expect(features.length).toBeGreaterThan(300);
-    expect(wikiCoverageProblems(features, entries, pages, { allowsMissing: true })).toEqual([]);
+    expect(wikiCoverageProblems(features, entries, pages, { allowsMissing: false })).toEqual([]);
   });
 });
 

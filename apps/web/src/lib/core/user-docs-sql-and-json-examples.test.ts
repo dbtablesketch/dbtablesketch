@@ -1,4 +1,4 @@
-// The SQL, the diagram file and the links with a schema in the user docs of the editor
+// The SQL, the diagram file, the links with a schema and the requests to the API in the user docs
 // (`docs/wiki/`), read by the core the app uses, as `user-docs-dbml-examples.test.ts` does for DBML.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -96,5 +96,43 @@ test("WS-03.4 the file of Diagram file format opens, and is saved again as it st
     });
     const saved = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
     expect({ ...saved, meta: null }).toEqual({ ...file, meta: null });
+  });
+}, 60_000);
+
+test("WS-03.4 the diagram that API tokens makes has two tables, and its view is left out", async () => {
+  const request = examplesOn("ai-and-programs/api-tokens.md", "json")
+    .map((text) => JSON.parse(text) as { dialect?: string; ddl?: string })
+    .find((body) => body.ddl !== undefined);
+  await withCore(async (client) => {
+    await client.request("new", { name: "Docs", dialect: "postgresql" });
+    const read = await client.request("import.parse", { bytes: bytesOf(request!.ddl!) });
+    expect(read).toMatchObject({
+      format: "sql",
+      dialect: request!.dialect,
+      stats: { tables: 2, relationships: 1 },
+      warnings: [],
+      skipped: [{ line: 3 }],
+    });
+  });
+}, 60_000);
+
+test("WS-03.4 the change that API tokens proposes adds a column to the table it names", async () => {
+  const proposal = examplesOn("ai-and-programs/api-tokens.md", "json")
+    .map((text) => JSON.parse(text) as { patch?: { ops: { table_id: string }[] } })
+    .find((body) => body.patch !== undefined);
+  const { ops } = proposal!.patch!;
+  // The table of the page is one that the reader has: here it is made in the same list.
+  const table = { id: ops[0]!.table_id, name: "customers" };
+  const changes = readLinkChanges(
+    JSON.stringify({ ...proposal!.patch, ops: [{ op: "table.add", table }, ...ops] }),
+  );
+  if (!changes.ok) {
+    throw new Error(changes.message);
+  }
+  await withCore(async (client) => {
+    await client.request("new", { name: "Docs", dialect: "postgresql" });
+    await client.request("patch.apply", { label: "Docs", ops: changes.operations });
+    const summary = await client.request("diagram.summary", {});
+    expect(summary).toMatchObject({ tables: 1, columns: 1 });
   });
 }, 60_000);

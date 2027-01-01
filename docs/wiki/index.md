@@ -16,8 +16,9 @@ It works with MySQL, MariaDB, PostgreSQL, SQL Server and SQLite.
 - **Browser: on this site.** [The app](https://shibbir.me/dbtablesketch/app/) runs in
   your browser. There is nothing to install and no account.
 - **Self-Hosted: on your own server.** You run DBTableSketch with
-  [Docker](./self-hosting/docker.md). People sign in, and their diagrams are
-  saved on the server.
+  [Docker](./self-hosting/docker.md) or from [a single
+  file](./self-hosting/binaries.md). People sign in, and their diagrams are saved on
+  the server.
 
 The editor is the same in both: drawing, code, import and export. This is
 what differs:
@@ -31,6 +32,7 @@ what differs:
 | Work with others          | Send them a copy                     | Teams, live editing and discussions              |
 | Work with an AI           | Take a diagram to any AI chat        | Also an assistant, and agents that propose changes |
 | Without an account        | Everything                           | A playground that keeps diagrams in your browser |
+| Without a network         | [Opens and works](./editor/large-diagrams.md#work-offline) | An open diagram can be edited, and is saved later |
 
 [Getting started](./getting-started.md) covers both. Sharing has pages on
 [public links](./sharing/public-link.md), [embeds](./sharing/embeds.md) and
@@ -38,7 +40,7 @@ what differs:
 has pages on [teams](./working-together/teams.md),
 [access to a diagram](./working-together/access.md),
 [editing together](./working-together/live-editing.md) and
-[discussions](./working-together/discussions.md).
+[discussions and threads](./working-together/discussions.md).
 
 AI and programs has pages on [your own AI](./ai-and-programs/your-own-ai.md),
 for both ways, and for a server on
@@ -67,14 +69,22 @@ Every feature is there for everyone. There are no plans and no paid tiers,
 and the number of diagrams you can have is not limited. DBTableSketch is
 licensed under the [Apache License 2.0](../../LICENSE).
 
-## Still in development
+## Stable and beta
 
-These docs describe what works today. The app on this site always has the
-newest changes. A server runs a release, so something described here may
-reach it only with the next one: the
-[release notes](https://github.com/shibbirweb/dbtablesketch/releases) say
-what each release has, and the [changelog](../../CHANGELOG.md) lists every
-change.
+From version 1.0.0 on, this site has the app and these docs in two versions:
+
+- **Stable** is the newest release, for everyday work.
+- **Beta** has what the next release will have. Its pages are under `/next/` and have
+  **Beta** at the top. Its app keeps its diagrams apart from those of the stable one, so
+  take a diagram from one to the other as a file.
+
+**Stable** and **Beta** above the list of these docs switch between the two. Until 1.0.0
+is out, there is no switch, and the site has the newest changes.
+
+A server runs the release you installed. Its **Help** menu leads to these docs, which can
+describe something that an older release does not have. The [release
+notes](https://github.com/shibbirweb/dbtablesketch/releases) say what came with each
+release, and the [changelog](../../CHANGELOG.md) lists every change.
 
 ## Next steps
 

@@ -78,6 +78,12 @@ app asks before it applies. It saves your changes first, applies the proposal an
 loads the diagram again. **Undo** cannot take it back then. Restore the version
 from before.
 
+### While the diagram is locked
+
+Nobody can apply a proposal to a [locked diagram](../editor/saving.md#lock-a-diagram).
+**Apply** is off and the review says "This diagram is locked." Programs can still send
+proposals, and you can read and decline them. Unlock the diagram to apply one.
+
 ## Decline
 
 For people with **Can edit**.

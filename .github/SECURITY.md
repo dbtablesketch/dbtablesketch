@@ -1,6 +1,6 @@
 # Security policy
 
-DBTableSketch handles database schemas, which can describe sensitive systems. In server mode it also stores accounts, sessions and API tokens. Security reports are taken seriously.
+DBTableSketch handles database schemas, which can describe sensitive systems. A server also stores accounts, sessions and API tokens. Security reports are taken seriously.
 
 ## Supported versions
 
@@ -16,7 +16,7 @@ The first stable release is 1.0.0. Until it is out, the newest beta is the suppo
 
 Please report privately through GitHub's [private vulnerability reporting](https://github.com/shibbirweb/dbtablesketch/security/advisories/new). Do not open a public issue, discussion or pull request for a vulnerability.
 
-Include what you found, how to reproduce it, the version, and how you run DBTableSketch (static mode in the browser, binary or Docker).
+Include what you found, how to reproduce it, the version, and how you run DBTableSketch (the app on the website, Docker or the single file).
 
 ## What to expect
 

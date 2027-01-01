@@ -44,7 +44,7 @@ export function developmentNotice(site: Pick<LlmsSite, "basePath" | "shownReleas
   if (site.shownRelease === null) {
     return "DBTableSketch is under development. There is no release yet; the app on this site is a design preview that runs in the browser. These docs describe only what works today and mark anything planned.";
   }
-  return `DBTableSketch is under development. The newest release is DBTableSketch ${site.shownRelease.version} (${site.shownRelease.channel}): run it with Docker or download it from ${site.basePath}/download/. The app on this site runs in the browser. These docs describe only what works today and mark anything planned.`;
+  return `The newest release is DBTableSketch ${site.shownRelease.version} (${site.shownRelease.channel}): run it with Docker or download it from ${site.basePath}/download/. The app on this site runs in the browser. These docs describe only what works today.`;
 }
 
 /** Removes a leading `---` front matter block. */

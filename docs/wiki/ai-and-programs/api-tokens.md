@@ -357,5 +357,6 @@ Two more requests help a program that writes schemas:
 `/v1/data-types?dialect=postgresql` lists the column types of a database, and
 `/v1/schema-patch-contract` has the format of a list of changes.
 
-Until version 1.0.0, a new beta can change the API. The
-[changelog](../../../CHANGELOG.md) says so when it does.
+From version 1.0.0 on, what works under `/v1` goes on working in every later release. New
+fields, requests and error codes can be added, so a program should pass over what it does
+not know. The [changelog](../../../CHANGELOG.md) names what is new.

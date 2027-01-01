@@ -30,12 +30,13 @@ async function betaRelease(): Promise<ShownRelease> {
 }
 
 describe("download commands", () => {
-  test("WS-03.4 the getting started page gives the Docker command and address the site shows", async () => {
+  test("WS-03.4 the getting started page gives the Docker command and address the site shows", () => {
     const gettingStartedPage = readFileSync(
       join(import.meta.dir, "..", "..", "..", "docs", "wiki", "getting-started.md"),
       "utf8",
     );
-    expect(gettingStartedPage).toContain(`${dockerRunCommand(await betaRelease())}\n`);
+    const stableImage = { dockerImage: "ghcr.io/shibbirweb/dbtablesketch:latest" };
+    expect(gettingStartedPage).toContain(`${dockerRunCommand(stableImage)}\n`);
     expect(gettingStartedPage).toContain(serverAddress);
   });
 
