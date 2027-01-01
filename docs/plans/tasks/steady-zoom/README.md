@@ -76,6 +76,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D1 (2027-01-01, adviser): standing approvals apply (owner, 2026-12-03, 2026-12-05): parts commit and push to `fix/steady-zoom`, CI on every part, a draft pull request and part issues; the adviser merges on green. Reason: delivery mode.
 - D2 (2027-01-01, adviser): no line in the changelog unless the samples show that zooming is smoother by what a person can notice. Reason: the changelog is written for users.
 - D3 (2027-01-01, part 1): the tables that show their dots (pointer on them, selected, or a line is drawn) get the zoom at each step, on their own card; the see-through dots take theirs 200 ms after the last step, and not at all below 50%, where they are not there for the pointer. Reason: a see-through dot's size still decides where the pointer finds it, as in the design preview, so it may lag but not stay behind.
+- D4 (2027-01-01, part 2): the see-through dots take their zoom from a style rule that only the dots match (`resting-dot-rule.ts`, one adopted style sheet per canvas), no longer from the canvas's outer element. Reason: it takes away the one styling of the whole canvas that was left 200 ms after the zoom stands still, and the samples then measure the final app.
 
 ## Handoff
 

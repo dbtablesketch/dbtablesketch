@@ -30,8 +30,8 @@ export const restingDotsUnpaintedBelowZoom = fullDetailZoom;
 
 /**
  * How long the zoom stands still before the resting connection dots take their size from it. They
- * are see-through, so only where the pointer finds them depends on it, and their number stands on
- * the canvas's outer element: each change of it styles every element of the canvas (#1557).
+ * are see-through, so only where the pointer finds them depends on it, and each change of it styles
+ * every dot of the canvas (#1557).
  */
 export const restingDotsFollowZoomAfterMilliseconds = 200;
 

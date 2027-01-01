@@ -150,6 +150,7 @@
   import { areLinked, type LinkEnd } from "./relationship-kinds.ts";
   import RelationshipPopup from "./relationship-popup.svelte";
   import { storedRouteOf } from "./relationship-route.ts";
+  import { addRestingDotRule, type RestingDotRule } from "./resting-dot-rule.ts";
   import {
     choosePopupPlacement,
     fitsExpanded,
@@ -209,6 +210,7 @@
   /** Zooms that differ by less are the same one, calculated twice. */
   const zoomRoundingError = 0.0001;
 
+  const canvasId = $props.id();
   const flow = useSvelteFlow();
   const canvas = useCanvasState();
   const layout = useLayoutState();
@@ -236,6 +238,7 @@
   const styledZoom = $derived(Number(flowViewport.zoom.toFixed(4)));
   /** The zoom the see-through dots have their size from: the last one that stood still (#1557). */
   let restingDotZoom = $state(1);
+  let restingDotRule = $state.raw<RestingDotRule | null>(null);
   let isSpaceHeld = $state(false);
   let isReady = $state(false);
   let reusableNodes: BuiltElements["reusableNodes"] = new Map();
@@ -520,6 +523,16 @@
       Math.max(viewportThrottleMilliseconds - sinceLast, viewportThrottleMilliseconds),
     );
   }
+
+  $effect(() => {
+    const rule = addRestingDotRule(canvasId);
+    restingDotRule = rule;
+    return () => rule.remove();
+  });
+
+  $effect(() => {
+    restingDotRule?.setZoom(restingDotZoom);
+  });
 
   $effect(() => {
     const zoom = styledZoom;
@@ -2884,7 +2897,7 @@
     : 'is-presenting presentation-cursor'} {presentationCursor === presentationCursors.pan
     ? 'is-presenting-with-pan'
     : ''} {threadToolLook}"
-  style="--resting-dot-zoom: {restingDotZoom};"
+  data-resting-dots-of={canvasId}
   style:--presentation-cursor={presentationCursor}
   style:--thread-tool-cursor={threadToolCursor}
   data-detail={detail}
@@ -3159,8 +3172,8 @@
   /* Connection dots (CV-19.1): Svelte Flow's handles drawn as the design preview's round dots
      with a ring in the card color, 10px on screen at every zoom, with a wider invisible area to
      grab. Shown by the table node's classes. A table that shows its dots sets --shown-dot-zoom at
-     each step of the zoom; the others take --resting-dot-zoom, which the canvas sets once the zoom
-     stands still, since a change of it styles the whole canvas again (#1557). */
+     each step of the zoom; the others take --resting-dot-zoom once the zoom stands still, from a
+     rule that only the dots match (resting-dot-rule.ts, #1557). */
   .diagram-canvas :global(.svelte-flow__handle.column-dot) {
     --dot-zoom: var(--shown-dot-zoom, var(--resting-dot-zoom, 1));
     width: calc(10px / var(--dot-zoom));

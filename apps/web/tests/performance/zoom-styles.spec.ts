@@ -19,10 +19,28 @@ const stepCount = 10;
  */
 const largestShareOfWholeCanvas = 0.25;
 
-/** The elements that one step of the zoom styles, on average over ten steps in ten frames. */
-async function styledElementsPerStep(page: Page, isStylingEverything: boolean): Promise<number> {
+/** Longer than the see-through dots wait for a zoom that stands still. */
+const standingStillMilliseconds = 500;
+
+/** The elements that the browser styles while the steps are made. */
+async function styledElementsDuring(page: Page, makeSteps: () => Promise<void>): Promise<number> {
   const browser = page.context().browser()!;
   await browser.startTracing(page, { categories: ["devtools.timeline"] });
+  await makeSteps();
+  const { traceEvents } = JSON.parse((await browser.stopTracing()).toString("utf8")) as {
+    traceEvents: TraceEvent[];
+  };
+  return traceEvents
+    .filter(({ name }) => name === "UpdateLayoutTree")
+    .reduce((sum, { args }) => sum + (args?.elementCount ?? 0), 0);
+}
+
+/** Makes steps of the zoom, one in each frame, and changes a number that everything inherits too. */
+async function zoomInSteps(
+  page: Page,
+  stepsToMake: number,
+  isStylingEverything: boolean,
+): Promise<void> {
   await page.evaluate(
     async ({ steps, changesInheritedNumber }) => {
       const canvas = document.querySelector<HTMLElement>("[data-testid=diagram-canvas]")!;
@@ -40,22 +58,30 @@ async function styledElementsPerStep(page: Page, isStylingEverything: boolean): 
           }),
         );
         if (changesInheritedNumber) {
-          canvas.style.setProperty("--number-of-everything", String(step));
+          canvas.style.setProperty("--number-of-everything", String(performance.now()));
         }
         await nextFrame();
       }
       await nextFrame();
     },
-    { steps: stepCount, changesInheritedNumber: isStylingEverything },
+    { steps: stepsToMake, changesInheritedNumber: isStylingEverything },
   );
-  const { traceEvents } = JSON.parse((await browser.stopTracing()).toString("utf8")) as {
-    traceEvents: TraceEvent[];
-  };
-  const styledElements = traceEvents
-    .filter(({ name }) => name === "UpdateLayoutTree")
-    .reduce((sum, { args }) => sum + (args?.elementCount ?? 0), 0);
+}
+
+/** The elements that one step of the zoom styles, on average over ten steps in ten frames. */
+async function styledElementsPerStep(page: Page, isStylingEverything: boolean): Promise<number> {
+  const styledElements = await styledElementsDuring(page, () =>
+    zoomInSteps(page, stepCount, isStylingEverything),
+  );
   return styledElements / stepCount;
 }
+
+/** The elements that one step styles together with what follows once the zoom stands still. */
+const styledElementsUntilStill = (page: Page, isStylingEverything: boolean) =>
+  styledElementsDuring(page, async () => {
+    await zoomInSteps(page, 1, isStylingEverything);
+    await page.waitForTimeout(standingStillMilliseconds);
+  });
 
 for (const zoom of [0.5, 1]) {
   test(`PF-01.5 a step of the zoom styles what it changes and not the whole canvas, from ${zoom * 100}% with 500 tables`, async ({
@@ -88,5 +114,17 @@ for (const zoom of [0.5, 1]) {
     // The count does see the whole canvas when it is styled.
     expect(ofWholeCanvas).toBeGreaterThan(drawnElements / 4);
     expect(ofSteps).toBeLessThan(ofWholeCanvas * largestShareOfWholeCanvas);
+
+    // Once the zoom stands still the see-through dots take their size, and only they are styled.
+    await page.waitForTimeout(standingStillMilliseconds);
+    const ofStandingStill = await styledElementsUntilStill(page, false);
+    const ofStandingStillAndEverything = await styledElementsUntilStill(page, true);
+    const dots = await canvas.locator(".column-dot").count();
+    console.log(
+      `One step and the zoom standing still after it styles ${ofStandingStill} elements, and ` +
+        `${ofStandingStillAndEverything} when everything is styled once more; ${dots} are dots`,
+    );
+    // Were everything styled when the zoom stands still, this would be more than half.
+    expect(ofStandingStill).toBeLessThan(ofStandingStillAndEverything / 2);
   });
 }

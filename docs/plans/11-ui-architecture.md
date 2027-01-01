@@ -281,7 +281,8 @@ storage.
   hover, on the selected table and while a line is drawn. Only the tables
   that show their dots follow each step of the zoom (`--shown-dot-zoom`);
   the see-through ones take their size once the zoom stands still
-  (`--resting-dot-zoom`), since a number on the canvas's outer element
+  (`--resting-dot-zoom`), from a style rule that only the dots match
+  (`resting-dot-rule.ts`), since a number on the canvas's outer element
   styles the whole canvas again (#1557)
 - A line's ends come from the node's position and our row geometry (header
   34, row 26 from the table's top, as the preview computes them), not from
