@@ -112,6 +112,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Panel: `ownKeyProblems` has `assistant_request_refused` and `not_found` too, the second for a key that rests while the server has no AI. What was left of the instance's messages goes when the key owner changes.
 - Tests, Playwright: `own-ai-key.spec.ts` (AI-13.1, AI-13.4, AI-13.8), `own-ai-key-changes.spec.ts` (AI-13.4, AI-13.5), `own-ai-key-off.spec.ts` (AI-13.5, AI-13.6), steps in `own-ai-key-steps.ts`. `assistant-off.spec.ts` now turns own keys off by the environment, since with them on the AI menu has the entry (AI-01.4 as it is worded).
 - Checked on the laptop: eslint on the changed files, svelte-check on the whole app, and the unit tests of `assistant/`, `assistant-settings/`, the changed clients and the storage names. Not run yet: every Playwright test, the size budget and the Rust checks on this part's commit. Part 5 reads CI on it first.
+- Checked by the adviser on the commits, the files and the plan; its Playwright tests and its small Rust change had not run in CI yet.
 - Left: part 5. No CHANGELOG line and no row in the landing page's comparison yet: both are in part 5's Code.
 - For the owner to look at: the words of the section, and the example models `gpt-6.2-sol` and `claude-sonnet-5-6`, which get old.
 - Decisions: D1 to D21.
