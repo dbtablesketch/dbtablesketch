@@ -68,7 +68,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 What the zoom styles (2027-01-01; written and linted, CI on its commit still open, so the counts are not read yet: see Handoff)
-- [ ] Part 2 Following with room
+- [ ] Part 2 Following with room (2027-01-01: prepared, not pushed; the samples and the counts are not read yet, see Handoff)
 - [ ] Part 3 Ready
 
 ## Decisions
@@ -80,14 +80,17 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 1, written but not yet run. `feat/steady-speed` at `4aa95070` is merged in, without a conflict. `--canvas-zoom` is gone: `table-node.svelte` sets `--shown-dot-zoom` on the card of a table that shows its dots, and `canvas-view.svelte` sets `--resting-dot-zoom` on the outer element once the zoom stands still (D3).
-- Not run yet, only CI can: svelte-check, the unit tests and every Playwright test, the two new spec files among them. ESLint passed on the changed files.
-- Read in the code, no change needed: the resize edges of `table-card.svelte`, the route handles of a line and the handles of a note follow the zoom only when selected; each group and its toolbar toggle change one element or two.
-- Checked by the adviser on the code, D3 and the Handoff were read; CI on the commit was still queued
-- Left: parts 2 and 3.
-- For part 2, first the check runs of part 1's commit. Then the counts that part 1 owes: the `performance` job logs `A step of the zoom from 50% styles N elements, and M when everything inherits a number that changes with it` (and from 100%). N is after; M stands for before, made in the same run by changing an inherited number on the outer element at each step, as `--canvas-zoom` did. Write both here. The test expects N below a quarter of M; that quarter was chosen without a run, so look at it against the real numbers.
-- One styling of the whole canvas is left, 200 ms after the zoom stands still (from 50% up). A leader who zooms in steps further apart than that still causes one for each step: look for it in the samples of RT-08.7. If it shows, set the resting number by a style rule that only the dots match.
-- CI at the start: on `66d5ff2b` the three CodeQL runs had been canceled by hand and the rest was queued, so there was no failure to fix. On #1503 `performance` was still running.
-- Decisions: D1 to D3.
-- Files: `apps/web/src/lib/features/canvas/canvas-view.svelte`, `canvas-geometry.ts`, `nodes/table-node.svelte`, `apps/web/tests/performance/zoom-styles.spec.ts`, `apps/web/tests/e2e/canvas-dot-size.spec.ts`, `code-mode-far-jump.spec.ts` (it read the old variable), `docs/plans/11-ui-architecture.md`.
+- Done: part 1, and of part 2 everything but the numbers. Prepared, not pushed: the commits after `7eb8bdae` are only local, since a push cancels the run that is queued on it.
+- State of CI when this was written: on `7eb8bdae` only the three CodeQL runs existed, queued; CI, Website, Docker and Release were pending without a job. So nothing has failed there and nothing has been read.
+- Part 2 changed: the see-through dots take their zoom from a style rule that only they match (D4), so no change of the zoom should style the whole canvas any more. `zoom-styles.spec.ts` now also counts one step together with the 500 ms after it, and expects less than half of the same with everything styled once more.
+- Checked on the laptop: ESLint on the changed files of the app and `workflow-gates.test.ts` (31 pass). Not run yet, only CI can: svelte-check, the other unit tests and every Playwright test, among them `zoom-styles.spec.ts` and `canvas-dot-size.spec.ts` (which covers the size of the see-through dots at 50%, 100% and 200%).
+- Left for part 2, in this order:
+  1. Read the check runs of `7eb8bdae`. Its `performance` job owes the counts of part 1: `A step of the zoom from 50% styles N elements, and M when everything inherits a number that changes with it` (and from 100%). N is after, M stands for before. Write both here, and look at the quarter in the test against them; it was chosen without a run.
+  2. Mend what failed there, then push once. That starts `.github/workflows/speed-samples.yml`. A push that changes only `docs/` measures nothing, but it runs the workflow too.
+  3. The samples: four runners, six repeats of RT-08.7 and of the two pans of PF-01.5 with 500 tables for each app, so 24 of each. `before` is the app's code of `fa1eb57d`. On each runner both the server binary (RT-08.7) and the files that Playwright builds the site from (PF-01.5) are those of the app that is measured. Each log begins its app in the job's output with `<app> has --canvas-zoom in N files`: 1 for before, 0 for after; with anything else the comparison is void.
+  4. Get the logs with `gh run download <run> --dir ~/prefetch/dbtablesketch/steady-zoom/samples` and write the table here: attempts over 50 ms, the longest task, dropped frames and repeats that failed, for each app and processor (the processor is in the job's output, not in the logs).
+  5. If RT-08.7 still fails after the change, say what its long frames are made of.
+- Left after it: part 3, which takes `speed-samples.yml` out and sets the number of Chromium jobs in `scripts/ci/workflow-gates.test.ts` back from 7 to 6.
+- Decisions: D1 to D4.
+- Files of part 2: `apps/web/src/lib/features/canvas/resting-dot-rule.ts`, `canvas-view.svelte`, `canvas-geometry.ts`, `apps/web/tests/performance/zoom-styles.spec.ts`, `.github/workflows/speed-samples.yml`, `scripts/ci/workflow-gates.test.ts`, `docs/plans/11-ui-architecture.md`.
 - Open questions: none.
