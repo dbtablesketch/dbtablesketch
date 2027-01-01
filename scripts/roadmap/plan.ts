@@ -28,6 +28,8 @@ export type RoadmapIssue = {
   phase: string;
   /** The board Status the item should have; null leaves the Status as it is. */
   status: string | null;
+  /** False for a dropped feature: it keeps its issue, and the board does not get it. */
+  isOnBoard: boolean;
 };
 
 type Feature = { id: string; text: string; source: string };
@@ -296,6 +298,7 @@ export function buildRoadmap(docs: PlanDocs = readPlanDocs()): RoadmapIssue[] {
     }
     const area = areaFor(feature.id);
     const milestone = milestoneFor(phase);
+    const acceptanceStatus = statuses.get(feature.id) ?? "Not started";
     issues.push({
       key: feature.id,
       title: `${area.name}: ${shortName(feature.text)} (${feature.id})`,
@@ -304,7 +307,8 @@ export function buildRoadmap(docs: PlanDocs = readPlanDocs()): RoadmapIssue[] {
       milestone,
       area: area.name,
       phase,
-      status: boardStatusFor(statuses.get(feature.id) ?? "Not started") ?? null,
+      status: boardStatusFor(acceptanceStatus) ?? null,
+      isOnBoard: !acceptanceStatus.startsWith("Dropped"),
     });
   }
   for (const task of taskIssues) {
@@ -319,6 +323,7 @@ export function buildRoadmap(docs: PlanDocs = readPlanDocs()): RoadmapIssue[] {
       area: area?.name ?? "",
       phase: task.phase,
       status: null,
+      isOnBoard: true,
     });
   }
   const keys = new Set<string>();

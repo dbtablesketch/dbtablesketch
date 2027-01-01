@@ -116,6 +116,10 @@ bun scripts/version.ts notes 0.4.0
 | `docker-hub.yml` (Docker Hub) | Publish beta or Publish stable finished; by hand | Copies to Docker Hub each tag of the newest beta and the newest stable image that it lacks or has differently, without building; does nothing while `DOCKERHUB_USERNAME` or `DOCKERHUB_TOKEN` is not set. A failure holds no release back, and the next run makes up for it (D42) |
 | `website.yml` | see `07-site.md` | Builds every docs version (each with its `/app/`) and deploys GitHub Pages |
 
+Only a push to this repository publishes: Publish beta, Promote stable and
+Publish stable ask for it in their first step, before they check anything out
+(DR-04.5).
+
 Repository settings: allow GitHub Actions to create and approve pull
 requests; Pages source GitHub Actions; container registry permissions.
 
@@ -352,11 +356,11 @@ project board, and the proof that the domain is ours.
     `docker pull ghcr.io/shibbirweb/dbtablesketch:0.1.0-beta.1`. If not, account
     `shibbirweb` > Packages > `dbtablesketch`: visibility public. Nobody deletes that
     package: the upgrade tests and everybody's way back need it
-14. **The board.** It stays at `github.com/users/shibbirweb/projects/8`, and its items
-    follow the issues. The repository's Projects tab cannot list it any more, since a
-    repository lists only boards of its own owner. `bun scripts/roadmap/sync.ts` with a
-    dry run first: every issue's text changes once, for the links to the plan. Shows it:
-    as many items as in `before/board.json`
+14. **The board.** The organization has a board of its own, `github.com/orgs/dbtablesketch/projects/1`
+    (#1619), since a repository lists only boards of its own owner. The old one,
+    `github.com/users/shibbirweb/projects/8`, is closed and leads to it.
+    `bun scripts/roadmap/sync.ts` with a dry run first: every issue's text changes once,
+    for the links to the plan. Shows it: a second dry run with nothing to change
 15. **What is pasted by hand** (owner): `.github/docker-hub-overview.md` into Docker Hub's
     page, and the repository's address where it stands elsewhere, such as a profile.
     `PROGRESS.md` names the new address (adviser)

@@ -2458,8 +2458,9 @@ as at many open source apps, with Open Source Collective as the host.
   `ghcr.io/dbtablesketch/dbtablesketch`, and the betas stay where they are. One rule,
   `imageNameOf` in `scripts/release/docker-tags.ts`, says which version is where
 - What keeps the old address: the `$id` of the file format's JSON Schema and the
-  namespace of a diagram inside an SVG, since files and tools out there have them, and
-  the project board, which belongs to the account `shibbirweb`
+  namespace of a diagram inside an SVG, since files and tools out there have them
+- The project board could not move with it, so the organization has a new one (#1619,
+  2027-01-02), and the old one of the account `shibbirweb` is closed
 - The steps are in `08-releases.md`, The move to the organization
 - What sponsors get: their name, or the name and logo of a company or brand, with a link,
   on `/sponsor/` and in `README.md`, if they want to be named and for as long as they
