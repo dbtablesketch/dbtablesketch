@@ -20,6 +20,9 @@ Two tabs of one diagram lose nothing, and nothing merges behind a person's back.
 - Both places can have changed at once. The browser's copy is merged first, then the file; when both hold the same, the second finds nothing to do and says nothing.
 - The status is a button already (PG-11.3). "The file changed elsewhere." stays until a click on it or Save, also over further edits and a reload with permission (`tellWhenFileChanged` finds it again); without permission nothing is known and nothing is said. The notice of `file-changed-notice.ts` offered to decide: it now offers to merge.
 - File > Lock diagram: merge, then lock the result, then write. With Cancel nothing is locked.
+- The lock (#1519) is in develop, and develop is merged in and pushed: `fbe1d0e1`. Begin with the check runs of that commit. `8cf234a4` got none, since the branch conflicted with develop. The handover commit is only local, so that this run goes on; your first push cancels it, so read first what has failed there and push once, at the end.
+- `merge-conflicts.spec.ts:113` (PG-19.3) and `design-parity-merge.spec.ts` in the dark theme failed twice each on `83281051`: see that both pass now.
+- `offline-app` (#1542) runs beside this task and leaves alone `features/diagrams/`, `features/shell/`, `state/` and `storage/browser-database.ts`. Its part 3 waits for the merge of this branch.
 
 ## Code
 
