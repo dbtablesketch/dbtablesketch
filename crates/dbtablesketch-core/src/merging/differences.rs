@@ -97,6 +97,9 @@ impl Differences {
 
     /// Compares two versions of an object, whose looks are no change, and what is in it.
     pub(super) fn compare_objects(&mut self, kind: &str, before: &Value, after: &Value) {
+        if before == after {
+            return;
+        }
         let mut fields = Vec::new();
         for (field, value) in after.as_object().into_iter().flatten() {
             let field = field.as_str();

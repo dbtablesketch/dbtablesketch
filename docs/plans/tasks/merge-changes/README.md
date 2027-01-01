@@ -78,7 +78,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 In the design preview (2027-01-01; Playwright and the build run in CI only, still open)
 - [x] Part 2 What both sides changed (2027-01-01; CI on the last commit still open, the js job red until #1482 merges)
 - [x] Part 3 One merge, one step (2027-01-01; CI on the last commit still open)
-- [x] Part 4 A thousand pairs, and the code (2027-01-01; CI on the last commit still open)
+- [x] Part 4 A thousand pairs, and the code (2027-01-01; CI on the last commit still open, the size of `core.wasm` not known yet)
 - [ ] Part 5 What was last read
 - [ ] Part 6 Save merges
 - [ ] Part 7 Tabs, autosave and the lock

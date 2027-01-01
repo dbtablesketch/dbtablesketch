@@ -20,3 +20,5 @@ pub(crate) use merge_requests::merge_review_request;
 mod every_field_tests;
 #[cfg(test)]
 mod merge_tests;
+#[cfg(all(test, feature = "dbml-import"))]
+mod random_pairs_tests;

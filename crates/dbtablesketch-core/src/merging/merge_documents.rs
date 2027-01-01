@@ -191,6 +191,10 @@ impl<'document> Pieces<'document> {
         sides: Sides<'document>,
     ) -> Option<Value> {
         let [base, mine, other] = sides;
+        if mine == other {
+            // Most of a large diagram: there is nothing to look for in it.
+            return Some(mine.clone());
+        }
         if !mine.is_null() && !other.is_null() {
             return Some(self.merge_fields(object, "", sides));
         }
