@@ -67,7 +67,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 Both names (2027-01-01; CI on its commit is still open)
-- [ ] Part 2 In the browser
+- [x] Part 2 In the browser (2027-01-01; its commit is not pushed and has not run in CI)
 - [ ] Part 3 Ready
 
 ## Decisions
@@ -76,16 +76,17 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D2 (2027-01-01, adviser): where a browser has both names, the tools are offered under the new ones alone. Reason: Chrome keeps the old ones as a trial until 166, and a tool must not be there twice.
 - D3 (2027-01-01, adviser): no line in the changelog: `[Unreleased]` already says that the tools work in browsers that let a page offer tools (WebMCP). Reason: the changelog is written for users.
 - D4 (2027-01-01, part 1): `open_schema` and `suggest_changes` have the `effectHint` `modifies`. Reason: the draft uses it for a change that is easily undone, which fits an unsaved diagram and a review that the person decides on (MC-08.3). `unknown` means that the author said nothing, and the draft lets a careful agent treat it as `consequential`.
+- D5 (2027-01-01, part 2): the test with both names has a spec file of its own, `agent-tools-both-names.spec.ts`. Reason: the old names are the browser's own there, behind a start argument, which Playwright takes for a whole file only; the other tests need a browser with the new names alone, so that they go through the condition in `load-agent-tools.ts`.
 
 ## Handoff
 
-- Done: part 1. `browser-tools.ts` offers a tool with `offerToToolManager` where the browser has `window.toolManager`, else with `offerToModelContext`; `answerCall` is the same for both. The condition in `load-agent-tools.ts` knows both names. `browser-tools.test.ts` covers the new names, the old ones, both and neither, and runs the calls against both shapes.
-- Checked on the laptop: the 21 unit tests of `browser-tools.test.ts` and eslint on the three files pass. Not run yet: svelte-check, the whole unit suite, the size budget of the first load, and Playwright. The condition in `load-agent-tools.ts` has no unit test; part 2's spec file goes through it with the new names.
-- CI: open on part 1's commit. The commit it started from (`975fa1b9`) had only three CodeQL runs, all cancelled, so there was nothing to fix. Part 2 reads the check runs of part 1's commit first.
-- Checked by the adviser on the adapter's code was read against Chromium's definition files and fits them; CI on its commit is open
-- Left: parts 2 and 3.
-- For part 2: the new names get one argument, `{ name, naturalLanguageProperties, signal, execute }`, without a `title`. `execute` reads `call.signal` without a check, so the stand-in must always send `{ signal }`, as the browser does.
-- For part 3: D4 goes into D35 beside the names.
-- Decisions: D1 to D4.
-- Files: `apps/web/src/lib/features/agent-tools/browser-tools.ts`, `load-agent-tools.ts` and `browser-tools.test.ts` in the same folder.
+- Done: parts 1 and 2. Part 2 wrote the browser's stand-in and the agent's steps (`new-tool-names.ts`), five tests with the new names alone (`agent-tools-new-names.spec.ts`: MC-08.1 twice, MC-08.2, MC-08.3, MC-08.8) and one with both names (`agent-tools-both-names.spec.ts`: MC-08.1). The app's code is as part 1 left it, and no existing test changed.
+- Not pushed: part 2's commit is only local, with the handover commit `84e5af29` before it, because the run on part 1's commit `ef995d82` had not ended. The adviser pushes.
+- CI: nothing has run yet. On `ef995d82` every check was still queued when part 2 ended, so nothing was known to have failed and nothing was fixed.
+- Checked on the laptop: eslint on the three new files, and the stand-in with the app's real `offerTool` in a script outside a browser (offering, reading, calling, each refusal, taking away). Not run yet: the six Playwright tests, svelte-check, the whole unit suite and the size budget of the first load.
+- Left: part 3. It reads the check runs of the head commit first and fixes what failed there, of part 1 or part 2.
+- Found: a new `ToolSource` has no tools at first. They come in a later task, with a `change` event (the draft, constructor of `ToolSource`), so `new ToolSource(window).tools` read at once is always empty. The stand-in does the same, and the steps keep one `ToolSource` and ask again until the tools are there. The adapter is not touched by this.
+- For part 3: D4 goes into D35 beside the names. The stand-in goes once Playwright has Chromium 162: `--enable-blink-features=WebMCPv2` takes its place, and the steps in `new-tool-names.ts` stay.
+- Decisions: D1 to D5.
+- Files: `browser-tools.ts`, `load-agent-tools.ts` and `browser-tools.test.ts` in `apps/web/src/lib/features/agent-tools/`; `new-tool-names.ts`, `agent-tools-new-names.spec.ts` and `agent-tools-both-names.spec.ts` in `apps/web/tests/e2e/`.
 - Open questions: none.
