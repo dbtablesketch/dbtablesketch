@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/stable-release` | 2027-01-01 |
 | Branch | `feat/stable-release` from `origin/develop` at `f90ff476`; each part pulls it first | 2027-01-01 |
 | Commits | `<type>:[#1270] summary` | 2027-01-01 |
-| Pull request | PULL_REQUEST (draft; part 7 marks it ready) | 2027-01-01 |
+| Pull request | #1555 (draft; part 7 marks it ready) | 2027-01-01 |
 | CI | every part | 2027-01-01 |
 | Issues | #1270 (DR-08) and #281 (WS-03); part sub-issues #1548 to #1554 (label `part`) | 2027-01-01 |
 | Criteria | DR-08.4 to DR-08.6 and WS-03.4 (tests name them; the adviser ticks them at the fold) | 2027-01-01 |
@@ -52,6 +52,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - A failure on Windows or macOS is mended in the code, never by leaving a test out there, unless what it tests does not exist on that system: then the reason stands beside it.
 - In parts 4 to 7 something wrong in the app goes into Handoff as a finding, not into the code.
 - The names of files and functions below are those of 2026-12-31, before most of the other tasks of 1.0.0: look for them again before using them.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
