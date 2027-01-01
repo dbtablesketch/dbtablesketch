@@ -182,6 +182,29 @@ export function isInMenuOrDialog(target: EventTarget | null): boolean {
   return isMenuOpen();
 }
 
+/**
+ * As `isInMenuOrDialog`, for a key press that may be an editor shortcut. A dialog that has closed keeps the
+ * focus while it fades out, and a Ctrl/Cmd shortcut pressed then is for the editor behind it. Every other
+ * key still belongs to the dialog: the Escape or Enter that closed it arrives here too.
+ */
+export function isKeyOfMenuOrDialog(event: KeyboardEvent): boolean {
+  const isShortcut = (event.metaKey || event.ctrlKey) && !event.defaultPrevented;
+  if (isShortcut && isInClosingDialog(event.target)) {
+    return isMenuOpen();
+  }
+  return isInMenuOrDialog(event.target);
+}
+
+/** Whether this is in a dialog that fades out, with no other dialog open behind it. */
+function isInClosingDialog(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    target.closest("[role=menu], [role=dialog]")?.matches("[role=dialog][data-state=closed]") ===
+      true &&
+    document.querySelector("[role=dialog][data-state=open]") === null
+  );
+}
+
 /** Whether a menu is open on the page, focused or not. */
 function isMenuOpen(): boolean {
   return (

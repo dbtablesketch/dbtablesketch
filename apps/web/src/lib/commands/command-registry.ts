@@ -6,7 +6,7 @@ import { getContext, setContext } from "svelte";
 
 import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
-import { isInMenuOrDialog, isTyping, shortcutMatch, type ShortcutMatch } from "./shortcuts.ts";
+import { isKeyOfMenuOrDialog, isTyping, shortcutMatch, type ShortcutMatch } from "./shortcuts.ts";
 
 export type CommandId =
   | "file.new"
@@ -186,7 +186,7 @@ export class CommandRegistry {
    * runs inside menus and dialogs, and only `worksWhileTyping` commands run inside text fields.
    */
   runShortcut(event: KeyboardEvent): boolean {
-    if (isInMenuOrDialog(event.target)) {
+    if (isKeyOfMenuOrDialog(event)) {
       return false;
     }
     const command = this.#findShortcutCommand(event);
