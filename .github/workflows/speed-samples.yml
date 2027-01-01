@@ -16,7 +16,7 @@ defaults:
     shell: bash
 
 jobs:
-  # Part 3 compares a review with the app before it on the same runners: `before` has the app's code of the
+  # Part 4 compares a pan with the app before it on the same runners: `before` has the app's code of the
   # commit in APP_BEFORE, and all else is the same. Without `before` here and in APPS it measures one app.
   build:
     name: speed samples build (${{ matrix.app }})
@@ -43,9 +43,9 @@ jobs:
           BEFORE: ${{ github.event.before }}
       - if: steps.changes.outputs.measures == 'true' && matrix.app == 'before'
         name: The app as it was
-        run: git checkout "$APP_BEFORE" -- apps/web/src packages/file-format/src
+        run: git checkout "$APP_BEFORE" -- apps/web/src patches
         env:
-          APP_BEFORE: 20c299ef87a9fea3f4aeb1976523d5a18524044d
+          APP_BEFORE: 906a96e4c7d8aa415e787ed2da87e2ae80b07d60
       - if: steps.changes.outputs.measures == 'true'
         name: Install the pinned toolchain (rust-toolchain.toml)
         run: rustup toolchain install
@@ -137,7 +137,7 @@ jobs:
       # The trace of the collections lengthened no task (README of the plan, Handoff), so it stays on.
       # Every other runner begins with the other app, so that neither always has the warmer machine.
       - if: needs.build.outputs.measures == 'true'
-        name: The review, six times with each app
+        name: Presenting, the lasso and following, four times with each app, then what the longest tasks do
         working-directory: apps/web
         run: |
           apps="$APPS"
@@ -145,9 +145,11 @@ jobs:
             apps="$(echo "$APPS" | tr ' ' '\n' | tac | tr '\n' ' ')"
           fi
           for app in $apps; do
-            DBTABLESKETCH_BINARY="$GITHUB_WORKSPACE/target/release/dbtablesketch-$app" \
-              bunx playwright test -c playwright.performance.config.ts --repeat-each=6 \
-              -g "PR-03.7" 2>&1 | tee "$RUNNER_TEMP/samples-$app.log" || true
+            export DBTABLESKETCH_BINARY="$GITHUB_WORKSPACE/target/release/dbtablesketch-$app"
+            bunx playwright test -c playwright.performance.config.ts --repeat-each=4 \
+              -g "PF-01.5|RT-08.7" 2>&1 | tee "$RUNNER_TEMP/samples-$app.log" || true
+            CANVAS_PROFILE=1 bunx playwright test -c playwright.performance.config.ts \
+              -g "PF-01.5 presenting" 2>&1 | tee "$RUNNER_TEMP/samples-profiled-$app.log" || true
           done
         env:
           RUNNER_NUMBER: ${{ matrix.runner }}
