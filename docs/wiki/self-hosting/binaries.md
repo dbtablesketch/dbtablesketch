@@ -14,7 +14,7 @@ Version 1.0.0 and every stable release after it have these files. Betas come as 
 
 **Self-host** on this site's home page opens the Download page, which has the files of
 the newest release. They are also on the
-[releases page](https://github.com/shibbirweb/dbtablesketch/releases), under **Assets**.
+[releases page](https://github.com/dbtablesketch/dbtablesketch/releases), under **Assets**.
 Take the one for your system, and `SHA256SUMS`:
 
 | System | The file name ends in |
@@ -53,7 +53,7 @@ To check that this project built the file on GitHub, use the
 [GitHub CLI](https://cli.github.com/):
 
 ```sh
-gh attestation verify dbtablesketch-1.0.0-x86_64-unknown-linux-musl.tar.gz --repo shibbirweb/dbtablesketch
+gh attestation verify dbtablesketch-1.0.0-x86_64-unknown-linux-musl.tar.gz --repo dbtablesketch/dbtablesketch
 ```
 
 ## Start it

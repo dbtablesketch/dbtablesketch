@@ -14,7 +14,7 @@ The first stable release is 1.0.0. Until it is out, the newest beta is the suppo
 
 ## Reporting a vulnerability
 
-Please report privately through GitHub's [private vulnerability reporting](https://github.com/shibbirweb/dbtablesketch/security/advisories/new). Do not open a public issue, discussion or pull request for a vulnerability.
+Please report privately through GitHub's [private vulnerability reporting](https://github.com/dbtablesketch/dbtablesketch/security/advisories/new). Do not open a public issue, discussion or pull request for a vulnerability.
 
 Include what you found, how to reproduce it, the version, and how you run DBTableSketch (the app on the website, Docker or the single file).
 

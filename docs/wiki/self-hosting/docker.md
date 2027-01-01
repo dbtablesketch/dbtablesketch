@@ -11,7 +11,7 @@ needs one port and one volume. To run it without Docker, take the
 ## Start it
 
 ```sh
-docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:latest
+docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/dbtablesketch/dbtablesketch:latest
 ```
 
 The tag `latest` is there from version 1.0.0 on. Before that release, write `beta`
@@ -32,7 +32,7 @@ Until then, anyone who can open the address can create that account. If other
 people can reach the server before you do, start it with a setup token:
 
 ```sh
-docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data -e DBTABLESKETCH_SETUP_TOKEN=change-me ghcr.io/shibbirweb/dbtablesketch:latest
+docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data -e DBTABLESKETCH_SETUP_TOKEN=change-me ghcr.io/dbtablesketch/dbtablesketch:latest
 ```
 
 Use a long random text in place of `change-me`. The setup page then asks for
@@ -47,7 +47,7 @@ name: dbtablesketch
 
 services:
   dbtablesketch:
-    image: ghcr.io/shibbirweb/dbtablesketch:latest
+    image: ghcr.io/dbtablesketch/dbtablesketch:latest
     restart: unless-stopped
     ports:
       - "8080:8080"
