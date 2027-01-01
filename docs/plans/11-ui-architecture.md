@@ -277,9 +277,13 @@ storage.
   header; they only anchor lines and are never shown (CV-19.1). `table`
   nodes also have one handle per column on each side, and `table-keys`
   nodes per key column, drawn as the design preview's connection dots:
-  round, a ring in the card color, 10 px on screen at every zoom (the
-  canvas sets `--canvas-zoom`), shown on hover, on the selected table and
-  while a line is drawn
+  round, a ring in the card color, 10 px on screen at every zoom, shown on
+  hover, on the selected table and while a line is drawn. Only the tables
+  that show their dots follow each step of the zoom (`--shown-dot-zoom`);
+  the see-through ones take their size once the zoom stands still
+  (`--resting-dot-zoom`), from a style rule that only the dots match
+  (`resting-dot-rule.ts`), since a number on the canvas's outer element
+  styles the whole canvas again (#1557)
 - A line's ends come from the node's position and our row geometry (header
   34, row 26 from the table's top, as the preview computes them), not from
   the handles Svelte Flow measures in the DOM, which sit a pixel lower
@@ -1113,7 +1117,14 @@ it differs from the system.
   of it a few at a time: that was tried and measured (#1485, 2027-01-01) and
   made the longest task of a pan longer, 37 ms to 49 ms on average in six
   profiled runs, and following somebody slower, since each small change of
-  the zoom styles all that is on the page again
+  the zoom styled all that is on the page again then (#1557 ended that)
+- No number that changes with the view (the zoom, the position) stands in a
+  style that the whole canvas inherits (#1557, 2027-01-01): a custom property
+  on the canvas's outer element styles every element in it again at each
+  step, whether the element uses it or not. Set it on the few elements that
+  show it, or in a style rule that only they match (`resting-dot-rule.ts`),
+  and let what nobody sees wait until the view stands still.
+  `zoom-styles.spec.ts` counts the elements that a step of the zoom styles
 - Large lists are virtualized (tables list, search results, issue list)
 - Large collections in `$state.raw`
 - The core batches `changed` events per frame of work
