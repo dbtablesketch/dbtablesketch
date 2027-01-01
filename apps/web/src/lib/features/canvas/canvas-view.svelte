@@ -561,6 +561,8 @@
     /** While the tables are rectangles (PF-01.6), only groups and notes are built. */
     isDrawingRectangles: boolean;
     hiddenObjectIds: ReadonlySet<Id>;
+    /** What the tables' accessible names say of a review that follows the diagram (PR-03.6). */
+    changeMarks: typeof canvas.changeMarks;
   };
   let builtFrom: BuildSource | null = null;
   /**
@@ -585,19 +587,23 @@
       first.dialect === second.dialect &&
       first.localBoxesVersion === second.localBoxesVersion &&
       first.isDrawingRectangles === second.isDrawingRectangles &&
-      first.hiddenObjectIds === second.hiddenObjectIds
+      first.hiddenObjectIds === second.hiddenObjectIds &&
+      first.changeMarks === second.changeMarks
     );
   }
 
-  /** Whether only an answer of the core changed a large diagram, and no gesture holds a table. */
+  /**
+   * Whether only an answer of the core, or a newer review, changed a large diagram, and no gesture
+   * holds a table.
+   */
   function canBuildWait(source: BuildSource): boolean {
     if (!builtFrom || index.tables.length <= mostTablesOfSmallView || localBoxes.size > 0) {
       return false;
     }
-    const { objects, indexEntries, level } = builtFrom;
+    const { objects, indexEntries, level, changeMarks } = builtFrom;
     return (
       !isSameSource(builtFrom, source) &&
-      isSameSource(builtFrom, { ...source, objects, indexEntries, level })
+      isSameSource(builtFrom, { ...source, objects, indexEntries, level, changeMarks })
     );
   }
 
@@ -615,6 +621,7 @@
       localBoxesVersion,
       isDrawingRectangles,
       hiddenObjectIds: canvas.hiddenObjectIds,
+      changeMarks: canvas.changeMarks,
     };
     const selectedIds = selection.selectedIdSet;
     const selectedRelationshipId = selection.selectedRelationshipId;
@@ -668,7 +675,7 @@
         columnDisplay: source.columnDisplay,
         lineLabels: source.lineLabels,
         dialect: source.dialect,
-        tableChanges: canvas.changeMarks?.table,
+        tableChanges: source.changeMarks?.table,
         groups: groupSources(),
         rect: renderCache.rect,
         localBoxes,
@@ -2077,6 +2084,36 @@
   }
 
   /**
+   * Follows a drag of a drawing tool until the release. Near an edge the view scrolls once the pointer
+   * has moved, as in the design preview (CV-01.4).
+   */
+  function trackDrawing(
+    event: PointerEvent,
+    drawTo: (pointer: ScreenPointer) => void,
+    onEnd: () => void = () => {},
+  ): void {
+    let canScroll = false;
+    trackPointer(
+      event,
+      (moveEvent) => {
+        const distance = Math.hypot(
+          moveEvent.clientX - event.clientX,
+          moveEvent.clientY - event.clientY,
+        );
+        if (!canScroll && distance >= dragThresholdPixels) {
+          canScroll = true;
+          scrollAtEdgeDuring(moveEvent, drawTo);
+        }
+        drawTo(moveEvent);
+      },
+      () => {
+        stopScrollAtEdge();
+        onEnd();
+      },
+    );
+  }
+
+  /**
    * Presentation mode (CV-20.2, CV-20.3, CV-20.6): the canvas is read-only. With the Pan tool or
    * the laser pointer a main-button press reaches Svelte Flow, which pans (tables, notes and lines
    * ignore the pointer while presenting, see the style below); any other button pans with every
@@ -2110,9 +2147,9 @@
       }
       event.stopPropagation();
       event.preventDefault();
-      trackPointer(
+      trackDrawing(
         event,
-        (moveEvent) => drawing.moveTo(flowPointOf(moveEvent)),
+        (pointer) => drawing.moveTo(flowPointOf(pointer)),
         () => drawing.finishMove(),
       );
       return;
@@ -2144,18 +2181,18 @@
     const point = flowPointOf(event);
     if (tool === "eraser") {
       let hasErased = drawing.eraseAt(point, drawingReachPixels / flowViewport.zoom, true);
-      trackPointer(event, (moveEvent) => {
+      trackDrawing(event, (pointer) => {
         const reach = drawingReachPixels / flowViewport.zoom;
-        if (drawing.eraseAt(flowPointOf(moveEvent), reach, !hasErased)) {
+        if (drawing.eraseAt(flowPointOf(pointer), reach, !hasErased)) {
           hasErased = true;
         }
       });
       return;
     }
     drawing.startStroke(tool, point, flowViewport.zoom);
-    trackPointer(
+    trackDrawing(
       event,
-      (moveEvent) => drawing.extendStroke(flowPointOf(moveEvent)),
+      (pointer) => drawing.extendStroke(flowPointOf(pointer)),
       () => drawing.finishStroke(),
     );
   }

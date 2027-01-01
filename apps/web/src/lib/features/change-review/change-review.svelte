@@ -7,6 +7,7 @@
   import "#lib/features/canvas-ui/change-marks.css";
   import "./change-review.css";
 
+  import type { Diagram } from "@dbtablesketch/core-protocol";
   import { onMount, untrack, type Snippet } from "svelte";
 
   import { appVersion } from "#lib/app-info.ts";
@@ -16,7 +17,6 @@
   import { changeReviewMessages as labels } from "#lib/i18n/change-review-messages.ts";
   import { CoreSession } from "#lib/state/core-session.svelte.ts";
   import { nextTask } from "#lib/state/next-task.ts";
-  import type { Viewport } from "#lib/state/viewport-state.svelte.ts";
 
   import ChangeLosses from "./change-losses.svelte";
   import ChangeReviewBar from "./change-review-bar.svelte";
@@ -85,8 +85,6 @@
   } | null>(null);
   /** Why the newest review could not be drawn. */
   let problem = $state<string | null>(null);
-  /** Where the canvas looked, for the next review's canvas. */
-  let canvasView = $state.raw<Viewport | null>(null);
   let areLayoutChangesShown = $state(false);
   let isUnchangedHidden = $state(false);
   let currentKey = $state<string | null>(null);
@@ -138,6 +136,10 @@
     isDrawing = false;
   }
 
+  function writeFile(drawnDocument: Diagram): ArrayBuffer {
+    return new TextEncoder().encode(JSON.stringify(drawnDocument)).buffer as ArrayBuffer;
+  }
+
   /** In several tasks, so that a large diagram never makes the page wait (PR-03.7). */
   async function draw({ reviewed: newest, readChanges }: Drawing): Promise<void> {
     const isDropped = () => isClosed || waitingDrawing !== null;
@@ -151,16 +153,17 @@
       if (isClosed) {
         return;
       }
-      const text = JSON.stringify(changes.comparison.document);
+      const file = changes.drawnFile ?? writeFile(changes.comparison.document);
       await nextTask();
       if (isClosed) {
         return;
       }
-      await session.open(new TextEncoder().encode(text).buffer as ArrayBuffer);
+      await session.open(file);
       // Shown even when a newer one came meanwhile: it is what the session has open now.
       if (!isClosed) {
-        canvasView = canvas?.currentView() ?? canvasView;
         shown = { reviewed: newest, changes };
+        // The canvas of an earlier review goes on: a new one is thousands of elements each time.
+        await canvas?.showReopenedDocument();
       }
     } catch (error) {
       if (!isDropped()) {
@@ -295,15 +298,12 @@
   <main class="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
     {#if shown}
       <div class="isolate flex min-h-0 min-w-0 flex-1">
-        {#key shown}
-          <ReadOnlyCanvas
-            bind:this={canvas}
-            {session}
-            changeMarks={shown.changes.comparison.marks}
-            hiddenObjectIds={unchangedIds}
-            startView={canvasView}
-          />
-        {/key}
+        <ReadOnlyCanvas
+          bind:this={canvas}
+          {session}
+          changeMarks={shown.changes.comparison.marks}
+          hiddenObjectIds={unchangedIds}
+        />
       </div>
       {#if rows.length > 0 || about}
         <div

@@ -295,3 +295,56 @@ export async function dragFromColumn(
   await page.mouse.move(to.x, to.y, { steps: 10 });
   await page.mouse.up();
 }
+
+/**
+ * How far the view moves in each of the next frames, in screen pixels, read from a table that is
+ * not dragged (negative: the content moves left or up, the view scrolls right or down).
+ */
+export async function viewStepsPerFrame(
+  page: Page,
+  referenceTableId: string,
+  axis: "x" | "y" = "x",
+  frameCount = 8,
+): Promise<number[]> {
+  return page.evaluate(
+    async ({ tableId, wantedAxis, frames }) => {
+      const position = () => {
+        const box = document.querySelector(`[data-table-node="${tableId}"]`);
+        const rectangle = box?.getBoundingClientRect();
+        return rectangle ? (wantedAxis === "x" ? rectangle.left : rectangle.top) : Number.NaN;
+      };
+      const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      await nextFrame();
+      let previous = position();
+      const steps: number[] = [];
+      for (let frame = 0; frame < frames; frame += 1) {
+        await nextFrame();
+        const now = position();
+        steps.push(Math.round(now - previous));
+        previous = now;
+      }
+      return steps;
+    },
+    { tableId: referenceTableId, wantedAxis: axis, frames: frameCount },
+  );
+}
+
+/** Waits this many animation frames on the page. */
+export async function waitFrames(page: Page, frameCount: number): Promise<void> {
+  await page.evaluate(async (frames) => {
+    for (let frame = 0; frame < frames; frame += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  }, frameCount);
+}
+
+/** The view scrolls the preview's fixed step every frame (one frame may fall between steps). */
+export function expectEdgeScrollSteps(steps: number[], step: number): void {
+  expect(steps.filter((frameStep) => frameStep === step).length, `steps ${steps}`).toBeGreaterThan(
+    steps.length - 2,
+  );
+  expect(
+    steps.every((frameStep) => frameStep === step || frameStep === 0),
+    `steps ${steps}`,
+  ).toBe(true);
+}

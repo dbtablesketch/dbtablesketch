@@ -243,7 +243,7 @@ export class CanvasState {
    * What differs between two versions, while they are compared (VH-05.2). The objects' own colors
    * are left out then, so a color always says what happened to an object.
    */
-  readonly changeMarks: ChangeMarks | null;
+  changeMarks = $state.raw<ChangeMarks | null>(null);
 
   /**
    * The tables, notes, groups and lines that are left out of the drawing (PR-03.3). What is drawn is
