@@ -44,6 +44,7 @@ export const pageNames = {
   "api reference": "/api/",
   "mcp reference": "/mcp/",
   privacy: "/privacy/",
+  "sql to er diagram": "/sql-to-er-diagram/",
   "page not found": "/404/",
   "diagram list": "/app/",
   "diagram editor": "/app/d/",

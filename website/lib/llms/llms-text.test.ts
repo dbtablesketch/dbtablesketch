@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { referencePagesOf } from "../reference/reference-pages";
+import { searchPages } from "../search-pages/search-pages";
 import {
   buildLlmsFullText,
   buildLlmsText,
@@ -72,6 +73,14 @@ describe("llms.txt", () => {
     expect(buildLlmsFullText(site)).toContain(
       "[Start](https://example.com/dbtablesketch/docs/getting-started/#open-the-app)",
     );
+  });
+
+  test("llms.txt links every search page with its description", () => {
+    for (const { name, path, description } of searchPages) {
+      expect(buildLlmsText(site)).toContain(
+        `- [${name}](https://example.com/dbtablesketch${path}): ${description}\n`,
+      );
+    }
   });
 
   test("AL-02.3 llms.txt links the file for agents and the patch contract", () => {

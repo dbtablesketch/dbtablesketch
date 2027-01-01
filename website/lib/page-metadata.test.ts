@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import { pageMetadata, siteDescription, siteTitle } from "./page-metadata";
 import { referencePagesOf } from "./reference/reference-pages";
+import { searchPages } from "./search-pages/search-pages";
 import { pageAddress, siteAddress } from "./site-address";
 import { sitemapPages } from "./sitemap-pages";
 import { appStructuredData, structuredDataText } from "./structured-data";
@@ -54,9 +55,15 @@ test("the sitemap has every page once, and Download only while there is one", ()
     referencePages: [],
   });
   expect(withRelease.map((page) => page.url)).toEqual(
-    ["/", "/download/", "/changelog/", "/privacy/", "/docs/", "/docs/getting-started/"].map(
-      pageAddress,
-    ),
+    [
+      "/",
+      "/download/",
+      "/changelog/",
+      "/privacy/",
+      ...searchPages.map(({ path }) => path),
+      "/docs/",
+      "/docs/getting-started/",
+    ].map(pageAddress),
   );
   expect(withRelease[1]!.lastModified).toBe("2026-12-29");
   // A docs page has its own day, and none where it is not known.

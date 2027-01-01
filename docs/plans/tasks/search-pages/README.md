@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 The foundations (2027-01-01; CI on the commit still open)
-- [ ] Part 2 The frame, and SQL to ER diagram
+- [x] Part 2 The frame, and SQL to ER diagram (2027-01-02; CI on the commit still open)
 - [ ] Part 3 DBML editor, PostgreSQL and MySQL
 - [ ] Part 4 Diagrams to look at and open
 - [ ] Part 5 AI, Laravel migrations, and ready
@@ -81,14 +81,18 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D2 (2027-01-01, adviser): six pages and not one for each database. Reason: SQLite, MariaDB and SQL Server have little of their own to say, and thin pages harm the site; Search Console shows after some weeks whether people look for them.
 - D3 (2027-01-01, adviser): no page for `online database diagram`. Reason: that is the landing page's own search, and two pages for one search take each other's place.
 - D4 (2027-01-01, part 1): a page counts as changed for IndexNow when its readable text differs from the live page's, compared in `website build` before the deploy and sent in `website live` after it. Reason: the HTML differs with every build (names of scripts), and only the docs have a day of their own in the sitemap.
+- D5 (2027-01-02, part 2): a link to a page inside the app is written `/app/?route=tools/sql-to-diagram` (`appPageLink`). Reason: the host has a file for the app's first page alone, so the plain address answers 404 before it leads on, which the link check and search engines count as broken.
+- D6 (2027-01-02, part 2): `related` may be empty until the pages it leads to exist. Reason: this is the first page; parts 3 to 5 fill it to two each.
 
 ## Handoff
 
-- Done: part 1. All 46 docs pages have a `searchTitle` (at most 45 characters, each once), used for `<title>` and `og:title`. `/llms.txt` and `/llms-full.txt` have whole addresses, also in the docs' own links, and `/llms.txt` begins with plain facts. The sitemap has the day of each docs page's newest commit. IndexNow: `scripts/index-now.ts`, its key in `website/public/`, two steps in `website.yml`. `ERD` is in the hero and in the question about SQL. `07-site.md` has the section Search engines with the sources.
-- Checked on the laptop: eslint and the unit tests of the changed files pass; every docs link in whole form answers on the live site. Not run yet: type check, build and Playwright (`search-engines`, `site`, `both-versions` and `versioned-site` specs changed). CI on the commit is still open; part 2 reads it first. The two IndexNow steps run only with a deploy from develop, so look at `website build` and `website live` after the merge (a failure is a warning there).
-- Checked by the adviser on the 46 titles, the facts of /llms.txt, the IndexNow script and its two steps were read in the diff; its CI run was still open
-- Left: parts 2 to 5.
-- For the next parts: a new page goes into `website/lib/sitemap-pages.ts` (then IndexNow sends it by itself) and into `buildLlmsText` in `website/lib/llms/llms-text.ts`. Search phrases of the landing page are in `website/lib/landing/search-phrases.ts`.
-- Decisions: D1 to D4.
-- Files: `docs/wiki/**` (front matter), `scripts/index-now.ts`, `.github/workflows/website.yml`, `website/lib/llms/`, `website/lib/docs/docs-change-dates.ts`, `website/lib/sitemap-pages.ts`, `website/lib/source.ts`, `docs/plans/07-site.md`.
-- Open questions: none. A change of `scripts/index-now.ts` alone does not run the Website workflow, since `websitePatterns` in `scripts/ci/changes.ts` does not name it and this plan does not include that file; its unit test runs in `ci.yml`.
+- Done: parts 1 and 2. `/sql-to-er-diagram/` with the layout all search pages share: breadcrumb, heading, Open the example, Paste your own SQL, the SQL beside its diagram, three steps, limits, three questions, docs links and `related`. It is in the sitemap, `/llms.txt`, the footer (new column Tools) and the usage counter's names, with `BreadcrumbList` data.
+- Checked on the laptop: eslint on the changed files and all unit tests in `website/lib` pass; pictures at 390 and 1256 in light and dark looked at, no sideways overflow from 320 to 1440. Not run yet: type check, build and Playwright (`search-pages.spec.ts` is new: the example opens in the app, footer, phone widths, axe). CI on this commit is open; part 3 reads it first.
+- CI on part 1's commit `f6f61051` was still running at the end of part 2, with no failure so far; the push of part 2 may have cancelled the rest.
+- Left: parts 3 to 5.
+- To add a page: an entry in `searchPages` and its id in `SearchPageId` (`website/lib/search-pages/search-pages.ts`), and a name in `packages/usage-analytics/src/usage-names.ts` (a test fails without it). Sitemap, `/llms.txt`, footer, route and the e2e tests follow from the list. Fill `related`, also of `sql-to-er-diagram`.
+- The example: `tables` have a place on a board of 520 by 380, tables one above the other are joined around their right side, so leave about 20 free there. A unit test imports the text with the app's core and compares tables, types, keys and relationships with what is drawn. It expects no warning and nothing skipped; an example that has one on purpose (part 3) needs a field that names it.
+- For part 3: the section texts "Short answers, each with the page that says more." and the line under the buttons are the layout's own, so the comparison of texts should read the entries of `searchPages`. Nothing on these pages is about a server, since a build without a release has none (WS-07.9).
+- Decisions: D1 to D6.
+- Files: `website/lib/search-pages/`, `website/components/search-pages/`, `website/app/(search)/`, `website/tests/e2e/search-pages.spec.ts`; taken out of the landing page to be shared: `website/components/landing/question-list.tsx` and `relationship-marks.ts`. Picture tool: `~/prefetch/dbtablesketch/search-pages/look.ts` (`PAGE=/path/`, dev server on 5190).
+- Open questions: none. The beta's banner on a search page leads to the stable site's first page and not to the same page (`website/lib/stable-page.ts`), since a stable release may not have it. After the merge look at the two IndexNow steps in `website build` and `website live` (part 1; a failure is a warning there).

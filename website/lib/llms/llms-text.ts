@@ -11,6 +11,7 @@ import {
   supportedDatabases,
 } from "../landing/product-facts";
 import type { ReferencePage } from "../reference/reference-pages";
+import { searchPages } from "../search-pages/search-pages";
 import { withWholeAddresses } from "./whole-addresses";
 
 export type LlmsDocsPage = {
@@ -122,6 +123,12 @@ export function buildLlmsText(site: LlmsSite): string {
     "## Docs",
     "",
     ...docsLinks,
+    "",
+    "## Examples with their steps",
+    "",
+    ...searchPages.map(
+      ({ name, path, description }) => `- [${name}](${site.siteAddress}${path}): ${description}`,
+    ),
     "",
     "## For agents",
     "",

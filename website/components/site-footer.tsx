@@ -13,6 +13,7 @@ import {
 import { loadShownRelease } from "@/lib/download/load-shown-release";
 import { appUrl, basePath } from "@/lib/layout.shared";
 import { loadReferencePages } from "@/lib/reference/reference-pages";
+import { searchPages } from "@/lib/search-pages/search-pages";
 
 type FooterLink = {
   label: string;
@@ -33,6 +34,10 @@ const footerColumns: { heading: string; links: FooterLink[] }[] = [
       // Where the answer to the usage analytics is changed (WS-11.3).
       { label: "Privacy", href: "/privacy" },
     ],
+  },
+  {
+    heading: "Tools",
+    links: searchPages.map(({ name, path }) => ({ label: name, href: path })),
   },
   {
     heading: "Docs",
@@ -95,7 +100,7 @@ export function SiteFooter() {
   const hasRelease = loadShownRelease() !== null;
   return (
     <footer className="border-t border-fd-border/60">
-      <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 pt-12 pb-10 text-sm sm:pt-16 lg:grid-cols-[1.4fr_2fr]">
+      <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 pt-12 pb-10 text-sm sm:pt-16 lg:grid-cols-[1fr_2fr]">
         <div className="flex flex-col items-start gap-4">
           <Link href="/" className="flex items-center gap-2.5">
             <DbTableSketchLogo className="size-8 rounded-lg" />
@@ -112,7 +117,7 @@ export function SiteFooter() {
             <GitHubLogoIcon aria-hidden="true" className="size-4" />
           </a>
         </div>
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3">
+        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
           {shownColumns().map((footerColumn) => (
             <div key={footerColumn.heading}>
               <h2 className="mb-1.5 font-semibold sm:mb-2.5">{footerColumn.heading}</h2>
