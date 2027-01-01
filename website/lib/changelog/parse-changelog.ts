@@ -1,4 +1,9 @@
-export type ChangelogEntry = { text: string; pullRequestNumber: number | null };
+export type ChangelogEntry = {
+  text: string;
+  pullRequestNumber: number | null;
+  /** The bold words on a line of their own above the entry, such as `Drawing`, if there are any. */
+  topic?: string;
+};
 export type ChangelogGroup = { heading: string; entries: ChangelogEntry[] };
 export type ChangelogRelease = {
   /** `Unreleased` for what the newest beta holds, else the version. */
@@ -12,6 +17,7 @@ export const unreleasedVersion = "Unreleased";
 
 const unreleasedHeadingPattern = /^## \[Unreleased\]\s*$/;
 const releaseHeadingPattern = /^## \[([^\]]+)\] - (\d{4}-\d{2}-\d{2})\s*$/;
+const topicPattern = /^\*\*([^*]+)\*\*$/;
 const entryPattern = /^- (.*?)(?: \(#(\d+)\))?$/;
 
 function readSectionHeading(line: string): ChangelogRelease | null {
@@ -34,8 +40,12 @@ function readSectionHeading(line: string): ChangelogRelease | null {
  */
 export function parseChangelog(changelogMarkdown: string): ChangelogRelease[] {
   const releases: ChangelogRelease[] = [];
+  let currentTopic: string | null = null;
   for (const line of changelogMarkdown.replaceAll("\r\n", "\n").split("\n")) {
     const sectionHeading = readSectionHeading(line);
+    if (line.startsWith("#")) {
+      currentTopic = null;
+    }
     if (sectionHeading) {
       releases.push(sectionHeading);
       continue;
@@ -52,12 +62,18 @@ export function parseChangelog(changelogMarkdown: string): ChangelogRelease[] {
       currentRelease.groups.push({ heading: line.slice(4), entries: [] });
       continue;
     }
+    const topic = line.match(topicPattern);
+    if (topic) {
+      currentTopic = topic[1] ?? null;
+      continue;
+    }
     const entry = line.match(entryPattern);
     const currentGroup = currentRelease.groups.at(-1);
     if (entry && currentGroup) {
       currentGroup.entries.push({
         text: entry[1] ?? "",
         pullRequestNumber: entry[2] ? Number(entry[2]) : null,
+        ...(currentTopic === null ? {} : { topic: currentTopic }),
       });
     }
   }

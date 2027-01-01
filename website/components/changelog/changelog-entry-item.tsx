@@ -17,9 +17,12 @@ import { EntryText } from "./entry-text";
  */
 export function ChangelogEntryItem({
   entry,
+  topic,
   isHidden,
 }: {
   entry: ChangelogEntry;
+  /** The topic that begins with this entry, which stands above it. */
+  topic?: string;
   /** Whether it waits behind Show more. */
   isHidden: boolean;
 }) {
@@ -47,6 +50,9 @@ export function ChangelogEntryItem({
       )}
     >
       <div className="min-w-0 flex-1 py-1">
+        {topic !== undefined && (
+          <h4 className="mb-2 text-sm font-semibold text-blueprint">{topic}</h4>
+        )}
         <p
           id={textId}
           className={cn(

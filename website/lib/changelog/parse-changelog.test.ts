@@ -82,6 +82,40 @@ describe("parseChangelog", () => {
     ]);
   });
 
+  test("WS-06.1 bold words on a line of their own are the topic of the entries below them", () => {
+    const [release] = parseChangelog(
+      [
+        "## [Unreleased]",
+        "",
+        "### Added",
+        "",
+        "- No topic.",
+        "",
+        "**Drawing**",
+        "",
+        "- Press T for a table.",
+        "- **Minimap:** jump to a place.",
+        "",
+        "**Import**",
+        "",
+        "- Import reads SQL.",
+        "",
+        "### Fixed",
+        "",
+        "- A fix.",
+      ].join("\n"),
+    );
+    expect(
+      release?.groups.flatMap((group) => group.entries.map(({ topic, text }) => [topic, text])),
+    ).toEqual([
+      [undefined, "No topic."],
+      ["Drawing", "Press T for a table."],
+      ["Drawing", "**Minimap:** jump to a place."],
+      ["Import", "Import reads SQL."],
+      [undefined, "A fix."],
+    ]);
+  });
+
   test("WS-06.1 leaves out an empty [Unreleased] and reads a missing changelog as nothing", () => {
     expect(
       parseChangelog(
