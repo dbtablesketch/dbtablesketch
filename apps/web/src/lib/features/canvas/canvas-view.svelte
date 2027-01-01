@@ -107,6 +107,7 @@
     gridShiftWithinCell,
     isRectanglesDrawing,
     rectanglesDrawingBelowZoom,
+    restingDotsFollowZoomAfterMilliseconds,
     restingDotsUnpaintedBelowZoom,
     snapStep,
   } from "./canvas-geometry.ts";
@@ -149,6 +150,7 @@
   import { areLinked, type LinkEnd } from "./relationship-kinds.ts";
   import RelationshipPopup from "./relationship-popup.svelte";
   import { storedRouteOf } from "./relationship-route.ts";
+  import { addRestingDotRule, type RestingDotRule } from "./resting-dot-rule.ts";
   import {
     choosePopupPlacement,
     fitsExpanded,
@@ -208,6 +210,7 @@
   /** Zooms that differ by less are the same one, calculated twice. */
   const zoomRoundingError = 0.0001;
 
+  const canvasId = $props.id();
   const flow = useSvelteFlow();
   const canvas = useCanvasState();
   const layout = useLayoutState();
@@ -231,8 +234,11 @@
   /** The lines drawn on the plain lines layer, not as edges (PF-01.4). */
   let plainLines = $state.raw<PlainLine[]>([]);
   let flowViewport = $state<Viewport>({ x: 0, y: 0, zoom: 1 });
-  /** Rounded, so a glide at one zoom changes no style: each change restyles the whole canvas. */
+  /** Rounded, so a glide at one zoom changes no style. */
   const styledZoom = $derived(Number(flowViewport.zoom.toFixed(4)));
+  /** The zoom the see-through dots have their size from: the last one that stood still (#1557). */
+  let restingDotZoom = $state(1);
+  let restingDotRule = $state.raw<RestingDotRule | null>(null);
   let isSpaceHeld = $state(false);
   let isReady = $state(false);
   let reusableNodes: BuiltElements["reusableNodes"] = new Map();
@@ -517,6 +523,32 @@
       Math.max(viewportThrottleMilliseconds - sinceLast, viewportThrottleMilliseconds),
     );
   }
+
+  $effect(() => {
+    const rule = addRestingDotRule(canvasId);
+    restingDotRule = rule;
+    return () => rule.remove();
+  });
+
+  $effect(() => {
+    restingDotRule?.setZoom(restingDotZoom);
+  });
+
+  $effect(() => {
+    const zoom = styledZoom;
+    if (zoom < restingDotsUnpaintedBelowZoom) {
+      // The resting dots are not there for the pointer either, so nothing has to follow.
+      return;
+    }
+    if (!isReady) {
+      restingDotZoom = zoom;
+      return;
+    }
+    const timer = setTimeout(() => {
+      restingDotZoom = zoom;
+    }, restingDotsFollowZoomAfterMilliseconds);
+    return () => clearTimeout(timer);
+  });
 
   $effect(() => {
     const view = flowViewport;
@@ -2865,7 +2897,7 @@
     : 'is-presenting presentation-cursor'} {presentationCursor === presentationCursors.pan
     ? 'is-presenting-with-pan'
     : ''} {threadToolLook}"
-  style="--canvas-zoom: {styledZoom};"
+  data-resting-dots-of={canvasId}
   style:--presentation-cursor={presentationCursor}
   style:--thread-tool-cursor={threadToolCursor}
   data-detail={detail}
@@ -3138,14 +3170,17 @@
     --xy-background-color: var(--canvas);
   }
   /* Connection dots (CV-19.1): Svelte Flow's handles drawn as the design preview's round dots
-     with a ring in the card color, 10px on screen at every zoom (the canvas sets --canvas-zoom),
-     with a wider invisible area to grab. Shown by the table node's classes. */
+     with a ring in the card color, 10px on screen at every zoom, with a wider invisible area to
+     grab. Shown by the table node's classes. A table that shows its dots sets --shown-dot-zoom at
+     each step of the zoom; the others take --resting-dot-zoom once the zoom stands still, from a
+     rule that only the dots match (resting-dot-rule.ts, #1557). */
   .diagram-canvas :global(.svelte-flow__handle.column-dot) {
-    width: calc(10px / var(--canvas-zoom, 1));
-    height: calc(10px / var(--canvas-zoom, 1));
+    --dot-zoom: var(--shown-dot-zoom, var(--resting-dot-zoom, 1));
+    width: calc(10px / var(--dot-zoom));
+    height: calc(10px / var(--dot-zoom));
     min-width: 0;
     min-height: 0;
-    border: calc(2px / var(--canvas-zoom, 1)) solid var(--card);
+    border: calc(2px / var(--dot-zoom)) solid var(--card);
     border-radius: 9999px;
     background: var(--blueprint);
     cursor: crosshair;

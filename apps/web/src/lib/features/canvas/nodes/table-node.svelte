@@ -55,6 +55,16 @@
     hasDots && !canvas.isViewOnly && (isPointerOver || isDrawnSelected),
   );
 
+  /**
+   * The zoom for the dots' size, on the tables that show theirs alone: a step of the zoom then
+   * styles these and no other table (#1557). Rounded, so a glide at one zoom changes no style.
+   */
+  const shownDotsStyle = $derived(
+    hasDots && (canvas.isConnecting || isDrawnSelected || isPointerOver)
+      ? `--shown-dot-zoom: ${Number(canvas.zoom.toFixed(4))};`
+      : "",
+  );
+
   function handlePointerLeave() {
     if (canvas.isConnecting) {
       hasLeftWhileConnecting = true;
@@ -140,6 +150,7 @@
   class="table-node relative [.svelte-flow\_\_node:focus-visible_&]:ring-3 [.svelte-flow\_\_node:focus-visible_&]:ring-ring/50 {table.locked
     ? 'nopan'
     : ''}"
+  style={shownDotsStyle}
   connectionDot={hasHandleComponents ? connectionDot : hasDots ? plainDot : undefined}
   attributes={{
     ondblclick: () => canvas.callbacks.revealTableInList(table.id),
