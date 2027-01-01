@@ -15,6 +15,10 @@ Somebody who looks for the database design of an online shop or a blog finds a f
 
 - Other tools of this kind have from 60 to 150 such pages, most of them made from public projects' schemas. Ours are few and our own, so each can say something (read 2027-01-01).
 - The templates' pictures are made by `bun run build:template-drawings`.
+- The adviser cancelled the CI, Release and Docker runs on `6da382ca`, so that #1581 gets the runners; cancelled jobs are no failures. Its Website run stays (build and the website's Playwright tests of parts 1 to 3): read it first and mend what it found.
+- Commit and do not push: the adviser pushes when the runners are free. Do not wait for CI.
+- eslint and the unit tests of the changed files may run on the laptop, one at a time through `lockf -k ~/prefetch/dbtablesketch/one-check.lock <command>`. No type check, build or Playwright.
+- These pages go live with 1.0.0, which waits for this task: keep to the templates that exist, and make no new ones.
 
 ## Code
 
