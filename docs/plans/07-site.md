@@ -77,17 +77,17 @@ more than in words, for developers. In this order:
 | Section | Shows |
 | --- | --- |
 | Hero | One diagram as canvas, code or both, with Open the app and Self-host |
-| See it at work | Real screenshots in a slideshow, for Browser and for Self-Hosted: what only a server has first, then what both have |
-| In the browser, or on your own server | The two editions side by side, both free |
-| From a dump to a diagram and back | The formats import reads and export writes |
-| Draw it or write it | A demo of canvas and DBML following each other. It loops without a visible end: the table is deleted, and drawn again |
-| Bring your own AI, keep control | Ask, paste, review and apply, step by step |
-| Explain your schema, live | A demo of presentation mode |
-| Works with your database | One table as each of the five databases has it, with the SQL the app exports |
-| What you can do today | Six cards with a small picture each |
-| Self-host it, design together | A demo of two people on one diagram, and the Docker command or Compose file |
+| An ER diagram editor for the whole schema | Real screenshots in a slideshow, for Browser and for Self-Hosted: what only a server has first, then what both have |
+| Use it online, or self-host it | The two editions side by side, both free |
+| SQL to ER diagram, and back to SQL | The formats import reads and export writes |
+| Draw the diagram, or write it in DBML | A demo of canvas and DBML following each other. It loops without a visible end: the table is deleted, and drawn again |
+| Design your database schema with AI | Ask, paste, review and apply, step by step |
+| Present your ER diagram, live | A demo of presentation mode |
+| ER diagrams for PostgreSQL, MySQL and more | One table as each of the five databases has it, with the SQL the app exports |
+| A database design tool, free and without an account | Six cards with a small picture each |
+| Design databases together, on your own server | A demo of two people on one diagram, and the Docker command or Compose file |
 | Every feature, side by side | All features of both editions, in groups that open and close, the basics open at first |
-| Free for everyone, every feature | License, price and limits |
+| Free and open source, every feature | License, price and limits |
 
 - **Names:** Browser is the app on this site, Self-Hosted a server of one's
   own. Self-Hosted sections show only while a release has a Docker image
@@ -111,7 +111,9 @@ more than in words, for developers. In this order:
   sourced facts and no logos or branding.
 - **Search engines:** each page has a title, a description and one canonical
   address (`website/lib/page-metadata.ts`), and the landing page describes the
-  app in structured data. The domain is one line in
+  app in structured data. Its title, headings and texts use the words people
+  search for; `website/lib/landing/search-phrases.ts` lists them, and a test
+  finds each one on the page. The domain is one line in
   `website/lib/site-address.ts`. The site is at the root of its own domain, so
   crawlers read its `robots.txt`, which names the sitemap.
 

@@ -1,6 +1,6 @@
 import { chipClassName } from "@/components/control-styles";
 import { dialectExamples } from "@/lib/landing/dialect-examples";
-import { hostedDatabases, supportedDatabases } from "@/lib/landing/product-facts";
+import { hostedDatabases, namesInSentence, supportedDatabases } from "@/lib/landing/product-facts";
 
 import { DialectSwitch } from "./dialect-switch";
 import { SectionHeading } from "./section-heading";
@@ -20,8 +20,8 @@ export function WorksWithSection() {
       <SectionHeading
         headingId="works-with-heading"
         query="SELECT name FROM databases;"
-        title="Works with your database"
-        description="Import a dump, draw, and export the SQL. Switch the database, and the types and the SQL follow: one diagram, five dialects."
+        title="ER diagrams for PostgreSQL, MySQL and more"
+        description={`Import a dump, draw, and export the SQL for ${namesInSentence(supportedDatabases)}. Switch the database, and the types and the SQL follow.`}
       />
       <DialectSwitch databases={supportedDatabases} examples={dialectExamples}>
         <div className="flex flex-col gap-3 border-t p-4 sm:p-5 lg:flex-row lg:items-center lg:gap-5">

@@ -3,11 +3,11 @@ import type { Metadata } from "next";
 
 import { pageAddress, siteAddress } from "./site-address";
 
-export const siteTitle = "DBTableSketch: open source ER diagram tool for databases";
+export const siteTitle = "Free, Open Source ER Diagram Tool | DBTableSketch";
 
 /** Under 160 characters, which is about what a search result shows. */
 export const siteDescription =
-  "Design your database on a canvas or in code. Free, open source ER diagram tool: import SQL dumps, export SQL and migrations. No account needed.";
+  "Draw your database schema as an ER diagram, or write it in DBML. Import SQL dumps, export SQL and migrations. Free, open source, no account needed.";
 
 const previewImage = {
   url: `${siteAddress}/social-preview.png`,

@@ -56,8 +56,8 @@ export function OpenSourceSection({ shownRelease }: { shownRelease: ShownRelease
           <SectionHeading
             headingId="open-source-heading"
             query="SELECT * FROM project WHERE free;"
-            title="Free for everyone, every feature"
-            description="Open source under the Apache License 2.0. No plans, paid tiers or limits."
+            title="Free and open source, every feature"
+            description="Use it, change it and host it under the Apache License 2.0. No plans, paid tiers or limits."
             className="items-center text-center"
           />
           <div className="flex w-full items-center justify-center gap-3 max-sm:flex-col max-sm:*:w-full">

@@ -68,7 +68,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2027-01-01.
-- [ ] Part 1 The words
+- [x] Part 1 The words (2027-01-01)
 - [ ] Part 2 Questions and links
 - [ ] Part 3 Support the project
 - [ ] Part 4 Checked, shown and ready
@@ -83,9 +83,11 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 4.
-- For part 1: start from this README and the part's Code section.
+- Done: part 1. New title (49 characters) and description (147), ten new h2, the hero's first sentence, and the description of every section except the comparison and presenting, which stay. `searchPhrases` in `website/lib/landing/search-phrases.ts` lists 20 phrases; the new test in `website/tests/e2e/search-engines.spec.ts` finds each in the built HTML without its scripts, in the title, the headings or the rest of the text. `07-site.md` has the new headings.
+- Checked on the laptop: eslint on the changed files, and the unit tests of the metadata and the design demo. Not run yet: the type check, the website build and every Playwright test, the new one too. CI on the commit of part 1 is still open.
+- Left: parts 2 to 4.
+- For part 2: read the check runs of part 1's commit first and fix what failed. A phrase that stands only in a section shown with a release (editions, working together, comparison) does not go into `searchPhrases`, since a build without a release has no such section. The heading of a new section also goes into the table of `07-site.md`.
+- For part 4: the new h2 are longer than the old ones, so look at how they wrap on a phone.
 - Decisions: D1 to D5.
-- Files: none yet.
+- Files: `website/lib/page-metadata.ts`, `website/lib/landing/search-phrases.ts`, `website/components/landing/*-section.tsx`, `website/tests/e2e/search-engines.spec.ts`, `docs/plans/07-site.md`.
 - Open questions: none.

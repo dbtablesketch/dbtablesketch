@@ -87,8 +87,8 @@ export function AiSection({ shownRelease }: { shownRelease: ShownRelease | null 
         <SectionHeading
           headingId="ai-heading"
           query="SELECT answer FROM any_ai_chat;"
-          title="Bring your own AI, keep control"
-          description="Ask the AI you already use about your schema. You see each change on the diagram before you accept it."
+          title="Design your database schema with AI"
+          description="Bring your own AI: ask the one you already use for new tables or a review. You see each change on the diagram before you accept it."
         />
         <AiDemo>
           <ul aria-label="Take to your AI" className="mb-3 flex w-full flex-wrap gap-2">

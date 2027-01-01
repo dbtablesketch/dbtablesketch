@@ -9,8 +9,8 @@ export function TwoWaysSection() {
         <SectionHeading
           headingId="two-ways-heading"
           query="CREATE TRIGGER sync AFTER UPDATE OF canvas, code ON diagram;"
-          title="Draw it or write it"
-          description="Design on the canvas, or in code mode as DBML. Split shows both side by side: the diagram follows what you type, and a change on the canvas rewrites only its own lines, so your comments stay."
+          title="Draw the diagram, or write it in DBML"
+          description="Design on the canvas, or type in the DBML editor of code mode. Split shows both side by side: the diagram follows what you type, and a change on the canvas rewrites only its own lines, so your comments stay."
         />
         <DesignDemo />
       </div>

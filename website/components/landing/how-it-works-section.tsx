@@ -141,8 +141,8 @@ export function HowItWorksSection() {
       <SectionHeading
         headingId="how-it-works-heading"
         query="INSERT INTO diagram SELECT * FROM your_dump;"
-        title="From a dump to a diagram and back"
-        description="Bring in the schema you have, edit it, then take it out as SQL, migrations for your framework, documentation or an image."
+        title="SQL to ER diagram, and back to SQL"
+        description="Bring in a SQL dump, a DBML file or the schema.rb of a Rails app, and edit it as a diagram. Then take it out as SQL, Laravel or AdonisJS migrations, documentation or an image."
       />
       <div
         className="rise-into-view relative mt-8 overflow-hidden rounded-2xl border bg-fd-background shadow-lg sm:mt-10"

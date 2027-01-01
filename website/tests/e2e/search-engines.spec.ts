@@ -1,6 +1,7 @@
 // What search engines read: the sitemap, one address for each page, and the structured data.
 import { expect, test } from "@playwright/test";
 
+import { type SearchPhrasePlace, searchPhrases } from "../../lib/landing/search-phrases";
 import { siteOrigin } from "../../lib/site-address";
 import { basePath } from "../../playwright.config";
 
@@ -48,6 +49,31 @@ test.describe("Search engines", () => {
     const app = data["@graph"].find((entry) => entry["@type"] === "SoftwareApplication");
     expect(app).toMatchObject({ name: "DBTableSketch", isAccessibleForFree: true });
     expect(app?.url).toMatch(/^https:\/\//);
+  });
+
+  test("the landing page says what it is in the words people search for", async ({
+    page,
+    request,
+  }) => {
+    const html = await (await request.get(`${basePath}/`)).text();
+    // Parsed without running its scripts, as a crawler gets it.
+    const pageTexts: Record<SearchPhrasePlace, string> = await page.evaluate((pageHtml) => {
+      const parsedPage = new DOMParser().parseFromString(pageHtml, "text/html");
+      const takeText = (selector: string) =>
+        [...parsedPage.body.querySelectorAll(selector)]
+          .map((element) => {
+            element.remove();
+            return element.textContent ?? "";
+          })
+          .join("\n");
+      takeText("script, style, template, noscript");
+      const heading = takeText("h1, h2, h3");
+      return { title: parsedPage.title, heading, text: parsedPage.body.textContent ?? "" };
+    }, html);
+    for (const { phrase, where } of searchPhrases) {
+      const searchedText = pageTexts[where].replace(/\s+/g, " ").toLowerCase();
+      expect.soft(searchedText, `"${phrase}" in the ${where}`).toContain(phrase.toLowerCase());
+    }
   });
 
   test("a missing page is kept out of search results", async ({ page }) => {
