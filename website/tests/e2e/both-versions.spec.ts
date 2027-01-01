@@ -6,6 +6,7 @@ import { type APIRequestContext, expect, type Page, test } from "@playwright/tes
 
 import { basePath } from "../../playwright.config";
 import { hasTwoVersions } from "./checkout-site";
+import { expectNoDesignPreview } from "./no-design-preview-steps";
 import { crawlSite, expectEveryDocsPageVisited, siteStartPaths } from "./site-crawl";
 import { betaBasePath, siteVersions } from "./versioned-site-pages";
 
@@ -108,6 +109,10 @@ test("WS-04.4 the beta's app has noindex and the stable one has not", async ({ r
 });
 
 for (const { siteBasePath, channel } of siteVersions) {
+  test(`DR-08.6 the ${channel} app has no design preview`, async ({ page }) => {
+    await expectNoDesignPreview(page, `${siteBasePath}/app`);
+  });
+
   test(`WS-04.4 WS-01.3 a deep link into the ${channel} app keeps its path, query and # part after a reload`, async ({
     page,
   }) => {

@@ -6,10 +6,13 @@ import { join } from "node:path";
 import {
   buildAppAndFindDesignPreview,
   designPreviewFolder,
+  designPreviewInBinary,
   designPreviewMarkers,
   designPreviewTraces,
   flagBuilds,
+  publishedAppTraces,
   serverTexts,
+  siteAppFolders,
 } from "./design-preview-flag";
 
 const repositoryFolder = join(import.meta.dir, "..");
@@ -98,9 +101,50 @@ describe("design preview flag", () => {
     });
   }
 
+  test("DR-08.6 a published app is read by its files alone, and a folder without an app fails", () => {
+    const { buildFolder } = writeBuild(
+      "published",
+      {
+        "index.html": "<html></html>",
+        "_app/immutable/chunks/c.js": 'const comment="Readers, authors and editors";',
+      },
+      [],
+    );
+    expect(publishedAppTraces(buildFolder, true)).toEqual([
+      `${buildFolder}: _app/immutable/chunks/c.js: has "Readers, authors and editors"`,
+    ]);
+    expect(() => publishedAppTraces(join(buildFolder, "_app"), true)).toThrow("has no built app");
+  });
+
+  test("DR-08.6 the site's apps are /app/, and /next/app/ once there is a stable release", () => {
+    const siteFolder = join(scratchFolder, "site");
+    mkdirSync(join(siteFolder, "app"), { recursive: true });
+    expect(siteAppFolders(siteFolder)).toEqual([join(siteFolder, "app")]);
+    mkdirSync(join(siteFolder, "next"));
+    expect(siteAppFolders(siteFolder)).toEqual([
+      join(siteFolder, "app"),
+      join(siteFolder, "next", "app"),
+    ]);
+  });
+
+  test("DR-08.6 the preview is found in the bytes of a binary, and a binary without the app fails", () => {
+    const binaryWith = (text: string) =>
+      new Uint8Array([0x7f, 0, 0xff, ...new TextEncoder().encode(text), 0, 0xfe]);
+    const appFile = "_app/immutable/chunks/a.js";
+    expect(designPreviewInBinary(binaryWith(appFile))).toEqual([]);
+    expect(
+      designPreviewInBinary(
+        binaryWith(
+          `${appFile} const samples=[{id:"online-shop",name:"Online shop",dialect:"PostgreSQL",comment:"People who can sign in and order"}]`,
+        ),
+      ),
+    ).toEqual(['has "People who can sign in and order"', "has the list of samples"]);
+    expect(() => designPreviewInBinary(binaryWith("no app"))).toThrow("no file of the app");
+  });
+
   for (const build of flagBuilds) {
     test(
-      `an app build with ${build.name} ${build.hasPreview ? "has" : "offers no sample and has no code of"} the design preview`,
+      `DR-08.6 an app build with ${build.name} ${build.hasPreview ? "has" : "offers no sample and has no code of"} the design preview`,
       () => {
         const traces = buildAppAndFindDesignPreview(build.settings);
         if (build.hasPreview) {

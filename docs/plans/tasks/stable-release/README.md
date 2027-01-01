@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2027-01-01.
-- [ ] Part 1 No design preview in what is published
+- [x] Part 1 No design preview in what is published (2027-01-01; CI on its commit still open)
 - [ ] Part 2 Windows and macOS again
 - [ ] Part 3 The release refuses
 - [ ] Part 4 A place in the docs for each feature
@@ -90,12 +90,19 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D5 (2027-01-01, adviser): the list of the docs is a file in the repository, `docs/wiki-coverage.json`, with one entry for each feature: a page with a heading, or why a user needs none. Reason: WS-03.4 asks for a test from a list, and a person can read it.
 - D6 (2027-01-01, adviser): the docs are written after the list, by its gaps, in three parts. If the gaps are more than three sessions can hold, the adviser adds a part.
 - D7 (2027-01-01, adviser): parts 1 to 3 are built before the other features of 1.0.0 have merged. Reason: most of the time goes into waiting for CI, and the owner wants it used for building (2027-01-01); what fails on Windows and macOS is also best known early.
+- D8 (2027-01-01, part 1): the browser tests of the app without the preview are in `website/tests/e2e/` (the site's own `/app/` and `/next/app/`) and `apps/web/tests/docker/` (the built image), in place of `no-design-preview.spec.ts` in `apps/web/tests/e2e/` and beside the server's tests. Reason: those two suites already run on what the workflows build, so CI makes no build for the check; the e2e and server e2e jobs keep one build each, with the preview.
+- D9 (2027-01-01, part 1): a stable build has no preview even with `PUBLIC_DESIGN_PREVIEW=true`, as before. Reason: D2 says when a build may have it, and no test needs a stable one.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 7.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D7.
-- Files: none yet.
+- Done: part 1. `hasDesignPreview` is in `apps/web/src/lib/design-preview-setting.ts`: `bun run dev` always has the preview, a build only with `PUBLIC_DESIGN_PREVIEW=true`. Set to true in `playwright.config.ts`, `playwright.performance.config.ts` (`draw-together-smoothness.spec.ts` opens the preview) and the `server-e2e-build` job; nowhere else.
+- What is published is searched for the preview's code: `website.yml` (`scripts/design-preview-flag.ts --site website/out`, before the upload), `release.yml` (`--server-app apps/web/build`, in the app job), the image (`docker-image-checks.ts`, the bytes of its binary) and each release binary (`smoke-test-binary.ts`).
+- CI on part 1's commit is still open. Ran on the laptop: eslint on the changed files, the unit tests of the changed scripts and workflows, and of the setting. Not run yet: svelte-check, the five app builds of `design-preview-flag.test.ts`, the new browser tests, the search of a real site and image, and every build without the preview. The search of a real release binary runs only in a run with server files, so part 2's dry run is its first.
+- Left: parts 2 to 7. Part 2 begins with the check runs of this commit.
+- Parity tests: no `design-parity*` file changed: 68 `test(` calls in 33 files before and after (some are in loops).
+- Budgets: the `js` job's bundle sizes are now those of a build without the preview, as published; its log has the numbers, which are not read yet. The panels of a server (`--server`) and the speed checks are still measured with the preview. No budget changed.
+- The addresses `/design-preview/...` stay in the router's list of every build and answer 404; their small page files hold no preview code.
+- No changelog line: no page ever linked to the preview.
+- Decisions: D1 to D9.
+- Files: `design-preview-setting.ts`, `scripts/design-preview-flag.ts`, `docker-image-checks.ts`, `smoke-test-binary.ts`, the three workflows, `website/tests/e2e/no-design-preview*.ts`, `apps/web/tests/docker/no-design-preview.spec.ts`.
 - Open questions: none.

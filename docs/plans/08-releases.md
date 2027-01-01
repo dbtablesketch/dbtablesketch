@@ -210,7 +210,8 @@ afterwards.
   2026-12-24); no extra install channels for 1.0.0 (owner, 2026-12-24);
   first stable `1.0.0` promoted
   to `main`, which then becomes the default branch
-- With the first stable release, the design preview leaves GitHub Pages
-  (owner, 2026-12-01): set `PUBLIC_DESIGN_PREVIEW=false` for every Pages
-  build in `website.yml` (stable builds already leave it out), and remove
-  the sample diagram from the wiki pages; it stays in `bun run dev`
+- The design preview is in no published build (DR-08.6): a build has it only
+  with `PUBLIC_DESIGN_PREVIEW=true`, which `ci.yml` and the Playwright configs
+  set for the builds whose tests open it. `website.yml`, `release.yml` and the
+  image checks look for its code in what they publish
+  (`scripts/design-preview-flag.ts`); it stays in `bun run dev`

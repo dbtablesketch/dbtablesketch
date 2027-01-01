@@ -571,6 +571,10 @@ jobs:
         name: The app's server build
         working-directory: apps/web
         run: bun run build:server
+        # Tests of the jobs below open the design preview. The image that docker.yml builds and tests
+        # has none, as every published build (DR-08.6).
+        env:
+          PUBLIC_DESIGN_PREVIEW: "true"
       - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
         name: The panels of a server against their budgets (DS-10.6, AI-01.7)
         run: bun scripts/bundle-size.ts --server

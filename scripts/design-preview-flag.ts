@@ -1,13 +1,20 @@
-// Checks what the design preview's build flag does to the app's bundle (apps/web/vite.config.ts):
-// a build with PUBLIC_APP_CHANNEL=stable, or with PUBLIC_DESIGN_PREVIEW=false, offers no sample
-// diagram and has none of `apps/web/src/lib/features/design-preview/` in its output, and a
-// default build still has the preview. Its test builds the app each way, so CI checks it on every
-// pull request.
+// Checks that the design preview is in no published build (DR-08.6). A build of the app offers no
+// sample diagram and has none of `apps/web/src/lib/features/design-preview/` in its output, whatever
+// its channel, unless PUBLIC_DESIGN_PREVIEW is "true" (apps/web/src/lib/design-preview-setting.ts).
+// Its test builds the app each way, so CI checks it on every pull request.
 //
 //     bun scripts/design-preview-flag.ts   # builds apps/web each way, then checks
+//
+// The workflows also look at what they publish, without a build of their own: the site's apps, the
+// app that the release binaries embed, and through `designPreviewInBinary` the image
+// (scripts/ci/docker-image-checks.ts) and each binary (scripts/release/smoke-test-binary.ts).
+//
+//     bun scripts/design-preview-flag.ts --site website/out
+//     bun scripts/design-preview-flag.ts --server-app apps/web/build
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { parseArgs } from "node:util";
 
 /** Where the design preview's code lives, as the build's client manifest names its modules. */
 export const designPreviewFolder = "src/lib/features/design-preview/";
@@ -86,24 +93,28 @@ const sampleListEntry = /id:.online-shop.,name:.Online shop.,dialect:/;
 /** The app builds the check makes, by the build settings that differ from a default build. */
 export const flagBuilds: { name: string; settings: Record<string, string>; hasPreview: boolean }[] =
   [
-    { name: "the stable channel", settings: { PUBLIC_APP_CHANNEL: "stable" }, hasPreview: false },
+    {
+      name: "PUBLIC_DESIGN_PREVIEW=true",
+      settings: { PUBLIC_DESIGN_PREVIEW: "true" },
+      hasPreview: true,
+    },
     {
       name: "the stable channel with PUBLIC_DESIGN_PREVIEW=true",
       settings: { PUBLIC_APP_CHANNEL: "stable", PUBLIC_DESIGN_PREVIEW: "true" },
       hasPreview: false,
     },
     {
-      name: "PUBLIC_DESIGN_PREVIEW=false",
-      settings: { PUBLIC_DESIGN_PREVIEW: "false" },
+      name: "the beta channel",
+      settings: { PUBLIC_APP_CHANNEL: "beta" },
       hasPreview: false,
     },
     {
-      name: "PUBLIC_APP_MODE=server and PUBLIC_DESIGN_PREVIEW=false",
-      settings: { PUBLIC_APP_MODE: "server", PUBLIC_DESIGN_PREVIEW: "false" },
+      name: "PUBLIC_APP_MODE=server",
+      settings: { PUBLIC_APP_MODE: "server" },
       hasPreview: false,
     },
     // Last, so the app's build folder ends up as a normal build.
-    { name: "neither the channel nor the flag set", settings: {}, hasPreview: true },
+    { name: "neither the channel nor the flag set", settings: {}, hasPreview: false },
   ];
 
 const appFolder = join(import.meta.dir, "..", "apps", "web");
@@ -116,11 +127,12 @@ function filesIn(folder: string): string[] {
 
 /**
  * What a built app has of the design preview, and a static one of a server's page, sorted so the list never depends on the order the
- * file system lists files in; empty when the preview was left out.
+ * file system lists files in; empty when the preview was left out. A published app has no client
+ * manifest beside it (null), so there its files alone are read.
  */
 export function designPreviewTraces(
   buildFolder: string,
-  clientManifestPath: string,
+  clientManifestPath: string | null,
   isServerBuild = false,
 ): string[] {
   const traces: string[] = [];
@@ -142,10 +154,10 @@ export function designPreviewTraces(
       traces.push(`${builtPath}: has the list of samples`);
     }
   }
-  const clientManifest = JSON.parse(readFileSync(clientManifestPath, "utf8")) as Record<
-    string,
-    { src?: string }
-  >;
+  const clientManifest =
+    clientManifestPath === null
+      ? {}
+      : (JSON.parse(readFileSync(clientManifestPath, "utf8")) as Record<string, { src?: string }>);
   for (const [key, chunk] of Object.entries(clientManifest)) {
     const source = chunk.src ?? key;
     if (source.includes(designPreviewFolder)) {
@@ -153,6 +165,44 @@ export function designPreviewTraces(
     }
   }
   return traces.sort();
+}
+
+/** The apps of a built site: `app/`, and `next/app/` once there is a stable release (WS-04). */
+export function siteAppFolders(siteFolder: string): string[] {
+  const betaAppFolder = join(siteFolder, "next", "app");
+  return [
+    join(siteFolder, "app"),
+    ...(existsSync(join(siteFolder, "next")) ? [betaAppFolder] : []),
+  ];
+}
+
+/** What a published app has of the design preview, each line with its folder. */
+export function publishedAppTraces(appFolder: string, isServerBuild: boolean): string[] {
+  if (!existsSync(join(appFolder, "index.html"))) {
+    throw new Error(`${appFolder} has no built app (index.html)`);
+  }
+  return designPreviewTraces(appFolder, null, isServerBuild).map(
+    (trace) => `${appFolder}: ${trace}`,
+  );
+}
+
+/** A path that every build of the app has in its files, which a binary with the app then has too. */
+const appFilePath = "_app/immutable/";
+
+/**
+ * What a server's binary has of the design preview. The app's files are in it as they are
+ * (rust-embed without compression), so their text is found in its bytes; a binary in which no file
+ * of the app is found fails, since this check would then see nothing.
+ */
+export function designPreviewInBinary(binary: Uint8Array): string[] {
+  const text = Buffer.from(binary.buffer, binary.byteOffset, binary.byteLength).toString("latin1");
+  if (!text.includes(appFilePath)) {
+    throw new Error(`The binary has no file of the app that can be read (${appFilePath})`);
+  }
+  const traces = designPreviewMarkers
+    .filter((marker) => text.includes(marker))
+    .map((marker) => `has "${marker}"`);
+  return sampleListEntry.test(text) ? [...traces, "has the list of samples"] : traces;
 }
 
 /**
@@ -178,7 +228,8 @@ export function buildAppAndFindDesignPreview(settings: Record<string, string>): 
   return designPreviewTraces(join(appFolder, "build"), clientManifestPath, isServerBuild);
 }
 
-if (import.meta.main) {
+/** Builds the app each way and says what is wrong; true when nothing is. */
+function checkFlagBuilds(): boolean {
   let hasProblem = false;
   for (const build of flagBuilds) {
     const traces = buildAppAndFindDesignPreview(build.settings);
@@ -192,7 +243,33 @@ if (import.meta.main) {
       console.log(`${build.name}: ${build.hasPreview ? "has" : "leaves out"} the design preview`);
     }
   }
-  if (hasProblem) {
-    process.exit(1);
+  return !hasProblem;
+}
+
+/** Looks at apps that are built already; true when none has the preview. */
+function checkPublishedApps(appFolders: string[], isServerBuild: boolean): boolean {
+  const traces = appFolders.flatMap((appFolder) => publishedAppTraces(appFolder, isServerBuild));
+  if (traces.length > 0) {
+    console.error(`The design preview is in what is published:\n  ${traces.join("\n  ")}`);
+    return false;
   }
+  console.log(`No design preview in ${appFolders.join(" and ")}`);
+  return true;
+}
+
+if (import.meta.main) {
+  const { values } = parseArgs({
+    args: Bun.argv.slice(2),
+    options: { site: { type: "string" }, "server-app": { type: "string" } },
+  });
+  const serverAppFolder = values["server-app"];
+  let isRight: boolean;
+  if (values.site !== undefined) {
+    isRight = checkPublishedApps(siteAppFolders(values.site), false);
+  } else if (serverAppFolder !== undefined) {
+    isRight = checkPublishedApps([serverAppFolder], true);
+  } else {
+    isRight = checkFlagBuilds();
+  }
+  process.exit(isRight ? 0 : 1);
 }

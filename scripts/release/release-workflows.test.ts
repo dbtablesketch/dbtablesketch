@@ -624,6 +624,36 @@ describe("the release build", () => {
     expect(pack?.run).toContain("bun scripts/release/release-assets.ts pack");
   });
 
+  test("DR-08.6 the app is searched for the design preview before a binary can embed it", () => {
+    const appSteps = releaseWorkflow.jobs.app?.steps ?? [];
+    const runs = appSteps.map((step) => step.run ?? "");
+    const searchIndex = runs.indexOf(
+      "bun scripts/design-preview-flag.ts --server-app apps/web/build",
+    );
+    expect(searchIndex).toBeGreaterThan(runs.indexOf("bun run build:server"));
+    expect(searchIndex).toBeLessThan(
+      appSteps.findIndex((step) => step.uses?.includes("upload-artifact")),
+    );
+  });
+
+  test("DR-08.6 only the builds whose tests open the design preview ask for it", () => {
+    const repositoryRoot = join(import.meta.dir, "..", "..");
+    const askingFiles = [
+      ".github/workflows/beta-publish.yml",
+      ".github/workflows/ci.yml",
+      ".github/workflows/docker.yml",
+      ".github/workflows/release.yml",
+      ".github/workflows/stable-publish.yml",
+      ".github/workflows/website.yml",
+      "Dockerfile",
+      "scripts/build-pages-site.ts",
+      "scripts/build-tagged-app.ts",
+    ].filter((file) =>
+      readFileSync(join(repositoryRoot, file), "utf8").includes("PUBLIC_DESIGN_PREVIEW"),
+    );
+    expect(askingFiles).toEqual([".github/workflows/ci.yml"]);
+  });
+
   test("DR-05.2 every archive is smoke-tested on its own runner", () => {
     const packIndex = buildSteps.findIndex((step) => step.id === "pack");
     const smokeIndex = buildSteps.findIndex((step) =>

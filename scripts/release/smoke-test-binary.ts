@@ -5,17 +5,20 @@
 //
 // It unpacks the archive into a new temp folder, checks that it holds the binary, LICENSE and
 // README.md, that `dbtablesketch --version` prints the version, and with `--static` (the Linux
-// targets) that `file` calls the binary statically linked. Then it starts the binary on
+// targets) that `file` calls the binary statically linked, and that the app in the binary has no
+// design preview (DR-08.6). Then it starts the binary on
 // 127.0.0.1 and a free port with an empty data folder, and checks that `/api/health` answers 200
 // within 30 seconds, that `/` answers the app's HTML and that one hashed script file the HTML
 // names answers 200. It always stops the server and removes the folder, and exits 1 naming the
 // first check that failed.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+
+import { designPreviewInBinary } from "../design-preview-flag";
 
 /** How long the server has to answer `/api/health` with 200 (DR-05.2). */
 export const healthTimeoutMilliseconds = 30_000;
@@ -163,6 +166,12 @@ export async function smokeTestArchive({
       }
       pass("the binary is statically linked");
     }
+
+    const previewTraces = designPreviewInBinary(readFileSync(binaryPath));
+    if (previewTraces.length > 0) {
+      throw new Error(`The binary has the design preview: ${previewTraces.join(", ")}.`);
+    }
+    pass("the app in the binary has no design preview");
 
     const dataFolder = join(folder, "data");
     mkdirSync(dataFolder);

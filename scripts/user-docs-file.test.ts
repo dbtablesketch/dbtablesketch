@@ -42,6 +42,14 @@ describe("the user docs of this checkout", () => {
     expect(pages.map((page) => `/${page.address}`)).toEqual(docsPageOrder(wikiFolder));
   });
 
+  test("DR-08.6 no page names the design preview or its sample diagrams", () => {
+    for (const page of pages) {
+      expect(JSON.stringify(page), page.address).not.toMatch(
+        /design[ -]preview|\/d\/(online-shop|blog)\b/i,
+      );
+    }
+  });
+
   test("NV-12.1 every page has a title, a description, headings and text", () => {
     for (const { address, title, description, sections } of pages) {
       expect(title, address).not.toBe("");

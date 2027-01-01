@@ -17,6 +17,7 @@ import { defineConfig, type Plugin } from "vite";
 
 import { readUserDocs } from "../../scripts/user-docs-file.ts";
 import { appModeFromBuildSetting } from "./src/lib/app-mode.ts";
+import { hasDesignPreview } from "./src/lib/design-preview-setting.ts";
 import { withOriginTrialToken } from "./src/lib/origin-trial.ts";
 import { withRobotsOfSite } from "./src/lib/page-robots.ts";
 
@@ -140,18 +141,6 @@ function glueTakesModuleFromPage(): Plugin {
   };
 }
 
-/**
- * The design preview (`features/design-preview/`, the sample diagram) is in every build until the
- * first stable release: off for the stable channel whatever the flag says, and off when
- * PUBLIC_DESIGN_PREVIEW is "false". A build without it has none of its code in the bundle.
- */
-function hasDesignPreview(): boolean {
-  if (process.env.PUBLIC_APP_CHANNEL === "stable") {
-    return false;
-  }
-  return process.env.PUBLIC_DESIGN_PREVIEW !== "false";
-}
-
 /** The output of a git command, or "" when git is missing or this is not a repository. */
 function gitOutput(gitArguments: string[]): string {
   try {
@@ -202,7 +191,7 @@ function staticFilesAdapter(): Adapter {
 const sourceValues = buildSourceValues();
 const timingTests = "src/**/*.timing.test.ts";
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [
     requireWasmModules(),
     userDocsFile(),
@@ -247,7 +236,7 @@ export default defineConfig({
     __APP_MODE__: JSON.stringify(appMode),
     __APP_COMMIT__: JSON.stringify(sourceValues.commit),
     __APP_RELEASE_TAG__: JSON.stringify(sourceValues.releaseTag),
-    __HAS_DESIGN_PREVIEW__: JSON.stringify(hasDesignPreview()),
+    __HAS_DESIGN_PREVIEW__: JSON.stringify(hasDesignPreview(command, process.env)),
   },
   resolve: {
     // The UI package is used as source: its `.js` imports point at `.ts` files, also when it
@@ -278,4 +267,4 @@ export default defineConfig({
       },
     ],
   },
-});
+}));

@@ -45,8 +45,8 @@ export default defineConfig({
   webServer: {
     command: `bun run build && bun run preview -- --port ${port} --strictPort`,
     url: `http://localhost:${port}${basePath}/`,
-    // The design preview's tests need a build that has it; the flag is set so they never depend
-    // on the channel's default.
+    // The design preview's tests need a build that has it, and only this setting gives a build one
+    // (DR-08.6). The app as it is published is tested in website/tests/e2e/.
     env: { PUBLIC_BASE_PATH: basePath, PUBLIC_APP_CHANNEL: "dev", PUBLIC_DESIGN_PREVIEW: "true" },
     // Never reuse a server already on the port: it may be another worktree's build. A busy port
     // fails the run (--strictPort) instead.

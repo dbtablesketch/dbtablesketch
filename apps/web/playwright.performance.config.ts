@@ -37,7 +37,8 @@ export default defineConfig({
     // the same file names); the maps are uploaded with performance-results, to read traces.
     command: `bun run build --sourcemap hidden && bun run preview -- --port ${port} --strictPort`,
     url: `http://localhost:${port}${basePath}/`,
-    env: { PUBLIC_BASE_PATH: basePath, PUBLIC_APP_CHANNEL: "dev" },
+    // draw-together-smoothness.spec.ts draws in the design preview, which only this setting adds.
+    env: { PUBLIC_BASE_PATH: basePath, PUBLIC_APP_CHANNEL: "dev", PUBLIC_DESIGN_PREVIEW: "true" },
     reuseExistingServer: false,
     timeout: 120_000,
   },

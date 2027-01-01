@@ -19,7 +19,7 @@ declare global {
   const __APP_COMMIT__: string;
   /** From PUBLIC_APP_RELEASE_TAG, else HEAD's `v<version>` tag; empty for any other build. */
   const __APP_RELEASE_TAG__: string;
-  /** False for the stable channel and with PUBLIC_DESIGN_PREVIEW=false, true otherwise. */
+  /** True in `bun run dev` and in a build with PUBLIC_DESIGN_PREVIEW=true (design-preview-setting.ts). */
   const __HAS_DESIGN_PREVIEW__: boolean;
 }
 

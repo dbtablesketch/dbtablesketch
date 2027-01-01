@@ -57,6 +57,18 @@ describe("website.yml", () => {
     }
   });
 
+  test("DR-08.6 the site's apps are searched for the design preview before the upload", () => {
+    const steps = stepsOf("build");
+    const searchIndex = steps.findIndex(
+      (step) => step.run === "bun scripts/design-preview-flag.ts --site website/out",
+    );
+    expect(steps[searchIndex]?.if).toBe("needs.changes.outputs.website == 'true'");
+    expect(searchIndex).toBeGreaterThan(steps.findIndex((step) => step.run === "bun run test:e2e"));
+    expect(searchIndex).toBeLessThan(
+      steps.findIndex((step) => step.uses?.startsWith("actions/upload-pages-artifact@")),
+    );
+  });
+
   test("WS-04.4 the job `live` runs every test of the site on the deployed one, /next/ among them", () => {
     // both-versions.spec.ts asks the site whether it has /next/, so nothing here names a version
     // and the first stable release needs no change of the workflow.
