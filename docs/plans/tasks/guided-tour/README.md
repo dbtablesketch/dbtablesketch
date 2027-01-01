@@ -104,18 +104,21 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D25 (2027-01-01, part 4): the focus goes to the bubble itself and not to its title. Reason: a screen reader then says the title, "3 of 9" and the text as the dialog's name and description. At the end, which has more to choose from, it goes to the title.
 - D26 (2027-01-01, part 4): Tab and Shift+Tab stay among the bubble's buttons. The bubble is a region of the editor (`data-editor-region="tour"`), the last one, so F6 and Shift+F6 leave it and come back. Escape skips the tour from anywhere.
 - D27 (2027-01-01, part 4): the card's words are in a file of their own, `tour-card-messages.ts`, so the start page loads none of the tour's.
+- D28 (2027-01-01, last look): the message about a new version waits while a place keeps nothing (`isKeptNowhere`), and comes on the page after the tour. Reason: its Reload would begin the tour again and take what somebody tried in it.
+- D29 (2027-01-01, last look): Install app is given to `createEditorCommands`, between Take the tour and About, in place of a registration of its own. Reason: the palette lists the commands in that order, so it and the Help menu agree, in the preview too.
+- D30 (2027-01-01, adviser): `/tour` stays out of `app-prefetch.ts`. Reason: the worker of `offline-app` keeps its files, and NV-10.6 wants the tour's code on its page alone.
 
 ## Handoff
 
 - Done: part 4 is built. The card is on both start pages between the list and the templates, the tour goes by keyboard (D25, D26), the end takes the focus at its title, and `scripts/bundle-size.ts` fails a static or a server build in which another page than `/tour` loads a part of the tour.
-- **Committed and not pushed**, as parts 2 and 3, and `gh pr ready` has not run. On `5a75722e` the checks were looked at again: 36 passed, 25 still queued, none failed, so there was nothing to fix.
-- Run here and passing: prettier and eslint on the changed files, the unit tests of `features/guided-tour/`, `features/dashboard/` and `storage-names.test.ts`, and `scripts/bundle-size.test.ts`.
-- Not run: svelte-check, every Playwright test and the builds, for parts 2 to 4. Nobody has opened the card or `/tour` in a browser yet.
+- **`feat/offline-app` is merged in at `908b914f`** (with `feat/merge-changes` in it), and what needs both is built: D28 to D30. Everything since part 2 is **committed and not pushed**, and `gh pr ready` has not run. On `5a75722e` the checks were looked at before the merge: 36 passed, 25 still queued, none failed.
+- Run here and passing after the merge: eslint on the changed files and the files that had conflicts, and the unit tests of `lib/commands/`, `lib/storage/`, `web-app-manifest.test.ts` and the features `offline-app`, `guided-tour`, `shell`, `diagrams` and `design-preview`. They need the built WebAssembly modules, which were copied from the worktree `offline-app` (same Rust code; git ignores them). `scripts/bundle-size.test.ts` and the tests of `features/dashboard/` passed in part 4 and were not run again.
+- **For `offline-app` (#1542): its own branch fails `storage-names.test.ts`**, since the list lacks `dbtablesketch.looked-for-new-version`. It is added here, after `dbtablesketch.invitation-token`; the same line there merges without a conflict.
+- Not run: svelte-check, every Playwright test and the builds, for parts 2 to 4 and for the merge. Nobody has opened the card or `/tour` in a browser yet.
 - Left: the last look, in this order:
   1. Merge develop in once `merge-changes` and `offline-app` are there.
-  2. `/tour` into `app-prefetch.ts` (`preloadCode("/tour")`), if it is still wanted beside the worker of `offline-app`. The Known facts of part 4 say both that the idle prefetch does not load the tour and that this line is left to add. With it the test "the start page and the editor load no file with the tour's code" fails as it is written, since it waits for the prefetch.
-  3. Push, every check green, put `~/prefetch/dbtablesketch/guided-tour/body.md` into #1547, then `gh pr ready 1547`.
-- Look first, if CI fails: axe on the steps (the whole page is checked, the dimmed editor too; a finding of the editor's own is left out by its region and not by the rule), the count of canvas places with reduced motion, and `firstLoadGzipBytes` (182,224 of 190,000 on develop at `61d68c71`; the card's share is not measured).
+  2. Push, every check green, put `~/prefetch/dbtablesketch/guided-tour/body.md` into #1547, then `gh pr ready 1547`. That text was written before the merge: add the message that waits, the order in Help and the tests in `tests/offline/`.
+- Look first, if CI fails: axe on the steps (the whole page is checked, the dimmed editor too; a finding of the editor's own is left out by its region and not by the rule), the count of canvas places with reduced motion, and `firstLoadGzipBytes` (182,224 of 190,000 on develop at `61d68c71`; the card's share is not measured). Of the tests in `tests/offline/guided-tour.spec.ts` the two with a second version first: each loads a whole version and takes the whole tour.
 - Known gap: with reduced motion the end's dialog does not fade, but the page's dimming behind it does for 100 ms, as behind every dialog. It is the shared `dialog-overlay.svelte`, which this task left alone.
 - The tests by criterion, none of which has run in CI but those of part 1:
   - NV-10.1: `e2e/guided-tour-card.spec.ts`, `server/guided-tour-card.spec.ts`
@@ -123,9 +126,10 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - NV-10.3: `e2e/guided-tour-keeps-nothing.spec.ts`, `e2e/guided-tour-no-agent-tools.spec.ts`, `server/guided-tour.spec.ts`
   - NV-10.4 and NV-10.5: `e2e/guided-tour-steps.spec.ts`, `server/guided-tour-steps.spec.ts`, and `e2e/guided-tour-preview.spec.ts` for the preview
   - NV-10.6: `e2e/guided-tour-keyboard.spec.ts`, `scripts/bundle-size.test.ts`
-- For `offline-app`: this part adds to `browser-diagram-list.svelte` two imports, one constant and the snippet `offer`, and to `start-page-frame.svelte` the snippet's place.
+  - With the installed app (PG-18.2, PG-18.4, PG-18.5, PG-18.7): `offline/guided-tour.spec.ts`; the order in Help: `offline/install-app.spec.ts`, `e2e/install-app-preview.spec.ts` and `editor-commands.test.ts`
+- Files that the system hands over needed no code: only a page that began at the start page takes them (D19 of `offline-app`), and the manifest asks for a window for each file. A browser that does not know that wish would open a file in place of the tour when the tour was begun from the start page's card, as it does with an open diagram.
 - What `/tour` keeps, and where: D13 to D15. View > Theme and the system clipboard are the two things that outlast it. The card's answer is under `dbtablesketch.tour-offer`, on a server with the account's id behind it.
 - The changelog's line names the card now, `11-ui-architecture.md` has the card and the keyboard, and the comparison's row is from part 2.
-- Decisions: D1 to D27.
+- Decisions: D1 to D30.
 - Files: `apps/web/src/lib/features/guided-tour/` (`tour-offer.svelte.ts`, `tour-offer-card.svelte`, `tour-step-bubble.svelte`, `tour-end.svelte`), `features/dashboard/` (`dashboard-tour-offer.svelte`, `has-any-diagram.ts`), `scripts/bundle-size.ts`.
 - Open questions: none.
