@@ -9,7 +9,7 @@ import { onlineShopText, openOnlineShop, storeOnlineShop } from "./diagram-steps
 import { expect, test } from "./server-fixture";
 
 /** The link of a build made from a known commit (SV-09.1). */
-const exactSourceLink = /^https:\/\/github\.com\/shibbirweb\/dbtablesketch\/tree\/[0-9a-f]{40}$/;
+const exactSourceLink = /^https:\/\/github\.com\/dbtablesketch\/dbtablesketch\/tree\/[0-9a-f]{40}$/;
 
 /** A modified build's own source, as an admin would set it. */
 const modifiedSourceUrl = "https://git.example.com/fork";

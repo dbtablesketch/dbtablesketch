@@ -9,7 +9,7 @@ describe("releaseChannelsOf", () => {
     channel: "beta",
     releaseDate: "2027-01-20",
     notesUrl: "https://example.test/beta",
-    dockerImage: "ghcr.io/shibbirweb/dbtablesketch:beta",
+    dockerImage: "ghcr.io/dbtablesketch/dbtablesketch:beta",
     dockerTag: "beta",
     archives: [],
     sha256SumsUrl: "https://example.test/beta/SHA256SUMS",
@@ -18,19 +18,19 @@ describe("releaseChannelsOf", () => {
     ...beta,
     version: "0.1.0",
     channel: "stable",
-    dockerImage: "ghcr.io/shibbirweb/dbtablesketch:latest",
+    dockerImage: "ghcr.io/dbtablesketch/dbtablesketch:latest",
     dockerTag: "latest",
   };
 
   test("WS-07.3 before the first stable release only the beta has an image", () => {
     const channels = releaseChannelsOf(beta);
     expect(channels.stable).toBeNull();
-    expect(channels.beta?.dockerImage).toBe("ghcr.io/shibbirweb/dbtablesketch:beta");
+    expect(channels.beta?.dockerImage).toBe("ghcr.io/dbtablesketch/dbtablesketch:beta");
   });
 
   test("WS-07.3 a stable stands beside the newer beta, or alone", () => {
     const channels = releaseChannelsOf({ ...stable, newerBeta: beta });
-    expect(channels.stable?.dockerImage).toBe("ghcr.io/shibbirweb/dbtablesketch:latest");
+    expect(channels.stable?.dockerImage).toBe("ghcr.io/dbtablesketch/dbtablesketch:latest");
     expect(channels.beta?.version).toBe("0.2.0-beta.1");
     expect(releaseChannelsOf(stable).beta).toBeNull();
   });

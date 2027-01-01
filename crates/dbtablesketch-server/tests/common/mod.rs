@@ -344,7 +344,7 @@ pub fn published_release(version_tag: &str) -> PublishedRelease {
         is_draft: false,
         published_at: fixed_now(),
         notes: format!("Notes for {version_tag}."),
-        url: format!("https://github.com/shibbirweb/dbtablesketch/releases/tag/{version_tag}"),
+        url: format!("https://github.com/dbtablesketch/dbtablesketch/releases/tag/{version_tag}"),
     }
 }
 

@@ -2,7 +2,8 @@
 // non-feature issues (spikes, planning, upkeep). Feature issues come from the plan docs
 // (plan.ts); everything here is the fixed part.
 
-export const repository = "shibbirweb/dbtablesketch";
+export const repository = "dbtablesketch/dbtablesketch";
+/** The board stays with the account that made it: it did not move with the repository (D43). */
 export const projectOwner = "shibbirweb";
 export const projectTitle = "DBTableSketch roadmap";
 export const docsBaseUrl = `https://github.com/${repository}/blob/develop/docs/plans`;

@@ -84,7 +84,7 @@ is out, there is no switch, and the site has the newest changes.
 
 A server runs the release you installed. Its **Help** menu leads to these docs, which can
 describe something that an older release does not have. The [release
-notes](https://github.com/shibbirweb/dbtablesketch/releases) say what came with each
+notes](https://github.com/dbtablesketch/dbtablesketch/releases) say what came with each
 release, and the [changelog](../../CHANGELOG.md) lists every change.
 
 ## Next steps

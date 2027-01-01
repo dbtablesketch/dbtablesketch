@@ -6,7 +6,7 @@ body:
         Thanks for asking. Answers come faster with the details below.
 
         - Look in the [docs](https://dbtablesketch.com/docs/) and search the existing discussions first.
-        - Found a bug? [Open an issue](https://github.com/shibbirweb/dbtablesketch/issues/new/choose) instead.
+        - Found a bug? [Open an issue](https://github.com/dbtablesketch/dbtablesketch/issues/new/choose) instead.
         - Never post secrets: passwords, tokens, connection strings or private schemas.
   - type: textarea
     id: goal

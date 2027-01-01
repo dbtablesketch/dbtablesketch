@@ -26,7 +26,7 @@ const changelogMarkdown = [
   "- Catch email over SMTP.",
   "- Show the OTP beside each email.",
   "",
-  "[0.1.0]: https://github.com/shibbirweb/dbtablesketch/releases/tag/v0.1.0",
+  "[0.1.0]: https://github.com/dbtablesketch/dbtablesketch/releases/tag/v0.1.0",
   "",
 ].join("\n");
 

@@ -5,11 +5,11 @@
 ## Quick reference
 
 - **Website and docs**: [dbtablesketch.com](https://dbtablesketch.com), [Run it with Docker](https://dbtablesketch.com/docs/self-hosting/docker/)
-- **Source code**: [github.com/shibbirweb/dbtablesketch](https://github.com/shibbirweb/dbtablesketch)
-- **Questions**: [Discussions](https://github.com/shibbirweb/dbtablesketch/discussions)
-- **Bug reports**: [Issues](https://github.com/shibbirweb/dbtablesketch/issues/new/choose)
+- **Source code**: [github.com/dbtablesketch/dbtablesketch](https://github.com/dbtablesketch/dbtablesketch)
+- **Questions**: [Discussions](https://github.com/dbtablesketch/dbtablesketch/discussions)
+- **Bug reports**: [Issues](https://github.com/dbtablesketch/dbtablesketch/issues/new/choose)
 - **Processors**: `linux/amd64`, `linux/arm64`
-- **Also at**: `ghcr.io/shibbirweb/dbtablesketch`, the same image with the same tags
+- **Also at**: `ghcr.io/dbtablesketch/dbtablesketch`, the same image with the same tags
 
 ## Supported tags
 
@@ -102,4 +102,4 @@ docker compose up -d
 
 ## License
 
-[Apache-2.0](https://github.com/shibbirweb/dbtablesketch/blob/develop/LICENSE)
+[Apache-2.0](https://github.com/dbtablesketch/dbtablesketch/blob/develop/LICENSE)

@@ -74,7 +74,7 @@ commands with the address of your database server.
 ## Upgrade
 
 1. Read the
-   [release notes](https://github.com/shibbirweb/dbtablesketch/releases).
+   [release notes](https://github.com/dbtablesketch/dbtablesketch/releases).
 2. Make a backup.
 3. Replace the server:
 
@@ -89,9 +89,9 @@ commands with the address of your database server.
    with the command you used the first time:
 
    ```sh
-   docker pull ghcr.io/shibbirweb/dbtablesketch:latest
+   docker pull ghcr.io/dbtablesketch/dbtablesketch:latest
    docker rm -f dbtablesketch
-   docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:latest
+   docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/dbtablesketch/dbtablesketch:latest
    ```
 
    A server that runs from a [file](./binaries.md): stop it, put the new file in
@@ -109,8 +109,9 @@ Accounts, diagrams and settings come along from every beta, also when you skip s
 
 1. **Make a backup first.** A beta does not start on a database that 1.0.0 has updated,
    so the backup is your [way back](#going-back).
-2. Change the tag `beta` to `latest`, in the `image` line of `compose.yaml` or in your
-   `docker run` command. The tag `beta` does not lead to 1.0.0.
+2. Change the image to `ghcr.io/dbtablesketch/dbtablesketch:latest`, in the `image` line
+   of `compose.yaml` or in your `docker run` command. The tag `beta` does not lead to
+   1.0.0, and the [old address](#the-images-address) gets no new versions.
 3. Replace the server, with the commands [above](#upgrade).
 4. Ask people to reload the diagrams they have open. The editor offers it too.
 
@@ -124,7 +125,18 @@ Two things to know afterwards:
 If you ran a beta from a file, take the [file of 1.0.0](./binaries.md) in its place, or
 move to Docker.
 
-To go on testing betas, keep the tag `beta`.
+To go on testing betas, keep the tag `beta`, at the new address.
+
+### The image's address
+
+The image moved with the project, from `ghcr.io/shibbirweb/dbtablesketch` to
+`ghcr.io/dbtablesketch/dbtablesketch`. Versions up to `0.1.0-beta.4` are only at the old
+address, and every later one is only at the new one. If your `compose.yaml` or your
+`docker run` command has the old address, change it once: until then `docker pull` and
+`docker compose pull` bring nothing new.
+
+A server of a version up to `0.1.0-beta.4` says **Could not check for updates**. That
+ends with the upgrade. On Docker Hub the address is the same as before.
 
 ### From a file to Docker
 
@@ -160,7 +172,8 @@ says so and changes nothing. To go back you need the backup from before the
 upgrade. It works with the version it was made with, and with every newer one.
 
 1. Put the old version in place of the new one, by its number instead of `latest`.
-   In these examples it is `0.1.0-beta.4`.
+   In these examples it is `0.1.0-beta.4`, which is at the
+   [old address](#the-images-address).
 
    With Compose, change the `image` line in `compose.yaml` to
    `ghcr.io/shibbirweb/dbtablesketch:0.1.0-beta.4`, then:

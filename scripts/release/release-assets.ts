@@ -57,7 +57,7 @@ import Ajv2020, { type ValidateFunction } from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 
 import { formatVersion, parseVersion, workspaceVersion } from "../version";
-import { imageName, type ReleaseChannel, releaseChannelOf } from "./docker-tags";
+import { imageNameOf, type ReleaseChannel, releaseChannelOf } from "./docker-tags";
 import { copyReferenceFiles, referenceFiles, referenceFolderProblems } from "./reference-files";
 
 const repositoryRoot = join(import.meta.dir, "..", "..");
@@ -358,9 +358,9 @@ export type ReleaseManifest = {
   archives: ArchiveRecord[];
 };
 
-/** The Docker image a channel's manifest names: `beta` for a beta, `latest` for a stable (SV-02.2). */
-export function dockerImageFor(channel: ReleaseChannel): string {
-  return `${imageName}:${channel === "beta" ? "beta" : "latest"}`;
+/** The Docker image a release's manifest names: `beta` for a beta, `latest` for a stable (SV-02.2). */
+export function dockerImageFor(version: string, channel: ReleaseChannel): string {
+  return `${imageNameOf(version)}:${channel === "beta" ? "beta" : "latest"}`;
 }
 
 /** The release-manifest.json content (DR-05.6, D3); throws when the channel is not the version's. */
@@ -383,7 +383,7 @@ export function releaseManifest({
     version,
     channel,
     release_date: releaseDate,
-    docker_image: dockerImageFor(channel),
+    docker_image: dockerImageFor(version, channel),
     archives,
   };
 }
@@ -416,10 +416,9 @@ export function manifestProblems(manifest: unknown): string[] {
   if (checked.channel !== versionChannel) {
     problems.push(`/channel ${checked.channel} differs from the version's ${versionChannel}`);
   }
-  if (checked.docker_image !== dockerImageFor(checked.channel)) {
-    problems.push(
-      `/docker_image ${checked.docker_image} is not ${dockerImageFor(checked.channel)}`,
-    );
+  const expectedImage = dockerImageFor(checked.version, checked.channel);
+  if (checked.docker_image !== expectedImage) {
+    problems.push(`/docker_image ${checked.docker_image} is not ${expectedImage}`);
   }
   for (const releaseTarget of releaseTargets) {
     const records = checked.archives.filter((record) => record.target === releaseTarget.target);

@@ -4,11 +4,11 @@ Thanks for helping. DBTableSketch gets better by what people report and ask for,
 
 | You have | Where it goes |
 | --- | --- |
-| A bug | [The bug report form](https://github.com/shibbirweb/dbtablesketch/issues/new/choose) |
-| A feature you miss | [The feature request form](https://github.com/shibbirweb/dbtablesketch/issues/new/choose), or [Ideas](https://github.com/shibbirweb/dbtablesketch/discussions/categories/ideas) when you want to talk about it first |
-| A security problem | [A private report](https://github.com/shibbirweb/dbtablesketch/security/advisories/new), never a public issue ([security policy](SECURITY.md)) |
-| Docs that are wrong or unclear | [The docs form](https://github.com/shibbirweb/dbtablesketch/issues/new/choose) |
-| A question | [Q&A](https://github.com/shibbirweb/dbtablesketch/discussions/categories/q-a) |
+| A bug | [The bug report form](https://github.com/dbtablesketch/dbtablesketch/issues/new/choose) |
+| A feature you miss | [The feature request form](https://github.com/dbtablesketch/dbtablesketch/issues/new/choose), or [Ideas](https://github.com/dbtablesketch/dbtablesketch/discussions/categories/ideas) when you want to talk about it first |
+| A security problem | [A private report](https://github.com/dbtablesketch/dbtablesketch/security/advisories/new), never a public issue ([security policy](SECURITY.md)) |
+| Docs that are wrong or unclear | [The docs form](https://github.com/dbtablesketch/dbtablesketch/issues/new/choose) |
+| A question | [Q&A](https://github.com/dbtablesketch/dbtablesketch/discussions/categories/q-a) |
 
 Everybody who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
@@ -21,7 +21,7 @@ Everybody who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
 - **One thing in each issue.** Look first whether somebody has reported it, and add to that one.
 - **No secrets:** no passwords, tokens, connection strings or real customer data.
 
-Every planned feature is an issue with an ID in its title, for example `(TB-11)`, grouped by [milestone](https://github.com/shibbirweb/dbtablesketch/milestones). A thumbs up there tells us that you want it too.
+Every planned feature is an issue with an ID in its title, for example `(TB-11)`, grouped by [milestone](https://github.com/dbtablesketch/dbtablesketch/milestones). A thumbs up there tells us that you want it too.
 
 ## Build it yourself
 

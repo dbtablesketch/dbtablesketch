@@ -625,7 +625,7 @@ describe("the release build", () => {
     const imageAttest = stepNamed(dockerWorkflow, "release-manifest", "Attest the image");
     expect(imageAttest.uses).toStartWith(attestAction);
     expect(imageAttest.with).toEqual({
-      "subject-name": "ghcr.io/shibbirweb/dbtablesketch",
+      "subject-name": "ghcr.io/dbtablesketch/dbtablesketch",
       "subject-digest": "${{ steps.image_digest.outputs.digest }}",
       "push-to-registry": true,
       "create-storage-record": false,
@@ -649,7 +649,7 @@ describe("the release build", () => {
     );
     const imageVerify = stepNamed(releaseWorkflow, "verify", "Verify the Docker image");
     expect(imageVerify.run).toBe(
-      'gh attestation verify "oci://ghcr.io/shibbirweb/dbtablesketch:$VERSION" --repo "$GITHUB_REPOSITORY"',
+      'gh attestation verify "oci://ghcr.io/dbtablesketch/dbtablesketch:$VERSION" --repo "$GITHUB_REPOSITORY"',
     );
     expect(imageVerify.if).toContain("needs.changes.outputs.image_version != ''");
     const verifySteps = stepsOf(releaseWorkflow, "verify");

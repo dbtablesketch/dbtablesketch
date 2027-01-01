@@ -10,7 +10,7 @@ use super::build::RunningBuild;
 use super::offer::PublishedRelease;
 
 /// The path of the project's release list on GitHub's API.
-pub const RELEASES_PATH: &str = "/repos/shibbirweb/dbtablesketch/releases";
+pub const RELEASES_PATH: &str = "/repos/dbtablesketch/dbtablesketch/releases";
 
 /// How long one request may take, connecting and reading the answer included (SV-08.3).
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);

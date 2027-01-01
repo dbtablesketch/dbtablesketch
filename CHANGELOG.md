@@ -6,6 +6,11 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- The Docker image has a new address on GitHub's registry: `ghcr.io/dbtablesketch/dbtablesketch`, in place of `ghcr.io/shibbirweb/dbtablesketch`. Change it in your `compose.yaml` or your `docker run` command, once: this release and every later one are only at the new address, and a pull from the old one brings nothing new. Versions up to 0.1.0-beta.5 stay at the old address, and Docker Hub keeps `shibbirweb/dbtablesketch`.
+- Servers of a version up to 0.1.0-beta.4 say "Could not check for updates" from now on, since the project's address on GitHub changed. Upgrade once by hand, and the check works again.
+
 ### Added
 
 - The Docker image is on Docker Hub too, as `shibbirweb/dbtablesketch`, with the same tags as on GitHub's registry.
@@ -113,7 +118,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - Preferences has a View section with an Optimized view switch, off by default and remembered in this browser: for very large diagrams it hides table rows as you zoom out (key columns below 50%, names only below 25%, plain rectangles below 15% with 500 or more tables in view) so panning stays smooth, and it takes effect at once. The self-hosted server's editor now has Preferences for it too.
 - File > Diagram settings in the editor sets the diagram's name, description, line notation, default table color (Auto or one of the 12 colors, taken by each new table), default column type (taken by new columns and a new table's id, with its params checked) and whether table comments start hidden for everyone who opens it, all applied as one undo step. Renaming keeps the diagram's link the same.
 - The Source code link (in Help > About, on the start page, and on a self-hosted server's sign-in and setup pages, so a visitor who has not signed in finds it too) opens the source of the exact version you are running: the release's tag, or the commit it was built from. A self-hosted server running a modified copy can point every source link at its own source with `DBTABLESKETCH_SOURCE_URL`.
-- DBTableSketch runs as a Docker image for amd64 and arm64: one container with every feature, port 8080 and one volume at `/data` for the database, running as a non-root user with a built-in health check. Each release publishes it as `ghcr.io/shibbirweb/dbtablesketch`, tagged with its version.
+- DBTableSketch runs as a Docker image for amd64 and arm64: one container with every feature, port 8080 and one volume at `/data` for the database, running as a non-root user with a built-in health check. Each release publishes it as `ghcr.io/dbtablesketch/dbtablesketch`, tagged with its version.
 - Each stable release comes with the server as a single file for Linux (x86_64 and ARM), macOS (Apple silicon and Intel) and Windows, packed as `dbtablesketch-<version>-<target>.tar.gz` (`.zip` for Windows) with the license and README, plus `SHA256SUMS` to check the downloads, a `release-manifest.json` listing every file, and build provenance attestations for the files and the Docker image (`gh attestation verify`). Every server file is started and tested on its own system before it is published.
 - The website has a Download page for the newest release, updated as soon as a release is published: the Docker command with a Copy button and the address to open, the server files for each system with their size and SHA-256 (your own system first) and how to check and start them, and an Install with AI prompt that walks an AI assistant through the setup. Once a release has a Docker image, the landing page links the page with a Self-host button.
 - On a self-hosted server, the admin has an Instance settings page with Public sign-up, which is off on a new server. While it is on, anyone who can reach the server can create an account at `/sign-up`, linked from the sign-in page; while it is off, the sign-up page says sign-up is closed and the sign-in page has no link to it. One account per email address.

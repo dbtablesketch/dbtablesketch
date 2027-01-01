@@ -207,7 +207,9 @@ mod tests {
             is_draft: false,
             published_at: OffsetDateTime::UNIX_EPOCH,
             notes: format!("Notes for {version_tag}"),
-            url: format!("https://github.com/shibbirweb/dbtablesketch/releases/tag/{version_tag}"),
+            url: format!(
+                "https://github.com/dbtablesketch/dbtablesketch/releases/tag/{version_tag}"
+            ),
         }
     }
 

@@ -8,7 +8,7 @@
 // copied. So a run that failed is made up for by the next one, and a run with nothing to do changes
 // nothing. The copy is the same image, both processors included, and is never built again.
 import { compareVersions, formatVersion, parseVersion, type Version } from "../version";
-import { dockerTags, imageName } from "./docker-tags";
+import { dockerTags, imageNameOf } from "./docker-tags";
 import { fetchGitHubJson } from "./github-api";
 import type { GitHubRelease } from "./published-releases";
 
@@ -41,8 +41,11 @@ export function copyMissingTags(
   copyImage: CopyImage,
 ): string[] {
   const copiedTags: string[] = [];
-  for (const tag of releaseNames.flatMap(dockerTags)) {
-    const source = `${imageName}:${tag}`;
+  const taggedReleases = releaseNames.flatMap((releaseName) =>
+    dockerTags(releaseName).map((tag) => ({ tag, releaseName })),
+  );
+  for (const { tag, releaseName } of taggedReleases) {
+    const source = `${imageNameOf(releaseName)}:${tag}`;
     const target = `${dockerHubImageName}:${tag}`;
     const sourceDigest = readDigest(source);
     if (sourceDigest === null) {

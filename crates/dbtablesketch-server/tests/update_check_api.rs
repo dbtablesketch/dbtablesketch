@@ -283,7 +283,7 @@ fn newer_release_answer(mode: &str, checked_at: &str) -> Value {
             "version": "0.2.1",
             "published_at": FIXED_NOW_TEXT,
             "notes": "Notes for v0.2.1.",
-            "url": "https://github.com/shibbirweb/dbtablesketch/releases/tag/v0.2.1",
+            "url": "https://github.com/dbtablesketch/dbtablesketch/releases/tag/v0.2.1",
         },
     })
 }

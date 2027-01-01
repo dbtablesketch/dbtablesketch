@@ -233,11 +233,11 @@ dbtablesketch.com unregistered. Register the domain soon.
 | Where | Name |
 | --- | --- |
 | Product | DBTableSketch |
-| Repository | https://github.com/shibbirweb/dbtablesketch |
+| Repository | https://github.com/dbtablesketch/dbtablesketch |
 | Static mode URL | https://dbtablesketch.com/app/, with the website at the root (the owner's domain, 2027-01-01, #1567; before it https://shibbir.me/dbtablesketch/, which redirects) |
 | Rust crates | `dbtablesketch-core`, `dbtablesketch-server` |
 | npm package (frontend) | `dbtablesketch` |
-| Docker image | `ghcr.io/shibbirweb/dbtablesketch` |
+| Docker image | `ghcr.io/dbtablesketch/dbtablesketch` |
 | Server binary | `dbtablesketch` (optional short alias `dbts`) |
 
 Note: on its own domain the site is served at `/`. Without one, GitHub Pages
@@ -2453,7 +2453,12 @@ as at many open source apps, with Open Source Collective as the host.
 - So the repository moves to the GitHub organization `dbtablesketch`, before 1.0.0,
   since people have the addresses in their setups afterwards. GitHub redirects the old
   links. Its registry does not move with it: images from then on are at
-  `ghcr.io/dbtablesketch/dbtablesketch`, and the betas stay where they are
+  `ghcr.io/dbtablesketch/dbtablesketch`, and the betas stay where they are. One rule,
+  `imageNameOf` in `scripts/release/docker-tags.ts`, says which version is where
+- What keeps the old address: the `$id` of the file format's JSON Schema and the
+  namespace of a diagram inside an SVG, since files and tools out there have them, and
+  the project board, which belongs to the account `shibbirweb`
+- The steps are in `08-releases.md`, The move to the organization
 - Docker Hub stays `shibbirweb/dbtablesketch` (D42)
 - The owner applies some weeks after 1.0.0, with numbers to show. Until there is an
   address, the block on the website stays hidden (`SUPPORT_ADDRESS`)
