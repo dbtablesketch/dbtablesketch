@@ -120,7 +120,10 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - DM-12.7: `server/diagram-lock-review.spec.ts`, `e2e/diagram-lock-what-works.spec.ts` and the server's Rust tests.
   - DM-12.8: `server/diagram-lock-lists.spec.ts`, `server/diagram-lock.spec.ts`, `e2e/diagram-lock-list.spec.ts`.
   - DM-12.9: `e2e/read-only-tab.spec.ts`, `e2e/diagram-lock-keyboard.spec.ts`, `server/read-only-tab.spec.ts`, `e2e/diagram-lock-preview.spec.ts`, `editor-commands.test.ts`.
-- Left: read what the run on `b5f8ea28` shows (the first with the Rust tests of parts 4 and 5 and the Playwright tests of parts 1, 3 and 5) and mend it before this commit is pushed, since the push cancels that run; then #1482 in develop and develop in this branch, every check on the head, the description and `gh pr ready`.
+- What the run on `b5f8ea28` showed, the first with the tests of parts 1, 3, 4 and 5: every server e2e shard, every parity shard and five of six app shards passed. Three tests had mistakes of their own, mended in two commits and not run again yet: the two of DM-12.5 with a live batch did not read the `access` message that follows a refusal for the level (RT-04.2), and the one of DM-12.1 with a full storage expected the server build's "not saved".
+- `performance` on `b5f8ea28` missed 50 ms in three tests: RT-08.7 (51 ms, of #1482), PF-04.1 (63 ms, 57 of them not the editor's own) and PR-03.7 (67 ms, which the draft #1503 works on). Nothing in the log names the lock, and that is no proof: look whether the same ones miss again. None is mended here.
+- `js` on `b5f8ea28`: 1,163,085 bytes of JavaScript in total, `core.wasm` 490,673 of 491,000, the first load 182,960 of 190,000.
+- Left: the check runs of this push; then #1482 in develop and develop in this branch, every check on the head, the description and `gh pr ready`.
 - `js` stays red on the app's total JavaScript until #1482 is in develop (1,160,000 to 1,170,000 bytes).
 - Known limit: when a person is offline while the diagram is locked and unlocked again, the list can name a change as not applied that the server took, as RT-04.5 can for other refusals. Nothing is lost.
 - A recovery offer that is still open when the tab is made read-only can still be restored: it is the person's own unsaved work, as Save is.
