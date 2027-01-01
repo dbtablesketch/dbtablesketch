@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 import { DbmlLine } from "./dbml-line";
+import { crowsFootPath, oneMarkPath, rowMiddle } from "./relationship-marks";
 import { schemaHeaderHeight, schemaRowHeight, SchemaTableCard } from "./schema-table-card";
 import { TintedGrid, tintStyle } from "./table-tint";
 
@@ -19,23 +20,6 @@ const usersTable = { left: 20, top: 24, width: 196 };
 const diagramsTable = { left: 334, top: 24, width: 206 };
 const tablesTable = { left: 20, top: 242, width: 216 };
 const codeWindow = { left: 284, top: 236, width: 256 };
-
-/** The vertical middle of a column's row on the board. */
-function rowMiddle(tableTop: number, rowIndex: number): number {
-  return tableTop + schemaHeaderHeight + rowIndex * schemaRowHeight + schemaRowHeight / 2;
-}
-
-/** Crow's foot ("many") where a line enters a table at (x, y) from the given side. */
-function crowsFootPath(x: number, y: number, fromSide: "left" | "right"): string {
-  const direction = fromSide === "right" ? 1 : -1;
-  const spread = 10 * direction;
-  return `M${x + spread} ${y} L${x} ${y - 6} M${x + spread} ${y} L${x} ${y + 6} M${x + spread} ${y} L${x} ${y}`;
-}
-
-/** A single bar ("one") across a line at (x, y). */
-function oneMarkPath(x: number, y: number, isVertical = false): string {
-  return isVertical ? `M${x - 6} ${y} H${x + 6}` : `M${x} ${y - 6} V${y + 6}`;
-}
 
 /** The whole schema as code mode writes it. */
 const schemaCode = [

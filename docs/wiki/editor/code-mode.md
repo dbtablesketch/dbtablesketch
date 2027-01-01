@@ -1,5 +1,6 @@
 ---
 title: Code mode
+searchTitle: Write a database schema as DBML code
 description: Write the schema as DBML beside the canvas, with completion, errors in plain words and formatting. Code and canvas always follow each other.
 ---
 

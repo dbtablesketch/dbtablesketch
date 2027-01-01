@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 
 import { docsPageOrder } from "../../lib/docs/docs-page-order";
+import { siteOrigin } from "../../lib/site-address";
 import { basePath } from "../../playwright.config";
 
 const wikiFolder = join(import.meta.dirname, "..", "..", "..", "docs", "wiki");
@@ -22,6 +23,17 @@ export function siteStartPaths(siteBasePath = basePath): string[] {
     `${siteBasePath}/llms.txt`,
     `${siteBasePath}/llms-full.txt`,
   ];
+}
+
+/**
+ * The paths a text for AI agents links on this site. Its addresses are whole (#1586), and the site
+ * under test answers them at another origin.
+ */
+export function linkedSitePaths(text: string): string[] {
+  return [...text.matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)]
+    .map(([, address = ""]) => new URL(address))
+    .filter(({ origin }) => origin === siteOrigin)
+    .map(({ pathname }) => pathname);
 }
 
 /** Whether a path is in the site's version at `siteBasePath`: /next/ is no part of the root's. */
@@ -88,15 +100,16 @@ export async function crawlSite(
       expect(response.headers()["content-type"], `${path} is no picture`).toBe("image/webp");
       continue;
     }
+    // The examples link their diagrams in full size.
+    if (path.endsWith(".svg")) {
+      expect(response.headers()["content-type"], `${path} is no picture`).toContain(
+        "image/svg+xml",
+      );
+      continue;
+    }
     if (path.endsWith(".txt") || path.endsWith(".md")) {
-      const markdownLinks = [...(await response.text()).matchAll(/\]\((\/[^)\s]+)\)/g)];
-      for (const markdownLink of markdownLinks) {
-        // The targets are absolute paths; drop any # part.
-        const linkedPath = (markdownLink[1] ?? "").split("#")[0] ?? "";
-        if (linkedPath.startsWith(`${basePath}/`)) {
-          queue.push(linkedPath);
-        }
-      }
+      const linkedPaths = linkedSitePaths(await response.text());
+      queue.push(...linkedPaths.filter((linkedPath) => linkedPath.startsWith(`${basePath}/`)));
       continue;
     }
     await page.goto(path);

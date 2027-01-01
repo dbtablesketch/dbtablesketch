@@ -1,5 +1,6 @@
 ---
 title: Your own AI
+searchTitle: Design a schema with the AI you already use
 description: Ask any AI chat about your diagram, look at the changes it suggests before you apply them, and let an AI agent in your browser work with the open diagram.
 ---
 

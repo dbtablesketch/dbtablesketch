@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import type { Node } from "fumadocs-core/page-tree";
 
 import { pageAddress } from "../site-address";
-import { docsBreadcrumbData } from "../structured-data";
+import { breadcrumbData } from "../structured-data";
 import { docsTrail } from "./docs-trail";
 
 const children: Node[] = [
@@ -35,7 +35,7 @@ test("the docs' first page and a page without a folder have a shorter trail", ()
 });
 
 test("the trail's structured data counts from one, with the address of each step", () => {
-  const data = docsBreadcrumbData(docsTrail("/docs/editor/import", { children }));
+  const data = breadcrumbData(docsTrail("/docs/editor/import", { children }));
   expect(data.itemListElement.map(({ position }) => position)).toEqual([1, 2, 3, 4]);
   expect(data.itemListElement.at(-1)).toMatchObject({
     name: "Import",

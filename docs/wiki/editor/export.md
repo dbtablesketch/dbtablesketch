@@ -1,5 +1,6 @@
 ---
 title: Export
+searchTitle: Laravel, AdonisJS and SQL export
 description: Get SQL, DBML, Laravel or AdonisJS files, documentation, an image, a PDF or an HTML file out of a diagram, for all of it or a part, and what each format can and cannot hold.
 ---
 

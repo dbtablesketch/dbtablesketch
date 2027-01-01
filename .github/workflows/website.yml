@@ -66,6 +66,8 @@ jobs:
   build:
     name: website build
     needs: changes
+    outputs:
+      changed_addresses: ${{ steps.changed_pages.outputs.addresses }}
     env:
       # The repository variable OFFLINE_APP=false takes a broken service worker back, in the stable
       # app and the beta (PG-18.8; 08-releases.md, Taking the service worker back).
@@ -176,6 +178,13 @@ jobs:
           path: website/test-results/**/usage-question-*.png
           if-no-files-found: ignore
           retention-days: 3
+      # For IndexNow in the job `live`, while the live site still has the old pages. The sitemap has
+      # the pages of the stable or only site alone.
+      - if: needs.changes.outputs.is_deploy == 'true' && needs.changes.outputs.website == 'true'
+        id: changed_pages
+        name: Find the pages that this deploy changes
+        continue-on-error: true
+        run: bun scripts/index-now.ts --find-changed website/out
       - if: needs.changes.outputs.is_deploy == 'true' && needs.changes.outputs.website == 'true'
         name: Upload the site for GitHub Pages
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
@@ -205,7 +214,7 @@ jobs:
   # The same Playwright tests against the deployed site (WS-01.1).
   live:
     name: website live
-    needs: [changes, deploy]
+    needs: [changes, build, deploy]
     # ubuntu-24.04, not ubuntu-latest (26.04): Playwright's --with-deps fonts are missing there (#548).
     runs-on: ubuntu-24.04
     steps:
@@ -245,6 +254,13 @@ jobs:
           exit 1
         env:
           SITE_URL: ${{ needs.deploy.outputs.page_url }}
+      # A failure is a warning: the site is up, and search engines find the pages later by themselves.
+      - if: needs.changes.outputs.is_deploy == 'true' && needs.build.outputs.changed_addresses != ''
+        name: Tell search engines which pages changed (IndexNow)
+        continue-on-error: true
+        run: bun scripts/index-now.ts --send
+        env:
+          CHANGED_ADDRESSES: ${{ needs.build.outputs.changed_addresses }}
       - if: needs.changes.outputs.is_deploy == 'true'
         name: Test the live site
         working-directory: website

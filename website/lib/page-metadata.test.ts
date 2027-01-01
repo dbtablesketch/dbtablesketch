@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 
+import { examplePages, examplePath, examplesOverview } from "./examples/example-pages";
 import { pageMetadata, siteDescription, siteTitle } from "./page-metadata";
 import { referencePagesOf } from "./reference/reference-pages";
+import { searchPages } from "./search-pages/search-pages";
 import { pageAddress, siteAddress } from "./site-address";
 import { sitemapPages } from "./sitemap-pages";
 import { appStructuredData, structuredDataText } from "./structured-data";
@@ -43,22 +45,36 @@ test("search results may show a large picture of the stable site, and the beta s
 });
 
 test("the sitemap has every page once, and Download only while there is one", () => {
-  const docsPaths = ["/docs", "/docs/getting-started"];
+  const docsPages = [
+    { path: "/docs", lastModified: "2026-12-30" },
+    { path: "/docs/getting-started" },
+  ];
   const withRelease = sitemapPages({
-    docsPaths,
+    docsPages,
     newestReleaseDate: "2026-12-29",
     hasDownloadPage: true,
     referencePages: [],
   });
   expect(withRelease.map((page) => page.url)).toEqual(
-    ["/", "/download/", "/changelog/", "/privacy/", "/docs/", "/docs/getting-started/"].map(
-      pageAddress,
-    ),
+    [
+      "/",
+      "/download/",
+      "/changelog/",
+      "/privacy/",
+      ...searchPages.map(({ path }) => path),
+      examplesOverview.path,
+      ...examplePages.map(({ id }) => examplePath(id)),
+      "/docs/",
+      "/docs/getting-started/",
+    ].map(pageAddress),
   );
   expect(withRelease[1]!.lastModified).toBe("2026-12-29");
+  // A docs page has its own day, and none where it is not known.
+  expect(withRelease.at(-2)).toEqual({ url: pageAddress("/docs/"), lastModified: "2026-12-30" });
+  expect(withRelease.at(-1)).toEqual({ url: pageAddress("/docs/getting-started/") });
 
   const withoutRelease = sitemapPages({
-    docsPaths,
+    docsPages: [{ path: "/docs" }],
     newestReleaseDate: null,
     hasDownloadPage: false,
     referencePages: [],
@@ -74,7 +90,7 @@ test("WS-08.3 the sitemap has the reference pages the site has", () => {
     mcpToolsText: "{}",
   });
   const pages = sitemapPages({
-    docsPaths: [],
+    docsPages: [],
     newestReleaseDate: "2026-12-29",
     hasDownloadPage: true,
     referencePages,

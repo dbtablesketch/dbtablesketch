@@ -40,7 +40,7 @@ export function WorksWithSection() {
         </div>
       </DialectSwitch>
       <DocsLinks
-        links={[{ docsPath: "/docs/editor/databases/", label: "How databases differ" }]}
+        searchPageIds={["postgresql-er-diagram", "mysql-er-diagram"]}
         tint={tintStyle("blue")}
       />
     </section>

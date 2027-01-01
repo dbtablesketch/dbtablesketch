@@ -68,8 +68,12 @@ test.describe("Search engines", () => {
     }
   });
 
-  test("a docs page says where it is in the docs", async ({ page }) => {
+  test("a docs page says where it is in the docs, and more in its title than in its heading", async ({
+    page,
+  }) => {
     await page.goto(`${basePath}/docs/editor/import/`);
+    await expect(page).toHaveTitle("Import SQL, DBML or schema.rb into a diagram | DBTableSketch");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Import");
     const text = await page.locator('script[type="application/ld+json"]').textContent();
     const data = JSON.parse(text ?? "") as {
       "@type": string;
