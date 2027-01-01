@@ -136,6 +136,7 @@ CREATE INDEX tickets_unsolved
       "Domains, composite types, materialized views and row level security are skipped",
     ],
   },
+  questionsTitle: "Questions about PostgreSQL diagrams",
   questions: [
     {
       id: "partitioned-tables",

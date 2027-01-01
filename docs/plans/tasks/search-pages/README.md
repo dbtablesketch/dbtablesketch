@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 The frame, and SQL to ER diagram (2027-01-02; CI on the commit still open)
 - [x] Part 3 DBML editor, PostgreSQL and MySQL (2027-01-02; CI on the commit still open)
 - [x] Part 4 Diagrams to look at and open (2027-01-02; committed and not pushed, CI still open)
-- [ ] Part 5 AI, Laravel migrations, and ready
+- [x] Part 5 AI, Laravel migrations, and ready (2027-01-02; pushed, the pull request is ready once every check on the head commit has passed)
 
 ## Decisions
 
@@ -89,22 +89,17 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D9 (2027-01-02, part 4): Open in the app is a snapshot link (`/app/#snapshot=`) of the template's own file, made while the site is built. Reason: the app has no address for a template, and a link with SQL or DBML would lose the layout. It takes the template of the checkout that the app beside the page is built from, so a stable app never gets a newer file format.
 - D10 (2027-01-02, part 4): the pictures are SVG files in both themes, drawn by the app's own image export, and the SQL is the app's own export. `website/scripts/write-example-diagrams.ts` writes them, and a unit test compares them. Reason: a changed template changes its page.
 - D11 (2027-01-02, part 4): each design decision carries the SQL it stands on, and a test looks for it in the export. Reason: the sentence stays true of the tables.
+- D12 (2027-01-02, part 5): a page can have one text beside its example (`exampleText`): the app's own prompt, made by `writePrompt`, and the migration, compared with the Laravel exporter. Reason: both are what the visitor came for, and a test fails when the app writes something else.
+- D13 (2027-01-02, part 5): a section of the landing page leads to the search page of its subject in place of a docs button (SQL, DBML, AI, and PostgreSQL with MySQL). The SQL section keeps its docs button for the export formats. Reason: one button for each subject; the docs pages are linked from the questions and the search pages.
 
 ## Handoff
 
-- Done: parts 1 to 4. `/examples/` and a page for each of the five templates: picture, every table with a line, three decisions with their SQL, the SQL for PostgreSQL and MySQL, and Open in the app. They are in the sitemap, `/llms.txt`, the breadcrumb and the usage names; the footer has `/examples/`. Each search page leads to an example (`relatedExample`) and each example to a search page (`relatedSearchPage`).
-- Checked on the laptop: eslint on the changed files; all unit tests in `website/lib`; no sideways overflow from 320 to 1440 on `/examples/` and `/examples/online-shop/`; pictures of both, of the school at 390 in dark, and of the drawings looked at.
-- Not run yet: type check, build and Playwright, so nobody has clicked Open in the app yet; a unit test unpacks each link with the app's own code. New: `website/tests/e2e/examples.spec.ts`; `site-crawl.ts` now takes `.svg` files.
-- CI: the Website run 53179356116 on part 3's `6da382ca` was still building at the end of part 4, so nothing of it was mended. Part 5 reads it, or the run after the next push, first. The other runs on that commit were cancelled by the adviser and are no failures.
-- Part 4 is committed and not pushed, with the two commits before it; the adviser pushes when the runners are free.
-- For the adviser, outside this plan (`apps/web` and the Rust core): SQL converted from PostgreSQL to MySQL can be refused. By MySQL's documented rules, not run against a server: `gen_random_uuid()` stays as a default (Online shop); a check names an AUTO_INCREMENT column (`tasks_not_its_own_parent`, Project tracker); and two foreign keys with two columns point to keys in another column order (`orders_shipping_address_fkey`, `tasks_assignee_fkey`). Both pages say what to change by hand (`sqlNotes`); once the app writes it right, take those notes out. CI runs each template only on its own database (TP-01.5).
-- After a change of a template or of the export: `bun scripts/write-example-diagrams.ts` in `website/`. A new template needs its id in `example-ids.ts`, a file in `lib/examples/pages/` and a usage name.
-- The online shop's yellow note has more text than fits on it, so its last line is cut in the picture.
-- Checked by the adviser on the page of the online shop, its texts and the project tracker's were read and looked at; the Website run on part 3 failed on a type check
-- Left: part 5.
-- To add a search page: a file in `website/lib/search-pages/pages/`, its entry in `searchPages` and its id in `SearchPageId` (`search-pages.ts`), and a name in `packages/usage-analytics/src/usage-names.ts` (a test fails without it). Sitemap, `/llms.txt`, footer, route and the e2e tests follow from the list.
-- The drawn example of a search page: `tables` have a place on a board of 520 by 380, tables one above the other are joined around their right side, so leave about 20 free there. A table in a schema is named with it (`accounts.teams`). `groups` and `notes` are drawn too. A unit test compares all of it with what the app's core reads; a warning must stand in `importLog`.
-- Texts of the layouts themselves are on every page and are not compared. Nothing on these pages is about a server, since a build without a release has none (WS-07.9).
-- Decisions: D1 to D11.
-- Files: `website/lib/examples/`, `website/components/examples/`, `website/public/examples/`, `website/lib/search-pages/`, `website/components/search-pages/` (`breadcrumb.tsx` and `schema-text.tsx` are shared), `website/app/(search)/`. Picture tool: `~/prefetch/dbtablesketch/search-pages/look.ts` (`PAGE=/path/`, dev server on 5190); `svg-look.ts` beside it takes pictures of the SVG files.
-- Open questions: none. No changelog line yet for the search pages and examples: part 5 decides on one for all of them. The beta's banner on a search page leads to the stable site's first page and not to the same page (`website/lib/stable-page.ts`), since a stable release may not have it. After the merge look at the two IndexNow steps in `website build` and `website live` (part 1; a failure is a warning there).
+- Done: all five parts. New in part 5: `/ai-er-diagram/` (the prompt to copy, an answer and its diagram) and `/laravel-migration-generator/` (two tables and the migration the app writes), the landing page's links, a heading of its own over the questions of each page, one changelog line for all pages, and the section Search pages and examples in `07-site.md`.
+- The failed type check of run 53179356116 was in `website/lib/search-pages/wasm-core-in-process.ts` and is mended. When a fixture build fails, `build-fixture-sites.ts` now runs the type check alone, so its errors stand in the log.
+- Checked on the laptop: type check of `website/`, eslint on the changed files, unit tests of `website/lib` and `website/scripts`; no sideways overflow from 320 to 1440 on the two new pages; pictures of all six at 390 and 1256 in light and dark looked at (`~/prefetch/dbtablesketch/search-pages/pictures/`).
+- Only in CI: the builds and Playwright. New there: `search-page-texts.spec.ts`, and Lighthouse for `/ai-er-diagram/` beside the landing page (WS-10.3). The specs of parts 3 and 4 run there for the first time too.
+- For the adviser: this branch has the commits of `feat/landing-seo` (#1581), so merge that one first. Once the MySQL fix (#1594) is merged, take the MySQL notes out of `sqlNotes` in `website/lib/examples/pages/` and run `bun scripts/write-example-diagrams.ts` in `website/`, since a unit test compares the SQL. After the merge look at the two IndexNow steps in `website build` and `website live`; a failure is a warning there.
+- Left as it is: the online shop's yellow note is cut in its picture (the template is the app's). The beta's banner on a search page leads to the stable site's first page (`website/lib/stable-page.ts`).
+- Decisions: D1 to D13.
+- Files: `website/lib/search-pages/`, `website/components/search-pages/`, `website/lib/examples/`, `website/components/examples/`, `website/public/examples/`, `website/app/(search)/`.
+- Left: nothing. Open questions: none.

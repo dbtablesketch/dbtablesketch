@@ -38,5 +38,5 @@ export const bookingExample: ExamplePage = {
     },
   ],
   sqlNotes: [],
-  relatedSearchPage: "postgresql-er-diagram",
+  relatedSearchPage: "ai-er-diagram",
 };

@@ -5,16 +5,29 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import type { Column, Diagram } from "@dbtablesketch/core-protocol";
+import {
+  longestChatLinkLength,
+  writeLink,
+  writePrompt,
+} from "@dbtablesketch/core-protocol/link-prompts";
 import { inProcessTransport } from "@dbtablesketch/core-protocol/conformance";
 
 import { CoreClient } from "../../../apps/web/src/lib/core/core-client";
 import { columnTypeText } from "../../../apps/web/src/lib/core/ts-core/column-type-text";
+import { laravelExporter } from "../../../apps/web/src/lib/core/ts-core/export/laravel/laravel-exporter";
 import { primaryKeyColumnIds } from "../../../apps/web/src/lib/core/ts-core/export/primary-key";
 import { createTypescriptCore } from "../../../apps/web/src/lib/core/ts-core/index";
+import { messages } from "../../../apps/web/src/lib/i18n/en";
 import { docsPageOrder } from "../docs/docs-page-order";
+import { siteAddress } from "../site-address";
 import { appPageLink, exampleLink } from "./example-link";
 import { exampleBoard, relationshipLine } from "./relationship-line";
-import { type SearchPage, type SearchPageExample, searchPages } from "./search-pages";
+import {
+  type SearchPage,
+  searchPageById,
+  type SearchPageExample,
+  searchPages,
+} from "./search-pages";
 import { createWasmCoreInProcess, hasWasmCore } from "./wasm-core-in-process";
 
 const websiteFolder = join(import.meta.dir, "..", "..");
@@ -28,7 +41,7 @@ async function readByCore({ format, dialect, text }: SearchPageExample) {
   const core = format === "ddl" ? createTypescriptCore() : await createWasmCoreInProcess();
   const client = new CoreClient(inProcessTransport(core));
   try {
-    await client.request("new", { name: "Example", dialect });
+    await client.request("new", { name: messages.newDiagramDialog.defaultName, dialect });
     const reading = await client.request("import.parse", {
       bytes: new TextEncoder().encode(text).buffer as ArrayBuffer,
       format: format === "ddl" ? "sql" : "dbml",
@@ -39,8 +52,8 @@ async function readByCore({ format, dialect, text }: SearchPageExample) {
       on_conflict: "keep_both",
     });
     const saved = await client.request("serialize", { format: "dbtablesketch" });
-    const { schema } = JSON.parse(new TextDecoder().decode(saved.bytes)) as Diagram;
-    return { reading, schema };
+    const diagram = JSON.parse(new TextDecoder().decode(saved.bytes)) as Diagram;
+    return { reading, diagram, schema: diagram.schema };
   } finally {
     client.close();
   }
@@ -56,7 +69,7 @@ function shownType({ type, unsigned }: Column, enumNames: ReadonlyMap<string, st
 
 /** Everything a page says in its own words, without names, commands and the example's text. */
 function textsOf(searchPage: SearchPage): string[] {
-  const { example, steps, limits, questions, docsPages } = searchPage;
+  const { example, exampleText, steps, limits, questions, docsPages } = searchPage;
   return [
     searchPage.description,
     searchPage.heading,
@@ -65,9 +78,11 @@ function textsOf(searchPage: SearchPage): string[] {
     example.title,
     example.description,
     example.text,
+    ...(exampleText === undefined ? [] : [exampleText.title, exampleText.description]),
     steps.title,
     steps.description,
     ...steps.steps.flatMap((step) => [step.title, step.description]),
+    searchPage.questionsTitle,
     limits.title,
     limits.description,
     limits.keptTitle,
@@ -211,6 +226,37 @@ for (const searchPage of searchPages) {
     }
   });
 }
+
+test("the migration is what the app exports for the example's second table", async () => {
+  const { example, exampleText } = searchPageById("laravel-migration-generator");
+  const { diagram } = await readByCore(example);
+  const { content } = laravelExporter.write({
+    document: diagram,
+    wholeDocument: diagram,
+    options: {},
+    exportedAt: Date.UTC(2027, 0, 2),
+  });
+  const files = typeof content === "string" ? [] : [...content];
+  expect(files).toHaveLength(2);
+  expect(files[0]?.path).toEndWith("_create_venues_table.php");
+  expect(files[1]?.path).toStartWith("database/migrations/");
+  expect(files[1]?.path).toEndWith(`_${exampleText?.fileName}`);
+  expect(files[1]?.text).toBe(exampleText!.text);
+});
+
+test("the prompt is the app's own, for the answer's database, with a request at its end", () => {
+  const { example, exampleText } = searchPageById("ai-er-diagram");
+  const appPrompt = writePrompt("ddl", example.dialect, `${siteAddress}/app/`);
+  const text = exampleText!.text;
+  expect(text).toStartWith(appPrompt);
+  const request = text.slice(appPrompt.length);
+  expect(request).toMatch(/^\S.*\.$/);
+  expect(exampleText!.description).toContain(request);
+  // The answer follows the prompt's rules: no comments, no indentation, and short enough for a link.
+  expect(example.text).not.toMatch(/--|^\s/m);
+  const link = writeLink("ddl", example.dialect, `${siteAddress}/app/`, example.text);
+  expect(link.length).toBeLessThanOrEqual(longestChatLinkLength);
+});
 
 test("no two search pages have an address, a title, a description or a heading in common", () => {
   for (const field of ["id", "path", "name", "title", "description", "heading"] as const) {

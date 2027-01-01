@@ -16,41 +16,41 @@ The same stack as SendMock (D16, changed 2026-11-30 from a SvelteKit
 version): React and Next.js with Fumadocs, so the landing page and docs look
 and work like SendMock's. The app stays Svelte.
 
-| Concern | Choice | SendMock equivalent | Notes |
-| --- | --- | --- | --- |
-| Location | `website/` in the repo, own `package.json`, Bun | same | |
-| Framework | Next.js static export (`output: "export"`, `trailingSlash: true`, base path from `NEXT_PUBLIC_BASE_PATH`), run on Bun | same | |
-| Docs engine | Fumadocs (core, MDX, UI): sidebar from a `meta.json` per folder, table of contents from headings, previous / next links | same | |
-| Search | Fumadocs static search (index built at export, searched in the browser, per version) | same | |
-| Code highlighting | Shiki | Fumadocs (Shiki) | same themes as the app's code mode |
-| Styling | Tailwind CSS v4 on Fumadocs' layout with our own blueprint theme (`website/app/global.css`, D16) | Fumadocs neutral theme | the app moves to the same palette with its theme work (TH-01) |
-| Shared components | none: `packages/ui` is the Svelte app's | none | a live mini diagram on the landing page would embed an `/app/` page |
-| Animated components | our own: diagrams with moving relationship lines, and demos of the app | Magic UI | landing page only, never in the docs reading area; respects `prefers-reduced-motion` |
-| Icons | Lucide (`lucide-react`) | same | |
-| Hosting | GitHub Pages via Actions (`upload-pages-artifact`, `deploy-pages`) | same | https://dbtablesketch.com/ (#1567) |
-| Diagrams in docs | Mermaid | same | |
-| Tests | Playwright (pages, links, versioned builds), axe accessibility checks, Lighthouse budgets in a Playwright test (WS-10.3) | same | |
+| Concern             | Choice                                                                                                                   | SendMock equivalent    | Notes                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------- | ------------------------------------------------------------------------------------ |
+| Location            | `website/` in the repo, own `package.json`, Bun                                                                          | same                   |                                                                                      |
+| Framework           | Next.js static export (`output: "export"`, `trailingSlash: true`, base path from `NEXT_PUBLIC_BASE_PATH`), run on Bun    | same                   |                                                                                      |
+| Docs engine         | Fumadocs (core, MDX, UI): sidebar from a `meta.json` per folder, table of contents from headings, previous / next links  | same                   |                                                                                      |
+| Search              | Fumadocs static search (index built at export, searched in the browser, per version)                                     | same                   |                                                                                      |
+| Code highlighting   | Shiki                                                                                                                    | Fumadocs (Shiki)       | same themes as the app's code mode                                                   |
+| Styling             | Tailwind CSS v4 on Fumadocs' layout with our own blueprint theme (`website/app/global.css`, D16)                         | Fumadocs neutral theme | the app moves to the same palette with its theme work (TH-01)                        |
+| Shared components   | none: `packages/ui` is the Svelte app's                                                                                  | none                   | a live mini diagram on the landing page would embed an `/app/` page                  |
+| Animated components | our own: diagrams with moving relationship lines, and demos of the app                                                   | Magic UI               | landing page only, never in the docs reading area; respects `prefers-reduced-motion` |
+| Icons               | Lucide (`lucide-react`)                                                                                                  | same                   |                                                                                      |
+| Hosting             | GitHub Pages via Actions (`upload-pages-artifact`, `deploy-pages`)                                                       | same                   | https://dbtablesketch.com/ (#1567)                                                   |
+| Diagrams in docs    | Mermaid                                                                                                                  | same                   |                                                                                      |
+| Tests               | Playwright (pages, links, versioned builds), axe accessibility checks, Lighthouse budgets in a Playwright test (WS-10.3) | same                   |                                                                                      |
 
 ## Site map
 
-| Path | Content | When |
-| --- | --- | --- |
-| `/` | Landing page | first public release |
-| `/docs/` | User docs | since the first public release; they describe what works today (owner, 2026-12-25) |
-| `/app/` | The real app in static mode (works fully in the browser) | first public release |
-| `/changelog/` | What each GitHub release added, read when the site is built (`CHANGELOG.md` before the first release) | first public release |
-| `/privacy/` | What the usage analytics counts, its cookies and the choice (WS-11); without the IDs it says that nothing is counted | 1.0.0 |
-| `/download/` | Self-host install: Docker, binaries per OS, detected OS first | Phase 1b |
-| `/sql-to-er-diagram/`, `/dbml-editor/`, `/postgresql-er-diagram/`, `/mysql-er-diagram/` | One page for one thing people search for (#1586), all listed in `website/lib/search-pages/search-pages.ts` | 1.0.0 |
-| `/examples/`, `/examples/<template>/` | The five templates of the start page as designs to read and open (#1586): picture, tables, three decisions and the SQL, written by `website/scripts/write-example-diagrams.ts` from the templates' own files; the sentences are in `website/lib/examples/` | 1.0.0 |
-| `/api/` | REST API reference made from the shown release's OpenAPI document (WS-08) | Phase 4, with the first release that has it |
-| `/mcp/` | MCP tools reference made from the shown release's tool list, with the setup texts (WS-08) | Phase 4, with the first release that has it |
-| `/agents.md` | How an agent writes a link, and uses the API and MCP once a release has them (AL-02) | Phase 4 |
-| `/schema-patch-contract.json` | The patch format (AL-03) | Phase 4 |
-| `/next/...` | Same site built from `develop` (beta docs), with a "Beta" banner | with versioning |
-| `/vX.Y/...` | Older stable minor versions | with versioning |
-| `/llms.txt`, `/llms-full.txt` | Docs for AI agents | first public release |
-| `/sitemap.xml`, `/robots.txt` | Every page of the site, for search engines | with the landing page of 2026-12-30 |
+| Path                                                                                                                                        | Content                                                                                                                                                                                                                                                    | When                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `/`                                                                                                                                         | Landing page                                                                                                                                                                                                                                               | first public release                                                               |
+| `/docs/`                                                                                                                                    | User docs                                                                                                                                                                                                                                                  | since the first public release; they describe what works today (owner, 2026-12-25) |
+| `/app/`                                                                                                                                     | The real app in static mode (works fully in the browser)                                                                                                                                                                                                   | first public release                                                               |
+| `/changelog/`                                                                                                                               | What each GitHub release added, read when the site is built (`CHANGELOG.md` before the first release)                                                                                                                                                      | first public release                                                               |
+| `/privacy/`                                                                                                                                 | What the usage analytics counts, its cookies and the choice (WS-11); without the IDs it says that nothing is counted                                                                                                                                       | 1.0.0                                                                              |
+| `/download/`                                                                                                                                | Self-host install: Docker, binaries per OS, detected OS first                                                                                                                                                                                              | Phase 1b                                                                           |
+| `/sql-to-er-diagram/`, `/dbml-editor/`, `/postgresql-er-diagram/`, `/mysql-er-diagram/`, `/ai-er-diagram/`, `/laravel-migration-generator/` | One page for one thing people search for (#1586), all listed in `website/lib/search-pages/search-pages.ts`                                                                                                                                                 | 1.0.0                                                                              |
+| `/examples/`, `/examples/<template>/`                                                                                                       | The five templates of the start page as designs to read and open (#1586): picture, tables, three decisions and the SQL, written by `website/scripts/write-example-diagrams.ts` from the templates' own files; the sentences are in `website/lib/examples/` | 1.0.0                                                                              |
+| `/api/`                                                                                                                                     | REST API reference made from the shown release's OpenAPI document (WS-08)                                                                                                                                                                                  | Phase 4, with the first release that has it                                        |
+| `/mcp/`                                                                                                                                     | MCP tools reference made from the shown release's tool list, with the setup texts (WS-08)                                                                                                                                                                  | Phase 4, with the first release that has it                                        |
+| `/agents.md`                                                                                                                                | How an agent writes a link, and uses the API and MCP once a release has them (AL-02)                                                                                                                                                                       | Phase 4                                                                            |
+| `/schema-patch-contract.json`                                                                                                               | The patch format (AL-03)                                                                                                                                                                                                                                   | Phase 4                                                                            |
+| `/next/...`                                                                                                                                 | Same site built from `develop` (beta docs), with a "Beta" banner                                                                                                                                                                                           | with versioning                                                                    |
+| `/vX.Y/...`                                                                                                                                 | Older stable minor versions                                                                                                                                                                                                                                | with versioning                                                                    |
+| `/llms.txt`, `/llms-full.txt`                                                                                                               | Docs for AI agents                                                                                                                                                                                                                                         | first public release                                                               |
+| `/sitemap.xml`, `/robots.txt`                                                                                                               | Every page of the site, for search engines                                                                                                                                                                                                                 | with the landing page of 2026-12-30                                                |
 
 The `/app/` build is the same static mode app users get anywhere, built with
 the base path of its site version (`<base>/app/`). Its Help links point to
@@ -76,21 +76,21 @@ D33) the files are left out, and the prompt names Docker alone.
 Rebuilt with the owner on 2026-12-30. It shows what works today, in pictures
 more than in words, for developers. In this order:
 
-| Section | Shows |
-| --- | --- |
-| Hero | One diagram as canvas, code or both, with Open the app and Self-host |
-| An ER diagram editor for the whole schema | Real screenshots in a slideshow, for Browser and for Self-Hosted: what only a server has first, then what both have |
-| Use it online, or self-host it | The two editions side by side, both free |
-| SQL to ER diagram, and back to SQL | The formats import reads and export writes |
-| Draw the diagram, or write it in DBML | A demo of canvas and DBML following each other. It loops without a visible end: the table is deleted, and drawn again |
-| Design your database schema with AI | Ask, paste, review and apply, step by step |
-| Present your ER diagram, live | A demo of presentation mode |
-| PostgreSQL and MySQL ER diagrams | One table as each of the five databases has it, with the SQL the app exports |
-| A free database design tool | Six cards with a small picture each |
-| Design databases together, self-hosted | A demo of two people on one diagram, and the Docker command or Compose file |
-| Every feature, side by side | All features of both editions, in groups that open and close, the basics open at first |
-| Questions about the ER diagram tool | Seven questions, and an eighth about a server, closed at first, each with a short answer and its docs page |
-| Free and open source, every feature | License, price and limits, and how to support the project once there is an address |
+| Section                                   | Shows                                                                                                                 |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Hero                                      | One diagram as canvas, code or both, with Open the app and Self-host                                                  |
+| An ER diagram editor for the whole schema | Real screenshots in a slideshow, for Browser and for Self-Hosted: what only a server has first, then what both have   |
+| Use it online, or self-host it            | The two editions side by side, both free                                                                              |
+| SQL to ER diagram, and back to SQL        | The formats import reads and export writes                                                                            |
+| Draw the diagram, or write it in DBML     | A demo of canvas and DBML following each other. It loops without a visible end: the table is deleted, and drawn again |
+| Design your database schema with AI       | Ask, paste, review and apply, step by step                                                                            |
+| Present your ER diagram, live             | A demo of presentation mode                                                                                           |
+| PostgreSQL and MySQL ER diagrams          | One table as each of the five databases has it, with the SQL the app exports                                          |
+| A free database design tool               | Six cards with a small picture each                                                                                   |
+| Design databases together, self-hosted    | A demo of two people on one diagram, and the Docker command or Compose file                                           |
+| Every feature, side by side               | All features of both editions, in groups that open and close, the basics open at first                                |
+| Questions about the ER diagram tool       | Seven questions, and an eighth about a server, closed at first, each with a short answer and its docs page            |
+| Free and open source, every feature       | License, price and limits, and how to support the project once there is an address                                    |
 
 - **Names:** Browser is the app on this site, Self-Hosted a server of one's
   own. Self-Hosted sections show only while a release has a Docker image
@@ -158,6 +158,33 @@ Sources (read 2027-01-01):
 [IndexNow](https://www.indexnow.org/documentation) and
 [llms.txt](https://llmstxt.org/).
 
+### Search pages and examples
+
+Six pages for six searches, and the five templates as examples (#1586). Each is
+useful to somebody who never opens the app.
+
+- **What each has:** an example with its diagram, a way to open it in the app, three
+  steps, what comes through and what does not, and three questions with their docs
+  page. The AI page also has the app's own prompt to copy, and the Laravel page the
+  migration the app writes for its example.
+- **Nothing that can go stale unseen:** unit tests read each example with the app's
+  core and compare the diagram, the import's messages, the prompt and the migration.
+  No sentence stands on two of the pages.
+- **The AI is the visitor's own chat**, and its page says so. The pages say nothing
+  about a server, since a build without a release has none (WS-07.9).
+- **Links:** the footer, the sitemap and `/llms.txt` list them by themselves. A section
+  of the landing page leads to the page of its subject.
+- **When a new page is worth it:** people search for it by a name of its own (Search
+  Console or the suggestions of a search engine show it), the app does it today, and
+  there is an example, steps and limits that no other page has. Otherwise a question on
+  a page that exists, or a docs page, is enough. Two pages for one search take each
+  other's place, so the landing page keeps "online database diagram", and SQLite,
+  MariaDB and SQL Server have no page until people look for one.
+- **After some weeks:** read in Search Console which of them are found and for what. A
+  page that nobody finds is made better or taken away, with a redirect.
+- **To add one:** a file in `website/lib/search-pages/pages/`, its entry and id in
+  `search-pages.ts`, and a name in `packages/usage-analytics/src/usage-names.ts`.
+
 ## Reference pages
 
 `/api/` and `/mcp/` (WS-08, D31) are made at build time from
@@ -214,15 +241,15 @@ must be listed in a `meta.json`: a unit test fails for a page the sidebar
 would miss, and Playwright checks the sidebar, table of contents and
 previous / next links against these files.
 
-| Section | Folder | Pages (file names) |
-| --- | --- | --- |
-| Getting started | `docs/wiki/` (root) | `index.md` (Introduction), `getting-started.md` |
-| Using the editor | `editor/` | `canvas.md`, `tables.md`, `columns.md`, `indexes.md`, `relationships.md`, `selecting-and-editing.md`, `groups-and-notes.md`, `databases.md`, `issues.md`, `code-mode.md`, `docs-view.md`, `saving.md`, `versions.md`, `import.md`, `export.md`, `links-and-tools.md`, `large-diagrams.md`, `keyboard-shortcuts.md` |
-| Sharing | `sharing/` | `public-link.md`, `embeds.md`, `snapshot-links.md` |
-| Self-hosting | `self-hosting/` | `docker.md`, `binaries.md`, `configuration.md`, `https-and-proxy.md`, `database.md`, `backup-and-upgrade.md`, `accounts-and-settings.md` (owner, 2026-12-12: no GitHub Pages guide) |
-| Working with a team | `teams/` | server mode pages, later phases |
-| Reference | `reference/` | `dbml.md`, `file-format.md`; later `data-types.md`. The REST API and MCP references are pages of their own (`/api/`, `/mcp/`) |
-| Contributing | `contributing/` | `dev-setup.md`, `architecture.md`, later phases |
+| Section             | Folder              | Pages (file names)                                                                                                                                                                                                                                                                                                 |
+| ------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Getting started     | `docs/wiki/` (root) | `index.md` (Introduction), `getting-started.md`                                                                                                                                                                                                                                                                    |
+| Using the editor    | `editor/`           | `canvas.md`, `tables.md`, `columns.md`, `indexes.md`, `relationships.md`, `selecting-and-editing.md`, `groups-and-notes.md`, `databases.md`, `issues.md`, `code-mode.md`, `docs-view.md`, `saving.md`, `versions.md`, `import.md`, `export.md`, `links-and-tools.md`, `large-diagrams.md`, `keyboard-shortcuts.md` |
+| Sharing             | `sharing/`          | `public-link.md`, `embeds.md`, `snapshot-links.md`                                                                                                                                                                                                                                                                 |
+| Self-hosting        | `self-hosting/`     | `docker.md`, `binaries.md`, `configuration.md`, `https-and-proxy.md`, `database.md`, `backup-and-upgrade.md`, `accounts-and-settings.md` (owner, 2026-12-12: no GitHub Pages guide)                                                                                                                                |
+| Working with a team | `teams/`            | server mode pages, later phases                                                                                                                                                                                                                                                                                    |
+| Reference           | `reference/`        | `dbml.md`, `file-format.md`; later `data-types.md`. The REST API and MCP references are pages of their own (`/api/`, `/mcp/`)                                                                                                                                                                                      |
+| Contributing        | `contributing/`     | `dev-setup.md`, `architecture.md`, later phases                                                                                                                                                                                                                                                                    |
 
 The pages were written by the plan `user-docs` (2026-12-25). A docs task
 brings them up to date after a milestone and adds a new page to its folder's
@@ -256,12 +283,12 @@ Docker image with every feature, on the user's own machine or server).
 
 As in SendMock:
 
-| Path | Built from | Banner |
-| --- | --- | --- |
-| `/` | newest stable tag | none |
-| `/next/` | `develop` | "Beta", with a link to the same page of the stable site |
-| `/vX.Y/` | newest tag of each older minor | "Older release" with a link to latest |
-| `/` before the first stable tag | `develop` | "Preview" |
+| Path                            | Built from                     | Banner                                                  |
+| ------------------------------- | ------------------------------ | ------------------------------------------------------- |
+| `/`                             | newest stable tag              | none                                                    |
+| `/next/`                        | `develop`                      | "Beta", with a link to the same page of the stable site |
+| `/vX.Y/`                        | newest tag of each older minor | "Older release" with a link to latest                   |
+| `/` before the first stable tag | `develop`                      | "Preview"                                               |
 
 - WS-04 (Phase 4b, D33) builds `/` and, once a stable tag exists, `/next/`; the
   older minors at `/vX.Y/` come later. `/api/` and `/mcp/` exist only at the root

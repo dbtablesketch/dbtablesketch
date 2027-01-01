@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { CoreHandler } from "@dbtablesketch/core-protocol/conformance";
 
 import {
+  type ImportModuleHost,
   inWorkerImportModuleHost,
   type LoadImportModule,
   messageChannelTurns,
@@ -36,9 +37,21 @@ export async function createWasmCoreInProcess(): Promise<CoreHandler> {
     WasmCore: { new (appVersion: string): WasmCoreInstance; memoryBytes(): number };
   }>("core");
   const scheduleTurn = messageChannelTurns();
+  const inWorkerHost = inWorkerImportModuleHost(loadGlue as LoadImportModule, scheduleTurn);
+  // In the app a crash ends the import worker; here it ends the test.
+  const importModuleHost: ImportModuleHost = {
+    ...(inWorkerHost as ImportModuleHost),
+    parse: (parseRequest, bytes, onStep) =>
+      inWorkerHost.parse(parseRequest, bytes, (step) => {
+        if (step.kind === "crashed") {
+          throw new Error(`The module crashed: ${step.reason}`);
+        }
+        onStep(step);
+      }),
+  };
   return createWasmCore({
     core: new WasmCore("0.0.0"),
-    importModuleHost: inWorkerImportModuleHost(loadGlue as LoadImportModule, scheduleTurn),
+    importModuleHost,
     scheduleTurn,
     memoryBytes: () => WasmCore.memoryBytes(),
   });

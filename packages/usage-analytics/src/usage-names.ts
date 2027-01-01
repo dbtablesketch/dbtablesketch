@@ -48,6 +48,8 @@ export const pageNames = {
   "dbml editor": "/dbml-editor/",
   "postgresql er diagram": "/postgresql-er-diagram/",
   "mysql er diagram": "/mysql-er-diagram/",
+  "ai er diagram": "/ai-er-diagram/",
+  "laravel migration generator": "/laravel-migration-generator/",
   examples: "/examples/",
   "example: online shop": "/examples/online-shop/",
   "example: blog": "/examples/blog/",

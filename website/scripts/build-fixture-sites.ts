@@ -99,24 +99,40 @@ export const fixtureSiteBuilds: readonly FixtureSiteBuild[] = [
   },
 ];
 
+/**
+ * Builds the site once. `next build` under Bun says only "Failed to type check." and not where, so
+ * after a failed build the type check runs alone and its errors stand in the log.
+ */
+function buildSite(websiteFolder: string, environment: NodeJS.ProcessEnv): void {
+  const options = { cwd: websiteFolder, stdio: "inherit", env: environment } as const;
+  try {
+    execFileSync("bun", ["run", "build"], options);
+  } catch (buildFailure) {
+    console.error("\nThe build failed. The type check says:");
+    try {
+      execFileSync("bun", ["--bun", "tsc", "--noEmit"], options);
+      console.error("No type errors: the reason stands above.");
+    } catch {
+      // Its errors are in the log; the build's own failure is thrown below.
+    }
+    throw buildFailure;
+  }
+}
+
 /** Builds every fixture site into `<websiteFolder>/<siteFolderName>`. */
 export function buildFixtureSites(websiteFolder: string, basePath: string): void {
   const fixtureFolder = mkdtempSync(join(tmpdir(), "fixture-sites-"));
   for (const build of fixtureSiteBuilds) {
     const fixturePath = join(fixtureFolder, `${build.projectName}.json`);
     writeFileSync(fixturePath, JSON.stringify(build.readFixture()));
-    execFileSync("bun", ["run", "build"], {
-      cwd: websiteFolder,
-      stdio: "inherit",
-      env: {
-        ...process.env,
-        NEXT_PUBLIC_BASE_PATH: basePath,
-        SITE_STAR_COUNT: String(build.starCount),
-        SITE_RELEASES_FIXTURE: fixturePath,
-        // Always set, since a deploy has the real address in its environment.
-        NEXT_PUBLIC_SUPPORT_ADDRESS: build.supportAddress ?? "",
-        ...googleIdsEnvironment("NEXT_PUBLIC_", build.googleIds ?? null),
-      },
+    buildSite(websiteFolder, {
+      ...process.env,
+      NEXT_PUBLIC_BASE_PATH: basePath,
+      SITE_STAR_COUNT: String(build.starCount),
+      SITE_RELEASES_FIXTURE: fixturePath,
+      // Always set, since a deploy has the real address in its environment.
+      NEXT_PUBLIC_SUPPORT_ADDRESS: build.supportAddress ?? "",
+      ...googleIdsEnvironment("NEXT_PUBLIC_", build.googleIds ?? null),
     });
     const siteFolder = join(websiteFolder, build.siteFolderName);
     rmSync(siteFolder, { recursive: true, force: true });

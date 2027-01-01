@@ -9,7 +9,9 @@ import type { SchemaColumn } from "../../components/landing/schema-table-card";
 import type { TableColor } from "../../components/landing/table-tint";
 import type { ExampleId } from "../examples/example-ids";
 import type { LandingQuestion } from "../landing/questions";
+import { aiErDiagram } from "./pages/ai-er-diagram";
 import { dbmlEditor } from "./pages/dbml-editor";
+import { laravelMigrationGenerator } from "./pages/laravel-migration-generator";
 import { mysqlErDiagram } from "./pages/mysql-er-diagram";
 import { postgresqlErDiagram } from "./pages/postgresql-er-diagram";
 import { sqlToErDiagram } from "./pages/sql-to-er-diagram";
@@ -60,6 +62,22 @@ export type SearchPageExample = {
   importLog?: string[];
 };
 
+/** A text a page has beside its example: what goes into it, or what the app makes of it. */
+export type SearchPageText = {
+  id: "prompt" | "migration";
+  place: "before-example" | "after-example";
+  /** The line of SQL over the heading, as on every section. */
+  query: string;
+  title: string;
+  description: string;
+  /** The name over the text. */
+  fileName: string;
+  format: "plain" | "php";
+  text: string;
+  /** What the copy button does, for those who do not see the text beside it. */
+  copyLabel: string;
+};
+
 export type SearchPageStep = {
   title: string;
   description: string;
@@ -92,8 +110,10 @@ export type SearchPage = {
   /** The way to start with a schema of one's own: a page of the app, such as `tools/sql-to-diagram`. */
   ownStart: { label: string; appPage: string };
   example: SearchPageExample;
+  exampleText?: SearchPageText;
   steps: { title: string; description: string; steps: SearchPageStep[] };
   limits: SearchPageLimits;
+  questionsTitle: string;
   questions: LandingQuestion[];
   docsPages: { docsPath: string; label: string }[];
   /** Other search pages that go on from this one. */
@@ -103,7 +123,12 @@ export type SearchPage = {
 };
 
 export type SearchPageId =
-  "sql-to-er-diagram" | "dbml-editor" | "postgresql-er-diagram" | "mysql-er-diagram";
+  | "sql-to-er-diagram"
+  | "dbml-editor"
+  | "postgresql-er-diagram"
+  | "mysql-er-diagram"
+  | "ai-er-diagram"
+  | "laravel-migration-generator";
 
 /** Every search page, in the footer's order. */
 export const searchPages: readonly SearchPage[] = [
@@ -111,6 +136,8 @@ export const searchPages: readonly SearchPage[] = [
   dbmlEditor,
   postgresqlErDiagram,
   mysqlErDiagram,
+  aiErDiagram,
+  laravelMigrationGenerator,
 ];
 
 export function searchPageById(id: SearchPageId): SearchPage {

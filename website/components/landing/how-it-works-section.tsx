@@ -232,10 +232,8 @@ export function HowItWorksSection() {
         </div>
       </div>
       <DocsLinks
-        links={[
-          { docsPath: "/docs/editor/import/", label: "How to import a schema" },
-          { docsPath: "/docs/editor/export/", label: "Every export format" },
-        ]}
+        searchPageIds={["sql-to-er-diagram"]}
+        links={[{ docsPath: "/docs/editor/export/", label: "Every export format" }]}
         tint={tintStyle("blue")}
       />
     </section>

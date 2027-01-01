@@ -140,6 +140,7 @@ Note next_step {
       "Places on the canvas: DBML has no words for them, so a .dbml file is laid out anew",
     ],
   },
+  questionsTitle: "Questions about writing DBML",
   questions: [
     {
       id: "dbml-viewer",
@@ -170,6 +171,6 @@ Note next_step {
     { docsPath: "/docs/editor/export/", label: "Every export format" },
     { docsPath: "/docs/editor/keyboard-shortcuts/", label: "Shortcuts in the code" },
   ],
-  related: ["sql-to-er-diagram", "postgresql-er-diagram"],
+  related: ["sql-to-er-diagram", "ai-er-diagram"],
   relatedExample: "blog",
 };

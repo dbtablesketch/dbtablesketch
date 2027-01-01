@@ -135,6 +135,7 @@ CREATE TABLE \`stays\` (
       "Triggers, views and stored procedures",
     ],
   },
+  questionsTitle: "Questions about MySQL diagrams",
   questions: [
     {
       id: "mariadb-dump",
@@ -165,6 +166,6 @@ CREATE TABLE \`stays\` (
     { docsPath: "/docs/editor/tables/", label: "How to add tables" },
     { docsPath: "/docs/editor/relationships/", label: "Kinds of relationships" },
   ],
-  related: ["sql-to-er-diagram", "postgresql-er-diagram"],
+  related: ["sql-to-er-diagram", "laravel-migration-generator"],
   relatedExample: "school",
 };

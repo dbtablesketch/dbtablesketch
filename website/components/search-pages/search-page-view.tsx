@@ -26,6 +26,7 @@ import {
 import { Breadcrumb } from "./breadcrumb";
 import { ExampleDiagram } from "./example-diagram";
 import { sectionClassName } from "./page-sections";
+import { ExampleText } from "./example-text";
 import { SchemaText } from "./schema-text";
 
 /** What the page is about, and the two ways to start: with its example, or with one's own schema. */
@@ -204,7 +205,7 @@ function QuestionsAndLinks({ searchPage }: { searchPage: SearchPage }) {
       <SectionHeading
         headingId="questions-heading"
         query="SELECT answer FROM questions;"
-        title={`Questions about ${searchPage.name}`}
+        title={searchPage.questionsTitle}
         description="Short answers, each with the page that says more."
       />
       <QuestionList questions={searchPage.questions} />
@@ -228,10 +229,13 @@ function QuestionsAndLinks({ searchPage }: { searchPage: SearchPage }) {
 
 /** The layout all search pages share (#1586), in the look of the landing page. */
 export function SearchPageView({ searchPage }: { searchPage: SearchPage }) {
+  const { exampleText } = searchPage;
   return (
     <div className="flex flex-col">
       <SearchPageIntro searchPage={searchPage} />
+      {exampleText?.place === "before-example" && <ExampleText {...exampleText} />}
       <ExampleSection example={searchPage.example} />
+      {exampleText?.place === "after-example" && <ExampleText {...exampleText} />}
       <StepsSection steps={searchPage.steps} />
       <LimitsSection limits={searchPage.limits} />
       <QuestionsAndLinks searchPage={searchPage} />

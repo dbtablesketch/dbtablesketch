@@ -143,6 +143,7 @@ CREATE TABLE order_items (
       "The condition of an index for some rows (WHERE): the index covers every row",
     ],
   },
+  questionsTitle: "Questions about turning SQL into a diagram",
   questions: [
     {
       id: "is-sql-uploaded",
