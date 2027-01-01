@@ -31,6 +31,7 @@
     CommandRegistry,
     provideCommandRegistry,
     type CommandId,
+    type EditorCommand,
   } from "#lib/commands/command-registry.ts";
   import { DialectActions } from "#lib/commands/dialect-actions.svelte.ts";
   import { createEditorCommands } from "#lib/commands/editor-commands.ts";
@@ -1513,6 +1514,13 @@
   const selectionToTake = $derived(selectionToTakeOf(selection.selectedIds, index));
 
   const commands = provideCommandRegistry(new CommandRegistry());
+  // Help > Install app (PG-18.6), which the build for a server does not have.
+  let appToInstall: EditorCommand | undefined;
+  if (!isServerMode) {
+    const installApp = new InstallApp();
+    appToInstall = installAppCommand(installApp);
+    onMount(() => installApp.follow());
+  }
   const editorCommandList = createEditorCommands({
     diagramCommands,
     actions,
@@ -1529,6 +1537,7 @@
     setCommentsShown: (isShown) => void setCommentsShown(isShown),
     openShortcutsSheet: () => (isShortcutsSheetOpen = true),
     openTour: () => window.open(resolve("/tour"), "_blank", "noopener"),
+    installAppCommand: appToInstall,
     openAboutDialog: () => (isAboutDialogOpen = true),
     openPreferences: () => (isPreferencesOpen = true),
     openFromDevice,
@@ -1581,13 +1590,6 @@
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
       run: () => void goto(docsAddress),
     });
-  }
-
-  // Help > Install app (PG-18.6), which the build for a server does not have.
-  if (!isServerMode) {
-    const installApp = new InstallApp();
-    commands.register(installAppCommand(installApp));
-    onMount(() => installApp.follow());
   }
 
   // The command palette (NV-03.1) lists the design preview's view actions first, with its
@@ -1670,7 +1672,6 @@
     ...commandActions(proposalCommands),
     ...commandActions(assistantCommands),
     ...commandAction("view.docs"),
-    ...commandAction("help.installApp"),
   ]);
   const paletteTables = $derived<PaletteTable[]>(
     index.tables.map((table) => ({

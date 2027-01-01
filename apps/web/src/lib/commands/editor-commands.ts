@@ -44,6 +44,8 @@ type Dependencies = CanvasViewDependencies & {
   openShortcutsSheet: () => void;
   /** Help > Take the tour (NV-10.2): opens it in a new tab, so this diagram stays as it is. */
   openTour: () => void;
+  /** Help > Install app (PG-18.6), which a server does not have. */
+  installAppCommand?: EditorCommand;
   /** Opens the About dialog (PG-10.3). */
   openAboutDialog: () => void;
   /** Opens the Preferences dialog (PG-11.4, D6 of the saving plan). */
@@ -128,6 +130,7 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
     addNoteForWriting,
     openShortcutsSheet,
     openTour,
+    installAppCommand,
     openAboutDialog,
     openPreferences,
     openFromDevice,
@@ -559,6 +562,7 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
       run: () => window.open(docsUrl, "_blank", "noopener"),
     },
     { id: "help.tour", label: labels.tour, run: openTour },
+    ...(installAppCommand === undefined ? [] : [installAppCommand]),
     { id: "help.about", label: labels.about, run: openAboutDialog },
     canvasViewCommand("canvas.selectTool"),
     canvasViewCommand("canvas.panTool"),

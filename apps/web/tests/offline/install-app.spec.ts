@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 
 import { openBlogFromTheList, withoutFileSystemAccess } from "../e2e/diagram-files";
 import {
+  expectHelpEntriesInOrder,
   installEntry,
   offerToInstall,
   openHelpMenu,
@@ -30,6 +31,7 @@ test("PG-18.6 Help > Install app opens the browser's question, once for each off
   expect(await offerToInstall(page)).toEqual({ isOwnBarPrevented: true });
   await openHelpMenu(page);
   await expect(installEntry(page)).toBeVisible();
+  await expectHelpEntriesInOrder(page);
   expect(await promptCount(page)).toBe(0);
   await installEntry(page).click();
   await expect.poll(() => promptCount(page)).toBe(1);

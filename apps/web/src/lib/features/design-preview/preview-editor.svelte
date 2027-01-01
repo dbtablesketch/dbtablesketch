@@ -1421,11 +1421,6 @@
       label: labels.tour,
       run: () => window.open(resolve("/tour"), "_blank", "noopener"),
     },
-    { id: "help.about", label: labels.about, run: () => (editor.isAboutDialogOpen = true) },
-    ...(discussions?.commands ?? []),
-    ...(threads?.commands ?? []),
-    ...(assistant?.commands ?? []),
-    ...(ownKeyCommand === undefined ? [] : [ownKeyCommand]),
     ...(shownOnOpen === "install-app"
       ? [
           installAppCommand({
@@ -1434,6 +1429,11 @@
           }),
         ]
       : []),
+    { id: "help.about", label: labels.about, run: () => (editor.isAboutDialogOpen = true) },
+    ...(discussions?.commands ?? []),
+    ...(threads?.commands ?? []),
+    ...(assistant?.commands ?? []),
+    ...(ownKeyCommand === undefined ? [] : [ownKeyCommand]),
   ];
   /** The commands that change the diagram: not where it is read-only (TM-03.4, DM-12). */
   const changingCommandIds: ReadonlySet<CommandId> = new Set<CommandId>([
