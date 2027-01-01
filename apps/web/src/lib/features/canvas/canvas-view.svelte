@@ -2084,6 +2084,36 @@
   }
 
   /**
+   * Follows a drag of a drawing tool until the release. Near an edge the view scrolls once the pointer
+   * has moved, as in the design preview (CV-01.4).
+   */
+  function trackDrawing(
+    event: PointerEvent,
+    drawTo: (pointer: ScreenPointer) => void,
+    onEnd: () => void = () => {},
+  ): void {
+    let canScroll = false;
+    trackPointer(
+      event,
+      (moveEvent) => {
+        const distance = Math.hypot(
+          moveEvent.clientX - event.clientX,
+          moveEvent.clientY - event.clientY,
+        );
+        if (!canScroll && distance >= dragThresholdPixels) {
+          canScroll = true;
+          scrollAtEdgeDuring(moveEvent, drawTo);
+        }
+        drawTo(moveEvent);
+      },
+      () => {
+        stopScrollAtEdge();
+        onEnd();
+      },
+    );
+  }
+
+  /**
    * Presentation mode (CV-20.2, CV-20.3, CV-20.6): the canvas is read-only. With the Pan tool or
    * the laser pointer a main-button press reaches Svelte Flow, which pans (tables, notes and lines
    * ignore the pointer while presenting, see the style below); any other button pans with every
@@ -2117,9 +2147,9 @@
       }
       event.stopPropagation();
       event.preventDefault();
-      trackPointer(
+      trackDrawing(
         event,
-        (moveEvent) => drawing.moveTo(flowPointOf(moveEvent)),
+        (pointer) => drawing.moveTo(flowPointOf(pointer)),
         () => drawing.finishMove(),
       );
       return;
@@ -2151,18 +2181,18 @@
     const point = flowPointOf(event);
     if (tool === "eraser") {
       let hasErased = drawing.eraseAt(point, drawingReachPixels / flowViewport.zoom, true);
-      trackPointer(event, (moveEvent) => {
+      trackDrawing(event, (pointer) => {
         const reach = drawingReachPixels / flowViewport.zoom;
-        if (drawing.eraseAt(flowPointOf(moveEvent), reach, !hasErased)) {
+        if (drawing.eraseAt(flowPointOf(pointer), reach, !hasErased)) {
           hasErased = true;
         }
       });
       return;
     }
     drawing.startStroke(tool, point, flowViewport.zoom);
-    trackPointer(
+    trackDrawing(
       event,
-      (moveEvent) => drawing.extendStroke(flowPointOf(moveEvent)),
+      (pointer) => drawing.extendStroke(flowPointOf(pointer)),
       () => drawing.finishStroke(),
     );
   }

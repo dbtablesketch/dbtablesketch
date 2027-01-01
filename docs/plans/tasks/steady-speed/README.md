@@ -85,6 +85,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
+- Part 4, under way: develop is merged in. Drawing, erasing and moving a drawing near an edge of the view scroll it while presenting, as in the preview (`trackDrawing` in `canvas-view.svelte`, `presentation-edge-scroll.spec.ts`, a step in `follow-presenting.spec.ts`). Nothing of it has run in a browser yet.
 - Done: part 3. With a review open while somebody else makes ten changes a second, no attempt of 48 had a task over 50 ms; the app before had them in 13 of 57 attempts and failed 4 of 48 repeats, on the same runners in the same run (Samples of part 3). No limit, number of attempts or size of a measurement changed.
 - How, in the order it was made: the review's session opens the file the core wrote while nothing is removed (`drawnFile`), the answer is parsed once, `putBackRemoved` copies only what it changes, and the canvas stays (D6, `caf92cac`); `DiagramIndex.load` keeps the entries that say the same (`aba4f39a`); the lists of the covered editor wait (D8, `9364b79c`). The first two alone did not show in the misses.
 - Checked by the adviser on the commits, the samples of its three runs and that no limit changed; CI on `9364b79c` was still running with no failure.
