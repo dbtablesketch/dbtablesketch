@@ -4,10 +4,9 @@ import { comparedFeatureGroups } from "@/lib/landing/feature-comparison";
 import { FeatureComparison } from "./feature-comparison";
 import { SectionHeading } from "./section-heading";
 
-/** Without JavaScript nothing opens, so every row shows and the tools are left out. */
+/** Without JavaScript no group opens, so every row shows and the switch is left out. */
 const noScriptStyle = `
-tbody.comparison-waiting { display: table-row-group; }
-tr.comparison-waiting { display: table-row; }
+tr.comparison-closed { display: table-row; }
 .comparison-tools { display: none; }
 `;
 

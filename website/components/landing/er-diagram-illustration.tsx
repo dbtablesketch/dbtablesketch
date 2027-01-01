@@ -204,7 +204,10 @@ export function ErDiagramIllustration({ view }: { view: EditorView }) {
   const secondTurnY = (diagramsBottomY + codeWindow.top) / 2 + 4;
 
   return (
-    <div className="relative bg-fd-background" style={tintStyle("blue")}>
+    <div
+      className="relative overflow-hidden rounded-b-[15px] bg-fd-background"
+      style={tintStyle("blue")}
+    >
       <TintedGrid />
       <div className="relative mx-auto h-[210px] w-[280px] max-[319px]:h-[168px] max-[319px]:w-[224px] min-[400px]:h-[273px] min-[400px]:w-[364px] sm:h-[357px] sm:w-[476px] md:h-[420px] md:w-[560px] lg:h-[357px] lg:w-[476px] xl:h-[420px] xl:w-[560px]">
         <div

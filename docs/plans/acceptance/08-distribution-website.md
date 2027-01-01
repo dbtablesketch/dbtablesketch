@@ -96,9 +96,9 @@ Phase 0.
 
 Phase 1.
 
-- [x] WS-02.1 The landing page has the sections in `07-site.md`, Landing page, in that order, each describing only what works today: hero, screenshots, the two editions, import and export, drawing and writing, AI, presenting, databases, features, templates, working together on a server, the comparison of every feature, open source and the footer. The sections about a server show only with a release that has a Docker image (WS-07.9). The quick start and the numbers were left out (owner, 2026-12-30). (#636, reworded with #280)
+- [x] WS-02.1 The landing page has the sections in `07-site.md`, Landing page, in that order, each describing only what works today: hero, screenshots, the two editions, import and export, drawing and writing, AI, presenting, databases, features, working together on a server, the comparison of every feature, open source and the footer. The sections about a server show only with a release that has a Docker image (WS-07.9). The quick start and the numbers were left out (owner, 2026-12-30), and so were the templates (owner, 2027-01-01). (#636, reworded with #280)
 - [x] WS-02.2 Animations respect reduced motion, and the page loads nothing from other sites and sets no cookies, apart from the analytics beacon the host adds to the live site (Cloudflare Web Analytics, which the owner keeps on, 2026-12-16). (#636, #739)
-- [x] WS-02.3 The databases, formats, templates and the SQL examples on the landing page come from the same source as the app's, or a test checks them against the app's own lists and what its core writes today; the comparison of every feature names each database and each import and export format. (#636, reworded with #280)
+- [x] WS-02.3 The databases, formats and the SQL examples on the landing page come from the same source as the app's, or a test checks them against the app's own lists and what its core writes today; the comparison of every feature names each database and each import and export format. (#636, reworded with #280)
 
 ## WS-03 Docs pages with search
 
