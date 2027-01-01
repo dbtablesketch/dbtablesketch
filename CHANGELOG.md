@@ -274,6 +274,8 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 - On Windows, tables you copy with Ctrl+C are pasted with Ctrl+V again. Before, nothing happened, since Windows changes the line ends of copied text and the app did not know its own copy any more.
 - On a Mac, the editor's top bar fits a window 768 pixels wide, such as a tablet held upright. Before, its last button was cut off there.
+- A keyboard shortcut pressed right after a dialog closes works. Before, it was lost while the dialog faded out.
+- A keyboard shortcut pressed right after a menu closes works too.
 - In Safari, a pinch on the trackpad zooms the canvas around the pointer. Before, it zoomed the whole page.
 - On a server, a diagram saved from Safari gets its picture on the card in the list too. Before, Safari could not write the picture in the one format the server took.
 - In Safari, tables you copy are also on the clipboard as DBML, for a text editor or a chat, and Copy DBML link copies the link. Before, Safari could refuse both.

@@ -44,8 +44,6 @@ test.describe("linked folder on the design preview", () => {
       "You pick a folder next; Save writes the file there each time",
     );
     await page.keyboard.press("Escape");
-    // A dialog that is still closing takes the keys.
-    await expect(saveAsDialog(page)).toBeHidden();
 
     await saveAsToThisDevice(page, "orders");
     await expect(saveAsDialog(page)).toBeHidden();
