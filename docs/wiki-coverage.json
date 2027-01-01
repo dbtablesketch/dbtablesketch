@@ -1275,5 +1275,174 @@
     "feature": "PR-07",
     "page": "ai-and-programs/proposals.md",
     "heading": "Proposals"
+  },
+  {
+    "feature": "AP-01",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Make a token"
+  },
+  {
+    "feature": "AP-02",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "A first request"
+  },
+  {
+    "feature": "AP-03",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Read a schema"
+  },
+  {
+    "feature": "AP-04",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Read a schema"
+  },
+  {
+    "feature": "AP-05",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Read a schema"
+  },
+  {
+    "feature": "AP-06",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Make a diagram"
+  },
+  {
+    "feature": "AP-07",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Propose a change"
+  },
+  {
+    "feature": "AP-08",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Every request"
+  },
+  {
+    "feature": "AP-09",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "When a request fails"
+  },
+  {
+    "feature": "AP-10",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Limits"
+  },
+  {
+    "feature": "AP-11",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Every request"
+  },
+  {
+    "feature": "MC-01",
+    "page": "ai-and-programs/connect-an-agent.md",
+    "heading": "Connect it"
+  },
+  {
+    "feature": "MC-02",
+    "page": "ai-and-programs/connect-an-agent.md",
+    "heading": "Links without a token"
+  },
+  {
+    "feature": "MC-03",
+    "page": "ai-and-programs/connect-an-agent.md",
+    "heading": "What an agent can do"
+  },
+  {
+    "feature": "MC-04",
+    "page": "ai-and-programs/connect-an-agent.md",
+    "heading": "What an agent can do"
+  },
+  {
+    "feature": "MC-05",
+    "page": "ai-and-programs/connect-an-agent.md",
+    "heading": "Connect it"
+  },
+  {
+    "feature": "MC-06",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "Programs and agents"
+  },
+  {
+    "feature": "MC-07",
+    "page": "ai-and-programs/connect-an-agent.md",
+    "heading": "Every tool"
+  },
+  {
+    "feature": "MC-08",
+    "page": "ai-and-programs/your-own-ai.md",
+    "heading": "An agent in your browser"
+  },
+  {
+    "feature": "AL-01",
+    "page": "editor/links-and-tools.md",
+    "heading": "AI prompts"
+  },
+  {
+    "feature": "AL-02",
+    "page": "editor/links-and-tools.md",
+    "heading": "Links made by a program"
+  },
+  {
+    "feature": "AL-03",
+    "page": "editor/links-and-tools.md",
+    "heading": "Links made by a program"
+  },
+  {
+    "feature": "AI-01",
+    "page": "ai-and-programs/assistant.md",
+    "heading": "Ask"
+  },
+  {
+    "feature": "AI-02",
+    "page": "ai-and-programs/assistant.md",
+    "heading": "Quick actions"
+  },
+  {
+    "feature": "AI-03",
+    "page": "ai-and-programs/assistant.md",
+    "heading": "Quick actions"
+  },
+  {
+    "feature": "AI-04",
+    "page": "ai-and-programs/assistant.md",
+    "heading": "Findings of a review"
+  },
+  {
+    "feature": "AI-05",
+    "page": "ai-and-programs/assistant.md",
+    "heading": "Apply a suggestion"
+  },
+  {
+    "feature": "AI-06",
+    "page": "ai-and-programs/assistant.md",
+    "heading": "Where your messages go"
+  },
+  {
+    "feature": "AI-07",
+    "page": "ai-and-programs/assistant.md",
+    "heading": "Apply a suggestion"
+  },
+  {
+    "feature": "AI-08",
+    "page": "ai-and-programs/your-own-ai.md",
+    "heading": "The review"
+  },
+  {
+    "feature": "AI-09",
+    "page": "ai-and-programs/assistant.md",
+    "heading": "Where the chat is kept"
+  },
+  {
+    "feature": "AI-10",
+    "page": "ai-and-programs/your-own-ai.md",
+    "heading": "Take to your AI"
+  },
+  {
+    "feature": "AI-11",
+    "page": "self-hosting/assistant.md",
+    "heading": "Limits"
+  },
+  {
+    "feature": "AI-13",
+    "missing": "ai-and-programs/assistant.md and self-hosting/accounts-and-settings.md, Your account: Your own AI key; self-hosting/assistant.md: People's own keys (only configuration.md names the two settings)"
   }
 ]
