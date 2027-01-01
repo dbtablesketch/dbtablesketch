@@ -9,12 +9,13 @@
   import type { Dialect } from "@dbtablesketch/core-protocol";
   import { onMount } from "svelte";
 
-  import { goto } from "$app/navigation";
+  import { afterNavigate, goto } from "$app/navigation";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
   import { agentToolsPreference } from "#lib/features/agent-tools/agent-tools-preference.svelte.ts";
+  import { followLaunchedFiles } from "#lib/features/offline-app/load-launched-files.ts";
   import { createDiagramFromTemplate } from "#lib/features/templates/create-diagram-from-template.ts";
   import type { DiagramTemplate } from "#lib/features/templates/diagram-templates.ts";
   import { messages } from "#lib/i18n/en.ts";
@@ -227,6 +228,27 @@
       where: isShiftHeld ? "new_window" : "here",
     });
   }
+
+  // Files the system hands to the installed app (PG-18.7). It opens the start page for them, so a page
+  // that began elsewhere takes none: a reload of the editor may bring the same file once more, which
+  // would then open in place of the list.
+  afterNavigate(({ type }) => {
+    if (type !== "enter") {
+      return;
+    }
+    void followLaunchedFiles?.({
+      // Not answered, so the next visit asks.
+      onLaunched: () => (isFirstVisitOpen = false),
+      openFile: (file, { where, onWindowBlocked }) =>
+        openFileInEditor(file, {
+          handOff,
+          startSession: shortSessionStarter(place),
+          place,
+          where,
+          onWindowBlocked,
+        }),
+    });
+  });
 
   async function renameDiagram(diagram: DiagramSummary, diagramName: string) {
     try {

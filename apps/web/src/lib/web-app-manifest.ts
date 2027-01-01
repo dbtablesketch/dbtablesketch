@@ -14,6 +14,24 @@ export const webAppIcons = [
   { fileName: "icon-maskable-512.png", pixels: 512, purpose: "maskable" },
 ] as const;
 
+/** A diagram's file, for the system (PG-18.7): a type of our own, since `.json` belongs to everybody. */
+const diagramFileTypes = { "application/vnd.dbtablesketch+json": [".dbts.json"] };
+
+/**
+ * Keeps the browser's offer to install the app for Help > Install app (install-app.svelte.ts), since
+ * it can come before the app's code runs and comes once. Without `preventDefault` a phone would show
+ * a bar of its own, and the app asks nobody by itself (PG-18.6).
+ */
+export const keepInstallOfferScript = `
+      window.addEventListener("beforeinstallprompt", function (event) {
+        event.preventDefault();
+        window.keptInstallOffer = event;
+      });
+      window.addEventListener("appinstalled", function () {
+        window.keptInstallOffer = null;
+      });
+    `;
+
 const placeInPage = '<meta charset="utf-8" />';
 
 /** The manifest of the app at this base path; the beta's app is one of its own, with its own name. */
@@ -37,16 +55,22 @@ export function webAppManifest(basePath: string) {
       type: "image/png",
       purpose,
     })),
+    // Each file gets a window of its own (launched-files.ts).
+    file_handlers: [{ action: appRoot, accept: diagramFileTypes, launch_type: "multiple-clients" }],
   };
 }
 
-/** The page of the app at this base path with the link to its manifest in its head. */
+/**
+ * The page of the app at this base path with the link to its manifest in its head, and the script that
+ * keeps the browser's offer to install it.
+ */
 export function withManifestLink(pageHtml: string, basePath: string): string {
   if (!pageHtml.includes(placeInPage)) {
     throw new Error(`The page has no ${placeInPage} for the manifest's link to follow`);
   }
   return pageHtml.replace(
     placeInPage,
-    () => `${placeInPage}\n    <link rel="manifest" href="${basePath}/${webAppManifestFile}" />`,
+    () =>
+      `${placeInPage}\n    <link rel="manifest" href="${basePath}/${webAppManifestFile}" />\n    <script>${keepInstallOfferScript}</script>`,
   );
 }

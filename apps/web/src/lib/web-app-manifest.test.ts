@@ -1,10 +1,16 @@
 // The manifest of the installed app, its icons and the page's link to it (PG-18.1).
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 
 import { PNG } from "pngjs";
 import { expect, test } from "vitest";
 
-import { webAppIcons, webAppManifest, withManifestLink } from "./web-app-manifest.ts";
+import {
+  keepInstallOfferScript,
+  webAppIcons,
+  webAppManifest,
+  withManifestLink,
+} from "./web-app-manifest.ts";
 
 const page = readFileSync(new URL("../app.html", import.meta.url), "utf8");
 
@@ -63,6 +69,37 @@ test("PG-18.1 the page links the manifest of its own path once, in its head", ()
     expect(linkedPage.split(link)).toHaveLength(2);
     expect(linkedPage.indexOf(link)).toBeLessThan(linkedPage.indexOf("</head>"));
   }
+});
+
+test("PG-18.7 the system learns of .dbts.json files and never of .json, one window for each", () => {
+  const { file_handlers: fileHandlers } = webAppManifest("/dbtablesketch/app");
+  expect(fileHandlers).toEqual([
+    {
+      action: "/dbtablesketch/app/",
+      accept: { "application/vnd.dbtablesketch+json": [".dbts.json"] },
+      launch_type: "multiple-clients",
+    },
+  ]);
+  const accepted = fileHandlers.flatMap(({ accept }) => [
+    ...Object.keys(accept),
+    ...Object.values(accept).flat(),
+  ]);
+  expect(accepted).not.toContain(".json");
+  expect(accepted).not.toContain("application/json");
+});
+
+test("PG-18.6 the page keeps the browser's offer to install, and drops it once installed", () => {
+  const pageWindow = Object.assign(new EventTarget(), { keptInstallOffer: undefined as unknown });
+  runInNewContext(keepInstallOfferScript, { window: pageWindow });
+  expect(withManifestLink(page, "")).toContain(`<script>${keepInstallOfferScript}</script>`);
+
+  const offer = new Event("beforeinstallprompt", { cancelable: true });
+  pageWindow.dispatchEvent(offer);
+  expect(pageWindow.keptInstallOffer).toBe(offer);
+  // The browser then shows no bar of its own.
+  expect(offer.defaultPrevented).toBe(true);
+  pageWindow.dispatchEvent(new Event("appinstalled"));
+  expect(pageWindow.keptInstallOffer).toBeNull();
 });
 
 test("a page without the link's place stops the build", () => {

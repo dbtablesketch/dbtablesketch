@@ -4,6 +4,8 @@
 import { diagramLockMessages } from "./diagram-lock-messages.ts";
 
 export const editorMessages = {
+  // Help > Install app (PG-18.6)
+  installApp: "Install app",
   // Params of the default column type that only some types take (DM-05.4, DB-15.2)
   settingsTypeParams: {
     lengthOrWord: (words: string) => `The length must be a whole number of 1 or more, or ${words}.`,
