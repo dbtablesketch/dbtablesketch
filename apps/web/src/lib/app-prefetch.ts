@@ -1,5 +1,5 @@
 // Loads the app's on-demand code after start (PG-10.2), so with the network gone once the app
-// has loaded every Phase 1 feature still works. A reload offline needs install (PG-18).
+// has loaded every Phase 1 feature still works. A start offline is the worker's matter (PG-18).
 import { preloadCode } from "$app/navigation";
 
 import { isServerMode } from "#lib/app-info.ts";
@@ -40,6 +40,7 @@ import {
 } from "#lib/features/sharing/load-share-controls.ts";
 import { diagramTemplates } from "#lib/features/templates/diagram-templates.ts";
 import { loadSchemaFieldEditor } from "#lib/features/inspector/load-schema-field.ts";
+import { loadOfflineApp } from "#lib/features/offline-app/load-offline-app.ts";
 import { loadCheckEditor } from "#lib/features/tables-panel/load-check-editor.ts";
 import { loadCompareMode } from "#lib/features/version-history/compare/load-compare-mode.ts";
 import {
@@ -50,6 +51,8 @@ import {
 import { loadBrowserVersions, loadServerVersions } from "#lib/storage/load-version-storage.ts";
 
 export async function prefetchAppCode(): Promise<void> {
+  // Early, so this page says which version it runs before a worker looks (PG-18.5).
+  const offlineApp = loadOfflineApp?.();
   await Promise.allSettled([
     preloadCode("/"),
     preloadCode("/d/[id]"),
@@ -126,6 +129,8 @@ export async function prefetchAppCode(): Promise<void> {
   ]);
   // Marks the page once everything is loaded; the offline end-to-end tests wait for it.
   document.documentElement.dataset.appCodePrefetched = "true";
+  // Last: by now the browser has most files, which the worker then need not load again (PG-18.8).
+  offlineApp?.then((registerOfflineApp) => registerOfflineApp()).catch(() => {});
 }
 
 /** Starts the prefetch once the browser is idle, so the first page's load is not slowed. */

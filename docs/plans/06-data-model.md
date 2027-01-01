@@ -544,6 +544,14 @@ The assistant (Phase 4, D32):
 Static mode keeps versions in IndexedDB the same way, beside the diagram
 and without an author; a `.dbts.json` file never holds versions.
 
+The installed app (PG-18, static mode only) keeps the files of its build in
+Cache Storage, one cache per version, named `dbtablesketch-app-files`, the
+app's path with a slash at its end and the version, with spaces between them
+(the beta's begins with `next-`). Each open page holds a shared Web Lock of the
+same name. No cache ever holds a diagram or an answer of another host. They
+count toward the browser's storage together with the diagrams, and the browser
+clears both or neither, so `persist()` (PG-08.8) guards them too.
+
 ## Type catalog (built into the core, not in the document)
 
 One list per dialect, used for the type picker (CO-03), validation, import,

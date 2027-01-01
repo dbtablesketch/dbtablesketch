@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 Manifest, and a site to test with (2027-01-01; CI on its commit still open)
-- [ ] Part 2 The worker keeps its files
+- [x] Part 2 The worker keeps its files (2027-01-01; CI on its commit still open)
 - [ ] Part 3 A new version
 - [ ] Part 4 Everything without a network
 - [ ] Part 5 Install, and open from the system
@@ -91,20 +91,29 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D7 (2027-01-01, adviser): while the browser asks to save data the worker is not registered. Reason: CR-04.5 holds the prefetch back for the same wish. A visitor who has the worker already keeps it.
 - D8 (2027-01-01, adviser): the worker does not claim pages that were open before it. Reason: they run what the network gave them, which may be another version.
 - D9 (2027-01-01, adviser): tests of the worker are a Playwright run of their own with a server they can stop and switch to another build; every other run blocks service workers. Reason: requests that a worker answers do not reach `page.route`, and a worker that fetches the whole build in the background disturbs what the speed tests measure.
+- D10 (2027-01-01, part 2): the build writes the list of files into the worker once it is finished, in place of `$app/manifest`. Reason: SvelteKit's list comes from Vite's manifest, which has no scripts of the app's Web Workers (the core, the import, the PDF), no web app manifest and no icons; read from the finished folder the list cannot lack a file.
+- D11 (2027-01-01, part 2): the worker keeps every file of the build but itself, `_app/version.json` too. Reason: SvelteKit reads that file when code fails to load and then loads the page anew by itself; from the cache it always names the version the page runs, so nothing reloads (PG-18.4).
+- D12 (2027-01-01, part 2): a failed installation deletes its cache only when that cache was not there before. Reason: a worker of the same version may be using it.
 
 ## Handoff
 
-- Done: part 1. The static build gets `manifest.webmanifest`, `web-app-icons/` and the page's link from `staticFilesAdapter` in `apps/web/vite.config.ts` (functions in `apps/web/src/lib/web-app-manifest.ts`); a server's build gets none. `version.name` is the release tag and the commit, or the version without git (D6). The CI job `offline app` builds two versions and runs `playwright.offline.config.ts`; every other Playwright run blocks service workers.
-- Run on the laptop, all passing: eslint and prettier on the changed files, the unit tests of the manifest, the icon script and the CI workflows, and the test server by hand with made-up builds. The two builds and every Playwright test have not run yet: CI on part 1's commit is open.
-- Checked by the adviser on the Handoff, the commit and the changed files were read; CI on the commit was still queued
-- Left: parts 2 to 6. Part 2 first reads the check runs of part 1's commit and fixes what failed. Most likely to need it, since nothing could try them here: `Page.getInstallabilityErrors` in the persistent context with `channel: "chromium"` (`manifest.spec.ts`), and the name of the PDF worker's file, which `build-two-versions.ts` looks for.
+- Done: parts 1 and 2. The static build has `service-worker.js`; the page registers it at the end of `prefetchAppCode` (not with save-data on, not in a frame) and holds its version's shared lock from the start of the prefetch. At installation the worker keeps every file or none, and from the next page on it answers the app's addresses with the kept page and files with their copies. A server's build has none of it.
+- Run on the laptop, all passing: eslint and prettier on the changed files, the 17 unit tests of `features/offline-app/`, those of the storage names and the web app manifest, and `workflow-gates.test.ts`. Not run yet: any build, the type check (now also `tsc -p src/service-worker`) and every Playwright test, those of part 1 too.
+- CI: when part 2 was pushed, nothing had failed on part 1's commit `eb7e428e`, but most of its jobs were queued, `js` and `offline app` among those without a result; the push cancels that run. CI on part 2's commit is open.
+- Left: parts 3 to 6. Part 3 first reads the check runs of part 2's commit and fixes what failed. Most likely to need it: what part 1 named (`Page.getInstallabilityErrors` with `channel: "chromium"` in `manifest.spec.ts`, and the PDF worker's file name in `build-two-versions.ts`); the types of the worker's folder; and in `kept-files.spec.ts` whether `page.route` still answers GitHub's address on a page that has a worker (if not, try `context.route`).
+- Two conditions of part 2 wait for numbers from CI, which part 3 writes here:
+  - `firstLoadGzipBytes`, from the `js` job's log, beside develop's. The registration is a file of its own, but the `import()` that loads it and one more export of `#lib/core` are in the first load, so expect some tens of bytes and not zero, which PG-18.8 says.
+  - What the worker downloads: the last line of `bun run build:offline-versions` in the `offline app` job, "The worker keeps N files: X bytes, Y bytes gzip".
 - For the adviser: the job `offline app` is new, so `bun scripts/ci/sync-required-checks.ts 1542 --apply` has to run once its checks have passed.
 - For the next parts:
-  - `import { test, expect } from "./offline-app-test"` gives each test `appServer` with the first version running; `appServer.switchTo(appVersions.second.buildFolder)`, `failFile(pattern or null)`, `stop()`, `start(folder)` on the same port, and `requests`. Locally both builds go to `apps/web/dist/offline-app/`.
-  - The server sends `Cache-Control: max-age=600`, as GitHub Pages does, so a worker that fetches through the browser's cache can get a file of the old version after `switchTo`.
-  - The worker that writes the diagram's PDF is a bundle of its own that the commit does not change: the tests' build (`tests/offline/vite-version.config.ts`) puts the version's name in it, so its file has another name in each version, and the build stops if not (PG-18.5).
-  - Manifest and icons are written after SvelteKit has made its list of files, so `$service-worker` does not name them: part 2 decides whether the worker keeps them.
-  - The origin trial's token is in the page but not in `version.name`: a deploy that changes the token alone is no new version.
-- Decisions: D1 to D9.
-- Files: `apps/web/src/lib/web-app-manifest.ts`, `apps/web/web-app-icons/`, `scripts/draw-web-app-icons.ts`, `apps/web/vite.config.ts`, `apps/web/playwright.offline.config.ts`, `apps/web/tests/offline/`, `apps/web/tests/server/no-app-manifest.spec.ts`, `website/tests/e2e/no-app-manifest.spec.ts`, `.github/workflows/ci.yml`.
+  - `__APP_BUILD_NAME__` is the version's name on both sides; `appFilesCacheName(basePath, version)` names cache and lock, `isAppFilesCache(basePath, name)` finds the app's own. Nothing deletes an old cache yet and the worker has no `activate` and no `message` handler: that is part 3.
+  - `KeptFiles` (`src/service-worker/kept-files.ts`) gets caches and fetch from outside. Its unit test is in `features/offline-app/kept-files.test.ts`, since the worker's folder has a worker's types.
+  - A file with a hash is answered from any of the app's caches, so an old tab finds its code for as long as its cache is there (PG-18.5). A file nobody kept goes to the network.
+  - The first page of a first visit has no worker (D8): a test that needs one waits with `waitForWorker(page)` and then loads a page. `offline-app-steps.ts` also has `pathsByCache` and `addressesOfBuild`.
+  - `import { test, expect } from "./offline-app-test"` gives each test `appServer` with the first version running; `appServer.switchTo(appVersions.second.buildFolder)`, `failFile(pattern or null)`, `stop()`, `start(folder)` on the same port, and `requests`. Only the worker asks for `licenses/pdf-fonts.txt`, so failing it fails an installation and no page. Locally both builds go to `apps/web/dist/offline-app/`.
+  - The server sends `Cache-Control: max-age=600`, as GitHub Pages does; the worker asks past the browser's cache for every file without a hash.
+  - The worker that writes the diagram's PDF has another file name in each of the two test versions (`tests/offline/vite-version.config.ts`), and the build stops if not (PG-18.5).
+  - The origin trial's token is in the page but not in the version's name: a deploy that changes the token alone is no new version.
+- Decisions: D1 to D12.
+- Files: `apps/web/src/service-worker/`, `apps/web/src/lib/features/offline-app/`, `apps/web/src/lib/app-prefetch.ts`, `apps/web/vite.config.ts`, `apps/web/tests/offline/`, `apps/web/tests/server/no-app-manifest.spec.ts`, `docs/plans/06-data-model.md`; of part 1 `apps/web/src/lib/web-app-manifest.ts`, `apps/web/web-app-icons/`, `scripts/draw-web-app-icons.ts`, `apps/web/playwright.offline.config.ts`, `website/tests/e2e/no-app-manifest.spec.ts`, `.github/workflows/ci.yml`.
 - Open questions: none.

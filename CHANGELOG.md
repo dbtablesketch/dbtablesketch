@@ -179,6 +179,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - Lock a finished diagram against changes by mistake: File > Lock diagram saves it and makes it read-only wherever it is opened, and a lock beside the save status says so. Whoever can edit the diagram unlocks it with one click there, or with File > Unlock diagram. Search, docs, compare, export, Tag a version and Make a copy go on working, and the copy is not locked. On a server everybody who has the diagram open reads who locked or unlocked it, discussions go on, and a proposal waits until the diagram is unlocked. Changes that were on their way when somebody locked it are listed, with Save as a copy to keep them.
 - View > Read-only makes only the tab you are in read-only, to look around without changing anything by mistake. The others go on, and their changes still arrive. An eye beside the save status ends it, and so does a reload.
 - The app on the website can be installed from the browser's menu, in browsers that install web apps: it then has an icon and a window of its own. The beta installs beside it as an app of its own, DBTableSketch Beta.
+- The app on the website opens without a network once you have visited it, in a tab or installed: your browser keeps the app's files. When your browser is set to save data, it does not load them for this.
 
 ### Changed
 

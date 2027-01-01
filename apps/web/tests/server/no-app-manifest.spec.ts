@@ -15,9 +15,13 @@ test("PG-18.1 the server's app has no manifest, no icons for one and no service 
     async () => (await navigator.serviceWorker.getRegistrations()).length,
   );
   expect(workerCount).toBe(0);
-  for (const path of ["/manifest.webmanifest", "/web-app-icons/icon-512.png"]) {
+  for (const path of [
+    "/manifest.webmanifest",
+    "/web-app-icons/icon-512.png",
+    "/service-worker.js",
+  ]) {
     // A path without a file gets the app's page, as every address of the app does, or none.
     const answer = await request.get(path);
-    expect(answer.headers()["content-type"] ?? "", path).not.toMatch(/manifest|image/);
+    expect(answer.headers()["content-type"] ?? "", path).not.toMatch(/manifest|image|javascript/);
   }
 });

@@ -3,10 +3,11 @@
 //
 //     bun run build:offline-versions
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { serviceWorkerFile } from "../../src/lib/features/offline-app/files-of-build.ts";
 import { appBasePath, appVersions } from "./app-versions.ts";
 
 const appFolder = fileURLToPath(new URL("../../", import.meta.url));
@@ -51,3 +52,16 @@ if (pdfWorkers.length === 0 || pdfWorkers.some((fileName) => secondScripts.has(f
     `The worker that writes a PDF must be in both versions under two names: ${pdfWorkers.join(", ")}`,
   );
 }
+
+// What the worker loads for a first visit, in the log.
+const keptFiles = readdirSync(appVersions.first.buildFolder, {
+  recursive: true,
+  withFileTypes: true,
+})
+  .filter((entry) => entry.isFile() && entry.name !== serviceWorkerFile)
+  .map((entry) => readFileSync(join(entry.parentPath, entry.name)));
+const rawBytes = keptFiles.reduce((bytes, file) => bytes + file.length, 0);
+const gzipBytes = keptFiles.reduce((bytes, file) => bytes + Bun.gzipSync(file).length, 0);
+console.log(
+  `The worker keeps ${keptFiles.length} files: ${rawBytes} bytes, ${gzipBytes} bytes gzip`,
+);

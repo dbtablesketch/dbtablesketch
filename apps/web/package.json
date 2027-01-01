@@ -17,7 +17,7 @@
     "build:template-drawings": "bun src/lib/features/templates/write-template-drawings.ts && bunx --bun prettier --write src/lib/features/templates/template-drawings.json",
     "build:grammar": "bunx --bun lezer-generator --typeScript src/lib/features/code-mode/grammar/dbml.grammar -o src/lib/features/code-mode/grammar/dbml-parser.ts",
     "preview": "bunx --bun vite preview",
-    "typecheck": "bunx --bun svelte-kit sync && bunx --bun svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "typecheck": "bunx --bun svelte-kit sync && bunx --bun svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && bunx --bun tsc --noEmit -p src/service-worker/tsconfig.json",
     "test:e2e": "bun ../../scripts/run-exclusive.ts bunx playwright test",
     "test:server-e2e": "bun ../../scripts/run-exclusive.ts bunx playwright test -c playwright.server.config.ts",
     "test:docker-smoke": "bun ../../scripts/run-exclusive.ts bunx playwright test -c playwright.docker.config.ts",

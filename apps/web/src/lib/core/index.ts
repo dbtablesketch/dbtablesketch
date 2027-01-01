@@ -3,6 +3,7 @@
 // use as the reference core (CR-04.12).
 export { CoreClient, CoreRequestError } from "./core-client";
 export { keepWorkerScripts } from "./core-worker-script";
+export { isSaveDataOn } from "./import-module-loading";
 export {
   prefetchCoreModule,
   prefetchExportModule,

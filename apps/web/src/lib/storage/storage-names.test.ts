@@ -15,6 +15,7 @@ const betaBasePath = "/dbtablesketch/next/app";
  */
 const todaysNames = [
   "dbtablesketch",
+  "dbtablesketch-app-files",
   "dbtablesketch-assistant",
   "dbtablesketch-assistant-chats",
   "dbtablesketch-diagram-${diagramId}",

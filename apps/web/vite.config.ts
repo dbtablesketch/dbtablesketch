@@ -5,8 +5,8 @@
 // (`bun run build:server`, served from `/`).
 /// <reference types="vitest/config" />
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
-import { basename } from "node:path";
+import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import adapter from "@sveltejs/adapter-static";
@@ -17,6 +17,10 @@ import { defineConfig, type Plugin } from "vite";
 
 import { readUserDocs } from "../../scripts/user-docs-file.ts";
 import { appModeFromBuildSetting } from "./src/lib/app-mode.ts";
+import {
+  serviceWorkerFile,
+  withFilesOfBuild,
+} from "./src/lib/features/offline-app/files-of-build.ts";
 import { withOriginTrialToken } from "./src/lib/origin-trial.ts";
 import { withRobotsOfSite } from "./src/lib/page-robots.ts";
 import {
@@ -204,9 +208,20 @@ function withWebAppManifest(page: string, buildFolder: string): string {
   return withManifestLink(page, basePath);
 }
 
+/** Names every file of the finished build in its service worker, which keeps them (PG-18.3). */
+function listFilesInServiceWorker(buildFolder: string): void {
+  const filePaths = readdirSync(buildFolder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(buildFolder, join(entry.parentPath, entry.name)))
+    .map((filePath) => filePath.split(sep).join("/"));
+  const workerPath = `${buildFolder}/${serviceWorkerFile}`;
+  writeFileSync(workerPath, withFilesOfBuild(readFileSync(workerPath, "utf8"), filePaths));
+}
+
 /**
  * The static files with one page for every address, which gets the origin trial's token if set,
- * `noindex` in the beta's site, and in static mode alone the manifest that lets it be installed.
+ * `noindex` in the beta's site, and in static mode alone the manifest that lets it be installed and
+ * the service worker's list of files.
  */
 function staticFilesAdapter(): Adapter {
   const staticFiles = adapter({ fallback: "index.html" });
@@ -226,11 +241,15 @@ function staticFilesAdapter(): Adapter {
       if (page !== writtenPage) {
         writeFileSync(pageFile, page);
       }
+      if (appMode === "static") {
+        listFilesInServiceWorker(buildFolder);
+      }
     },
   };
 }
 
 const sourceValues = buildSourceValues();
+const buildName = buildVersionName(sourceValues);
 const timingTests = "src/**/*.timing.test.ts";
 
 export default defineConfig({
@@ -242,7 +261,13 @@ export default defineConfig({
       adapter: staticFilesAdapter(),
       // Absolute asset paths: deep links (and the ?route= restore) load the app from any path.
       paths: { base: basePath as "" | `/${string}`, relative: false },
-      version: { name: buildVersionName(sourceValues) },
+      version: { name: buildName },
+      // The app registers its worker itself, once it is idle (register-offline-app.ts). A path
+      // without a file gives a build without a worker, as a server's has to be (D33).
+      serviceWorker: { register: false },
+      files: {
+        serviceWorker: appMode === "static" ? "src/service-worker" : "src/no-service-worker",
+      },
     }),
   ],
   worker: {
@@ -278,6 +303,7 @@ export default defineConfig({
     __APP_BASE_PATH__: JSON.stringify(basePath),
     __APP_MODE__: JSON.stringify(appMode),
     __APP_COMMIT__: JSON.stringify(sourceValues.commit),
+    __APP_BUILD_NAME__: JSON.stringify(buildName),
     __APP_RELEASE_TAG__: JSON.stringify(sourceValues.releaseTag),
     __HAS_DESIGN_PREVIEW__: JSON.stringify(hasDesignPreview()),
   },
