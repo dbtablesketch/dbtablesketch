@@ -539,3 +539,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   of a diagram (#1519) and the landing page's polish (#1506): 35 criteria ticked, 1426 / 1453; archived.
 - 2027-01-01: The last tasks of 1.0.0 merged (#1503, #1534, #1528, #1561, #1542, #1547, #1566, #1555): 27 criteria
   ticked, 1453 / 1453; eight plans archived.
+- 2027-01-01: The checks of the new domain (#1570) found one test that still named the old
+  address (EX-14.3); mended.
