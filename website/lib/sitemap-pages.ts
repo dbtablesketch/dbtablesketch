@@ -26,6 +26,7 @@ export function sitemapPages({
     { url: pageAddress("/") },
     ...(hasDownloadPage ? [{ url: pageAddress("/download/"), ...releaseDate }] : []),
     { url: pageAddress("/changelog/"), ...releaseDate },
+    { url: pageAddress("/sponsor/") },
     { url: pageAddress("/privacy/") },
     ...searchPages.map(({ path }) => ({ url: pageAddress(path) })),
     { url: pageAddress(examplesOverview.path) },

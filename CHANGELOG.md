@@ -193,6 +193,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Changed
 
+- Help > About leads to the website, what is new, the form for a problem and the place for questions, and has a Sponsor button. It opens a page that says what sponsors pay for and how to help without money.
 - The website and the app in the browser have moved to https://dbtablesketch.com. Diagrams saved in your browser do not move by themselves: if you have a `.dbts.json` file of one, open it there with File > Open.
 - Diagram files have format version 9. Files of earlier versions open as before; 0.1.0-beta.4 and older open a new one read-only, so upgrade a server before it takes such files.
 - A beta brings the server as a Docker image alone. The single files for Linux, macOS and Windows come with each stable release.

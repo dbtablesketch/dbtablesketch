@@ -998,8 +998,8 @@ export const messages = {
     docs: "Documentation",
     bugReport: "Report a problem",
     questions: "Ask a question",
-    support: "Donate",
-    supportText: "Every feature is free. A donation helps to keep it going.",
+    support: "Sponsor",
+    supportText: "Every feature is free. Sponsors help to keep it going.",
   },
   clipboard: {
     copied: (count: number) => `Copied ${count} ${count === 1 ? "item" : "items"}`,

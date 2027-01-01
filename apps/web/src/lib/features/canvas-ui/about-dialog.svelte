@@ -1,8 +1,7 @@
 <script lang="ts">
   // Help > About DBTableSketch (PG-10.3): the version, the channel, the license and links: what the
   // app is, what is new in it, the docs, the source code, and where a problem or a question goes.
-  // With an address to support the project, a Donate button. Shared by the preview and the real
-  // editor. The static build links its own source; server mode the shared link, which follows the
+  // Sponsor leads to the website's page about it. Shared by the preview and the real editor. The static build links its own source; server mode the shared link, which follows the
   // server's (SV-09.2, SV-09.3).
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
@@ -14,6 +13,7 @@
     bugReportUrl,
     changelogUrl,
     docsUrl,
+    sponsorUrl,
     isServerMode,
     questionsUrl,
     siteAddress,
@@ -21,13 +21,11 @@
   } from "#lib/app-info.ts";
   import { sourceLink } from "#lib/features/source-code/source-link.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
-  import { supportAddress, supportAddressOf } from "#lib/support-address.ts";
 
   let { isOpen, onOpenChange }: { isOpen: boolean; onOpenChange: (isOpen: boolean) => void } =
     $props();
 
   const labels = messages.aboutDialog;
-  const supportUrl = supportAddressOf(supportAddress);
   const links = $derived([
     { label: labels.website, url: siteAddress },
     { label: labels.changelog, url: changelogUrl },
@@ -67,18 +65,13 @@
         </li>
       {/each}
     </ul>
-    {#if supportUrl !== null}
-      <div
-        class="flex items-center justify-between gap-4 border-t pt-4"
-        data-testid="about-support"
-      >
-        <p class="text-sm text-muted-foreground">{labels.supportText}</p>
-        <Button variant="outline" href={supportUrl} target="_blank" rel="noopener noreferrer">
-          <HeartIcon aria-hidden="true" />
-          {labels.support}
-        </Button>
-      </div>
-    {/if}
+    <div class="flex items-center justify-between gap-4 border-t pt-4" data-testid="about-support">
+      <p class="text-sm text-muted-foreground">{labels.supportText}</p>
+      <Button variant="outline" href={sponsorUrl} target="_blank" rel="noopener noreferrer">
+        <HeartIcon aria-hidden="true" />
+        {labels.support}
+      </Button>
+    </div>
     <!-- eslint-enable svelte/no-navigation-without-resolve -->
   </Dialog.Content>
 </Dialog.Root>

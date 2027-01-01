@@ -37,6 +37,7 @@ for (const side of sides) {
       ["Website", /^https?:\/\/[^/]+\/(?:.*\/)?$/],
       ["What's new", /\/changelog\/$/],
       ["Report a problem", /\/issues\/new\?template=bug_report\.yml$/],
+      ["Sponsor", /^https:\/\/dbtablesketch\.com\/sponsor\/$/],
       ["Ask a question", /\/discussions\/categories\/q-a$/],
     ] as const) {
       const link = about.getByRole("link", { name, exact: true });

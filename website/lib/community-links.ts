@@ -12,6 +12,6 @@ export function supportAddressOf(value: string | undefined): string | null {
 
 /**
  * Where somebody can support the project with money, from the repository's variable SUPPORT_ADDRESS
- * (website.yml). Null without one, and then the site says nothing about it.
+ * (website.yml). Null without one, and then /sponsor/ says that sponsoring is not open yet.
  */
 export const supportAddress = supportAddressOf(process.env.NEXT_PUBLIC_SUPPORT_ADDRESS);

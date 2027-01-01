@@ -6,7 +6,7 @@ describe("stablePageAddress", () => {
   const stableDocsPages = ["/docs/", "/docs/editor/canvas/"];
 
   test("WS-04.1 a page both versions have leads to the same address in the stable site", () => {
-    const sharedPages = ["/", "/changelog/", "/download/", "/privacy/"];
+    const sharedPages = ["/", "/changelog/", "/download/", "/sponsor/", "/privacy/"];
     for (const page of [...sharedPages, ...stableDocsPages]) {
       expect(stablePageAddress("/base/next", page, stableDocsPages)).toBe(`/base${page}`);
     }

@@ -109,10 +109,12 @@ more than in words, for developers. In this order:
 - **Demos** are drawn by the page, with a small script. They play while they
   are in view, can be paused, and stand still under reduced motion. Cards do
   not move on hover. The page loads nothing from other sites.
-- **Support:** the block in the last section and the link in the footer come
-  from one address, the repository variable `SUPPORT_ADDRESS` (an `https:`
-  address, read by the next deploy). Without it the site says nothing about
-  support. Support buys nothing: every feature stays free.
+- **Support:** the block in the last section, the link in the footer and the
+  Sponsor button in the app's Help > About lead to `/sponsor/` (owner,
+  2027-01-02). The page says what sponsors pay for and how to help without
+  money. Its button comes from the repository variable `SUPPORT_ADDRESS` (an
+  `https:` address, read by the next deploy); without it the page says that
+  sponsoring is not open yet. Support buys nothing: every feature stays free.
 - **Left out:** a quick start and a section of numbers (owner, 2026-12-30), and
   logos of databases. A comparison with other tools, if added, uses accurate
   sourced facts and no logos or branding.

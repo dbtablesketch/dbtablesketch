@@ -2,7 +2,12 @@
 // (app-mode.ts), filled in by the build from the workspace version, PUBLIC_APP_CHANNEL and
 // PUBLIC_APP_MODE, and the commit and release tag the build was made from (source-code-link.ts).
 import type { AppMode } from "./app-mode";
-import { siteAddressFor, staticAppAddressFor, type SiteAddressBuild } from "./site-address.ts";
+import {
+  publishedSiteAddress,
+  siteAddressFor,
+  staticAppAddressFor,
+  type SiteAddressBuild,
+} from "./site-address.ts";
 import { repositoryUrl, sourceCodeLinkFor } from "./source-code-link.ts";
 import { appBasePath } from "./storage/app-base-path.ts";
 
@@ -39,4 +44,6 @@ export const docsUrl = `${siteAddress}docs/`;
 export const changelogUrl = `${siteAddress}changelog/`;
 /** The form for a bug and the place for questions, where people get an answer. */
 export const bugReportUrl = `${repositoryUrl}/issues/new?template=bug_report.yml`;
+/** Always there, also for a version that is out for long: what it says changes on the site (D43). */
+export const sponsorUrl = `${publishedSiteAddress}sponsor/`;
 export const questionsUrl = `${repositoryUrl}/discussions/categories/q-a`;
