@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use super::super::dbml_text::dbml_name;
-use super::super::mapping::{LinkedColumns, linked_ends, relationship_of};
+use super::super::mapping::{PlacesByColumns, linked_ends, places_by_columns, relationship_of};
 use super::super::syntax_kind::SyntaxKind;
 use super::super::syntax_tree::NodeView;
 use super::super::syntax_view::{
@@ -92,8 +92,11 @@ fn is_many_to_one(relationship: &Relationship) -> bool {
 }
 
 /// The relationships of the text that link the same columns, and whether a line was given each.
-type RelationshipsByColumns<'schema> =
-    HashMap<LinkedColumns<'schema>, Vec<(&'schema Relationship, Cell<bool>)>>;
+struct RelationshipsByColumns<'schema> {
+    relationships: &'schema [Relationship],
+    places: PlacesByColumns<'schema>,
+    have_line: Vec<Cell<bool>>,
+}
 
 /// What a line of a `Ref` says: its relationship, with its left and right side.
 type SaidByLine<'run> = Option<(&'run Relationship, [RelationshipEnd; 2])>;
@@ -109,17 +112,22 @@ fn relationship_said<'run>(
     settings: &[SettingSyntax],
 ) -> Option<&'run Relationship> {
     let [left, right] = ends;
-    let same_columns = by_columns.get(&linked_ends(left, right))?;
+    let same_columns = by_columns.places.get(&linked_ends(left, right))?;
     if same_columns.len() > 1 {
         let (left, right) = (left.clone(), right.clone());
         let said = relationship_of(Id::new(), left, operator, right, name, settings)?;
-        let mut free = same_columns.iter().filter(|(_, has_line)| !has_line.get());
-        if let Some((one, has_line)) = free.find(|(one, _)| is_same_relationship(one, &said)) {
-            has_line.set(true);
-            return Some(*one);
+        for &place in same_columns {
+            let (one, has_line) = (
+                &by_columns.relationships[place],
+                &by_columns.have_line[place],
+            );
+            if !has_line.get() && is_same_relationship(one, &said) {
+                has_line.set(true);
+                return Some(one);
+            }
         }
     }
-    same_columns.first().map(|(one, _)| *one)
+    Some(&by_columns.relationships[same_columns[0]])
 }
 
 impl<'run> Editing<'run> {
@@ -251,12 +259,12 @@ impl<'run> Editing<'run> {
     }
 
     fn relationships_by_columns(&self) -> RelationshipsByColumns<'run> {
-        let mut by_columns = RelationshipsByColumns::new();
-        for one in &self.before.schema.relationships {
-            let same_columns = by_columns.entry(linked_ends(&one.from, &one.to));
-            same_columns.or_default().push((one, Cell::new(false)));
+        let relationships = &self.before.schema.relationships;
+        RelationshipsByColumns {
+            relationships,
+            places: places_by_columns(relationships),
+            have_line: vec![Cell::new(false); relationships.len()],
         }
-        by_columns
     }
 
     /// The relationship that a `ref` setting of the column `left` says, with its other side.
@@ -307,7 +315,7 @@ impl<'run> Editing<'run> {
         let mut by_columns = self.relationships_by_columns();
         // Of a link written twice only the first shows, so both stay as they are written.
         for [from, to] in self.columns_linked_twice(blocks) {
-            by_columns.remove(&linked_ends(from, to));
+            by_columns.places.remove(&linked_ends(from, to));
         }
         let mut moved = MovedRelationships::default();
         if code_relationships == CodeRelationships::InColumn {

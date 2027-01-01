@@ -1,9 +1,8 @@
 //! Relationships, from `Ref` blocks and from the `ref` settings of columns.
 
 use std::collections::HashMap;
-use std::collections::hash_map::Entry;
 
-use rowan::{TextRange, TextSize};
+use rowan::TextRange;
 
 use super::super::syntax_kind::SyntaxKind;
 use super::super::syntax_view::{
@@ -24,7 +23,10 @@ pub(super) struct ColumnRelationship<'tree> {
 }
 
 /// The pairs of columns a relationship links, the same from whichever side it is written.
-pub(in crate::dbml) type LinkedColumns<'schema> = Vec<(&'schema str, &'schema str)>;
+type LinkedColumns<'schema> = Vec<(&'schema str, &'schema str)>;
+
+/// The places in a list of the relationships that link the same columns, in order.
+pub(in crate::dbml) type PlacesByColumns<'schema> = HashMap<LinkedColumns<'schema>, Vec<usize>>;
 
 impl Mapping {
     /// Makes the relationships: those written on columns first, then those of the blocks (D17 of
@@ -118,28 +120,25 @@ impl Mapping {
         }
         // Of a link written twice, the first one stays (D18). Whether the diagram has the others
         // too is seen when the text is compared with it.
-        let mut first_places: HashMap<LinkedColumns, TextSize> = HashMap::new();
-        let earlier_places: Vec<Option<TextSize>> = found
-            .iter()
-            .map(
-                |(range, relationship)| match first_places.entry(linked_columns(relationship)) {
-                    Entry::Occupied(first_place) => Some(*first_place.get()),
-                    Entry::Vacant(free) => {
-                        free.insert(range.start());
-                        None
-                    }
-                },
-            )
-            .collect();
-        let mut relationships = Vec::with_capacity(found.len());
-        for ((range, relationship), earlier_place) in found.into_iter().zip(earlier_places) {
-            match earlier_place {
-                Some(first_place) => {
-                    self.report(range, MappingProblemKind::LinkedBefore { first_place });
-                    self.linked_again.push((relationships.len(), relationship));
-                }
-                None => relationships.push(relationship),
+        let (ranges, found): (Vec<TextRange>, Vec<Relationship>) = found.into_iter().unzip();
+        let mut first_places: Vec<usize> = (0..found.len()).collect();
+        for same_columns in places_by_columns(&found).values() {
+            for place in same_columns {
+                first_places[*place] = same_columns[0];
             }
+        }
+        let mut relationships = Vec::with_capacity(found.len());
+        for (place, relationship) in found.into_iter().enumerate() {
+            if first_places[place] == place {
+                relationships.push(relationship);
+                continue;
+            }
+            let first_place = ranges[first_places[place]].start();
+            self.report(
+                ranges[place],
+                MappingProblemKind::LinkedBefore { first_place },
+            );
+            self.linked_again.push((relationships.len(), relationship));
         }
         relationships
     }
@@ -250,6 +249,15 @@ pub(super) fn referential_action(
         "no action" => Some(ReferentialAction::NoAction),
         _ => None,
     }
+}
+
+/// The places of `relationships` by what they link.
+pub(in crate::dbml) fn places_by_columns(relationships: &[Relationship]) -> PlacesByColumns<'_> {
+    let mut places = PlacesByColumns::new();
+    for (place, one) in relationships.iter().enumerate() {
+        places.entry(linked_columns(one)).or_default().push(place);
+    }
+    places
 }
 
 /// What `relationship` links, to tell it from others.

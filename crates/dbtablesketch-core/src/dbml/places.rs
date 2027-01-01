@@ -9,7 +9,6 @@ use serde::{Deserialize, Serialize};
 use super::edits::{Names, bytes, is_same_relationship};
 use super::mapping::{QualifiedName, linked_columns, relationship_of};
 use super::parser::ParsedText;
-use super::syntax_kind::SyntaxKind;
 use super::syntax_tree::NodeView;
 use super::syntax_view::{
     EndpointSyntax, NamedSyntax, RelationshipOperatorSyntax, RelationshipSyntax, SettingSyntax,
@@ -17,27 +16,8 @@ use super::syntax_view::{
 };
 use crate::model::{Id, Relationship, RelationshipEnd, SchemaSection};
 
-/// One side of a relationship as a text names it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct WrittenEnd {
-    /// The parts of the table's name, or its alias.
-    pub table: Vec<String>,
-    /// The columns, in order.
-    pub columns: Vec<String>,
-}
-
-/// A relationship as a text says it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct WrittenRelationship {
-    /// The side with the foreign key, as the model has it.
-    pub from: WrittenEnd,
-    /// The other side.
-    pub to: WrittenEnd,
-    /// The rest of it. Its ends are empty, since a text has no ids.
-    pub said: Relationship,
-    /// How many lines before this one say the very same.
-    pub same_before: usize,
-}
+/// Stands between the parts of a table's name where a text's relationship has the table's id.
+const NAME_PART_END: &str = "\u{1f}";
 
 /// An object of the diagram as a text names it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,8 +25,9 @@ pub struct WrittenRelationship {
 pub enum WrittenObject {
     /// The parts of a table's name.
     Table(Vec<String>),
-    /// A relationship.
-    Relationship(Box<WrittenRelationship>),
+    /// A relationship, and how many lines before it say the very same. A text has no ids: each end
+    /// has the name of its table, or the alias, and those of its columns in their place.
+    Relationship(Box<Relationship>, usize),
 }
 
 /// A block of a text, or one line of a `Ref` that has several.
@@ -64,12 +45,17 @@ fn texts(parts: &[WrittenName]) -> Vec<String> {
     parts.iter().map(|part| part.text.clone()).collect()
 }
 
-fn written_end(endpoint: &EndpointSyntax) -> WrittenEnd {
-    let (table, columns) = endpoint.table_and_columns();
-    WrittenEnd {
-        table: texts(&table),
-        columns: texts(&columns),
+/// The end of a relationship with names in place of ids.
+fn named_end(table: Vec<String>, column_ids: Vec<String>) -> RelationshipEnd {
+    RelationshipEnd {
+        table_id: table.join(NAME_PART_END),
+        column_ids,
     }
+}
+
+fn written_end(endpoint: &EndpointSyntax) -> RelationshipEnd {
+    let (table, columns) = endpoint.table_and_columns();
+    named_end(texts(&table), texts(&columns))
 }
 
 fn table_place(table: &TableSyntax) -> WrittenPlace {
@@ -84,37 +70,26 @@ fn table_place(table: &TableSyntax) -> WrittenPlace {
     }
 }
 
-/// The relationship of a line or a `ref` setting; `None` when its operator has no sign.
-fn written_relationship(
-    left: WrittenEnd,
-    operator: &RelationshipOperatorSyntax,
-    right: WrittenEnd,
-    name: Option<String>,
-    settings: &[SettingSyntax],
-) -> Option<WrittenRelationship> {
-    let no_end = || RelationshipEnd {
-        table_id: Id::new(),
-        column_ids: Vec::new(),
-    };
-    let said = relationship_of(Id::new(), no_end(), operator, no_end(), name, settings)?;
-    let is_turned = operator.sign() == Some(SyntaxKind::LessThan);
-    let (from, to) = if is_turned {
-        (right, left)
-    } else {
-        (left, right)
-    };
-    Some(WrittenRelationship {
-        from,
-        to,
-        said,
-        same_before: 0,
-    })
-}
-
 /// Every relationship the text says with the start of its line or setting, those in columns first,
 /// as when the text is compared with the diagram.
-fn written_relationships(parsed: &ParsedText) -> Vec<(usize, WrittenRelationship)> {
+fn written_relationships(parsed: &ParsedText) -> Vec<(usize, Relationship)> {
     let mut found = Vec::new();
+    let mut keep = |range,
+                    left,
+                    operator: &RelationshipOperatorSyntax,
+                    right: &EndpointSyntax,
+                    name,
+                    settings: &[SettingSyntax]| {
+        let said = relationship_of(
+            Id::new(),
+            left,
+            operator,
+            written_end(right),
+            name,
+            settings,
+        );
+        found.extend(said.map(|said| (bytes(range).start, said)));
+    };
     for table in blocks_at_the_top::<TableSyntax>(&parsed.tree) {
         let table_name = table.name().map(|name| texts(&name.written_parts()));
         for column in table.columns() {
@@ -123,12 +98,9 @@ fn written_relationships(parsed: &ParsedText) -> Vec<(usize, WrittenRelationship
                 let Some((operator, right)) = value.and_then(|value| value.relationship()) else {
                     continue;
                 };
-                let left = WrittenEnd {
-                    table: table_name.clone().unwrap_or_default(),
-                    columns: column.name().map(|name| name.parts()).unwrap_or_default(),
-                };
-                let said = written_relationship(left, &operator, written_end(&right), None, &[]);
-                found.extend(said.map(|said| (bytes(setting.range()).start, said)));
+                let column_name = column.name().map(|name| name.parts()).unwrap_or_default();
+                let left = named_end(table_name.clone().unwrap_or_default(), column_name);
+                keep(setting.range(), left, &operator, &right, None, &[]);
             }
         }
     }
@@ -144,9 +116,14 @@ fn written_relationships(parsed: &ParsedText) -> Vec<(usize, WrittenRelationship
                 continue;
             };
             let settings = [block_settings.clone(), line.settings()].concat();
-            let (left, right) = (written_end(&left), written_end(&right));
-            let said = written_relationship(left, &operator, right, name, &settings);
-            found.extend(said.map(|said| (bytes(line.range()).start, said)));
+            keep(
+                line.range(),
+                written_end(&left),
+                &operator,
+                &right,
+                name,
+                &settings,
+            );
         }
     }
     found
@@ -156,10 +133,10 @@ fn written_relationships(parsed: &ParsedText) -> Vec<(usize, WrittenRelationship
 fn relationship_at(parsed: &ParsedText, line_start: usize) -> Option<WrittenObject> {
     let mut all = written_relationships(parsed);
     let number = all.iter().position(|(start, _)| *start == line_start)?;
-    let (_, mut said) = all.swap_remove(number);
+    let (_, said) = all.swap_remove(number);
     let before = all.iter().take(number);
-    said.same_before = before.filter(|(_, other)| *other == said).count();
-    Some(WrittenObject::Relationship(Box::new(said)))
+    let same_before = before.filter(|(_, other)| *other == said).count();
+    Some(WrittenObject::Relationship(Box::new(said), same_before))
 }
 
 /// The line of a `Ref` that `offset` belongs to: the last one that starts before it, else the first.
@@ -237,18 +214,16 @@ pub fn table_name_parts(schema: &SchemaSection, table_id: &str) -> Option<Vec<St
 /// The id of the object a text means by `written`; `None` when the diagram does not have it.
 pub fn id_of_written(schema: &SchemaSection, written: WrittenObject) -> Option<Id> {
     let names = Names::new(schema);
-    let end_of = |end: &WrittenEnd| -> Option<RelationshipEnd> {
-        let table = names.table_of(end.table.clone())?;
-        let column_id = |name: &String| {
-            let mut columns = table.columns.iter();
-            columns
-                .find(|column| column.name == *name)
-                .map(|column| column.id.clone())
-        };
-        Some(RelationshipEnd {
-            table_id: table.id.clone(),
-            column_ids: end.columns.iter().map(column_id).collect::<Option<_>>()?,
-        })
+    // Puts the ids where the names are.
+    let find_end = |end: &mut RelationshipEnd| -> Option<()> {
+        let table_name = end.table_id.split(NAME_PART_END).map(str::to_owned);
+        let table = names.table_of(table_name.collect())?;
+        end.table_id.clone_from(&table.id);
+        for name in &mut end.column_ids {
+            let column = table.columns.iter().find(|column| column.name == *name)?;
+            name.clone_from(&column.id);
+        }
+        Some(())
     };
     match written {
         WrittenObject::Table(parts) => {
@@ -260,16 +235,12 @@ pub fn id_of_written(schema: &SchemaSection, written: WrittenObject) -> Option<I
             });
             found.map(|table| table.id.clone())
         }
-        WrittenObject::Relationship(written) => {
-            let said = Relationship {
-                from: end_of(&written.from)?,
-                to: end_of(&written.to)?,
-                ..written.said
-            };
+        WrittenObject::Relationship(mut said, mut same_before) => {
+            find_end(&mut said.from)?;
+            find_end(&mut said.to)?;
             let wanted = linked_columns(&said);
             // Of several on the same columns it is the one that says the same, else the first.
             let mut found: Option<&Relationship> = None;
-            let mut same_before = written.same_before;
             for one in &schema.relationships {
                 if linked_columns(one) != wanted {
                     continue;

@@ -11,7 +11,7 @@ mod objects;
 use std::collections::{HashMap, HashSet};
 
 use super::edits::is_same_relationship;
-use super::mapping::{LinkedColumns, MappedText, MappingProblemKind, linked_columns};
+use super::mapping::{MappedText, MappingProblemKind, linked_columns, places_by_columns};
 use crate::model::{ColumnType, Id, IndexPart, Relationship, SchemaSection, Table};
 use kept_details::{
     generated_note_name, keep_identity, keep_note_details, keep_part_lengths, keep_schemas,
@@ -313,31 +313,22 @@ fn keep_relationships(
         names_of_one(&relationships[..first_count]),
         names_of_one(known),
     );
-    let mut same_columns: HashMap<LinkedColumns, Vec<usize>> = HashMap::new();
-    for (place, one) in known.iter().enumerate() {
-        same_columns
-            .entry(linked_columns(one))
-            .or_default()
-            .push(place);
-    }
-    same_columns.retain(|_, places| places.len() > 1);
-    if !same_columns.is_empty() {
+    let same_columns = places_by_columns(known);
+    let links: Vec<_> = relationships.iter().map(linked_columns).collect();
+    for has_to_say_the_same in [true, false] {
         for (place, found) in relationships.iter().enumerate() {
-            if !pairing.is_paired(place)
-                && let Some(known_places) = same_columns.get(&linked_columns(found))
-            {
-                pairing.pair_with_first(place, known_places, |known_place| {
-                    is_same_relationship(found, &known[known_place])
-                });
+            let Some(known_places) = same_columns.get(&links[place]) else {
+                continue;
+            };
+            // One alone on its columns is the same one, whatever it says.
+            if has_to_say_the_same && known_places.len() == 1 {
+                continue;
             }
+            pairing.pair_with_first(place, known_places, |known_place| {
+                !has_to_say_the_same || is_same_relationship(found, &known[known_place])
+            });
         }
     }
-    pairing.pair_equal(
-        relationships
-            .iter()
-            .map(|found| Some(linked_columns(found))),
-        known.iter().map(|known| Some(linked_columns(known))),
-    );
     let known_places = pairing.into_places();
     let linked_again = relationships.split_off(first_count);
     for (relationship, place) in relationships.iter_mut().zip(&known_places) {

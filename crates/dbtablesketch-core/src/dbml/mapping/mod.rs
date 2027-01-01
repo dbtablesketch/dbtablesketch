@@ -31,7 +31,9 @@ pub(super) use one_table::{known_enum_id, map_table_alone, table_links};
 pub use outside_relationships::OutsideRelationship;
 pub use problems::{DefinedKind, MappingProblem, MappingProblemKind, similar_name};
 use relationships::ColumnRelationship;
-pub(super) use relationships::{LinkedColumns, linked_columns, linked_ends, relationship_of};
+pub(super) use relationships::{
+    PlacesByColumns, linked_columns, linked_ends, places_by_columns, relationship_of,
+};
 pub(super) use table_lookup::TableLookup;
 
 /// DBML's default schema, which is the diagram's own in every dialect (D15 of the dbml-parser
