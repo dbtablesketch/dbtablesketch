@@ -40,7 +40,8 @@ already has. If it has none yet, as a new diagram or an `.sql` file
 you opened, **Save as** opens instead.
 
 The top bar says how things stand: `not saved yet`, `unsaved changes`, or
-when and where the diagram was last saved. Click it to save.
+when and where the diagram was last saved. Click it to save. A narrow window
+shows an icon in place of the words.
 
 ### Autosave
 
@@ -108,7 +109,7 @@ changes you made here.
   code are not taken over. The app says so.
 - **Autosave never merges.** It leaves the changed file alone and saves in the
   browser only. The top bar says `The file changed elsewhere.`: click that, or
-  press **Save**, to merge. A narrow window does not show it.
+  press **Save**, to merge. A narrow window shows a warning sign in its place.
 
 Some files cannot be merged: one that holds another diagram by now, one from a
 newer version of the app, or one that cannot be read. Errors in the code of either
@@ -228,6 +229,10 @@ About a second after each change, the app keeps a recovery copy in the
 browser. If there were unsaved changes, opening the diagram again offers
 **Restore changes** or **Discard**. Restored changes are not saved yet, so
 press **Save**.
+
+A diagram that you never saved is on the list too, above the others, under **Not
+saved yet**. Click it to go on where you stopped, then press **Save**. The bin on
+its card discards it, after asking. A new diagram without a change is not kept.
 
 ### You are leaving with unsaved changes
 

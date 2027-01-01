@@ -232,6 +232,7 @@ Phase 1.
 - [x] PG-08.8 The first Save asks the browser to keep the app's storage (`navigator.storage.persist()`), so the browser does not clear saved diagrams to free disk space; if the browser says no, the diagram list shows a short note that the browser may clear saved diagrams and suggests saving a file with Save as (owner request 2026-12-02). (#480)
 - ~~PG-08.9 Opening the app without a diagram link reopens the diagram that was open last; the logo and File > Close still go to the diagram list, and a diagram that no longer exists opens the list (owner request 2026-12-03). (#480)~~ Dropped (owner, 2026-12-30): visiting the app opens no diagram by itself (PG-08.10).
 - [x] PG-08.10 Opening the app without a diagram link shows the start page, the list in static mode and the dashboard on a server, whatever was open last and whatever an earlier version stored in the browser; a link to a diagram still opens it (owner request 2026-12-30; Playwright on both builds). (#1356)
+- [x] PG-08.11 The start page and `/draw` list work that was never saved, from the recovery drafts, above the saved diagrams: each marked as not saved yet, with its name, its number of tables and when it was changed last. Choosing one opens it as it was, still unsaved, without another question; Discard asks first. An untouched new diagram and one left with Don't save are not listed, saved work leaves the list, and two tabs with the same work lose nothing (Playwright closes the tab and comes back, on the static build and on `/draw`). (#1620)
 
 ## PG-09 Open, upload and save to file
 
@@ -257,6 +258,7 @@ to the design preview first and shown to the owner.
 - [x] PG-11.2 The place used last is selected the next time the dialog opens, and the file name starts as the diagram's name; saving moves the diagram's save place to the chosen one. (#480)
 - [x] PG-11.3 The top bar's save status says whether there are unsaved changes or all changes are saved, and where; clicking it saves, or opens Save as when the diagram has never been saved. (#480)
 - [x] PG-11.4 Nothing asks where to save before the app is seen, in the start page, the editor, `/draw` and the design preview (owner, 2027-01-02). Until a place is chosen in Preferences a new diagram opens unsaved, its work is kept as a recovery draft, and its first Save opens Save as, which says what each place means. Preferences keeps "New diagrams are saved" with On this device, In this browser and Decide each time, remembered in this browser, and new diagrams follow it; what an earlier version stored stays valid. (#480, #1620)
+- [x] PG-11.5 Below 1024 px, where the save status has no room for its words, the top bar shows it as an icon that is named with them; a click on it saves, as on the words. The design preview has it too (Playwright). (#1620)
 
 ## PG-17 Autosave for browser and linked files
 

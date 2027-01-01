@@ -122,6 +122,7 @@
   import { SavingPreferences } from "#lib/features/diagrams/saving-preferences.svelte.ts";
   import { ViewPreferences } from "#lib/features/diagrams/view-preferences.svelte.ts";
   import FileDropTarget from "#lib/features/diagrams/file-drop-target.svelte";
+  import { recoverSearchParameter } from "#lib/features/diagrams/recover-address.ts";
   import LeaveWithoutSavingDialog from "#lib/features/diagrams/leave-without-saving-dialog.svelte";
   import MakeCopyDialog from "#lib/features/diagrams/make-copy-dialog.svelte";
   import { newerFileWarning } from "#lib/features/diagrams/newer-file-warning.ts";
@@ -1239,7 +1240,7 @@
   }
 
   /**
-   * Takes `?restore=`, `?compare=` and `?move=` off the address, so a reload asks for nothing, and
+   * Takes `?restore=`, `?compare=`, `?move=` and `?recover=` off the address, so a reload asks for nothing, and
    * returns the versions' ids.
    */
   function takeRequestedVersionIds(): { toRestore: string | null; toCompare: string | null } {
@@ -1247,7 +1248,9 @@
     const toRestore = address.searchParams.get(restoreSearchParameter);
     const toCompare = address.searchParams.get(compareSearchParameter);
     const isMoveNamed = address.searchParams.has(moveSearchParameter);
-    if (toRestore !== null || toCompare !== null || isMoveNamed) {
+    const isRecoverNamed = address.searchParams.has(recoverSearchParameter);
+    if (toRestore !== null || toCompare !== null || isMoveNamed || isRecoverNamed) {
+      address.searchParams.delete(recoverSearchParameter);
       address.searchParams.delete(moveSearchParameter);
       address.searchParams.delete(restoreSearchParameter);
       address.searchParams.delete(compareSearchParameter);
@@ -2026,6 +2029,8 @@
   onMount(() => {
     const clock = setInterval(() => (now = new Date()), 30_000);
     const opening = openedFile();
+    // Work that was never saved, chosen on the start page (PG-08.11).
+    const isRecoverRequested = !isOnServer && page.url.searchParams.has(recoverSearchParameter);
     // Server mode's Import SQL start (DM-07.3): taken now, so it opens once, never after a reload.
     const pendingImport = pendingImports.take(diagramId);
     // Back from signing in for Save to account (PG-03.1); the tab's mark counts once.
@@ -2036,7 +2041,10 @@
       .then(async (file) => {
         if (file) {
           await controller.openFile(file, { isLinkDraft: file.openedLink !== undefined });
-        } else {
+        } else if (
+          !isRecoverRequested ||
+          (await controller.openNeverSaved(diagramId)) !== "opened"
+        ) {
           await controller.openSaved(diagramId);
         }
         if (isMoveRequested) {
@@ -2186,9 +2194,15 @@
     isTakingOverEditing = true;
     try {
       await tabLock.takeOver();
-      if (!isOnServer && controller.hasUnsavedChanges) {
+      // Never saved, and nothing of its own here: the draft may have more, from the tab that had it.
+      const isOnlyInDraft =
+        !isOnServer && controller.saveStatus.kind === "never_saved" && !session.isDirty;
+      const reopened = isOnlyInDraft ? await controller.openNeverSaved(diagramId) : "none";
+      if (reopened === "saved") {
+        await controller.openSaved(diagramId);
+      } else if (reopened === "none" && !isOnServer && controller.hasUnsavedChanges) {
         await controller.keepEditing();
-      } else if (controller.savedAt) {
+      } else if (reopened === "none" && controller.savedAt) {
         await controller.openSaved(diagramId);
         void controller.tellWhenFileChanged();
       }
@@ -2395,6 +2409,14 @@
     }
   }
 
+  /** Don't save. Another tab that edits the diagram keeps its draft. */
+  async function leaveWithoutSaving() {
+    if (!isOnServer && tabLock.isEditingHere) {
+      await controller.dropNeverSaved().catch(() => undefined);
+    }
+    await leave();
+  }
+
   async function saveAndLeave() {
     // Save may ask about a changed file (PG-19.3), which this dialog would be in the way of.
     isSavingToLeave = true;
@@ -2457,7 +2479,14 @@
   function discardAndOpen() {
     const open = pendingOpen;
     pendingOpen = null;
-    void openHereAfterAnswer(open);
+    const isDraftUnwanted =
+      !isOnServer && tabLock.isEditingHere && controller.saveStatus.kind === "never_saved";
+    void openHereAfterAnswer(open).then(() => {
+      // Not when the file window was closed without a file, which leaves the diagram here (PG-08.11).
+      if (isDraftUnwanted && isEditorClosed) {
+        return storage.recoveryDrafts.remove(diagramId).catch(() => undefined);
+      }
+    });
   }
 
   function openInNewWindow() {
@@ -2857,6 +2886,7 @@
       <EditorTopBar
         {diagramName}
         {savedState}
+        saveStatusKind={controller.saveStatus.kind}
         linkedFile={controller.linkedFile}
         saveStatusTip={isChangedElsewhere
           ? messages.saveStatus.clickToMerge
@@ -3544,7 +3574,7 @@
       {diagramName}
       canSave={diagramCommands.canSave()}
       onStay={stayInEditor}
-      onLeave={leave}
+      onLeave={leaveWithoutSaving}
       onSaveAndLeave={saveAndLeave}
       {isOnServer}
     />

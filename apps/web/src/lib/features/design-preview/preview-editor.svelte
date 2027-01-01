@@ -1858,6 +1858,7 @@
     <EditorTopBar
       diagramName={diagram.settings.name}
       {savedState}
+      saveStatusKind={saving.status.kind}
       linkedFile={saving.linkedFile}
       saveProblem={endedAccess === null ? undefined : readOnlyReason}
       saveStatusTip={saving.status.kind === "changed_elsewhere"

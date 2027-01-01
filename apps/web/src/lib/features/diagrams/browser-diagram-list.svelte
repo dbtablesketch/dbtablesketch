@@ -1,7 +1,7 @@
 <script lang="ts">
   // The diagram list on browser storage (PG-08, PG-09): the diagrams saved in this browser, the
   // most recently saved first, with rename and delete (PG-08.2), Open file and dropping a file
-  // (PG-09.1), and New diagram with its dialect (DB-01.1). Preferences says where new diagrams are
+  // (PG-09.1), above them the work that was never saved (PG-08.11), and New diagram with its dialect (DB-01.1). Preferences says where new diagrams are
   // saved, and nothing asks about it (PG-11.4); the list notes when the browser refused to keep
   // its storage (PG-08.8).
   import SettingsIcon from "@lucide/svelte/icons/settings";
@@ -48,17 +48,29 @@
     forgetUnchangedTemplateDiagram,
     noteUnchangedTemplateDiagram,
   } from "./unchanged-templates.ts";
+  import type { UnsavedWork } from "./unsaved-work.ts";
   import { ViewPreferences } from "./view-preferences.svelte.ts";
 
   const storage = useAppStorage();
   const place = useDiagramPlace();
   const handOff = useOpenedFileHandOff();
-  const diagramList = provideDiagramListState(storage.diagrams, storage.fileLinks);
+  const diagramList = provideDiagramListState(
+    storage.diagrams,
+    storage.fileLinks,
+    storage.recoveryDrafts,
+  );
 
   /** Null on a server's playground, whose visitors would have to sign in for the tour. */
   const tourOffer = isServerMode ? null : new TourOffer();
 
   let now = $state(new Date());
+  /** The section is loaded with the first of them, and then stays, so its question can close. */
+  let isUnsavedWorkNeeded = $state(false);
+  $effect(() => {
+    if (diagramList.unsavedWork.length > 0) {
+      isUnsavedWorkNeeded = true;
+    }
+  });
   let diagramToRename = $state<DiagramSummary | null>(null);
   let diagramToDelete = $state<DiagramSummary | null>(null);
   let isNewDiagramOpen = $state(false);
@@ -268,6 +280,26 @@
     }
   }
 
+  /** Another tab may have saved, changed or discarded something meanwhile. */
+  function reloadWhenShown() {
+    if (document.visibilityState === "visible") {
+      now = new Date();
+      void diagramList.load();
+    }
+  }
+
+  async function discardUnsavedWork(work: UnsavedWork) {
+    const { unsavedWorkMessages } = await import("#lib/i18n/unsaved-work-messages.ts");
+    try {
+      await diagramList.discard(work.id);
+      toast.success(unsavedWorkMessages.discarded(work.name));
+    } catch (error) {
+      toast.error(unsavedWorkMessages.notDiscarded, {
+        description: messages.storageProblems[storageProblemOf(error)],
+      });
+    }
+  }
+
   async function deleteDiagram(diagram: DiagramSummary) {
     try {
       await diagramList.remove(diagram.id);
@@ -281,6 +313,8 @@
     }
   }
 </script>
+
+<svelte:document onvisibilitychange={reloadWhenShown} />
 
 <StartPageFrame
   {arrival}
@@ -306,10 +340,21 @@
     {#if tourOffer}
       <TourOfferCard
         offer={tourOffer}
-        hasDiagrams={diagramList.status === "ready" ? diagramList.diagrams.length > 0 : null}
+        hasDiagrams={diagramList.status === "ready"
+          ? diagramList.diagrams.length > 0 || diagramList.unsavedWork.length > 0
+          : null}
       />
     {/if}
   {/snippet}
+  {#if isUnsavedWorkNeeded}
+    {#await import("./unsaved-work-section.svelte") then { default: UnsavedWorkSection }}
+      <UnsavedWorkSection
+        unsavedWork={diagramList.unsavedWork}
+        {now}
+        onDiscard={discardUnsavedWork}
+      />
+    {/await}
+  {/if}
   {#if diagramList.status === "loading"}
     <p class="text-sm text-muted-foreground" role="status">{messages.loadingDiagrams}</p>
   {:else if diagramList.status === "failed"}

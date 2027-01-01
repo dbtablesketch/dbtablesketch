@@ -49,6 +49,8 @@ export type RecoveryDraft = {
   writtenAt: string;
   /** What the draft was made from, since another tab can save before it is restored; none on a server. */
   base?: BrowserCopyBase;
+  /** Set when nothing was changed yet: a diagram never saved, kept over a reload of its page. */
+  isUnchanged?: true;
   /** Only for a live diagram. */
   kept?: KeptChanges;
 };
