@@ -2120,19 +2120,30 @@ A chat app that connects only with OAuth waits for Phase 5 (MC-05) and uses a
 link until then.
 
 **One adapter.** The standard is a draft and its names still change: the draft of
-2026-12-24 has `window.toolManager`, Chrome has `document.modelContext`, and
-`navigator.modelContext` before that. One file in the app knows them, beside the
-one condition in the first load; the tools are plain functions with a name, a
+2026-12-24 has `window.toolManager`, Chrome had `document.modelContext` first, and
+`navigator.modelContext` before that. One file in the app knows them
+(`browser-tools.ts`), beside the one condition in the first load
+(`load-agent-tools.ts`); the tools are plain functions with a name, a
 text, a JSON Schema and what they answer. No package is added for it.
-- Looked at again on 2026-12-29: the newest stable Chrome is 159 and has only
-  `document.modelContext`, so that is what the adapter knows. `window.toolManager`
-  is in Chromium's main branch (162)
-- Chrome means to ship the new names for everybody, without a trial, in 162
-  (stable planned for 2027-02-02), and to keep the old ones as a trial until 166.
-  The adapter then needs the new names too: `registerTool` takes the description,
-  the input schema, a required output schema and the annotations in
-  `naturalLanguageProperties`, and the annotations are `effectHint`,
-  `outputTrustHint` and `audienceHint`
+- The adapter knows two of them since 2027-01-01 (#1562): `window.toolManager`,
+  which Chrome means to ship for everybody, without a trial, in 162 (stable
+  planned for 2027-02-02), and `document.modelContext`, which the stable Chrome of
+  2026-12-29 (159) has as a trial
+- Where a browser has both, the tools are offered under the new names alone.
+  Reason: Chrome means to keep the old ones as a trial until 166, and a tool must
+  not be there twice
+- The new names take the description, the input schema, the output schema and the
+  annotations in `naturalLanguageProperties`. The output schema is a text for
+  every tool, since a refusal is a text too
+- `effectHint` is `none` for `get_schema` and `get_dialect_rules`, and `modifies`
+  for `open_schema` and `suggest_changes`. Reason: the draft uses `modifies` for a
+  change that is easily undone, which fits a diagram that is not saved and a
+  review that the person decides on. `unknown` would let a careful agent treat
+  the tool as `consequential`
+- `outputTrustHint` is `untrusted` for a tool whose answer holds what people
+  typed, else `trusted`, and `audienceHint` is `user` for all four
+- The old names go from the adapter, the condition and the tests once Chrome's
+  trial of them has ended (166)
 
 **On at first**, with a switch in Preferences, in both builds: `/settings` is on a
 server alone, and Preferences holds what this browser keeps. Reason: without an agent in the
