@@ -23,7 +23,7 @@ use tokio::sync::Semaphore;
 
 use common::invitation_steps::{ACCEPT_PATH, NEW_EMAIL, assert_error, field_names, token_body};
 use common::inviting_server::{InvitingServer, PLACES, Place, TEAM_NAME, text_of};
-use common::keeping_sender::{HeldTimer, KeepingSender, refused_for_good, refused_for_now, settle};
+use common::keeping_sender::{HeldTimer, KeepingSender, refused_for_good, refused_for_now};
 use common::sharing_server::{MEMBER_EMAIL, OWNER_NAME};
 
 /// How long a test waits for the background before it fails.

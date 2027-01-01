@@ -90,6 +90,7 @@ export const databaseTestFiles = [
   "discussions_in_public",
   "email_confirmation",
   "email_queue",
+  "email_queue_full",
   "email_secrets",
   "email_sending",
   "email_settings",

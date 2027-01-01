@@ -9,21 +9,15 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use axum::http::{Method, StatusCode};
-use dbtablesketch_server::config::{LogFormat, LogLevel};
 use dbtablesketch_server::features::auth::clock::Timer;
-use dbtablesketch_server::features::email::mail_queue::{
-    MAIL_QUEUE_CAPACITY, MailQueue, RETRY_DELAYS,
-};
+use dbtablesketch_server::features::email::mail_queue::{MailQueue, RETRY_DELAYS};
 use dbtablesketch_server::features::email::mail_sender::{
     Mail, MailSender, SendFailure, SendProblem, SendStep,
 };
 use dbtablesketch_server::features::email::mail_text::TestMail;
 use dbtablesketch_server::features::email::settings::{EmailSettings, SmtpSecurity};
-use dbtablesketch_server::logging::log_subscriber;
 use serde_json::json;
-use tokio::sync::Semaphore;
 
-use common::captured_logs::CapturedLogs;
 use common::clock_timer::ClockTimer;
 use common::email_server::{EmailServer, mail_password, working_email_settings};
 use common::fake_smtp_server::{FakeSmtpServerPlan, SmtpMoment};
@@ -47,8 +41,6 @@ struct Try {
 struct ScriptedSender {
     failures: Mutex<VecDeque<SendFailure>>,
     tries: Mutex<Vec<Try>>,
-    /// A try waits here first, for the tests that keep the mails in the queue.
-    gate: Semaphore,
 }
 
 impl ScriptedSender {
@@ -56,21 +48,7 @@ impl ScriptedSender {
         Arc::new(Self {
             failures: Mutex::new(failures.into()),
             tries: Mutex::new(Vec::new()),
-            gate: Semaphore::new(Semaphore::MAX_PERMITS),
         })
-    }
-
-    /// Keeps every mail until [`Self::open`].
-    fn closed() -> Arc<Self> {
-        Arc::new(Self {
-            failures: Mutex::default(),
-            tries: Mutex::default(),
-            gate: Semaphore::new(0),
-        })
-    }
-
-    fn open(&self) {
-        self.gate.add_permits(MAIL_QUEUE_CAPACITY * 2);
     }
 
     fn tries(&self) -> Vec<Try> {
@@ -84,11 +62,6 @@ impl ScriptedSender {
 #[async_trait]
 impl MailSender for ScriptedSender {
     async fn send(&self, settings: &EmailSettings, mail: &Mail) -> Result<(), SendFailure> {
-        self.gate
-            .acquire()
-            .await
-            .expect("the gate is never closed")
-            .forget();
         self.tries
             .lock()
             .expect("the tries are not poisoned")
@@ -263,50 +236,6 @@ async fn sv_11_6_the_settings_are_read_when_a_mail_is_sent() {
     })
     .await;
     assert_eq!(sender.tries().len(), 2);
-}
-
-// AC: SV-11.6
-#[tokio::test]
-async fn sv_11_6_the_queue_holds_1000_mails_and_drops_the_newest_with_a_warning() {
-    assert_eq!(MAIL_QUEUE_CAPACITY, 1000);
-    let sender = ScriptedSender::closed();
-    let server = server_with("full", sender.clone(), &ClockTimer::new()).await;
-    let captured_logs = CapturedLogs::default();
-    let log_writer = captured_logs.clone();
-    let _subscriber = tracing::subscriber::set_default(log_subscriber(
-        LogFormat::Text,
-        LogLevel::Info,
-        move || log_writer.clone(),
-    ));
-
-    for number in 1..=MAIL_QUEUE_CAPACITY {
-        server.enqueue(mail_to(&format!("person-{number}@example.com")));
-    }
-    let warning = "too many mails are waiting";
-    assert!(captured_logs.lines_with(warning).is_empty());
-    server.enqueue(mail_to("one-too-many@example.com"));
-    let warnings = captured_logs.lines_with(warning);
-    assert_eq!(warnings.len(), 1);
-    assert!(warnings[0].contains("WARN") && warnings[0].contains("test"));
-    assert!(captured_logs.lines_with("example.com").is_empty());
-    assert_eq!(server.mail_queue.mail_count(), MAIL_QUEUE_CAPACITY);
-
-    sender.open();
-    wait_until("every mail is sent", || server.mail_queue.mail_count() == 0).await;
-    let tries = sender.tries();
-    assert_eq!(tries.len(), MAIL_QUEUE_CAPACITY);
-    assert!(
-        tries
-            .iter()
-            .all(|one_try| one_try.recipient != "one-too-many@example.com")
-    );
-
-    // There is room again.
-    server.enqueue(mail_to("later@example.com"));
-    wait_until("the later mail is sent", || {
-        sender.tries().len() == MAIL_QUEUE_CAPACITY + 1
-    })
-    .await;
 }
 
 // AC: SV-11.6, SV-11.8
