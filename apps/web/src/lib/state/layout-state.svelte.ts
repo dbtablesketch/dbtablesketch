@@ -11,6 +11,7 @@ import {
 } from "#lib/features/import-export/export-formats.ts";
 import type { LineLabels } from "#lib/features/canvas-ui/line-label.ts";
 import { PresentationDrawing } from "#lib/features/canvas-ui/presentation/presentation-drawing.svelte.ts";
+import { browserRememberedValues, type RememberedValues } from "#lib/storage/remembered-values.ts";
 import { storageName } from "#lib/storage/storage-names.ts";
 
 export type LeftPanelTab = "tables" | "inspector";
@@ -67,9 +68,9 @@ const leftPanelDefaultWidth = 360;
 const layoutStorageKey = storageName("dbtablesketch.editor-layout");
 const contextKey = Symbol("layout-state");
 
-function readRememberedLayout(): Partial<RememberedLayout> {
+function readRememberedLayout(values: RememberedValues | null): Partial<RememberedLayout> {
   try {
-    const storedLayout = localStorage.getItem(layoutStorageKey);
+    const storedLayout = values?.getItem(layoutStorageKey);
     return storedLayout ? (JSON.parse(storedLayout) as Partial<RememberedLayout>) : {};
   } catch {
     return {};
@@ -171,6 +172,7 @@ export class LayoutState {
   presentation = new PresentationDrawing();
 
   readonly #isRemembered: boolean;
+  readonly #rememberedValues: RememberedValues | null;
   /** Whether the editor and the canvas fit beside each other: not on a phone. */
   readonly #hasRoomForSplit =
     typeof window === "undefined" ? { current: true } : new MediaQuery("min-width: 768px", true);
@@ -179,9 +181,13 @@ export class LayoutState {
    * `isRemembered: false` starts with the layout this browser remembers and leaves it as it is,
    * for a page that writes nothing (a version's page, VH-03.2).
    */
-  constructor({ isRemembered = true }: { isRemembered?: boolean } = {}) {
+  constructor({
+    isRemembered = true,
+    rememberedValues = browserRememberedValues(),
+  }: { isRemembered?: boolean; rememberedValues?: RememberedValues | null } = {}) {
     this.#isRemembered = isRemembered;
-    const rememberedLayout = readRememberedLayout();
+    this.#rememberedValues = rememberedValues;
+    const rememberedLayout = readRememberedLayout(rememberedValues);
     this.view = editorViews.find((view) => view === rememberedLayout.view) ?? "canvas";
     this.codeEditorWidth = Math.max(
       splitSideMinimumWidth,
@@ -459,7 +465,7 @@ export class LayoutState {
       exportFormat: this.exportFormat,
     };
     try {
-      localStorage.setItem(layoutStorageKey, JSON.stringify(layout));
+      this.#rememberedValues?.setItem(layoutStorageKey, JSON.stringify(layout));
     } catch {
       // Storage can be blocked (private windows); the layout then lasts for this visit only.
     }

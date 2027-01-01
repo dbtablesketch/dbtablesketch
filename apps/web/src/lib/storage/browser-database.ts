@@ -33,7 +33,7 @@ export const storeNames = {
 /** The index of `diagramVersions` that finds a diagram's versions. */
 export const versionsByDiagramIndex = "diagramId";
 
-function upgradeBrowserDatabase(database: IDBDatabase, oldVersion: number): void {
+export function upgradeBrowserDatabase(database: IDBDatabase, oldVersion: number): void {
   if (oldVersion < 1) {
     database.createObjectStore(storeNames.diagramSummaries, { keyPath: "id" });
     database.createObjectStore(storeNames.diagramDocuments);

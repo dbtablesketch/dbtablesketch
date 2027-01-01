@@ -35,6 +35,23 @@ describe("a view that is not remembered", () => {
     expect([...storedValues]).toEqual(stored);
   });
 
+  test("NV-10.3 a page with a memory of its own remembers there, and not in the browser", () => {
+    const ownValues = new Map<string, string>();
+    const rememberedValues = {
+      getItem: (name: string) => ownValues.get(name) ?? null,
+      setItem: (name: string, value: string) => void ownValues.set(name, value),
+      removeItem: (name: string) => void ownValues.delete(name),
+    };
+    new LayoutState({ rememberedValues }).setGridStyle("dots");
+    const viewport = new ViewportState("shop", null, rememberedValues);
+    viewport.update({ x: 10, y: 20, zoom: 0.5 });
+    vi.runAllTimers();
+
+    expect(new LayoutState({ rememberedValues }).gridStyle).toBe("dots");
+    expect(viewport.restore()).toEqual({ x: 10, y: 20, zoom: 0.5 });
+    expect(storedValues.size).toBe(0);
+  });
+
   test("VH-03.2 the view is neither saved nor restored without a diagram id", () => {
     const viewport = new ViewportState(null);
     viewport.update({ x: 10, y: 20, zoom: 0.5 });

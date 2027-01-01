@@ -1405,6 +1405,11 @@
       label: labels.docs,
       run: () => window.open(docsUrl, "_blank", "noopener"),
     },
+    {
+      id: "help.tour",
+      label: labels.tour,
+      run: () => window.open(resolve("/tour"), "_blank", "noopener"),
+    },
     { id: "help.about", label: labels.about, run: () => (editor.isAboutDialogOpen = true) },
     ...(discussions?.commands ?? []),
     ...(threads?.commands ?? []),

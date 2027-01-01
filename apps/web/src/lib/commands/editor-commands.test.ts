@@ -27,6 +27,8 @@ type DiagramNow = {
   setDiagramLocked?: (isDiagramLocked: boolean) => Promise<void>;
   isTabReadOnly?: boolean;
   toggleTabReadOnly?: () => void;
+  hasOtherDiagrams?: boolean;
+  openTour?: () => void;
 };
 
 function editorCommands(
@@ -55,6 +57,8 @@ function editorCommands(
       closeDiagram: () => undefined,
       startNewDiagram: () => undefined,
       openShortcutsSheet: () => undefined,
+      openTour: diagramNow.openTour ?? (() => undefined),
+      hasOtherDiagrams: diagramNow.hasOtherDiagrams,
       openAboutDialog: () => undefined,
       openPreferences: () => undefined,
       openFromDevice: () => undefined,
@@ -129,6 +133,25 @@ describe("editor commands by mode", () => {
     expect(saveToAccount).toHaveBeenCalledOnce();
     expect(editorCommands(false).find("file.saveToAccount")).toBeUndefined();
     expect(editorCommands(true).find("file.saveToAccount")).toBeUndefined();
+  });
+
+  test("NV-10.2 both modes register Take the tour", () => {
+    for (const isOnServer of [true, false]) {
+      const openTour = vi.fn();
+      const command = editorCommands(isOnServer, undefined, { openTour }).find("help.tour");
+      expect(command?.label).toBe("Take the tour");
+      command?.run?.();
+      expect(openTour).toHaveBeenCalledOnce();
+    }
+  });
+
+  test("NV-10.3 where no other diagram can be opened, Open and Make a copy are left out", () => {
+    const registry = editorCommands(false, undefined, { hasOtherDiagrams: false });
+    for (const commandId of ["file.open", "file.openFromBrowser", "file.makeCopy"] as const) {
+      expect(registry.find(commandId), commandId).toBeUndefined();
+      expect(editorCommands(false).find(commandId), commandId).toBeDefined();
+    }
+    expect(registry.find("file.save")).toBeDefined();
   });
 
   test("VH-01.1 both modes register Tag a version", () => {

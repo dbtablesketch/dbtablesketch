@@ -26,6 +26,12 @@ export type DiagramPlace = {
    */
   rememberedName(name: string): string;
   /**
+   * Nothing here outlasts the page (NV-10.3). So leaving asks nothing, no other page can show the
+   * diagram (its docs, a version of it, a copy), none can be opened beside it, and no agent gets tools
+   * for it.
+   */
+  readonly isKeptNowhere?: true;
+  /**
    * Asks for the most tables a diagram here may have (PG-02), null for no cap. Only the playground
    * has it: nothing is asked or counted anywhere else.
    */

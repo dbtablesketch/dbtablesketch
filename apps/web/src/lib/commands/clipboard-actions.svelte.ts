@@ -14,6 +14,7 @@ import { messages } from "#lib/i18n/en.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 import type { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
 import type { SelectionState } from "#lib/state/selection-state.svelte.ts";
+import { browserRememberedValues, type RememberedValues } from "#lib/storage/remembered-values.ts";
 import { storageName } from "#lib/storage/storage-names.ts";
 
 import { applyEdit } from "./apply-edit.ts";
@@ -34,6 +35,8 @@ type Dependencies = {
   tables: TableActions;
   notesAndGroups: NoteAndGroupActions;
   isEditable: () => boolean;
+  /** Where the last copy is kept beside the clipboard; this browser's when not given. */
+  rememberedValues?: RememberedValues | null;
   /** Why the schema cannot change now though the diagram can (CM-04.7). */
   schemaPause?: SchemaPause;
 };
@@ -76,9 +79,12 @@ export class ClipboardActions {
   /** A copy still asking the core, so a paste right after it waits for it. */
   #pendingCopy: Promise<boolean> | null = null;
   readonly #dependencies: Dependencies;
+  readonly #rememberedValues: RememberedValues | null;
 
   constructor(dependencies: Dependencies) {
     this.#dependencies = dependencies;
+    const { rememberedValues = browserRememberedValues() } = dependencies;
+    this.#rememberedValues = rememberedValues;
     this.lastCopy = this.#readStoredCopy();
   }
 
@@ -259,7 +265,7 @@ export class ClipboardActions {
 
   #storeCopy(copy: Copy): void {
     try {
-      localStorage.setItem(
+      this.#rememberedValues?.setItem(
         storedCopyKey,
         JSON.stringify({ hash: textHash(copy.dbml), dbml: copy.dbml, json: copy.json }),
       );
@@ -270,7 +276,7 @@ export class ClipboardActions {
 
   #readStoredCopy(): Copy | null {
     try {
-      const stored = JSON.parse(localStorage.getItem(storedCopyKey) ?? "null") as {
+      const stored = JSON.parse(this.#rememberedValues?.getItem(storedCopyKey) ?? "null") as {
         hash: string;
         dbml: string;
         json: string;

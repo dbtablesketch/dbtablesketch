@@ -71,7 +71,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 In the design preview (2027-01-01; CI on its commit still open)
-- [ ] Part 2 A page that keeps nothing
+- [x] Part 2 A page that keeps nothing (2027-01-01; committed and not pushed, so CI has not run on it)
 - [ ] Part 3 Every step at its control
 - [ ] Part 4 The card, the keyboard, and ready
 
@@ -89,18 +89,23 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D10 (2027-01-01, part 1): import and export point at the File menu's button with the menu closed, and so does saving below 1024 px, where the top bar has no save status (`narrowStop`). Reason: an open menu holds the focus as a dialog does (D7).
 - D11 (2027-01-01, part 1): the bubble has a small placement of its own, `tour-bubble-place.ts`, and not Bits UI's Popover. Reason: that one covers a control that leaves no side free, as the canvas or a panel on a phone; here the bubble then stands at the bottom and only the part of the control above it is lit.
 - D12 (2027-01-01, part 1): the dimmed page is not blocked. Reason: the tour's diagram is a copy, and somebody may try what a step says at once.
+- D13 (2027-01-01, part 2): the tour's storage is the browser's own classes over a small database in the page's memory (`memory-database.ts`), and not second classes behind interfaces. Reason: saving, drafts, file links and versions behave as they do elsewhere, the tests of the browser's storage run on it, and no type changed in the files that `merge-changes` and `offline-app` work on.
+- D14 (2027-01-01, part 2): what the editor remembers beside the diagrams (panels, view, preferences, last copy, unchanged templates) is `AppStorage.rememberedValues`, in the page's memory on `/tour`. So the tour begins with the default layout for everybody, whatever somebody has chosen for their own diagrams.
+- D15 (2027-01-01, part 2): one property of the place, `isKeptNowhere`, turns off what needs a diagram that outlasts the page: the question before leaving, Docs, a version's page, Copy link to column, Open, Switch diagram, Make a copy, Save to account, and the tools for an agent with their switch.
+- D16 (2027-01-01, part 2): Share on `/tour` makes the link that holds the diagram, on a server too, where the playground's link would be a `POST`. Reason: NV-10.3.
 
 ## Handoff
 
-- Done: part 1. The tour runs in the design preview: `/d/online-shop?show=tour` (nine steps), `?show=tour&sharing` (ten, as on a server; a server build has ten anyway), `?show=tour-end`, and the card at `/design-preview/places/first-time`. Run here: eslint on the changed files and the 13 unit tests of `features/guided-tour/`, all passing.
-- Not run yet: svelte-check, every Playwright test (`guided-tour-preview.spec.ts` is new) and the builds. CI on part 1's commit is still open, and nobody has looked at the pictures yet (`tour-*.png` in CI's `pictures-*` artifacts). Part 2 reads these check runs first and fixes what failed.
-- The texts were checked against `docs/wiki/` and the code, not by trying each one in a browser; part 3 looks at them again (D9).
-- Checked by the adviser on the Handoff, D10 to D12 and the changed files were read; CI on the commit was still open and nobody has looked at the pictures yet
-- Left: parts 2 to 4. Part 2 starts once `merge-changes` (#1528) and `offline-app` (#1542) are in develop, and merges develop in first.
-- For part 2: `GuidedTourView` takes `tour`, `stage`, `startPagePath` and `onNewDiagram`; render it outside the editor's own element and load it with `import()`, as `preview-editor.svelte` does. `LayoutState` has `isRemembered: false`, which keeps the tour from writing the layout; the first-visit question has to stay away too. In the preview New diagram only goes to the start page.
-- For part 3: the real editor needs a `TourStage` of its own (`preview-tour-stage.ts` is the pattern) and `data-tour-stop` on its canvas region and its relationship lines. The shared parts have it already: both panels' tab contents (by tab id), the File menu, the save status, Share and the code pane. Lines drawn without an element of their own (`plain-lines-layer.svelte`) cannot be pointed at.
-- For part 4: each step's bubble takes the focus already, as a dialog labelled by its title and described by its number and text, and nothing moves with an animation. axe has run on no step yet, only on the end and the card in the new spec.
-- No changelog line yet: only the design preview has the tour.
-- Decisions: D1 to D12.
-- Files: `apps/web/src/lib/features/guided-tour/`, `apps/web/src/lib/i18n/tour-messages.ts`, `features/design-preview/preview-tour.svelte` and `preview-tour-stage.ts`, `apps/web/tests/e2e/guided-tour-preview.spec.ts`.
+- Done: part 2. `/tour` opens the real editor on a copy of the Online shop in the page's memory, in both builds, with the steps whose controls the real editor has marked and shows by itself: the Tables list, import, export, Issues and saving (five). Help > Take the tour and the command palette open it in a new tab, in the design preview too. A server sends somebody who is not signed in to the sign-in page, as for every page but the public ones.
+- `feat/merge-changes` is merged in at `fba38952`; the one conflict, a comment in `preview-editor.svelte`, keeps both sides. This branch merges after that one.
+- **Committed and not pushed**: when this part began, the check runs of `5a75722e` were all queued, so there was no failure to fix. The adviser reads that run, then pushes.
+- Run here: eslint on the changed files, and the unit tests of `features/guided-tour/`, `lib/storage/`, `editor-commands.test.ts` and the layout and view states, all passing.
+- Not run: svelte-check, every Playwright test (new: `guided-tour-keeps-nothing`, `guided-tour-from-help` and `guided-tour-no-agent-tools` in `tests/e2e/`, `guided-tour` in `tests/server/`) and the builds. Nobody has opened `/tour` in a browser yet, nor looked at part 1's pictures (`tour-*.png` in CI's `pictures-*` artifacts). The tests in `lib/commands/` and `lib/state/` that start the real core fail in this worktree, which has no built `core.wasm`; CI builds it.
+- What the editor keeps past the diagrams, and where it goes on `/tour`: the layout, the view of a diagram, `SavingPreferences`, `ViewPreferences`, unchanged templates and the last copy go to memory (D14). The browser is not asked to keep its storage, so `storage-persistence` is not written. The tab lock is a Web Lock and a channel, which store nothing. The switch of the agent's tools is not shown. Left as they are: View > Theme, which is the whole app's choice and stays when somebody changes it in the tour, and the system clipboard. The other names in `storageName(` belong to other pages (accounts, dashboard, tools, the assistant).
+- Left: parts 3 and 4.
+- For part 3: `guided-tour-page.svelte` has the list `stopsInEditor` and a `stage` that does nothing; both go once the real editor has its own `TourStage` (`preview-tour-stage.ts` is the pattern) and marks on the canvas region, a relationship's line and Share (`snapshot-share.svelte` has no `data-tour-stop`, only `share-menu.svelte` does). The steps are then `tourSteps({ isOnServer: isServerMode })`. `DiagramEditor` provides its layout inside itself, so the page above it cannot reach it: the stage needs a way in. The step about sharing speaks of who can open the diagram, while Share on `/tour` opens the snapshot link (D16). On a narrow screen both panels begin closed, so the steps at the Tables list and Issues light nothing until the stage opens them. Lines drawn without an element of their own (`plain-lines-layer.svelte`) cannot be pointed at. The texts were checked against `docs/wiki/` and the code only (D9).
+- For part 4: each step's bubble takes the focus already, as a dialog labelled by its title and described by its number and text, and nothing moves with an animation. While it has the focus the editor's shortcuts rest, as in every dialog. axe has run on no step yet, only on the end and the card. `app-prefetch.ts` does not load `/tour`, since `offline-app` changes that file: without a network the tour does not open.
+- The changelog has its line and the landing page's comparison its row. `tests/e2e/guided-tour-pages.ts` has the steps that both builds share.
+- Decisions: D1 to D16.
+- Files: `apps/web/src/lib/features/guided-tour/`, `apps/web/src/routes/tour/`, `lib/storage/remembered-values.ts`, `storage-context.ts`, `diagram-place.ts`, `features/shell/diagram-editor.svelte`.
 - Open questions: none.

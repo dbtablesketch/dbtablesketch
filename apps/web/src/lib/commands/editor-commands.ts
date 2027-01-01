@@ -42,6 +42,8 @@ type Dependencies = CanvasViewDependencies & {
   startNewDiagram: () => void;
   /** Opens the keyboard shortcuts sheet (NV-11.1). */
   openShortcutsSheet: () => void;
+  /** Help > Take the tour (NV-10.2): opens it in a new tab, so this diagram stays as it is. */
+  openTour: () => void;
   /** Opens the About dialog (PG-10.3). */
   openAboutDialog: () => void;
   /** Opens the Preferences dialog (PG-11.4, D6 of the saving plan). */
@@ -74,6 +76,11 @@ type Dependencies = CanvasViewDependencies & {
    * says This server. False when not given.
    */
   isOnServer?: boolean;
+  /**
+   * Whether another diagram can be opened from this one. Without it File > Open and Make a copy are
+   * not registered (DiagramPlace.isKeptNowhere). True when not given.
+   */
+  hasOtherDiagrams?: boolean;
 };
 
 /**
@@ -87,6 +94,13 @@ export const staticModeOnlyCommandIds: ReadonlySet<CommandId> = new Set<CommandI
   "file.saveAs",
   "file.autosave",
   "file.unlinkFile",
+]);
+
+/** Commands that lead to another diagram than the open one. */
+const otherDiagramCommandIds: ReadonlySet<CommandId> = new Set<CommandId>([
+  "file.open",
+  "file.openFromBrowser",
+  "file.makeCopy",
 ]);
 
 /** Whether the browser can put the editor in fullscreen (CV-15.2 hides the action otherwise). */
@@ -113,6 +127,7 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
     notesAndGroups,
     addNoteForWriting,
     openShortcutsSheet,
+    openTour,
     openAboutDialog,
     openPreferences,
     openFromDevice,
@@ -543,6 +558,7 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
       label: labels.docs,
       run: () => window.open(docsUrl, "_blank", "noopener"),
     },
+    { id: "help.tour", label: labels.tour, run: openTour },
     { id: "help.about", label: labels.about, run: openAboutDialog },
     canvasViewCommand("canvas.selectTool"),
     canvasViewCommand("canvas.panTool"),
@@ -619,8 +635,11 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
       run: toggleFullscreen,
     });
   }
-  const shownCommands = isOnServer
-    ? commands.filter((command) => !staticModeOnlyCommandIds.has(command.id))
-    : commands;
+  const hasOtherDiagrams = dependencies.hasOtherDiagrams ?? true;
+  const shownCommands = commands.filter(
+    ({ id }) =>
+      !(isOnServer && staticModeOnlyCommandIds.has(id)) &&
+      (hasOtherDiagrams || !otherDiagramCommandIds.has(id)),
+  );
   return withSchemaPause(shownCommands, dependencies.schemaPause ?? (() => null));
 }

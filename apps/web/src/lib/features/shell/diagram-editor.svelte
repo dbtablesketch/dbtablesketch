@@ -169,6 +169,7 @@
   import {
     loadManageAccessDialog,
     loadServerPeopleAccess,
+    loadDiagramLinkMaker,
     loadShareImage,
     loadShareControls,
     loadSnapshotShare,
@@ -260,6 +261,8 @@
   const storage = useAppStorage();
   const place = useDiagramPlace();
   const isOnServer = place.kind === "server";
+  const { rememberedValues } = storage;
+  const { isKeptNowhere = false } = place;
   /** Keeps this editor open behind the diagram's docs (DC-01.3). */
   const host = useEditorHost();
   // svelte-ignore state_referenced_locally
@@ -519,7 +522,7 @@
   // A file from a newer format_version opens read-only, with the core's reason (PG-09.4).
   const readOnlyFileWarning = $derived(newerFileWarning(session.isReadOnly, session.warnings));
 
-  const layout = provideLayoutState(new LayoutState());
+  const layout = provideLayoutState(new LayoutState({ rememberedValues }));
   const codePaneState = new CodePaneState(
     sessionCodeSource(session, () => layout.gridStep),
     { onRewritten: (message) => toast.warning(message) },
@@ -576,9 +579,11 @@
   });
   const selection = provideSelectionState(new SelectionState());
   // svelte-ignore state_referenced_locally
-  const viewport = provideViewportState(new ViewportState(place.rememberedName(diagramId)));
+  const viewport = provideViewportState(
+    new ViewportState(place.rememberedName(diagramId), null, rememberedValues),
+  );
   // svelte-ignore state_referenced_locally
-  viewport.opensWhole = isUnchangedTemplateDiagram(diagramId, place);
+  viewport.opensWhole = isUnchangedTemplateDiagram(diagramId, place, rememberedValues);
   const codeJump = new CodeJump(
     codePaneState.sync,
     sessionJumpCanvas({ session, index, selection, viewport, layout }),
@@ -631,6 +636,7 @@
       notesAndGroups,
       isEditable,
       schemaPause,
+      rememberedValues,
     }),
   );
   /** Discussions (DS-02), which only a server has. */
@@ -795,14 +801,16 @@
       resizeTable: async () => {},
       fitTableWidth: () => {},
       stepTableWidth: () => {},
-      viewTableDocs: (tableId) => {
-        const table = index.get(tableId);
-        if (table) {
-          const { name, schema_name: schemaName } = table;
-          // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
-          void goto(docsTableAddress(docsAddress, { schemaName, name }));
-        }
-      },
+      viewTableDocs: isKeptNowhere
+        ? undefined
+        : (tableId) => {
+            const table = index.get(tableId);
+            if (table) {
+              const { name, schema_name: schemaName } = table;
+              // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
+              void goto(docsTableAddress(docsAddress, { schemaName, name }));
+            }
+          },
       editColumn: (tableId, columnId) => {
         selection.select(tableId);
         layout.showLeftPanelTab("tables");
@@ -836,7 +844,7 @@
   }
 
   // Save to account (PG-03), for the diagrams a server's playground keeps in this browser.
-  const canSaveToAccount = loadSaveToAccount !== undefined && !isOnServer;
+  const canSaveToAccount = loadSaveToAccount !== undefined && !isOnServer && !isKeptNowhere;
   let accountMove = $state.raw<{ isBackFromSigningIn: boolean } | null>(null);
   let SaveToAccount = $state.raw<Awaited<ReturnType<NonNullable<typeof loadSaveToAccount>>> | null>(
     null,
@@ -872,9 +880,9 @@
    * The place Save as used last (PG-11.2), where new diagrams are saved and whether the first visit
    * asks (PG-11.4), remembered in this browser.
    */
-  const savingPreferences = new SavingPreferences();
+  const savingPreferences = new SavingPreferences(rememberedValues);
   /** Optimized view (CV-25.1), remembered in this browser; Preferences shows it in both modes. */
-  const viewPreferences = new ViewPreferences();
+  const viewPreferences = new ViewPreferences(rememberedValues);
   // Server mode never asks where new diagrams are saved: the server is the only place (D2).
   let isFirstVisitOpen = $state(!isOnServer && savingPreferences.shouldAskOnFirstVisit);
   let isPreferencesOpen = $state(false);
@@ -1419,7 +1427,7 @@
   // An offer to bring changes back is answered before anything fills the diagram.
   offerAgentTools({
     name: "diagram",
-    isShown: () => controller.status === "ready" && !host.isBehindDocs,
+    isShown: () => controller.status === "ready" && !host.isBehindDocs && !isKeptNowhere,
     isFillable: () =>
       isSchemaEditable() &&
       controller.recoveryDraft === null &&
@@ -1513,6 +1521,7 @@
     },
     setCommentsShown: (isShown) => void setCommentsShown(isShown),
     openShortcutsSheet: () => (isShortcutsSheetOpen = true),
+    openTour: () => window.open(resolve("/tour"), "_blank", "noopener"),
     openAboutDialog: () => (isAboutDialogOpen = true),
     openPreferences: () => (isPreferencesOpen = true),
     openFromDevice,
@@ -1542,6 +1551,7 @@
     isEditable,
     schemaPause,
     isOnServer,
+    hasOtherDiagrams: !isKeptNowhere,
   });
   const codeCommands = createCodeCommands(codeActions);
   const discussionCommands = discussions?.commands ?? [];
@@ -1556,13 +1566,15 @@
     ...discussionCommands,
     ...proposalCommands,
     ...assistantCommands,
-    {
+  );
+  if (!isKeptNowhere) {
+    commands.register({
       id: "view.docs",
       label: editorMessages.docs.open,
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
       run: () => void goto(docsAddress),
-    },
-  );
+    });
+  }
 
   // The command palette (NV-03.1) lists the design preview's view actions first, with its
   // labels, then every other menu command that can run now.
@@ -2090,7 +2102,7 @@
       void session.revision;
       void session.codeWriter?.isAhead;
       controller.noteChange();
-      forgetUnchangedTemplateDiagram(diagramId, place);
+      forgetUnchangedTemplateDiagram(diagramId, place, rememberedValues);
     }
   });
 
@@ -2205,6 +2217,9 @@
   }
 
   beforeNavigate((navigation) => {
+    if (isKeptNowhere) {
+      return;
+    }
     // The editor stays open behind the diagram's docs, so nothing is left (DC-01.3).
     if (!navigation.willUnload && host.keepsEditorOnWayTo(navigation.to)) {
       return;
@@ -2465,13 +2480,15 @@
   }
 
   /** File > Switch diagram and the palette's Diagrams (NV-08); leaving asks in `beforeNavigate`. */
-  const diagramSwitch: DiagramSwitch = {
-    readOthers: async () => otherDiagrams(await listDiagramsHere(), diagramId, new Date()),
-    // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
-    open: (otherDiagramId) => void goto(place.diagramPath(otherDiagramId)),
-    // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
-    openList: () => void goto(place.listPath),
-  };
+  const diagramSwitch: DiagramSwitch | undefined = isKeptNowhere
+    ? undefined
+    : {
+        readOthers: async () => otherDiagrams(await listDiagramsHere(), diagramId, new Date()),
+        // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
+        open: (otherDiagramId) => void goto(place.diagramPath(otherDiagramId)),
+        // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
+        openList: () => void goto(place.listPath),
+      };
 
   /** File > Make a copy (DM-04.1, DM-04.2): a new diagram or another saved one. */
   let isMakeCopyOpen = $state(false);
@@ -2516,7 +2533,7 @@
     if (!file || layout.isPresenting) {
       return;
     }
-    if (isShiftHeld) {
+    if (isShiftHeld && !isKeptNowhere) {
       void openFileInEditor(file, {
         handOff,
         startSession: startShortSession,
@@ -2846,7 +2863,9 @@
           {/if}
         {/snippet}
         {#snippet afterViewSwitch()}
-          <DocsLinkButton {docsAddress} />
+          {#if !isKeptNowhere}
+            <DocsLinkButton {docsAddress} />
+          {/if}
           {#if canSaveToAccount}
             <SaveToAccountButton
               isBusy={accountMove !== null}
@@ -2875,6 +2894,7 @@
                 bind:this={snapshotShare}
                 readDocument={() => session.serialize({ markSaved: false })}
                 saveToFile={openSaveToFile}
+                loadLinkMaker={isKeptNowhere ? loadDiagramLinkMaker : undefined}
               />{/await}
           {/if}
         {/snippet}
@@ -3125,7 +3145,9 @@
               readOnlyReason={versionsReadOnlyReason()}
               isTaggingKept={taggingRefusal() === null}
               onTag={() => openVersionDialog({ kind: "tag" })}
-              onOpenPreview={(version) => openVersionPage(place.versionPath(diagramId, version.id))}
+              onOpenPreview={isKeptNowhere
+                ? undefined
+                : (version) => openVersionPage(place.versionPath(diagramId, version.id))}
               newerVersionIds={versionHistory?.newerVersionIds}
               onRestore={(version) => openVersionDialog({ kind: "restore", version })}
               onCompare={(version) => void compareWithCurrent(version.id)}
@@ -3441,7 +3463,7 @@
       preferences={savingPreferences}
       canWriteFiles={storage.files.canChooseFolders}
       {viewPreferences}
-      {agentToolsPreference}
+      agentToolsPreference={isKeptNowhere ? undefined : agentToolsPreference}
       isSavingShown={!isOnServer}
     />
     <SavedDiagramsDialog

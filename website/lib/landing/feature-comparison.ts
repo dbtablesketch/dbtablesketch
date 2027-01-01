@@ -131,7 +131,10 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
         "Right-click menus",
         "Full screen",
       ),
-      ...mergedAfter("0.1.0-beta.4", inBoth("The documentation in the command palette")),
+      ...mergedAfter(
+        "0.1.0-beta.4",
+        inBoth("The documentation in the command palette", "A guided tour on an example"),
+      ),
     ],
   },
   {

@@ -6,7 +6,13 @@ import { readDiagramFile, writeDiagramFile } from "@dbtablesketch/file-format";
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, test } from "vitest";
 
-import { openBrowserDatabase, sharedDatabaseConnection } from "./browser-database.ts";
+import { createMemoryDatabase } from "#lib/features/guided-tour/memory-database.ts";
+
+import {
+  openBrowserDatabase,
+  sharedDatabaseConnection,
+  upgradeBrowserDatabase,
+} from "./browser-database.ts";
 import { BrowserStorage } from "./browser-storage.ts";
 import { renameDiagramDocument } from "./diagram-document.ts";
 import { FileLinks } from "./file-links.ts";
@@ -30,11 +36,28 @@ function summary(id: string, name: string, savedAt: string): DiagramSummary {
   return { id, name, dialect: "postgresql", tableCount: 3, savedAt };
 }
 
-/** Storage over one in-memory browser; `reload()` opens it again like a new page would. */
-function browserWithStorage() {
-  const databaseFactory = new IDBFactory();
+/** A browser's database, and the one in the page's memory that the guided tour has (NV-10.3). */
+const databases = [
+  {
+    name: "IndexedDB",
+    create: () => {
+      const databaseFactory = new IDBFactory();
+      return () => openBrowserDatabase(databaseFactory);
+    },
+  },
+  {
+    name: "the page's memory",
+    create: () => {
+      const memoryDatabase = createMemoryDatabase(upgradeBrowserDatabase);
+      return () => Promise.resolve(memoryDatabase);
+    },
+  },
+];
+
+/** Storage over one database; `reload()` opens it again like a new page would. */
+function storageOver(openDatabase: () => Promise<IDBDatabase>) {
   const open = () => {
-    const database = sharedDatabaseConnection(() => openBrowserDatabase(databaseFactory));
+    const database = sharedDatabaseConnection(openDatabase);
     return {
       diagrams: new BrowserStorage({ database }),
       drafts: new RecoveryDrafts(database),
@@ -54,7 +77,9 @@ async function rejection(promise: Promise<unknown>): Promise<StorageError> {
   throw new Error("Expected the promise to fail");
 }
 
-describe("BrowserStorage", () => {
+describe.each(databases)("BrowserStorage in $name", ({ create }) => {
+  const browserWithStorage = () => storageOver(create());
+
   test("a saved diagram loads with the same bytes after the page is opened again", async () => {
     const browser = browserWithStorage();
     await browser.diagrams.save(
@@ -192,7 +217,9 @@ describe("BrowserStorage", () => {
     expect((await rejection(diagrams.load("missing"))).problem).toBe("not_found");
     expect((await rejection(diagrams.rename("missing", "Name"))).problem).toBe("not_found");
   });
+});
 
+describe("a browser whose storage cannot be used", () => {
   test("PG-08.5 a browser without IndexedDB fails with the blocked problem", async () => {
     const diagrams = new BrowserStorage({ database: () => openBrowserDatabase(undefined) });
     expect((await rejection(diagrams.list())).problem).toBe("blocked");
