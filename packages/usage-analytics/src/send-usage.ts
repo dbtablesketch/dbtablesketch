@@ -55,13 +55,16 @@ function pathOfPage(name: string, docsPaths: readonly string[]): string | null {
 const noOtherSite = `${usageSiteOrigin}/`;
 
 /** The origin of another website, and our home page for our own, for an app and for none. */
-function otherSiteOf(referrer: string): string {
+function otherSiteOf(referrer: string, pageHostname: string): string {
   if (!URL.canParse(referrer)) {
     return noOtherSite;
   }
   const { protocol, hostname, origin } = new URL(referrer);
-  const ownHostname = new URL(usageSiteOrigin).hostname;
-  const isOwnSite = hostname === ownHostname || hostname.endsWith(`.${ownHostname}`);
+  // The page's own host too, wherever it is served: a deep link into the app is sent on by the
+  // site's page for unknown addresses, which the browser then names as the referrer.
+  const isOwnSite = [new URL(usageSiteOrigin).hostname, pageHostname].some(
+    (ownHostname) => hostname === ownHostname || hostname.endsWith(`.${ownHostname}`),
+  );
   return /^https?:$/.test(protocol) && !isOwnSite ? origin : noOtherSite;
 }
 
@@ -72,7 +75,7 @@ export function createUsageSender({
   siteVersion,
   docsPaths = [],
 }: UsageSenderOptions): UsageSender {
-  let pageReferrer = otherSiteOf(referrer);
+  let pageReferrer = otherSiteOf(referrer, page.location.hostname);
 
   function send(
     values: Partial<Record<HandedOverName, string>> & { event: HandedOverEvent },

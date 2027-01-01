@@ -93,17 +93,18 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D15 (2027-01-01, part 3): the app's Playwright tests are in `apps/web/tests/offline/`, on a fourth build there with made-up IDs, and not in `tests/e2e/` as part 3 said. Reason: that job already makes builds of its own, so no new CI job and no new required check is needed.
 - D16 (2027-01-01, part 4): where there is no other site to name, `page_referrer` is our home page and never "". Reason: Google's tag takes the browser's own value where one is missing, and whether Tag Manager passes an empty one on is not documented.
 - D17 (2027-01-01, part 4): the Google tag has no trigger. Both event tags run it first, with `update` on, as Google's guide for single-page applications does, and the address, title and referrer have defaults in the container. Reason: Google's own events then have the values of the page that was counted last.
-- D18 (2027-01-01, part 4): the limit for what the usage analytics add to the first load is 800 bytes, before 600. Reason: 600 was set before any build; the first one measured 800. The two lazy parts are now one file, which should make it less.
+- D18 (2027-01-01, part 4): the limit for what the usage analytics add to the first load is 800 bytes, before 600. Reason: 600 was set before any build; the first one measured 800. The two lazy parts are now one file, which made it 787.
 
 ## Handoff
 
 - Done: all four parts. Part 4 added `website/analytics/tag-manager-container.json` with its test (WS-11.5), the owner's steps, and a check of the real requests that can be repeated.
 - The owner's steps are in one place: `docs/plans/07-site.md`, Usage analytics, Steps for the owner (25 steps, one action a line).
+- CI on `3e26bc6f`, read on 2027-01-01: `offline app` passed its size step and 55 of 56 tests. The last one is mended here: the referrer named the site itself where it is not served from dbtablesketch.com. A deep link into the app goes through the site's page for unknown addresses, so a visit that another site sent straight to such a link counts as one from inside our site (its origin is lost, and nothing more is told).
 - CI on part 3's commit `8ae12946`, read on 2027-01-01: `website build` passed with its Playwright tests. Mended here: CodeQL (a host looked for in a text, in a test), `js` (`app.d.ts` brought browser types into the service worker's type check) and `offline app` (the first load grew by 800 bytes, over the limit of 600, D18).
-- First load, from that `offline app` job: 181,915 bytes with the usage analytics and 181,115 without, of 190,000; all JavaScript 915,797 and 909,939. That was before the two lazy parts became one file.
-- Pictures: the four of the website were looked at on 2027-01-01 and are fine. Those of the app were never made, since `offline app` stopped before its tests: look at `usage-question-pictures-app`.
-- Not run yet: the app's Playwright tests of the usage analytics, every other e2e shard, and the type check and size step with part 4's changes. Read `js` and `offline app` first.
-- Checked on the laptop: eslint on the changed files, the package's 22 tests and the 13 tests of the changed scripts.
+- First load, from `offline app`: 181,902 bytes with the usage analytics and 181,115 without, of 190,000, so 787 more; all JavaScript 915,182 and 909,939. Before the two lazy parts became one file it was 800 more.
+- Pictures: the four of the website and the eight of the app were looked at on 2027-01-01 and are fine.
+- Not passed yet on the head commit: every check, since this push starts them again. Read `js` and `offline app` first.
+- Checked on the laptop: eslint on the changed files, the package's 23 tests and the 13 tests of the changed scripts.
 - Only the real IDs can show these (D7):
   - that Tag Manager imports the file as it is; its form follows published exports of 2024 and the API's reference
   - that `"false"` as a text turns `send_page_view`, `allow_google_signals` and ad personalization off; exports have it so for the first

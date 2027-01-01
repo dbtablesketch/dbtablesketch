@@ -182,6 +182,18 @@ test("WS-11.4 of where somebody came from only the origin of another site is tol
   }
 });
 
+test("WS-11.4 the host that the page is served from is our own site too", () => {
+  const { page } = pageForTests({ hostname: "localhost" });
+  const sender = createUsageSender({
+    page,
+    choice: () => "accepted",
+    referrer: "http://localhost:4173/app/d/secret",
+    siteVersion: "beta",
+  });
+  sender.countPage("tools");
+  expect(page.dataLayer).toMatchObject([{ page_referrer: homeAddress }]);
+});
+
 test("WS-11.2 without an Accept nothing is handed over", () => {
   for (const choice of [null, "declined"] as const) {
     const { page, sender } = senderForTests({ choice });
