@@ -63,14 +63,14 @@ describe("the copy to Docker Hub", () => {
   test("SV-02.10 the newest beta comes from the old address until a release is made after the move", () => {
     const registries = registriesWith({
       [`${imageNameBeforeMove}:beta`]: "sha256:old-address",
-      [`${imageNameBeforeMove}:0.1.0-beta.5`]: "sha256:old-address",
+      [`${imageNameBeforeMove}:0.1.0-beta.4`]: "sha256:old-address",
       ...Object.fromEntries(
         dockerTags("1.0.0").map((tag) => [`${imageName}:${tag}`, "sha256:new-address"]),
       ),
     });
     expect(
-      copyMissingTags(["0.1.0-beta.5", "1.0.0"], registries.readDigest, registries.copyImage),
-    ).toEqual(["beta", "0.1.0-beta.5", ...dockerTags("1.0.0")]);
+      copyMissingTags(["0.1.0-beta.4", "1.0.0"], registries.readDigest, registries.copyImage),
+    ).toEqual(["beta", "0.1.0-beta.4", ...dockerTags("1.0.0")]);
     expect(registries.readDigest(`${dockerHubImageName}:beta`)).toBe("sha256:old-address");
     expect(registries.readDigest(`${dockerHubImageName}:latest`)).toBe("sha256:new-address");
   });

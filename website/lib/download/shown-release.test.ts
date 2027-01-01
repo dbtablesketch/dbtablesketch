@@ -167,8 +167,8 @@ describe("olderReleasesFrom", () => {
       dockerImage: "ghcr.io/dbtablesketch/dbtablesketch:0.1.0",
     });
     // A beta from before the repository's move stays at the old address.
-    expect(olderReleasesFrom([releaseTagged("v0.1.0-beta.5")], [stable])[0]?.dockerImage).toBe(
-      "ghcr.io/shibbirweb/dbtablesketch:0.1.0-beta.5",
+    expect(olderReleasesFrom([releaseTagged("v0.1.0-beta.4")], [stable])[0]?.dockerImage).toBe(
+      "ghcr.io/shibbirweb/dbtablesketch:0.1.0-beta.4",
     );
   });
 

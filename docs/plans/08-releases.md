@@ -268,7 +268,7 @@ What to do after a failure:
 ## The move to the organization
 
 The repository moves from `shibbirweb/dbtablesketch` to
-`dbtablesketch/dbtablesketch` (D43), once: after the last beta and before 1.0.0.
+`dbtablesketch/dbtablesketch` (D43), once: before the last beta and before 1.0.0, so that this beta tries every release workflow at the new address.
 Each step ends with what shows that it worked. What GitHub's docs do not say, and nobody
 can try before, is marked (verify).
 
@@ -280,8 +280,8 @@ project board, and the proof that the domain is ours.
 
 ### Before
 
-1. **The last beta is out**, with its image, and Docker Hub has it. If its version is
-   not `0.1.0-beta.5`, change `lastVersionBeforeMove` in
+1. **The newest beta is out**, with its image, and Docker Hub has it. If its version is
+   not `0.1.0-beta.4`, change `lastVersionBeforeMove` in
    `scripts/release/docker-tags.ts` and that version in the changelog's upgrade notes
    and in `docs/wiki/self-hosting/backup-and-upgrade.md`. Shows it:
    `docker buildx imagetools inspect ghcr.io/shibbirweb/dbtablesketch:<version>`
@@ -378,7 +378,7 @@ The first run of each workflow at the new place:
 
 ### What people with an older version see
 
-- **The update check.** Servers up to `0.1.0-beta.5` ask
+- **The update check.** Servers up to `0.1.0-beta.4` ask
   `api.github.com/repos/shibbirweb/dbtablesketch/releases`. After a move GitHub answers
   301, and the server's client follows no redirect: every answer but 200 is a failure.
   Updates says "Could not check for updates", nothing else breaks, and no newer version is

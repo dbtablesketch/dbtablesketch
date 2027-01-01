@@ -63,7 +63,7 @@ describe("the image's address (D43)", () => {
   test("SV-02.2 the releases before the repository's move keep the old address, all others have the new one", () => {
     expect(imageNameBeforeMove).toBe("ghcr.io/shibbirweb/dbtablesketch");
     expect(imageName).toBe("ghcr.io/dbtablesketch/dbtablesketch");
-    for (const version of ["0.1.0-beta.1", "0.1.0-beta.4", "0.1.0-beta.5"]) {
+    for (const version of ["0.1.0-beta.1", "0.1.0-beta.3", "0.1.0-beta.4"]) {
       expect(imageNameOf(version), version).toBe(imageNameBeforeMove);
     }
     for (const version of ["0.1.0-beta.6", "0.1.0-beta.10", "0.1.0", "0.2.0-beta.1", "1.0.0"]) {

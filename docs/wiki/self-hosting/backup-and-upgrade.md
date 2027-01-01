@@ -130,12 +130,12 @@ To go on testing betas, keep the tag `beta`, at the new address.
 ### The image's address
 
 The image moved with the project, from `ghcr.io/shibbirweb/dbtablesketch` to
-`ghcr.io/dbtablesketch/dbtablesketch`. Versions up to `0.1.0-beta.5` are only at the old
+`ghcr.io/dbtablesketch/dbtablesketch`. Versions up to `0.1.0-beta.4` are only at the old
 address, and every later one is only at the new one. If your `compose.yaml` or your
 `docker run` command has the old address, change it once: until then `docker pull` and
 `docker compose pull` bring nothing new.
 
-A server of a version up to `0.1.0-beta.5` says **Could not check for updates**. That
+A server of a version up to `0.1.0-beta.4` says **Could not check for updates**. That
 ends with the upgrade. On Docker Hub the address is the same as before.
 
 ### From a file to Docker

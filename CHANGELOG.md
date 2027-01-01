@@ -9,7 +9,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 ### Upgrade notes
 
 - The Docker image has a new address on GitHub's registry: `ghcr.io/dbtablesketch/dbtablesketch`, in place of `ghcr.io/shibbirweb/dbtablesketch`. Change it in your `compose.yaml` or your `docker run` command, once: this release and every later one are only at the new address, and a pull from the old one brings nothing new. Versions up to 0.1.0-beta.5 stay at the old address, and Docker Hub keeps `shibbirweb/dbtablesketch`.
-- Servers of a version up to 0.1.0-beta.5 say "Could not check for updates" from now on, since the project's address on GitHub changed. Upgrade once by hand, and the check works again.
+- Servers of a version up to 0.1.0-beta.4 say "Could not check for updates" from now on, since the project's address on GitHub changed. Upgrade once by hand, and the check works again.
 
 ### Added
 

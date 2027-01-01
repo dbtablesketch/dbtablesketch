@@ -496,7 +496,7 @@ describe("the release manifest", () => {
 
   test("DR-05.6 the manifest of a beta from before the repository's move names the old address", () => {
     const beta = releaseManifest({
-      version: "0.1.0-beta.5",
+      version: "0.1.0-beta.4",
       channel: "beta",
       releaseDate: "2027-01-02",
       archives: [],

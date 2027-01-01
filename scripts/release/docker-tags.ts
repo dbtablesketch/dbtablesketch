@@ -24,7 +24,7 @@ export const imageName = "ghcr.io/dbtablesketch/dbtablesketch";
 /** Where the images of the releases before that are for good: the registry moved none of them. */
 export const imageNameBeforeMove = "ghcr.io/shibbirweb/dbtablesketch";
 /** The last release made before the move. */
-export const lastVersionBeforeMove = "0.1.0-beta.5";
+export const lastVersionBeforeMove = "0.1.0-beta.4";
 
 export type ReleaseChannel = "beta" | "stable";
 
