@@ -145,3 +145,6 @@ start.
 | [docs-in-the-palette](docs-in-the-palette/README.md) | #1442 | NV-12 (the user docs in the command palette) |
 | [files-with-the-diagram](files-with-the-diagram/README.md) | #1483 | EX-13 and EX-14 (images and an HTML file that hold the diagram) |
 | [canvas-threads](canvas-threads/README.md) | #1504 | DS-11 to DS-13 (threads pinned on the canvas; its Handoff has the two choices D36 left open) |
+| [follow-and-draw-together](follow-and-draw-together/README.md) | #1482 | RT-08 and RT-09 (follow a person, and draw together while presenting; its Handoff has the measurements and the owner's looks) |
+| [own-ai-key](own-ai-key/README.md) | #1512 | AI-13 (a person's own AI key on a server) |
+| [diagram-lock](diagram-lock/README.md) | #1519 | DM-12 (lock a diagram, and read-only for one tab) |

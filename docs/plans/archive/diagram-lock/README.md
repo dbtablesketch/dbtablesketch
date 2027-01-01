@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue diagram-lock part N from docs/plans/tasks/diagram-lock/README.md.
+Continue diagram-lock part N from docs/plans/archive/diagram-lock/README.md.
 ```
 
 The session then:
@@ -78,7 +78,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 3 In the editor (2027-01-01; committed and not pushed, no Playwright test has run, see Handoff)
 - [x] Part 4 On the server (2027-01-01; its Rust code has not been compiled or tested yet, see Handoff)
 - [x] Part 5 With others on the diagram (2027-01-01; CI on its push is open and none of its Playwright tests has run, see Handoff)
-- [ ] Part 6 Read-only for one tab, and ready
+- [x] Part 6 Read-only for one tab, and ready (2027-01-01; every check on `f66ac95d` passed, pull request #1519 is ready)
 
 ## Decisions
 
@@ -108,7 +108,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 6 is written, and its tests passed in CI on `88702e55`, on both builds. The pull request is still a draft.
+- Done: part 6, the last. All 68 checks on `f66ac95d` passed, `performance` and `server e2e (3/5)` in a second attempt, and #1519 is ready to merge. This Status and Handoff are not committed: a push of the plan alone would start all of CI again.
 - Made: View > Read-only, its mark and the reason "This tab is read-only." in the editor (`diagram-editor.svelte`: `isTabReadOnly`, `setTabReadOnly`, `lockReason`; `editor-commands.ts`: `tabReadOnly`), the changelog (the lock, Read-only, format version 9 in place of 8) and the landing page's row under Saving and versions.
 - Checked on the laptop: eslint, prettier and svelte-check on the app, and `editor-commands.test.ts`.
 - Tests by criterion:
@@ -121,10 +121,10 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - DM-12.8: `server/diagram-lock-lists.spec.ts`, `server/diagram-lock.spec.ts`, `e2e/diagram-lock-list.spec.ts`.
   - DM-12.9: `e2e/read-only-tab.spec.ts`, `e2e/diagram-lock-keyboard.spec.ts`, `server/read-only-tab.spec.ts`, `e2e/diagram-lock-preview.spec.ts`, `editor-commands.test.ts`.
 - What the run on `b5f8ea28` showed, the first with the tests of parts 1, 3, 4 and 5: three tests with mistakes of their own, mended, and green on `88702e55`: the two of DM-12.5 with a live batch did not read the `access` message that follows a refusal for the level (RT-04.2), and the one of DM-12.1 with a full storage expected the server build's "not saved".
-- `performance` on `b5f8ea28` missed 50 ms in RT-08.7 (51 ms), PF-04.1 (63 ms) and PR-03.7 (67 ms, which the draft #1503 works on), and passed on `88702e55`.
+- Speed tests that missed 50 ms now and then on the same app code: RT-08.7 (51 and 53 ms) and PF-04.1 (63 ms the first time) on `b5f8ea28` and on the first attempt of `f66ac95d`; PR-03.7 (67 ms) on `b5f8ea28`; AI-03.4 (129 ms), CV-25.4 and DC-01.4 (`docs-public.spec.ts`, 75 and 69 ms) on the first attempt of `f66ac95d`. All passed on `88702e55`, `796be44f` and the second attempt. RT-08.7, PF-04.1 and DC-01.4 are not among the known flakes of this plan; they belong to what #1503 works on.
 - `js` on `88702e55`: 1,163,089 bytes of JavaScript in total, over the 1,160,000 of then; #1482 raised it to 1,170,000 and is merged into this branch. The first load has 182,957 of 190,000, `core.wasm` 490,673 of 491,000.
 - On `796be44f` every test job passed, `js` and `performance` too. `acceptance`, which runs after them, failed since `tests/diagram_lock.rs` was not in `databaseTestFiles` of `scripts/ci/server-tests-on-both-databases.ts`; it is now, and with that run's reports the script passes and all nine criteria of DM-12 have passing tests.
-- Left: every check on the head, the pull request's description and `gh pr ready`. Merge develop in again only when #1512 gives a conflict.
+- Left: for the adviser, the merge, the fold, ticking DM-12.1 to DM-12.9, and a look at the run on develop after it, since `own-ai-key` (#1512) merged after this run began and the two were not tested together.
 - `server e2e (2/5)` on `88702e55` failed in AC-06.1 alone (`confirm-email.spec.ts`), an older test that did not wait for the sign-out, since "Sign in" is also in the name of the button it clicked. Mended in a commit of its own; `password-reset.spec.ts` and `playground.spec.ts` look for the button the same way, and were not looked into.
 - Known limit: when a person is offline while the diagram is locked and unlocked again, the list can name a change as not applied that the server took, as RT-04.5 can for other refusals. Nothing is lost.
 - A recovery offer that is still open when the tab is made read-only can still be restored: it is the person's own unsaved work, as Save is.
