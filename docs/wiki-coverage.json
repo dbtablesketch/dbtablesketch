@@ -991,5 +991,74 @@
     "feature": "TL-01",
     "page": "editor/links-and-tools.md",
     "heading": "SQL formatter"
+  },
+  {
+    "feature": "CM-01",
+    "page": "editor/code-mode.md",
+    "heading": "Three views"
+  },
+  {
+    "feature": "CM-02",
+    "page": "editor/code-mode.md",
+    "heading": "Three views"
+  },
+  {
+    "feature": "CM-03",
+    "page": "editor/code-mode.md",
+    "heading": "How code and canvas follow each other"
+  },
+  {
+    "feature": "CM-04",
+    "page": "editor/code-mode.md",
+    "heading": "How code and canvas follow each other"
+  },
+  {
+    "feature": "CM-05",
+    "page": "editor/code-mode.md",
+    "heading": "Errors"
+  },
+  {
+    "feature": "CM-06",
+    "page": "editor/code-mode.md",
+    "heading": "Help while you type"
+  },
+  {
+    "feature": "CM-07",
+    "page": "editor/code-mode.md",
+    "heading": "How code and canvas follow each other"
+  },
+  {
+    "feature": "CM-08",
+    "page": "editor/code-mode.md",
+    "heading": "Format, download and share"
+  },
+  {
+    "feature": "CM-09",
+    "missing": "editor/code-mode.md: an import adds its tables to the code too, and a .dbml file opened as a new diagram keeps its text with its comments"
+  },
+  {
+    "feature": "CM-10",
+    "page": "editor/code-mode.md",
+    "heading": "Format, download and share"
+  },
+  {
+    "feature": "CM-11",
+    "page": "editor/code-mode.md",
+    "heading": "Format, download and share"
+  },
+  {
+    "feature": "CM-12",
+    "page": "reference/dbml.md",
+    "heading": "Relationships"
+  },
+  {
+    "feature": "CM-13",
+    "page": "editor/code-mode.md",
+    "heading": "Where relationships are written"
+  },
+  {
+    "feature": "CM-14",
+    "page": "editor/code-mode.md",
+    "heading": "The syntax on top"
   }
 ]
