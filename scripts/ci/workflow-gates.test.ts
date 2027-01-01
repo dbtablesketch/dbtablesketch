@@ -112,10 +112,7 @@ describe("ci.yml", () => {
       steps?: { if?: string; run?: string }[];
     };
     const changesJob = ciWorkflow.jobs.changes as { outputs?: Record<string, string> };
-    // The branch of stable-release (#1270) is here until its last part takes it out.
-    expect(changesJob.outputs?.desktop).toBe(
-      "${{ github.ref == 'refs/heads/main' || (steps.areas.outputs.rust == 'true' && github.head_ref == 'feat/stable-release') }}",
-    );
+    expect(changesJob.outputs?.desktop).toBe("${{ github.ref == 'refs/heads/main' }}");
     expect(desktopJob.env?.RUNS_ON_DESKTOP).toBe("${{ needs.changes.outputs.desktop }}");
     expect(desktopJob["runs-on"]).toBe(
       "${{ needs.changes.outputs.desktop == 'true' && matrix.os || 'ubuntu-latest' }}",

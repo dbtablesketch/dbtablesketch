@@ -31,9 +31,8 @@ jobs:
       js: ${{ steps.areas.outputs.js }}
       canvas: ${{ steps.areas.outputs.canvas }}
       # Whether the Rust tests run on Windows and macOS: on main always, whatever changed, since
-      # Publish stable refuses a commit without them (DR-08.5). The branch of stable-release (#1270)
-      # is here until its last part takes it out.
-      desktop: ${{ github.ref == 'refs/heads/main' || (steps.areas.outputs.rust == 'true' && github.head_ref == 'feat/stable-release') }}
+      # Publish stable refuses a commit without them (DR-08.5).
+      desktop: ${{ github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
