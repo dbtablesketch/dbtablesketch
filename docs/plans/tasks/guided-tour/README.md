@@ -111,7 +111,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - **Committed and not pushed**, as parts 2 and 3, and `gh pr ready` has not run. On `5a75722e` the checks were looked at again: 36 passed, 25 still queued, none failed, so there was nothing to fix.
 - Run here and passing: prettier and eslint on the changed files, the unit tests of `features/guided-tour/`, `features/dashboard/` and `storage-names.test.ts`, and `scripts/bundle-size.test.ts`.
 - Not run: svelte-check, every Playwright test and the builds, for parts 2 to 4. Nobody has opened the card or `/tour` in a browser yet.
-- Left for the last look:
+- Left: the last look, in this order:
   1. Merge develop in once `merge-changes` and `offline-app` are there.
   2. `/tour` into `app-prefetch.ts` (`preloadCode("/tour")`), if it is still wanted beside the worker of `offline-app`. The Known facts of part 4 say both that the idle prefetch does not load the tour and that this line is left to add. With it the test "the start page and the editor load no file with the tour's code" fails as it is written, since it waits for the prefetch.
   3. Push, every check green, put `~/prefetch/dbtablesketch/guided-tour/body.md` into #1547, then `gh pr ready 1547`.
