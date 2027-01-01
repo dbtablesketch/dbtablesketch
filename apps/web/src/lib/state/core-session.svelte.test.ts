@@ -381,6 +381,24 @@ describe("CoreSession announcements", () => {
     ]);
   });
 
+  test("SE-04.1 a redo right after an undo waits for it, and one too many does nothing", async () => {
+    const session = await startedSession();
+    await session.open(bytesOf(blogFileText));
+    const nameBefore = session.diagramName;
+    await session.apply("Rename diagram", [{ op: "diagram.update", set: { name: "Renamed" } }]);
+
+    const undoing = session.undo();
+    await expect.poll(() => session.isTurnPending).toBe(true);
+    // Nothing says yet that there is a redo.
+    expect(session.history.canRedo).toBe(false);
+    await Promise.all([undoing, session.redo(), session.redo()]);
+    expect(session.diagramName).toBe("Renamed");
+    expect(session.history).toMatchObject({ canUndo: true, canRedo: false });
+
+    await session.undo();
+    expect(session.diagramName).toBe(nameBefore);
+  });
+
   test("TH-04.3 undo and redo are announced", async () => {
     const { session, announcer, tableId } = await announcingSession();
     await session.apply("Rename table tags to labels", [

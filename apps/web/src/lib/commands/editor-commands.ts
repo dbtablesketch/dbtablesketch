@@ -312,8 +312,10 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
         return undoLabel ? `${labels.undo} ${undoLabel}` : labels.undo;
       },
       shortcut: "Mod+Z",
-      // Available while an edit is on its way too, so Ctrl/Cmd+Z right after it undoes it.
-      isAvailable: () => (history?.canUndo() ?? false) || (history?.hasPendingEdits() ?? false),
+      // Available while an edit or a redo is on its way too, so Ctrl/Cmd+Z right after it undoes it.
+      isAvailable: () =>
+        history !== null &&
+        (history.canUndo() || history.hasPendingEdits() || history.isTurnPending()),
       run: () => void history?.undo(),
     },
     {
@@ -324,7 +326,8 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
       },
       shortcut: "Mod+Shift+Z",
       extraShortcuts: ["Mod+Y"],
-      isAvailable: () => history?.canRedo() ?? false,
+      // Available while an undo is on its way too, so a redo right after it is not lost.
+      isAvailable: () => history !== null && (history.canRedo() || history.isTurnPending()),
       run: () => void history?.redo(),
     },
     {

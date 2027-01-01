@@ -42,6 +42,9 @@ export type HistoryState = {
   redoStep: number | null;
 };
 
+/** What an undo or redo that was made changed: its label, and the relationships that did not come back. */
+type Turned = { label: string | null; notRestored: NotRestoredRelationship[] };
+
 /**
  * Why the history changed: a document was opened, which begins a new one, the person's undo or redo is
  * on its way, or anything else, such as a new step or a change that the server refused.
@@ -148,6 +151,8 @@ export class CoreSession {
   #isEditPending = $state(false);
   /** Undos and redos that the core has not answered. */
   #turnsOnTheirWay = 0;
+  /** The undo or redo that was asked for last. */
+  #lastTurn: Promise<unknown> = Promise.resolve();
   /** Documents that the core is opening. */
   #openingsOnTheirWay = 0;
   /** Says every change, undo and redo to screen readers (TH-04.3). */
@@ -217,7 +222,7 @@ export class CoreSession {
 
   /** Whether a change of the person's own, an undo and a redo too, was not answered by the core. */
   get isOwnChangePending(): boolean {
-    return this.hasPendingEdits() || this.#turnsOnTheirWay > 0;
+    return this.hasPendingEdits() || this.isTurnPending;
   }
 
   /** Whether the core supports a request, operation (`op:...`) or format (`open:sql`). */
@@ -550,6 +555,14 @@ export class CoreSession {
     return this.#isEditPending || (this.codeWriter?.isAhead ?? false);
   }
 
+  /**
+   * Whether an undo or a redo was not answered yet. Its history is not known until then, so the keys of
+   * the next one are taken and wait for it.
+   */
+  get isTurnPending(): boolean {
+    return this.#turnsOnTheirWay > 0;
+  }
+
   /** Resolves once every edit so far, typed code too, has been answered (accepted or refused). */
   async whenEditsSettle(): Promise<void> {
     await this.#whenCodeSent();
@@ -642,8 +655,11 @@ export class CoreSession {
   // relationships that did not come back, since somebody else deleted a table of theirs (RT-05.4).
   async undo(): Promise<NotRestoredRelationship[]> {
     await this.whenEditsSettle();
-    const label = this.history.undoLabel;
-    const { not_restored: notRestored = [] } = await this.#turn("undo");
+    const turned = await this.#turn("undo");
+    if (turned === null) {
+      return [];
+    }
+    const { label, notRestored } = turned;
     await this.#refreshSummary();
     this.#lastAnnouncedMergeKey = null;
     if (label !== null) {
@@ -654,8 +670,11 @@ export class CoreSession {
 
   async redo(): Promise<NotRestoredRelationship[]> {
     await this.whenEditsSettle();
-    const label = this.history.redoLabel;
-    const { not_restored: notRestored = [] } = await this.#turn("redo");
+    const turned = await this.#turn("redo");
+    if (turned === null) {
+      return [];
+    }
+    const { label, notRestored } = turned;
     await this.#refreshSummary();
     this.#lastAnnouncedMergeKey = null;
     if (label !== null) {
@@ -664,13 +683,35 @@ export class CoreSession {
     return notRestored;
   }
 
-  async #turn(direction: "undo" | "redo"): Promise<RequestResult<"undo">> {
+  /**
+   * Sends an undo or a redo, one after another: one that is asked for while another is on its way waits
+   * for it, and gives null when that leaves nothing to undo or redo.
+   */
+  async #turn(direction: "undo" | "redo"): Promise<Turned | null> {
+    const turnBefore = this.isTurnPending ? this.#lastTurn : null;
+    const turn = this.#turnAfter(turnBefore, direction);
+    this.#lastTurn = turn;
     this.#turnsOnTheirWay += 1;
     try {
-      return await this.#client.request(direction, {});
+      return await turn;
     } finally {
       this.#turnsOnTheirWay -= 1;
     }
+  }
+
+  async #turnAfter(
+    turnBefore: Promise<unknown> | null,
+    direction: "undo" | "redo",
+  ): Promise<Turned | null> {
+    if (turnBefore !== null) {
+      await Promise.allSettled([turnBefore]);
+      if (!(direction === "undo" ? this.history.canUndo : this.history.canRedo)) {
+        return null;
+      }
+    }
+    const label = direction === "undo" ? this.history.undoLabel : this.history.redoLabel;
+    const { not_restored: notRestored = [] } = await this.#client.request(direction, {});
+    return { label, notRestored };
   }
 
   /** Says a change by its undo label, once for a run of changes sharing a merge key. */

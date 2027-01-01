@@ -269,6 +269,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 - On Windows, tables you copy with Ctrl+C are pasted with Ctrl+V again. Before, nothing happened, since Windows changes the line ends of copied text and the app did not know its own copy any more.
 - On a Mac, the editor's top bar fits a window 768 pixels wide, such as a tablet held upright. Before, its last button was cut off there.
+- A redo pressed right after an undo is no longer lost when the undo has not finished yet.
 - In the browser app, the logo on Your diagrams and on the Tools pages leads back to the website, and Your diagrams has a Website link beside it.
 - A new name that you give a diagram in the list of diagrams is no longer undone by another tab that has the diagram open. That tab's next Save keeps the new name together with its own changes, and asks which name to keep only when you renamed it there too.
 - When two relationships link the same columns, the code keeps a line for each of them. Changing or deleting one of the two changes or removes its own line only. Before, deleting one could take the lines of both out of the code.
