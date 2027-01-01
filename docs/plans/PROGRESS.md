@@ -545,3 +545,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   address (EX-14.3); mended.
 - 2027-01-01: The site moved to its own domain (#1570), and usage analytics merged (#1575): 6 criteria
   ticked, 1459 / 1459; archived.
+- 2027-01-01: The check of the live site found a page view that Google sends by itself, with a diagram's
+  id (#1582). The counting is off until the fix, which the real container passed, is in `develop`.

@@ -7,6 +7,13 @@ import { handedOver, pageForTests } from "./page-for-tests";
 const ids = { containerId: "GTM-ABC1234", measurementId: "G-XYZ9876543" };
 const disableSwitch = `ga-disable-${ids.measurementId}`;
 
+const startingValues = {
+  page_location: "https://dbtablesketch.com/",
+  page_title: "home",
+  page_referrer: "https://dbtablesketch.com/",
+  send_page_view: false,
+};
+
 test("WS-11.1 both IDs are needed, each in its own form", () => {
   expect(googleIdsOf(ids.containerId, ids.measurementId)).toEqual(ids);
   for (const [containerId, measurementId] of [
@@ -57,6 +64,7 @@ test("WS-11.2 after an Accept the consent is told first, for statistics alone", 
         personalization_storage: "denied",
       },
     ],
+    ["set", startingValues],
     ["consent", "update", { analytics_storage: "granted" }],
     { measurement_id: ids.measurementId },
     { event: "gtm.js", "gtm.start": expect.any(Number) },
@@ -70,6 +78,20 @@ test("WS-11.2 after an Accept the consent is told first, for statistics alone", 
       src: `https://www.googletagmanager.com/gtm.js?id=${ids.containerId}`,
     },
   ]);
+});
+
+test("WS-11.4 Google's tag gets fixed values before it starts, and no page view of its own", () => {
+  const { page } = pageForTests();
+  loadContainer(page, ids, "accepted");
+  const commands = handedOver(page);
+  const startOfContainer = commands.findIndex(
+    (command) => !Array.isArray(command) && "gtm.start" in (command as object),
+  );
+  const fixedValues = commands.findIndex(
+    (command) => Array.isArray(command) && command[0] === "set",
+  );
+  expect(commands[fixedValues]).toEqual(["set", startingValues]);
+  expect(fixedValues).toBeLessThan(startOfContainer);
 });
 
 test("WS-11.3 taking the choice back stops Google, and a new Accept adds no second script", () => {
