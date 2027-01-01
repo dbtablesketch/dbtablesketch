@@ -247,6 +247,11 @@ impl SqlDialect for MySqlDialect {
         false
     }
 
+    // Error 3813
+    fn column_checks_name_others(&self) -> bool {
+        false
+    }
+
     fn indexes_start_of_text(&self) -> bool {
         true
     }

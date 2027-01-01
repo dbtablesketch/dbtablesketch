@@ -39,7 +39,7 @@ fixtures in `packages/core-protocol/fixtures/` hold the Rust core, which the app
 | --- | --- | --- | --- | --- | --- |
 | Schemas | `core/export/sql-on-databases.test.ts` | no: a schema is a database (7) | no: a schema is a database (8) | no: has one schema for each file (9) | `core/export/sql-on-databases.test.ts` |
 | Primary, unique and foreign keys | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` |
-| Every action of a foreign key | none yet (part 3) | none yet (part 3) | none yet (part 3) | none yet (part 3) | none yet (part 3) |
+| Every action of a foreign key | `core/export/way-round-on-databases.test.ts` | `core/export/way-round-on-databases.test.ts` | `core/export/way-round-on-databases.test.ts` | `core/export/way-round-on-databases.test.ts` | `core/export/way-round-on-databases.test.ts` |
 | Indexes, unique and in an order | `core/export/every-type-on-databases.test.ts` | `core/export/every-type-on-databases.test.ts` | `core/export/every-type-on-databases.test.ts` | `core/export/every-type-on-databases.test.ts` | `core/export/every-type-on-databases.test.ts` |
 | Every kind of index (10) | `core/export/every-type-on-databases.test.ts` | `core/export/every-type-on-databases.test.ts` | `core/export/every-type-on-databases.test.ts` | no: has one kind of index (11) | `core/export/every-type-on-databases.test.ts` |
 | Indexes on an expression | `core/export/every-type-on-databases.test.ts` | `core/export/every-type-on-databases.test.ts` | no: has none, which the export says (12) | `core/export/every-type-on-databases.test.ts` | no: has none, which the export says (13) |
@@ -57,7 +57,7 @@ fixtures in `packages/core-protocol/fixtures/` hold the Rust core, which the app
 | SQL import | `core/import/real-dumps.test.ts` | `core/import/real-dumps.test.ts` | `core/import/mariadb-dump.test.ts` | `core/import/sqlite-schema.test.ts` | `core/import/sqlserver-scripts.test.ts` |
 | Detection of the database | `core/import/sql/dialect-detection.test.ts` | `core/import/sql/dialect-detection.test.ts` | `core/import/sql/dialect-detection.test.ts` | `core/import/sql/dialect-detection.test.ts` | `core/import/sql/dialect-detection.test.ts` |
 | Import into a diagram that has tables | `core/import/links-to-diagram.test.ts` | `core/import/links-to-diagram.test.ts` | none yet (part 4) | none yet (part 4) | none yet (part 4) |
-| Out and in again with the database's own tool | none yet (part 3) | none yet (part 3) | none yet (part 3) | none yet (part 3) | none yet (part 3) |
+| Out and in again with the database's own tool (17) | `core/export/way-round-on-databases.test.ts` | `core/export/way-round-on-databases.test.ts` | `core/export/way-round-on-databases.test.ts` | `core/export/way-round-on-databases.test.ts` | `core/export/way-round-on-databases.test.ts` |
 | Switching to it from each of the others | `core/dialect-conversion/change-dialect.test.ts` | `core/dialect-conversion/change-dialect.test.ts` | `core/dialect-conversion/change-dialect.test.ts` | `core/dialect-conversion/change-dialect-sqlite.test.ts` | `core/dialect-conversion/change-dialect-sqlserver.test.ts` |
 | The SQL of a switched diagram on its database (16) | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` |
 | Laravel migrations | `core/export/laravel-on-databases.test.ts` | `core/export/laravel-on-databases.test.ts` | `core/export/laravel-on-databases.test.ts` | `core/export/laravel-on-databases.test.ts` | `core/export/laravel-on-databases.test.ts` |
@@ -129,8 +129,8 @@ fixtures in `packages/core-protocol/fixtures/` hold the Rust core, which the app
     with and without sample data. `core/export/every-switch-cases.test.ts` switches each there and
     back, and compares both cores. PostgreSQL has stand-ins for the types of PostGIS there. What the
     new database does not take is left out with a comment in the script:
-    - MySQL and MariaDB: `SET DEFAULT`, a counter that no key starts with, an index on JSON, and in
-      MySQL a check on a column that a foreign key changes
+    - MySQL and MariaDB: `SET DEFAULT`, a counter that no key starts with, an index on JSON, and a
+      check on a column that a foreign key changes
       ([MySQL, FOREIGN KEY](https://dev.mysql.com/doc/refman/8.4/en/create-table-foreign-keys.html),
       [MySQL, CHECK](https://dev.mysql.com/doc/refman/8.4/en/create-table-check-constraints.html),
       [MariaDB, Foreign Keys](https://mariadb.com/kb/en/foreign-keys/)).
@@ -138,3 +138,9 @@ fixtures in `packages/core-protocol/fixtures/` hold the Rust core, which the app
       ([error 1785](https://learn.microsoft.com/en-us/sql/relational-databases/errors-events/mssqlserver-1785-database-engine-error)),
       and an index on a type of any length.
     - PostgreSQL and SQLite: full-text indexes, and in SQLite spatial ones.
+17. The hard cases, the online shop, every action of a foreign key and the five templates: exported,
+    run, written as SQL by `pg_dump`, `mysqldump`, `mariadb-dump` or `.schema` of `sqlite3`, imported
+    and compared. SQL Server has no such tool, so its catalog is asked what it has, and the import
+    reads the app's own script in `core/export/way-round.test.ts`, which compares both cores for all
+    five. What a database keeps otherwise is in `core/export/way-round-losses.ts`, each with its
+    sentence of `docs/wiki/editor/import.md`.

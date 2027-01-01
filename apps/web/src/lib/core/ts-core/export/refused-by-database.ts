@@ -18,7 +18,7 @@ import type {
 import { defaultIdentity } from "../identity-columns";
 import { namesColumn } from "../operations/check-expressions";
 import { findCatalogType } from "../type-catalog";
-import { CascadePaths } from "./cascade-paths";
+import { CascadeTree } from "../validation/cascade-tree";
 import { withCountedValues } from "./counted-values";
 import { dialectDisplayNames } from "./dialect-display-names";
 import { comparedWithNoValue, enumValuesOf, foreignPartOf } from "./foreign-expressions";
@@ -72,17 +72,14 @@ function refusedActionReason(
   return null;
 }
 
-/** Whether the action changes the rows of its table. */
-function changesRows(action: Relationship["on_delete"]): boolean {
-  return action === "cascade" || action === "set_null" || action === "set_default";
-}
-
 type RefusedActionsById = ReadonlyMap<Id, RefusedAction[]>;
 
 /** The refused actions of every foreign key that has some, by the relationship. */
 export function refusedActions({ schema, dialect }: Diagram, sql: SqlDialect): RefusedActionsById {
   const tablesById = new Map(schema.tables.map((table) => [table.id, table]));
-  const cascadePaths = new CascadePaths();
+  const positions = new Map(schema.tables.map(({ id }, position) => [id, position]));
+  // The rule of the Issues panel (DB-15.8), here for each action alone, so the other one stays.
+  const cascades = new CascadeTree(schema.tables.length);
   const refusedById = new Map<Id, RefusedAction[]>();
   for (const relationship of schema.relationships) {
     const from = tablesById.get(relationship.from.table_id);
@@ -97,17 +94,14 @@ export function refusedActions({ schema, dialect }: Diagram, sql: SqlDialect): R
       const reason = refusedActionReason(relationship, field, from, dialect, sql);
       return reason === null ? [] : [{ field, reason }];
     });
-    const changing = actionFields.filter(
-      (field) =>
-        changesRows(relationship[field]) && !refused.some((action) => action.field === field),
-    );
-    if (
-      !sql.takesSeveralCascadePaths &&
-      changing.length > 0 &&
-      !cascadePaths.add(relationship.to.table_id, from.id)
-    ) {
-      const reason = `since ${dialectDisplayNames[dialect]} lets a change reach ${from.name} in one way only`;
-      refused.push(...changing.map((field) => ({ field, reason })));
+    for (const field of sql.takesSeveralCascadePaths ? [] : actionFields) {
+      const actions = { on_delete: null, on_update: null, [field]: relationship[field] };
+      const isTaken = !refused.some((action) => action.field === field);
+      const referenced = positions.get(relationship.to.table_id)!;
+      if (isTaken && cascades.join(referenced, positions.get(from.id)!, actions)) {
+        const reason = `since ${dialectDisplayNames[dialect]} lets a change reach ${from.name} in one way only`;
+        refused.push({ field, reason });
+      }
     }
     if (refused.length > 0) {
       refusedById.set(relationship.id, refused);

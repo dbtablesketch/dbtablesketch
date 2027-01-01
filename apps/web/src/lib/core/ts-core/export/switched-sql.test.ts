@@ -32,6 +32,24 @@ test.each<[string, string[]]>([
     ],
   ],
   [
+    "hard_cases_postgresql_to_mariadb",
+    [
+      "-- The check (invited_by <> email) names the column invited_by, which a foreign key changes, and MariaDB refuses that, so it is not written",
+    ],
+  ],
+  [
+    "hard_cases_2_mariadb_to_mysql",
+    [
+      // MySQL refuses it in the line of the column `is_open`, since it names `state` too.
+      "  CHECK (`is_open` = 1 OR `state` = 'draft'),",
+    ],
+  ],
+  [
+    "template_booking_mysql_to_sqlserver",
+    // A `datetime2` takes no offset.
+    ["  (1, N'card', N'paid', 330, N'2026-05-07 08:40:00'),"],
+  ],
+  [
     "hard_cases_sqlserver_to_mysql",
     [
       "-- The column ticket does not count, since MySQL counts only in a column that a key starts with",

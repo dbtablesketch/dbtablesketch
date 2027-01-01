@@ -175,6 +175,8 @@ export const mysqlDialect: SqlDialect = {
   takesSetNullOnRequiredColumns: false,
   takesSetDefault: "never",
   takesChangedForeignKeysInChecks: false,
+  // Error 3813
+  columnChecksNameOthers: false,
   indexesStartOfText: true,
   countsOnlyInKeys: true,
   takesEnumsWithoutValues: false,

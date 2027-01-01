@@ -21,6 +21,7 @@ import type {
 } from "@dbtablesketch/core-protocol";
 
 import { generatedIndexName, shortenedName } from "../../index-names";
+import { namesColumn } from "../../operations/check-expressions";
 import { isDefaultSchemaName, schemaNameKey } from "../../schema-names";
 import { orderedPrimaryIndex, primaryKeyColumnIds } from "../primary-key";
 import {
@@ -55,6 +56,9 @@ export const referentialActionWords = {
   set_default: "SET DEFAULT",
   no_action: "NO ACTION",
 } as const;
+
+/** The moments of MySQL, MariaDB and SQL Server that keep no offset. */
+const typesWithoutOffset = new Set(["datetime", "datetime2", "smalldatetime"]);
 
 /** The words of an action as the dialect takes them. */
 export function writtenActionWords(action: ReferentialAction, sql: SqlDialect): string {
@@ -340,7 +344,7 @@ export class SqlWriter {
       addLine(this.primaryKeyClause(table));
     }
     const checksOutsideColumns = table.columns.flatMap((column) =>
-      this.writesOwnChecks(column) ? [] : column.checks,
+      this.writesOwnChecks(table, column) ? [] : column.checks,
     );
     for (const check of [...checksOutsideColumns, ...table.checks]) {
       addLine(this.checkClause(check));
@@ -357,6 +361,11 @@ export class SqlWriter {
     const describedKeys: DescribedKey[] = [];
     for (const index of table.indexes) {
       if (index.kind === "primary") {
+        // The database names a key without a name itself, so a comment cannot point to it.
+        if (index.name) {
+          const part = { kind: "constraint" as const, name: index.name };
+          describedKeys.push({ part, comment: index.comment });
+        }
         continue;
       }
       const parts = this.indexParts(table, index);
@@ -596,8 +605,22 @@ export class SqlWriter {
     };
   }
 
+  /** Whether a check of the column names another column of the table. */
+  private namesOtherColumn(table: Table, column: Column): boolean {
+    return column.checks.some(({ expression }) =>
+      table.columns.some(
+        (other) =>
+          other !== column &&
+          namesColumn(this.document.dialect, table.name, expression, other.name),
+      ),
+    );
+  }
+
   /** Whether the column's definition holds its checks; if not, they become table lines. */
-  private writesOwnChecks(column: Column): boolean {
+  private writesOwnChecks(table: Table, column: Column): boolean {
+    if (!this.sql.columnChecksNameOthers && this.namesOtherColumn(table, column)) {
+      return false;
+    }
     if (this.sql.takesOneColumnCheck) {
       return column.checks.length + this.valuesChecks(column).length <= 1;
     }
@@ -631,7 +654,7 @@ export class SqlWriter {
     if (column.unique && !column.primary_key && !this.isUniqueWithNulls(table, column)) {
       words.push("UNIQUE");
     }
-    const checks = this.writesOwnChecks(column)
+    const checks = this.writesOwnChecks(table, column)
       ? column.checks.map((check) => this.checkClause(check))
       : [];
     if (!this.sql.takesOneUnnamedColumnCheck) {
@@ -657,7 +680,7 @@ export class SqlWriter {
     if (sql.writesWholeOffsets && typeName === "datetimeoffset") {
       return timeWithWholeOffset(text);
     }
-    return sql.writesDatetimesInUtc && typeName === "datetime" ? timeInUtc(text) : text;
+    return sql.writesDatetimesInUtc && typesWithoutOffset.has(typeName) ? timeInUtc(text) : text;
   }
 
   private recordValue(value: RecordValue, column: Column | undefined): string {

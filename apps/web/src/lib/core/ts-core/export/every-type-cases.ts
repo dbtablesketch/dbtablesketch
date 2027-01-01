@@ -164,7 +164,7 @@ function plainDefaultOf({ name, family, supports }: CatalogType): Default | null
     case "json":
       return { kind: "string", value: "{}" };
     case "uuid":
-      return { kind: "string", value: "01234567-89ab-cdef-0123-456789abcdef" };
+      return { kind: "string", value: "01234567-89ab-4def-8123-456789abcdef" };
     default:
       return supports.includes("values") ? { kind: "string", value: enumValues[0]! } : null;
   }

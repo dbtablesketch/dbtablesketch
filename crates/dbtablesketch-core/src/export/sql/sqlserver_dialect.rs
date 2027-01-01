@@ -428,6 +428,15 @@ impl SqlDialect for SqlServerDialect {
     fn takes_one_column_check(&self) -> bool {
         true
     }
+
+    // Error 8141
+    fn column_checks_name_others(&self) -> bool {
+        false
+    }
+
+    fn writes_datetimes_in_utc(&self) -> bool {
+        true
+    }
 }
 
 /// Whether every part of the index is a `geography` column.

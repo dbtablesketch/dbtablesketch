@@ -12,7 +12,6 @@ mod agent_text;
 #[cfg(feature = "file-exports")]
 pub mod blueprint;
 #[cfg(feature = "file-exports")]
-mod cascade_paths;
 mod dbml_exporter;
 #[cfg(feature = "file-exports")]
 mod dialect_types_text;

@@ -21,12 +21,35 @@ pub fn detection_sample(text: &str) -> &str {
     text
 }
 
+/// The dialect that the first line of our own SQL export names (`ownExportHeader`).
+fn own_export_dialect(sample: &str) -> Option<Dialect> {
+    sample.split('\n').find_map(|line| {
+        let name = line
+            .strip_suffix('\r')
+            .unwrap_or(line)
+            .strip_prefix("-- SQL for ")?
+            .strip_suffix(", exported from DBTableSketch")?;
+        match name {
+            "mysql" => Some(Dialect::Mysql),
+            "mariadb" => Some(Dialect::Mariadb),
+            "postgresql" => Some(Dialect::Postgresql),
+            "sqlserver" => Some(Dialect::Sqlserver),
+            "sqlite" => Some(Dialect::Sqlite),
+            _ => None,
+        }
+    })
+}
+
 /// The dialect the SQL looks like, or `None` when it shows as many signs of each (none at all,
-/// for example). One of SQLite's signs is enough, unless the text holds something SQLite's SQL
+/// for example). Our own export says which it is (DR-08.7). Otherwise one of SQLite's signs is enough, unless the text holds something SQLite's SQL
 /// never does (DB-10.7). SQL Server needs as many signs as the others, or more when the text holds
 /// something of theirs (DB-15.6). A MariaDB sign makes it MariaDB unless PostgreSQL has more signs than MySQL; a tie
 /// is MariaDB's too, since `uuid` is also a PostgreSQL sign (DB-02.3).
 pub fn detect_sql_dialect(text: &str) -> Option<Dialect> {
+    let own_dialect = own_export_dialect(detection_sample(text));
+    if own_dialect.is_some() {
+        return own_dialect;
+    }
     let sample = AsciiLowercaseText::new(detection_sample(text));
     let has_any = |signs: &[Sign]| signs.iter().any(|sign| sign(&sample));
     if has_any(&SQLITE_SIGNS) && !has_any(&NEVER_SQLITE_SIGNS) {
@@ -467,6 +490,27 @@ impl<'text> AsciiLowercaseText<'text> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // AC: DR-08.7
+    #[test]
+    fn our_own_export_names_its_dialect() {
+        for (name, dialect) in [
+            ("mysql", Dialect::Mysql),
+            ("mariadb", Dialect::Mariadb),
+            ("postgresql", Dialect::Postgresql),
+            ("sqlserver", Dialect::Sqlserver),
+            ("sqlite", Dialect::Sqlite),
+        ] {
+            for line_end in ["\n", "\r\n"] {
+                let text = format!(
+                    "-- Shop{line_end}-- SQL for {name}, exported from DBTableSketch{line_end}CREATE TABLE `a` (id int);"
+                );
+                assert_eq!(detect_sql_dialect(&text), Some(dialect), "{text}");
+            }
+        }
+        let other = "-- SQL for oracle, exported from DBTableSketch\nCREATE TABLE `a` (id int);";
+        assert_eq!(detect_sql_dialect(other), Some(Dialect::Mysql));
+    }
 
     /// One statement per sign, and the same statement without it, which shows no sign at all
     /// (`dialect-detection.test.ts`).

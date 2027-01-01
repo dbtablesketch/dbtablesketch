@@ -101,6 +101,7 @@ export const sqlserverDialect: SqlDialect = {
   bytesValue: (digits) => `0x${digits}`,
   textAsBytes: (quotedText) => `CONVERT(varbinary(max), ${quotedText})`,
   writesWholeOffsets: true,
+  writesDatetimesInUtc: true,
   takesSetDefault: "with_defaults",
   takesSeveralCascadePaths: false,
   // Error 1776
@@ -118,6 +119,8 @@ export const sqlserverDialect: SqlDialect = {
   takesOneUnnamedColumnCheck: false,
   // Error 8148
   takesOneColumnCheck: true,
+  // Error 8141
+  columnChecksNameOthers: false,
   refusedIndexReason(index, table) {
     if (hasExpressionPart(index)) {
       return "is on an expression, which SQL Server does not index";

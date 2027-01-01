@@ -171,6 +171,24 @@ imported.
 - **PostgreSQL**: in a file from `pg_dump`, each partition comes in as a table
   of its own.
 
+### Your own export, back from a database
+
+When you run an [exported](./export.md#sql) file in a database and import what
+the database gives you, the tables are the same. A database writes some things
+its own way, so these look different:
+
+| Database | What comes back |
+| --- | --- |
+| PostgreSQL | A `serial` column as an `integer` that counts. `BETWEEN` and `LIKE` in a check in other words that mean the same. Indexes without their comments. |
+| MySQL, MariaDB | An index for each foreign key that had none. An array as `json`. Keys that had no name with one from the database. |
+| MySQL | A hash index as a plain one. |
+| MariaDB | `json` as `longtext` with a check. A foreign key with `RESTRICT` without an action, which does the same. |
+| SQL Server | An enum as text with a check. `RESTRICT` as no action, which does the same. |
+| SQLite | An enum as text with a check. Tables, columns and indexes without their comments. |
+
+Short SQL from SQLite can look like that of any database. Choose SQLite under
+**Options** then.
+
 ### Hosted databases
 
 Dumps from Supabase, Neon, PlanetScale and Amazon RDS, and scripts from Azure

@@ -29,7 +29,11 @@ use crate::model::{
     Check, Column, ColumnDefault, ColumnType, Diagram, Enum, Id, Index, IndexKind, IndexPart,
     RecordValue, ReferentialAction, Relationship, RelationshipKind, SortOrder, Table,
 };
+use crate::operations::check_expressions::names_column;
 use crate::schema_names::{is_default_schema_name, schema_name_key};
+
+/// The moments of MySQL, MariaDB and SQL Server that keep no offset.
+const TYPES_WITHOUT_OFFSET: [&str; 3] = ["datetime", "datetime2", "smalldatetime"];
 
 /// The export dialog's SQL options (`09-core-interface.md`, Export).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -498,7 +502,7 @@ impl<'writer> SqlWriter<'writer> {
         let checks_outside_columns = table
             .columns
             .iter()
-            .filter(|column| !self.writes_own_checks(column))
+            .filter(|column| !self.writes_own_checks(table, column))
             .flat_map(|column| &column.checks);
         for check in checks_outside_columns.chain(&table.checks) {
             lines.push(DefinitionLine::without_comment(self.check_clause(check)));
@@ -517,6 +521,10 @@ impl<'writer> SqlWriter<'writer> {
         let mut described_keys: Vec<(&'static str, String, &str)> = Vec::new();
         for index in &table.indexes {
             if index.kind == IndexKind::Primary {
+                // The database names a key without a name itself, so a comment cannot point to it.
+                if let Some(name) = index.name.as_ref().filter(|name| !name.is_empty()) {
+                    described_keys.push(("CONSTRAINT", name.clone(), &index.comment));
+                }
                 continue;
             }
             let parts = self.index_parts(table, index);
@@ -847,8 +855,26 @@ impl<'writer> SqlWriter<'writer> {
             .then(|| self.inline_enum_type_name(table, column))
     }
 
+    /// Whether a check of the column names another column of the table.
+    fn names_other_column(&self, table: &Table, column: &Column) -> bool {
+        column.checks.iter().any(|check| {
+            table.columns.iter().any(|other| {
+                other.id != column.id
+                    && names_column(
+                        self.document.dialect,
+                        &table.name,
+                        &check.expression,
+                        &other.name,
+                    )
+            })
+        })
+    }
+
     /// Whether the column's definition holds its checks; if not, they become table lines.
-    fn writes_own_checks(&self, column: &Column) -> bool {
+    fn writes_own_checks(&self, table: &Table, column: &Column) -> bool {
+        if !self.sql.column_checks_name_others() && self.names_other_column(table, column) {
+            return false;
+        }
         if self.sql.takes_one_column_check() {
             return column.checks.len() + self.values_checks(column).len() <= 1;
         }
@@ -933,7 +959,7 @@ impl<'writer> SqlWriter<'writer> {
         if column.unique && !column.primary_key && !self.is_unique_with_nulls(table, column) {
             words.push("UNIQUE".to_string());
         }
-        let checks: Vec<String> = if self.writes_own_checks(column) {
+        let checks: Vec<String> = if self.writes_own_checks(table, column) {
             column
                 .checks
                 .iter()
@@ -972,7 +998,9 @@ impl<'writer> SqlWriter<'writer> {
         };
         if self.sql.writes_whole_offsets() && is_named("datetimeoffset") {
             time_with_whole_offset(text)
-        } else if self.sql.writes_datetimes_in_utc() && is_named("datetime") {
+        } else if self.sql.writes_datetimes_in_utc()
+            && TYPES_WITHOUT_OFFSET.iter().any(|name| is_named(name))
+        {
             time_in_utc(text)
         } else {
             text.to_string()

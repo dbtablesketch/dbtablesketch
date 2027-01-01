@@ -22,7 +22,7 @@ export type SwitchCase = {
   source: ArrayBuffer;
 };
 
-const hardCases: Record<TestedDialect, readonly Diagram[]> = {
+export const hardCases: Record<TestedDialect, readonly Diagram[]> = {
   postgresql: [postgresqlHardCases()],
   mysql: [mysqlHardCases()],
   mariadb: [mariadbHardCases(), { ...mysqlHardCases(), dialect: "mariadb" }],

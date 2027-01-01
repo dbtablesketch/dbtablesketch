@@ -151,7 +151,7 @@ export function runMigrations(
 }
 
 /** The schema as the database's own tool writes it. */
-function dumpedSchema(name: string, dialect: Exclude<TestedDialect, "sqlserver">): string {
+export function dumpedSchema(name: string, dialect: Exclude<TestedDialect, "sqlserver">): string {
   switch (dialect) {
     case "sqlite":
       return expectSuccess(runProgram("sqlite3", [name, ".schema"]));

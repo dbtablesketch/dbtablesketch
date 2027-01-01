@@ -290,7 +290,7 @@ pub trait SqlDialect: Sync {
         true
     }
 
-    /// A check may name a column that a foreign key changes (not in MySQL).
+    /// A check may name a column that a foreign key changes (not in MySQL and MariaDB).
     fn takes_changed_foreign_keys_in_checks(&self) -> bool {
         true
     }
@@ -333,7 +333,7 @@ pub trait SqlDialect: Sync {
     }
 
     /// A `datetime` keeps no offset, so a sample time with one is written in UTC without it
-    /// (MySQL).
+    /// (not PostgreSQL).
     fn writes_datetimes_in_utc(&self) -> bool {
         false
     }
@@ -341,6 +341,12 @@ pub trait SqlDialect: Sync {
     /// Takes one check in a column's definition, the check of its values too (SQL Server).
     fn takes_one_column_check(&self) -> bool {
         false
+    }
+
+    /// Takes a check that names another column in a column's definition (not MySQL and SQL
+    /// Server).
+    fn column_checks_name_others(&self) -> bool {
+        true
     }
 }
 

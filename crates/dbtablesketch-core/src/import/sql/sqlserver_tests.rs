@@ -407,6 +407,37 @@ EXEC sys.sp_addextendedproperty N'MS_Description', N'No table', N'SCHEMA', N's',
     );
 }
 
+// AC: DR-08.7
+#[test]
+fn the_comments_of_indexes_and_keys_are_kept() {
+    let parsed = import_small(
+        "CREATE TABLE a (b int NOT NULL, c int NOT NULL, d int,
+  CONSTRAINT a_key PRIMARY KEY (b, c), CONSTRAINT a_pair UNIQUE (c, d), CONSTRAINT a_low CHECK (d > 0));
+CREATE INDEX a_size ON a (d);
+EXEC sp_addextendedproperty N'MS_Description', N'The key', N'SCHEMA', N'dbo', N'TABLE', N'a', N'CONSTRAINT', N'a_key';
+EXEC sp_addextendedproperty N'MS_Description', N'One pair', N'SCHEMA', N'dbo', N'TABLE', N'a', N'CONSTRAINT', N'a_pair';
+EXEC sp_addextendedproperty N'MS_Description', N'By size', N'SCHEMA', N'dbo', N'TABLE', N'a', N'INDEX', N'A_SIZE';
+EXEC sp_addextendedproperty N'MS_Description', N'A check', N'SCHEMA', N'dbo', N'TABLE', N'a', N'CONSTRAINT', N'a_low';",
+    );
+    let table = only_table(&parsed);
+    let comments: Vec<_> = table
+        .indexes
+        .iter()
+        .map(|index| (index.name.as_deref(), index.comment.as_str()))
+        .collect();
+    assert_eq!(
+        comments,
+        [
+            (Some("a_key"), "The key"),
+            (Some("a_pair"), "One pair"),
+            (Some("a_size"), "By size"),
+        ]
+    );
+    assert_eq!(table.comment, "");
+    assert!(warnings_of(&parsed).is_empty());
+    assert!(skipped_lines(&parsed).is_empty());
+}
+
 // AC: DB-15.4
 #[test]
 fn a_script_saved_as_utf_16_is_read_as_the_same_text() {

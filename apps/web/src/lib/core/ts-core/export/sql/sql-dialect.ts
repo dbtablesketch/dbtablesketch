@@ -69,6 +69,8 @@ export type SqlDialect = {
   takesOneUnnamedColumnCheck: boolean;
   /** Takes one check in a column's definition, the check of its values too (SQL Server). */
   takesOneColumnCheck: boolean;
+  /** Takes a check that names another column in a column's definition (not MySQL and SQL Server). */
+  columnChecksNameOthers: boolean;
   /**
    * Why the dialect cannot have an index (on an expression in MariaDB), as what follows its name:
    * "is on an expression, which MariaDB does not index"; null when it can.
@@ -142,7 +144,7 @@ export type SqlDialect = {
   takesSetDefault: "always" | "with_defaults" | "never";
   /** A change may reach a table by several foreign keys, or come back to it (not in SQL Server). */
   takesSeveralCascadePaths: boolean;
-  /** A check may name a column that a foreign key changes (not in MySQL). */
+  /** A check may name a column that a foreign key changes (not in MySQL and MariaDB). */
   takesChangedForeignKeysInChecks: boolean;
   /** Indexes a long text only by its first letters, so an index without a length gets one (MySQL). */
   indexesStartOfText: boolean;
@@ -161,7 +163,7 @@ export type SqlDialect = {
    * MariaDB, whose index has to start with them in that order, and SQL Server).
    */
   ordersForeignKeys: boolean;
-  /** A `datetime` keeps no offset, so a sample time with one is written in UTC without it (MySQL). */
+  /** A `datetime` keeps no offset, so a sample time with one is written in UTC without it (not PostgreSQL). */
   writesDatetimesInUtc: boolean;
 };
 
@@ -204,6 +206,7 @@ export const usualSqlRules = {
   ordersForeignKeys: false,
   writesDatetimesInUtc: false,
   takesOneColumnCheck: false,
+  columnChecksNameOthers: true,
 } satisfies Partial<SqlDialect>;
 
 /** A column's default as the dialect takes it for the column's type. */

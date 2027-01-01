@@ -82,20 +82,8 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 
 ## Handoff
 
-- Done: parts 1 and 2. Part 2 merged `fix/mysql-conversion` (#1595) in, and its test of switched templates became the test of all 20 switches.
-  - `every-switch-cases.ts` (in `apps/web/src/lib/core/ts-core/export/`) has each switch with the hard cases of its first database and the five templates; `sql-on-databases.test.ts` runs them in the job `sql`, once without sample data and once twice over with every option. `switch-hard-cases.ts` has the new hard cases of PostgreSQL and MySQL. `every-switch-cases.test.ts` switches there and back, and compares the report and the SQL of both cores.
-  - The switch (`dialect-conversion/`): checks, indexed expressions and expressions in sample rows are converted (`convert-expression.ts`), a long text in a key gets a length, SQLite's free type names go by their affinity, more default functions are known, and rows get the numbers of a counter that is lost.
-  - The export: what a database refuses is left out with a comment (`refused-by-database.ts`, `foreign-expressions.ts`, `cascade-paths.ts`), and arrays, bytes, offsets and booleans are written its way (`sql/sample-values.ts`). The Rust twins have the same names.
-- Not run yet: everything of part 2 on MySQL, MariaDB, PostgreSQL 15 and 19 and SQL Server, all Rust (formatted, never compiled), svelte-check, the comparison of both cores, and the size budgets of the WebAssembly modules, which grew. On the laptop: the unit tests of the changed folders, eslint, the job's tests on SQLite, and the switches to PostgreSQL on an in-process PostgreSQL (PGlite) in the scratch folder, before `desk_floor_known` was added.
-- CI of part 1's commit `a6f72750`, when part 2 ended: MySQL 8.4 passed, the other databases had not finished. The failures of `docker passed`, `release passed` and `website passed` there are jobs that were cancelled.
-- Checked by the adviser on its commit, Handoff and decisions were read; nothing of it had run on a server yet
-- Left: parts 3 to 5.
-- For part 3: first read the check runs of part 2's commit. Likely to fail, in this order:
-  - Rust that does not compile or clippy refuses, then `every-switch-cases.test.ts` where the cores differ.
-  - MySQL may refuse the check `desk_floor_known`: its column has a foreign key with `ON DELETE CASCADE`. The manual forbids checks on columns of every action, this code only of those that change the column. If it is refused, add `cascade` on delete to `changedColumnIds` and `changed_column_ids`.
-  - SQL Server: `CascadePaths` takes both actions of a foreign key as one way, which may leave out more than it must.
-- Known limits: a function in a check that no list knows is kept as it is, and so is a sample value that calls one, such as `ST_GeomFromText`. MySQL's shapes other than `point` and `polygon` have no type in PostgreSQL without PostGIS. The types of `every-type-cases.ts` are not switched.
-- MySQL's missing `SET DEFAULT`, which part 1 noted for part 3, is done.
-- Decisions: D1 to D2.
-- Files: those above, `packages/core-protocol/fixtures/dialect-conversion/expressions.json`, `docs/plans/engine-coverage.md` (note 16).
+- Part 3 is at work: its code is pushed and CI on it is open. It ends when the jobs `sql` of all six databases, `rust (ubuntu-latest)` and `js` have passed.
+- Done: parts 1 and 2. What CI run 53188082481 found in part 2 is mended with this part's first commit: checks of one column that name another (MySQL error 3813, SQL Server error 8141), checks on columns that a foreign key changes (MariaDB error 1901), sample times with an offset in a `datetime2`, the cascades of SQL Server, and one clippy lint.
+- The way round: `way-round-on-databases.test.ts` (on the databases), `way-round.test.ts` (both cores on the app's own SQL), `way-round-cases.ts`, `way-round-steps.ts`, `way-round-losses.ts` and `as-the-database-keeps-it.ts`, all in `apps/web/src/lib/core/ts-core/export/`.
+- Left: parts 4 and 5.
 - Open questions: none.

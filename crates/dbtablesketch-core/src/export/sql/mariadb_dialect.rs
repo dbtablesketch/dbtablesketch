@@ -108,6 +108,10 @@ impl SqlDialect for MariaDbDialect {
         SetDefaultRule::Never
     }
 
+    fn takes_changed_foreign_keys_in_checks(&self) -> bool {
+        false
+    }
+
     fn indexes_start_of_text(&self) -> bool {
         true
     }

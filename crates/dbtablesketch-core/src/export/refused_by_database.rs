@@ -5,7 +5,6 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::cascade_paths::CascadePaths;
 use super::foreign_expressions::{compared_with_no_value, foreign_part_of};
 use super::primary_key::{primary_key_column_ids, starts_key};
 use super::sql::{SetDefaultRule, SqlDialect, referential_action_words};
@@ -17,6 +16,7 @@ use crate::model::{
 };
 use crate::operations::check_expressions::names_column;
 use crate::type_catalog::{TypeFamily, find_catalog_type};
+use crate::validation::cascade_tree::CascadeTree;
 
 /// Whether the column counts: SQL Server's by either field of an identity column (CO-07).
 fn counts(column: &Column, sql: &dyn SqlDialect) -> bool {
@@ -70,16 +70,6 @@ fn refused_action_reason(
     }
 }
 
-/// Whether the action changes the rows of its table.
-fn changes_rows(action: Option<ReferentialAction>) -> bool {
-    matches!(
-        action,
-        Some(
-            ReferentialAction::Cascade | ReferentialAction::SetNull | ReferentialAction::SetDefault
-        )
-    )
-}
-
 /// What the database refuses of the diagram's foreign keys (`refusedActions`).
 pub(super) fn refused_actions(document: &Diagram, sql: &dyn SqlDialect) -> RefusedActionsById {
     let dialect = document.dialect;
@@ -89,7 +79,15 @@ pub(super) fn refused_actions(document: &Diagram, sql: &dyn SqlDialect) -> Refus
         .iter()
         .map(|table| (table.id.as_str(), table))
         .collect();
-    let mut cascade_paths = CascadePaths::default();
+    let positions: HashMap<&str, usize> = document
+        .schema
+        .tables
+        .iter()
+        .enumerate()
+        .map(|(position, table)| (table.id.as_str(), position))
+        .collect();
+    // The rule of the Issues panel (DB-15.8), here for each action alone, so the other one stays.
+    let mut cascades = CascadeTree::new(document.schema.tables.len());
     let mut refused_by_id = RefusedActionsById::new();
     for relationship in &document.schema.relationships {
         let to_id = relationship.to.table_id.as_str();
@@ -104,22 +102,25 @@ pub(super) fn refused_actions(document: &Diagram, sql: &dyn SqlDialect) -> Refus
             on_delete: reason_of(relationship.on_delete),
             on_update: reason_of(relationship.on_update),
         };
-        let changes_on_delete = changes_rows(relationship.on_delete) && refused.on_delete.is_none();
-        let changes_on_update = changes_rows(relationship.on_update) && refused.on_update.is_none();
-        if !sql.takes_several_cascade_paths()
-            && (changes_on_delete || changes_on_update)
-            && !cascade_paths.add(to_id, from.id.as_str())
-        {
-            let reason = format!(
-                "since {} lets a change reach {} in one way only",
-                dialect.display_name(),
-                from.name
-            );
-            if changes_on_delete {
-                refused.on_delete = Some(reason.clone());
+        if !sql.takes_several_cascade_paths() {
+            let referenced = positions[to_id];
+            let referencing = positions[from.id.as_str()];
+            let reason = || {
+                format!(
+                    "since {} lets a change reach {} in one way only",
+                    dialect.display_name(),
+                    from.name
+                )
+            };
+            if refused.on_delete.is_none() {
+                refused.on_delete = cascades
+                    .join(referenced, referencing, relationship.on_delete, None)
+                    .map(|_| reason());
             }
-            if changes_on_update {
-                refused.on_update = Some(reason);
+            if refused.on_update.is_none() {
+                refused.on_update = cascades
+                    .join(referenced, referencing, None, relationship.on_update)
+                    .map(|_| reason());
             }
         }
         if refused.on_delete.is_some() || refused.on_update.is_some() {

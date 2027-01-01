@@ -58,6 +58,14 @@ function skippedStarts(skipped: readonly { statement: string }[]): Record<string
   return counts;
 }
 
+const indexCommentsScript = `CREATE TABLE a (b int NOT NULL, c int NOT NULL, d int,
+  CONSTRAINT a_key PRIMARY KEY (b, c), CONSTRAINT a_pair UNIQUE (c, d), CONSTRAINT a_low CHECK (d > 0));
+CREATE INDEX a_size ON a (d);
+EXEC sp_addextendedproperty N'MS_Description', N'The key', N'SCHEMA', N'dbo', N'TABLE', N'a', N'CONSTRAINT', N'a_key';
+EXEC sp_addextendedproperty N'MS_Description', N'One pair', N'SCHEMA', N'dbo', N'TABLE', N'a', N'CONSTRAINT', N'a_pair';
+EXEC sp_addextendedproperty N'MS_Description', N'By size', N'SCHEMA', N'dbo', N'TABLE', N'a', N'INDEX', N'A_SIZE';
+EXEC sp_addextendedproperty N'MS_Description', N'A check', N'SCHEMA', N'dbo', N'TABLE', N'a', N'CONSTRAINT', N'a_low';`;
+
 describe("whole scripts", () => {
   test("DB-15.4 DB-15.6 Microsoft's AdventureWorks script imports with every table, key and comment", async () => {
     const { parsed, diagram, issueCodes } = await importScript(adventureworksScript);
@@ -576,5 +584,16 @@ EXEC sys.sp_addextendedproperty N'MS_Description', N'No table', N'SCHEMA', N's',
           "sp_addextendedproperty refers to table s.z, which is not defined; it was not imported",
       },
     ]);
+  });
+
+  test("DR-08.7 the comments of indexes and keys are kept", async () => {
+    const { diagram, parsed } = await importSmall(indexCommentsScript);
+    expect(tableOf(diagram, "a").indexes.map(({ name, comment }) => [name, comment])).toEqual([
+      ["a_key", "The key"],
+      ["a_pair", "One pair"],
+      ["a_size", "By size"],
+    ]);
+    expect(tableOf(diagram, "a").comment).toBe("");
+    expect([parsed.skipped, parsed.warnings]).toEqual([[], []]);
   });
 });

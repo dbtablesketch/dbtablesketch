@@ -116,6 +116,22 @@ describe("MariaDB detection", () => {
   });
 });
 
+describe("our own export", () => {
+  test("DR-08.7 the line our SQL export starts with names the dialect", () => {
+    for (const dialect of ["mysql", "mariadb", "postgresql", "sqlserver", "sqlite"]) {
+      for (const lineEnd of ["\n", "\r\n"]) {
+        const sql = `-- Shop${lineEnd}-- SQL for ${dialect}, exported from DBTableSketch${lineEnd}CREATE TABLE \`a\` (id int);`;
+        expect(detectSqlDialect(sql), sql).toBe(dialect);
+      }
+    }
+    expect(
+      detectSqlDialect(
+        "-- SQL for oracle, exported from DBTableSketch\nCREATE TABLE `a` (id int);",
+      ),
+    ).toBe("mysql");
+  });
+});
+
 describe("SQLite detection", () => {
   const sqliteSigns = [
     "CREATE TABLE a (id INTEGER PRIMARY KEY AUTOINCREMENT);",

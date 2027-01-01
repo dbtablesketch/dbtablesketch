@@ -18,7 +18,7 @@ export const mariadbDialect: SqlDialect = {
   },
   takesPlainDefault: () => true,
   takesOneUnnamedColumnCheck: true,
-  takesChangedForeignKeysInChecks: true,
+  columnChecksNameOthers: true,
   refusedIndexReason: (index, table) =>
     hasExpressionPart(index)
       ? "is on an expression, which MariaDB does not index"

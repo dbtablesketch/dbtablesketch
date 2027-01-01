@@ -128,8 +128,13 @@ const neverSqliteSigns: RegExp[] = [
   sessionOption,
 ];
 
+/** The line our own SQL export starts with, which names its dialect. */
+const ownExportHeader =
+  /^-- SQL for (mysql|mariadb|postgresql|sqlserver|sqlite), exported from DBTableSketch\r?$/m;
+
 /**
- * The dialect the SQL looks like, or null when it shows as many signs of each. One of SQLite's signs
+ * The dialect the SQL looks like, or null when it shows as many signs of each. Our own export says
+ * which it is (DR-08.7). Otherwise one of SQLite's signs
  * is enough, unless the text holds something SQLite's SQL never does (DB-10.7). SQL Server needs as
  * many signs as the others, or more when the text holds something of theirs (DB-15.6). A MariaDB sign
  * makes it MariaDB unless PostgreSQL has more signs than MySQL; a tie is MariaDB's too, since
@@ -137,6 +142,10 @@ const neverSqliteSigns: RegExp[] = [
  */
 export function detectSqlDialect(text: string): Dialect | null {
   const sample = text.length > 200_000 ? text.slice(0, 200_000) : text;
+  const ownDialect = ownExportHeader.exec(sample)?.[1];
+  if (ownDialect) {
+    return ownDialect as Dialect;
+  }
   const hasAny = (signs: RegExp[]) => signs.some((sign) => sign.test(sample));
   if (hasAny(sqliteSigns) && !hasAny(neverSqliteSigns)) {
     return "sqlite";

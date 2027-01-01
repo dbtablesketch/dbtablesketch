@@ -74,7 +74,7 @@ function readExtendedProperty(reader: TokenReader): Map<string, string> | null {
   return values;
 }
 
-/** `sp_addextendedproperty` with `MS_Description`: the comment of a schema, a table or a column. */
+/** `sp_addextendedproperty` with `MS_Description`: the comment of a schema, a table, a column or an index. */
 const extendedProperty: StatementKind = {
   name: "sp_addextendedproperty",
   matches: (reader) =>
@@ -94,7 +94,7 @@ const extendedProperty: StatementKind = {
   },
 };
 
-/** Sets the comment; the ones of objects a diagram does not have (a view, a key) are passed over. */
+/** Sets the comment; the ones of objects a diagram does not have (a view, a foreign key) are passed over. */
 function setDescription(values: Map<string, string>, builder: SqlSchemaBuilder, line: number) {
   const comment = values.get("@VALUE") ?? "";
   const levelType = (level: number) => values.get(`@LEVEL${level}TYPE`)?.toUpperCase();
@@ -107,8 +107,10 @@ function setDescription(values: Map<string, string>, builder: SqlSchemaBuilder, 
     builder.setSchemaComment(levelName(0), comment);
     return;
   }
-  const isColumn = levelType(2) === "COLUMN";
-  if (levelType(1) !== "TABLE" || (levelType(2) !== undefined && !isColumn)) {
+  const partType = levelType(2);
+  // A unique or primary key is a constraint.
+  const isIndex = partType === "INDEX" || partType === "CONSTRAINT";
+  if (levelType(1) !== "TABLE" || (partType !== undefined && partType !== "COLUMN" && !isIndex)) {
     return;
   }
   const imported = builder.requireTable(
@@ -119,8 +121,17 @@ function setDescription(values: Map<string, string>, builder: SqlSchemaBuilder, 
   if (!imported) {
     return;
   }
-  if (!isColumn) {
+  if (partType === undefined) {
     imported.table.comment = comment;
+    return;
+  }
+  if (isIndex) {
+    // The flag of a unique column has no comment, and neither has a check.
+    const indexName = levelName(2).toLowerCase();
+    const index = imported.table.indexes.find(({ name }) => name?.toLowerCase() === indexName);
+    if (index) {
+      index.comment = comment;
+    }
     return;
   }
   const column = findColumn(imported.table, levelName(2));
