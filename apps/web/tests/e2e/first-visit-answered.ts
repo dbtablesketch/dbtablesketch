@@ -1,6 +1,6 @@
-// A stored first-visit answer (PG-11.4), so tests that are not about the first-visit question
-// never meet it. The Playwright configs put it in every test's storage state; a test about the
-// question starts with an empty storage state instead. Autosave (PG-17) is on, as by default;
+// Browser as the place of new diagrams (PG-11.4), so a test's new diagram is saved right away. The
+// Playwright configs put it in every test's storage state; a test about a browser that is new to
+// the app starts with an empty storage state instead. Autosave (PG-17) is on, as by default;
 // spec files about saving by hand take the state with Autosave off (`autosaveOffStorageState`).
 
 /**
@@ -12,7 +12,6 @@ function savingPreferencesEntry(isAutosaveOn: boolean) {
     name: "dbtablesketch.saving-preferences",
     value: JSON.stringify({
       newDiagramPlace: "browser",
-      isFirstVisitQuestionOn: false,
       isAutosaveOn,
     }),
   };

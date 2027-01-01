@@ -1,8 +1,8 @@
 <script lang="ts">
   // The diagram list on browser storage (PG-08, PG-09): the diagrams saved in this browser, the
   // most recently saved first, with rename and delete (PG-08.2), Open file and dropping a file
-  // (PG-09.1), and New diagram with its dialect (DB-01.1). The first visit asks where new diagrams
-  // are saved and Preferences changes it (PG-11.4); the list notes when the browser refused to keep
+  // (PG-09.1), and New diagram with its dialect (DB-01.1). Preferences says where new diagrams are
+  // saved, and nothing asks about it (PG-11.4); the list notes when the browser refused to keep
   // its storage (PG-08.8).
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
@@ -31,7 +31,6 @@
   import { createNewDiagram } from "./create-new-diagram.ts";
   import DeleteDiagramDialog from "./delete-diagram-dialog.svelte";
   import { provideDiagramListState } from "./diagram-list-state.svelte.ts";
-  import FirstVisitDialog from "./first-visit-dialog.svelte";
   import NewDiagramDialog from "./new-diagram-dialog.svelte";
   import { openFileInEditor } from "./open-file-command.ts";
   import { useOpenedFileHandOff } from "./opened-files.ts";
@@ -68,7 +67,6 @@
   const savingPreferences = new SavingPreferences();
   /** Optimized view (CV-25.1), the same switch the editor's Preferences shows. */
   const viewPreferences = new ViewPreferences();
-  let isFirstVisitOpen = $state(savingPreferences.shouldAskOnFirstVisit);
   let isPreferencesOpen = $state(false);
   /**
    * The Preferences dialog loads when it is first opened, so the start page's first load stays
@@ -188,7 +186,7 @@
         now: currentTimeIso,
       });
       if (unsavedFile) {
-        // Decide later (D5): the editor opens it unsaved, and the first Save opens Save as.
+        // No place yet: the editor opens it unsaved, and the first Save opens Save as.
         handOff.put(diagramId, unsavedFile);
       }
       countAction?.("diagram created", choice.dialect);
@@ -246,8 +244,6 @@
       return;
     }
     void followLaunchedFiles?.({
-      // Not answered, so the next visit asks.
-      onLaunched: () => (isFirstVisitOpen = false),
       openFile: (file, { where, onWindowBlocked }) =>
         openFileInEditor(file, {
           handOff,
@@ -293,7 +289,6 @@
   onFileChosen={openFile}
   onFileDropped={openFile}
   onTemplateChosen={openTemplate}
-  isLinkProblemHeld={isFirstVisitOpen}
 >
   {#snippet barButton()}
     <Button variant="ghost" size="sm" onclick={openPreferences}>
@@ -373,14 +368,6 @@
   folderName={replaceQuestion?.folderHandle.name ?? ""}
   onReplace={() => void replaceWithNewDiagram()}
   onCancel={() => (replaceQuestion = null)}
-/>
-<FirstVisitDialog
-  isOpen={isFirstVisitOpen}
-  canWriteFiles={storage.files.canChooseFolders}
-  onAnswer={(answer) => {
-    savingPreferences.answerFirstVisit(answer);
-    isFirstVisitOpen = false;
-  }}
 />
 {#if preferencesDialogLoading}
   {#await preferencesDialogLoading then { default: PreferencesDialog }}

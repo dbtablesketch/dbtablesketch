@@ -14,8 +14,6 @@ const shopFileText = readFileSync(
   "utf8",
 );
 const shopId = (JSON.parse(shopFileText) as { id: string }).id;
-const firstVisitQuestion = (page: Page) =>
-  page.getByRole("dialog", { name: "Where should new diagrams be saved?" });
 const editorTitle = (page: Page) => page.getByTestId("editor-title");
 
 /** The app's start page with two diagrams and a file of somebody else on the device. */
@@ -115,17 +113,11 @@ test("PG-18.7 a browser without the queue starts as always", async ({ page }) =>
 test.describe("on a first visit", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("PG-18.7 the question where to save does not lie over a launched diagram, and comes later", async ({
-    page,
-  }) => {
+  test("PG-18.7 no window lies over a launched diagram", async ({ page }) => {
     await openWithDeviceFiles(page);
-    await expect(firstVisitQuestion(page)).toBeVisible();
     await launchWithFiles(page, offlineAppDiagrams.listAddress, ["blog.dbts.json"]);
     await expect(editorTitle(page)).toHaveText("Blog");
     await expect(page.locator("[data-table-node]").first()).toBeVisible();
-    await expect(firstVisitQuestion(page)).toHaveCount(0);
-
-    await launchWithFiles(page, offlineAppDiagrams.listAddress, []);
-    await expect(firstVisitQuestion(page)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 });

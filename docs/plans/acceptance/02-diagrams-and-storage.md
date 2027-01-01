@@ -154,7 +154,7 @@ Phase 2, server mode; static mode is the playground already (PG-08 to PG-11, PG-
 
 - [x] PG-01.1 Signed out on the server build, `/draw` opens without a redirect (a new exception to SV-04.14, as `/login`) and shows the browser diagram list of static mode's `/` (PG-08.2) with New, Open and drop a file; `/draw/d/<id>` opens the editor on that browser diagram, and a signed-in user opens both too (Playwright on the server build). (#988)
 - [x] PG-01.2 The editor on `/draw/d/<id>` is the full editor: Playwright runs the static build's steps on it signed out (add a table and a column, draw a relationship, undo, import SQL, export SQL, Save) and gets the same results as on the static build. (#988)
-- [x] PG-01.3 Saving on `/draw` works as in static mode: the first-visit question (PG-11.4), Save and Save as to This device, Browser or Download (PG-11.1), autosave (PG-17) and the recovery draft written after every change (PG-08.3); a test edits, closes the page without saving, reopens `/draw` and is offered the change back. (#988)
+- [x] PG-01.3 Saving on `/draw` works as in static mode: a new diagram is not saved until its first Save, which asks where (PG-11.4; owner, 2027-01-02), Save and Save as to This device, Browser or Download (PG-11.1), autosave (PG-17) and the recovery draft written after every change (PG-08.3); a test edits, closes the page without saving, reopens `/draw` and is offered the change back. (#988)
 - [x] PG-01.4 The playground sends no diagram to the server: Playwright records every request while it creates, edits, saves and reloads a diagram on `/draw` and finds only the app's static files, `GET /api/playground` (PG-01.5) and `GET /api/instance/public` (the source link every page shows, SV-09.3), never `/api/diagrams`, and the signed-in user's server diagrams are not in the `/draw` list. (#988)
 - [x] PG-01.5 The instance setting `playground_open` (on by default, SV-05's page and request) closes the playground when turned off: `/draw` then redirects as every other page (SV-04.14, or to `/` when signed in), `POST /api/snapshots` answers 403 with the code `playground_closed`, and `/login` hides its "Try without an account" link to `/draw`, which it shows while open. `GET /api/playground` needs no session and answers `open` and `table_cap` (PG-02.1) only, so SV-05.7's answer stays as it is (a Rust test for each, Playwright for the link). (#1035)
 
@@ -250,14 +250,13 @@ Phase 1.
 
 ## PG-11 Save as dialog
 
-Phase 1 (owner request 2026-12-03). The dialog, the save status and the
-first-visit question are added to the design preview first and shown to
-the owner.
+Phase 1 (owner request 2026-12-03). The dialog and the save status are added
+to the design preview first and shown to the owner.
 
 - [x] PG-11.1 File > Save as (Ctrl/Cmd+Shift+S, replacing Save to file) opens a dialog with the file name, the format (`.dbts.json`) and where to save: This device (a linked file, PG-09.5), Browser (browser storage, PG-08) or Download. Where the File System Access API is missing, This device is hidden and Download is offered instead. (#480)
 - [x] PG-11.2 The place used last is selected the next time the dialog opens, and the file name starts as the diagram's name; saving moves the diagram's save place to the chosen one. (#480)
 - [x] PG-11.3 The top bar's save status says whether there are unsaved changes or all changes are saved, and where; clicking it saves, or opens Save as when the diagram has never been saved. (#480)
-- [x] PG-11.4 On the first visit, before anything is saved, the app asks where new diagrams are saved (This device or Browser) or Decide later (the work stays as a recovery draft until saved); the answer is remembered, can be changed in settings, and the question can be turned off. (#480)
+- [x] PG-11.4 Nothing asks where to save before the app is seen, in the start page, the editor, `/draw` and the design preview (owner, 2027-01-02). Until a place is chosen in Preferences a new diagram opens unsaved, its work is kept as a recovery draft, and its first Save opens Save as, which says what each place means. Preferences keeps "New diagrams are saved" with On this device, In this browser and Decide each time, remembered in this browser, and new diagrams follow it; what an earlier version stored stays valid. (#480, #1620)
 
 ## PG-17 Autosave for browser and linked files
 

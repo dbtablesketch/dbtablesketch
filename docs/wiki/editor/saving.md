@@ -18,16 +18,16 @@ playground.
 
 ## Choose where new diagrams go
 
-On your first visit, the app asks **Where should new diagrams be saved?**
+A new diagram is not saved until you press **Save**, which then asks where.
+To have new diagrams saved without that question, open **Preferences**, on the
+list of your diagrams or in the **File** menu, and choose under **New diagrams
+are saved**:
 
-| Answer | A new diagram is |
+| Choice | A new diagram is |
 | --- | --- |
-| **This device** (Chrome and Edge) | A file in a folder you pick when you create it, with a copy in this browser |
-| **Browser** | Saved in this browser right away |
-| **Decide later** | Not saved until you press **Save**, which then asks where |
-
-**Preferences**, on the list of your diagrams and in the **File** menu,
-changes the answer and turns the question off.
+| **On this device** (Chrome and Edge) | A file in a folder you pick when you create it, with a copy in this browser |
+| **In this browser** | Saved in this browser right away |
+| **Decide each time** (at first) | Not saved until you press **Save**, which then asks where |
 
 A diagram in the browser is only in that browser. Another browser, a private
 window or another computer does not see it, and clearing the browser's data
@@ -36,8 +36,8 @@ for this site deletes it. Keep a file of anything that matters.
 ## Save
 
 **File > Save** (Ctrl+S, or Cmd+S on a Mac) saves to the place the diagram
-already has. If it has none yet, for example because you opened an `.sql`
-file, **Save as** opens instead.
+already has. If it has none yet, as a new diagram or an `.sql` file
+you opened, **Save as** opens instead.
 
 The top bar says how things stand: `not saved yet`, `unsaved changes`, or
 when and where the diagram was last saved. Click it to save.

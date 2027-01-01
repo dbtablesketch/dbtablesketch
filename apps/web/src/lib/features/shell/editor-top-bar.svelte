@@ -51,7 +51,8 @@
     saveStatusHint?: string;
     /**
      * The tooltip of a save status whose click does more than save, such as merging a file that
-     * changed elsewhere (PG-19.7). The status then stands out.
+     * changed elsewhere (PG-19.7) or choosing where a new diagram is saved (PG-11.4). The status
+     * then stands out.
      */
     saveStatusTip?: string;
     /**

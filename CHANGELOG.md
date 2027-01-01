@@ -229,6 +229,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Changed
 
+- The app no longer asks where new diagrams are saved before you have seen it. A new diagram opens right away, and its first Save asks where to keep it. Preferences still has where new diagrams are saved.
 - The website and the app in the browser have moved to https://dbtablesketch.com. Links to the old address lead there. Diagrams saved in your browser belong to the old address and do not move by themselves: if you have a `.dbts.json` file of one, open it there with File > Open.
 - On a server, the dashboard and the settings pages have your avatar in the top right corner, with a menu that leads to your profile settings and signs you out. Before, Sign out was only at the end of Settings > Account.
 - DBTableSketch is now under the Apache License 2.0 instead of the AGPL-3.0. You can use, change and share it freely. When you share it or something made from it, keep the NOTICE file, which credits this project, and say in the files you changed that you changed them. The releases before this one stay under the AGPL-3.0.

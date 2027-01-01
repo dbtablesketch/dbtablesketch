@@ -3,7 +3,6 @@
 import { playgroundDiagrams } from "../e2e/browser-diagrams";
 import { openBlogFromTheList, withoutFileSystemAccess } from "../e2e/diagram-files";
 import {
-  answerTheFirstVisit,
   autosaveAnEdit,
   drawAndSave,
   expectImportedTablesSaved,
@@ -14,6 +13,7 @@ import {
   saveAsDeviceAndBrowser,
   saveAsDownload,
   saveByHand,
+  saveTheFirstDiagram,
 } from "../e2e/full-editor-steps";
 import { answerGithub, githubFilesHost } from "../e2e/import-github-pages";
 import { setUpThroughApi } from "./account-steps";
@@ -33,11 +33,11 @@ test("PG-01.2 on /draw SQL goes in and out", async ({ page }) => {
   await importAndExportSql(page, playgroundDiagrams);
 });
 
-test.describe("a browser that never answered", () => {
+test.describe("a browser that is new to the app", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("PG-01.3 on /draw the first visit asks where new diagrams are saved", async ({ page }) => {
-    await answerTheFirstVisit(page, playgroundDiagrams);
+  test("PG-01.3 on /draw the first Save asks where", async ({ page }) => {
+    await saveTheFirstDiagram(page, playgroundDiagrams);
   });
 });
 

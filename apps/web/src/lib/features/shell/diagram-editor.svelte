@@ -100,7 +100,6 @@
     receiveTransferredFile,
     transferSearchParameter,
   } from "#lib/features/diagrams/file-transfer.ts";
-  import FirstVisitDialog from "#lib/features/diagrams/first-visit-dialog.svelte";
   import { loadAccountPlaces } from "#lib/features/diagrams/load-account-places.ts";
   import { loadFileMerge, loadMergeDialog } from "#lib/features/diagrams/load-file-merge.ts";
   import { loadSaveToAccount } from "#lib/features/diagrams/load-save-to-account.ts";
@@ -882,18 +881,12 @@
 
   let isSettingsOpen = $state(false);
   /**
-   * The place Save as used last (PG-11.2), where new diagrams are saved and whether the first visit
-   * asks (PG-11.4), remembered in this browser.
+   * The place Save as used last (PG-11.2) and where new diagrams are saved (PG-11.4), remembered in
+   * this browser.
    */
   const savingPreferences = new SavingPreferences(rememberedValues);
   /** Optimized view (CV-25.1), remembered in this browser; Preferences shows it in both modes. */
   const viewPreferences = new ViewPreferences(rememberedValues);
-  // Server mode never asks where new diagrams are saved: the server is the only place (D2).
-  // Nor over a file the system handed over (PG-18.7): the next visit asks.
-  let isFirstVisitOpen = $state(
-    // svelte-ignore state_referenced_locally
-    !isOnServer && savingPreferences.shouldAskOnFirstVisit && !handOff.isLaunched(diagramId),
-  );
   let isPreferencesOpen = $state(false);
   let isShortcutsSheetOpen = $state(false);
   let isAboutDialogOpen = $state(false);
@@ -1211,8 +1204,7 @@
       versionId === null ||
       versionsReadOnlyReason() !== null ||
       isTakingOverEditing ||
-      controller.recoveryDraft !== null ||
-      isFirstVisitOpen
+      controller.recoveryDraft !== null
     ) {
       return;
     }
@@ -1284,7 +1276,7 @@
   });
   /** What the open diagram was when compare mode read it last. */
   let comparedDiagram = $state.raw({ openCount: 0, wasEditingHere: false });
-  /** From a version's page: the first visit's question waits until compare mode is left. */
+  /** From a version's page: a link's log waits until compare mode is left. */
   let isCompareRequested = $state(page.url.searchParams.has(compareSearchParameter));
   let lastCompareRequest = 0;
 
@@ -2033,13 +2025,7 @@
 
   onMount(() => {
     const clock = setInterval(() => (now = new Date()), 30_000);
-    const opening = openedFile().then((file) => {
-      if (file?.isLaunched) {
-        // It came from another window, which this one could not know before.
-        isFirstVisitOpen = false;
-      }
-      return file;
-    });
+    const opening = openedFile();
     // Server mode's Import SQL start (DM-07.3): taken now, so it opens once, never after a reload.
     const pendingImport = pendingImports.take(diagramId);
     // Back from signing in for Save to account (PG-03.1); the tab's mark counts once.
@@ -2872,7 +2858,11 @@
         {diagramName}
         {savedState}
         linkedFile={controller.linkedFile}
-        saveStatusTip={isChangedElsewhere ? messages.saveStatus.clickToMerge : undefined}
+        saveStatusTip={isChangedElsewhere
+          ? messages.saveStatus.clickToMerge
+          : !isOnServer && controller.saveStatus.kind === "never_saved"
+            ? messages.saveStatus.clickToChoosePlace
+            : undefined}
         saveStatusHint={controller.isWaitingForFilePermission && !isChangedElsewhere
           ? messages.saveStatus.clickToAllowFile
           : undefined}
@@ -3500,14 +3490,6 @@
         onReplace={() => void diagramCommands.replaceFile()}
         onCancel={() => diagramCommands.cancelReplace()}
       />
-      <FirstVisitDialog
-        isOpen={isFirstVisitOpen && !isEditorCovered && !isCompareRequested && !host.isBehindDocs}
-        canWriteFiles={storage.files.canChooseFolders}
-        onAnswer={(answer) => {
-          savingPreferences.answerFirstVisit(answer);
-          isFirstVisitOpen = false;
-        }}
-      />
     {/if}
     <!-- The server build's Preferences has no Saving section (CV-25.1, D2). -->
     <PreferencesDialog
@@ -3590,7 +3572,7 @@
 {#if isOpenedLinkLogNeeded}
   {#await loadOpenedLinkLog() then { default: OpenedLinkLog }}
     <OpenedLinkLog
-      reading={isFirstVisitOpen || isEditorCovered || isCompareRequested ? null : openedLinkReading}
+      reading={isEditorCovered || isCompareRequested ? null : openedLinkReading}
       title={openedLogTitle}
       onClose={() => (openedLinkReading = null)}
     />

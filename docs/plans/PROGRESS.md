@@ -571,3 +571,8 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   and the README (#1593) merged; two plans archived.
 - 2027-01-02: The owner moved the repository to the organization `dbtablesketch`. The website stayed up, and every
   setting is as it was, but for the workflows' default rights, which are read only now (each workflow names its own).
+- 2027-01-02: No question before the app is seen (#1620, branch `feat/no-first-question`, not merged): the window
+  "Where should new diagrams be saved?" is gone, a new diagram opens unsaved and its first Save asks where (PG-11.4,
+  PG-01.3 reworded, D20). Its unit tests pass here; Playwright has not run yet. Left open, both older than this:
+  the start page does not list work that was never saved, so after a closed tab its recovery draft is found only at
+  the diagram's own address; and the top bar hides the save status in windows narrower than 1024 px.

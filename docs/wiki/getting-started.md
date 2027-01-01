@@ -24,14 +24,14 @@ nothing you change there is kept. **Next** and **Back** go from step to step, an
 ## Create a diagram
 
 1. Open [the app](https://dbtablesketch.com/app/).
-2. The first time, it asks **Where should new diagrams be saved?** Pick
-   **Browser** and click **Save choice**. You can change this later in
-   **Preferences**.
-3. Click **New diagram**, type a name, pick **PostgreSQL** under
+2. Click **New diagram**, type a name, pick **PostgreSQL** under
    **Database** and click **Create**.
 
 The empty diagram opens in the editor. The canvas is in the middle, and the
 **Tables** list, where you edit columns, is on the left.
+
+The top bar says `not saved yet`. Press Ctrl+S (Cmd+S on a Mac) and choose
+**Browser** to keep the diagram in this browser. From then on it saves itself.
 
 To look at a finished diagram first, click one of the
 [templates](./editor/saving.md#start-from-a-template) below the list of your
@@ -95,8 +95,9 @@ makes a new diagram from it. [Import](./editor/import.md) has the details.
 
 ## Save it and take it with you
 
-A diagram kept in the browser saves itself about a second after you stop
-editing. The top bar says whether everything is saved, and where.
+The first **Save** asks where to keep a diagram. One kept in the browser saves
+itself about a second after you stop editing. The top bar says whether
+everything is saved, and where.
 
 - **To keep a file**, choose **File > Save as**. In Chrome and Edge, **This
   device** writes a `.dbts.json` file to a folder you pick, and later saves

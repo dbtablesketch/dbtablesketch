@@ -95,7 +95,7 @@ export default defineConfig({
     // The app's worker has its own tests (apps/web/playwright.offline.config.ts). Here it would answer
     // requests in the site's place.
     serviceWorkers: "block",
-    // The app's first-visit question (PG-11.4) is answered, so it never covers the app's pages.
+    // The app saves new diagrams in the browser (PG-11.4), and the usage question is answered.
     storageState: answeredInBothApps(siteUrl.origin),
   },
   projects: [
