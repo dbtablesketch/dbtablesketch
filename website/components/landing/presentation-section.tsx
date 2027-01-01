@@ -47,7 +47,7 @@ export function PresentationSection() {
         <SectionHeading
           headingId="presentation-heading"
           query="EXPLAIN SELECT * FROM your_schema;"
-          title="Explain your schema, live"
+          title="Present your ER diagram, live"
           description="Present shows the canvas alone, for a meeting or a screen share, and lets you draw right on the diagram."
         />
         <PresentationDemo />

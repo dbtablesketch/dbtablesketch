@@ -1,7 +1,7 @@
 import "./global.css";
 
 import { RootProvider } from "fumadocs-ui/provider/next";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 
@@ -27,10 +27,19 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin),
   title: { default: siteTitle, template: "%s | DBTableSketch" },
   description: siteDescription,
+  applicationName: "DBTableSketch",
   twitter: { card: "summary_large_image" },
   // Who searches finds the stable site's pages (WS-04.4). GitHub Pages sends no header of ours, and
   // crawlers read a robots.txt only at the root of a domain.
   ...(siteChannel() === "beta" ? { robots: { index: false } } : {}),
+};
+
+/** The browser's own bars in the page's color: `--color-fd-background` in global.css. */
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f8fc" },
+    { media: "(prefers-color-scheme: dark)", color: "#141518" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

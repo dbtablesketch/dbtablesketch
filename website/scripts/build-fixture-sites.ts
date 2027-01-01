@@ -20,6 +20,7 @@ import {
   releaseWithReferenceFiles,
   serverReferenceText,
 } from "./fixtures/release-with-reference-files";
+import { fixtureSupportAddress } from "./fixtures/support-address";
 
 export type FixtureSiteBuild = {
   /** The Playwright project that tests this build. */
@@ -37,6 +38,8 @@ export type FixtureSiteBuild = {
   starCount: number;
   /** The IDs of the usage analytics, which the builds without them know nothing of. */
   googleIds?: { containerId: string; measurementId: string };
+  /** Where the project can be supported; the other builds have no address. */
+  supportAddress?: string;
 };
 
 function readFixtureFile(fileName: string): ReleasesFixture {
@@ -63,6 +66,7 @@ export const fixtureSiteBuilds: readonly FixtureSiteBuild[] = [
     readFixture: () => readFixtureFile("beta-with-manifest.json"),
     siteFolderName: "out-with-release",
     starCount: 1234,
+    supportAddress: fixtureSupportAddress,
   },
   {
     projectName: "without-release",
@@ -109,6 +113,8 @@ export function buildFixtureSites(websiteFolder: string, basePath: string): void
         NEXT_PUBLIC_BASE_PATH: basePath,
         SITE_STAR_COUNT: String(build.starCount),
         SITE_RELEASES_FIXTURE: fixturePath,
+        // Always set, since a deploy has the real address in its environment.
+        NEXT_PUBLIC_SUPPORT_ADDRESS: build.supportAddress ?? "",
         ...googleIdsEnvironment("NEXT_PUBLIC_", build.googleIds ?? null),
       },
     });

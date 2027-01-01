@@ -6,6 +6,7 @@ import { HeroSection } from "@/components/landing/hero-section";
 import { HowItWorksSection } from "@/components/landing/how-it-works-section";
 import { OpenSourceSection } from "@/components/landing/open-source-section";
 import { PresentationSection } from "@/components/landing/presentation-section";
+import { QuestionsSection } from "@/components/landing/questions-section";
 import { ShowcaseSection } from "@/components/landing/showcase-section";
 import { TwoWaysSection } from "@/components/landing/two-ways-section";
 import { WorkTogetherSection } from "@/components/landing/work-together-section";
@@ -40,6 +41,7 @@ export default function HomePage() {
       <FeaturesSection />
       {shownRelease !== null && <WorkTogetherSection shownRelease={shownRelease} />}
       {shownRelease !== null && <CompareSection shownRelease={shownRelease} />}
+      <QuestionsSection shownRelease={shownRelease} />
       <OpenSourceSection shownRelease={shownRelease} />
     </div>
   );

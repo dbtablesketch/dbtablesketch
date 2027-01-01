@@ -15,13 +15,31 @@ test("a page has one address, the same for search engines and link previews", ()
   const metadata = pageMetadata({ path: "/changelog", title: "Changelog", description: "News." });
   expect(metadata.alternates?.canonical).toBe(`${siteAddress}/changelog/`);
   expect(metadata.openGraph).toMatchObject({
-    title: "Changelog",
+    title: "Changelog | DBTableSketch",
     description: "News.",
     url: `${siteAddress}/changelog/`,
   });
   // The start page keeps the title of the whole site.
   expect(pageMetadata({ path: "/" }).title).toBeUndefined();
+  expect(pageMetadata({ path: "/" }).openGraph).toMatchObject({ title: siteTitle });
   expect(pageAddress("/")).toBe(`${siteAddress}/`);
+});
+
+test("search results may show a large picture of the stable site, and the beta stays out of them", () => {
+  const channelBefore = process.env.SITE_CHANNEL;
+  try {
+    process.env.SITE_CHANNEL = "stable";
+    expect(pageMetadata({ path: "/" }).robots).toMatchObject({
+      index: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    });
+    // The layout's noindex is the beta's only word.
+    process.env.SITE_CHANNEL = "beta";
+    expect(pageMetadata({ path: "/" })).not.toHaveProperty("robots");
+  } finally {
+    process.env.SITE_CHANNEL = channelBefore ?? "";
+  }
 });
 
 test("the sitemap has every page once, and Download only while there is one", () => {
@@ -66,9 +84,11 @@ test("WS-08.3 the sitemap has the reference pages the site has", () => {
 });
 
 test("the structured data names the shown release, and cannot end its script element", () => {
-  const app = appStructuredData({ version: "0.1.0-beta.3" })["@graph"][1]!;
+  const appOf = (release: { version: string } | null) =>
+    appStructuredData(release)["@graph"].find((entry) => entry["@type"] === "SoftwareApplication")!;
+  const app = appOf({ version: "0.1.0-beta.3" });
   expect(app).toMatchObject({ "@type": "SoftwareApplication", softwareVersion: "0.1.0-beta.3" });
   expect(app).toMatchObject({ license: "https://www.apache.org/licenses/LICENSE-2.0" });
-  expect(appStructuredData(null)["@graph"][1]!).not.toHaveProperty("softwareVersion");
+  expect(appOf(null)).not.toHaveProperty("softwareVersion");
   expect(structuredDataText({ name: "</script>" })).not.toContain("</script>");
 });

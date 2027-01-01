@@ -74,7 +74,9 @@ test("WS-04.4 WS-10.1 every link of the stable site resolves, and only the switc
     hasApp: true,
     checkPage: async (openPage, path) => {
       expect(await otherLinksToBeta(openPage), `${path} links the beta`).toEqual([]);
-      await expect(robotsOf(openPage), `${path} is kept out of search results`).toHaveCount(0);
+      // The site's own pages have a robots element, which lets a search result show more of them.
+      const noindexElement = openPage.locator('meta[name="robots"][content*="noindex"]');
+      await expect(noindexElement, `${path} is kept out of search results`).toHaveCount(0);
     },
   });
   expect([...visited]).toEqual(
