@@ -264,6 +264,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Fixed
 
+- The SQL of a PostgreSQL diagram that you switched to MySQL or MariaDB runs there. A default of `gen_random_uuid()` becomes `uuid()`, and the other way around. A foreign key over several columns names them in the order of the key it points to, and sample times with an offset are written in UTC. A check that names an `AUTO_INCREMENT` column, which neither database takes, is left out with a comment that says so.
 - A new name that you give a diagram in the list of diagrams is no longer undone by another tab that has the diagram open. That tab's next Save keeps the new name together with its own changes, and asks which name to keep only when you renamed it there too.
 - When two relationships link the same columns, the code keeps a line for each of them. Changing or deleting one of the two changes or removes its own line only. Before, deleting one could take the lines of both out of the code.
 - In presentation mode the pointer looks like the chosen tool: a pen, a highlighter, an eraser, a crosshair for Arrow and Box, a text cursor, the laser's dot, and a hand for Pan alone. Before, it was a hand for every tool. While editing, the empty canvas has an arrow with the Select tool, not a hand.

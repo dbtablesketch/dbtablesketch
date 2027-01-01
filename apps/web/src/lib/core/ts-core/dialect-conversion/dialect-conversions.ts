@@ -128,12 +128,12 @@ const mysqlToPostgresqlTypes: TypeMapping[] = [
 
 const postgresqlToMysql = {
   types: postgresqlToMysqlTypes,
-  defaultFunctions: { "now()": "CURRENT_TIMESTAMP" },
+  defaultFunctions: { "now()": "CURRENT_TIMESTAMP", "gen_random_uuid()": "uuid()" },
 };
 
 const mysqlToPostgresql = {
   types: mysqlToPostgresqlTypes,
-  defaultFunctions: { current_timestamp: "now()" },
+  defaultFunctions: { current_timestamp: "now()", "uuid()": "gen_random_uuid()" },
 };
 
 // MariaDB's lists put its own types before MySQL's, so its entry for a name both have is used.

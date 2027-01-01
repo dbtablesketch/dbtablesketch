@@ -1,7 +1,7 @@
 //! The shared export fixtures (`packages/core-protocol/fixtures/export/`): for each `<case>.json`
 //! the Rust core opens `<case>.dbts.json` from the valid file format fixtures (for
-//! `online-shop-<dialect>` the online shop fixture in that dialect, for `markdown-hard-text` and
-//! `sqlserver-hard-cases` the file in `diagrams/`), sends each entry's
+//! `online-shop-<dialect>` the online shop fixture in that dialect, for `markdown-hard-text`,
+//! `sqlserver-hard-cases` and the `-refused-cases` the file in `diagrams/`), sends each entry's
 //! `export` request and must answer with exactly its `filename`, `mime` and text, byte for byte.
 //! Each `sql-import/<fixture>.json` does the same with the diagram a SQL import fixture opens as.
 //! The TypeScript core's test (`ts-core/export/export-fixtures.test.ts`) writes and checks the
@@ -141,7 +141,13 @@ fn check_case(core: &mut Core, case_name: &str, formats: &[&str]) -> usize {
 
 /// The file a case's diagram is in, from the repository root.
 fn diagram_path(case_name: &str) -> String {
-    if ["markdown-hard-text", "sqlserver-hard-cases"].contains(&case_name) {
+    let hard_cases = [
+        "markdown-hard-text",
+        "mariadb-refused-cases",
+        "mysql-refused-cases",
+        "sqlserver-hard-cases",
+    ];
+    if hard_cases.contains(&case_name) {
         return format!("packages/core-protocol/fixtures/export/diagrams/{case_name}.dbts.json");
     }
     match case_name.strip_prefix("online-shop-") {
@@ -263,11 +269,12 @@ fn dbml_export_gives_the_typescript_bytes_on_every_shared_case() {
 // AC: CR-03.7
 // AC: DB-15.7 (the case `sqlserver-hard-cases`)
 // AC: EX-02.2 (the cases `online-shop-mysql`, `online-shop-mariadb` and `online-shop-sqlite`)
+// AC: EX-02.2 (the cases `mysql-refused-cases` and `mariadb-refused-cases`)
 #[cfg(feature = "file-exports")]
 #[test]
 fn sql_export_gives_the_typescript_bytes_on_every_file_format_fixture() {
     let checked = check_exports(&["sql"]);
-    assert!(checked >= 17, "only {checked} SQL exports were checked");
+    assert!(checked >= 21, "only {checked} SQL exports were checked");
 }
 
 /// The online shop's SQL with the default options, as the Rust core writes it.

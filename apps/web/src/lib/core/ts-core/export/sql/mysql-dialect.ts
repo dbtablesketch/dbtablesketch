@@ -101,4 +101,7 @@ export const mysqlDialect: SqlDialect = {
   takesSetNullOnRequiredColumns: false,
   takesEnumsWithoutValues: false,
   createsTablesWithoutColumns: false,
+  takesCountersInChecks: false,
+  ordersForeignKeys: true,
+  writesDatetimesInUtc: true,
 };
