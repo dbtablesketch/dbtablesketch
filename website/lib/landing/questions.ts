@@ -30,7 +30,7 @@ const questionSources: readonly QuestionSource[] = [
   },
   {
     id: "diagram-from-sql",
-    question: "How do I make an ER diagram from SQL?",
+    question: "How do I make an ER diagram (ERD) from SQL?",
     answer:
       "Open a diagram, choose File > Import, and paste your SQL or upload a dump. You see what was found before you add it, with the tables, columns, relationships and indexes counted. Your browser reads the text, so it is not uploaded.",
     docsPath: "/docs/editor/import/",

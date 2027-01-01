@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { referencePagesOf } from "../reference/reference-pages";
+import { examplePages, examplePath, examplesOverview } from "../examples/example-pages";
+import { searchPages } from "../search-pages/search-pages";
 import {
   buildLlmsFullText,
   buildLlmsText,
@@ -11,18 +13,21 @@ import {
 } from "./llms-text";
 
 const site: LlmsSite = {
-  basePath: "/dbtablesketch",
+  siteAddress: "https://example.com/dbtablesketch",
   pages: [
     {
       title: "Introduction",
       description: "What DBTableSketch is.",
-      url: "/dbtablesketch/docs/",
-      markdown: "---\ntitle: Introduction\ndescription: What DBTableSketch is.\n---\n\nHello.\n",
+      url: "https://example.com/dbtablesketch/docs/",
+      file: "index.md",
+      markdown:
+        "---\ntitle: Introduction\ndescription: What DBTableSketch is.\n---\n\nHello. [Start](./getting-started.md#open-the-app).\n",
     },
     {
       title: "Getting started",
       description: "Open the app.",
-      url: "/dbtablesketch/docs/getting-started/",
+      url: "https://example.com/dbtablesketch/docs/getting-started/",
+      file: "getting-started.md",
       markdown:
         "---\ntitle: Getting started\n---\n\n## Open the app\n\nClick it.\n\n<InstallWithAi />\n",
     },
@@ -40,15 +45,56 @@ describe("llms.txt", () => {
     expect(llmsText.startsWith("# DBTableSketch\n\n> A self-hostable, open source")).toBe(true);
     expect(llmsText).toContain(developmentNotice(site));
     expect(llmsText).toContain(
-      "## Docs\n\n- [Introduction](/dbtablesketch/docs/): What DBTableSketch is.\n- [Getting started](/dbtablesketch/docs/getting-started/): Open the app.\n",
+      "## Docs\n\n- [Introduction](https://example.com/dbtablesketch/docs/): What DBTableSketch is.\n- [Getting started](https://example.com/dbtablesketch/docs/getting-started/): Open the app.\n",
     );
-    expect(llmsText).toContain("[Full docs text](/dbtablesketch/llms-full.txt)");
+    expect(llmsText).toContain("[Full docs text](https://example.com/dbtablesketch/llms-full.txt)");
+  });
+
+  test("llms.txt begins with plain facts, and names a server only once there is one", () => {
+    const factsOf = (llmsText: string) => llmsText.slice(0, llmsText.indexOf("## Docs"));
+    const facts = factsOf(buildLlmsText(site));
+    for (const fact of [
+      "ERD",
+      "free for everyone",
+      "MySQL, MariaDB, PostgreSQL",
+      "What it does not do",
+    ]) {
+      expect(facts).toContain(fact);
+    }
+    expect(facts).not.toContain("server of one's own");
+    const shownRelease = { version: "1.0.0", channel: "stable" } as const;
+    expect(factsOf(buildLlmsText({ ...site, shownRelease }))).toContain("server of one's own");
+  });
+
+  test("every address in both files is whole", () => {
+    for (const text of [buildLlmsText(site), buildLlmsFullText(site)]) {
+      expect(text).not.toMatch(/\]\((?!https:\/\/)/);
+      expect(text).not.toMatch(/(?:^|\s)\/[a-z]/);
+    }
+    expect(buildLlmsFullText(site)).toContain(
+      "[Start](https://example.com/dbtablesketch/docs/getting-started/#open-the-app)",
+    );
+  });
+
+  test("llms.txt links every search page with its description", () => {
+    for (const { name, path, description } of searchPages) {
+      expect(buildLlmsText(site)).toContain(
+        `- [${name}](https://example.com/dbtablesketch${path}): ${description}\n`,
+      );
+    }
+  });
+
+  test("llms.txt links the examples and the page that lists them", () => {
+    const llmsText = buildLlmsText(site);
+    for (const path of [examplesOverview.path, ...examplePages.map(({ id }) => examplePath(id))]) {
+      expect(llmsText).toContain(`](https://example.com/dbtablesketch${path}): `);
+    }
   });
 
   test("AL-02.3 llms.txt links the file for agents and the patch contract", () => {
     const llmsText = buildLlmsText(site);
-    expect(llmsText).toContain("](/dbtablesketch/agents.md): ");
-    expect(llmsText).toContain("](/dbtablesketch/schema-patch-contract.json): ");
+    expect(llmsText).toContain("](https://example.com/dbtablesketch/agents.md): ");
+    expect(llmsText).toContain("](https://example.com/dbtablesketch/schema-patch-contract.json): ");
   });
 
   test("AL-02.3 WS-08.3 llms.txt links each reference page while the site has it", () => {
@@ -57,8 +103,12 @@ describe("llms.txt", () => {
         ...site,
         referencePages: referencePagesOf({ version: "0.5.0", openApiText, mcpToolsText }),
       });
-    expect(textWith("{}", "{}")).toContain("- [REST API](/dbtablesketch/api/): ");
-    expect(textWith("{}", "{}")).toContain("- [MCP server](/dbtablesketch/mcp/): ");
+    expect(textWith("{}", "{}")).toContain(
+      "- [REST API](https://example.com/dbtablesketch/api/): ",
+    );
+    expect(textWith("{}", "{}")).toContain(
+      "- [MCP server](https://example.com/dbtablesketch/mcp/): ",
+    );
     expect(textWith(null, "{}")).not.toMatch(/\bapi\b/i);
     expect(textWith("{}", null)).not.toMatch(/\bmcp\b/i);
     expect(textWith(null, null)).toBe(buildLlmsText(site));
@@ -67,7 +117,9 @@ describe("llms.txt", () => {
 
   test("WS-05.1 llms-full.txt holds every page's full text in order, without front matter", () => {
     const fullText = buildLlmsFullText(site);
-    const introductionAt = fullText.indexOf("# Introduction\n\nSource: /dbtablesketch/docs/\n");
+    const introductionAt = fullText.indexOf(
+      "# Introduction\n\nSource: https://example.com/dbtablesketch/docs/\n",
+    );
     const gettingStartedAt = fullText.indexOf("# Getting started\n");
     expect(introductionAt).toBeGreaterThan(0);
     expect(gettingStartedAt).toBeGreaterThan(introductionAt);
@@ -112,12 +164,17 @@ describe("llms.txt", () => {
     };
     const notice = developmentNotice(siteWithRelease);
     expect(notice).toContain("DBTableSketch 0.1.0-beta.1 (beta)");
-    expect(notice).toContain("/dbtablesketch/download/");
+    expect(notice).toContain("https://example.com/dbtablesketch/download/");
     expect(notice).not.toContain("There is no release yet");
     expect(buildLlmsText(siteWithRelease)).toContain(notice);
     expect(buildLlmsFullText(siteWithRelease)).toContain(notice);
     expect(
-      developmentNotice({ basePath: "", shownRelease: { version: "1.0.0", channel: "stable" } }),
-    ).toContain("DBTableSketch 1.0.0 (stable): run it with Docker or download it from /download/.");
+      developmentNotice({
+        siteAddress: "https://example.com",
+        shownRelease: { version: "1.0.0", channel: "stable" },
+      }),
+    ).toContain(
+      "DBTableSketch 1.0.0 (stable): run it with Docker or download it from https://example.com/download/.",
+    );
   });
 });

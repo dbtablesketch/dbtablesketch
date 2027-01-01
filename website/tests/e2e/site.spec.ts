@@ -7,9 +7,15 @@ import { expect } from "@playwright/test";
 import { newestReleaseCount, olderPageSize } from "../../lib/changelog/changelog-pages";
 import { loadChangelog, type ShownChangelogRelease } from "../../lib/changelog/load-changelog";
 import { docsPageOrder, sidebarLinkOrder } from "../../lib/docs/docs-page-order";
+import { siteOrigin } from "../../lib/site-address";
 import { createDiagramInApp, expectAppAtDeepLinkDiagram, expectPathname } from "./app-deep-links";
 import { test } from "./checkout-site";
-import { crawlSite, expectEveryDocsPageVisited, siteStartPaths } from "./site-crawl";
+import {
+  crawlSite,
+  expectEveryDocsPageVisited,
+  linkedSitePaths,
+  siteStartPaths,
+} from "./site-crawl";
 
 const repositoryFolder = join(import.meta.dirname, "..", "..", "..");
 const wikiFolder = join(repositoryFolder, "docs", "wiki");
@@ -244,16 +250,17 @@ test.describe("Pages site", () => {
     expect(fullResponse.status()).toBe(200);
     const fullText = await fullResponse.text();
 
-    const linkedUrls = [...llmsText.matchAll(/\]\((\/[^)]+)\)/g)].map((match) => match[1] ?? "");
+    const linkedPaths = linkedSitePaths(llmsText);
+    expect(linkedPaths.length).toBeGreaterThan(docsPageOrder(wikiFolder).length);
     for (const docsPath of docsPageOrder(wikiFolder)) {
-      const docsUrl = `${checkoutPath}${docsPath}`;
+      const docsUrl = `${siteOrigin}${checkoutPath}${docsPath}`;
       // Listed as "- [Title](url): description", with a description.
       expect(llmsText).toMatch(new RegExp(`- \\[[^\\]]+\\]\\(${docsUrl}\\): \\S`));
       expect(fullText).toContain(`Source: ${docsUrl}\n`);
     }
     // Every address it gives answers.
-    for (const linkedUrl of linkedUrls) {
-      expect((await request.get(linkedUrl)).status(), linkedUrl).toBe(200);
+    for (const linkedPath of linkedPaths) {
+      expect((await request.get(linkedPath)).status(), linkedPath).toBe(200);
     }
   });
 

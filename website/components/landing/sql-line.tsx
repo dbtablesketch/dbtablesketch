@@ -1,5 +1,6 @@
-/** A column's name with the space after it, its type, and the rest of the line. */
-const columnLinePattern = /^(\s+(?!PRIMARY\b)\S+\s)([A-Za-z]\w*(?:\([^)]*\))?)(.*)$/;
+/** A column's name with the space after it, its type, and the rest of the line; a keyword is no name. */
+const columnLinePattern =
+  /^(\s+(?![A-Z]+\b)\S+\s)([A-Za-z][\w.]*(?:\([^)]*\))?(?:\[\]| unsigned\b)?)(.*)$/;
 
 /** Keywords in blue and texts muted. */
 function SqlText({ text }: { text: string }) {

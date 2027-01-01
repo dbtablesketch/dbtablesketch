@@ -1,5 +1,6 @@
 ---
 title: Single sign-on
+searchTitle: Single sign-on with OpenID Connect
 description: Let people sign in with the account they have at your organization, decide who gets in, fill teams from groups, and turn passwords off.
 ---
 

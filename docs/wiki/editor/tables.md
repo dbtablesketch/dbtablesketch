@@ -1,5 +1,6 @@
 ---
 title: Tables
+searchTitle: Add and edit tables in an ER diagram
 description: Add, name, color, comment, resize, collapse, lock, copy and delete tables, put them in schemas, give them checks, and find them in the Tables list.
 ---
 

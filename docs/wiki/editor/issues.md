@@ -1,5 +1,6 @@
 ---
 title: Issues
+searchTitle: Find and fix problems in a database schema
 description: What the Issues panel finds in a diagram, what each message means and how to fix it with one click.
 ---
 

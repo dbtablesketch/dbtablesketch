@@ -1,5 +1,6 @@
 ---
 title: Set up the assistant
+searchTitle: Connect an AI provider to your server
 description: Connect your server to an AI provider or a model of your own, know what is sent to it, test it, and limit how much people ask.
 ---
 

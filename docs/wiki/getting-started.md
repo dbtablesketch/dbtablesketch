@@ -1,5 +1,6 @@
 ---
 title: Getting started
+searchTitle: Make your first database diagram
 description: Make your first diagram by hand or from SQL, save it, and run DBTableSketch on your own server.
 ---
 

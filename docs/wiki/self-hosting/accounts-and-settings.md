@@ -1,5 +1,6 @@
 ---
 title: Accounts and settings
+searchTitle: Accounts and settings of your own server
 description: Let people in, manage your own account, reset a forgotten password, find your diagrams, and change the settings of the server.
 ---
 

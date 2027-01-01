@@ -1,5 +1,6 @@
 ---
 title: Databases
+searchTitle: Choose or switch the database of a diagram
 description: The five databases a diagram can be for, how to choose one, what changes when you switch, and the settings of a diagram.
 ---
 

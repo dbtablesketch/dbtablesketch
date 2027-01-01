@@ -1,5 +1,6 @@
 ---
 title: Proposals
+searchTitle: Review schema changes from an AI agent
 description: A program or an AI agent proposes changes to a diagram on your server. Look at them on the canvas, then apply or decline them.
 ---
 

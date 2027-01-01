@@ -7,7 +7,12 @@ import { type APIRequestContext, expect, type Page, test } from "@playwright/tes
 import { basePath } from "../../playwright.config";
 import { hasTwoVersions } from "./checkout-site";
 import { expectNoDesignPreview } from "./no-design-preview-steps";
-import { crawlSite, expectEveryDocsPageVisited, siteStartPaths } from "./site-crawl";
+import {
+  crawlSite,
+  expectEveryDocsPageVisited,
+  linkedSitePaths,
+  siteStartPaths,
+} from "./site-crawl";
 import { betaBasePath, siteVersions } from "./versioned-site-pages";
 
 test.beforeEach(async ({ request }, testInfo) => {
@@ -49,9 +54,7 @@ test("WS-04.4 /sitemap.xml and /llms.txt name only stable pages", async ({ reque
   expect(llmsText).toContain("# DBTableSketch");
   expect(llmsText).not.toContain("/next/");
   // Both list the same docs.
-  const llmsDocs = [...llmsText.matchAll(/\]\((\/(?:[^)\s]*\/)?docs\/[^)\s]*)\)/g)].map(
-    ([, path = ""]) => path,
-  );
+  const llmsDocs = linkedSitePaths(llmsText).filter((path) => path.startsWith(`${basePath}/docs/`));
   expect(llmsDocs.sort()).toEqual(
     pagePaths.filter((path) => path.startsWith(`${basePath}/docs/`)).sort(),
   );

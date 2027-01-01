@@ -1,5 +1,6 @@
 ---
 title: The canvas
+searchTitle: Move around and arrange an ER diagram
 description: Move around the diagram, zoom, use the minimap and the grid, choose what tables show, lay everything out again and present the diagram.
 ---
 

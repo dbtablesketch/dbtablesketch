@@ -1,5 +1,6 @@
 ---
 title: Indexes
+searchTitle: Primary keys, unique keys and indexes
 description: Give one column a key, and add primary keys, unique keys and indexes over several columns.
 ---
 
