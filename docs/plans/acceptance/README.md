@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 320 / 339 features, 1391 / 1453 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 320 / 339 features, 1426 / 1453 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release with threads pinned on the canvas, a person's own AI key, and following and drawing together (Phase 4b); later phases get theirs before they start.
 
@@ -244,7 +244,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [DM-09](02-diagrams-and-storage.md#dm-09-visibility-badge) | Visibility badge | Phase 2 | 4 | Accepted 2026-12-26 |
 | [DM-10](02-diagrams-and-storage.md#dm-10-favorite-diagrams) | Favorite diagrams | Phase 1b | 4 | Accepted 2026-12-24 |
 | [DM-11](02-diagrams-and-storage.md#dm-11-diagram-cards) | Diagram cards | Phase 1b | 6 | Accepted 2026-12-24 |
-| [DM-12](02-diagrams-and-storage.md#dm-12-lock-a-diagram) | Lock a diagram | Phase 4b | 9 | Not started |
+| [DM-12](02-diagrams-and-storage.md#dm-12-lock-a-diagram) | Lock a diagram | Phase 4b | 9 | In progress |
 | [PG-01](02-diagrams-and-storage.md#pg-01-server-playground-without-an-account) | Server playground without an account | Phase 2 | 5 | Accepted 2026-12-26 |
 | [PG-02](02-diagrams-and-storage.md#pg-02-optional-table-cap-in-the-playground) | Optional table cap in the playground | Phase 2 | 4 | Accepted 2026-12-26 |
 | [PG-03](02-diagrams-and-storage.md#pg-03-save-a-playground-diagram-to-an-account) | Save a playground diagram to an account | Phase 2 | 4 | Accepted 2026-12-26 |
@@ -346,8 +346,8 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [RT-05](05-sharing-teams.md#rt-05-undo-of-ones-own-steps) | Undo of one's own steps | Phase 3 | 7 | Accepted 2026-12-29 |
 | [RT-06](05-sharing-teams.md#rt-06-code-mode-with-several-people) | Code mode with several people | Phase 3 | 8 | Accepted 2026-12-29 |
 | [RT-07](05-sharing-teams.md#rt-07-saving-and-versions-while-live) | Saving and versions while live | Phase 3 | 8 | Accepted 2026-12-29 |
-| [RT-08](05-sharing-teams.md#rt-08-follow-a-person) | Follow a person | Phase 4b | 7 | Not started |
-| [RT-09](05-sharing-teams.md#rt-09-draw-together-while-presenting) | Draw together while presenting | Phase 4b | 11 | Not started |
+| [RT-08](05-sharing-teams.md#rt-08-follow-a-person) | Follow a person | Phase 4b | 7 | In progress |
+| [RT-09](05-sharing-teams.md#rt-09-draw-together-while-presenting) | Draw together while presenting | Phase 4b | 11 | In progress |
 | [DS-01](05-sharing-teams.md#ds-01-threads) | Threads | Phase 3 | 7 | Accepted 2026-12-29 |
 | [DS-02](05-sharing-teams.md#ds-02-starting-and-finding-a-thread) | Starting and finding a thread | Phase 3 | 7 | Accepted 2026-12-29 |
 | [DS-03](05-sharing-teams.md#ds-03-badges-and-unread) | Badges and unread | Phase 3 | 7 | Accepted 2026-12-29 |
@@ -401,7 +401,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [AI-09](06-ai-api.md#ai-09-the-chats-history) | The chat's history | Phase 4 | 5 | Accepted 2027-01-01 |
 | [AI-10](06-ai-api.md#ai-10-take-to-your-ai) | Take to your AI | Phase 4 | 8 | Accepted 2027-01-01 |
 | [AI-11](06-ai-api.md#ai-11-limits-and-failures) | Limits and failures | Phase 4 | 9 | Accepted 2027-01-01 |
-| [AI-13](06-ai-api.md#ai-13-a-key-of-ones-own) | A key of one's own | Phase 4b | 8 | Not started |
+| [AI-13](06-ai-api.md#ai-13-a-key-of-ones-own) | A key of one's own | Phase 4b | 8 | In progress |
 | [CR-01](07-platform.md#cr-01-core-protocol-package) | Core protocol package | Phase 0 | 2 | Accepted 2026-12-24 |
 | [CR-02](07-platform.md#cr-02-temporary-typescript-core) | Temporary TypeScript core | Phase 1 | 4 | Accepted 2026-12-24 |
 | [CR-03](07-platform.md#cr-03-rust-core-crate) | Rust core crate | Phase 1b | 13 | Accepted 2026-12-24 |
