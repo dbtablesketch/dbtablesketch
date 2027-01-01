@@ -91,6 +91,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - Done: part 1. `packages/usage-analytics` holds the choice, the lists, the sender and the container's loader, with 21 unit tests for WS-11.1 to WS-11.4. WS-11 is in the plan docs (D41 in `04-decisions.md`), all six criteria unticked.
 - Checked on the laptop: the package's tests, the new tests in the app and on the website, the tests of the acceptance, wiki and roadmap scripts, eslint on the new files, `bun scripts/acceptance.ts` (no problem). Not run: any type check, builds, Playwright. CI on part 1's commit is still open, and the commit before it (`3020168b`) had checks queued: read both first.
+- Checked by the adviser on 2027-01-01: the package, its tests, the criteria and D41 were read; nothing of it has run in CI yet
 - Left: parts 2 to 4.
 - For parts 2 and 3, how it is used:
   - `googleIdsOf(containerId, measurementId)` gives null for a missing or `not-set` ID: then show and load nothing.

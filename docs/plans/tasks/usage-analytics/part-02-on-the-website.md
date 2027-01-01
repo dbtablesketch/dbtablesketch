@@ -19,6 +19,11 @@ The website asks once and counts its pages.
 - The tagged app's cache key already has its settings in it (`appBuildEnvironment`); the IDs have to be in it too, or a changed ID never reaches the stable app.
 - After a deploy the same tests run on the live site with `SITE_URL`, where the bar will be there once the IDs are set: the other tests must not meet it. `answeredInBothApps` in `first-visit-in-both-apps.ts` is how the app's first question is answered for them.
 - Lighthouse runs on the landing page with a budget of 90 (WS-10.3).
+- From the adviser, 2027-01-01 at 20:50:
+  - `feat/own-domain` at `4d22f864` is merged in. It builds and tests the site at the root of its domain, so `basePath` in the tests is empty: a pattern with `${basePath}/something/` then also matches plain words of a page. Look for real links, as `linkTo` in `website/tests/e2e/reference-links.ts` does.
+  - Commit as you go and push once, at the end of the part. The two IDs are in the repository's variables as `not-set`, and the owner may fill them in at any moment: a deploy must be right with either.
+  - The owner also has Cloudflare Web Analytics on the old address, without cookies. It may come to the new one as a small script with a token (not decided, no token yet): the page `/privacy/` says only what the site has when it is built, so leave it out.
+  - Nobody has read CI on `6ab723b3`: type checks and the `js` job's size first.
 
 ## Code
 
