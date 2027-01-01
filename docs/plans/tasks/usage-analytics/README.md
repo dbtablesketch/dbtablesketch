@@ -51,6 +51,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - The branch starts from `feat/own-domain` (#1570), which is not merged yet. Do not change what it changes: addresses, `website.yml`'s base path, `playwright.config.ts`.
 - The budgets are close: first load 186,104 of 190,000 bytes, all JavaScript 1,196,913 of 1,200,000 with the design preview. The bar and the sender load when the page is idle, never in the first load.
 - The rule about a page's copy holds: say only what works today, in plain English.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
