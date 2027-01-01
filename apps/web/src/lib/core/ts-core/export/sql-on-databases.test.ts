@@ -1,5 +1,5 @@
 // EX-02.2, CO-20.4, DB-11.2 (MariaDB), DB-10.5 (SQLite), DB-15.7 (SQL Server): the SQL the exporter writes runs without errors on
-// real databases (./database-under-test.ts); TP-01.5: so does the SQL of every template, with its sample data. Without a database every test is skipped.
+// real databases (./database-under-test.ts); TP-01.5: so does the SQL of every template, with its sample data, and on MySQL and MariaDB that of every template switched to them. Without a database every test is skipped.
 import { readFileSync } from "node:fs";
 
 import { encodeDocument, inProcessTransport } from "@dbtablesketch/core-protocol/conformance";
@@ -36,6 +36,7 @@ import {
   type TestedDialect,
 } from "./database-under-test";
 import { mariadbHardCases } from "./mariadb-hard-cases";
+import { mysqlRefusedCases } from "./mysql-refused-cases";
 import { schemaFixtureScript } from "./schema-fixtures";
 import { sqliteHardCases } from "./sqlite-hard-cases";
 import { sqlserverHardCases } from "./sqlserver-hard-cases";
@@ -49,6 +50,8 @@ type ExportFixture = {
   criterion?: string;
   /** Writes the sample rows too. */
   hasRecords?: boolean;
+  /** Switches the diagram to `dialect` once it is open. */
+  isSwitched?: boolean;
   /** SQL that runs once before the export: the types its columns have and a diagram does not. */
   typesMadeFirst?: string;
 };
@@ -97,8 +100,33 @@ const templateFixtures: ExportFixture[] = await Promise.all(
   })),
 );
 
+/** The templates of another dialect, switched to MySQL and to MariaDB (#1594). */
+const switchedTemplateFixtures = (["mysql", "mariadb"] as const).flatMap((dialect) =>
+  templateFixtures
+    .filter((fixture) => fixture.dialect !== dialect)
+    .map((fixture) => ({
+      ...fixture,
+      slug: `${fixture.slug}_as_${dialect}`,
+      dialect,
+      isSwitched: true,
+    })),
+);
+
 const exportFixtures: ExportFixture[] = [
   ...templateFixtures,
+  ...switchedTemplateFixtures,
+  {
+    slug: "refused_cases_mysql",
+    dialect: "mysql",
+    source: encodeDocument(mysqlRefusedCases("mysql")),
+    hasRecords: true,
+  },
+  {
+    slug: "refused_cases_mariadb",
+    dialect: "mariadb",
+    source: encodeDocument(mysqlRefusedCases("mariadb")),
+    hasRecords: true,
+  },
   { slug: "shop_mysql", dialect: "mysql", source: shopMysqlDump },
   { slug: "shop_postgresql", dialect: "postgresql", source: shopPostgresqlDump },
   { slug: "sakila_mysql", dialect: "mysql", source: sakilaMysqlDump },
@@ -165,6 +193,20 @@ function bytesOf(source: string | ArrayBuffer): ArrayBuffer {
     : source.slice(0);
 }
 
+/** A core with the fixture's diagram open, in the dialect it is exported in. */
+async function openFixture(fixture: ExportFixture): Promise<CoreClient> {
+  const client = new CoreClient(inProcessTransport(createTypescriptCore()));
+  await client.request("open", { bytes: bytesOf(fixture.source), name: fixture.slug });
+  if (fixture.isSwitched) {
+    await client.request("apply", {
+      label: "Change dialect",
+      merge_key: null,
+      ops: [{ op: "dialect.change", dialect: fixture.dialect }],
+    });
+  }
+  return client;
+}
+
 /** Runs the script and expects no error, and in SQLite no output: no row breaks a foreign key. */
 function expectRunsCleanly(script: string): void {
   const result = runOnDatabase(script);
@@ -184,8 +226,7 @@ describe("SQL export on real databases", () => {
     test.skipIf(!hasDatabase)(
       `${criterion} the exported SQL of ${fixture.slug} runs on ${databaseName}`,
       async () => {
-        const client = new CoreClient(inProcessTransport(createTypescriptCore()));
-        await client.request("open", { bytes: bytesOf(fixture.source), name: fixture.slug });
+        const client = await openFixture(fixture);
         const exported = await client.request("export", {
           format: "sql",
           scope: "all",
@@ -207,8 +248,7 @@ describe("SQL export on real databases", () => {
     test.skipIf(!hasDatabase)(
       `${criterion} the exported SQL of ${fixture.slug} with every option runs twice on ${databaseName}`,
       async () => {
-        const client = new CoreClient(inProcessTransport(createTypescriptCore()));
-        await client.request("open", { bytes: bytesOf(fixture.source), name: fixture.slug });
+        const client = await openFixture(fixture);
         const exported = await client.request("export", {
           format: "sql",
           scope: "all",

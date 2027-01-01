@@ -124,6 +124,15 @@ export type SqlDialect = {
   createsTablesWithoutColumns: boolean;
   /** Only one column of a table may count, and a second one is written without its counter. */
   countsOneColumn: boolean;
+  /** A check may name a column that counts (not in MySQL and MariaDB). */
+  takesCountersInChecks: boolean;
+  /**
+   * A foreign key over several columns names them in the order of the key it points to (MySQL and
+   * MariaDB, whose index has to start with them in that order).
+   */
+  ordersForeignKeys: boolean;
+  /** A `datetime` keeps no offset, so a sample time with one is written in UTC without it (MySQL). */
+  writesDatetimesInUtc: boolean;
 };
 
 /** A table, or one thing in it, that a comment describes. */
@@ -151,6 +160,9 @@ export const usualSqlRules = {
   takesEnumsWithoutValues: true,
   createsTablesWithoutColumns: true,
   countsOneColumn: false,
+  takesCountersInChecks: true,
+  ordersForeignKeys: false,
+  writesDatetimesInUtc: false,
   takesOneColumnCheck: false,
 } satisfies Partial<SqlDialect>;
 

@@ -18,6 +18,7 @@ mod sqlserver_dialect;
 mod sqlserver_tests;
 #[cfg(test)]
 mod tests;
+mod time_in_utc;
 mod write_sql;
 
 use serde_json::{Map, Value, json};

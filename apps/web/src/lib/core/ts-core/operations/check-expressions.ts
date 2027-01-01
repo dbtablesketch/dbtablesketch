@@ -341,6 +341,18 @@ function writeLike(dialect: Dialect, replaced: Token, name: string): string {
   return nameInQuotes(dialect, name, opening);
 }
 
+/** Whether the expression names the column. */
+export function namesColumn(
+  dialect: Dialect,
+  tableName: string,
+  expression: string,
+  columnName: string,
+): boolean {
+  return readColumnNames(dialect, tableName, expression).some(({ token }) =>
+    isNameOf(dialect, token, columnName),
+  );
+}
+
 /** The expression with the column's new name, or as it was when it does not name the column. */
 export function checkWithRenamedColumn(
   dialect: Dialect,

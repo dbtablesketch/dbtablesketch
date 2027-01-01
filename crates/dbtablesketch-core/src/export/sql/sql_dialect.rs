@@ -253,6 +253,23 @@ pub trait SqlDialect: Sync {
         false
     }
 
+    /// A check may name a column that counts (not in MySQL and MariaDB).
+    fn takes_counters_in_checks(&self) -> bool {
+        true
+    }
+
+    /// A foreign key over several columns names them in the order of the key it points to (MySQL
+    /// and MariaDB, whose index has to start with them in that order).
+    fn orders_foreign_keys(&self) -> bool {
+        false
+    }
+
+    /// A `datetime` keeps no offset, so a sample time with one is written in UTC without it
+    /// (MySQL).
+    fn writes_datetimes_in_utc(&self) -> bool {
+        false
+    }
+
     /// Takes one check in a column's definition, the check of its values too (SQL Server).
     fn takes_one_column_check(&self) -> bool {
         false

@@ -245,8 +245,14 @@ const MARIADB_TO_MYSQL_TYPES: &[TypeMapping] = &[
 // MySQL's other name for the type, which MariaDB does not read.
 const MYSQL_TO_MARIADB_TYPES: &[TypeMapping] = &[exact("geomcollection", "geometrycollection")];
 
-const POSTGRESQL_TO_MYSQL_DEFAULTS: &[(&str, &str)] = &[("now()", "CURRENT_TIMESTAMP")];
-const MYSQL_TO_POSTGRESQL_DEFAULTS: &[(&str, &str)] = &[("current_timestamp", "now()")];
+const POSTGRESQL_TO_MYSQL_DEFAULTS: &[(&str, &str)] = &[
+    ("now()", "CURRENT_TIMESTAMP"),
+    ("gen_random_uuid()", "uuid()"),
+];
+const MYSQL_TO_POSTGRESQL_DEFAULTS: &[(&str, &str)] = &[
+    ("current_timestamp", "now()"),
+    ("uuid()", "gen_random_uuid()"),
+];
 const POSTGRESQL_TO_MARIADB_DEFAULTS: &[(&str, &str)] = &[
     ("now()", "CURRENT_TIMESTAMP"),
     ("gen_random_uuid()", "uuid()"),

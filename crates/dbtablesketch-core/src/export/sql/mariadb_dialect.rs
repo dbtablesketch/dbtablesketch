@@ -120,4 +120,16 @@ impl SqlDialect for MariaDbDialect {
     fn takes_enums_without_values(&self) -> bool {
         false
     }
+
+    fn takes_counters_in_checks(&self) -> bool {
+        false
+    }
+
+    fn orders_foreign_keys(&self) -> bool {
+        true
+    }
+
+    fn writes_datetimes_in_utc(&self) -> bool {
+        true
+    }
 }

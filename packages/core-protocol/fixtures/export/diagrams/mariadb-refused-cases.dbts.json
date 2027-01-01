@@ -1,0 +1,486 @@
+{
+  "format": "dbtablesketch",
+  "format_version": 9,
+  "id": "d-blog",
+  "name": "Refused cases",
+  "description": "",
+  "dialect": "mariadb",
+  "settings": {
+    "default_table_color": "auto",
+    "default_column_type": {
+      "name": "bigint",
+      "params": [],
+      "array_dims": 0
+    },
+    "comments_collapsed": false,
+    "autosave_seconds": null,
+    "relationship_style": "labels",
+    "code_relationships": "separate",
+    "locked": false
+  },
+  "schema": {
+    "schemas": [],
+    "enums": [],
+    "tables": [
+      {
+        "id": "members",
+        "schema_id": null,
+        "name": "members",
+        "alias": null,
+        "comment": "",
+        "color": null,
+        "group_id": null,
+        "columns": [
+          {
+            "id": "members.project_id",
+            "name": "project_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "members.person_id",
+            "name": "person_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "members-key",
+            "name": null,
+            "kind": "primary",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "members.project_id",
+                "order": "asc"
+              },
+              {
+                "column_id": "members.person_id",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": {
+          "columns": [
+            "members.project_id",
+            "members.person_id"
+          ],
+          "rows": [
+            [
+              1,
+              7
+            ]
+          ]
+        }
+      },
+      {
+        "id": "addresses",
+        "schema_id": null,
+        "name": "addresses",
+        "alias": null,
+        "comment": "",
+        "color": null,
+        "group_id": null,
+        "columns": [
+          {
+            "id": "addresses.id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "addresses.person_id",
+            "name": "person_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "addresses-key",
+            "name": null,
+            "kind": "unique",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "addresses.person_id",
+                "order": "asc"
+              },
+              {
+                "column_id": "addresses.id",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": {
+          "columns": [
+            "addresses.id",
+            "addresses.person_id"
+          ],
+          "rows": [
+            [
+              3,
+              7
+            ]
+          ]
+        }
+      },
+      {
+        "id": "tasks",
+        "schema_id": null,
+        "name": "tasks",
+        "alias": null,
+        "comment": "",
+        "color": null,
+        "group_id": null,
+        "columns": [
+          {
+            "id": "tasks.id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [
+              {
+                "id": "k-id",
+                "name": null,
+                "expression": "`ID` > 0"
+              }
+            ],
+            "comment": ""
+          },
+          {
+            "id": "tasks.project_id",
+            "name": "project_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "tasks.person_id",
+            "name": "person_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "tasks.address_id",
+            "name": "address_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "tasks.parent_id",
+            "name": "parent_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": true,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [
+              {
+                "id": "k-parent",
+                "name": "tasks_parent",
+                "expression": "parent_id > 0"
+              }
+            ],
+            "comment": ""
+          },
+          {
+            "id": "tasks.title",
+            "name": "title",
+            "type": {
+              "name": "varchar",
+              "params": [
+                80
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "tasks.done_at",
+            "name": "done_at",
+            "type": {
+              "name": "datetime",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": true,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [],
+        "checks": [
+          {
+            "id": "k-own-parent",
+            "name": "tasks_not_its_own_parent",
+            "expression": "parent_id <> id"
+          },
+          {
+            "id": "k-qualified",
+            "name": null,
+            "expression": "tasks.id < 1000000"
+          },
+          {
+            "id": "k-title",
+            "name": "tasks_title",
+            "expression": "title <> 'id'"
+          }
+        ],
+        "records": {
+          "columns": [
+            "tasks.id",
+            "tasks.project_id",
+            "tasks.person_id",
+            "tasks.address_id",
+            "tasks.title",
+            "tasks.done_at"
+          ],
+          "rows": [
+            [
+              1,
+              1,
+              7,
+              3,
+              "2026-02-04 16:00:00+00",
+              "2026-02-04 16:00:00+00"
+            ],
+            [
+              2,
+              1,
+              7,
+              3,
+              "Second",
+              "2026-01-01T01:30:00.5+05:30"
+            ],
+            [
+              3,
+              1,
+              7,
+              3,
+              "Third",
+              "2026-02-04 16:00:00"
+            ],
+            [
+              4,
+              1,
+              7,
+              3,
+              "Fourth",
+              null
+            ]
+          ]
+        }
+      }
+    ],
+    "relationships": [
+      {
+        "id": "tasks_member_fkey",
+        "name": "tasks_member_fkey",
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "tasks",
+          "column_ids": [
+            "tasks.person_id",
+            "tasks.project_id"
+          ]
+        },
+        "to": {
+          "table_id": "members",
+          "column_ids": [
+            "members.person_id",
+            "members.project_id"
+          ]
+        },
+        "from_optional": true,
+        "to_optional": true,
+        "on_delete": null,
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "tasks_address_fkey",
+        "name": "tasks_address_fkey",
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "tasks",
+          "column_ids": [
+            "tasks.address_id",
+            "tasks.person_id"
+          ]
+        },
+        "to": {
+          "table_id": "addresses",
+          "column_ids": [
+            "addresses.id",
+            "addresses.person_id"
+          ]
+        },
+        "from_optional": true,
+        "to_optional": true,
+        "on_delete": null,
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      }
+    ],
+    "groups": [],
+    "notes": []
+  },
+  "layout": {
+    "tables": {
+      "members": {
+        "x": 0,
+        "y": 0,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      },
+      "addresses": {
+        "x": 320,
+        "y": 0,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      },
+      "tasks": {
+        "x": 640,
+        "y": 0,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      }
+    },
+    "groups": {},
+    "notes": {},
+    "relationships": {}
+  },
+  "dbml_text": null,
+  "meta": {
+    "created_at": "2026-11-29T10:00:00Z",
+    "updated_at": "2026-11-29T10:05:00Z",
+    "app_version": "0.1.0"
+  }
+}

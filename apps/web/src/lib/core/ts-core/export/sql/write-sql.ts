@@ -31,6 +31,7 @@ import {
   type SqlColumnContext,
   type SqlDialect,
 } from "./sql-dialect";
+import { timeInUtc } from "./time-in-utc";
 
 /** The export dialog's SQL options (09-core-interface.md, Export). */
 export type SqlWriteOptions = {
@@ -642,12 +643,19 @@ export class SqlWriter {
     return words.join(" ");
   }
 
-  private recordValue(value: RecordValue): string {
+  private recordValue(value: RecordValue, column: Column | undefined): string {
     if (value === null) {
       return "NULL";
     }
     if (typeof value === "string") {
-      return this.sql.quoteText(value);
+      const isDatetime =
+        column !== undefined &&
+        "name" in column.type &&
+        column.type.name.toLowerCase() === "datetime" &&
+        column.type.array_dims === 0;
+      return this.sql.quoteText(
+        this.sql.writesDatetimesInUtc && isDatetime ? timeInUtc(value) : value,
+      );
     }
     if (typeof value === "number") {
       return String(value);
@@ -663,8 +671,12 @@ export class SqlWriter {
       return null;
     }
     const tableName = this.qualifiedName(table.schema_id, table.name);
+    const recordColumns = table.records.columns.map((columnId) =>
+      table.columns.find((column) => column.id === columnId),
+    );
     const rows = table.records.rows.map(
-      (row) => `  (${row.map((value) => this.recordValue(value)).join(", ")})`,
+      (row) =>
+        `  (${row.map((value, position) => this.recordValue(value, recordColumns[position])).join(", ")})`,
     );
     const columnNames = this.columnNames(table, table.records.columns);
     const rowsPerInsert = this.sql.maximumInsertRows ?? rows.length;

@@ -14,6 +14,7 @@ use std::collections::{HashMap, HashSet};
 use super::sql_dialect::{
     DescribedPlace, SqlColumnContext, SqlDialect, has_expression_part, written_default,
 };
+use super::time_in_utc::time_in_utc;
 use crate::export::primary_key::{ordered_primary_index, primary_key_column_ids, primary_key_name};
 use crate::export::refused_by_database::{
     document_without_refused, is_refused_table, refused_texts, refuses_nothing,
@@ -954,9 +955,14 @@ impl<'writer> SqlWriter<'writer> {
         words.join(" ")
     }
 
-    fn record_value(&self, value: &RecordValue) -> String {
+    fn record_value(&self, value: &RecordValue, column: Option<&Column>) -> String {
         match value {
             RecordValue::Null => "NULL".to_string(),
+            RecordValue::Text(text)
+                if self.sql.writes_datetimes_in_utc() && column.is_some_and(is_datetime) =>
+            {
+                self.sql.quote_text(&time_in_utc(text))
+            }
             RecordValue::Text(text) => self.sql.quote_text(text),
             RecordValue::Number(number) => javascript_number_text(*number),
             RecordValue::Boolean(boolean) => self
@@ -972,12 +978,23 @@ impl<'writer> SqlWriter<'writer> {
             .as_ref()
             .filter(|records| !records.rows.is_empty())?;
         let table_name = self.qualified_name(table.schema_id.as_ref(), &table.name);
+        let record_columns: Vec<Option<&Column>> = records
+            .columns
+            .iter()
+            .map(|column_id| table.columns.iter().find(|column| column.id == *column_id))
+            .collect();
         let rows: Vec<String> = records
             .rows
             .iter()
             .map(|row| {
-                let values: Vec<String> =
-                    row.iter().map(|value| self.record_value(value)).collect();
+                let values: Vec<String> = row
+                    .iter()
+                    .enumerate()
+                    .map(|(position, value)| {
+                        let column = record_columns.get(position).copied().flatten();
+                        self.record_value(value, column)
+                    })
+                    .collect();
                 format!("  ({})", values.join(", "))
             })
             .collect();
@@ -1046,6 +1063,14 @@ impl DefinitionLine<'_> {
     const fn without_comment(text: String) -> Self {
         Self { text, comment: "" }
     }
+}
+
+/// Whether the column holds one `datetime`.
+fn is_datetime(column: &Column) -> bool {
+    matches!(
+        &column.column_type,
+        ColumnType::Named { name, array_dims: 0, .. } if name.eq_ignore_ascii_case("datetime")
+    )
 }
 
 /// Why a many-to-many relationship has no foreign key.
