@@ -20,6 +20,9 @@ The app started without a network does what it does with one.
 - What needs a network today: importing from a GitHub address (IM-16.5), links to the website (docs pages, download, source code), and a snapshot link needs none. `git grep -n "fetch(" -- apps/web/src/lib` finds the rest that the static build has.
 - Finding a docs page is the palette's Help group (NV-12); opening it leads to the website, which the browser answers with its own page when there is no network. Say it in the palette only if NV-12 has a place for it; otherwise leave it.
 - "Installed or in a tab": the installed window is the same page with `display-mode: standalone`, which Playwright cannot install. A persistent context at the manifest's `start_url` with that media feature emulated is the test (verify), and Handoff says that a person has not looked at an installed one.
+- **Commit, and do not push**, in place of every other line about pushing: the run on `82912686` is still open (no failure at 12:53). Do not wait for it. Look at its `js` and `offline app` jobs once more right before you end; when they have a result, mend what it shows and write the two numbers into Handoff. Else leave both to part 5.
+- What needs fixing in the app is most likely small, since the tests cannot run here: write them from the steps that `offline-feature-tour.spec.ts` already has, and say in Handoff which are most likely to fail first.
+- `guided-tour` (#1547) adds `/tour` and leaves its prefetch to this branch: when both are in develop, `/tour` has to open without a network too. Only note it for part 6, the page is not on this branch.
 
 ## Code
 
