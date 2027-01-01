@@ -179,9 +179,9 @@ export function makeSectionDrawing(
   function drawBlock(node: MessageNode): Element[] {
     switch (node.type) {
       case "paragraph": {
-        const paragraph = makeElement("p", "whitespace-pre-wrap", { dir: "auto" });
-        paragraph.append(...node.children.map((child) => drawInline(child)));
-        return [paragraph];
+        return [
+          makeElement("p", "whitespace-pre-wrap", { dir: "auto" }, node.children.map(drawInline)),
+        ];
       }
       case "codeBlock": {
         // A wide one scrolls, so the keyboard has to reach it.
@@ -194,42 +194,42 @@ export function makeSectionDrawing(
             "aria-label": messageTextMessages.codeBlock,
             tabindex: "0",
           },
+          [makeElement("code", "", {}, [document.createTextNode(node.text)])],
         );
-        const code = makeElement("code");
-        code.append(document.createTextNode(node.text));
-        block.append(code);
-        const actions = makeElement("div", "-mt-1 flex justify-end");
-        actions.append(buttons.copyCode.cloneNode(true));
-        return [block, actions];
+        return [
+          block,
+          makeElement("div", "-mt-1 flex justify-end", {}, [buttons.copyCode.cloneNode(true)]),
+        ];
       }
       case "quote": {
-        const quote = makeElement("blockquote", "border-s-2 ps-3 text-muted-foreground", {
-          dir: "auto",
-        });
-        quote.append(drawText(node.children));
-        return [quote];
+        return [
+          makeElement("blockquote", "border-s-2 ps-3 text-muted-foreground", { dir: "auto" }, [
+            drawText(node.children),
+          ]),
+        ];
       }
       case "list": {
-        const list =
+        const items = node.items.map(drawItem);
+        return [
           node.start === null
-            ? makeElement("ul", "list-disc ps-6", { dir: "auto" })
-            : makeElement("ol", "list-decimal ps-6", { dir: "auto", start: String(node.start) });
-        list.append(...node.items.map((item) => drawItem(item)));
-        return [list];
+            ? makeElement("ul", "list-disc ps-6", { dir: "auto" }, items)
+            : makeElement(
+                "ol",
+                "list-decimal ps-6",
+                { dir: "auto", start: String(node.start) },
+                items,
+              ),
+        ];
       }
     }
   }
 
   function drawItem(nodes: readonly MessageNode[]): Element {
-    const item = makeElement("li", "", { dir: "auto" });
-    item.append(drawText(nodes));
-    return item;
+    return makeElement("li", "", { dir: "auto" }, [drawText(nodes)]);
   }
 
   function drawText(nodes: readonly MessageNode[]): Element {
-    const text = makeElement("div", messageTextClass);
-    text.append(...nodes.flatMap((node) => drawBlock(node)));
-    return text;
+    return makeElement("div", messageTextClass, {}, nodes.flatMap(drawBlock));
   }
 
   function drawInline(node: InlineNode): Node {
@@ -244,12 +244,10 @@ export function makeSectionDrawing(
       case "mention":
         return document.createTextNode(`@${node.name}`);
       default: {
-        const element =
-          node.type === "bold"
-            ? makeElement("strong", "font-semibold")
-            : makeElement(node.type === "italic" ? "em" : "span");
-        element.append(...node.children.map((child) => drawInline(child)));
-        return element;
+        const children = node.children.map(drawInline);
+        return node.type === "bold"
+          ? makeElement("strong", "font-semibold", {}, children)
+          : makeElement(node.type === "italic" ? "em" : "span", "", {}, children);
       }
     }
   }
@@ -278,6 +276,7 @@ function makeElement(
   name: string,
   className = "",
   attributes: Readonly<Record<string, string>> = {},
+  children: readonly Node[] = [],
 ): Element {
   const element = document.createElement(name);
   for (const [attributeName, value] of Object.entries(attributes)) {
@@ -286,6 +285,7 @@ function makeElement(
   if (className !== "") {
     element.setAttribute("class", className);
   }
+  element.append(...children);
   return element;
 }
 

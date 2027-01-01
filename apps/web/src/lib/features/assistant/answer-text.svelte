@@ -5,9 +5,14 @@
 <script lang="ts">
   import { untrack } from "svelte";
 
-  import AnswerSection from "./answer-section.svelte";
-  import { pressButtonIn } from "./answer-section-drawing.ts";
-  import { AnswerSectionReader, mostNewCharacters, textToDrawNext } from "./answer-sections.ts";
+  import { getAnswerButtons } from "./answer-buttons.ts";
+  import { makeSectionDrawing, messageTextClass, pressButtonIn } from "./answer-section-drawing.ts";
+  import {
+    type AnswerSection,
+    AnswerSectionReader,
+    mostNewCharacters,
+    textToDrawNext,
+  } from "./answer-sections.ts";
   import type { TableNames } from "./named-table.ts";
   import { likelyHeight, skippedOutOfView } from "./skipped-out-of-view.ts";
 
@@ -24,6 +29,12 @@
   };
 
   let { text, onCopyCode, tableNames, onLocateTable, growAbove, onDrawn }: Props = $props();
+
+  /** A section's elements are made by a script and not here (`answer-section-drawing.ts`). */
+  const drawnBy = (getSection: () => AnswerSection) => (root: Element) => {
+    const draw = untrack(() => makeSectionDrawing(root, getAnswerButtons()));
+    $effect(() => draw(getSection(), tableNames));
+  };
 
   const sectionsPerFrame = 1;
   /** New pieces wait so long after the last ones were drawn: each time the last section is read again. */
@@ -112,7 +123,7 @@
       class={sections.length > 1 ? skippedOutOfView : ""}
       style:contain-intrinsic-block-size={likelyHeight(section.text.length)}
     >
-      <AnswerSection {section} {tableNames} />
+      <div class={messageTextClass} {@attach drawnBy(() => section)}></div>
     </div>
   {/each}
 </div>

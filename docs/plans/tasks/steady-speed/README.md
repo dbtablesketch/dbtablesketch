@@ -27,15 +27,15 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 
 ## Base
 
-| What | Value | Checked |
-|---|---|---|
-| Worktree | `worktrees/steady-speed` | 2027-01-01 |
-| Branch | `feat/steady-speed` from `origin/develop` at `5ef705f8`; each part pulls it first | 2027-01-01 |
-| Commits | `<type>:[#1485] summary` | 2027-01-01 |
-| Pull request | #1503 (draft; part 4 marks it ready) | 2027-01-01 |
-| CI | every part | 2027-01-01 |
-| Issues | feature issue #1485; part sub-issues #1499 to #1502 (label `part`) | 2027-01-01 |
-| Criteria | AI-03.4, PR-03.7, PF-01.5 (ticked already; they stay so, and hold with room) (tests name them; the adviser ticks them at the fold) | 2027-01-01 |
+| What         | Value                                                                                                                              | Checked    |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Worktree     | `worktrees/steady-speed`                                                                                                           | 2027-01-01 |
+| Branch       | `feat/steady-speed` from `origin/develop` at `5ef705f8`; each part pulls it first                                                  | 2027-01-01 |
+| Commits      | `<type>:[#1485] summary`                                                                                                           | 2027-01-01 |
+| Pull request | #1503 (draft; part 4 marks it ready)                                                                                               | 2027-01-01 |
+| CI           | every part                                                                                                                         | 2027-01-01 |
+| Issues       | feature issue #1485; part sub-issues #1499 to #1502 (label `part`)                                                                 | 2027-01-01 |
+| Criteria     | AI-03.4, PR-03.7, PF-01.5 (ticked already; they stay so, and hold with room) (tests name them; the adviser ticks them at the fold) | 2027-01-01 |
 
 ## Rules for every part
 
@@ -57,12 +57,12 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Parts
 
-| Part | File | Model | Issue | Output |
-|---|---|---|---|---|
-| 1 | `part-01-name-the-cause.md` | opus | #1499 | Each counted attempt logs its garbage collections and the machine's speed; a temporary job samples the three tests on many runners |
-| 2 | `part-02-a-long-answer.md` | opus | #1500 | AI-03.4's text of 128,000 tokens without a long collection |
-| 3 | `part-03-a-followed-review.md` | opus | #1501 | PR-03.7 with room, by reading and copying less of a large diagram |
-| 4 | `part-04-presenting-and-ready.md` | opus | #1502 | PF-01.5 while presenting, the sampling job gone, the pull request ready |
+| Part | File                              | Model | Issue | Output                                                                                                                             |
+| ---- | --------------------------------- | ----- | ----- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | `part-01-name-the-cause.md`       | opus  | #1499 | Each counted attempt logs its garbage collections and the machine's speed; a temporary job samples the three tests on many runners |
+| 2    | `part-02-a-long-answer.md`        | opus  | #1500 | AI-03.4's text of 128,000 tokens without a long collection                                                                         |
+| 3    | `part-03-a-followed-review.md`    | opus  | #1501 | PR-03.7 with room, by reading and copying less of a large diagram                                                                  |
+| 4    | `part-04-presenting-and-ready.md` | opus  | #1502 | PF-01.5 while presenting, the sampling job gone, the pull request ready                                                            |
 
 ## Status
 
@@ -85,6 +85,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
+- Part 4, under way: the assistant's panel was 45,060 bytes of 45,000 on `651b5027`, which CI builds together with develop: own AI keys took it to 44,937 there, and this branch adds some 120. `answer-section.svelte` is part of `answer-text.svelte` now and the script that draws an answer is shorter, 84 to 89 bytes less for these files alone; the budget is as it was. The room is small: CI's number is to be read.
 - Part 4, under way: the samples on `4b79dcf8` (run 53086045006) compare nothing for PF-01.5: it measures the site's build, not the binary, so both columns had the new app. For RT-08.7 they do: following was over in 36 of 51 attempts after and 18 of 43 before, and failed in 17 and 7 of 32 repeats, on eight runners (EPYC 7763 three times, 9V74, 9V45, Xeon 8573C, 6975P-C and 6973P-C). So RT-08.7 fails in about one of five repeats without this change too, most of them on an EPYC 7763. Its cause is another one than PF-01.5's: the leader's zoom changes a little with each step, and style and layout, with no script, are most of its long frames, so more tables on the page cost more. Since then a step that changes the zoom has exactly what is in view, as before. The samples on the next commit build each app from its own files.
 - Part 4, under way: the run on `4b79dcf8` failed in PF-01.1 of `canvas-large-diagram.spec.ts`: after a quick pan tables stayed on the page far out of the view, since they went one at a time. What is more than 160 pixels off goes at once now. CM-11.2 (`code-mode-files.spec.ts`, the code too large for a link, real) failed once there and passed at its retry; it is not among the known flakes.
 - Part 4, under way: `11-ui-architecture.md`, Performance rules, says what makes long collections and how a moving view brings tables in.
@@ -99,7 +100,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - New tests: `change-review-follows.spec.ts` (the last of several changes is in the review that stays, its canvas and selection go on, a mark goes), `change-marks.test.ts`, `held-while.svelte.test.ts`, and some in `both-sides`, `reviewed-changes`, `change-review-state`, `flow-elements` and `diagram-index`.
 - AC-06.1 in `confirm-email.spec.ts` failed once on `caf92cac` too and passed at its retry. It is not in the plan's list of known flakes.
 - Decisions: D6, D7, D8. Open questions: none.
-
 
 - Done: part 2. A finished text of 128,000 tokens adds 4 MB of the scripts and 92,000 nodes to the page, where it added 159 MB and 301,000 (Samples of part 2). AI-03.4 passed in 72 of 72 repeats over three sets, each at its first attempt; the app before it failed 2 of 24 on the same runners as the first of them. No limit changed.
 - The room that is left is small: one of the 72 had a task of 50 ms, the limit itself (18.5 ms of marking in steps, 28.4 ms of other work), and two had one full collection of 53 and 59 ms outside any long task, which the test does not count. What is left to mark is mostly the page's elements. If AI-03.4 ever misses again, step 3 of the part's Code (sections far out of view not in the page) is what is next; the samples did not ask for it now.
@@ -120,24 +120,24 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 Set 1 is `cf743023` (run 53017982782), 24 repeats with the trace and 24 without on the same runners. Set 2 is `d96673b2` (run 53023816901), 24 repeats with the trace. "Over" counts attempts over the test's own limit; a test fails when both of its attempts are over. PF-01.5 is its four tests together.
 
-| Set, runner | Processor | Fixed work, middle | AI-03.4 over | PR-03.7 over | PF-01.5 over | Tests failed |
-|---|---|---|---|---|---|---|
-| 1.1 | Xeon 6975P-C | 9.5 ms | 0 | 0 | 0 | 0 |
-| 1.2 | EPYC 9V45 | 9.5 ms | 0 | 1 traced | 0 | 0 |
-| 1.3 | EPYC 9V45 | 9.6 ms | 0 | 0 | 0 | 0 |
-| 1.4 | Xeon 8573C | 13.2 ms | 1 untraced | 1 untraced | 1 traced | 0 |
-| 1.5 | EPYC 7763 | 15.5 ms | 2 untraced | 0 | 0 | AI-03.4 once, untraced |
-| 1.6 | EPYC 9V74 | 12.1 ms | 1 traced | 0 | 0 | 0 |
-| 1.7 | EPYC 7763 | 15.2 ms | 0 | 1 untraced | 0 | 0 |
-| 1.8 | EPYC 9V74 | 12.6 ms | 0 | 0 | 0 | 0 |
-| 2.1 | EPYC 9V74 | 12.7 ms | 0 | 2 | 0 | 0 |
-| 2.2 | Xeon 6975P-C | 9.5 ms | 0 | 0 | 0 | 0 |
-| 2.3 | EPYC 9V74 | 12.7 ms | 1 | 0 | 0 | 0 |
-| 2.4 | EPYC 7763 | 15.5 ms | 0 | 3 | 0 | PR-03.7 once |
-| 2.5 | EPYC 9V45 | 11.1 ms | 2 | 2 | 1 | AI-03.4 once |
-| 2.6 | EPYC 9V45 | 9.1 ms | 0 | 0 | 0 | 0 |
-| 2.7 | EPYC 9V74 | 12.7 ms | 1 | 3 | 0 | PR-03.7 once |
-| 2.8 | EPYC 7763 | 15.3 ms | 1 | 4 | 1 | PR-03.7 twice |
+| Set, runner | Processor    | Fixed work, middle | AI-03.4 over | PR-03.7 over | PF-01.5 over | Tests failed           |
+| ----------- | ------------ | ------------------ | ------------ | ------------ | ------------ | ---------------------- |
+| 1.1         | Xeon 6975P-C | 9.5 ms             | 0            | 0            | 0            | 0                      |
+| 1.2         | EPYC 9V45    | 9.5 ms             | 0            | 1 traced     | 0            | 0                      |
+| 1.3         | EPYC 9V45    | 9.6 ms             | 0            | 0            | 0            | 0                      |
+| 1.4         | Xeon 8573C   | 13.2 ms            | 1 untraced   | 1 untraced   | 1 traced     | 0                      |
+| 1.5         | EPYC 7763    | 15.5 ms            | 2 untraced   | 0            | 0            | AI-03.4 once, untraced |
+| 1.6         | EPYC 9V74    | 12.1 ms            | 1 traced     | 0            | 0            | 0                      |
+| 1.7         | EPYC 7763    | 15.2 ms            | 0            | 1 untraced   | 0            | 0                      |
+| 1.8         | EPYC 9V74    | 12.6 ms            | 0            | 0            | 0            | 0                      |
+| 2.1         | EPYC 9V74    | 12.7 ms            | 0            | 2            | 0            | 0                      |
+| 2.2         | Xeon 6975P-C | 9.5 ms             | 0            | 0            | 0            | 0                      |
+| 2.3         | EPYC 9V74    | 12.7 ms            | 1            | 0            | 0            | 0                      |
+| 2.4         | EPYC 7763    | 15.5 ms            | 0            | 3            | 0            | PR-03.7 once           |
+| 2.5         | EPYC 9V45    | 11.1 ms            | 2            | 2            | 1            | AI-03.4 once           |
+| 2.6         | EPYC 9V45    | 9.1 ms             | 0            | 0            | 0            | 0                      |
+| 2.7         | EPYC 9V74    | 12.7 ms            | 1            | 3            | 0            | PR-03.7 once           |
+| 2.8         | EPYC 7763    | 15.3 ms            | 1            | 4            | 1            | PR-03.7 twice          |
 
 Causes of the failed tests: AI-03.4 on 1.5 was not traced (105 and 52 ms, 77 ms of the first in a `FrameRequestCallback`). AI-03.4 on 2.5: a full collection of 27 ms in a task of 54, then marking in steps, 137 ms in a task of 176. PR-03.7 on 2.4, 2.7 and 2.8: full collections of 31 to 52 ms in tasks of 59 to 111, except one attempt on 2.8, whose task of 52 ms had no collection.
 
@@ -160,16 +160,16 @@ Causes of the failed tests: AI-03.4 on 1.5 was not traced (105 and 52 ms, 77 ms 
 
 `4f032231` (run 53032540290), only AI-03.4's text, traced, three repeats of the app before (`b540bd92`) and three after on each runner; every other runner began with the app after. The longest full collection of each attempt, in ms.
 
-| Runner | Processor | Fixed work, middle | Before | After | Tasks over 50 ms before | After |
-|---|---|---|---|---|---|---|
-| 1 | EPYC 9V74 | 12.3 ms | 17, 19, 19 | 8, 7, 9 | none | none |
-| 2 | EPYC 9V74 | 15.2 ms | 21, 21, 26 | 11, 9, 9 | none | none |
-| 3 | Xeon 8573C | 10.6 ms | 14, 17, 56 | 7, 7, 7 | none | none |
-| 4 | EPYC 7763 | 15.8 ms | 21, 23, 26, 20, 27 | 10, 10, 10 | 62; 55; 55 and 50; 149 (failed twice) | none |
-| 5 | EPYC 7763 | 15.5 ms | 20, 19, 18 | 8, 8, 8 | none | none |
-| 6 | EPYC 7763 | 15.9 ms | 18, 139, 20 | 10, 8, 8 | none | none |
-| 7 | EPYC 9V74 | 12.4 ms | 71, 129, 17 | 8, 32, 7 | none | none |
-| 8 | Xeon 6975P-C | 9.4 ms | 16, 15, 15 | 7, 6, 42 | none | none |
+| Runner | Processor    | Fixed work, middle | Before             | After      | Tasks over 50 ms before               | After |
+| ------ | ------------ | ------------------ | ------------------ | ---------- | ------------------------------------- | ----- |
+| 1      | EPYC 9V74    | 12.3 ms            | 17, 19, 19         | 8, 7, 9    | none                                  | none  |
+| 2      | EPYC 9V74    | 15.2 ms            | 21, 21, 26         | 11, 9, 9   | none                                  | none  |
+| 3      | Xeon 8573C   | 10.6 ms            | 14, 17, 56         | 7, 7, 7    | none                                  | none  |
+| 4      | EPYC 7763    | 15.8 ms            | 21, 23, 26, 20, 27 | 10, 10, 10 | 62; 55; 55 and 50; 149 (failed twice) | none  |
+| 5      | EPYC 7763    | 15.5 ms            | 20, 19, 18         | 8, 8, 8    | none                                  | none  |
+| 6      | EPYC 7763    | 15.9 ms            | 18, 139, 20        | 10, 8, 8   | none                                  | none  |
+| 7      | EPYC 9V74    | 12.4 ms            | 71, 129, 17        | 8, 32, 7   | none                                  | none  |
+| 8      | Xeon 6975P-C | 9.4 ms             | 16, 15, 15         | 7, 6, 42   | none                                  | none  |
 
 - Together, in this set: the middle one 20 ms before and 8 after, the worst 139 and 42, over 50 ms 4 of 26 and none of 24. The longest young collection: 25 ms at worst before, 7 after.
 - The two longest after it (32 and 42 ms) are nearly all marking of the page's elements. So what is left there is the number of elements.
@@ -183,14 +183,14 @@ All three tests on `ec1809c4` (run 53048991342), the same way: AI-03.4 none over
 
 PR-03.7 alone, traced, the app before (`20c299ef`) and after on the same 8 runners in each run; every other runner began with the app after. "Over" counts attempts with a task over 50 ms. The browser names only tasks over 50 ms, so the longest task of an attempt without one is known to be at most that.
 
-| Commit, run | App | Repeats failed | Opening, first time | Opening, second time | Following |
-|---|---|---|---|---|---|
-| `caf92cac`, 53061013662 | before | 0 of 24 | 0 of 24 over | 0 of 24 over | 0 of 24 over, 50 ms at worst |
-| `caf92cac`, 53061013662 | after | 0 of 24 | 0 of 26 over | 0 of 26 over | 2 of 26 over, 58 ms at worst |
-| `aba4f39a`, 53071873240 | before | 2 of 48 | 1 of 53 over, 75 ms | 2 of 53 over, 54 ms | 5 of 53 over, 98 ms at worst |
-| `aba4f39a`, 53071873240 | after | 1 of 48 | 1 of 52 over, 51 ms | 0 of 52 over | 4 of 52 over, 105 ms at worst |
-| `9364b79c`, 53078203911 | before | 4 of 48 | 0 of 57 over | 0 of 57 over | 13 of 57 over, 111 ms at worst |
-| `9364b79c`, 53078203911 | after | 0 of 48 | 0 of 48 over | 0 of 48 over | 0 of 48 over |
+| Commit, run             | App    | Repeats failed | Opening, first time | Opening, second time | Following                      |
+| ----------------------- | ------ | -------------- | ------------------- | -------------------- | ------------------------------ |
+| `caf92cac`, 53061013662 | before | 0 of 24        | 0 of 24 over        | 0 of 24 over         | 0 of 24 over, 50 ms at worst   |
+| `caf92cac`, 53061013662 | after  | 0 of 24        | 0 of 26 over        | 0 of 26 over         | 2 of 26 over, 58 ms at worst   |
+| `aba4f39a`, 53071873240 | before | 2 of 48        | 1 of 53 over, 75 ms | 2 of 53 over, 54 ms  | 5 of 53 over, 98 ms at worst   |
+| `aba4f39a`, 53071873240 | after  | 1 of 48        | 1 of 52 over, 51 ms | 0 of 52 over         | 4 of 52 over, 105 ms at worst  |
+| `9364b79c`, 53078203911 | before | 4 of 48        | 0 of 57 over        | 0 of 57 over         | 13 of 57 over, 111 ms at worst |
+| `9364b79c`, 53078203911 | after  | 0 of 48        | 0 of 48 over        | 0 of 48 over         | 0 of 48 over                   |
 
 - The last run had EPYC 7763 (two runners), EPYC 9V74 (two), EPYC 9V45, Xeon 6975P-C and Xeon 8573C (two). On the two EPYC 7763 the app before was over in 8 of 17 attempts.
 - In an attempt of the last run, the middle one: 12 young collections after and 31 before, 0.3% and 3.0% of the frames dropped while following. The longest full collection was 51 ms at worst after and 91 before, outside any task the test counts, so a collection as a task of its own can still hold the page.

@@ -103,6 +103,19 @@ test("AI-03.4 what is drawn stays the same element, and its text only gets what 
   expect(root.childNodes).toHaveLength(3);
 });
 
+test("AI-06.6 a table's button stays the same element while its paragraph grows, and keeps its focus so", () => {
+  const root = makeRoot();
+  const draw = makeDrawing(root);
+  const reader = new AnswerSectionReader();
+  const tables = new TableNames([orders]);
+  draw(reader.read("See `orders` fo")[0]!, tables);
+  const [button] = root.querySelectorAll("[data-locates-table]");
+  expect(button).toBeDefined();
+  draw(reader.read("See `orders` for **more**.")[0]!, tables);
+  expect(root.querySelectorAll("[data-locates-table]")).toEqual([button]);
+  expect(root.querySelectorAll("[data-locates-table]")[0]).toBe(button);
+});
+
 test("AI-07.6 another text in the place of a section that was done is drawn anew", () => {
   const root = makeRoot();
   const draw = makeDrawing(root);
