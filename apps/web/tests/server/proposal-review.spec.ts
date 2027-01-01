@@ -1,17 +1,15 @@
 // A proposal on the canvas (PR-03, PR-05.2, PR-05.3, PR-07.4) against the real binary: a program sends it
 // with a token, and the page is a member of the shop's team. `request` is the team's owner, for whom the
 // program acts. The design preview takes the same steps where it has them.
-import type { Operation } from "@dbtablesketch/core-protocol";
 import type { Locator, Page } from "@playwright/test";
 
 import { previewChanges } from "../../src/lib/features/design-preview/preview-change-operations";
 import { card, clickHeader } from "../e2e/canvas-behavior-pages";
 import {
   applyChanges,
+  changeAsSomebodyElse,
   changeReview,
   closeReview,
-  expectReview,
-  handOverChanges,
   hideUnchanged,
   nextReviewStep,
   reviewCounts,
@@ -57,14 +55,6 @@ async function openReview(page: Page, title: string): Promise<void> {
   await openProposalsTab(page);
   await openProposal(page, title);
   await reviewOpenedProposal(page, title);
-}
-
-/** Hands over one change of somebody else and applies it at once, as an edit of its own. */
-async function changeAsSomebodyElse(page: Page, change: Operation): Promise<void> {
-  await handOverChanges(page, { title: "Theirs", operations: [change], undoLabel: "Theirs" });
-  await expectReview(page, "Theirs");
-  await applyChanges(page).click();
-  await expect(changeReview(page)).toHaveCount(0);
 }
 
 test("PR-03.1 PR-03.2 PR-03.4 a proposal is drawn applied, with each change, its values and the counts", async ({

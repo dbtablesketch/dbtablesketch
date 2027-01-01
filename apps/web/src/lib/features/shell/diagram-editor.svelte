@@ -215,6 +215,7 @@
   import { CoreSession, provideCoreSession } from "#lib/state/core-session.svelte.ts";
   import { DiagramEnums, provideDiagramEnums } from "#lib/state/diagram-enums.svelte.ts";
   import { DiagramIndex, provideDiagramIndex } from "#lib/state/diagram-index.svelte.ts";
+  import { heldWhile } from "#lib/state/held-while.svelte.ts";
   import { LayoutState, provideLayoutState } from "#lib/state/layout-state.svelte.ts";
   import { MemoryMonitor, provideMemoryMonitor } from "#lib/state/memory-monitor.svelte.ts";
   import { passedMemoryLimits, takeSessionWarning } from "#lib/state/memory-warning.ts";
@@ -1645,13 +1646,16 @@
     ...commandActions(assistantCommands),
     ...commandAction("view.docs"),
   ]);
-  const paletteTables = $derived<PaletteTable[]>(
-    index.tables.map((table) => ({
-      id: table.id,
-      name: shownNameOf(table),
-      columnCount: table.column_count,
-    })),
+  const heldPaletteTables = heldWhile<PaletteTable[]>(
+    () => isEditorCovered,
+    () =>
+      index.tables.map((table) => ({
+        id: table.id,
+        name: shownNameOf(table),
+        columnCount: table.column_count,
+      })),
   );
+  const paletteTables = $derived(heldPaletteTables.current);
   /** How many columns the palette lists for a search, as the preview does. */
   const paletteColumnLimit = 10;
   /**
@@ -1698,41 +1702,45 @@
    * (EX-12.2), after the last dialect switch's columns without an exact match (DB-14.2), as the
    * design preview lists them.
    */
-  const issues = $derived.by((): PanelIssue[] => {
-    const entries = index.entries;
-    const switchIssues = dialectChangeIssues(
-      dialectActions.switchReport,
-      session.dialect,
-      messages.dialectNames[session.dialect as Dialect] ?? session.dialect,
-      (tableId) => entries.get(tableId)?.kind === "table",
-    );
-    const listed = [
-      ...session.issues.errors.map((issue) => ({ issue, severity: "error" as const })),
-      ...session.issues.warnings.map((issue) => ({ issue, severity: "warning" as const })),
-    ];
-    const coreIssues = listed.map(({ issue, severity }, position): PanelIssue => {
-      const table = issue.object_ids
-        .map((objectId) => entries.get(objectId))
-        .find((entry) => entry?.kind === "table");
-      return {
-        id: `${issue.code}-${position}`,
-        severity,
-        message: issue.message,
-        tableId: table?.id,
-        tableName: table && shownNameOf(table),
-        // Built when the panel draws the row (it draws only the rows in view, PF-01.3), so a
-        // diagram with thousands of issues never reads their tables' details here (EX-12.5).
-        get fix() {
-          return isSchemaEditable() ? issueFix(issue, issueFixContext) : undefined;
-        },
-      };
-    });
-    return orderPanelIssues(
-      switchIssues,
-      coreIssues,
-      index.tables.map((table) => table.id),
-    );
-  });
+  const heldIssues = heldWhile(
+    () => isEditorCovered,
+    (): PanelIssue[] => {
+      const entries = index.entries;
+      const switchIssues = dialectChangeIssues(
+        dialectActions.switchReport,
+        session.dialect,
+        messages.dialectNames[session.dialect as Dialect] ?? session.dialect,
+        (tableId) => entries.get(tableId)?.kind === "table",
+      );
+      const listed = [
+        ...session.issues.errors.map((issue) => ({ issue, severity: "error" as const })),
+        ...session.issues.warnings.map((issue) => ({ issue, severity: "warning" as const })),
+      ];
+      const coreIssues = listed.map(({ issue, severity }, position): PanelIssue => {
+        const table = issue.object_ids
+          .map((objectId) => entries.get(objectId))
+          .find((entry) => entry?.kind === "table");
+        return {
+          id: `${issue.code}-${position}`,
+          severity,
+          message: issue.message,
+          tableId: table?.id,
+          tableName: table && shownNameOf(table),
+          // Built when the panel draws the row (it draws only the rows in view, PF-01.3), so a
+          // diagram with thousands of issues never reads their tables' details here (EX-12.5).
+          get fix() {
+            return isSchemaEditable() ? issueFix(issue, issueFixContext) : undefined;
+          },
+        };
+      });
+      return orderPanelIssues(
+        switchIssues,
+        coreIssues,
+        index.tables.map((table) => table.id),
+      );
+    },
+  );
+  const issues = $derived(heldIssues.current);
 
   // The core's events keep the light index, the render cache, the panels and the selection current.
   const stopListening = session.onChange((change) => {
@@ -2959,7 +2967,7 @@
       {#if layout.isLeftPanelOpen && !layout.isPresenting}
         <LeftPanel>
           {#snippet tablesTab()}
-            <TablesPanel />
+            <TablesPanel isCovered={isEditorCovered} />
           {/snippet}
           {#snippet inspectorTab()}
             <InspectorPanel />
@@ -3091,6 +3099,7 @@
               {renderCache}
               {documentVersion}
               isOptimizedViewOn={viewPreferences.isOptimizedViewOn}
+              isCovered={isEditorCovered}
               {presence}
               layerOverObjects={hasDiscussionBadges || hasThreadPins ? layerOverObjects : undefined}
               threadTool={discussions?.threadTool.canPlace

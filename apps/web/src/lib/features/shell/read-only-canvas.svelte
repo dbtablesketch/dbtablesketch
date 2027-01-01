@@ -34,7 +34,7 @@
   } from "#lib/commands/relationship-actions.svelte.ts";
   import { isUsedByCodeEditor, matchesShortcut } from "#lib/commands/shortcuts.ts";
   import { TableActions, provideTableActions } from "#lib/commands/table-actions.svelte.ts";
-  import type { ChangeMarks } from "#lib/features/canvas-ui/change-marks.ts";
+  import { areSameMarks, type ChangeMarks } from "#lib/features/canvas-ui/change-marks.ts";
   import { CanvasState, provideCanvasState } from "#lib/features/canvas/canvas-state.svelte.ts";
   import DiagramCanvas from "#lib/features/canvas/diagram-canvas.svelte";
   import { ViewPreferences } from "#lib/features/diagrams/view-preferences.svelte.ts";
@@ -53,7 +53,7 @@
   type Props = {
     /** The session has the document open and stays the same while this is on the page. */
     session: CoreSession;
-    /** What to mark as added, changed or removed (VH-05.2), the same while this is on the page. */
+    /** What to mark as added, changed or removed (VH-05.2). */
     changeMarks?: ChangeMarks;
     /** What is left out of the drawing, while everything else stays where it is (PR-03.3). */
     hiddenObjectIds?: ReadonlySet<string>;
@@ -128,6 +128,17 @@
       { isViewOnly: true, changeMarks },
     ),
   );
+
+  // Kept while they say the same, so that no table is drawn again for them (PR-03.7).
+  $effect.pre(() => {
+    const newestMarks = changeMarks ?? null;
+    untrack(() => {
+      const shownMarks = canvas.changeMarks;
+      if (!(newestMarks && shownMarks && areSameMarks(newestMarks, shownMarks))) {
+        canvas.changeMarks = newestMarks;
+      }
+    });
+  });
 
   const nothingHidden: ReadonlySet<string> = new Set();
   $effect.pre(() => {

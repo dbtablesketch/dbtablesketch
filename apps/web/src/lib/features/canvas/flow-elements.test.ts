@@ -320,6 +320,21 @@ describe("buildFlowElements", () => {
     );
     expect(again.nodes.find((node) => node.id === "posts")).toBe(keysPosts);
 
+    // With another mark it is built again, since its accessible name says the mark (PR-03.6).
+    const marked = (change: "added" | "changed", previousNodes = keysOnly.reusableNodes) =>
+      buildFlowElements(
+        [posts, users],
+        options({
+          columnDisplay: "names",
+          tableChanges: new Map([["posts", change]]),
+          previousNodes,
+        }),
+      );
+    const changed = marked("changed");
+    const added = marked("added", changed.reusableNodes);
+    expect(added.nodes[0]!.ariaLabel).toMatch(/, added$/);
+    expect(added.nodes[1]).toBe(changed.nodes[1]);
+
     const namesOnly = buildFlowElements([posts, users, line], options({ columnDisplay: "names" }));
     for (const node of namesOnly.nodes) {
       expect(node).toMatchObject({ type: "table-collapsed", height: 34 + 2 });
