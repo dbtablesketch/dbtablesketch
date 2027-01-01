@@ -73,7 +73,11 @@ test("PR-03.6 PR-03.7 the last of several changes is in the review that stays, a
   const newTable = changeReview(page)
     .getByTestId("table-name")
     .getByText("refunds", { exact: true });
-  await expect(newTable).toBeVisible();
+  // It is placed beyond the others, and the review keeps its view: out of it a table is not drawn.
+  await expect(async () => {
+    await changeReview(page).getByRole("button", { name: "Fit to view" }).click();
+    await expect(newTable).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await closeReview(page).click();
   await expect(changeReview(page)).toHaveCount(0);
   await expect(page.locator("[data-minimap-table]")).toHaveCount(18);
