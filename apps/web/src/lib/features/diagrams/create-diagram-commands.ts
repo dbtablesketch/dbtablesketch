@@ -6,6 +6,7 @@ import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
 import { showRefusedStepMessage, showUndoMessage } from "#lib/features/canvas-ui/undo-message.ts";
 import { CoreRequestError } from "#lib/core";
+import { countAction } from "#lib/features/usage-analytics/count-action.ts";
 import { editorMessages } from "#lib/i18n/editor-messages.ts";
 import { messages } from "#lib/i18n/en.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
@@ -239,6 +240,10 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
    * the server's reason (SV-06.11).
    */
   function reportSaveResult(controller: DiagramStorageController, result: SaveResult): void {
+    const savePlace = controller.savePlace;
+    if (result.ok && result.fileProblem === null && savePlace !== null && savePlace !== "server") {
+      countAction?.("diagram saved", savePlace);
+    }
     const linkedFile = controller.linkedFile;
     if (!result.ok && result.reason === "file_changed") {
       return;

@@ -21,6 +21,7 @@
   import { followLaunchedFiles } from "#lib/features/offline-app/load-launched-files.ts";
   import { createDiagramFromTemplate } from "#lib/features/templates/create-diagram-from-template.ts";
   import type { DiagramTemplate } from "#lib/features/templates/diagram-templates.ts";
+  import { countAction } from "#lib/features/usage-analytics/count-action.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { TableCap } from "#lib/state/table-cap.ts";
   import { hasFileNamed, type OpenedFile } from "#lib/storage/file-storage.ts";
@@ -190,6 +191,7 @@
         // Decide later (D5): the editor opens it unsaved, and the first Save opens Save as.
         handOff.put(diagramId, unsavedFile);
       }
+      countAction?.("diagram created", choice.dialect);
       isNewDiagramOpen = false;
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
       await goto(place.diagramPath(diagramId), { replaceState: shouldReplaceEntry });
@@ -215,6 +217,7 @@
         now: currentTimeIso,
       });
       noteUnchangedTemplateDiagram(diagramId, place);
+      countAction?.("template opened", template.id);
       void storage.persistence.askOnce();
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
       await goto(place.diagramPath(diagramId));

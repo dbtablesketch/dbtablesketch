@@ -42,6 +42,20 @@ describe("build-pages-site", () => {
       },
     ]);
   });
+
+  test("WS-11.1 the website and the app get the same IDs, each under its own names", () => {
+    const googleIds = { containerId: "GTM-FIXTURE", measurementId: "G-FIXTURE" };
+    const [websiteStep, appStep] = pagesBuildSteps("", "beta", {}, googleIds);
+    expect(websiteStep!.environment).toEqual({
+      NEXT_PUBLIC_BASE_PATH: "",
+      NEXT_PUBLIC_GOOGLE_TAG_MANAGER_ID: "GTM-FIXTURE",
+      NEXT_PUBLIC_GOOGLE_ANALYTICS_ID: "G-FIXTURE",
+    });
+    expect(appStep!.environment).toMatchObject({
+      PUBLIC_GOOGLE_TAG_MANAGER_ID: "GTM-FIXTURE",
+      PUBLIC_GOOGLE_ANALYTICS_ID: "G-FIXTURE",
+    });
+  });
 });
 
 describe("the versions in one folder", () => {

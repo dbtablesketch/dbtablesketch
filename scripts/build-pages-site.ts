@@ -11,6 +11,7 @@ import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { appBuildEnvironment, buildTaggedApp } from "./build-tagged-app";
+import { googleIdsEnvironment, googleIdsFromEnvironment } from "./google-ids";
 import {
   docsPagesOf,
   normalizeBasePath,
@@ -28,21 +29,27 @@ export type BuildStep = {
 
 /**
  * The two builds of a version and their settings: the website at the base path, the app under
- * /app. `websiteSettings` are the website's own beside its base path (`websiteSettingsOf`).
+ * /app. `websiteSettings` are the website's own beside its base path (`websiteSettingsOf`). Both get
+ * the IDs of the usage analytics, which only a deploy has (WS-11.1).
  */
 export function pagesBuildSteps(
   basePath: string,
   appChannel: string,
   websiteSettings: Record<string, string> = {},
+  googleIds = googleIdsFromEnvironment(),
 ): BuildStep[] {
   return [
     {
       folder: "website",
-      environment: { NEXT_PUBLIC_BASE_PATH: basePath, ...websiteSettings },
+      environment: {
+        NEXT_PUBLIC_BASE_PATH: basePath,
+        ...googleIdsEnvironment("NEXT_PUBLIC_", googleIds),
+        ...websiteSettings,
+      },
     },
     {
       folder: "apps/web",
-      environment: appBuildEnvironment(basePath, appChannel),
+      environment: appBuildEnvironment(basePath, appChannel, undefined, googleIds),
     },
   ];
 }

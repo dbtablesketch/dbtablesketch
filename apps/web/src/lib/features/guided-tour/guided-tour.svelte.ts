@@ -4,11 +4,14 @@ import type { TourStep } from "./tour-steps.ts";
 
 export class GuidedTour {
   readonly steps: readonly TourStep[];
+  readonly #onFinish: () => void;
   #stepIndex = $state(0);
   #hasEnded = $state(false);
 
-  constructor(steps: readonly TourStep[]) {
+  /** `onFinish` is called when it ends with Finish, and not when it is skipped. */
+  constructor(steps: readonly TourStep[], onFinish: () => void = () => {}) {
     this.steps = steps;
+    this.#onFinish = onFinish;
   }
 
   /** Null once the tour was finished or skipped. */
@@ -60,6 +63,7 @@ export class GuidedTour {
   finish() {
     if (this.isLastStep) {
       this.#hasEnded = true;
+      this.#onFinish();
     }
   }
 }

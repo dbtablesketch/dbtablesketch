@@ -15,6 +15,7 @@ import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vite";
 
+import { googleIdsOf } from "../../packages/usage-analytics/src/google-ids.ts";
 import { readUserDocs } from "../../scripts/user-docs-file.ts";
 import { appModeFromBuildSetting } from "./src/lib/app-mode.ts";
 import { hasDesignPreview } from "./src/lib/design-preview-setting.ts";
@@ -23,6 +24,7 @@ import {
   withFilesOfBuild,
 } from "./src/lib/features/offline-app/files-of-build.ts";
 import { hasOfflineAppFromBuildSetting } from "./src/lib/features/offline-app/offline-app-setting.ts";
+import { googleIdsOfBuild } from "./src/lib/features/usage-analytics/usage-analytics-setting.ts";
 import { withOriginTrialToken } from "./src/lib/origin-trial.ts";
 import { withRobotsOfSite } from "./src/lib/page-robots.ts";
 import { webAppIconsFolder } from "./src/lib/web-app-icons.ts";
@@ -252,6 +254,22 @@ function staticFilesAdapter(): Adapter {
   };
 }
 
+/**
+ * The constants of the usage analytics (WS-11.1). Only a deploy sets the IDs (scripts/google-ids.ts),
+ * and every other build has none of the code.
+ */
+function usageAnalyticsConstants(command: "build" | "serve"): Record<string, string> {
+  const publishedIds = googleIdsOf(
+    process.env.PUBLIC_GOOGLE_TAG_MANAGER_ID,
+    process.env.PUBLIC_GOOGLE_ANALYTICS_ID,
+  );
+  const googleIds = googleIdsOfBuild({ command, appMode, googleIds: publishedIds });
+  return {
+    __HAS_USAGE_ANALYTICS__: JSON.stringify(googleIds !== null),
+    __GOOGLE_IDS__: JSON.stringify(googleIds),
+  };
+}
+
 const sourceValues = buildSourceValues();
 const buildName = buildVersionName(sourceValues);
 const timingTests = "src/**/*.timing.test.ts";
@@ -308,6 +326,7 @@ export default defineConfig(({ command }) => ({
     __APP_RELEASE_TAG__: JSON.stringify(sourceValues.releaseTag),
     __HAS_DESIGN_PREVIEW__: JSON.stringify(hasDesignPreview(command, process.env)),
     __HAS_OFFLINE_APP__: JSON.stringify(hasOfflineApp),
+    ...usageAnalyticsConstants(command),
   },
   resolve: {
     // The UI package is used as source: its `.js` imports point at `.ts` files, also when it

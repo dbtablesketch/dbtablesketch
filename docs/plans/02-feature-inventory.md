@@ -774,3 +774,5 @@ Website (`07-site.md`)
 - WS-09 Dropped (owner, 2026-12-27): template pages on the website; the
   templates are on the app's start page (TP-01)
 - WS-10 Website tests: Playwright, axe, Lighthouse
+- WS-11 Usage analytics: visits and use of the published website and its app,
+  counted with Google Analytics after the visitor agrees (owner 2027-01-01, D41)

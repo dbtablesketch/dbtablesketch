@@ -57,6 +57,22 @@ describe("website.yml", () => {
     }
   });
 
+  test("WS-11.1 only a deploy builds the site with the IDs of the usage analytics", () => {
+    const buildCommands = [
+      "bun scripts/build-tagged-app.ts --cache-keys",
+      "bun scripts/build-tagged-app.ts",
+      "bun run test:e2e",
+    ];
+    for (const command of buildCommands) {
+      const environment = stepsOf("build").find((step) => step.run === command)?.env;
+      for (const name of ["GOOGLE_TAG_MANAGER_ID", "GOOGLE_ANALYTICS_ID"]) {
+        expect(environment?.[name], `${name} of ${command}`).toBe(
+          `\${{ needs.changes.outputs.is_deploy == 'true' && vars.${name} || '' }}`,
+        );
+      }
+    }
+  });
+
   test("DR-08.6 the site's apps are searched for the design preview before the upload", () => {
     const steps = stepsOf("build");
     const searchIndex = steps.findIndex(

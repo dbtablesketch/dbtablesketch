@@ -79,7 +79,7 @@ const websitePatterns = [
   /^packages\//,
   /^docs\/wiki\//,
   /^CHANGELOG\.md$/,
-  /^scripts\/(build-pages-site|build-tagged-app|design-preview-flag|site-versions|user-docs-file|version)\.ts$/,
+  /^scripts\/(build-pages-site|build-tagged-app|design-preview-flag|google-ids|site-versions|user-docs-file|version)\.ts$/,
   /^scripts\/release\/(release-assets|reference-files)\.ts$/,
   /^scripts\/ci\/openapi-description\.ts$/,
   /^crates\/dbtablesketch-server\/(openapi\/v1|mcp\/tools)\.json$/,

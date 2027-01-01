@@ -1,5 +1,5 @@
-// Builds the app for the tests of the installed app: two versions, and one that takes the worker
-// back, each into a folder of its own (app-versions.ts). Run it before `bun run test:offline`; it needs the WebAssembly modules.
+// Builds the app for the tests of the installed app: two versions, one that takes the worker back and
+// one with the usage analytics, each into a folder of its own (app-versions.ts). Run it before `bun run test:offline`; it needs the WebAssembly modules.
 //
 //     bun run build:offline-versions
 import { execFileSync } from "node:child_process";
@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 import { serviceWorkerFile } from "../../src/lib/features/offline-app/files-of-build.ts";
+import { googleIdsEnvironment } from "../../../../scripts/google-ids.ts";
 import { appBasePath, appVersions } from "./app-versions.ts";
 
 const appFolder = fileURLToPath(new URL("../../", import.meta.url));
@@ -20,7 +21,9 @@ function scriptNamesOf(buildFolder: string): string[] {
     .filter((fileName) => fileName.endsWith(".js"));
 }
 
-for (const [versionName, { commit, buildFolder, hasOfflineApp }] of Object.entries(appVersions)) {
+for (const [versionName, appVersion] of Object.entries(appVersions)) {
+  const { commit, buildFolder, hasOfflineApp } = appVersion;
+  const googleIds = "googleIds" in appVersion ? appVersion.googleIds : null;
   execFileSync(
     "bunx",
     ["--bun", "vite", "build", "--config", "tests/offline/vite-version.config.ts"],
@@ -36,6 +39,7 @@ for (const [versionName, { commit, buildFolder, hasOfflineApp }] of Object.entri
         PUBLIC_APP_RELEASE_TAG: "",
         PUBLIC_OFFLINE_APP: String(hasOfflineApp),
         OFFLINE_TEST_VERSION: versionName,
+        ...googleIdsEnvironment("PUBLIC_", googleIds),
       },
     },
   );
@@ -54,6 +58,17 @@ if (pdfWorkers.length === 0 || pdfWorkers.some((fileName) => secondScripts.has(f
     `The worker that writes a PDF must be in both versions under two names: ${pdfWorkers.join(", ")}`,
   );
 }
+
+// What the usage analytics add to the published app, in the log, and a limit for its first load (WS-11).
+execFileSync(
+  "bun",
+  [
+    fileURLToPath(new URL("../../../../scripts/usage-analytics-size.ts", import.meta.url)),
+    appVersions.first.buildFolder,
+    appVersions.withUsageAnalytics.buildFolder,
+  ],
+  { stdio: "inherit" },
+);
 
 // What the worker loads for a first visit, in the log.
 const keptFiles = readdirSync(appVersions.first.buildFolder, {

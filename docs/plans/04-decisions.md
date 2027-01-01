@@ -2396,3 +2396,30 @@ adviser's. Criteria: AC-07 in `acceptance/02-diagrams-and-storage.md`.
 - An admin can remove a photo, since other people have to look at it
 - Not taken from a sign-in provider: the server would have to fetch an address that
   somebody else gives it (after 1.0.0, if anybody asks)
+
+## D41. Usage analytics
+
+Decided 2027-01-01: the owner wants to know how people find the website and use the
+app, with Google Analytics, loaded by Google Tag Manager, before 1.0.0. The details
+are the adviser's. Criteria: WS-11 in `acceptance/08-distribution-website.md`.
+
+- On the published website and its app alone, and only in a deploy that has both IDs.
+  Self-Hosted has no code of it
+- Nothing is loaded before the visitor agrees, since cookies for statistics need
+  consent in the EU and the UK. One answer holds for the website and the app, which
+  share an address; the beta keeps its own, as it does with everything (WS-04.2)
+- Global Privacy Control, an embed and blocked storage count as No thanks
+- Only names from fixed lists are sent, through one function that refuses any other
+  value at run time too (`packages/usage-analytics`). Reason: the title of the
+  editor's page is the diagram's name, and an address may hold a whole schema
+- Advertising stays off: consent is given for `analytics_storage` alone, without
+  Google signals or ad personalization
+- The container reads the measurement ID from the page's data, so its file in the
+  repository names no ID
+- The container's file has defaults for the address, title and referrer, and where
+  there is no other site to name the referrer is our home page, never empty. Reason:
+  Google's tag takes the browser's own value where one is missing
+- Each page and action says which version of the site it is, `site_version`: `stable`
+  or `beta`, from the build's channel and nothing else
+- In the app the question has a place of its own below the page, which gives it its
+  height, so it covers neither the canvas's controls nor the status bar

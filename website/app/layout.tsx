@@ -6,10 +6,12 @@ import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { BetaBanner } from "@/components/beta-banner";
+import { UsageAnalytics } from "@/components/usage/usage-analytics";
 import { basePath } from "@/lib/base-path";
 import { siteDescription, siteTitle } from "@/lib/page-metadata";
 import { siteOrigin } from "@/lib/site-address";
 import { otherDocsPages, siteChannel } from "@/lib/site-channel";
+import { siteUsageSettings } from "@/lib/usage/site-usage-settings";
 import { cn } from "@/lib/utils";
 
 // Fonts are downloaded at build time and served from this site: no requests to Google.
@@ -32,6 +34,7 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
+  const usageSettings = siteUsageSettings();
   return (
     <html
       lang="en"
@@ -51,6 +54,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         >
           {siteChannel() === "beta" && <BetaBanner stableDocsPages={otherDocsPages()} />}
           {children}
+          {usageSettings !== null && <UsageAnalytics {...usageSettings} />}
         </RootProvider>
       </body>
     </html>

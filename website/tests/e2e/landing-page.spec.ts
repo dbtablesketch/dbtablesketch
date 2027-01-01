@@ -7,6 +7,7 @@ import { aiSteps } from "../../lib/landing/ai-steps";
 import { showcaseSlides } from "../../lib/landing/showcase-slides";
 import { basePath, siteOrigin } from "../../playwright.config";
 import { expectPathname } from "./app-deep-links";
+import { usageChoiceEntryName } from "./first-visit-in-both-apps";
 
 /** True when a URL the page loads or points a resource at belongs to this site. */
 function isSiteUrl(resourceUrl: string): boolean {
@@ -92,6 +93,8 @@ test.describe("Landing page", () => {
     page,
     context,
   }) => {
+    // A visitor who has not answered yet: a site with usage analytics asks, and loads none of it.
+    await page.addInitScript((name) => localStorage.removeItem(name), usageChoiceEntryName);
     const requestedUrls: string[] = [];
     page.on("request", (request) => {
       requestedUrls.push(request.url());

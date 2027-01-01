@@ -606,6 +606,15 @@ jobs:
           path: apps/web/test-results/**/*-offline.png
           if-no-files-found: ignore
           retention-days: 3
+      # The question whether visits may be counted (WS-11.2), for a person to look at.
+      - if: always() && needs.changes.outputs.js == 'true'
+        name: Pictures of the app's usage question
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: usage-question-pictures-app
+          path: apps/web/test-results/**/usage-question-*.png
+          if-no-files-found: ignore
+          retention-days: 3
       # The JUnit report for the acceptance job; its tests count among the app's end-to-end ones.
       - if: always() && needs.changes.outputs.js == 'true'
         name: JUnit report for the acceptance check

@@ -11,6 +11,7 @@ import type {
   NewDiagramPlace,
   SavingPreferences,
 } from "#lib/features/diagrams/saving-preferences.svelte.ts";
+import { countAction } from "#lib/features/usage-analytics/count-action.ts";
 import { editorMessages } from "#lib/i18n/editor-messages.ts";
 
 import type { ToolText } from "./tool-pages.ts";
@@ -55,7 +56,7 @@ export async function createDiagramFromText(
   const session = await options.startSession();
   try {
     const bytes = new TextEncoder().encode(text).buffer as ArrayBuffer;
-    const { diagramId, hasContent } = await importTextIntoNewDiagram(
+    const { diagramId, hasContent, reading } = await importTextIntoNewDiagram(
       session,
       { diagramName, bytes, format },
       dialect,
@@ -71,6 +72,7 @@ export async function createDiagramFromText(
       folder,
       now,
     });
+    countAction?.("diagram created", dialect ?? reading.dialect);
     if (unsavedFile !== null && place === "server_draft") {
       // The page has shown the log already, so the editor has nothing to report.
       return { diagramId, file: { ...unsavedFile, openedLink: { reading: null } } };

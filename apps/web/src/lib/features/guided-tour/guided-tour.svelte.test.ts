@@ -47,6 +47,19 @@ describe("GuidedTour", () => {
     expect(tour.isFirstStep).toBe(true);
   });
 
+  test("WS-11.4 tells when it was finished, and not when it was skipped at the last step", () => {
+    let finishedCount = 0;
+    for (const end of ["skip", "finish"] as const) {
+      const tour = new GuidedTour(tourSteps({ isOnServer: false }), () => (finishedCount += 1));
+      tour.finish();
+      while (!tour.isLastStep) {
+        tour.next();
+      }
+      tour[end]();
+      expect(finishedCount).toBe(end === "finish" ? 1 : 0);
+    }
+  });
+
   test("NV-10.5 goes forth and back", () => {
     const tour = new GuidedTour(tourSteps({ isOnServer: false }));
     tour.next();

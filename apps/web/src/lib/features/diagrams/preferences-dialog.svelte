@@ -2,13 +2,14 @@
   // The Preferences dialog (PG-11.4, PG-17.2, D6 of the saving plan; CV-25.1): where new diagrams
   // are saved, whether the app asks on the first visit, autosave, the View section's Optimized
   // view and side of the code editor (CM-01.5), and the switch for the tools of an agent in the
-  // browser (MC-08.7). Each change is remembered at once in this browser, so there is no Save button; Done
-  // closes. The server build has no save places to choose, so it shows the other two sections
+  // browser (MC-08.7). The published app also has the choice whether visits are counted (WS-11.3).
+  // Each change is remembered at once in this browser, so there is no Save button; Done closes. The server build has no save places to choose, so it shows the other two sections
   // (D2 of the canvas-lines-and-detail plan).
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
 
   import type { AgentToolsPreference } from "#lib/features/agent-tools/agent-tools-preference.svelte.ts";
+  import { loadUsageChoiceSection } from "#lib/features/usage-analytics/load-usage-analytics.ts";
   import { agentToolsSwitchMessages } from "#lib/i18n/agent-tools-switch-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
 
@@ -184,6 +185,14 @@
             </span>
           </label>
         </section>
+      {/if}
+
+      {#if loadUsageChoiceSection}
+        {#await loadUsageChoiceSection() then UsageChoiceSection}
+          {#if UsageChoiceSection}
+            <UsageChoiceSection />
+          {/if}
+        {/await}
       {/if}
     </div>
 

@@ -39,6 +39,7 @@ and work like SendMock's. The app stays Svelte.
 | `/docs/` | User docs | since the first public release; they describe what works today (owner, 2026-12-25) |
 | `/app/` | The real app in static mode (works fully in the browser) | first public release |
 | `/changelog/` | What each GitHub release added, read when the site is built (`CHANGELOG.md` before the first release) | first public release |
+| `/privacy/` | What the usage analytics counts, its cookies and the choice (WS-11); without the IDs it says that nothing is counted | 1.0.0 |
 | `/download/` | Self-host install: Docker, binaries per OS, detected OS first | Phase 1b |
 | `/api/` | REST API reference made from the shown release's OpenAPI document (WS-08) | Phase 4, with the first release that has it |
 | `/mcp/` | MCP tools reference made from the shown release's tool list, with the setup texts (WS-08) | Phase 4, with the first release that has it |
@@ -285,15 +286,119 @@ As in SendMock:
 - One-time setup: Settings > Pages > Source: GitHub Actions; allow
   `develop`, `main` and `v*` tags in the `github-pages` environment
 
+## Usage analytics
+
+The website and its app count their use with Google Analytics, loaded by Google
+Tag Manager, once the visitor agrees (WS-11, D41). What is handed over is in
+`packages/usage-analytics/src/usage-names.ts`; the container that passes it on is
+`website/analytics/tag-manager-container.json`, and
+`scripts/tag-manager-container.test.ts` checks it.
+
+How the container works:
+
+- It reads the seven values that we hand over and nothing else of the page
+- "Count a page" sends `page_view`, "Count an action" sends `action_counted`. Each
+  runs "Google tag" first, with `update` on, as Google's guide for single-page
+  applications does. So the configuration has the address, title and referrer of the
+  page that was counted last, and the events that Google sends by itself
+  (`session_start`, `first_visit`, `user_engagement`) take them from there
+- The address, title and referrer have defaults (the home page). Without a value
+  Google's tag takes the browser's own, which in the app are a diagram's id and name
+- Where there is no other site to name, the referrer is our home page and never
+  empty: whether Tag Manager passes an empty value on is not documented (verify)
+- All three tags wait for the consent to `analytics_storage`
+
+Tag Manager imported the file without an error (owner, 2027-01-01). Its form follows
+published exports of 2024 and the API's reference. Not tried yet (verify): what
+Google really receives. The steps below end with that check.
+
+### Steps for the owner
+
+Once, in this order. The names are those of Google's help pages in January 2027.
+
+Google Analytics (`analytics.google.com`):
+
+1. Click Admin, then Data streams under Data collection and modification.
+2. Click the stream of the website.
+3. Turn the switch Enhanced measurement off. It would send addresses as the browser
+   has them.
+4. Go back to Admin and click Data collection, in the same group.
+5. Leave Google signals data collection off, and user-provided data collection too.
+6. Go back to Admin and click Custom definitions under Data display.
+7. Click Create custom dimension.
+8. Dimension name `Action`, scope Event, event parameter `action_name`, then Save.
+9. The same again: `Action kind` with `action_kind`.
+10. The same again: `Site version` with `site_version`.
+
+Google Tag Manager (`tagmanager.google.com`):
+
+11. Open the container of the website and click Admin.
+12. Click Import Container.
+13. Click Choose container file and select
+    `website/analytics/tag-manager-container.json` of this repository.
+14. Under Choose workspace click Existing and select Default Workspace.
+15. Select Overwrite. The container then has our three tags and nothing else.
+16. The preview says 3 tags, 2 triggers and 7 variables. Click Confirm.
+17. Click Submit, then Publish. Nobody is counted yet: the site has no IDs.
+
+GitHub (this repository):
+
+18. Open Settings, then Secrets and variables, then Actions, then the tab Variables.
+19. Set `GOOGLE_TAG_MANAGER_ID` to the container's ID (`GTM-...`).
+20. Set `GOOGLE_ANALYTICS_ID` to the stream's measurement ID (`G-...`).
+21. Open Actions, then Website, click Run workflow and choose `develop`.
+
+To see that it works:
+
+22. In Tag Manager click Preview, enter the website's address and click Connect.
+23. In the window that opens click Accept. Tag Assistant lists `page_counted`, with
+    Google tag and Count a page under Tags Fired.
+24. Open the app there, make a diagram and look at `action_counted` in the same way.
+25. In Google Analytics open Reports, then Realtime: your visit is there, with
+    `page_view` and `action_counted`. The custom dimensions take a day or two.
+
+Who should have access: the owner alone, as administrator of both. Whoever may
+publish the container can put any script on the website. Give somebody who only reads
+the numbers the role Viewer in Google Analytics, and nothing in Tag Manager. Turn
+2-step verification on for the Google account.
+
+After a change of the container's file, steps 11 to 17 again. Change nothing in Tag
+Manager by hand, or the file and its test no longer say what is sent.
+
+### The check of the real requests
+
+By hand, after the steps above and after each change of the container:
+
+```
+cd apps/web && nvm use
+ANALYTICS_SITE_URL=https://dbtablesketch.com/ bun run check:live-analytics
+```
+
+It opens the site, accepts, works on a diagram of made-up words and prints every
+request to Google with its address, title and referrer. It fails on those words, on
+the diagram's id, on an address, title or referrer that is not from our lists, and on
+a request for advertising (`apps/web/tests/live-analytics/`,
+`scripts/analytics-requests.ts`). For the beta beside a stable release give the
+address with `next/`. Each run counts as a visit, and no CI job runs it.
+
+Sources (read 2027-01-01):
+[fields of Google Analytics](https://developers.google.com/analytics/devguides/collection/ga4/reference/config),
+[single-page applications with Tag Manager](https://developers.google.com/analytics/devguides/collection/ga4/measure-spa-gtm),
+[import of a container](https://support.google.com/tagmanager/answer/6106997),
+[custom dimensions](https://support.google.com/analytics/answer/14239696),
+[Google signals](https://support.google.com/analytics/answer/9445345), and the public
+script `googletagmanager.com/gtag/js`, which takes the browser's value where one is
+missing.
+
 ## Rules
 
 - User docs describe what works today (owner, 2026-12-25; before, they waited
   for 1.0.0). Feature pull requests leave `docs/wiki/` as it is, and a docs
   task brings it up to date after a milestone
 - Animations only on the landing page, all respecting reduced motion
-- No tracking and no cookies of our own; the live site's host adds
-  Cloudflare Web Analytics, which the owner keeps on (2026-12-16), and the
-  site claims nothing about analytics
+- No tracking and no cookies, apart from the usage analytics after the visitor
+  agrees (WS-11, Usage analytics above). The live site's host also adds
+  Cloudflare Web Analytics, which the owner keeps on (2026-12-16)
 - Dark and light mode, matching the app
 - Accessible (axe checks in CI), Lighthouse budgets in CI
 - One link preview picture for every page (`website/public/social-preview.png`)

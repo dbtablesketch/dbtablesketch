@@ -2,7 +2,7 @@
 // site is at the root, which the beta's base path ends one folder below.
 
 /** The pages both versions always have beside their docs; `/download/` needs a release in both. */
-const sharedPages = ["/", "/changelog/", "/download/"];
+const sharedPages = ["/", "/changelog/", "/download/", "/privacy/"];
 
 /** Where the stable site is, from the beta's base path. */
 export function stableBasePathOf(betaBasePath: string): string {

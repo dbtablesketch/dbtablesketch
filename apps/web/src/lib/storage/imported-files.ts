@@ -2,12 +2,15 @@
 // a Rails schema.rb. They are recognised by their name here, and the core then detects what the text
 // is, so a file that only has the name is refused by the core with its reason. Saving never writes
 // over one of them: the diagram made from it is a file of its own.
+import type { InputFormat } from "@dbtablesketch/core-protocol";
 
 /** The extensions of the files the core reads into a new diagram. */
 export const importedFileExtensions = [".sql", ".dbml", ".rb"] as const;
 
+type ImportedFileExtension = (typeof importedFileExtensions)[number];
+
 /** The extension of an imported file (any letter case), or undefined for any other file. */
-function importedFileExtension(fileName: string): string | undefined {
+function importedFileExtension(fileName: string): ImportedFileExtension | undefined {
   const lowerCaseName = fileName.toLowerCase();
   return importedFileExtensions.find((extension) => lowerCaseName.endsWith(extension));
 }
@@ -24,4 +27,16 @@ export function isImportedFileName(fileName: string): boolean {
 export function importedDiagramName(fileName: string): string | undefined {
   const extension = importedFileExtension(fileName);
   return extension === undefined ? undefined : fileName.slice(0, -extension.length);
+}
+
+const importedFileFormats = {
+  ".sql": "sql",
+  ".dbml": "dbml",
+  ".rb": "rails",
+} as const satisfies Record<ImportedFileExtension, InputFormat>;
+
+/** The format an imported file's name stands for, which is all that is counted of it (WS-11.4). */
+export function importedFileFormat(fileName: string): "sql" | "dbml" | "rails" | undefined {
+  const extension = importedFileExtension(fileName);
+  return extension === undefined ? undefined : importedFileFormats[extension];
 }

@@ -114,6 +114,8 @@ jobs:
         env:
           PAGES_BASE_PATH: /
           PUBLIC_ORIGIN_TRIAL_TOKEN: ${{ needs.changes.outputs.is_deploy == 'true' && vars.ORIGIN_TRIAL_TOKEN || '' }}
+          GOOGLE_TAG_MANAGER_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_TAG_MANAGER_ID || '' }}
+          GOOGLE_ANALYTICS_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_ANALYTICS_ID || '' }}
       - if: needs.changes.outputs.website == 'true' && steps.tagged_app.outputs.key != ''
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -126,6 +128,8 @@ jobs:
         env:
           PAGES_BASE_PATH: /
           PUBLIC_ORIGIN_TRIAL_TOKEN: ${{ needs.changes.outputs.is_deploy == 'true' && vars.ORIGIN_TRIAL_TOKEN || '' }}
+          GOOGLE_TAG_MANAGER_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_TAG_MANAGER_ID || '' }}
+          GOOGLE_ANALYTICS_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_ANALYTICS_ID || '' }}
           TAGGED_APP_CACHE: ${{ runner.temp }}/tagged-apps
       - if: needs.changes.outputs.website == 'true'
         name: Install Chromium for Playwright
@@ -140,6 +144,9 @@ jobs:
           # The token of Chrome's origin trial for the tools of an agent (decision D35), which the
           # owner registers for the website's address. Without the variable the page has none.
           PUBLIC_ORIGIN_TRIAL_TOKEN: ${{ needs.changes.outputs.is_deploy == 'true' && vars.ORIGIN_TRIAL_TOKEN || '' }}
+          # The usage analytics (WS-11.1): only a deploy has the IDs, and `not-set` counts as none.
+          GOOGLE_TAG_MANAGER_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_TAG_MANAGER_ID || '' }}
+          GOOGLE_ANALYTICS_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_ANALYTICS_ID || '' }}
           # The build reads the shown release from the Releases API (WS-07.1).
           GITHUB_TOKEN: ${{ github.token }}
           TAGGED_APP_CACHE: ${{ runner.temp }}/tagged-apps
@@ -158,6 +165,15 @@ jobs:
           name: website-playwright-results
           path: website/test-results/
           retention-days: 1
+      # The question whether visits may be counted (WS-11.2), for a person to look at.
+      - if: always() && needs.changes.outputs.website == 'true'
+        name: Pictures of the website's usage question
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: usage-question-pictures-website
+          path: website/test-results/**/usage-question-*.png
+          if-no-files-found: ignore
+          retention-days: 3
       - if: needs.changes.outputs.is_deploy == 'true' && needs.changes.outputs.website == 'true'
         name: Upload the site for GitHub Pages
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
