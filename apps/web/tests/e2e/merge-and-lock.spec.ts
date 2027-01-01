@@ -67,6 +67,8 @@ test("PG-19.8 with Cancel in the question nothing is locked", async ({ page }) =
   await lockDiagram(page);
   await dialogButton(mergeDialog(page), "Merge").click();
   await expect(unlockButton(page)).toBeVisible();
+  // The lock shows before the file is written.
+  await expect(saveStatus(page)).toHaveText(/^saved/);
   const saved = await readBlogFile(page);
   expect([saved.name, saved.settings.locked]).toEqual(["Company blog", true]);
 });

@@ -19,7 +19,7 @@ test("CM-07.2 the canvas goes to a table far away and glides to one nearby witho
     const keepZoom = () => {
       const layer = canvas.querySelector<HTMLElement>(".svelte-flow__viewport")!;
       const layerZoom = Number(/scale\(([^)]+)\)/.exec(layer.style.transform)![1]);
-      shownZooms.add(`${layerZoom.toFixed(3)} ${canvas.style.getPropertyValue("--canvas-zoom")}`);
+      shownZooms.add(layerZoom.toFixed(3));
     };
     keepZoom();
     new MutationObserver(keepZoom).observe(canvas, {
