@@ -386,7 +386,13 @@ export function FeatureShowcase({
             );
           })}
         </div>
-        <DemoPlayButton isPlaying={isPlaying} onToggle={togglePlaying} demoName={demoName} />
+        {/* On phones and tablets a swipe or a tap on a tab stops the slides, so no button is needed. */}
+        <DemoPlayButton
+          isPlaying={isPlaying}
+          onToggle={togglePlaying}
+          demoName={demoName}
+          className="max-lg:hidden"
+        />
       </div>
     </div>
   );
