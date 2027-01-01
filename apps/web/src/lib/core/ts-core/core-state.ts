@@ -38,6 +38,13 @@ export type OpenDocument = {
 /** What is on screen, from the last `viewport.set`; the core keeps pushing changes inside it. */
 export type Viewport = { rect: Rect; zoom: number; detail: Detail };
 
+/** Fails with `locked` when the diagram is locked against changes (DM-12). */
+export function requireUnlocked(document: Diagram): void {
+  if (document.settings.locked) {
+    throw new CoreFailure("locked", "This diagram is locked.");
+  }
+}
+
 const noIssues: IssueList = { errors: [], warnings: [] };
 
 export class CoreState {
@@ -86,6 +93,13 @@ export class CoreState {
       );
     }
     return open.document;
+  }
+
+  /** The open document for a request that changes it; a locked diagram refuses too (DM-12.2). */
+  requireChangeableDocument(requestType: string): Diagram {
+    const document = this.requireEditableDocument(requestType);
+    requireUnlocked(document);
+    return document;
   }
 
   /** Starts a session on a document (or none): revision 0, empty history, nothing to save. */

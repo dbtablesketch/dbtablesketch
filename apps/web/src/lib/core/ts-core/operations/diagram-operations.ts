@@ -24,6 +24,16 @@ export const diagramOperations: OperationHandlers = {
     );
     change.touch(document.id);
   },
+  /** Locks the diagram against changes, or unlocks it (DM-12). */
+  "diagram.lock": (operation, { document, recorder, change }) => {
+    if (typeof operation.locked !== "boolean") {
+      throw new CoreFailure("invalid_op", "diagram.lock: locked must be true or false");
+    }
+    if (operation.locked !== document.settings.locked) {
+      recorder.setField(document.settings, "locked", operation.locked);
+      change.touch(document.id);
+    }
+  },
   /** Converts types, defaults and enums to the dialect and reports inexact types (DB-14). */
   "dialect.change": (operation, context) => {
     if (!isDialect(operation.dialect)) {

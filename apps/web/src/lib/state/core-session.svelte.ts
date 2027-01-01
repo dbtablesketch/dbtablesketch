@@ -24,7 +24,7 @@ import type {
 } from "@dbtablesketch/core-protocol";
 import { getContext, setContext } from "svelte";
 
-import type { CoreClient } from "#lib/core";
+import { CoreRequestError, type CoreClient } from "#lib/core";
 import { messages } from "#lib/i18n/en.ts";
 
 import { Announcer } from "./announcer.svelte.ts";
@@ -109,6 +109,8 @@ export class CoreSession {
    * first, so nothing typed is left out of a save, an export or an undo (CM-04.6).
    */
   codeWriter = $state.raw<CodeWriter | null>(null);
+  /** Hears of a change that the core refused since the diagram is locked (DM-12.6). */
+  onLockedOut: ((label: string, operations: Operation[]) => void) | null = null;
   history = $state.raw<HistoryState>(emptyHistory);
   issues = $state.raw<IssueList>(noIssues);
   counts = $state.raw<ObjectCounts>(noCounts);
@@ -128,6 +130,11 @@ export class CoreSession {
    * opens it with comments hidden and follows Diagram settings and undo at once.
    */
   areCommentsCollapsed = $state(false);
+  /**
+   * Whether the diagram is locked against changes (DM-12), kept in step like the name. The core refuses
+   * them itself; this is for what shows it. A table's own lock (TB-14) is another thing.
+   */
+  isDiagramLocked = $state(false);
   /** Counts documents opened in this session (open, new, restore), so views reload their data. */
   openCount = $state(0);
   /** The last answer of `joinedColumns`, while it is right. */
@@ -268,9 +275,16 @@ export class CoreSession {
     operations: Operation[],
     mergeKey: string | null = null,
   ): Promise<RequestResult<"apply">> {
-    return this.#applyWithinTableCap(label, operations, mergeKey, () =>
-      this.#client.request("apply", { label, merge_key: mergeKey, ops: operations }),
-    );
+    try {
+      return await this.#applyWithinTableCap(label, operations, mergeKey, () =>
+        this.#client.request("apply", { label, merge_key: mergeKey, ops: operations }),
+      );
+    } catch (error) {
+      if (error instanceof CoreRequestError && error.code === "locked") {
+        this.onLockedOut?.(label, operations);
+      }
+      throw error;
+    }
   }
 
   /** Sends operations that change the open diagram: typed code first, then as `apply` says. */
@@ -850,8 +864,9 @@ export class CoreSession {
           this.counts = payload.counts;
         }
         const { documentId } = this;
-        if (documentId && !this.isOwnChangePending && payload.ids.includes(documentId)) {
-          // Somebody else changed the name, the database or a setting; an own change reads them itself.
+        if (documentId && payload.ids.includes(documentId)) {
+          // The name, the database, a setting or the lock. An own change reads them itself, but not when
+          // it is refused, as one on its way is when somebody else locks the diagram.
           void this.#refreshSummary();
         }
       }),
@@ -927,6 +942,7 @@ export class CoreSession {
       this.relationshipStyle = summary.relationship_style;
       this.autosaveSeconds = summary.autosave_seconds;
       this.areCommentsCollapsed = summary.comments_collapsed;
+      this.isDiagramLocked = summary.locked;
     } catch {
       // Closed or replaced meanwhile: the next open or change refreshes it.
     }

@@ -94,7 +94,7 @@ fn copied_table() -> String {
 }
 
 /// The batches: one for every operation, each for the diagram of `changes_tests`.
-fn batches() -> Vec<Value> {
+pub(crate) fn batches() -> Vec<Value> {
     let mut batches: Vec<Value> = operations_of_every_kind()
         .into_iter()
         .map(|operation| json!([operation]))
@@ -104,6 +104,7 @@ fn batches() -> Vec<Value> {
     other_version.schema.notes.clear();
     batches.extend([
         json!([{ "op": "document.replace", "json": write_document(&other_version) }]),
+        json!([{ "op": "diagram.lock", "locked": true }]),
         json!([{ "op": "schema.add", "schema": { "id": "audit", "name": "audit" } }]),
         json!([{ "op": "enum.add", "enum": { "id": "size", "name": "size" } },
             { "op": "enum.delete", "id": "size" }]),

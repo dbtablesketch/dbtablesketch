@@ -495,6 +495,7 @@ async fn ds_05_1_a_change_that_is_not_stored_writes_no_name() {
             description: String::new(),
             dialect: "postgresql".to_owned(),
             table_count: 6,
+            is_locked: false,
         },
         removed_objects: vec![NamedObject {
             anchor: Anchor::Table {

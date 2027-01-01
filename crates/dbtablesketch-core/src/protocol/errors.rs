@@ -29,6 +29,8 @@ pub enum ErrorCode {
     Cancelled,
     /// The request needs an open document and none is open.
     NoDocument,
+    /// The diagram is locked against changes (DM-12).
+    Locked,
     /// A failure in the core itself.
     Internal,
 }

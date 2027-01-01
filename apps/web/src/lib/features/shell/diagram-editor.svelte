@@ -137,6 +137,7 @@
   import { createEditorExportSource } from "#lib/features/import-export/editor-export-source.ts";
   import { createEditorImportSource } from "#lib/features/import-export/editor-import-source.ts";
   import InspectorPanel from "#lib/features/inspector/inspector-panel.svelte";
+  import { leaveTypedField } from "#lib/features/canvas-ui/shown-text.svelte.ts";
   import { dialectChangeIssues } from "#lib/features/issues/dialect-change-issues.ts";
   import { issueFix, type IssueFixContext } from "#lib/features/issues/issue-fixes.ts";
   import IssuesPanel from "#lib/features/issues/issues-panel.svelte";
@@ -146,6 +147,7 @@
     loadAppUpdatedBanner,
     loadKeptCodeRestorer,
     loadLiveSaving,
+    loadLockedOutChanges,
     loadRefusedChangesDialog,
     loadSignedOutBanner,
   } from "#lib/features/live/load-live-saving.ts";
@@ -448,6 +450,7 @@
                   onDiscussions: (message) => discussions?.live.take(message),
                   onProposals: (message) => proposals?.live.take(message),
                   onBatch: (message, isOwn) => presence?.takeBatch(message, isOwn),
+                  leaveTypedField,
                   editor,
                   access: {
                     mayChange: isChangeAllowed,
@@ -459,6 +462,8 @@
                 },
                 events,
               );
+              session.onLockedOut = (label, operations) =>
+                liveSaving?.noteLockedOut(label, operations);
               return liveSaving;
             }
           : undefined,
@@ -477,7 +482,12 @@
   const isInUseHere = () =>
     !session.isReadOnly && tabLock.isEditingHere && !layout.isPresenting && accountMove === null;
   // Below edit nothing changes it, while Make a copy still works (TM-03.4).
-  const isEditable = () => isInUseHere() && isChangeAllowed();
+  const isSavingKept = () => isInUseHere() && isChangeAllowed();
+  // A lock leaves saving, tagging a version and unlocking (DM-12.3); the core refuses the rest too.
+  const isEditable = () => isSavingKept() && !session.isDiagramLocked;
+  /** Why a locked diagram cannot be changed, in words, or null when it is not locked. */
+  const lockReason = (): string | null =>
+    session.isDiagramLocked ? editorMessages.diagramLock.diagramIsLocked : null;
   // A file from a newer format_version opens read-only, with the core's reason (PG-09.4).
   const readOnlyFileWarning = $derived(newerFileWarning(session.isReadOnly, session.warnings));
 
@@ -809,7 +819,7 @@
       return;
     }
     const labels = editorMessages.saveToAccount;
-    if (!diagramCommands.canSave()) {
+    if (!diagramCommands.canKeep()) {
       toast.error(labels.notSaved, {
         description: tabLock.isEditingHere ? messages.saving.readOnly : messages.tabLock.message,
       });
@@ -858,6 +868,7 @@
     // svelte-ignore state_referenced_locally
     diagramId,
     isReadOnly: () => !isEditable(),
+    isSavingKept,
     isCopyAllowed: () => isInUseHere() && (access?.allowed.makeCopy ?? true),
     levelReason,
     openSettings: () => (isSettingsOpen = true),
@@ -1001,8 +1012,11 @@
       !layout.isPresenting,
   );
 
-  /** Why versions cannot be tagged, restored or deleted here, or null when they can. */
-  function versionsReadOnlyReason(): string | null {
+  /** Why versions cannot be restored or deleted here, or null when they can. */
+  const versionsReadOnlyReason = (): string | null => taggingRefusal() ?? lockReason();
+
+  /** Why no version can be tagged here, or null when one can, on a locked diagram too (DM-12.3). */
+  function taggingRefusal(): string | null {
     if (controller.status !== "ready") {
       return messages.editorStates.loading;
     }
@@ -1035,6 +1049,7 @@
           openStorage: storage.versions,
           saveDiagram: () => saveForVersion(saveBeforeTagging),
           readOnlyReason: versionsReadOnlyReason,
+          taggingRefusal,
           reportConflict: (error) => controller.reportVersionConflict(error),
           replaceDocument: (documentText, { versionName, versionBefore }) =>
             replaceWithVersion(
@@ -1354,9 +1369,10 @@
       documentVersion === session.openCount &&
       index.entries.size === 0 &&
       namedEnums.enums.length === 0,
-    // Not while the code has errors only: the review opens then, and says why Apply is off.
+    // Also while the code has errors and on a locked diagram: the review opens then, and says why
+    // Apply is off.
     isChangeable: () =>
-      versionsReadOnlyReason() === null &&
+      taggingRefusal() === null &&
       controller.recoveryDraft === null &&
       comparedVersion === null &&
       !layout.isPresenting,
@@ -1446,6 +1462,7 @@
     openFromBrowser: () => void openFromBrowser(),
     takeToAi: () => void takeToAi.open(),
     tagVersion: () => openVersionDialog({ kind: "tag" }),
+    diagramLock: { isLocked: () => session.isDiagramLocked, isOffered: isChangeAllowed },
     autosave: {
       isOn: () => savingPreferences.isAutosaveOn,
       toggle: () => savingPreferences.update({ isAutosaveOn: !savingPreferences.isAutosaveOn }),
@@ -1958,6 +1975,8 @@
         const reason = levelReason();
         if (requested.toRestore !== null && reason !== null && controller.status === "ready") {
           toast.error(peopleMessages.versionNotRestored, { description: reason });
+        } else if (requested.toRestore !== null && session.isDiagramLocked) {
+          toast.error(editorMessages.diagramLock.diagramIsLocked);
         } else {
           versionIdToRestore = requested.toRestore;
         }
@@ -2037,7 +2056,10 @@
         // The code says it itself, once it has its place.
         return;
       }
-      toast(liveMessages.keptSent);
+      if (!session.isDiagramLocked) {
+        // A locked diagram takes none of them, which the list of refused changes says.
+        toast(liveMessages.keptSent);
+      }
       return;
     }
     if (controller.status === "ready") {
@@ -2202,6 +2224,17 @@
       await answer();
     } finally {
       isAnsweringConflict = false;
+    }
+  }
+
+  /** Save as a copy in the list of refused changes: those that a lock refused, in a new diagram (DM-12.6). */
+  async function saveLockedOutAsCopy() {
+    if (loadLockedOutChanges && liveSaving) {
+      const { openLockedOut } = await loadLockedOutChanges();
+      const ports = { openSession: session, startSession: startShortSession };
+      await diagramCommands.saveChangesAsCopy(
+        liveSaving.lockedOut.map((document) => () => openLockedOut(document, ports)),
+      );
     }
   }
 
@@ -2414,7 +2447,8 @@
   /** Whether something can be imported now; a toast says why not. */
   function mayImport(): boolean {
     if (!isEditable()) {
-      toast.error(editorMessages.importDialog.readOnlyDiagram);
+      const reason = isSavingKept() ? lockReason() : null;
+      toast.error(reason ?? editorMessages.importDialog.readOnlyDiagram);
       return false;
     }
     const pauseReason = schemaPause();
@@ -2689,6 +2723,14 @@
           ? (levelReason() ?? controller.saveStatus.reason)
           : undefined}
         onSaveStatusClick={isChangeAllowed() ? () => void diagramCommands.save() : undefined}
+        documentLock={{
+          isDiagramLocked: session.isDiagramLocked,
+          onUnlock: diagramCommands.canKeep()
+            ? () => diagramCommands.setDiagramLocked(false)
+            : undefined,
+          isTabReadOnly: false,
+          onEndReadOnly: () => undefined,
+        }}
         {diagramSwitch}
       >
         {#snippet afterName()}
@@ -2720,7 +2762,7 @@
           {#if canSaveToAccount}
             <SaveToAccountButton
               isBusy={accountMove !== null}
-              isDisabled={!diagramCommands.canSave()}
+              isDisabled={!diagramCommands.canKeep()}
               onclick={() => void saveToAccount()}
             />
           {/if}
@@ -2993,6 +3035,7 @@
               isLoading={versionHistory?.isLoading ?? true}
               problem={versionHistory?.problem}
               readOnlyReason={versionsReadOnlyReason()}
+              isTaggingKept={taggingRefusal() === null}
               onTag={() => openVersionDialog({ kind: "tag" })}
               onOpenPreview={(version) => openVersionPage(place.versionPath(diagramId, version.id))}
               newerVersionIds={versionHistory?.newerVersionIds}
@@ -3171,7 +3214,9 @@
         selection={selectionToTake}
         tableTotal={session.counts.tables}
         revision={session.revision}
-        answerPorts={isChangeAllowed() && !session.isReadOnly ? answerPorts : null}
+        answerPorts={isChangeAllowed() && !session.isReadOnly && !session.isDiagramLocked
+          ? answerPorts
+          : null}
         isOpen={takeToAi.isOpen}
         onClose={takeToAi.close}
       />
@@ -3219,6 +3264,10 @@
         <RefusedChangesDialog
           changes={liveSaving.refusedChanges}
           onClose={() => liveSaving?.closeRefusedChanges()}
+          onSaveAsCopy={liveSaving.lockedOut.length > 0
+            ? () => void answerConflict(saveLockedOutAsCopy)
+            : undefined}
+          isBusy={isAnsweringConflict}
         />
       {/await}
     {/if}

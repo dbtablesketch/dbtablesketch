@@ -31,6 +31,11 @@ export type VersionHistoryOptions = {
   saveDiagram: () => Promise<string | null>;
   /** Why the diagram cannot be changed here, or null when it can. */
   readOnlyReason: () => string | null;
+  /**
+   * Why no version can be tagged here, or null when one can: a locked diagram is read-only and still
+   * tagged (DM-12.3). When not given, `readOnlyReason` says it.
+   */
+  taggingRefusal?: () => string | null;
   /** Server mode: tagging found that the diagram was saved elsewhere (409, SV-06.10). */
   reportConflict: (error: unknown) => void;
   /**
@@ -102,7 +107,8 @@ export class VersionHistoryState {
    */
   async tag(input: VersionInput): Promise<string | null> {
     try {
-      const saveProblem = this.#options.readOnlyReason() ?? (await this.#options.saveDiagram());
+      const { taggingRefusal, readOnlyReason, saveDiagram } = this.#options;
+      const saveProblem = (taggingRefusal ?? readOnlyReason)() ?? (await saveDiagram());
       if (saveProblem !== null) {
         return saveProblem;
       }
@@ -250,8 +256,8 @@ export class VersionHistoryState {
   #describeProblem(error: unknown): string {
     const labels = editorMessages.versionHistory.storageProblems;
     const { problem, message } = toStorageError(error, "");
-    if (problem === "conflict") {
-      return messages.storageProblems.conflict;
+    if (problem === "conflict" || problem === "locked") {
+      return messages.storageProblems[problem];
     }
     if (problem === "failed" || problem === "exists") {
       // The server's messages are sentences for the user; a browser's are not.

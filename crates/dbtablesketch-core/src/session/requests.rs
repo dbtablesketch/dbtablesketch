@@ -242,6 +242,7 @@ fn diagram_summary_request(
         "autosave_seconds": diagram.settings.autosave_seconds,
         "comments_collapsed": diagram.settings.comments_collapsed,
         "read_only": open.is_read_only,
+        "locked": diagram.settings.locked,
         "tables": schema.tables.len(),
         "columns": column_count(diagram),
         "relationships": schema.relationships.len(),

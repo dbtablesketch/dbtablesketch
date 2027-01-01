@@ -597,6 +597,8 @@ pub enum DiagramValue {
     Dialect(Dialect),
     /// The editor's settings.
     Settings(Box<Settings>),
+    /// Whether the diagram is locked, which is one of the settings but changed by itself.
+    IsLocked(bool),
     /// Everything, when another document takes its place. The value after such a change is not kept
     /// (none): it would be a second copy of the document, only to compare with.
     Whole(Option<Box<Diagram>>),
@@ -610,6 +612,7 @@ impl DiagramValue {
             Self::Description(_) => Self::Description(document.description.clone()),
             Self::Dialect(_) => Self::Dialect(document.dialect),
             Self::Settings(_) => Self::Settings(Box::new(document.settings.clone())),
+            Self::IsLocked(_) => Self::IsLocked(document.settings.locked),
             Self::Whole(_) => return None,
         })
     }
@@ -621,6 +624,7 @@ impl DiagramValue {
             Self::Description(_) => "description",
             Self::Dialect(_) => "dialect",
             Self::Settings(_) => "settings",
+            Self::IsLocked(_) => "settings.locked",
             Self::Whole(_) => "document",
         }
     }
@@ -637,6 +641,9 @@ impl DiagramValue {
             Self::Settings(mut settings) => {
                 std::mem::swap(&mut document.settings, &mut settings);
                 Self::Settings(settings)
+            }
+            Self::IsLocked(is_locked) => {
+                Self::IsLocked(replace(&mut document.settings.locked, is_locked))
             }
             Self::Whole(mut diagram) => {
                 if let Some(diagram) = &mut diagram {
@@ -676,6 +683,17 @@ impl Change {
     /// Whether another document took the place of this one.
     pub(crate) fn is_of_whole_document(&self) -> bool {
         matches!(self, Self::Diagram(change) if matches!(change.before, DiagramValue::Whole(_)))
+    }
+
+    /// Whether the diagram was locked or unlocked, which is no part of an undo step (DM-12.4).
+    pub(crate) fn is_of_lock(&self) -> bool {
+        matches!(self, Self::Diagram(change) if matches!(change.before, DiagramValue::IsLocked(_)))
+    }
+
+    /// Whether no DBML text says anything of the change: a place on the canvas, or the lock.
+    #[cfg(feature = "live")]
+    pub(crate) fn is_beside_text(&self) -> bool {
+        matches!(self, Self::Place(_)) || self.is_of_lock()
     }
 
     /// Whether the step with this change goes back whole or not at all (RT-05.5).

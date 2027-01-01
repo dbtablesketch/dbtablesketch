@@ -128,6 +128,26 @@ describe("makeDiagramCopy", () => {
     expect(diagramOf(await storage.load(copyId)).dbml_text).toBe(originalText);
   });
 
+  test("DM-12.3 a locked diagram can be copied, and the copy is not locked", async () => {
+    const source = await startedSession();
+    await source.open(bytesOf(blogFileText));
+    await source.apply("Lock diagram", [{ op: "diagram.lock", locked: true }]);
+    const storage = browserStorage();
+
+    const copyId = await makeDiagramCopy({
+      source,
+      startSession: startedSession,
+      storage,
+      copyName: (diagramName) => `Copy of ${diagramName}`,
+      now: () => "2026-11-30T12:00:00.000Z",
+    });
+
+    const copy = diagramOf(await storage.load(copyId));
+    expect(copy.schema.tables).toHaveLength(2);
+    expect(copy.settings.locked).toBe(false);
+    expect(diagramOf(await source.serialize()).settings.locked).toBe(true);
+  });
+
   test("copies unsaved changes too, and leaves the original unsaved and unchanged", async () => {
     const source = await startedSession();
     await source.open(bytesOf(blogFileText));
@@ -187,6 +207,31 @@ async function savedOrdersDiagram(storage: BrowserStorage): Promise<string> {
 
 describe("copyIntoDiagram", () => {
   const now = () => "2026-12-06T12:00:00.000Z";
+
+  test("DM-12.3 nothing is added into a locked diagram, which says so and stays as it is", async () => {
+    const source = await startedSession();
+    await source.open(bytesOf(blogFileText));
+    const storage = browserStorage();
+    const ordersId = await savedOrdersDiagram(storage);
+    const orders = await startedSession();
+    await orders.open(await storage.load(ordersId));
+    await orders.apply("Diagram locked", [{ op: "diagram.lock", locked: true }]);
+    const [summary] = await storage.list();
+    await storage.save(ordersId, await orders.serialize(), summary!);
+    const before = diagramOf(await storage.load(ordersId));
+
+    const copying = copyIntoDiagram({
+      source,
+      startSession: startedSession,
+      storage,
+      targetDiagramId: ordersId,
+      onConflict: "keep_both",
+      gridStep: null,
+      now,
+    });
+    await expect(copying).rejects.toThrow('"Orders" is locked. Open it and unlock it first.');
+    expect(diagramOf(await storage.load(ordersId))).toEqual(before);
+  });
 
   test("DM-04.2 the open diagram's tables are added into another saved diagram", async () => {
     const source = await startedSession();

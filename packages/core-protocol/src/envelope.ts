@@ -22,6 +22,7 @@ export const errorCodes = [
   "too_large",
   "cancelled",
   "no_document",
+  "locked",
   "internal",
 ] as const;
 

@@ -146,7 +146,7 @@ export const importRequests: RequestHandlers = {
     };
   },
   "import.apply": (payload, state) => {
-    const document = state.requireEditableDocument("import.apply");
+    const document = state.requireChangeableDocument("import.apply");
     const read = requireImport(state, payload.import_id);
     if (payload.on_conflict !== "keep_both" && payload.on_conflict !== "override") {
       throw new CoreFailure("invalid_request", "on_conflict must be keep_both or override");

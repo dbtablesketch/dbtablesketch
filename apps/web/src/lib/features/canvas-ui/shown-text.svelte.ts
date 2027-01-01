@@ -138,6 +138,14 @@ export function takeTypedText(objectIds: ReadonlySet<Id>): string | null {
   return text;
 }
 
+/** Leaves the field that a person types in, which sends its text; any other keeps the focus. */
+export function leaveTypedField(): void {
+  const field = document.activeElement;
+  if (field instanceof HTMLElement && typedFields.get(field)?.isTyped()) {
+    field.blur();
+  }
+}
+
 /**
  * Gives the focus back to a field inside `list` when a new order of the rows takes it away, with the
  * cursor where it was. Called before the page changes.

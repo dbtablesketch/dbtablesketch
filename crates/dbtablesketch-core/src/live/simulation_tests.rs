@@ -49,6 +49,8 @@ pub(super) struct Simulation<'counts> {
     pub(super) server: Server,
     pub(super) connections: Vec<Connection>,
     pub(super) counts: &'counts mut Counts,
+    /// Whether the diagram is locked now and then. Typed code has tests of its own for that.
+    may_lock: bool,
 }
 
 impl<'counts> Simulation<'counts> {
@@ -74,6 +76,7 @@ impl<'counts> Simulation<'counts> {
             connections: connections.collect(),
             server,
             counts,
+            may_lock: false,
         }
     }
 
@@ -131,6 +134,12 @@ impl<'counts> Simulation<'counts> {
                 let operation_count = 1 + self.dice.below(2);
                 let document = connection.editor.diagram();
                 let mut made = Vec::new();
+                let is_locked = document.settings.locked;
+                if is_locked || (self.may_lock && self.dice.is_one_in(30)) {
+                    let operations = json!([{ "op": "diagram.lock", "locked": !is_locked }]);
+                    connection.editor.step(operations);
+                    break;
+                }
                 while made.len() < operation_count {
                     connection.number += 1;
                     if self.dice.is_one_in(12)
@@ -318,6 +327,7 @@ fn check_runs(first_seed: u64) {
             whole.clone()
         };
         let mut simulation = Simulation::new(seed, start, &mut counts);
+        simulation.may_lock = true;
         simulation.run();
         differences.extend(simulation.compare_copies(seed).err());
         println!("{} batches", simulation.server.batch_count());

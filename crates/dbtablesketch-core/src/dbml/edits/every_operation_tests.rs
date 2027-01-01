@@ -79,10 +79,12 @@ impl Operations {
         }
     }
 
-    /// A random operation of any kind.
+    /// A random operation of any kind but the lock, after which nothing else runs.
     #[cfg(feature = "dbml-import")]
     pub(crate) fn any(&mut self, diagram: &Diagram, number: usize) -> Option<Value> {
-        let name = OPERATION_TYPES[self.maker.below(OPERATION_TYPES.len())];
+        let names = OPERATION_TYPES.iter().copied();
+        let names: Vec<&str> = names.filter(|name| *name != "diagram.lock").collect();
+        let name = names[self.maker.below(names.len())];
         self.next(name, diagram, number)
     }
 
@@ -146,6 +148,7 @@ impl Operations {
         let fields = match name {
             "diagram.update" => json!({ "set": { "name": new_name, "description": text } }),
             "settings.update" => json!({ "set": { "comments_collapsed": self.maker.flag() } }),
+            "diagram.lock" => json!({ "locked": self.maker.flag() }),
             "dialect.change" => {
                 json!({ "dialect": (["mysql", "postgresql", "sqlite", "sqlserver"][self.maker.below(4)]) })
             }
@@ -411,7 +414,7 @@ fn check_rows(
         assert!(differing.is_empty(), "{differing:?} {}", context());
         assert!(!followed.is_written_again, "{}", context());
         assert_eq!(followed.rewritten_objects, 0, "{}", context());
-        if name.starts_with("layout.") || name == "settings.update" {
+        if name.starts_with("layout.") || ["settings.update", "diagram.lock"].contains(&name) {
             assert_eq!(sheet.text, text_before, "{}", context());
         }
         let keeps_comments = ["update", "add", "recolor", "paste", "move"]

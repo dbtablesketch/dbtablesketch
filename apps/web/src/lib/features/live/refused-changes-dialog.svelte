@@ -1,7 +1,7 @@
 <script lang="ts">
   // What became of the changes that waited while the person was away, when the server did not take all
   // of them (RT-04.5): one list, each with its name and the reason, and what they had written to copy.
-  // The design preview shows it with `?show=refused-changes`.
+  // A change that a lock refused can be kept in a copy (DM-12.6). The design preview shows it with `?show=refused-changes`.
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
 
@@ -14,9 +14,13 @@
     /** Nothing is shown without any. */
     changes: readonly Conflict[];
     onClose: () => void;
+    /** Keeps the changes in a new diagram; given when a lock refused them. */
+    onSaveAsCopy?: () => void;
+    /** True while the copy is made, so it is not made twice. */
+    isBusy?: boolean;
   };
 
-  let { changes, onClose }: Props = $props();
+  let { changes, onClose, onSaveAsCopy, isBusy = false }: Props = $props();
   const labels = liveMessages.refusedChanges;
   const writtenTexts = $derived(
     changes.flatMap(({ lostText }) => (lostText === null ? [] : [lostText])),
@@ -35,7 +39,7 @@
     <Dialog.Header>
       <Dialog.Title>{labels.title}</Dialog.Title>
       <Dialog.Description class="text-sm text-muted-foreground">
-        {labels.description}
+        {onSaveAsCopy ? labels.descriptionWhenLocked : labels.description}
       </Dialog.Description>
     </Dialog.Header>
     <!-- Reached by Tab, so a long list scrolls with the arrow keys too. -->
@@ -62,7 +66,12 @@
           {writtenTexts.length === 1 ? labels.copyWritten : labels.copyAllWritten}
         </Button>
       {/if}
-      <Button onclick={onClose}>{labels.close}</Button>
+      <Button variant={onSaveAsCopy ? "outline" : "default"} onclick={onClose}
+        >{labels.close}</Button
+      >
+      {#if onSaveAsCopy}
+        <Button disabled={isBusy} onclick={onSaveAsCopy}>{labels.saveAsCopy}</Button>
+      {/if}
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

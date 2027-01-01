@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::FromRef;
+use dbtablesketch_core::model::Diagram;
 use tokio::sync::{oneshot, watch};
 use tokio::task::JoinSet;
 
@@ -142,7 +143,9 @@ impl LiveService {
     }
 
     /// Saves a whole document from `base_revision` as one change that everybody is told (RT-07.4).
-    /// Needs edit; an older revision answers `revision_conflict` and changes nothing.
+    /// `diagram` is the document as the core read it. Needs edit; an older revision answers
+    /// `revision_conflict`, and a locked diagram `diagram_locked` unless the document is the same but for
+    /// the lock (DM-12.6). Both change nothing.
     ///
     /// The work goes on when the caller stops waiting.
     pub async fn save_document(
@@ -151,15 +154,16 @@ impl LiveService {
         diagram_id: &str,
         base_revision: i64,
         document: String,
+        diagram: Diagram,
     ) -> Result<SavedDiagram, AppError> {
         let level = self.access.find_level(user_id, diagram_id).await?;
         LevelCheck::new(user_id, AccessLevel::Edit).judge(level)?;
-        let diagram = self.open_diagrams.diagram(diagram_id);
+        let live_diagram = self.open_diagrams.diagram(diagram_id);
         let storage = self.storage.clone();
         let user_id = user_id.to_owned();
         tokio::spawn(async move {
-            diagram
-                .save_document(&storage, &user_id, base_revision, document)
+            live_diagram
+                .save_document(&storage, &user_id, base_revision, document, diagram)
                 .await
         })
         .await
@@ -168,9 +172,10 @@ impl LiveService {
 
     /// Applies a proposal of the diagram as one change that everybody is told (PR-04.1). Needs edit, which is
     /// judged again as it is stored. It changes nothing and answers 409 `proposal_closed` when somebody
-    /// decided first or it is expired, 409 `review_outdated`, `proposal_does_not_fit` or `no_changes` when
-    /// it does not do on the newest document what the person saw, 413 `diagram_too_large`, and 422
-    /// `invalid_fields` for the id of a batch that the diagram has.
+    /// decided first or it is expired, 409 `diagram_locked` while the diagram is locked (DM-12.7), 409
+    /// `review_outdated`, `proposal_does_not_fit` or `no_changes` when it does not do on the newest document
+    /// what the person saw, 413 `diagram_too_large`, and 422 `invalid_fields` for the id of a batch that the
+    /// diagram has.
     ///
     /// The review takes a processor for a while, so the caller holds one of the places for imports. The
     /// work goes on when the caller stops waiting.

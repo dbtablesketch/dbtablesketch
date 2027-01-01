@@ -330,7 +330,7 @@ fn import_apply_request(
     state: &mut CoreState,
     environment: &mut dyn CoreEnvironment,
 ) -> Result<Value, CoreFailure> {
-    let document = state.require_editable_document("import.apply")?;
+    let document = state.require_changeable_document("import.apply")?;
     let import_id = payload.get("import_id");
     let read = require_import(state, import_id)?;
     let on_conflict = payload.get("on_conflict").and_then(Value::as_str);

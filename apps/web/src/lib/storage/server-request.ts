@@ -31,8 +31,8 @@ export class ServerRequests {
   /**
    * Sends one same-origin request and returns its JSON body (undefined for 204). No answer is the
    * `offline` problem; 404 `not_found`; 409 `revision_conflict` is `conflict` with the server's
-   * revision; 409 `diagram_exists` is `exists` (DM-07.4); any other failure is `failed` with the
-   * server's message. A body is JSON unless `contentType` says otherwise; a failure with the
+   * revision, `diagram_exists` `exists` (DM-07.4) and `diagram_locked` `locked` (DM-12.8); any other
+   * failure is `failed` with the server's message. A body is JSON unless `contentType` says otherwise; a failure with the
    * `harmlessErrorCode` resolves to undefined.
    */
   async send<Answer>(
@@ -120,6 +120,9 @@ export class ServerRequests {
     }
     if (code === "diagram_exists") {
       return new StorageError("exists", message);
+    }
+    if (code === "diagram_locked") {
+      return new StorageError("locked", message, { serverCode: code });
     }
     return new StorageError("failed", message, { serverCode: code });
   }

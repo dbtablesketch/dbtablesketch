@@ -372,7 +372,7 @@ Stored next to the document, not inside it (server mode):
   document under a snapshot id (16 random bytes), with when it was made, last
   opened and its expiry; no owner, never changed after it is stored
 - The list fields the dashboard reads without loading the document (name,
-  description, dialect, table count), taken from it at every save, and its
+  description, dialect, table count, whether it is locked), taken from it at every save, and its
   thumbnail: a small WebP of a saved revision, rendered by the browser
   (DM-01, SV-06.12 to SV-06.14)
 - Version history (VH-01, D23 in `04-decisions.md`): tagged versions, each a

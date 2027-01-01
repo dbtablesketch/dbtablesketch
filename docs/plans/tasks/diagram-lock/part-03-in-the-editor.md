@@ -21,6 +21,10 @@ A person locks a diagram, closes it, and finds it locked in any browser.
 - Save as writes the same diagram to another place, so its file is locked as well; `copyDocument`, for a link, a template or a picture, gives a new diagram, which is unlocked.
 - Take to your AI hides the part for an answer by `answerPorts` being null (`diagram-editor.svelte`).
 - The agent's tools of the open page (`features/agent-tools/`) open the review: on a locked diagram it opens, and Apply is part 5's.
+- Part 2's core was never compiled. Hold your first push until the jobs `wasm`, `rust (ubuntu-latest)` and `rust tests (SQLite)` on `14e48fbb` have ended or have shown their errors, and mend those first, in a commit of its own that is pushed at once: `merge-changes` stands on this core and takes it over. Write the editor's half while they run.
+- Once `wasm` has passed, put its artifact into `apps/web/src/lib/core/wasm-modules/` (`gh run download <run id> -n wasm-modules -D ...`): the modules there now read format version 8, so tests that load the core fail here until then.
+- `merge-changes` changes the save path later, after this part and parts 4 and 5. Keep what Lock diagram adds to saving in one place, so that a merge can come in front of it.
+- Begin with the check runs of `14e48fbb`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

@@ -1,5 +1,6 @@
 // Every user-facing string, in one place from the start (11-ui-architecture.md, Strings and
 // localization), so adding languages later (TH-02) does not mean rewriting components.
+import { diagramLockMessages } from "./diagram-lock-messages.ts";
 
 /** A dashboard card's table count: "Empty diagram", "1 table" or "7 tables" (DM-01.7). */
 function describeDashboardTableCount(count: number): string {
@@ -117,6 +118,7 @@ export const messages = {
       "This diagram is not saved in this browser any more. It may have been deleted in another tab.",
     conflict: "This diagram was changed in another tab or browser.",
     exists: "A diagram with this id is already saved on the server.",
+    locked: diagramLockMessages.diagramIsLocked,
     offline:
       "Could not reach the server, so the diagram is not saved. Your changes are kept in this tab; try again when the connection is back.",
     failed: "Browser storage did not work this time. Try again, or use Save as.",

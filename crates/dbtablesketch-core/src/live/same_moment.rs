@@ -148,6 +148,11 @@ pub fn find_reason<'earlier>(
     earlier: &'earlier [EarlierBatch],
 ) -> Option<&'earlier EarlierBatch> {
     let is_other = |batch: &&EarlierBatch| batch.user_id.as_ref().is_none_or(|id| id != sender_id);
+    if failure.code == ErrorCode::Locked {
+        return newest_first(earlier, base_revision)
+            .filter(is_other)
+            .find(|batch| batch.written.is_about_lock());
+    }
     let details = failure.details.as_ref()?;
     let id = details.get("id").and_then(Value::as_str);
     if failure.code == ErrorCode::NotFound {

@@ -18,6 +18,8 @@ export type DiagramSummary = {
   downloadFileName?: string | null;
   /** False for a diagram on the server that the person may only look at (TM-03.6); else left out. */
   isChangeAllowed?: false;
+  /** Set while the diagram is locked, so it cannot be renamed (DM-12.8); else left out. */
+  isLocked?: true;
 };
 
 export interface StorageAdapter {
@@ -48,10 +50,11 @@ export interface StorageAdapter {
  *   it (409 `revision_conflict`); the error holds the server's revision
  * - `offline`: server mode, the request got no answer (the network or the server is down)
  * - `exists`: server mode, a new diagram's id is already on the server (409 `diagram_exists`)
+ * - `locked`: the diagram is locked against changes (DM-12; on a server 409 `diagram_locked`)
  * - `failed`: anything else
  */
 export type StorageProblem =
-  "full" | "blocked" | "not_found" | "conflict" | "offline" | "exists" | "failed";
+  "full" | "blocked" | "not_found" | "conflict" | "offline" | "exists" | "locked" | "failed";
 
 export class StorageError extends Error {
   readonly problem: StorageProblem;

@@ -22,6 +22,10 @@ Whatever is sent, a locked diagram stays as it is until somebody who may edit un
 - A batch that is sent again under its id was stored already and is confirmed, also when the diagram was locked after it.
 - The core's error `locked` becomes `diagram_locked` at the server's doors, in one place. `crates/dbtablesketch-server/src/features/proposals/applying.rs` and `applying_refused` turn a refusal of an apply into an answer: nothing is stored then, neither a version nor the proposal's new state.
 - The API and MCP read as before; `openapi/v1.json` and the types of the settings say `locked` where the settings are described. A request that makes a diagram from a whole document may bring a locked one: it is stored as it is.
+- The core compiles: `wasm` on `14e48fbb` passed, with `core.wasm` at 490,673 of 491,000 bytes, so nothing more fits into it without making something smaller. Its modules are in `apps/web/src/lib/core/wasm-modules/` now, and the tests that load the core run here.
+- Mend this first: `core-session.svelte.test.ts`, "DM-12.1 DM-12.3 the session knows the lock ...", fails with the real core: after `apply("Diagram locked", ...)` the announcer's message is empty. The lock is no step of the history, which is likely why nothing is said. A person who uses a screen reader has to hear it.
+- The Rust jobs on `14e48fbb` (CI run 53049739530) are still queued. Hold the first push until `rust (ubuntu-latest)`, `rust tests (SQLite)` and `server tests (PostgreSQL 15)` there have ended, and mend what they show in a commit of its own. That push takes part 3 along.
+- **The weekly limit**: the owner wants the work paused at 96% of it, and it was 90% at 05:13. Commit locally after each step that stands by itself, so that a pause loses nothing.
 
 ## Code
 

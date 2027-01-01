@@ -449,6 +449,7 @@ fn diagram_value(value: &DiagramValue, field: &str) -> Option<Value> {
     match value {
         DiagramValue::Name(text) | DiagramValue::Description(text) => Some(json!(text)),
         DiagramValue::Dialect(dialect) => Some(json!(dialect)),
+        DiagramValue::IsLocked(is_locked) => Some(json!(is_locked)),
         DiagramValue::Settings(_) | DiagramValue::Whole(_) => None,
     }
 }

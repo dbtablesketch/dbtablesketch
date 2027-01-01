@@ -20,7 +20,8 @@ macro_rules! diagram_list_sql {
              EXISTS (SELECT 1 FROM diagram_favorites \
              WHERE diagram_favorites.diagram_id = diagrams.id \
              AND diagram_favorites.user_id = $1), \
-             diagrams.visibility, diagrams.share_id, levels.level_rank, diagrams.folder_id \
+             diagrams.visibility, diagrams.share_id, levels.level_rank, diagrams.folder_id, \
+             diagrams.is_locked \
              FROM diagrams JOIN (",
             reached_levels_sql!(),
             ") AS levels \
@@ -135,7 +136,7 @@ pub(super) fn list_statement(place: DiagramPlace<'_>) -> (&'static str, Option<&
 /// A row of the list: `id`, `revision`, `name`, `description`, `dialect`, `table_count`,
 /// `created_at`, `updated_at`, the stored thumbnail's revision (`NULL` without one), whether the
 /// person marked it as a favorite, `visibility`, `share_id` (`NULL` while private), the person's level,
-/// from 1 for view to 4 for admin, and the folder's id (`NULL` for none).
+/// from 1 for view to 4 for admin, the folder's id (`NULL` for none) and whether the diagram is locked.
 pub(super) type DiagramListRow = (
     String,
     i64,
@@ -151,6 +152,7 @@ pub(super) type DiagramListRow = (
     Option<String>,
     i64,
     Option<String>,
+    bool,
 );
 
 /// The list from its rows, newest `updated_at` first, the newer id first on a tie. Sorted on the
@@ -189,6 +191,7 @@ pub(super) fn diagram_list_entry(
         share_id,
         level_rank,
         folder_id,
+        is_locked,
     ): DiagramListRow,
 ) -> Result<DiagramListEntry, AppError> {
     Ok(DiagramListEntry {
@@ -199,6 +202,7 @@ pub(super) fn diagram_list_entry(
             description,
             dialect,
             table_count,
+            is_locked,
         },
         created_at: read_time(&created_at)?,
         updated_at: read_time(&updated_at)?,

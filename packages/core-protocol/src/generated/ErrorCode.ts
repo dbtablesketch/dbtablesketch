@@ -3,4 +3,4 @@
 /**
  * Every error code (`errorCodes` in `envelope.ts`).
  */
-export type ErrorCode = "invalid_request" | "invalid_op" | "not_found" | "conflict" | "merge_refused" | "parse_error" | "unsupported" | "too_large" | "cancelled" | "no_document" | "internal";
+export type ErrorCode = "invalid_request" | "invalid_op" | "not_found" | "conflict" | "merge_refused" | "parse_error" | "unsupported" | "too_large" | "cancelled" | "no_document" | "locked" | "internal";

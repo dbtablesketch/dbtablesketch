@@ -253,7 +253,13 @@ async fn rt_01_9_a_batch_on_a_large_diagram_takes_at_most_20_ms_beside_storing_i
     for _ in 0..SAVE_COUNT {
         let start = Instant::now();
         let saved = service
-            .save_document(owner, &diagram.id, revision, document.clone())
+            .save_document(
+                owner,
+                &diagram.id,
+                revision,
+                document.clone(),
+                diagram.clone(),
+            )
             .await
             .expect("the document is saved");
         times.push(milliseconds_since(start));
