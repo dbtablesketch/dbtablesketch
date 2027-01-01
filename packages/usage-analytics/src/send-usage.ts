@@ -7,6 +7,8 @@ import {
   pageNames,
   usageSiteOrigin,
   type ActionName,
+  type HandedOverEvent,
+  type HandedOverName,
   type KindOfAction,
   type PageName,
   type SiteVersion,
@@ -45,15 +47,22 @@ function pathOfPage(name: string, docsPaths: readonly string[]): string | null {
   return docsPath === undefined ? null : `/docs/${docsPath}/`;
 }
 
-/** The origin of another website, and "" for our own, for an app and for none. */
+/**
+ * Told where there is nothing to tell. Google's tag may take the browser's own referrer in place of
+ * an empty one, and in the app that could hold a diagram's id. Our home page is always the same
+ * address, and Google Analytics takes it for a visit inside the site.
+ */
+const noOtherSite = `${usageSiteOrigin}/`;
+
+/** The origin of another website, and our home page for our own, for an app and for none. */
 function otherSiteOf(referrer: string): string {
   if (!URL.canParse(referrer)) {
-    return "";
+    return noOtherSite;
   }
   const { protocol, hostname, origin } = new URL(referrer);
   const ownHostname = new URL(usageSiteOrigin).hostname;
   const isOwnSite = hostname === ownHostname || hostname.endsWith(`.${ownHostname}`);
-  return /^https?:$/.test(protocol) && !isOwnSite ? origin : "";
+  return /^https?:$/.test(protocol) && !isOwnSite ? origin : noOtherSite;
 }
 
 export function createUsageSender({
@@ -65,7 +74,9 @@ export function createUsageSender({
 }: UsageSenderOptions): UsageSender {
   let pageReferrer = otherSiteOf(referrer);
 
-  function send(values: Record<string, string>): boolean {
+  function send(
+    values: Partial<Record<HandedOverName, string>> & { event: HandedOverEvent },
+  ): boolean {
     if (choice() !== "accepted") {
       return false;
     }
@@ -87,7 +98,7 @@ export function createUsageSender({
       });
       if (isCounted) {
         // The next page was reached from this one, which nobody is told.
-        pageReferrer = "";
+        pageReferrer = noOtherSite;
       }
       return isCounted;
     },

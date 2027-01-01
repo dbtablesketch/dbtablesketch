@@ -6,10 +6,15 @@ import { createUsageSender, type UsageSender } from "./send-usage";
 import {
   actionNames,
   docsPageName,
+  handedOverEvents,
+  handedOverNames,
   pageNames,
   siteVersionOf,
   type SiteVersion,
 } from "./usage-names";
+
+/** What is told where there is nothing to tell. */
+const homeAddress = "https://dbtablesketch.com/";
 
 function senderForTests({
   choice = "accepted" as UsageChoice | null,
@@ -48,21 +53,21 @@ test("WS-11.4 a page is counted by its name and a fixed address", () => {
       event: "page_counted",
       page_name: "diagram editor",
       page_address: "https://dbtablesketch.com/app/d/",
-      page_referrer: "",
+      page_referrer: homeAddress,
       site_version: "stable",
     },
     {
       event: "page_counted",
       page_name: "docs: editor/tables",
       page_address: "https://dbtablesketch.com/docs/editor/tables/",
-      page_referrer: "",
+      page_referrer: homeAddress,
       site_version: "stable",
     },
     {
       event: "page_counted",
       page_name: "docs",
       page_address: "https://dbtablesketch.com/docs/",
-      page_referrer: "",
+      page_referrer: homeAddress,
       site_version: "stable",
     },
   ]);
@@ -111,6 +116,15 @@ test("WS-11.4 every name and kind of the lists is taken", () => {
     }
   }
   expect(JSON.stringify(handedOver(page))).not.toMatch(/[?#]/);
+  const entries = handedOver(page) as Record<string, string>[];
+  const usedNames = new Set(entries.flatMap((entry) => Object.keys(entry)));
+  // measurement_id comes from loadContainer.
+  expect([...usedNames, "measurement_id"].sort()).toEqual([...handedOverNames, "event"].sort());
+  expect([...new Set(entries.map(({ event }) => event))]).toEqual([...handedOverEvents]);
+  // An empty address or referrer would let Google's tag take the browser's own.
+  for (const entry of entries.filter(({ event }) => event === "page_counted")) {
+    expect(Object.values(entry), entry.page_name).not.toContain("");
+  }
 });
 
 test("WS-11.4 what is not in the lists is refused at run time too", () => {
@@ -151,19 +165,19 @@ test("WS-11.4 what is not in the lists is refused at run time too", () => {
 test("WS-11.4 of where somebody came from only the origin of another site is told, once", () => {
   for (const [referrer, told] of [
     ["https://search.example/find?q=secret#part", "https://search.example"],
-    ["https://dbtablesketch.com/app/d/secret", ""],
-    ["https://www.dbtablesketch.com/", ""],
+    ["https://dbtablesketch.com/app/d/secret", homeAddress],
+    ["https://www.dbtablesketch.com/", homeAddress],
     ["https://notdbtablesketch.com/secret", "https://notdbtablesketch.com"],
-    ["android-app://com.example.mail/secret", ""],
-    ["no address", ""],
-    ["", ""],
+    ["android-app://com.example.mail/secret", homeAddress],
+    ["no address", homeAddress],
+    ["", homeAddress],
   ] as const) {
     const { page, sender } = senderForTests({ referrer });
     sender.countPage("home");
     sender.countPage("download");
     expect(page.dataLayer, referrer).toMatchObject([
       { page_referrer: told },
-      { page_referrer: "" },
+      { page_referrer: homeAddress },
     ]);
   }
 });

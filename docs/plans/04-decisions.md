@@ -2416,6 +2416,9 @@ are the adviser's. Criteria: WS-11 in `acceptance/08-distribution-website.md`.
   Google signals or ad personalization
 - The container reads the measurement ID from the page's data, so its file in the
   repository names no ID
+- The container's file has defaults for the address, title and referrer, and where
+  there is no other site to name the referrer is our home page, never empty. Reason:
+  Google's tag takes the browser's own value where one is missing
 - Each page and action says which version of the site it is, `site_version`: `stable`
   or `beta`, from the build's channel and nothing else
 - In the app the question has a place of its own below the page, which gives it its

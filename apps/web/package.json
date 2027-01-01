@@ -23,6 +23,7 @@
     "test:docker-smoke": "bun ../../scripts/run-exclusive.ts bunx playwright test -c playwright.docker.config.ts",
     "build:offline-versions": "bun tests/offline/build-two-versions.ts",
     "test:offline": "bun ../../scripts/run-exclusive.ts bunx playwright test -c playwright.offline.config.ts",
+    "check:live-analytics": "bun ../../scripts/run-exclusive.ts bunx playwright test -c playwright.live-analytics.config.ts",
     "test:performance": "bun ../../scripts/run-exclusive.ts bunx playwright test -c playwright.performance.config.ts",
     "test": "bunx --bun svelte-kit sync && bunx --bun vitest run"
   },

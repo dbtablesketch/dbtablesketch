@@ -51,7 +51,7 @@ async function countedPages(page: Page): Promise<Record<string, unknown>[]> {
   return entries.filter((entry) => entry.event === "page_counted");
 }
 
-function countedPage(name: string, path: string, referrer = "") {
+function countedPage(name: string, path: string, referrer = "https://dbtablesketch.com/") {
   return {
     event: "page_counted",
     page_name: name,

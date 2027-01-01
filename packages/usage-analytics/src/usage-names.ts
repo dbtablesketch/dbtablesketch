@@ -4,6 +4,28 @@
 /** The published site. Addresses are made from it and a fixed path, never read from the page. */
 export const usageSiteOrigin = "https://dbtablesketch.com";
 
+/**
+ * Everything the container may read from the page's data, and all that is ever put there beside
+ * the name of the event and Google's own start and consent. Its variables have the same names
+ * (website/analytics/tag-manager-container.json).
+ */
+export const handedOverNames = [
+  "measurement_id",
+  "page_name",
+  "page_address",
+  "page_referrer",
+  "action_name",
+  "action_kind",
+  "site_version",
+] as const;
+
+export type HandedOverName = (typeof handedOverNames)[number];
+
+/** The two events that the container's triggers wait for. */
+export const handedOverEvents = ["page_counted", "action_counted"] as const;
+
+export type HandedOverEvent = (typeof handedOverEvents)[number];
+
 /** Which of the site's two versions was used: the stable release, or the beta beside it (D13). */
 export type SiteVersion = "stable" | "beta";
 
