@@ -39,7 +39,7 @@ export const projectTrackerExample: ExamplePage = {
     },
   ],
   sqlNotes: [
-    "The MySQL text needs two changes before it runs: leave out the check tasks_not_its_own_parent, since MySQL allows none on an id that counts up by itself, and give project_members a unique key on member_id and project_id for tasks_assignee_fkey to point to.",
+    "The MySQL text has no check tasks_not_its_own_parent: MySQL allows none on an id that counts up by itself. A comment in the text says so.",
   ],
   relatedSearchPage: "postgresql-er-diagram",
 };

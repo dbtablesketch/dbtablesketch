@@ -45,7 +45,6 @@ export const onlineShopExample: ExamplePage = {
   sqlNotes: [
     "Products and tags are joined directly in the diagram. A database needs a table between them, which you add yourself: the SQL has a comment in that place.",
     "Three gaps are left in on purpose, to try the Issues panel on: reviews.customer_id has no index, shipment_events has no primary key, and deliveries.supplier_id points to no table.",
-    "The MySQL text needs two changes before it runs: uuid() in place of gen_random_uuid(), and the unique key addresses_customer_id_id_key on id first and customer_id second, in the order of the foreign key that points to it.",
   ],
   relatedSearchPage: "sql-to-er-diagram",
 };
