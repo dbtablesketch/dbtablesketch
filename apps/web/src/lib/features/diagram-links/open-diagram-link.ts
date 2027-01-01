@@ -20,6 +20,7 @@ import {
   findGithubSchemaFiles,
   type FetchFunction,
 } from "#lib/features/import-export/github-schema-files.ts";
+import { countAction } from "#lib/features/usage-analytics/count-action.ts";
 import { diagramLinkMessages } from "#lib/i18n/diagram-link-messages.ts";
 import { editorMessages } from "#lib/i18n/editor-messages.ts";
 import { messages } from "#lib/i18n/en.ts";
@@ -72,7 +73,11 @@ export async function openDiagramLink(
   if (link === null || link === "wrong_link") {
     return failure(diagramLinkMessages.wrongLink);
   }
-  return openLinkContent(link, options);
+  const result = await openLinkContent(link, options);
+  if (result.ok && !options.signal.aborted) {
+    countAction?.("shared link opened", link.kind);
+  }
+  return result;
 }
 
 /** Reads what a link holds, also when it came without an address, as an agent's text (MC-08.5). */

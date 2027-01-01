@@ -15,6 +15,7 @@ import {
   GithubFetchError,
   type FetchFunction,
 } from "#lib/features/import-export/github-schema-files.ts";
+import { countAction } from "#lib/features/usage-analytics/count-action.ts";
 import { editorMessages } from "#lib/i18n/editor-messages.ts";
 import { openedFileFromFile } from "#lib/storage/file-storage.ts";
 
@@ -303,7 +304,9 @@ export class ImportFlow {
     if (!this.reading || !this.canImport) {
       return;
     }
-    await this.source.apply(this.reading.import_id, this.conflictChoice);
+    const { import_id: importId, format } = this.reading;
+    await this.source.apply(importId, this.conflictChoice);
+    countAction?.("diagram imported", format);
     const { step } = this;
     this.#reset();
     this.step = step;

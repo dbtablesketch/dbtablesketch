@@ -9,11 +9,13 @@ import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
 import type { DocumentCopy } from "#lib/features/diagram-links/document-copy.ts";
 import { loadDocumentCopy } from "#lib/features/diagram-links/load-diagram-links.ts";
+import { countAction } from "#lib/features/usage-analytics/count-action.ts";
 import { messages } from "#lib/i18n/en.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 import { TableCap } from "#lib/state/table-cap.ts";
 import type { DiagramPlace } from "#lib/storage/diagram-place.ts";
 import type { OpenedFile } from "#lib/storage/file-storage.ts";
+import { importedFileFormat } from "#lib/storage/imported-files.ts";
 
 import { openFileInNewWindow } from "./file-transfer.ts";
 import { checkOpenedFile, type LinkedDiagramFile, type OpenedFileHandOff } from "./opened-files.ts";
@@ -60,6 +62,10 @@ export async function openFileInEditor(
     } catch (error) {
       toast.error(messages.fileOpening.couldNotOpen, { description: (error as Error).message });
       return;
+    }
+    const format = importedFileFormat(file.name);
+    if (format !== undefined) {
+      countAction?.("diagram imported", format);
     }
     showOpenWarnings(read.file.name.slice(0, -".dbts.json".length), read.warnings);
     await openInEditorPage(read.diagramId, read.file, options);

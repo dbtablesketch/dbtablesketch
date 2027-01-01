@@ -37,6 +37,7 @@ import {
 import type { LineLabels } from "#lib/features/canvas-ui/line-label.ts";
 import { loadDiagramPdfWriter } from "#lib/features/diagram-pdf/load-diagram-pdf.ts";
 import { exportDataDictionary } from "#lib/features/docs/download-data-dictionary.ts";
+import { countAction } from "#lib/features/usage-analytics/count-action.ts";
 import { editorMessages } from "#lib/i18n/editor-messages.ts";
 import { messages } from "#lib/i18n/en.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
@@ -51,7 +52,7 @@ import {
   pageWrittenFormats,
   sqlFormatDialects,
 } from "./editor-written-formats.ts";
-import type { ExportFormat } from "./export-formats.ts";
+import { isExportFormatId, type ExportFormat } from "./export-formats.ts";
 
 /** The canvas's look an Online docs image copies (EX-07.2). */
 export type CanvasLook = { gridStyle: GridStyle; lineLabels: LineLabels };
@@ -357,6 +358,36 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
     return missingCharactersNote;
   }
 
+  async function writeFile(request: ExportRequest): Promise<string | null> {
+    const { format, fileName, scope, options } = request;
+    if (format.optionsKind === "pdf") {
+      return writePdf(request);
+    }
+    if (isImageFormat(format)) {
+      await writeImage(format, fileName, scope, options);
+      return null;
+    }
+    if (format.optionsKind === "diagramHtml") {
+      await writeHtmlFile(request);
+      return null;
+    }
+    if (format.id === "dataDictionaryPdf") {
+      await exportDataDictionary(await readDocument(), tableIdsInScope(scope, index), fileName);
+      return null;
+    }
+    const coreFormat = coreFormatFor(format, session.dialect);
+    if (!coreFormat) {
+      throw new Error(labels.notInEditorYet(format.id));
+    }
+    const file = await session.exportFile(
+      coreFormat,
+      coreScopeFor(scope),
+      coreOptionsFor(format, options),
+    );
+    downloadFile(fileName, file.bytes, file.mime);
+    return null;
+  }
+
   return {
     prepare: () => void prepareExportModule(),
     canWrite,
@@ -373,33 +404,11 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
     htmlFileAddress: () => staticAppAddress,
     imageSize: (scope, scale) => imageSizeOf(boundsOfEntries(entriesInScope(scope, index)), scale),
     write: async (request) => {
-      const { format, fileName, scope, options } = request;
-      if (format.optionsKind === "pdf") {
-        return writePdf(request);
+      const note = await writeFile(request);
+      if (isExportFormatId(request.format.id)) {
+        countAction?.("diagram exported", request.format.id);
       }
-      if (isImageFormat(format)) {
-        await writeImage(format, fileName, scope, options);
-        return null;
-      }
-      if (format.optionsKind === "diagramHtml") {
-        await writeHtmlFile(request);
-        return null;
-      }
-      if (format.id === "dataDictionaryPdf") {
-        await exportDataDictionary(await readDocument(), tableIdsInScope(scope, index), fileName);
-        return null;
-      }
-      const coreFormat = coreFormatFor(format, session.dialect);
-      if (!coreFormat) {
-        throw new Error(labels.notInEditorYet(format.id));
-      }
-      const file = await session.exportFile(
-        coreFormat,
-        coreScopeFor(scope),
-        coreOptionsFor(format, options),
-      );
-      downloadFile(fileName, file.bytes, file.mime);
-      return null;
+      return note;
     },
   };
 }

@@ -19,9 +19,11 @@ export {
   actionNames,
   docsPageName,
   pageNames,
+  siteVersionOf,
   usageSiteOrigin,
   type ActionName,
   type DocsPageName,
   type KindOfAction,
   type PageName,
+  type SiteVersion,
 } from "./usage-names";

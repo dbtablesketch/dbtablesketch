@@ -302,6 +302,19 @@ export function guidedTourProblems(buildFolder: string): string[] {
   });
 }
 
+/** What only the usage analytics have in their scripts: where Google's container is loaded from. */
+const usageAnalyticsMark = "googletagmanager.com";
+
+/**
+ * One line per script with a part of the usage analytics (WS-11.1). Only a deploy's static build has
+ * them, and what is measured here is none: a build for a server, or one without the IDs.
+ */
+export function usageAnalyticsTraces(buildFolder: string): string[] {
+  return scriptsWith(buildFolder, allScriptsOf(buildFolder), usageAnalyticsMark).map(
+    (scriptPath) => `${scriptPath}: the build has the usage analytics (WS-11.1)`,
+  );
+}
+
 export type WasmSizes = {
   coreGzipBytes: number;
   importGzipBytes: number;
@@ -441,7 +454,7 @@ if (import.meta.main) {
       console.log(`${panel.name}: ${panelGzipBytes} bytes gzip (budget ${budgetBytes})`);
       return serverPanelSizeProblems(panel, panelGzipBytes, budgetBytes);
     });
-    panelProblems.push(...guidedTourProblems(buildFolder));
+    panelProblems.push(...guidedTourProblems(buildFolder), ...usageAnalyticsTraces(buildFolder));
     if (panelProblems.length > 0) {
       console.error(panelProblems.join("\n"));
       process.exit(1);
@@ -489,6 +502,7 @@ if (import.meta.main) {
     ...serverPanelTraces(buildFolder, assistantPanel),
     ...serverPanelTraces(buildFolder, proposalsPanel),
     ...guidedTourProblems(buildFolder),
+    ...usageAnalyticsTraces(buildFolder),
   ];
   if (problems.length > 0) {
     console.error(problems.join("\n"));

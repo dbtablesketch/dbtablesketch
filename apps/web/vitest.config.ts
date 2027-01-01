@@ -16,6 +16,8 @@ export default defineConfig({
   resolve: {
     alias: [{ find: /^@dbtablesketch\/ui\/(.+)\.js$/, replacement: `${uiLibrary}/$1.ts` }],
   },
+  // The actions of a test are counted nowhere (WS-11.1), as in a build without the IDs.
+  define: { __HAS_USAGE_ANALYTICS__: "false" },
   test: {
     include: ["src/**/*.test.ts", "tests/design-parity/**/*.test.ts"],
   },

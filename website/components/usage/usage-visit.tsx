@@ -15,7 +15,7 @@ import { currentChoice, giveChoice, subscribeToChoice } from "@/lib/usage/usage-
 import { UsageQuestion } from "./usage-question";
 
 /** Asks once, and counts the pages of a visitor who agreed (WS-11.2 to WS-11.4). */
-export function UsageVisit({ googleIds, storageName, docsPaths }: UsageSettings) {
+export function UsageVisit({ googleIds, storageName, siteVersion, docsPaths }: UsageSettings) {
   const pagePath = usePathname();
   const choice = useSyncExternalStore(subscribeToChoice, () => currentChoice(storageName));
   const wasAccepted = useRef(false);
@@ -24,6 +24,7 @@ export function UsageVisit({ googleIds, storageName, docsPaths }: UsageSettings)
       page: window,
       choice: () => currentChoice(storageName),
       referrer: document.referrer,
+      siteVersion,
       docsPaths,
     }),
   );

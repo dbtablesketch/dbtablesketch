@@ -4,9 +4,11 @@
 // document is in a chunk of its own, loaded when it is chosen (TP-01.6).
 import type { Dialect } from "@dbtablesketch/core-protocol";
 
+export type DiagramTemplateId = "online-shop" | "blog" | "project-tracker" | "booking" | "school";
+
 export type DiagramTemplate = {
   /** The file's name without its extension. */
-  id: string;
+  id: DiagramTemplateId;
   /** The document's own name, which the new diagram gets too. */
   name: string;
   /** The line on the card. */

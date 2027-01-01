@@ -165,6 +165,15 @@ jobs:
           name: website-playwright-results
           path: website/test-results/
           retention-days: 1
+      # The question whether visits may be counted (WS-11.2), for a person to look at.
+      - if: always() && needs.changes.outputs.website == 'true'
+        name: Pictures of the website's usage question
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: usage-question-pictures-website
+          path: website/test-results/**/usage-question-*.png
+          if-no-files-found: ignore
+          retention-days: 3
       - if: needs.changes.outputs.is_deploy == 'true' && needs.changes.outputs.website == 'true'
         name: Upload the site for GitHub Pages
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

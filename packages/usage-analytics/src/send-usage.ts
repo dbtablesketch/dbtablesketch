@@ -9,6 +9,7 @@ import {
   type ActionName,
   type KindOfAction,
   type PageName,
+  type SiteVersion,
 } from "./usage-names";
 
 export type UsageSenderOptions = {
@@ -18,6 +19,8 @@ export type UsageSenderOptions = {
   choice: () => UsageChoice | null;
   /** `document.referrer`, of which only the origin of another site is passed on. */
   referrer: string;
+  /** Told with every page and action, from `siteVersionOf`. */
+  siteVersion: SiteVersion;
   /** The paths below `/docs/` that the site has, from its build; none for the app. */
   docsPaths?: readonly string[];
 };
@@ -57,6 +60,7 @@ export function createUsageSender({
   page,
   choice,
   referrer,
+  siteVersion,
   docsPaths = [],
 }: UsageSenderOptions): UsageSender {
   let pageReferrer = otherSiteOf(referrer);
@@ -65,7 +69,7 @@ export function createUsageSender({
     if (choice() !== "accepted") {
       return false;
     }
-    (page.dataLayer ??= []).push(values);
+    (page.dataLayer ??= []).push({ ...values, site_version: siteVersion });
     return true;
   }
 

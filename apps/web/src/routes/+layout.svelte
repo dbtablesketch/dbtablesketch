@@ -1,7 +1,7 @@
 <script lang="ts">
   import "../app.css";
 
-  import { onMount, type Snippet } from "svelte";
+  import { onMount, type Component, type Snippet } from "svelte";
 
   import { page } from "$app/state";
 
@@ -13,6 +13,7 @@
   import { provideOpenedFileHandOff } from "#lib/features/diagrams/opened-files.ts";
   import { providePendingImportHandOff } from "#lib/features/diagrams/pending-imports.ts";
   import { sourceLink } from "#lib/features/source-code/source-link.svelte.ts";
+  import { loadUsageVisitWhenIdle } from "#lib/features/usage-analytics/load-usage-analytics.ts";
   import { createDiagramPlace } from "#lib/storage/diagram-place.ts";
   import {
     createBrowserAppStorage,
@@ -31,12 +32,15 @@
   providePendingImportHandOff();
   // An embed (SH-03) loads nothing ahead and asks for no link in somebody else's page.
   const isEmbed = isServerMode && page.route.id?.startsWith("/embed/") === true;
+  /** Asks whether visits may be counted and counts them (WS-11), in the published app alone. */
+  let UsageVisit = $state.raw<Component | null>(null);
   onMount(() => {
     if (isEmbed) {
       return;
     }
     // Loads the code the app fetches on demand once the first page is idle (PG-10.2).
     prefetchAppCodeWhenIdle();
+    void loadUsageVisitWhenIdle?.().then((loaded) => (UsageVisit = loaded?.default ?? null));
     // Server mode asks the server for its source link once (SV-09.3); the static build keeps its own.
     if (isServerMode) {
       void sourceLink.askServer();
@@ -51,3 +55,6 @@
 />
 <Toaster position="bottom-center" />
 {@render children()}
+{#if UsageVisit}
+  <UsageVisit />
+{/if}

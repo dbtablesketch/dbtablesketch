@@ -13,6 +13,7 @@
   import EditorStatePage from "#lib/features/shell/editor-state-page.svelte";
   import { createDiagramFromTemplate } from "#lib/features/templates/create-diagram-from-template.ts";
   import { diagramTemplates } from "#lib/features/templates/diagram-templates.ts";
+  import { countAction } from "#lib/features/usage-analytics/count-action.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { useAppStorage, useDiagramPlace } from "#lib/storage/storage-context.ts";
 
@@ -24,7 +25,9 @@
   const place = useDiagramPlace();
   provideEditorHost(new EditorHost(() => page));
 
-  const tour = new GuidedTour(tourSteps({ isOnServer: isServerMode }));
+  const tour = new GuidedTour(tourSteps({ isOnServer: isServerMode }), () =>
+    countAction?.("tour finished"),
+  );
 
   async function openExample(): Promise<string> {
     const template = diagramTemplates.find(({ id }) => id === "online-shop");
@@ -37,6 +40,7 @@
       now: currentTimeIso,
     });
     noteUnchangedTemplateDiagram(diagramId, place, storage.rememberedValues);
+    countAction?.("tour started");
     return diagramId;
   }
   const opening = openExample();

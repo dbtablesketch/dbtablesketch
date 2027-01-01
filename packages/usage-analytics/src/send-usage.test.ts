@@ -3,15 +3,28 @@ import { expect, test } from "vitest";
 import type { UsageChoice } from "./choice";
 import { handedOver, pageForTests } from "./page-for-tests";
 import { createUsageSender, type UsageSender } from "./send-usage";
-import { actionNames, docsPageName, pageNames } from "./usage-names";
+import {
+  actionNames,
+  docsPageName,
+  pageNames,
+  siteVersionOf,
+  type SiteVersion,
+} from "./usage-names";
 
 function senderForTests({
   choice = "accepted" as UsageChoice | null,
   referrer = "",
   docsPaths = ["editor/tables"],
+  siteVersion = "stable" as SiteVersion,
 } = {}) {
   const { page } = pageForTests();
-  const sender = createUsageSender({ page, choice: () => choice, referrer, docsPaths });
+  const sender = createUsageSender({
+    page,
+    choice: () => choice,
+    referrer,
+    siteVersion,
+    docsPaths,
+  });
   return { page, sender };
 }
 
@@ -36,18 +49,21 @@ test("WS-11.4 a page is counted by its name and a fixed address", () => {
       page_name: "diagram editor",
       page_address: "https://dbtablesketch.com/app/d/",
       page_referrer: "",
+      site_version: "stable",
     },
     {
       event: "page_counted",
       page_name: "docs: editor/tables",
       page_address: "https://dbtablesketch.com/docs/editor/tables/",
       page_referrer: "",
+      site_version: "stable",
     },
     {
       event: "page_counted",
       page_name: "docs",
       page_address: "https://dbtablesketch.com/docs/",
       page_referrer: "",
+      site_version: "stable",
     },
   ]);
 });
@@ -57,9 +73,30 @@ test("WS-11.4 an action is counted by its name and its kind", () => {
   expect(sender.countAction("diagram exported", "png")).toBe(true);
   expect(sender.countAction("tour started")).toBe(true);
   expect(handedOver(page)).toEqual([
-    { event: "action_counted", action_name: "diagram exported", action_kind: "png" },
-    { event: "action_counted", action_name: "tour started", action_kind: "" },
+    {
+      event: "action_counted",
+      action_name: "diagram exported",
+      action_kind: "png",
+      site_version: "stable",
+    },
+    {
+      event: "action_counted",
+      action_name: "tour started",
+      action_kind: "",
+      site_version: "stable",
+    },
   ]);
+});
+
+test("WS-11.4 the site's version is stable or beta, and nothing else of the build", () => {
+  expect(siteVersionOf("stable")).toBe("stable");
+  for (const buildChannel of ["beta", "dev", "my-secret-build", "", null]) {
+    expect(siteVersionOf(buildChannel)).toBe("beta");
+  }
+  const { page, sender } = senderForTests({ siteVersion: "beta" });
+  sender.countPage("home");
+  sender.countAction("tour started");
+  expect(page.dataLayer).toMatchObject([{ site_version: "beta" }, { site_version: "beta" }]);
 });
 
 test("WS-11.4 every name and kind of the lists is taken", () => {
@@ -143,7 +180,12 @@ test("WS-11.2 without an Accept nothing is handed over", () => {
 test("WS-11.3 a choice that is taken back holds from the next count on", () => {
   const { page } = pageForTests();
   let choice: UsageChoice = "accepted";
-  const sender = createUsageSender({ page, choice: () => choice, referrer: "" });
+  const sender = createUsageSender({
+    page,
+    choice: () => choice,
+    referrer: "",
+    siteVersion: "stable",
+  });
   expect(sender.countPage("home")).toBe(true);
   choice = "declined";
   expect(sender.countPage("download")).toBe(false);

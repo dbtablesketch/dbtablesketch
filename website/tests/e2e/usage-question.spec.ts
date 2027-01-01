@@ -57,6 +57,7 @@ function countedPage(name: string, path: string, referrer = "") {
     page_name: name,
     page_address: `https://dbtablesketch.com${path}`,
     page_referrer: referrer,
+    site_version: "beta",
   };
 }
 
@@ -115,6 +116,30 @@ test("WS-11.2 both answers look the same, the keyboard reaches them and axe find
   await page.keyboard.press("Enter");
   await expect(questionOf(page)).toHaveCount(0);
 });
+
+for (const colorScheme of ["light", "dark"] as const) {
+  for (const [windowName, viewport] of [
+    ["phone", { width: 360, height: 740 }],
+    ["desktop", { width: 1280, height: 800 }],
+  ] as const) {
+    test(`WS-11.2 the question is seen whole on a ${windowName} in ${colorScheme}`, async ({
+      page,
+      context,
+    }, testInfo) => {
+      await watchOtherSites(context);
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await page.goto(`${basePath}/`);
+      await expect(questionOf(page)).toBeInViewport({ ratio: 1 });
+      await expect(answerButton(page, "Accept")).toBeInViewport({ ratio: 1 });
+      await expect(answerButton(page, "No thanks")).toBeInViewport({ ratio: 1 });
+      // Kept in the job's artifact (website.yml), for a person to look at.
+      await page.screenshot({
+        path: testInfo.outputPath(`usage-question-website-${windowName}-${colorScheme}.png`),
+      });
+    });
+  }
+}
 
 test("WS-11.2 on a phone the whole page can be read beside the question", async ({
   page,

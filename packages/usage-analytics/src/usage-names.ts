@@ -4,6 +4,14 @@
 /** The published site. Addresses are made from it and a fixed path, never read from the page. */
 export const usageSiteOrigin = "https://dbtablesketch.com";
 
+/** Which of the site's two versions was used: the stable release, or the beta beside it (D13). */
+export type SiteVersion = "stable" | "beta";
+
+/** From the channel of a build. Every build but a stable release's comes from `develop`. */
+export function siteVersionOf(buildChannel: string | null): SiteVersion {
+  return buildChannel === "stable" ? "stable" : "beta";
+}
+
 /** The pages and tools, each with the address it is counted under. */
 export const pageNames = {
   home: "/",

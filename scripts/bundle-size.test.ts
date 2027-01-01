@@ -15,6 +15,7 @@ import {
   serverPanelGzipBytes,
   serverPanelSizeProblems,
   serverPanelTraces,
+  usageAnalyticsTraces,
   wasmProblems,
   wasmSizes,
 } from "./bundle-size";
@@ -281,6 +282,17 @@ describe("the Proposals panel", () => {
     const withPanel = writeBuild("static-with-proposals", serverBuild);
     expect(serverPanelTraces(withPanel, proposalsPanel)).toHaveLength(3);
   });
+});
+
+test("WS-11.1 a build without the IDs has no script of the usage analytics", () => {
+  expect(usageAnalyticsTraces(writeBuild("not-counted", fakeBuild))).toEqual([]);
+  const counted = writeBuild("counted", {
+    ...fakeBuild,
+    "_app/immutable/chunks/usage.js": 'export const a="https://www.googletagmanager.com/gtm.js";',
+  });
+  expect(usageAnalyticsTraces(counted)).toEqual([
+    "_app/immutable/chunks/usage.js: the build has the usage analytics (WS-11.1)",
+  ]);
 });
 
 describe("the guided tour", () => {

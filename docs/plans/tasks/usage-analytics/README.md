@@ -71,7 +71,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 What may be sent (2027-01-01; CI on its commit still open)
 - [x] Part 2 On the website (2027-01-01; CI on its commit still open)
-- [ ] Part 3 In the app
+- [x] Part 3 In the app (2027-01-01; CI on its commit still open)
 - [ ] Part 4 The container, and ready
 
 ## Decisions
@@ -88,31 +88,28 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D10 (2027-01-01, part 1): WS-02.2 stays ticked with its new words. Reason: WS-02 is Accepted, and an unticked criterion would fail the acceptance check; its test still proves what it says without IDs.
 - D11 (2027-01-01, part 2): `/privacy/` and its footer link are in every build of the site. Without the IDs the page says that Google Analytics is not used. Reason: a deploy is right before and after the owner fills the IDs in, and the sitemap and links stay the same.
 - D12 (2027-01-01, part 2): the builds read `GOOGLE_TAG_MANAGER_ID` and `GOOGLE_ANALYTICS_ID` through `scripts/google-ids.ts` and pass them on as `NEXT_PUBLIC_...` and `PUBLIC_...` only when both are IDs. They are in the name of the tagged app's build, so once they are set a pull request builds the stable app without them itself and no longer takes the one `develop` kept.
+- D13 (2027-01-01, part 3): `site_version` goes with every page and action, `stable` or `beta` (`siteVersionOf`). Every channel but `stable` is `beta`, also that of a site with one version alone. Reason: the adviser asked for it, and a fixed pair cannot tell more.
+- D14 (2027-01-01, part 3): opening or dropping an SQL, DBML or schema.rb file counts as `diagram imported`; opening a `.dbts.json` file counts as nothing. Only a Save a person asks for is counted, not autosave. A tools page counts `diagram created`. Reason: autosave would drown the rest, and the lists have no name for opening a file.
+- D15 (2027-01-01, part 3): the app's Playwright tests are in `apps/web/tests/offline/`, on a fourth build there with made-up IDs, and not in `tests/e2e/` as part 3 said. Reason: that job already makes builds of its own, so no new CI job and no new required check is needed.
 
 ## Handoff
 
-- Done: parts 1 and 2. The website asks once when the page is idle (`website/components/usage/`), counts its pages by `countedPageName`, and has `/privacy/` with the button that changes the choice. The workflow gives the IDs to both builds only on a deploy.
-- Checked on the laptop: eslint on the changed TypeScript, the package's 21 tests, and the changed unit tests of the scripts and the website. Not run: type checks, any Next build, Playwright (`usage-question.spec.ts` on the new fixture build `with-usage-analytics`, `usage-question-absent.spec.ts` on the builds with and without a release, the changed WS-02.2 test). Nobody has looked at the bar in a browser yet.
-- CI: part 1's commit `6ab723b3` had no failed check when part 2 was pushed, but many were still queued, and the push cancels them. Read the check runs of part 2's commit first: type checks, the `js` job's size and `website build`.
-- Checked by the adviser on 2027-01-01: the privacy page, the workflow's IDs and the handoff were read; nothing of it has run in CI or been looked at yet
-- Left: parts 3 and 4.
-- For part 3:
-  - The app's build gets `PUBLIC_GOOGLE_TAG_MANAGER_ID` and `PUBLIC_GOOGLE_ANALYTICS_ID` in static mode, from `appBuildEnvironment`; without IDs they are not there at all. Check them with `googleIdsOf` again.
-  - `googleIdsOf(containerId, measurementId)` gives null for a missing or `not-set` ID: then show and load nothing.
-  - `visitorOf(window, storageName)`, then `shouldAsk`, `readChoice` and `keepChoice`. The app's name is `appUsageChoiceName` (`apps/web/src/lib/features/usage-analytics/usage-choice-name.ts`).
-  - Accept: `keepChoice`, `loadContainer(window, ids, choice)`, then `countPage` for the open page. Taking it back: `keepChoice`, then `stopUsageAnalytics(window, ids)`.
-  - `createUsageSender({ page: window, choice, referrer: document.referrer })` once per load; `choice` is a function that reads the kept answer each time.
-  - Pattern to follow: `website/lib/usage/usage-choice-store.ts` (listens to `storage` for other tabs and `pageshow` for Back, and takes an answer the browser does not keep as No thanks until the next load) and `website/components/usage/usage-visit.tsx` (stops only when the choice was accepted before).
-  - Use the website's words: "May we count which pages and tools you use, with Google Analytics and its cookies?", Accept, No thanks, and What is counted, which leads to `/privacy/`.
-  - `/privacy/` already says that the app counts from the same answer and that actions are counted: both are true only once part 3 is in.
-  - The website's e2e tests answer the question with No thanks in both apps (`first-visit-in-both-apps.ts`). The app's own e2e builds have no IDs.
-  - The actions and kinds are in `usage-names.ts`; `diagram created` has the dialect, and a template is `template opened` with its id. A test compares them with the app's own lists.
+- Done: parts 1 to 3. The app asks the website's question once it is idle, counts its pages by their route and its actions where they succeed, and has the choice in Preferences, in the shared dialog. A build for a server, the dev server and a build without the IDs have none of the code.
+- CI: open on part 3's commit. Of part 2's commit `f35dec71`, `website build` passed (with its Playwright tests), and nothing had failed when part 3 was pushed; its `js` job (type checks, size), `offline app` and most e2e shards had not run, and the push cancels them. Part 3 had nothing to mend.
+- Checked on the laptop: eslint on the changed files, the package's 22 tests, the changed script tests, and 681 unit tests of the app's changed features, with the core's WebAssembly from CI's `wasm-modules` artifact (now in the git-ignored `apps/web/src/lib/core/wasm-modules`).
+- Not run yet: svelte-check, every build, and all Playwright, so `apps/web/tests/offline/usage-analytics.spec.ts` and the website's new pictures have never run. Read `js`, `offline app` and `website build` first.
+- First load: no numbers yet, since no build ran. The `js` job's size step has them for a build without the IDs (before: 186,104 first load, 1,196,913 in all). The `offline app` job, step "Two versions of the app", prints both for a build with the IDs and fails when the first load grows by more than 600 bytes (`scripts/usage-analytics-size.ts`). Write the numbers here.
+- Pictures of the question, in light and dark, at 360 px and on a desktop, kept three days whether the tests pass or not: artifact `usage-question-pictures-app` (CI, job `offline app`; start page and editor) and `usage-question-pictures-website` (Website, job `website build`). Nobody has looked at them yet.
+- Left: part 4.
 - For part 4:
-  - What is handed over is `measurement_id`, then `page_counted` with `page_name`, `page_address`, `page_referrer`, and `action_counted` with `action_name`, `action_kind`. There is no title, so the tag's page title should be `page_name`. `page_referrer` is "" when there is nothing to tell: check that Google's tag does not fall back to `document.referrer` then (verify), since in the app that could be an address of our own with a diagram's id.
+  - What is handed over is `measurement_id`, then `page_counted` with `page_name`, `page_address`, `page_referrer`, `site_version`, and `action_counted` with `action_name`, `action_kind`, `site_version`. There is no title, so the tag's page title should be `page_name`.
+  - Google's tag takes the page's real address and title by itself when it is given none (verify), and in the app these are a diagram's id and name. So every tag, the configuration too, must set the address to `page_address` and the title to `page_name`, and send no page view of its own. An action comes without `page_address`: the data layer keeps the last page's, which was handed over before it unless the page is not counted. Check what an action sends then.
+  - `page_referrer` is "" when there is nothing to tell: check that Google's tag does not fall back to `document.referrer` then (verify), since in the app that could be an address of our own with a diagram's id.
+  - The tests use a stand-in for Google's script, so they prove what we hand over and not what the real container sends. WS-11.5's steps for the owner should look at the real requests in the editor (D7).
   - `/privacy/` promises only these. The owner's steps must turn off Enhanced measurement in the Google Analytics data stream, which by itself counts scrolls, outbound links and searches from the page's real address, and keep Google signals off.
   - `/privacy/` names two cookies, `_ga` and `_ga_<ID>`, for up to two years, by Google's help page (answer 11397207).
-- For the adviser: the beta under `/next/` keeps its own answer (D8), but its pages are counted under the same names and addresses as the stable site's, since the lists have no channel. Say so if the two should be told apart.
+  - A new route of the app fails `usage-pages.test.ts` until it has a name or is a server's.
 - For the adviser: `roadmap-issue-numbers.json` names #1568 for WS-11 (the sync's state may lack the hash and the item), so the next sync makes no double. It replaces the title and text of #1568 by the plan's and puts it on the board. `PROGRESS.md` still says 339 features and 1453 criteria; it is 340 and 1459.
-- Decisions: D1 to D12.
-- Files: `packages/usage-analytics/`, `scripts/google-ids.ts`, `website/lib/usage/`, `website/components/usage/`, `website/app/privacy/`, `website/tests/e2e/usage-question*.spec.ts`, `.github/workflows/website.yml`, `apps/web/src/lib/features/usage-analytics/`, and the plan docs.
+- Decisions: D1 to D15.
+- Files: `packages/usage-analytics/`, `apps/web/src/lib/features/usage-analytics/`, `apps/web/src/lib/i18n/usage-analytics-messages.ts`, `apps/web/src/routes/+layout.svelte`, `apps/web/vite.config.ts`, `apps/web/tests/offline/` (`app-versions.ts`, `build-two-versions.ts`, `usage-analytics.spec.ts`), `scripts/google-ids.ts`, `scripts/bundle-size.ts`, `scripts/usage-analytics-size.ts`, `website/lib/usage/`, `website/components/usage/`, `website/app/privacy/`, `website/tests/e2e/usage-question*.spec.ts`, `.github/workflows/ci.yml` and `website.yml`, and the plan docs.
 - Open questions: none.
