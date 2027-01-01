@@ -86,7 +86,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - Done: parts 1 to 4. Part 4 looked at the page at 320, 390, 768, 1024, 1256 and 1440, light and dark. Nothing is cut off and nothing scrolls sideways. Three headings took three lines at 390, so they are shorter now: "PostgreSQL and MySQL ER diagrams", "A free database design tool" and "Design databases together, self-hosted". Section headings balance their lines (`text-balance` in `section-heading.tsx`), so none leaves one word alone on a phone. The features' text says "with no account" again, which its heading no longer does.
 - Pictures for the owner: `~/prefetch/dbtablesketch/landing-seo/pictures/for-the-owner/`. `page-light.png` and `page-dark.png` show the page as it goes live, without the support block; `support.png` shows the last section with a made-up address; `questions.png` has one question open; `phone.png` is the hero and three sections at 390. Every section at 390 and 1256 is one folder up.
-- CI: the pull request is marked ready only after every check on its head commit passed; its description has the Lighthouse scores of that run. The newest run on `develop` (53169049338) had 100 in performance, accessibility, best practices and SEO.
+- CI: the first run on part 4 failed on the formatting of `section-heading.tsx`, which is mended. The pull request is marked ready only after every check on its head commit passed; its description has the Lighthouse scores of that run. The newest run on `develop` (53169049338) had 100 in performance, accessibility, best practices and SEO.
 - Left: no part. The owner looks at the pictures before the merge (D5). The support block stays hidden until there is an address (D4).
 
 For the owner, the headings:
