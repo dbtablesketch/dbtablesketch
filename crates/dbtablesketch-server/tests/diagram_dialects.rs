@@ -299,7 +299,7 @@ async fn new_issues(server: &SharingServer, diagram_id: &str, proposal_id: &str)
     let issues = &review["new_issues"];
     ["errors", "warnings"]
         .iter()
-        .flat_map(|severity| issues[severity].as_array().expect("a list"))
+        .flat_map(move |severity| issues[*severity].as_array().expect("a list"))
         .map(|issue| issue["message"].as_str().expect("a message").to_owned())
         .collect()
 }
