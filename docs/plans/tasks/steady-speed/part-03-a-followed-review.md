@@ -15,6 +15,12 @@ Opening a review of 200 changed tables among 2,000 and following ten changes a s
 - Each review reads whole documents: `compareReviewedPatch` in `reviewed-changes.ts` parses the base once and the answer twice, and `draw` in `change-review.svelte` writes the document as JSON again and opens it in the session the review draws from. While somebody else changes the diagram, the next review is drawn as soon as the last one is.
 - The steps are separate tasks already (`nextTask`). What is left is the length of each step and the garbage of all of them.
 - In the second attempt of `perf-1498.txt` (from line 1898 on) `Worker.onmessage` had 313 ms in 7 frames while following, and a timer 133 ms in 4.
+- CI on `ec1809c4` passed. The commit after it changes only this plan, so its runs were cancelled: a cancelled or red summary job on it means nothing.
+- Nothing of this task is waiting for a run now, so your first push is free: push the first cure as soon as it is written, since the samples need it.
+- Keep what PR-03.6 and PR-03.7 promise: a review that is drawn less often must still end on the newest state. A test has to show it.
+- The CI queue is long (up to an hour for a run). Look first at part 2's numbers for PR-03.7 in Handoff, which are of the same app, before you ask for a new set of samples.
+- The weekly usage of the owner's account is near its limit until 08:00 on 2027-01-01. If the adviser tells you to stop, commit what you have, write Handoff and end.
+- Begin with the check runs of `1515321e`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

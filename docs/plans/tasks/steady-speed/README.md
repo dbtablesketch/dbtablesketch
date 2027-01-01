@@ -93,7 +93,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - The sampling job measures all three tests again. To compare two apps, its comment says what to add.
 
 - Done: part 1. The log of each counted attempt of AI-03.4 (the text), PR-03.7 and PF-01.5 names the collections in its long tasks and the longest one outside them (`apps/web/tests/performance/garbage-collections.ts`), and a fixed piece of work is timed before and after each test. No limit, number of attempts or size of a measurement changed.
-- Checked by the adviser on the commits, the table of samples against its two runs' numbers, and that no limit changed
+- Checked by the adviser on the commits, the check runs of `ec1809c4` (all passed) and the samples in Handoff; no limit changed.
 - Left: parts 3 and 4. Part 3 begins with the check runs of the commit it starts from.
 - Decisions: D1 to D5.
 - Files: `garbage-collections.ts` and its test (`.test.ts`, since a `.spec.ts` there must hold a budget), the three speed specs, `canvas-speed-pages.ts`, `long-task-steps.ts`. Temporary (D4): `speed-samples.yml` and the count in `workflow-gates.test.ts`.
