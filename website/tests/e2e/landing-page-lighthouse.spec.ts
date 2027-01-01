@@ -1,4 +1,4 @@
-// WS-10.3: Lighthouse scores the landing page at least 90 in performance, accessibility, best practices and SEO, the median of three runs with Lighthouse's default (mobile) settings, against Playwright's Chromium over a remote debugging port (website-tests plan, D2 and D3).
+// WS-10.3: Lighthouse scores the landing page, and one of the search pages (#1586), which share one layout, at least 90 in performance, accessibility, best practices and SEO, the median of three runs with Lighthouse's default (mobile) settings, against Playwright's Chromium over a remote debugging port (website-tests plan, D2 and D3).
 import { createServer } from "node:net";
 
 import { chromium, expect, test } from "@playwright/test";
@@ -9,6 +9,11 @@ import { basePath, siteOrigin } from "../../playwright.config";
 const minimumScore = 0.9;
 const runCount = 3;
 const lighthouseCategories = ["performance", "accessibility", "best-practices", "seo"] as const;
+
+const measuredPages = [
+  { name: "the landing page", path: "/" },
+  { name: "the AI ER diagram page", path: "/ai-er-diagram/" },
+] as const;
 
 type LighthouseCategoryId = (typeof lighthouseCategories)[number];
 
@@ -71,67 +76,69 @@ function costliestAudits(
 }
 
 test.describe("Lighthouse budgets", () => {
-  // eslint-disable-next-line no-empty-pattern -- Playwright needs the fixture object pattern to pass testInfo.
-  test("WS-10.3 the landing page scores at least 90 in Lighthouse performance, accessibility, best practices and SEO", async ({}, testInfo) => {
-    test.setTimeout(300_000);
-    const port = await findFreePort();
-    // channel "chromium": full Chromium in new headless mode, which Lighthouse expects, not the headless shell.
-    const browser = await chromium.launch({
-      channel: "chromium",
-      args: [`--remote-debugging-port=${port}`],
+  for (const { name, path } of measuredPages) {
+    // eslint-disable-next-line no-empty-pattern -- Playwright needs the fixture object pattern to pass testInfo.
+    test(`WS-10.3 ${name} scores at least 90 in Lighthouse performance, accessibility, best practices and SEO`, async ({}, testInfo) => {
+      test.setTimeout(300_000);
+      const port = await findFreePort();
+      // channel "chromium": full Chromium in new headless mode, which Lighthouse expects, not the headless shell.
+      const browser = await chromium.launch({
+        channel: "chromium",
+        args: [`--remote-debugging-port=${port}`],
+      });
+      try {
+        const pageUrl = `${siteOrigin}${basePath}${path}`;
+        const scoresByCategory = new Map<LighthouseCategoryId, number[]>(
+          lighthouseCategories.map((categoryId) => [categoryId, []]),
+        );
+        let lastResult: Result | undefined;
+        for (let runNumber = 1; runNumber <= runCount; runNumber += 1) {
+          lastResult = await runLighthouse(pageUrl, port);
+          for (const categoryId of lighthouseCategories) {
+            scoresByCategory.get(categoryId)?.push(lastResult.categories[categoryId]?.score ?? 0);
+          }
+        }
+        const finalResult = lastResult;
+        if (finalResult === undefined) {
+          throw new Error("Lighthouse returned no result");
+        }
+        const summary = lighthouseCategories.map((categoryId) => {
+          const runs = scoresByCategory.get(categoryId) ?? [];
+          return {
+            categoryId,
+            median: medianScore(runs),
+            runs,
+            costliestAudits: costliestAudits(finalResult, categoryId, 5),
+          };
+        });
+        // Printed so CI's log shows the scores (part 3 reads them), and attached to the report.
+        const scoreLine = summary
+          .map(
+            (entry) =>
+              `${entry.categoryId} ${Math.round(entry.median * 100)} (runs ${entry.runs
+                .map((score) => Math.round(score * 100))
+                .join(", ")})`,
+          )
+          .join("; ");
+        console.log(`Lighthouse ${pageUrl}: ${scoreLine}`);
+        for (const entry of summary) {
+          if (entry.median < minimumScore) {
+            console.log(`  ${entry.categoryId} costliest: ${entry.costliestAudits.join(", ")}`);
+          }
+        }
+        await testInfo.attach("lighthouse-scores.json", {
+          body: JSON.stringify(summary, null, 2),
+          contentType: "application/json",
+        });
+        for (const entry of summary) {
+          expect(
+            entry.median,
+            `${entry.categoryId} median ${Math.round(entry.median * 100)}`,
+          ).toBeGreaterThanOrEqual(minimumScore);
+        }
+      } finally {
+        await browser.close();
+      }
     });
-    try {
-      const landingPageUrl = `${siteOrigin}${basePath}/`;
-      const scoresByCategory = new Map<LighthouseCategoryId, number[]>(
-        lighthouseCategories.map((categoryId) => [categoryId, []]),
-      );
-      let lastResult: Result | undefined;
-      for (let runNumber = 1; runNumber <= runCount; runNumber += 1) {
-        lastResult = await runLighthouse(landingPageUrl, port);
-        for (const categoryId of lighthouseCategories) {
-          scoresByCategory.get(categoryId)?.push(lastResult.categories[categoryId]?.score ?? 0);
-        }
-      }
-      const finalResult = lastResult;
-      if (finalResult === undefined) {
-        throw new Error("Lighthouse returned no result");
-      }
-      const summary = lighthouseCategories.map((categoryId) => {
-        const runs = scoresByCategory.get(categoryId) ?? [];
-        return {
-          categoryId,
-          median: medianScore(runs),
-          runs,
-          costliestAudits: costliestAudits(finalResult, categoryId, 5),
-        };
-      });
-      // Printed so CI's log shows the scores (part 3 reads them), and attached to the report.
-      const scoreLine = summary
-        .map(
-          (entry) =>
-            `${entry.categoryId} ${Math.round(entry.median * 100)} (runs ${entry.runs
-              .map((score) => Math.round(score * 100))
-              .join(", ")})`,
-        )
-        .join("; ");
-      console.log(`Lighthouse ${landingPageUrl}: ${scoreLine}`);
-      for (const entry of summary) {
-        if (entry.median < minimumScore) {
-          console.log(`  ${entry.categoryId} costliest: ${entry.costliestAudits.join(", ")}`);
-        }
-      }
-      await testInfo.attach("lighthouse-scores.json", {
-        body: JSON.stringify(summary, null, 2),
-        contentType: "application/json",
-      });
-      for (const entry of summary) {
-        expect(
-          entry.median,
-          `${entry.categoryId} median ${Math.round(entry.median * 100)}`,
-        ).toBeGreaterThanOrEqual(minimumScore);
-      }
-    } finally {
-      await browser.close();
-    }
-  });
+  }
 });

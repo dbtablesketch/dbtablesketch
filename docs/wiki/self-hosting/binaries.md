@@ -1,5 +1,6 @@
 ---
 title: Run it without Docker
+searchTitle: Self-host without Docker
 description: Download the server as a single file for Linux, macOS or Windows, check it, start it, and open it on a Mac.
 ---
 

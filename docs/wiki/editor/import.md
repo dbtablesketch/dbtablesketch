@@ -1,5 +1,6 @@
 ---
 title: Import
+searchTitle: Import SQL, DBML or schema.rb into a diagram
 description: Bring a schema into a diagram from SQL, DBML, a Rails schema.rb, a diagram file, an AI chat's answer or GitHub, how to get it out of your database, and what is left out.
 ---
 

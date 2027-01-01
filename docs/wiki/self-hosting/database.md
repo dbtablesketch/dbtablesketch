@@ -1,5 +1,6 @@
 ---
 title: Database
+searchTitle: Keep server data in SQLite or PostgreSQL
 description: Keep the server's data in the built-in SQLite file, or in PostgreSQL.
 ---
 

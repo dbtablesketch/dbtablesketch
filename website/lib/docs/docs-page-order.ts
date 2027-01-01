@@ -37,7 +37,7 @@ function pageFileName(folder: string, pageName: string): string | undefined {
 }
 
 /** The docs URL of a wiki page: `index` is its folder's own page. */
-function docsUrlPath(slugParts: string[]): string {
+export function docsUrlPath(slugParts: string[]): string {
   const parts = slugParts.at(-1) === "index" ? slugParts.slice(0, -1) : slugParts;
   return parts.length === 0 ? "/docs/" : `/docs/${parts.join("/")}/`;
 }

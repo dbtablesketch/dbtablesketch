@@ -1,5 +1,6 @@
 ---
 title: Connect an agent
+searchTitle: Connect an AI agent to diagrams with MCP
 description: Connect an AI agent to your server, so it can read your diagrams, make new ones and propose changes that you apply or decline.
 ---
 

@@ -1,5 +1,6 @@
 ---
 title: Teams
+searchTitle: Teams, roles and groups on your server
 description: Make a team on your server, invite people with a link, give them roles, and sort them into groups.
 ---
 

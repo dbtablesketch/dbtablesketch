@@ -1,5 +1,6 @@
 ---
 title: Editing together
+searchTitle: Edit an ER diagram together in real time
 description: Several people edit one diagram at the same time on your server. See who is here, and what happens when two changes meet or the network is gone.
 ---
 

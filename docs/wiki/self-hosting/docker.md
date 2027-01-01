@@ -1,5 +1,6 @@
 ---
 title: Run it with Docker
+searchTitle: Self-host with Docker
 description: Start a DBTableSketch server from the Docker image, create the admin account, and keep it running with Compose.
 ---
 

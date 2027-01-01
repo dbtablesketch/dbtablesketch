@@ -1,5 +1,6 @@
 ---
 title: Access to a diagram
+searchTitle: Who can view or edit a diagram
 description: Decide who can view, comment on, edit or manage a diagram on your server, invite a guest, and use folders and Move to.
 ---
 

@@ -72,8 +72,8 @@ export function appStructuredData(shownRelease: Pick<ShownRelease, "version"> | 
   };
 }
 
-/** Where a docs page is, from the site's start page down to the page itself. */
-export function docsBreadcrumbData(trail: readonly DocsTrailStep[]) {
+/** Where a docs page or a search page is, from the site's start page down to the page itself. */
+export function breadcrumbData(trail: readonly DocsTrailStep[]) {
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",

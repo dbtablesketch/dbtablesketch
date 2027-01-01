@@ -1,5 +1,6 @@
 ---
 title: Your diagrams and saving
+searchTitle: Save, recover and merge your diagrams
 description: Where your diagrams are kept, how they save themselves, how to keep one in a file, merge changes made elsewhere or lock it, and how to get work back after a crash or a full browser.
 ---
 

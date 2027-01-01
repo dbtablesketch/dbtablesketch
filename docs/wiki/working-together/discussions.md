@@ -1,5 +1,6 @@
 ---
 title: Discussions and threads
+searchTitle: Discuss a database diagram with your team
 description: Talk about a table, a group, a note or the whole diagram on your server, pin a thread to a spot on the canvas, mention people, and resolve what is settled.
 ---
 

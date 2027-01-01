@@ -1,5 +1,6 @@
 ---
 title: Backup and upgrade
+searchTitle: Back up, restore and upgrade your server
 description: Back up and restore a DBTableSketch server on SQLite or PostgreSQL, and move to a new version.
 ---
 

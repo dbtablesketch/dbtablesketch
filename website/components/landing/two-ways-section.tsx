@@ -15,10 +15,7 @@ export function TwoWaysSection() {
           description="Design on the canvas, or type in the DBML editor of code mode. Split shows both side by side: the diagram follows what you type, and a change on the canvas rewrites only its own lines, so your comments stay."
         />
         <DesignDemo />
-        <DocsLinks
-          links={[{ docsPath: "/docs/editor/code-mode/", label: "How code mode works" }]}
-          tint={tintStyle("blue")}
-        />
+        <DocsLinks searchPageIds={["dbml-editor"]} tint={tintStyle("blue")} />
       </div>
     </section>
   );
