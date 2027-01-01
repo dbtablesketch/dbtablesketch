@@ -85,12 +85,14 @@
   );
 
   const iconButton =
-    "rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none aria-pressed:text-blueprint";
+    "rounded-md p-1 sm:p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none aria-pressed:text-blueprint";
 </script>
 
+<!-- The closer spacing and the icons in place of words below lg leave room for every mark at once, from
+     360 pixels up: the people, the level, the save status, the lock and the read-only mark. -->
 <header
   data-editor-region="top-bar"
-  class="flex h-11 shrink-0 items-center gap-1 border-b bg-card px-1.5 sm:gap-2 sm:px-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+  class="flex h-11 shrink-0 items-center gap-0.5 border-b bg-card px-1 sm:gap-1.5 sm:px-2 lg:gap-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
 >
   <Tooltip.Provider>
     <Tooltip.Root>
@@ -100,7 +102,7 @@
           <a
             {...props}
             href={place.listPath}
-            class="flex shrink-0 items-center rounded-md p-1 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
+            class="flex shrink-0 items-center rounded-md p-0.5 hover:bg-accent sm:p-1 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
             aria-label={messages.backToDiagrams}
           >
             <AppLogo class="size-6" />
@@ -117,10 +119,10 @@
 
   <MenuBar {diagramSwitch} />
 
-  <span aria-hidden="true" class="mx-1 hidden h-5 w-px bg-border md:block"></span>
+  <span aria-hidden="true" class="mx-1 hidden h-5 w-px bg-border lg:block"></span>
 
   <!-- Too narrow for all of it, the save status is cut first, then the name; badges and marks stay. -->
-  <div class="flex min-w-0 items-baseline gap-1 sm:gap-2">
+  <div class="flex min-w-0 items-baseline gap-0.5 sm:gap-1 lg:gap-2">
     <!-- A long name is cut with the full name in a tooltip (DM-08.4), kept in the header. -->
     <Tooltip.Provider>
       <CutText
@@ -134,7 +136,7 @@
     </Tooltip.Provider>
     {@render afterName?.()}
     {#if linkedFile}
-      <div class="hidden max-w-64 min-w-0 self-center md:flex">
+      <div class="hidden max-w-64 min-w-3.5 self-center md:flex">
         <LinkedFileBadge {linkedFile} />
       </div>
     {/if}
@@ -178,7 +180,7 @@
     {/if}
   </div>
 
-  <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+  <div class="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1 lg:gap-1.5">
     {@render peopleHere?.()}
     <ViewSwitch layout={editor} />
     <AiMenu />

@@ -97,3 +97,25 @@ export async function expectRenameIsOff(page: Page, diagrams = staticBuildDiagra
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
+
+/** What of the top bar begins before its neighbor on the left has ended. */
+export function overlapsInTopBar(page: Page): Promise<string[]> {
+  return topBar(page).evaluate((bar) => {
+    const parts = [
+      ...bar.querySelectorAll(
+        "a, button, h1, [data-testid=saved-state], [data-testid=saved-state-mark], [data-testid=linked-file], [data-public-badge], [data-level-badge], span[data-diagram-lock]",
+      ),
+    ]
+      .map((part) => ({
+        name: part.getAttribute("aria-label") ?? part.textContent.trim(),
+        box: part.getBoundingClientRect(),
+      }))
+      .filter(({ box }) => box.width > 0)
+      .sort((first, second) => first.box.left - second.box.left);
+    return parts.flatMap((part, index) => {
+      const next = parts[index + 1];
+      const end = next === undefined ? bar.getBoundingClientRect().right : next.box.left;
+      return part.box.right > end + 1 ? [`${part.name} over ${next?.name ?? "the edge"}`] : [];
+    });
+  });
+}

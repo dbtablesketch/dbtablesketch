@@ -207,6 +207,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - Two relationships between the same columns each keep a line of their own in the code, and deleting one leaves the other.
 - A new diagram that you have not changed yet opens again after a reload. Before, the app said that it was not in this browser.
 - A keyboard shortcut pressed right after a dialog or a menu closes works. Before, it was lost while the dialog or menu faded out.
+- In a narrow window, nothing in the editor's top bar lies over its neighbor any more, down to the width of a phone. Present, the lock and the badges show only their icons there.
 - After you restore unsaved changes, you can go on editing at once. Before, the tab could say that the diagram was open in another tab.
 - A new name from the list of diagrams is no longer undone by another tab that has the diagram open.
 - While presenting, the view scrolls when you draw or move a drawing near its edge.

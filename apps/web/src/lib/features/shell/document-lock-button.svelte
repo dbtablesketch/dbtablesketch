@@ -1,8 +1,8 @@
 <script lang="ts">
   // The two marks beside the save status, shared by the real editor and the design preview: the lock
   // of a locked diagram (DM-12.3), which unlocks it for a person who may, and the eye of a tab that is
-  // read-only for itself (DM-12.9), which ends that. Each ends its own. The words show where the save
-  // status does; on a narrower screen the icons are alone, and screen readers always hear the words.
+  // read-only for itself (DM-12.9), which ends that. Each ends its own. Below 1280 pixels, where people
+  // and badges need the room too, the icons are alone, and screen readers always hear the words.
   import EyeIcon from "@lucide/svelte/icons/eye";
   import LockIcon from "@lucide/svelte/icons/lock";
   import { tick } from "svelte";
@@ -23,7 +23,7 @@
   const labels = editorMessages.diagramLock;
 
   const markClass =
-    "flex h-6 min-w-6 shrink-0 items-center justify-center gap-1 self-center rounded-full border bg-muted px-1 text-xs font-medium whitespace-nowrap text-foreground lg:px-1.5";
+    "flex h-6 min-w-6 shrink-0 items-center justify-center gap-1 self-center rounded-full border bg-muted px-1 text-xs font-medium whitespace-nowrap text-foreground xl:px-1.5";
   const buttonClass =
     "hover:border-foreground/40 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none";
 
@@ -48,13 +48,13 @@
       data-diagram-lock
       onclick={(event) => void endAndKeepFocus(event.currentTarget, onUnlock)}
     >
-      <LockIcon aria-hidden="true" class="size-3.5" /><span class="hidden lg:inline"
+      <LockIcon aria-hidden="true" class="size-3.5" /><span class="hidden xl:inline"
         >{labels.locked}</span
       >
     </button>
   {:else}
     <span class={markClass} title={labels.diagramIsLocked} data-diagram-lock>
-      <LockIcon aria-hidden="true" class="size-3.5" /><span class="max-lg:sr-only"
+      <LockIcon aria-hidden="true" class="size-3.5" /><span class="max-xl:sr-only"
         >{labels.locked}</span
       ><span class="sr-only">. {labels.diagramIsLocked}</span>
     </span>
@@ -69,7 +69,7 @@
     data-tab-read-only
     onclick={(event) => void endAndKeepFocus(event.currentTarget, onEndReadOnly)}
   >
-    <EyeIcon aria-hidden="true" class="size-3.5" /><span class="hidden lg:inline"
+    <EyeIcon aria-hidden="true" class="size-3.5" /><span class="hidden xl:inline"
       >{labels.readOnly}</span
     >
   </button>

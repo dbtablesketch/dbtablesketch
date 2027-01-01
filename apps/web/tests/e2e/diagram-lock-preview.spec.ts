@@ -8,6 +8,7 @@ import {
   endReadOnlyButton,
   expectFileMenu,
   lockMark,
+  overlapsInTopBar,
   readOnlyMark,
   topBar,
   unlockButton,
@@ -168,7 +169,7 @@ for (const query of ["?show=locked", "?show=read-only", "?show=locked&level=view
     }
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
-      for (const width of [1280, 1024, 640, 360]) {
+      for (const width of [1280, 1024, 768, 640, 360]) {
         await page.setViewportSize({ width, height: 800 });
         await expect
           .poll(() => overlapsInTopBar(page), { message: `${width} pixels, ${colorScheme}` })
@@ -182,27 +183,5 @@ for (const query of ["?show=locked", "?show=read-only", "?show=locked&level=view
         }
       }
     }
-  });
-}
-
-/** What of the top bar begins before its neighbor on the left has ended. */
-function overlapsInTopBar(page: Page): Promise<string[]> {
-  return topBar(page).evaluate((bar) => {
-    const parts = [
-      ...bar.querySelectorAll(
-        "a, button, h1, [data-testid=saved-state], [data-level-badge], span[data-diagram-lock]",
-      ),
-    ]
-      .map((part) => ({
-        name: part.getAttribute("aria-label") ?? part.textContent.trim(),
-        box: part.getBoundingClientRect(),
-      }))
-      .filter(({ box }) => box.width > 0)
-      .sort((first, second) => first.box.left - second.box.left);
-    return parts.flatMap((part, index) => {
-      const next = parts[index + 1];
-      const end = next === undefined ? bar.getBoundingClientRect().right : next.box.left;
-      return part.box.right > end + 1 ? [`${part.name} over ${next?.name ?? "the edge"}`] : [];
-    });
   });
 }

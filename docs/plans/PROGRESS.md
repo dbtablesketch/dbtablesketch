@@ -591,3 +591,8 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   `fix/reload-new-diagram` (PG-08.12) too, and from `feat/every-platform` the shortcut that was lost while a dialog or a
   menu faded out. 1463 / 1465: DR-04.5 and PG-08.12 are ticked, and DR-04 and PG-08 Accepted again, once CI has passed.
   Not pushed yet; Playwright has not run on the joined branch. When #1602 and #1608 come in, keep this changelog line, once.
+- 2027-01-02: The second failure of that run (DM-12.3, `diagram-lock-preview.spec.ts`) was the app: with the save status icon
+  of #1620 the lock lay over Share at 360 px, and the icon over the view switch at 768 px. The top bar's shared parts stand
+  closer below 1024 px, Present is an icon there, the follower count is from 1024 px on, and the words of the lock and the
+  badges are from 1280 px on. `top-bar-fit.spec.ts` checks it at each breakpoint; it has not run yet. When #1608 comes in,
+  keep this branch's line in `menu-bar.svelte`: it has that branch's spacing, and a closer one on phones.
