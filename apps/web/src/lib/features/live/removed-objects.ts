@@ -15,7 +15,7 @@ export type OpenObjects = {
   selectedRelationshipId: () => Id | null;
   isOpenInList: (tableId: Id) => boolean;
   /** What a first message is being written about (DS-05.5); its field says itself who deleted it. */
-  discussedId: () => Id | null;
+  discussedIds: () => readonly Id[];
   tellWhoDeleted: (discussedId: Id, person: string) => void;
   /** Whether a change of the person's own is on its way to the core. */
   isOwnChangePending: () => boolean;
@@ -55,9 +55,10 @@ export class RemovedObjects {
     }
     const open = this.#open;
     const removedIds = new Set(change.removed);
-    const discussedId = open.discussedId();
-    if (discussedId !== null && removedIds.has(discussedId)) {
-      this.#discussedRemovals.push({ id: discussedId, isMaybeOwn: open.isOwnChangePending() });
+    for (const discussedId of open.discussedIds()) {
+      if (removedIds.has(discussedId)) {
+        this.#discussedRemovals.push({ id: discussedId, isMaybeOwn: open.isOwnChangePending() });
+      }
     }
     const found = this.#findOpen(removedIds, change.removed);
     if (found !== null) {

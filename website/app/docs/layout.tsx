@@ -4,10 +4,12 @@ import type { LinkItemType } from "fumadocs-ui/layouts/shared";
 import { BugIcon, LightbulbIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { DocsVersionSwitch } from "@/components/docs-version-switch";
 import { bugReportUrl, featureRequestUrl, repositoryUrl } from "@/lib/community-links";
 import { loadStarCount } from "@/lib/community/star-count";
 import { baseOptions, basePath } from "@/lib/layout.shared";
 import { loadReferencePages } from "@/lib/reference/reference-pages";
+import { otherDocsPages, siteChannel } from "@/lib/site-channel";
 import { source } from "@/lib/source";
 
 /** Small sidebar icons; `!` beats the link's own `[&_svg]:size-4.5`. */
@@ -71,11 +73,17 @@ function referenceLinks(): LinkItemType[] {
 
 export default function Layout({ children }: { children: ReactNode }) {
   const sharedOptions = baseOptions(loadStarCount());
+  const channel = siteChannel();
 
   return (
     <DocsLayout
       tree={source.getPageTree()}
       {...sharedOptions}
+      sidebar={
+        channel === null
+          ? undefined
+          : { banner: <DocsVersionSwitch channel={channel} otherDocsPages={otherDocsPages()} /> }
+      }
       links={[
         ...(sharedOptions.links ?? []).filter(
           (linkItem) => !("url" in linkItem && linksTheSidebarAlreadyHas.has(linkItem.url)),

@@ -46,7 +46,7 @@ export function PresentationSection() {
       <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:py-20">
         <SectionHeading
           headingId="presentation-heading"
-          query="-- one click on Present"
+          query="EXPLAIN SELECT * FROM your_schema;"
           title="Explain your schema, live"
           description="Present shows the canvas alone, for a meeting or a screen share, and lets you draw right on the diagram."
         />

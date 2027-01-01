@@ -28,6 +28,7 @@ const listedFormats: Record<string, [label: string, descriptionStart: string][]>
   Code: [
     ["DBML", "The schema as DBML"],
     ["JSON", "Everything in the diagram"],
+    ["HTML file", "One file that opens the app"],
     ["Laravel migrations", "A zip with one migration class per table"],
     ["Laravel Blueprint", "A draft.yaml file"],
     ["AdonisJS migrations", "A zip with one Lucid migration per table"],

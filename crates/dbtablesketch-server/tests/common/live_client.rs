@@ -223,9 +223,10 @@ pub fn rename_diagram(name: &str) -> Value {
     json!([{ "op": "diagram.update", "set": { "name": name } }])
 }
 
-/// Whether the frame tells what the other people do.
-fn is_presence(frame: &Message) -> bool {
-    matches!(frame, Message::Text(text) if text.starts_with(r#"{"type":"presence""#))
+/// Whether the frame tells what the other people do or draw.
+fn is_about_the_others(frame: &Message) -> bool {
+    matches!(frame, Message::Text(text) if text.starts_with(r#"{"type":"presence""#)
+        || text.starts_with(r#"{"type":"drawings""#))
 }
 
 /// An editor's end of a connection. It answers pings while it receives, and passes over what the other
@@ -277,7 +278,7 @@ impl LiveClient {
         loop {
             match self.next_frame().await {
                 Some(Message::Ping(_)) => {}
-                Some(frame) if is_presence(&frame) => {}
+                Some(frame) if is_about_the_others(&frame) => {}
                 frame => return frame,
             }
         }

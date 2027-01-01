@@ -1,4 +1,6 @@
 // The real editor's export source against the temporary TypeScript core in a real Web Worker.
+import { inflateRawSync, inflateSync } from "node:zlib";
+
 import type { Diagram, Dialect } from "@dbtablesketch/core-protocol";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
@@ -41,6 +43,7 @@ const defaultOptions: ExportOptions = {
   imageQuality: "high",
   imageScale: 1.25,
   imageStyle: "online",
+  includeDiagram: false,
   pngBackground: "transparent",
   svgBackground: "transparent",
   pdfPageSize: "fit",
@@ -82,7 +85,7 @@ async function openSessionIn(dialect: Dialect): Promise<CoreSession> {
 }
 
 /** The editor's export source on a session, with its index loaded and the default canvas look. */
-async function editorExportSource(session: CoreSession) {
+async function editorExportSource(session: CoreSession, isPrivateOnServer = () => false) {
   const index = new DiagramIndex();
   await index.load(session);
   return createEditorExportSource({
@@ -93,6 +96,8 @@ async function editorExportSource(session: CoreSession) {
       JSON.parse(
         new TextDecoder().decode(await session.serialize({ markSaved: false })),
       ) as Diagram,
+    isPrivateOnServer,
+    staticAppAddress: "https://example.test/app/",
   });
 }
 
@@ -675,5 +680,119 @@ describe("editor export source", () => {
     expect(transparent!.text).toContain(">customers<");
     expect(transparent!.text).not.toContain("@font-face");
     expect(white!.text).toMatch(/<rect [^>]*fill="#ffffff" data-background=""/);
+  });
+
+  test("EX-13.1 Include the diagram starts on, but off for a diagram that is private on a server", async () => {
+    const session = await openEveryFieldSession();
+    let isPrivate = true;
+    const source = await editorExportSource(session, () => isPrivate);
+    expect(source.includesDiagramAtFirst()).toBe(false);
+    // Asked each time, not once.
+    isPrivate = false;
+    expect(source.includesDiagramAtFirst()).toBe(true);
+  });
+
+  test("EX-13.2 EX-13.3 an SVG holds what the JSON export writes for the scope, only when asked to", async () => {
+    const session = await openEveryFieldSession();
+    const source = await editorExportSource(session);
+    const files = catchImageDownloads();
+    const jsonFiles = catchDownloads();
+    const scopes: ExportScopeChoice[] = [
+      wholeDiagram,
+      { scope: "selection", selectedTableIds: [ordersTableId], groupId: null },
+      { scope: "group", selectedTableIds: [], groupId: salesGroupId },
+    ];
+    for (const scope of scopes) {
+      const write = (formatId: string, includeDiagram: boolean) =>
+        source.write({
+          format: formatNamed(formatId),
+          fileName: `every-field.${formatId}`,
+          diagramName: "Every field",
+          scope,
+          options: { ...defaultOptions, includeDiagram },
+        });
+      await write("svg", true);
+      await write("svg", false);
+      await write("json", false);
+      const [held, plain] = await Promise.all(files.splice(0));
+      const metadata = /<metadata><[^>]+>([^<]+)<\/[^>]+><\/metadata>/;
+      const encoded = metadata.exec(held!.text)![1]!;
+      expect(inflateSync(Buffer.from(encoded, "base64")).toString("utf8"), scope.scope).toBe(
+        jsonFiles.pop()!.text,
+      );
+      expect(held!.text.replace(metadata, ""), scope.scope).toBe(plain!.text);
+      expect(plain!.text).not.toContain("metadata");
+    }
+  });
+
+  test("EX-13.2 nothing is downloaded when the diagram cannot be put into the image", async () => {
+    const session = await openEveryFieldSession();
+    const source = await editorExportSource(session);
+    vi.spyOn(session, "exportFile").mockRejectedValue(new Error("The core has stopped"));
+    const files = catchImageDownloads();
+    const request = {
+      format: formatNamed("svg"),
+      fileName: "every-field.svg",
+      diagramName: "Every field",
+      scope: wholeDiagram,
+    };
+    await expect(
+      source.write({ ...request, options: { ...defaultOptions, includeDiagram: true } }),
+    ).rejects.toThrow(editorMessages.exportDialog.diagramNotIncluded);
+    expect(files).toHaveLength(0);
+    // The image alone needs no document.
+    await source.write({ ...request, options: defaultOptions });
+    expect(files).toHaveLength(1);
+  });
+
+  test("EX-14.1 the HTML file holds what the JSON export writes for the scope, with its tables counted", async () => {
+    const source = await editorExportSource(await openEveryFieldSession());
+    const files = catchImageDownloads();
+    const jsonFiles = catchDownloads();
+    expect(source.htmlFileAddress()).toBe("https://example.test/app/");
+    const selection = { scope: "selection", selectedTableIds: [ordersTableId], groupId: null };
+    const group = { scope: "group", selectedTableIds: [], groupId: salesGroupId };
+    for (const scope of [wholeDiagram, selection, group] as ExportScopeChoice[]) {
+      for (const formatId of ["diagramHtml", "json"]) {
+        const format = formatNamed(formatId);
+        await source.write({
+          format,
+          fileName: exportFileName("Every field", format),
+          diagramName: "Every field",
+          scope,
+          options: defaultOptions,
+        });
+      }
+      const [file] = await Promise.all(files.splice(0));
+      expect(file!.fileName).toBe("every-field.dbts.html");
+      // Bun, which runs the tests, adds the character set.
+      expect(file!.mediaType).toMatch(/^text\/html\b/);
+      expect(file!.text).toContain('<a href="https://example.test/app/" ');
+      expect(file!.text).toContain('data-saves-diagram-as="every-field.dbts.json"');
+      const data = /<template [^>]+>([\w-]+)<\/template>/.exec(file!.text)![1]!;
+      const json = jsonFiles.pop()!.text;
+      expect(inflateRawSync(Buffer.from(data, "base64url")).toString("utf8"), scope.scope).toBe(
+        json,
+      );
+      const tableCount = (JSON.parse(json) as Diagram).schema.tables.length;
+      expect(file!.text).toContain(` ${tableCount} ${tableCount === 1 ? "table" : "tables"}<`);
+    }
+  });
+
+  test("EX-14.1 no HTML file is downloaded when the diagram cannot be read", async () => {
+    const session = await openEveryFieldSession();
+    const source = await editorExportSource(session);
+    vi.spyOn(session, "exportFile").mockRejectedValue(new Error("The core has stopped"));
+    const files = catchImageDownloads();
+    await expect(
+      source.write({
+        format: formatNamed("diagramHtml"),
+        fileName: "every-field.dbts.html",
+        diagramName: "Every field",
+        scope: wholeDiagram,
+        options: defaultOptions,
+      }),
+    ).rejects.toThrow(editorMessages.exportDialog.diagramHtmlNotWritten);
+    expect(files).toHaveLength(0);
   });
 });

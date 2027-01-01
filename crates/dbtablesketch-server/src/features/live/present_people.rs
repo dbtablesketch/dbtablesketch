@@ -12,6 +12,7 @@ use axum::extract::ws::Utf8Bytes;
 use tokio::sync::Notify;
 
 use super::messages::{PersonPosition, PresentPerson, ServerMessage};
+use super::outgoing_queue::LatestNews;
 use crate::features::access::level::AccessLevel;
 use crate::features::access::repository::PersonOnDiagram;
 
@@ -191,29 +192,29 @@ pub(super) struct PresenceNews {
     bell: Arc<Notify>,
 }
 
-impl PresenceNews {
-    /// Completes when there is something to tell. Nothing is lost when the wait is given up.
-    pub(super) async fn wait(&self) {
+impl LatestNews for PresenceNews {
+    async fn wait(&self) {
         while !self.has_news() {
             self.bell.notified().await;
         }
     }
 
-    fn has_news(&self) -> bool {
-        self.people
-            .list()
-            .find(self.number)
-            .is_some_and(|entry| entry.has_news())
-    }
-
-    /// The `presence` message with all that is new, as it is now; `None` when nothing is.
-    pub(super) fn take_text(&self) -> Option<Utf8Bytes> {
+    fn take_text(&self) -> Option<Utf8Bytes> {
         let (people, left) = self.take()?;
         let message = ServerMessage::Presence {
             people: people.iter().map(AsRef::as_ref).collect(),
             left: &left,
         };
         message.text().ok()
+    }
+}
+
+impl PresenceNews {
+    fn has_news(&self) -> bool {
+        self.people
+            .list()
+            .find(self.number)
+            .is_some_and(|entry| entry.has_news())
     }
 
     /// Those who came or changed, in the order of joining, and the connections that are gone.

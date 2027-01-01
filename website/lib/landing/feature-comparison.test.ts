@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { comparedFeatureGroups, inNextReleaseText } from "./feature-comparison";
+import { comparedFeatureGroups, hasServerAi, inNextReleaseText } from "./feature-comparison";
 import { designDatabases, exportFormats, importFormats } from "./product-facts";
 
 const featuresOf = (version: string) =>
@@ -33,7 +33,17 @@ describe("the comparison of every feature", () => {
       const next = featuresOf(version);
       expect(next.find((feature) => feature.name === askAnyChat)?.server).toBe(true);
       expect(next.filter((feature) => feature.name.startsWith("API "))).toHaveLength(2);
-      expect(next.some((feature) => feature.server === inNextReleaseText)).toBe(false);
+    }
+    for (const version of ["0.1.0-beta.10", "0.1.0", "1.0.0"]) {
+      const latest = featuresOf(version);
+      expect(latest.some((feature) => feature.server === inNextReleaseText)).toBe(false);
+    }
+  });
+
+  test("a server has its own AI from the release after 0.1.0-beta.3 on", () => {
+    expect(hasServerAi("0.1.0-beta.3")).toBe(false);
+    for (const version of ["0.1.0-beta.4", "0.1.0-beta.10", "0.1.0", "1.0.0"]) {
+      expect(hasServerAi(version)).toBe(true);
     }
   });
 

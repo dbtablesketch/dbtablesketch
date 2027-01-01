@@ -53,6 +53,8 @@ export type ShownRelease = {
   sha256SumsUrl: string;
   /** While a stable release is shown, the newest beta after it, when there is one. */
   newerBeta?: ShownRelease;
+  /** While a beta is shown under /next/ (WS-04.1), the newest stable release beside it. */
+  newestStable?: ShownRelease;
   /** Every other release with an image, newest first; missing while there is none. */
   olderReleases?: OlderRelease[];
 };
@@ -150,6 +152,18 @@ export function olderReleasesFrom(
         dockerImage: `${imageName}:${versionText}`,
       };
     });
+}
+
+/**
+ * What the beta's own site shows (WS-04.1): the newest beta first, with the stable release beside
+ * it. The stable release stays first while no beta is newer.
+ */
+export function betaShownFirst(shownRelease: ShownRelease): ShownRelease {
+  const { newerBeta, olderReleases, ...newestStable } = shownRelease;
+  if (newerBeta === undefined) {
+    return shownRelease;
+  }
+  return { ...newerBeta, newestStable, ...(olderReleases === undefined ? {} : { olderReleases }) };
 }
 
 /** The hash in an asset's `sha256:<hex>` digest, or null when GitHub gave none. */

@@ -16,7 +16,7 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
-  import { appVersion, isServerMode } from "#lib/app-info.ts";
+  import { appVersion, isServerMode, staticAppAddress } from "#lib/app-info.ts";
   import { applyEdit } from "#lib/commands/apply-edit.ts";
   import {
     ClipboardActions,
@@ -367,6 +367,18 @@
   let liveSaving = $state.raw<LiveSaving | null>(null);
   /** Who else is here (RT-02), beside it. */
   let presence = $state.raw<DiagramPresence | null>(null);
+  /**
+   * Presents because the followed person does (RT-08.4): as Present, but the canvas stays with their
+   * view in place of fitting the diagram.
+   */
+  function presentAlong() {
+    // What is being typed is kept, as when the button is clicked; presenting is read-only.
+    if (isTyping(document.activeElement)) {
+      (document.activeElement as HTMLElement).blur();
+    }
+    selection.clear();
+    layout.isPresenting = true;
+  }
   const controller = provideDiagramStorageController(
     new DiagramStorageController({
       session,
@@ -396,9 +408,28 @@
                 const { DiagramPresence } = presenceModule;
                 presence = new DiagramPresence({
                   send: (position) => liveSaving?.sendPosition(position),
+                  sendDrawing: (drawn) => liveSaving?.sendDrawing(drawn) ?? false,
+                  drawing: layout.presentation,
                   selection,
                   viewport,
-                  isCanvasUncovered: () => !isEditorCovered && !host.isBehindDocs,
+                  readPlace: () =>
+                    host.isBehindDocs
+                      ? "docs"
+                      : isEditorCovered
+                        ? "other"
+                        : layout.shownView === "code"
+                          ? "code"
+                          : "canvas",
+                  presentation: {
+                    isPresenting: () => layout.isPresenting,
+                    start: presentAlong,
+                    stop: () => layout.stopPresenting(),
+                  },
+                  tell: (message) => {
+                    if (!isEditorClosed) {
+                      toast(message);
+                    }
+                  },
                   withCanvas: (show) => withCanvasShown(layout, show),
                   codeSync: codePaneState.sync,
                   readCodeEdits: () => session.liveCore().request("live.read_code_edits", {}),
@@ -414,6 +445,7 @@
                   appVersion,
                   onAdopted: readCodeAgain,
                   onPeople: (message) => presence?.take(message),
+                  onDrawings: (message) => presence?.takeDrawings(message),
                   onDiscussions: (message) => discussions?.live.take(message),
                   onProposals: (message) => proposals?.live.take(message),
                   onBatch: (message, isOwn) => presence?.takeBatch(message, isOwn),
@@ -586,6 +618,8 @@
             isIndexLoaded: () => documentVersion > 0 && documentVersion === session.openCount,
             level: () => (access?.isEnded ? "view" : (access?.level ?? null)),
             isAccessEnded: () => access?.isEnded ?? false,
+            canvas: () => canvas,
+            whenCanvasShown: (then) => void withCanvasShown(layout, then),
           },
         )
       : null;
@@ -1342,6 +1376,11 @@
     index,
     canvasLook: () => ({ gridStyle: layout.gridStyle, lineLabels: layout.lineLabels }),
     readDocument: () => readOpenDiagram(),
+    // Private too while it is not saved there, or this person has no part in it any more.
+    isPrivateOnServer: () =>
+      serverStorage !== null &&
+      (access?.isEnded === true || serverStorage.accessOf(diagramId)?.visibility !== "public"),
+    staticAppAddress,
   });
   const exportGroups = $derived(
     index.groups.map((group) => ({
@@ -1508,6 +1547,7 @@
       run: () => layout.setLineLabels("name"),
     },
     ...commandAction("view.otherCursors"),
+    ...(presence?.followActions() ?? []),
     ...commandAction("view.zoomToSelection"),
     ...(isEditable()
       ? [
@@ -1793,12 +1833,12 @@
     },
   });
 
-  // The link to a discussion (DS-02.5). An id of none opens the panel too, which says so.
+  // The link to a discussion (DS-02.5) or a canvas thread (DS-12.6). An id of none opens the panel too, which says so.
   if (discussionsInEditor && discussions) {
     followAskedAddress({
       isReady: () => controller.status === "ready" && discussions.isOffered && !host.isBehindDocs,
       take: discussionsInEditor.takeAsked,
-      show: (threadId) => discussions.showThread(threadId),
+      show: (threadId) => void discussions.showLinked(threadId),
     });
   }
 
@@ -2449,6 +2489,19 @@
       !host.isBehindDocs,
   );
 
+  const areThreadsSeen = $derived(!layout.isPresenting && !isEditorCovered && !host.isBehindDocs);
+  /** Whether a canvas thread has a pin on this canvas (DS-12.1). */
+  const hasThreadPins = $derived(
+    areThreadsSeen && discussions !== null && discussions.pinnedThreads.length > 0,
+  );
+  /** Whether a canvas thread is being put (DS-11.1). */
+  const isPuttingThread = $derived(areThreadsSeen && (discussions?.threadTool.isInUse ?? false));
+  /** Whether a thread is open beside its pin (DS-12.1). */
+  const isPinOpen = $derived(areThreadsSeen && (discussions?.openCanvasThread.isOpen ?? false));
+  /** The colors of the people who are here, which their pins have too. */
+  const nobodysColors: ReadonlyMap<string, number> = new Map();
+  const colorsHere = $derived(presence?.others.colorNumbers ?? nobodysColors);
+
   /** The panel while an object is chosen for one of its discussions (DS-05.3), else null. */
   const choosingDiscussions = $derived(
     layout.isPresenting || isEditorCovered || host.isBehindDocs
@@ -2472,6 +2525,7 @@
     const hasModifier = event.metaKey || event.ctrlKey;
     if (event.key === "Escape") {
       event.preventDefault();
+      presence?.stopFollowing();
       layout.stopPresenting();
       return;
     }
@@ -2654,9 +2708,18 @@
         {/snippet}
         {#snippet peopleHere()}
           {#if presence && presence.others.people.length > 0 && loadPresenceViews}
-            {@const { others, showPerson, whyNotShown } = presence}
+            {@const { others, following, follow, stopFollowing, whyNotShown, whyNotFollowed } =
+              presence}
             {#await loadPresenceViews() then { PeopleAvatars }}
-              <PeopleAvatars people={others.people} onShowPerson={showPerson} {whyNotShown} />
+              <PeopleAvatars
+                people={others.people}
+                {whyNotShown}
+                onFollow={follow}
+                onStopFollowing={stopFollowing}
+                followedUserId={following.followed?.userId}
+                {whyNotFollowed}
+                followers={others.followers}
+              />
             {/await}
           {/if}
         {/snippet}
@@ -2811,18 +2874,94 @@
                 {/if}
               {/await}
             {/snippet}
-            {#snippet choosingLine()}
-              {#await choosingDiscussions?.loadChoosingLine() then ChoosingLine}
-                {#if ChoosingLine && discussions && choosingDiscussions}
-                  <ChoosingLine.default
-                    attachMode={choosingDiscussions.discussions.attachMode}
-                    findObject={(kind, objectId) => discussions.findObject(kind, objectId)}
-                    mayWrite={discussions.level !== "view"}
+            {#snippet threadPins(canvasView: CanvasLayerView)}
+              {#await discussionsInEditor?.loadThreadPins() then ThreadPins}
+                {#if ThreadPins && discussions}
+                  <ThreadPins
+                    {discussions}
+                    {colorsHere}
+                    {canvasView}
                     isOffline={liveSaving?.isOffline ?? false}
-                    {tableAtPoint}
                   />
                 {/if}
               {/await}
+            {/snippet}
+            {#snippet layerOverObjects(canvasView: CanvasLayerView)}
+              {#if hasDiscussionBadges}
+                {@render discussionBadges(canvasView)}
+              {/if}
+              {#if hasThreadPins}
+                {@render threadPins(canvasView)}
+              {/if}
+            {/snippet}
+            {#snippet newThread(canvasView: CanvasLayerView)}
+              {#await discussionsInEditor?.loadNewThread() then NewThread}
+                {#if NewThread && discussions}
+                  <NewThread {discussions} {colorsHere} {canvasView} />
+                {/if}
+              {/await}
+            {/snippet}
+            {#snippet openThread(canvasView: CanvasLayerView)}
+              {#await discussionsInEditor?.loadThreadBubble() then OpenThread}
+                {#if OpenThread && discussions}
+                  <OpenThread {discussions} {canvasView} />
+                {/if}
+              {/await}
+            {/snippet}
+            {#snippet bubbleOverCanvas(canvasView: CanvasLayerView)}
+              {#if isPuttingThread}
+                {@render newThread(canvasView)}
+              {/if}
+              {#if isPinOpen}
+                {@render openThread(canvasView)}
+              {/if}
+            {/snippet}
+            {#snippet choosingLine()}
+              {#await choosingDiscussions?.loadChoosingLine() then ChoosingLine}
+                {#if ChoosingLine && discussions && choosingDiscussions}
+                  <!-- Another mode takes the input anew. -->
+                  {#key discussions.choosingMode}
+                    <ChoosingLine.default
+                      attachMode={discussions.choosingMode ??
+                        choosingDiscussions.discussions.attachMode}
+                      words={discussions.pinMoves.isConnecting
+                        ? choosingDiscussions.canvasThreadWords
+                        : undefined}
+                      pinMoves={discussions.pinMoves.isConnecting
+                        ? discussions.pinMoves
+                        : undefined}
+                      findObject={(kind, objectId) => discussions.findObject(kind, objectId)}
+                      mayWrite={discussions.level !== "view"}
+                      isOffline={liveSaving?.isOffline ?? false}
+                      {tableAtPoint}
+                    />
+                  {/key}
+                {/if}
+              {/await}
+            {/snippet}
+            {#snippet followingFrame()}
+              {#if presence?.following.followed && loadPresenceViews}
+                {@const { following, stopFollowing } = presence}
+                {#await loadPresenceViews() then { FollowingFrame }}
+                  {#if following.followed}
+                    <FollowingFrame
+                      name={following.followed.name}
+                      colorNumber={following.followed.colorNumber}
+                      whereTheyAre={following.whereTheyAre}
+                      onStop={stopFollowing}
+                      isBelowToolbar={!layout.isPresenting}
+                    />
+                  {/if}
+                {/await}
+              {/if}
+            {/snippet}
+            {#snippet followersInBar()}
+              {#if presence && presence.others.followers.length > 0 && loadPresenceViews}
+                {@const { others } = presence}
+                {#await loadPresenceViews() then { FollowersCount }}
+                  <FollowersCount followers={others.followers} side="top" />
+                {/await}
+              {/if}
             {/snippet}
             <DiagramCanvas
               {session}
@@ -2832,8 +2971,21 @@
               isOptimizedViewOn={viewPreferences.isOptimizedViewOn}
               isCovered={isEditorCovered}
               {presence}
-              layerOverObjects={hasDiscussionBadges ? discussionBadges : undefined}
+              layerOverObjects={hasDiscussionBadges || hasThreadPins ? layerOverObjects : undefined}
+              threadTool={discussions?.threadTool.canPlace
+                ? discussionsInEditor?.threadTool
+                : undefined}
+              threadsSwitch={discussions?.isOffered
+                ? discussionsInEditor?.threadsSwitch
+                : undefined}
+              bubbleOverCanvas={isPuttingThread || isPinOpen ? bubbleOverCanvas : undefined}
+              onEmptyCanvasClick={() => {
+                discussions?.threadTool.close();
+                discussions?.openCanvasThread.close();
+              }}
               lineOverCanvas={choosingDiscussions ? choosingLine : undefined}
+              frameAroundCanvas={followingFrame}
+              {followersInBar}
             />
           {/snippet}
         </CodeSplit>
@@ -2867,6 +3019,11 @@
               onShowOnCanvas={showDiscussedObject}
               whenCanvasShown={(then) => void withCanvasShown(layout, then)}
             />
+          {/if}
+        {/snippet}
+        {#snippet threadsTab()}
+          {#if discussionsInEditor && discussions}
+            <discussionsInEditor.CanvasThreadsTab {discussions} openCount={session.openCount} />
           {/if}
         {/snippet}
         {#snippet proposalsTab()}
@@ -2907,6 +3064,17 @@
                         }
                       : {}),
                     content: discussionsTab,
+                  },
+                  {
+                    id: "threads" as const,
+                    label: discussionsInEditor.threadsLabel,
+                    ...(discussions.summary.unreadCanvasThreadCount > 0
+                      ? {
+                          count: discussions.summary.unreadCanvasThreadCount,
+                          countNote: discussionsInEditor.unreadThreadsNote,
+                        }
+                      : {}),
+                    content: threadsTab,
                   },
                 ]
               : []),
@@ -2983,7 +3151,9 @@
       isOpen={isShortcutsSheetOpen}
       onOpenChange={(isOpen) => (isShortcutsSheetOpen = isOpen)}
       hasSaveAs={!isOnServer}
-      addedSection={discussions ? discussionsInEditor?.shortcutSection : undefined}
+      addedSection={discussions
+        ? discussionsInEditor?.shortcutSection(discussions.threadTool.canPlace)
+        : undefined}
     />
     <AboutDialog
       isOpen={isAboutDialogOpen}

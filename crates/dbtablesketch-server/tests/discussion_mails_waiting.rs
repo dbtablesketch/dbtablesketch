@@ -57,10 +57,15 @@ fn question(mailed: &DiscussionMailServer, is_mention: bool) -> String {
     }
 }
 
-/// Marks everything in the library as read by the owner.
+/// Marks all discussions of the library as read by the owner.
 async fn owner_marks_all_read(mailed: &DiscussionMailServer) {
+    owner_marks_kind_read(mailed, "discussion").await;
+}
+
+/// Marks all threads of one kind in the library as read by the owner.
+async fn owner_marks_kind_read(mailed: &DiscussionMailServer, kind: &str) {
     let count = discussion_count(&mailed.server.people).await;
-    let body = json!({ "discussion_count": count }).to_string();
+    let body = json!({ "discussion_count": count, "kind": kind }).to_string();
     let path = format!("{}/read", discussions_path(LIBRARY_ID));
     let owner_token = Some(mailed.token(Person::Owner));
     let marked = mailed
@@ -224,6 +229,26 @@ async fn ds_09_6_after_an_answers_mail_no_other_goes_out_until_the_thread_is_rea
         .answers(Person::Member, 0x100, 0x208, "One more.")
         .await;
     assert_eq!(mailed.heard().await.len(), 5, "all read");
+}
+
+// AC: DS-12.6
+#[tokio::test]
+async fn ds_12_6_only_marking_the_canvas_threads_lets_the_next_answer_in_one_mail() {
+    let mailed = DiscussionMailServer::start("canvas-thread").await;
+    // The first look would mark both kinds.
+    let owner_token = mailed.token(Person::Owner);
+    read_discussions(&mailed.server.people, owner_token, "/summary").await;
+    mailed.starts(Person::Member, 0x100, 0x200, "Why?").await;
+    mailed
+        .change("UPDATE discussion_threads SET pin_x = 1, pin_y = 2", &[])
+        .await;
+    assert_eq!(mailed.heard().await, [("owner", REPLY)]);
+    owner_marks_kind_read(&mailed, "discussion").await;
+    mailed.answers(Person::Member, 0x100, 0x201, "Hello?").await;
+    assert_eq!(mailed.heard().await.len(), 1, "still unread");
+    owner_marks_kind_read(&mailed, "canvas_thread").await;
+    mailed.answers(Person::Member, 0x100, 0x202, "Well?").await;
+    assert_eq!(mailed.heard().await.len(), 2, "all read");
 }
 
 // AC: DS-09.6

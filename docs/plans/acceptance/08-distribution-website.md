@@ -96,9 +96,9 @@ Phase 0.
 
 Phase 1.
 
-- [x] WS-02.1 The landing page has the sections in `07-site.md`, Landing page, in that order, each describing only what works today: hero, screenshots, the two editions, import and export, drawing and writing, AI, presenting, databases, features, templates, working together on a server, the comparison of every feature, open source and the footer. The sections about a server show only with a release that has a Docker image (WS-07.9). The quick start and the numbers were left out (owner, 2026-12-30). (#636, reworded with #280)
+- [x] WS-02.1 The landing page has the sections in `07-site.md`, Landing page, in that order, each describing only what works today: hero, screenshots, the two editions, import and export, drawing and writing, AI, presenting, databases, features, working together on a server, the comparison of every feature, open source and the footer. The sections about a server show only with a release that has a Docker image (WS-07.9). The quick start and the numbers were left out (owner, 2026-12-30), and so were the templates (owner, 2027-01-01). (#636, reworded with #280)
 - [x] WS-02.2 Animations respect reduced motion, and the page loads nothing from other sites and sets no cookies, apart from the analytics beacon the host adds to the live site (Cloudflare Web Analytics, which the owner keeps on, 2026-12-16). (#636, #739)
-- [x] WS-02.3 The databases, formats, templates and the SQL examples on the landing page come from the same source as the app's, or a test checks them against the app's own lists and what its core writes today; the comparison of every feature names each database and each import and export format. (#636, reworded with #280)
+- [x] WS-02.3 The databases, formats and the SQL examples on the landing page come from the same source as the app's, or a test checks them against the app's own lists and what its core writes today; the comparison of every feature names each database and each import and export format. (#636, reworded with #280)
 
 ## WS-03 Docs pages with search
 
@@ -113,10 +113,10 @@ Phase 1.
 
 Phase 4b (moved from Phase 5, 2026-12-28). Plan: [07-site.md](../07-site.md#versioned-builds), decision: [D33](../04-decisions.md#d33-before-the-stable-release) (The site). Today every merge into `develop` changes `/app/` and `/docs/`; from 1.0.0 on these are the stable release. Tests build the site from a fixture repository with tags.
 
-- [ ] WS-04.1 Once a stable tag exists, `/`, `/docs/` and `/app/` are built from the newest one, with the channel `stable`, and `/next/`, `/next/docs/` and `/next/app/` from `develop`, with the channel `beta` and a Beta banner that links the stable page; `/next/download/` shows the newest beta, and `/api/` and `/mcp/` exist only at the root. Without a stable tag the site is as it is today (a test for no tag, betas only, one stable, and a stable with a newer beta).
-- [ ] WS-04.2 A merge into `develop` after a stable release changes only `/next/`: a table type that only `develop` has is in `/next/app/` and in `/next/docs/` and not in `/app/` and `/docs/`, and About in each names its own version.
-- [ ] WS-04.3 Help and NV-12 lead from each app to the docs of its own site, the docs' switch between stable and beta keeps the page, or goes to the first one when the other has none, and each search finds only its own pages. A server's app does the same by EX-14.3's rule.
-- [ ] WS-04.4 A deep link into either app survives a reload (WS-01.3), `/sitemap.xml` and `/llms.txt` name only stable pages, `/next/` sends `noindex` in its pages, and WS-10.1's link check covers both.
+- [x] WS-04.1 Once a stable tag exists, `/`, `/docs/` and `/app/` are built from the newest one, with the channel `stable`, and `/next/`, `/next/docs/` and `/next/app/` from `develop`, with the channel `beta` and a Beta banner that links the stable page; `/next/download/` shows the newest beta, and `/api/` and `/mcp/` exist only at the root. Without a stable tag the site is as it is today (a test for no tag, betas only, one stable, and a stable with a newer beta). (#1437)
+- [x] WS-04.2 A merge into `develop` after a stable release changes only `/next/`: a template of the start page and a docs page that only `develop` has are in `/next/app/` and in `/next/docs/` and not in `/app/` and `/docs/`, and About in each names its own version. (#1437)
+- [x] WS-04.3 Help and NV-12 lead from each app to the docs of its own site, the docs' switch between stable and beta keeps the page, or goes to the first one when the other has none, and each search finds only its own pages. A server's app does the same by EX-14.3's rule. (#1437)
+- [x] WS-04.4 A deep link into either app survives a reload (WS-01.3), `/sitemap.xml` and `/llms.txt` name only stable pages, `/next/` sends `noindex` in its pages, and WS-10.1's link check covers both. (#1437)
 
 Later: the site of older stable versions at `/vX.Y/` (after 1.0.0, WS-04).
 

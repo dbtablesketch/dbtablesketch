@@ -341,6 +341,18 @@ describe("createServerDiagramFromFile", () => {
     expect(copy.schema.tables).toHaveLength(blogDocument.schema.tables.length);
   });
 
+  test("EX-13.4 a document that was in an image is created under an id of its own at once", async () => {
+    const { creates, storage } = serverWithIds([]);
+    const file: OpenedFile = { ...blogFile(), name: "blog.png", isTakenOut: true };
+
+    const diagramId = await createServerDiagramFromFile({ file, storage });
+
+    expect(diagramId).not.toBe(blogDocument.id);
+    expect(creates.map((created) => created.diagramId)).toEqual([diagramId]);
+    const created = JSON.parse(textOf(creates[0]!.bytes));
+    expect(created).toEqual({ ...blogDocument, id: diagramId });
+  });
+
   test("DM-07.4 a refused file passes on the server's reason and creates nothing", async () => {
     const refusal = new StorageError("failed", "The document is not valid: tables[0] has no name.");
     const { creates, storage } = serverWithIds([], refusal);

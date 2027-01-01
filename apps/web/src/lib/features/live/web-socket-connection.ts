@@ -68,6 +68,10 @@ export class WebSocketConnection implements LiveConnection {
     return text.length;
   }
 
+  get isBehind(): boolean {
+    return (this.#socket?.bufferedAmount ?? 0) > 0;
+  }
+
   close(): void {
     const socket = this.#socket;
     this.#socket = null;

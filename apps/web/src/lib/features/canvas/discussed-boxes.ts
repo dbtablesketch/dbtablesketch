@@ -3,6 +3,7 @@
 import type { Detail, Id } from "@dbtablesketch/core-protocol";
 
 import { tableHeaderHeight } from "#lib/features/canvas-ui/table-geometry.ts";
+import type { ConnectableObject } from "#lib/features/canvas-threads/pin-places.ts";
 import {
   groupNameBox,
   type BadgeBox,
@@ -29,6 +30,7 @@ export function objectBoxes(
   detail: Detail,
   columnDisplay: ColumnDisplay,
 ): ObjectBoxes {
+  const isNameOnly = detail === "compact" || columnDisplay === "names";
   const isKeysOnly = detail === "keys" || columnDisplay === "keys";
   const boxes = new Map<Id, BadgeBox>();
   for (const entry of index.entries.values()) {
@@ -40,7 +42,8 @@ export function objectBoxes(
       continue;
     }
     const { x, y, w: width } = entry;
-    const tableHeight = entry.collapsed ? tableHeaderHeight : isKeysOnly ? entry.keys_h : entry.h;
+    const tableHeight =
+      entry.collapsed || isNameOnly ? tableHeaderHeight : isKeysOnly ? entry.keys_h : entry.h;
     boxes.set(entry.id, { x, y, width, height: entry.kind === "table" ? tableHeight : entry.h });
   }
   for (const node of nodes) {
@@ -50,6 +53,23 @@ export function objectBoxes(
     }
   }
   return boxes;
+}
+
+/** The tables and groups that a pin can be on, those drawn on top last (DS-11.2). */
+export function connectableObjects(
+  index: Pick<DiagramIndex, "entries">,
+  boxes: ObjectBoxes,
+  isSelected: (objectId: Id) => boolean,
+): ConnectableObject[] {
+  const objects = [...boxes].flatMap(([id, box]): ConnectableObject[] => {
+    const kind = index.entries.get(id)?.kind;
+    return kind === "table" || kind === "group" ? [{ kind, id, box }] : [];
+  });
+  // What is selected is drawn over the others.
+  return [
+    ...objects.filter(({ id }) => !isSelected(id)),
+    ...objects.filter(({ id }) => isSelected(id)),
+  ];
 }
 
 /** Every table and note, and the name of every group. */

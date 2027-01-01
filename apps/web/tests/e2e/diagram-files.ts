@@ -136,13 +136,30 @@ export async function downloadWithSaveAs(page: Page): Promise<string> {
 export async function dropFile(
   page: Page,
   file: { name: string; text: string },
+  options: { isShiftHeld?: boolean } = {},
+) {
+  await dropBytes(page, { name: file.name, bytes: Buffer.from(file.text) }, options);
+}
+
+/** `dropFile` for a file that is no text, such as an image. */
+export async function dropBytes(
+  page: Page,
+  file: { name: string; bytes: Buffer; mediaType?: string },
   { isShiftHeld = false }: { isShiftHeld?: boolean } = {},
 ) {
-  const dataTransfer = await page.evaluateHandle(({ name, text }) => {
-    const transfer = new DataTransfer();
-    transfer.items.add(new File([text], name, { type: "application/json" }));
-    return transfer;
-  }, file);
+  const dataTransfer = await page.evaluateHandle(
+    ({ name, encoded, type }) => {
+      const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([bytes], name, { type }));
+      return transfer;
+    },
+    {
+      name: file.name,
+      encoded: file.bytes.toString("base64"),
+      type: file.mediaType ?? "application/json",
+    },
+  );
   // Until the page has started, nothing listens for the drag yet: enter again until it shows.
   await expect(async () => {
     await page.dispatchEvent("body", "dragenter", { dataTransfer });

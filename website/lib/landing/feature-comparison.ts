@@ -59,24 +59,37 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
   },
   {
     name: "Working together",
-    features: onServer(
-      "Several people edit one diagram at once",
-      "Avatars of everybody who is here",
-      "Pointers and selections of the others",
-      "Write the code together, with everyone's cursor",
-      "A notice when two changes meet",
-      "Undo takes back only your own changes",
-      "Discussions on a table, a group, a note or the diagram",
-      "Mention people in a discussion",
-      "Resolve and reopen discussions",
-      "Badges on the canvas where people are talking",
-      "Unread marks and links to a discussion",
-      "Teams, with owners, admins and members",
-      "Groups inside a team, with a default level",
-      "Folders for diagrams",
-      "Diagrams shared with me, and stars",
-      "Move a diagram between you and your teams",
-    ),
+    features: [
+      ...onServer(
+        "Several people edit one diagram at once",
+        "Avatars of everybody who is here",
+        "Pointers and selections of the others",
+        "Write the code together, with everyone's cursor",
+        "A notice when two changes meet",
+        "Undo takes back only your own changes",
+        "Discussions on a table, a group, a note or the diagram",
+        "Mention people in a discussion",
+        "Resolve and reopen discussions",
+        "Badges on the canvas where people are talking",
+        "Unread marks and links to a discussion",
+      ),
+      ...mergedAfter(
+        "0.1.0-beta.4",
+        onServer("Threads pinned on the canvas, free or on a table or group"),
+      ),
+      ...onServer(
+        "Teams, with owners, admins and members",
+        "Groups inside a team, with a default level",
+        "Folders for diagrams",
+        "Diagrams shared with me, and stars",
+        "Move a diagram between you and your teams",
+      ),
+      ...mergedAfter("0.1.0-beta.3", onServer("Your own photo in place of initials")),
+      ...mergedAfter(
+        "0.1.0-beta.4",
+        onServer("Follow a person through the diagram", "Draw for each other while presenting"),
+      ),
+    ],
   },
   {
     name: "Sharing and access",
@@ -97,26 +110,29 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
   },
   {
     name: "Canvas",
-    features: inBoth(
-      "Pan, zoom and fit to view",
-      "Minimap",
-      "Search tables and columns",
-      "Command palette",
-      "Automatic layout",
-      "Snap to grid and alignment guides",
-      "Arrange and distribute tables",
-      "Select several tables with a box",
-      "Copy and paste, also between diagrams",
-      "Undo and redo",
-      "Groups with a name and a color",
-      "Sticky notes in 8 colors and 4 sizes",
-      "Focus on the tables linked to the selection",
-      "Show every column, only keys or only names",
-      "Show comments on the canvas",
-      "Collapse and lock tables",
-      "Right-click menus",
-      "Full screen",
-    ),
+    features: [
+      ...inBoth(
+        "Pan, zoom and fit to view",
+        "Minimap",
+        "Search tables and columns",
+        "Command palette",
+        "Automatic layout",
+        "Snap to grid and alignment guides",
+        "Arrange and distribute tables",
+        "Select several tables with a box",
+        "Copy and paste, also between diagrams",
+        "Undo and redo",
+        "Groups with a name and a color",
+        "Sticky notes in 8 colors and 4 sizes",
+        "Focus on the tables linked to the selection",
+        "Show every column, only keys or only names",
+        "Show comments on the canvas",
+        "Collapse and lock tables",
+        "Right-click menus",
+        "Full screen",
+      ),
+      ...mergedAfter("0.1.0-beta.4", inBoth("The documentation in the command palette")),
+    ],
   },
   {
     name: "Tables and columns",
@@ -205,19 +221,28 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
   },
   {
     name: "Export",
-    features: inBoth(
-      "SQL of the diagram's database",
-      "DBML",
-      "JSON, the whole diagram",
-      "Laravel migrations",
-      "Laravel Blueprint",
-      "AdonisJS migrations",
-      "Markdown for AI",
-      "Data dictionary as PDF",
-      "Images: WebP, PNG, JPG and SVG",
-      "The diagram as PDF",
-      "Only a group or the selected tables",
-    ),
+    features: [
+      ...inBoth(
+        "SQL of the diagram's database",
+        "DBML",
+        "JSON, the whole diagram",
+        "Laravel migrations",
+        "Laravel Blueprint",
+        "AdonisJS migrations",
+        "Markdown for AI",
+        "Data dictionary as PDF",
+        "Images: WebP, PNG, JPG and SVG",
+        "The diagram as PDF",
+        "Only a group or the selected tables",
+      ),
+      ...mergedAfter(
+        "0.1.0-beta.4",
+        inBoth(
+          "PNG and SVG images that open as the diagram again",
+          "One HTML file that opens the app with the diagram, for people without an account",
+        ),
+      ),
+    ],
   },
   {
     name: "Documentation and presenting",
@@ -230,6 +255,7 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
         "Present the canvas alone",
         "Laser pointer, pen, highlighter, arrows and text",
       ),
+      ...mergedAfter("0.1.0-beta.3", inBoth("Move what you drew while presenting")),
     ],
   },
   {
@@ -324,6 +350,11 @@ function isNewerVersion(version: string, otherVersion: string): boolean {
 /** Whether the shown release is newer than the one the feature was merged after. */
 function isReleased({ mergedAfter: earlierVersion }: FeatureSource, shownVersion: string): boolean {
   return earlierVersion === undefined || isNewerVersion(shownVersion, earlierVersion);
+}
+
+/** Whether a server of the shown release has the assistant and the MCP server. */
+export function hasServerAi(shownVersion: string): boolean {
+  return isNewerVersion(shownVersion, "0.1.0-beta.3");
 }
 
 /**

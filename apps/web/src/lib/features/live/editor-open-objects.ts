@@ -14,7 +14,10 @@ export type EditorStates = {
   index: Pick<DiagramIndex, "get">;
   selection: SelectionState;
   expandedTables: ExpandedTables;
-  discussions: Pick<EditorDiscussions, "newThreadObjectId" | "noteWhoDeleted"> | null;
+  discussions: Pick<
+    EditorDiscussions,
+    "newThreadObjectId" | "newCanvasThreadObjectId" | "noteWhoDeleted"
+  > | null;
 };
 
 export function editorOpenObjects(states: EditorStates): OpenObjects {
@@ -25,7 +28,10 @@ export function editorOpenObjects(states: EditorStates): OpenObjects {
     selectedColumnId: () => selection.selectedColumnId,
     selectedRelationshipId: () => selection.selectedRelationshipId,
     isOpenInList: (tableId) => expandedTables.isExpanded(tableId),
-    discussedId: () => discussions?.newThreadObjectId ?? null,
+    discussedIds: () =>
+      [discussions?.newThreadObjectId, discussions?.newCanvasThreadObjectId].filter(
+        (id) => id !== undefined && id !== null,
+      ),
     tellWhoDeleted: (discussedId, person) => discussions?.noteWhoDeleted(discussedId, person),
     isOwnChangePending: () => session.isOwnChangePending,
     takeTypedText,

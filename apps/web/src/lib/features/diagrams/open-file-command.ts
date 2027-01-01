@@ -1,12 +1,14 @@
 // Opens a chosen or dropped file in the editor (PG-09.1): checks it, hands it to the editor page
-// for its diagram id and goes there. An SQL, DBML or schema.rb file is read into a
-// new diagram first, and what the core skipped shows in a toast. A file that cannot be opened says why in a toast. A file for a
-// new window goes to a new tab instead (PG-09.10). In the playground a file over the table cap opens
-// nothing (PG-02.3).
+// for its diagram id and goes there. An SQL, DBML or schema.rb file is read into a new diagram first,
+// and what the core skipped shows in a toast. A document that was in an image becomes a new diagram
+// too (EX-13.4). A file that cannot be opened says why in a toast. A file for a new window goes to a
+// new tab instead (PG-09.10). In the playground a file over the table cap opens nothing (PG-02.3).
 import { goto } from "$app/navigation";
 
 import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
+import type { DocumentCopy } from "#lib/features/diagram-links/document-copy.ts";
+import { loadDocumentCopy } from "#lib/features/diagram-links/load-diagram-links.ts";
 import { messages } from "#lib/i18n/en.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 import { TableCap } from "#lib/state/table-cap.ts";
@@ -14,7 +16,7 @@ import type { DiagramPlace } from "#lib/storage/diagram-place.ts";
 import type { OpenedFile } from "#lib/storage/file-storage.ts";
 
 import { openFileInNewWindow } from "./file-transfer.ts";
-import { checkOpenedFile, type OpenedFileHandOff } from "./opened-files.ts";
+import { checkOpenedFile, type LinkedDiagramFile, type OpenedFileHandOff } from "./opened-files.ts";
 import { readImportedFile, type ReadImportedFile } from "./read-imported-file.ts";
 
 /** How many of the core's open warnings the toast lists before "and N more". */
@@ -61,6 +63,10 @@ export async function openFileInEditor(
     await openInEditorPage(read.diagramId, read.file, options);
     return;
   }
+  if (file.isTakenOut) {
+    await openAsNewDiagram(file.bytes, options);
+    return;
+  }
   if (options.place.readTableCap !== undefined) {
     try {
       await new TableCap(options.place.readTableCap()).check(check.tableCount);
@@ -80,10 +86,31 @@ export async function openFileInEditor(
   await openInEditorPage(check.diagramId, file, options);
 }
 
+/**
+ * Opens a document that was taken out of an image as a new diagram, linked to no file, which only
+ * Save stores (EX-13.4). The core reads it first, so one it refuses opens nothing.
+ */
+async function openAsNewDiagram(document: ArrayBuffer, options: OpenFileOptions): Promise<void> {
+  let copy: DocumentCopy;
+  try {
+    const { copyDocument } = await loadDocumentCopy();
+    const session = await options.startSession();
+    try {
+      copy = await copyDocument(session, document);
+    } finally {
+      session.close();
+    }
+  } catch (error) {
+    toast.error(messages.fileOpening.couldNotOpen, { description: (error as Error).message });
+    return;
+  }
+  await openInEditorPage(copy.diagramId, copy.file, options);
+}
+
 /** Hands the file to the diagram's editor page, in this window or a new tab. */
 async function openInEditorPage(
   diagramId: string,
-  file: OpenedFile,
+  file: LinkedDiagramFile,
   options: OpenFileOptions,
 ): Promise<void> {
   if (options.where === "new_window") {

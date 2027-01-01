@@ -6,6 +6,8 @@ import type {
   DiscussMenuItem,
   FindDiscussMenuItem,
 } from "#lib/features/canvas-ui/discuss-menu-item.ts";
+import { threadToolShortcut } from "#lib/features/canvas-threads/thread-tool-command.ts";
+import { canvasThreadCommandMessages } from "#lib/i18n/canvas-thread-command-messages.ts";
 import { discussionCommandMessages } from "#lib/i18n/discussion-command-messages.ts";
 import type { DiscussionAnchor } from "#lib/server-api/discussions-client.ts";
 import type { LayoutState } from "#lib/state/layout-state.svelte.ts";
@@ -16,14 +18,20 @@ export const discussionBadgesShortcut = "Mod+Alt+;";
 
 export type ShortcutSection = { title: string; shortcuts: [string, string][] };
 
-/** Made by a function, so a build without discussions keeps none of their words. */
-export function createDiscussionShortcutSection(): ShortcutSection {
+/**
+ * Made by a function, so a build without discussions keeps none of their words. The Thread tool is in it
+ * where the person has it (DS-11.4).
+ */
+export function createDiscussionShortcutSection(hasThreadTool = false): ShortcutSection {
   return {
     title: discussionCommandMessages.discussions,
     shortcuts: [
       [discussionsShortcut, discussionCommandMessages.showOrHide],
       [newDiscussionShortcut, discussionCommandMessages.newDiscussion],
       [discussionBadgesShortcut, discussionCommandMessages.showOrHideBadges],
+      ...(hasThreadTool
+        ? [[threadToolShortcut, canvasThreadCommandMessages.thread] satisfies [string, string]]
+        : []),
     ],
   };
 }

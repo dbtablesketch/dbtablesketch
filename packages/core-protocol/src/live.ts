@@ -66,6 +66,10 @@ export type LiveCodeMessage = {
 /** A change for the server: the payload's `message` of the event `live.send`. */
 export type LiveSentBatch = LiveOperationsMessage | LiveCodeMessage;
 
+/** What somebody has in front of them: the canvas (also beside the code), the code alone, the docs, or
+ * something else over the canvas, such as two versions side by side. */
+export type LivePlace = "canvas" | "code" | "docs" | "other";
+
 /** Where somebody is in the diagram and what they have selected. */
 export type LivePosition = {
   /** The place on the canvas, or null when the pointer is elsewhere. */
@@ -77,12 +81,78 @@ export type LivePosition = {
   code_revision: number | null;
   /** The rectangle of the canvas on the screen. */
   view: { x: number; y: number; width: number; height: number } | null;
+  place: LivePlace;
+  /** Whether the person presents. */
+  is_presenting: boolean;
+  /** The `user_id` of whom they follow (RT-08), passed on as it is told. */
+  following: Id | null;
 };
 
 /** Where the person is: at most 16 KiB, or the server closes the connection. */
 export type LivePresenceMessage = { type: "presence" } & LivePosition;
 
-export type LiveEditorMessage = LiveJoinMessage | LiveSentBatch | LivePresenceMessage;
+/** One thing that somebody drew while presenting, in the diagram's places (RT-09). */
+export type LiveDrawnStroke = {
+  /** At most 36 bytes, its own for each connection. */
+  id: string;
+  tool: "pen" | "highlighter" | "arrow" | "box" | "text";
+  color: LiveDrawingColor;
+  /** How wide it is; the size of the letters of a text. */
+  width: number;
+  /** At least one. */
+  points: { x: number; y: number }[];
+  /** What a text says, and only a text. */
+  text?: string;
+};
+
+export type LiveDrawingColor = "red" | "blue" | "green" | "amber" | "ink";
+
+export type LiveLaserPlace = {
+  x: number;
+  y: number;
+  color: LiveDrawingColor;
+  size: "thin" | "medium" | "thick";
+  /** When it was there, on the clock of the `at` of the message. */
+  at: number;
+};
+
+/** Where the laser came by, and when. */
+export type LiveLaserWayPlace = { x: number; y: number; at: number };
+
+/** One step of what somebody draws. One about a stroke that is not there changes nothing. */
+export type LiveDrawingStep =
+  /**
+   * A stroke that is new, or takes the place of the one with its id. It goes right under `before`, and
+   * on top of all with null or when there is no such stroke.
+   */
+  | { kind: "put_stroke"; stroke: LiveDrawnStroke; before: string | null }
+  /** The points behind those the stroke has. */
+  | { kind: "add_points"; id: string; points: { x: number; y: number }[] }
+  /** How far the stroke goes with all its points. */
+  | { kind: "move_stroke"; id: string; x: number; y: number }
+  | { kind: "remove_strokes"; ids: string[] }
+  /** Where the laser is, and at most 31 places it came by since the last one told, the oldest first. */
+  | { kind: "laser"; laser: LiveLaserPlace | null; way?: LiveLaserWayPlace[] };
+
+/** The toggle: on begins with nothing, also when it was on, and off takes everything away. */
+export type LiveSharingStep = { kind: "sharing"; is_on: boolean };
+
+/**
+ * What the person draws, at most 64 KiB and 10 times a second. The server takes it only while the last
+ * `presence` said that they present, and after a `sharing` that is on.
+ */
+export type LiveDrawingMessage = {
+  type: "drawing";
+  /**
+   * When it was sent, in milliseconds on a clock of the editor's own that began with its sharing, never
+   * below 0. The others play what comes by it (RT-09.9).
+   */
+  at: number;
+  steps: (LiveDrawingStep | LiveSharingStep)[];
+};
+
+export type LiveEditorMessage =
+  LiveJoinMessage | LiveSentBatch | LivePresenceMessage | LiveDrawingMessage;
 
 // From the server.
 
@@ -189,6 +259,41 @@ export type LivePeopleMessage = {
   left: Id[];
 };
 
+/** What is new of one connection's drawings: empty steps when somebody only began to share. */
+export type LiveDrawingNews = {
+  connection_id: Id;
+  /** The `at` of the last message that is in it, on the clock of that connection's editor. */
+  at: number;
+  steps: LiveDrawingStep[];
+};
+
+/**
+ * What is new of the drawings of the others, at most 20 times a second and only while the person
+ * presents. `left` goes first: a connection in both has begun to share anew.
+ */
+export type LiveDrawingsMessage = {
+  type: "drawings";
+  /** The first one since the person began to present: whatever came before it is void. */
+  is_first: boolean;
+  people: LiveDrawingNews[];
+  /** The ids of the connections that share nothing any more. */
+  left: Id[];
+};
+
+/** Something the person drew that is not shared (RT-09.7). What was shared before stays. */
+export type LiveDrawingRefusedMessage = {
+  type: "drawing_refused";
+  code:
+    | "too_many_strokes"
+    | "stroke_too_long"
+    | "text_too_long"
+    | "too_much_drawn"
+    | "message_too_long"
+    | "too_many_messages";
+  /** The strokes a step was refused for; empty when nothing of the message was taken. */
+  stroke_ids: string[];
+};
+
 /** Somebody in a discussion; null in their place when the account was deleted. */
 export type LiveDiscussionParticipant = {
   id: Id;
@@ -215,6 +320,13 @@ export type LiveDiscussionThreadBody = {
   id: Id;
   anchor: { kind: "table" | "group" | "note"; id: Id } | { kind: "diagram" };
   last_anchor_name: string | null;
+  /**
+   * Where the pin of a canvas thread is: from the top left corner of its table or group, or on the
+   * canvas when it is about the whole diagram. Null for a discussion.
+   */
+  pin: { x: number; y: number } | null;
+  /** Where on the canvas that pin was when its object was last deleted, null for never. */
+  last_spot: { x: number; y: number } | null;
   status: "open" | "resolved";
   started_by: LiveDiscussionParticipant | null;
   started_at: string;
@@ -276,6 +388,8 @@ export type LiveServerMessage =
   | LiveRefusedMessage
   | LiveAccessMessage
   | LivePeopleMessage
+  | LiveDrawingsMessage
+  | LiveDrawingRefusedMessage
   | LiveDiscussionMessage
   | LiveDiscussionCountMessage
   | LiveDiscussionReadMessage

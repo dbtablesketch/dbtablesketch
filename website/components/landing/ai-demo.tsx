@@ -1,7 +1,7 @@
 "use client";
 
 import { SparklesIcon } from "lucide-react";
-import { type CSSProperties, type KeyboardEvent, useRef } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useRef } from "react";
 
 import { basePath } from "@/lib/base-path";
 import {
@@ -80,9 +80,9 @@ function StepPicture({ step, isShown }: { step: AiStep; isShown: boolean }) {
 
 /**
  * Take to your AI in four steps that follow each other: the picture on one side, the steps on the
- * other. It stops at the step a visitor picks; with reduced motion on it stands on the review.
+ * other, under `children`. It stops at the step a visitor picks; with reduced motion on it stands on the review.
  */
-export function AiDemo() {
+export function AiDemo({ children }: { children: ReactNode }) {
   const { container, frame, frameIndex, isPlaying, isRunning, togglePlaying, goTo } =
     useDemoPlayback(aiSteps, { startIndex: 2, firstWaitMs: aiSteps[2]!.durationMs });
   const stepButtons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -139,6 +139,7 @@ export function AiDemo() {
         ))}
       </div>
       <div className="relative flex flex-col items-center gap-1 lg:items-start">
+        {children}
         <div
           role="tablist"
           aria-label="Take to your AI, step by step"

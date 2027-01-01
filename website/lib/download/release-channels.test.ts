@@ -35,6 +35,12 @@ describe("releaseChannelsOf", () => {
     expect(releaseChannelsOf(stable).beta).toBeNull();
   });
 
+  test("WS-04.1 a beta shown first has the stable release beside it", () => {
+    const channels = releaseChannelsOf({ ...beta, newestStable: stable });
+    expect(channels.stable?.version).toBe("0.1.0");
+    expect(channels.beta?.version).toBe("0.2.0-beta.1");
+  });
+
   test("WS-07.4 the page has files to show while a channel has some", () => {
     const archive = { os: "linux", architecture: "x86_64" } as ShownRelease["archives"][number];
     const stableWithFiles = { ...stable, archives: [archive] };

@@ -11,5 +11,7 @@ export type CanvasLayerView = {
   readonly detail: Detail;
   /** What is drawn in and near the view, which also follows a drag. */
   readonly nodes: readonly CanvasNode[];
+  /** Whether Space is held, with which a press pans and does nothing else. */
+  readonly isSpaceHeld: boolean;
   readonly container: HTMLElement | null;
 };
