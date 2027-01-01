@@ -132,6 +132,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D44 (2027-01-01, part 8): code that both sides changed is said in the dialog and, since a merge without a question has no dialog, in the message after it too, also where nothing else came in. Reason: comments would otherwise be gone without a word (PG-19.9). Both are lines of the shared dialog and message that show only then, so the design preview looks as before.
 - D45 (2027-01-01, part 8): the three documents of a question, and the two of a comparison, are read each in a task of its own, and without the schema's validator, since the core has read them already; only a file of an older format goes through the reader. Reason: together they were one task of about 75 ms on the laptop (PG-19.9).
 - D46 (2027-01-01, part 8, #1556): a rename in the diagram list writes `renamedAt` into the diagram's summary in the browser, and a tab compares it with `savedAt` to see that the stored copy changed. Reason: `savedAt` orders the list, which stays as it was. The file format has nothing of it, and a summary without it reads as before.
+- D47 (2027-01-01, adviser): the budget of `dbml.wasm` is 427,000 bytes (406,600 before), its size on CI plus 5% as the rule in `performance-budgets.json` says. Reason: 406,639 measured on `61988d83` (feat/offline-app, with this branch and #1530 in it), 39 bytes over; #1530 had left 12. `core.wasm` has 505,461 of 506,100 there.
 
 ## Handoff
 
