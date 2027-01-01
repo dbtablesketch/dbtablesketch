@@ -206,6 +206,8 @@ Checked in CI
 - The user docs cover every feature (WS-03.4)
 - The site has the stable release at `/` and the beta at `/next/` (WS-04)
 - The design preview is in no build but `bun run dev` (DR-08.6)
+- Every feature that depends on the database is tested on each of the five engines (owner,
+  2027-01-02, #1596), and the app and the server on Linux, macOS and Windows (owner, 2027-01-02, #1603)
 
 Only a person can check these. The release does not wait for them, and what was
 not looked at is said in the adviser's report of the release

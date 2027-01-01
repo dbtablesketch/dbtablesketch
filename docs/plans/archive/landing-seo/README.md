@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue landing-seo part N from docs/plans/tasks/landing-seo/README.md.
+Continue landing-seo part N from docs/plans/archive/landing-seo/README.md.
 ```
 
 The session then:

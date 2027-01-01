@@ -5,7 +5,7 @@ Where DBTableSketch stands, what is done and what is left. The plan is in
 [03-feature-scope.md](03-feature-scope.md); this file only tracks status.
 Format copied from our SendMock project.
 
-**Last updated:** 2027-01-01
+**Last updated:** 2027-01-02
 
 ## Current position
 
@@ -242,16 +242,23 @@ Only what is open or needed next. Finished work and older log lines are
 in [HISTORY.md](HISTORY.md).
 
 - The site is at `https://dbtablesketch.com` (#1570) and counts visits and use with Google Analytics
-  once the visitor agrees (#1575; plan in `archive/usage-analytics/`). The owner has published the
-  container and set both IDs (2027-01-01). **Switched off the same evening** (`GOOGLE_ANALYTICS_ID`
-  is `not-set`; its value is in the container's stream): the check of the live site found a page view
-  that Google sends by itself, with a diagram's id in its address (#1582). Once the fix is in
-  `develop`: set the ID again, run the Website workflow, then `bun run check:live-analytics`, as
-  `07-site.md`, Usage analytics, says, and off again if it finds anything.
+  once the visitor agrees (#1575, #1583; plan in `archive/usage-analytics/`). It is on, and the check
+  of the live site passed (2027-01-02). After each change of the container:
+  `bun run check:live-analytics`, as `07-site.md`, Usage analytics, says.
+- The website says what the tool is in the words people search for (#1581) and has a page for each of
+  six searches (#1592; plans in `archive/landing-seo/` and `archive/search-pages/`). Search Console has
+  the sitemap; some weeks later it shows which further pages are worth it. The support block stays
+  hidden until the repository variable `SUPPORT_ADDRESS` is set (the Handoff of `archive/landing-seo/`).
 - Milestone 0.5.0 is out as `0.1.0-beta.4` (#1505, 2027-01-01). **Every feature of 1.0.0 is merged
   and every criterion ticked** (1453 / 1453); the plans are in `archive/`. Next, by The way of a stable
   release in `08-releases.md`: a last beta, its features Accepted, the dry run of `stable`, then
   1.0.0.
+- **The repository moves** to the GitHub organization `dbtablesketch` after the last beta and before
+  1.0.0 (owner, 2027-01-02, D43). The owner does the transfer; then every address in the code and the
+  docs changes, and the images get a new one.
+- **1.0.0 waits for two tasks** (owner, 2027-01-02): every feature tested on each database engine
+  (#1596, pull request #1602, `tasks/every-engine/`), and on Linux, macOS and Windows, with Firefox and
+  Safari's engine (#1603, pull request #1608, `tasks/every-platform/`). The last beta does not wait.
 - **For the owner, nothing waits**: a file ending of one part (such as `.dbts`) beside `.dbts.json`,
   since a double click on `orders.dbts.json` cannot open the installed app in Chromium (asked
   2027-01-01; proposed for after 1.0.0; the Handoff of `archive/offline-app/`).
@@ -291,8 +298,7 @@ in [HISTORY.md](HISTORY.md).
 - The landing, download and changelog pages are new (#1383 for #280, 2026-12-30, the
   owner's own work with a session). In its comparison of Browser and Self-Hosted the
   Browser picture names nobody and the other one has User 1 to User 3 (owner,
-  2026-12-30: real names look too personal). **For the owner**: name the site's sitemap
-  (`https://dbtablesketch.com/sitemap.xml`) in Search Console; the site's own `robots.txt` has it.
+  2026-12-30: real names look too personal).
 - **The files for Linux, macOS and Windows come last** (owner, 2026-12-29, #1349;
   D33): until 1.0.0 the server comes with Docker alone. No pull request and no
   push to `develop` tests on Windows, and no beta has server files.
@@ -560,3 +566,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   (UUID defaults, order of a foreign key's columns, checks on the counter, sample times with an offset).
   The CI job `sql` now runs every template switched to both. Pull request #1595 is open.
   The budget of `export.wasm` goes from 269,700 to 288,100 bytes (274,383 measured, 268,106 before).
+- 2027-01-02: The landing page in the words people search for (#1581), six pages for what they search (#1592)
+  and the README (#1593) merged; two plans archived.
