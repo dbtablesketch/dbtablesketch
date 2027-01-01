@@ -40,6 +40,7 @@ Phase 1 (first beta).
 - [x] DR-04.2 Merging that pull request publishes a GitHub pre-release `v0.1.0-beta.1` whose body is the `[Unreleased]` section word for word. (#976)
 - [x] DR-04.3 The stable promote and stable publish workflows exist and are tested with a dry run (no stable is published in Phase 1). (#598)
 - [x] DR-04.4 Releases are refused while CI is red or a code scanning alert is open. (#598)
+- [ ] DR-04.5 Only a push to this repository publishes: Publish beta, Promote stable and Publish stable ask for it before they check anything out, and any other run ends without doing anything. By hand they stay a dry run.
 
 ## DR-05 Release build
 

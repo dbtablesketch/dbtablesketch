@@ -13,7 +13,8 @@
 # Contents and Pull requests, read and write) it does; without it, close and reopen the pull
 # request once to start CI.
 #
-# workflow_run runs this file from the default branch (develop), never from a pull request.
+# workflow_run runs this file from the default branch (develop), never from a pull request,
+# and only a push to this repository publishes: the job's first step asks that (DR-04.5).
 # Follows the gate rules (scripts/ci/workflow-gates.ts): no job-level if, a `passed` gate.
 # The logic lives in scripts/release/ and scripts/version.ts.
 name: Promote stable
@@ -43,22 +44,51 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # DR-04.5: only a push to this repository publishes, asked before anything is checked out. Any
+      # other run ends here: every step below is skipped, and no version reaches the jobs after it.
+      - name: Only a push to this repository publishes
+        id: source
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            is_ours=true
+            revision="$OWN_REVISION"
+          elif [ "$EVENT_NAME" = "workflow_run" ] && [ "$RUN_REPOSITORY" = "$GITHUB_REPOSITORY" ] && [[ " $PUBLISHING_EVENTS " == *" $RUN_EVENT "* ]]; then
+            is_ours=true
+            revision="$RUN_REVISION"
+          else
+            is_ours=false
+            revision=""
+            echo "Not a push to this repository, so there is nothing to do."
+          fi
+          echo "is_ours=$is_ours" >> "$GITHUB_OUTPUT"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+        env:
+          PUBLISHING_EVENTS: push
+          EVENT_NAME: ${{ github.event_name }}
+          OWN_REVISION: ${{ github.sha }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          RUN_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+          RUN_REVISION: ${{ github.event.workflow_run.head_sha }}
+      - if: steps.source.outputs.is_ours == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ steps.source.outputs.revision }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - if: steps.source.outputs.is_ours == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
       # Only a CI run that passed on a push opens the pull request; a run by hand is a dry run.
-      - name: Promote only after CI passed on a push
+      - if: steps.source.outputs.is_ours == 'true'
+        name: Promote only after CI passed on a push
         id: trigger
         run: bun scripts/release/release.ts publish-trigger
         env:
           CI_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           CI_EVENT: ${{ github.event.workflow_run.event }}
-      - name: Is there a stable to promote?
+      - if: steps.source.outputs.is_ours == 'true'
+        name: Is there a stable to promote?
         id: decision
         run: bun scripts/release/release.ts decide stable-promote
       - if: ${{ steps.decision.outputs.should_act == 'true' }}
