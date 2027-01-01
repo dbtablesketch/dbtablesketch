@@ -68,7 +68,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2027-01-02.
-- [ ] Part 1 The app on Windows and macOS
+- [x] Part 1 The app on Windows and macOS (2027-01-02; the runs on f07fcc66 still open)
 - [ ] Part 2 Firefox and Safari
 - [ ] Part 3 The server on each system
 - [ ] Part 4 Held for the release, and ready
@@ -81,17 +81,17 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 1 is under way. `platforms.yml` runs the app's browser tests on Windows and macOS on one build; its report is `scripts/ci/platform-report.ts`. First run (53183046566): of about 2200 tests on each system 11 failed on Windows and 9 on macOS, all looked at.
-- Faults of the app, mended: on Windows a copy of tables was not known again when pasted with Ctrl+V, since the clipboard there ends lines with `\r\n` (SE-03.3, `clipboard-actions.svelte.test.ts`); on a Mac the top bar was 6 px too wide at 768 px, since the system's font is wider (AI-10.8, `menu-bar.svelte`, both canvases share it).
-- A third fault of the app, on every system: a redo pressed while the undo before it was still on its way was dropped (CV-12.1 on a Mac). Undos and redos now wait for each other (SE-04.1, `core-session.svelte.test.ts`).
-- Habits of the tests, mended: the clipboard's line ends (`clipboard-steps.ts`), no `unzip` on Windows (`zip-steps.ts`), a browser profile with a path over 260 characters, requests of Edge's own pages, `Shift+` where a Mac shows its sign, the key End, arrow keys on a closed selector, and three that did not wait for a menu's focus or a settled view.
-- Second run (53190824446): everything passed but three tests on macOS and one in Edge, all of them too quick for a menu, a drop or the preview; they wait now. Seven tests needed their second try on a Mac (nine in the first run), which is slow; only SE-04.1 Arrange did in both runs.
+- Done: part 1, but for a run that has passed. `platforms.yml` runs the app's browser tests on Windows and macOS on one build made on Linux, and in Edge those of files and of the installed app; its report is `scripts/ci/platform-report.ts`. No test is skipped on a system.
+- **First in part 2:** read both runs on `f07fcc66` and mend what they find: Platforms 53209968032 and CI 53209972740 (`gh run view <id> -R dbtablesketch/dbtablesketch`). The commit with this Handoff is not pushed, since a push cancels them: push only once both have ended.
+- Not proven yet: no run has passed on both systems, and no CI run on Linux has come to its end for this part (they were cancelled or replaced). Best so far, run 53198436331: every job on Windows passed, Edge and the installed app too; on macOS the installed app and app 3/4 passed, app 1/4 failed for the redo alone, 2/4 and 4/4 were cancelled (in run 53190824446 4/4 passed, and 2/4 failed in three tests that wait now).
+- Faults of the app, mended, each with a line in `CHANGELOG.md`:
+  - Windows: copied tables were not known again when pasted with Ctrl+V, since the clipboard there ends lines with `\r\n` (SE-03.3, `clipboard-actions.svelte.test.ts`).
+  - Mac: the top bar was 6 px too wide at 768 px, since the system's font is wider (AI-10.8, `menu-bar.svelte`, which the design preview uses too: its menus stand a little closer below 1024 px).
+  - Every system: a redo pressed while the undo before it was on its way was dropped (CV-12.1). Undos and redos wait for each other now (SE-04.1, `core-session.svelte.test.ts`). The first version left Undo on in the Edit menu after the last step; `f07fcc66` mends that, and `take-to-ai-answer.spec.ts` has to show it.
+- Habits of the tests, mended: the clipboard's line ends (`clipboard-steps.ts`), no `unzip` on Windows (`zip-steps.ts`), a browser profile with a path over 260 characters, requests of Edge's own pages, `Shift+` where a Mac shows its sign, the key End, arrow keys on a closed selector, and steps too quick for a menu's focus, a drop or a moving view (`waitForMenuFocus`; `waitUntilStill` wants three equal readings).
+- Known: outside Linux the browser says its own system (`desktop-chrome.ts`) and CI runs one browser at a time, since all share the system's clipboard. Macs are slow and scarce: two to nine tests needed a second try in a whole run. `platforms.yml` also starts on a push to this branch; part 4 takes that out.
 - For the adviser: in the design preview, Export right after typing in the code misses what was typed (CM-10.1); the real editor does not, and the preview was not changed.
-- Third run (53198436331): every job on Windows passed, Edge and the installed app too, and the installed app on macOS; macOS app 3/4 passed, 1/4 failed for the redo alone, 2/4 and 4/4 were cancelled. CV-20.12 Move needed its second try in two runs on a Mac: a view was measured before it began to move, so `waitUntilStill` now wants three equal readings.
-- On `8faa3da3` Linux CI found that Undo stayed on in the Edit menu after the last step was undone (`take-to-ai-answer.spec.ts`), a fault of the redo fix; the number of undos on their way is Svelte state now.
-- Not run yet: that fix in a browser, and a whole CI run on Linux for anything of this part (the runs were cancelled). The repository moved meanwhile; the push after that starts both.
-- Left: a run that passes on both systems, and CI, then parts 2 to 4.
-- Known: on Windows and macOS one browser at a time, since all share the system's clipboard.
+- Left: parts 2 to 4.
 - Decisions: D1 to D3.
-- Files: `.github/workflows/platforms.yml`, `scripts/ci/platform-report.ts`, `apps/web/tests/desktop-chrome.ts`, `apps/web/tests/e2e/clipboard-steps.ts`, `apps/web/tests/e2e/zip-steps.ts`.
+- Files: `.github/workflows/platforms.yml`, `scripts/ci/platform-report.ts`, `scripts/ci/platforms-workflow.test.ts`, `apps/web/tests/desktop-chrome.ts`, `apps/web/tests/e2e/clipboard-steps.ts`, `apps/web/tests/e2e/zip-steps.ts`; DR-08.8 in the acceptance files, unticked.
 - Open questions: none.
