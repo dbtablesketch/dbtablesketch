@@ -110,11 +110,14 @@ export function targetOfArchive(archiveName: string): ReleaseTarget {
   return target;
 }
 
-/** Runs a line as a person does in the system's terminal; gives what it printed. */
-function runLine(line: string, folder: string, input = ""): string {
+/**
+ * Runs a line as a person does in the system's terminal; gives what it printed. The line is printed
+ * too, so a secret goes into a variable of its own.
+ */
+function runLine(line: string, folder: string, variables: Record<string, string> = {}): string {
   const isWindows = process.platform === "win32";
   const system32 = join(process.env.SystemRoot ?? "C:\\Windows", "System32");
-  const environment = environmentWithoutSettings();
+  const environment = { ...environmentWithoutSettings(), ...variables };
   const result = Bun.spawnSync(
     isWindows
       ? ["powershell", "-NoProfile", "-Command", `${line}; exit $LASTEXITCODE`]
@@ -125,7 +128,7 @@ function runLine(line: string, folder: string, input = ""): string {
       env: isWindows
         ? { ...environment, PATH: `${system32};${environment.PATH ?? environment.Path ?? ""}` }
         : environment,
-      stdin: Buffer.from(input),
+      stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
     },
@@ -221,10 +224,13 @@ async function followPages(archivePath: string, version: string, secrets: string
     // accounts-and-settings.md, A forgotten password: in a script, and while the server runs.
     const newPassword = `reset-${crypto.randomUUID()}`;
     secrets.push(newPassword);
+    const resetLine = `${commands.start} reset-password --email ${content.member.email} --password-stdin`;
     runLine(
-      `${commands.start} reset-password --email ${content.member.email} --password-stdin`,
+      system === "windows"
+        ? `$env:NEW_PASSWORD | ${resetLine}`
+        : `printf '%s\\n' "$NEW_PASSWORD" | ${resetLine}`,
       folder,
-      `${newPassword}\n`,
+      { NEW_PASSWORD: newPassword },
     );
     const signIn = (password: string, expectedStatus: number) =>
       new ApiClient(serverUrl).send("POST", "/api/auth/sign-in", expectedStatus, {

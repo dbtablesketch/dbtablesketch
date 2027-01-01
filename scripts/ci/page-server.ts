@@ -136,7 +136,9 @@ export class PageServer {
   }
 
   logText(): string {
-    return ["output.log", "errors.log"].map((fileName) => this.readWritten(fileName)).join("\n");
+    return ["output.log", "errors.log", "ctrl-c.log"]
+      .map((fileName) => this.readWritten(fileName))
+      .join("\n");
   }
 
   private readWritten(fileName: string): string {
