@@ -10,9 +10,15 @@ import {
 import { answerGithub, enterGithubAddress } from "../e2e/import-github-pages";
 import { appBasePath, appVersions } from "./app-versions";
 import { expect, test } from "./offline-app-test";
-import { addressesOfBuild, pathsByCache, waitForWorker } from "./offline-app-steps";
+import {
+  addressesOfBuild,
+  cacheNameOf,
+  cacheNames,
+  pathsByCache,
+  waitForWorker,
+} from "./offline-app-steps";
 
-const cacheName = `dbtablesketch-app-files ${appBasePath}/ ${appVersions.first.commit}`;
+const cacheName = cacheNameOf(appVersions.first);
 
 test("PG-18.3 the worker keeps exactly the files of its build, and nothing of what somebody does", async ({
   appServer,
@@ -59,7 +65,7 @@ test("PG-18.3 when one file cannot be had nothing is kept, and the next visit tr
   appServer.failFile(/\/licenses\/pdf-fonts\.txt$/);
   await page.goto(appServer.appAddress);
   await expect.poll(() => appServer.requests).toContainEqual({ path: fileOfWorker, status: 503 });
-  await expect.poll(() => pathsByCache(page)).toEqual({});
+  await expect.poll(() => cacheNames(page)).toEqual([]);
   await expect
     .poll(() =>
       page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length),

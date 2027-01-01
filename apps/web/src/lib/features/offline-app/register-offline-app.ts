@@ -9,7 +9,7 @@ import { appFilesCacheName } from "./offline-app-names.ts";
 /** The parts of the browser this needs, so tests can bring their own. */
 export type OfflineAppBrowser = {
   /** Undefined where the browser has none, as on an address without HTTPS. */
-  serviceWorker: Pick<ServiceWorkerContainer, "register"> | undefined;
+  serviceWorker: Pick<ServiceWorkerContainer, "register" | "getRegistration"> | undefined;
   locks: Pick<LockManager, "request"> | undefined;
   isSaveDataOn: boolean;
   isInFrame: boolean;
@@ -42,20 +42,25 @@ export function holdAppFiles(browser: OfflineAppBrowser = thisBrowser()): void {
 
 /**
  * Registers the worker, which then loads the whole app once more into its own cache: not for
- * somebody who asked to save data, nor for a page inside another site's. When the browser refuses,
- * the app works as it did, with a network.
+ * somebody who asked to save data, who keeps the worker of an earlier visit, nor for a page inside
+ * another site's. Null without a worker: when the browser refuses, the app works as it did, with a
+ * network.
  */
 export async function registerOfflineApp(
   browser: OfflineAppBrowser = thisBrowser(),
-): Promise<void> {
-  if (browser.serviceWorker === undefined || browser.isSaveDataOn || browser.isInFrame) {
-    return;
+): Promise<ServiceWorkerRegistration | null> {
+  const { serviceWorker, isInFrame } = browser;
+  if (serviceWorker === undefined || isInFrame) {
+    return null;
   }
+  const scope = `${appBasePath}/`;
   try {
-    await browser.serviceWorker.register(`${appBasePath}/${serviceWorkerFile}`, {
-      scope: `${appBasePath}/`,
-    });
+    if (browser.isSaveDataOn) {
+      return (await serviceWorker.getRegistration(scope)) ?? null;
+    }
+    return await serviceWorker.register(`${appBasePath}/${serviceWorkerFile}`, { scope });
   } catch {
     // Private windows and blocked storage refuse it; nothing of that is for the person to do.
+    return null;
   }
 }

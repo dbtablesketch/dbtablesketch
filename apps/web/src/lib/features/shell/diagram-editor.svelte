@@ -138,6 +138,7 @@
   import { currentTimeIso, describeSavedTime } from "#lib/features/diagrams/saved-time.ts";
   import { shortSessionStarter } from "#lib/features/diagrams/start-short-session.ts";
   import { docsTableAddress } from "#lib/features/docs/docs-addresses.ts";
+  import { openPage } from "#lib/features/offline-app/open-page.svelte.ts";
   import { createEditorExportSource } from "#lib/features/import-export/editor-export-source.ts";
   import { createEditorImportSource } from "#lib/features/import-export/editor-import-source.ts";
   import InspectorPanel from "#lib/features/inspector/inspector-panel.svelte";
@@ -2329,6 +2330,27 @@
     const labels = liveMessages.appUpdated;
     toast.error(labels.notKept, { description: labels.notKeptHint });
   }
+
+  // Reload in the message about a new version (PG-18.4), which the installed app brings.
+  $effect(() => {
+    openPage.isMessageHeld = layout.isPresenting;
+  });
+  onMount(() => {
+    openPage.prepareForReload = async () => {
+      try {
+        await controller.keepForReload({ isEditingHere: tabLock.isEditingHere });
+      } catch {
+        controller.resumeWriting();
+        return false;
+      }
+      isLeaveConfirmed = true;
+      return true;
+    };
+    return () => {
+      openPage.prepareForReload = null;
+      openPage.isMessageHeld = false;
+    };
+  });
 
   async function leave() {
     const url = pendingLeaveUrl;

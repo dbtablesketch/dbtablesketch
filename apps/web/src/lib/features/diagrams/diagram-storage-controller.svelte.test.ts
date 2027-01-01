@@ -2904,6 +2904,43 @@ describe("before the diagram moves to an account", () => {
     expect(draft && textOf(draft.bytes)).toBe(blogFileText);
   });
 
+  test("PG-18.4 a reload for a new version keeps what is not saved, and the next page offers it", async () => {
+    const visit = browser();
+    const { controller } = await visit.openPage();
+    await controller.openFile(openedBlogFile());
+    await controller.saveAs({ place: "browser", fileName: "" });
+    await controller.keepForReload({ isEditingHere: true });
+    expect(await visit.recoveryDrafts.read(blogId)).toBeNull();
+    visit.clock.time = "2026-11-30T12:05:00.000Z";
+    await controller.rename("Company blog");
+    await controller.keepForReload({ isEditingHere: true });
+
+    const nextPage = await visit.openPage();
+    await nextPage.controller.openSaved(blogId);
+    expect(nextPage.controller.recoveryDraft).not.toBeNull();
+    // Loaded again before the question was answered: it is asked once more.
+    await nextPage.controller.keepForReload({ isEditingHere: true });
+    await nextPage.controller.restoreRecoveryDraft();
+    expect(nextPage.controller.diagramName).toBe("Company blog");
+  });
+
+  test("PG-18.4 a tab that gave editing away never replaces the other tab's draft", async () => {
+    const visit = browser();
+    const { controller } = await visit.openPage();
+    await controller.openFile(openedBlogFile());
+    await controller.saveAs({ place: "browser", fileName: "" });
+    const otherDraft = {
+      diagramId: blogId,
+      bytes: bytesOf(blogFileText),
+      writtenAt: "2099-01-01T00:00:00.000Z",
+    };
+    await visit.recoveryDrafts.write(otherDraft);
+    await controller.keepForReload({ isEditingHere: false });
+    await controller.rename("Company blog");
+    await expect(controller.keepForReload({ isEditingHere: false })).rejects.toThrow("another tab");
+    expect((await visit.recoveryDrafts.read(blogId))?.writtenAt).toBe(otherDraft.writtenAt);
+  });
+
   test("PG-03.2 nothing is written after stopWriting", async () => {
     const visit = browser({ isAutosaveOn: () => true });
     const { controller, storage } = await visit.openPage();

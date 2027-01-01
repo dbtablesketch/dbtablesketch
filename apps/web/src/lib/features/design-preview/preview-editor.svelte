@@ -101,6 +101,7 @@
   import { liveMessages } from "#lib/i18n/live-messages.ts";
   import { showConflictNotice, type Conflict } from "#lib/features/live/conflict-notice.ts";
   import { showUnavailableNotice } from "#lib/features/live/unavailable-notice.ts";
+  import { showNewVersionMessage } from "#lib/features/offline-app/new-version-message.ts";
   import {
     loadAppUpdatedBanner,
     loadRefusedChangesDialog,
@@ -360,10 +361,17 @@
    * conflicts with a linked file that changed elsewhere (PG-19), `?show=merge-many` about 60,
    * `?show=merge-refused` says why such a file cannot be merged, with `&reason=newer_format`,
    * `unreadable` or `other_is_locked` for the other reasons, and `?show=file-changed-status` is the save
-   * status after autosave left it alone, whose click merges without a question. Read once, when
-   * the preview opens.
+   * status after autosave left it alone, whose click merges without a question. `?show=new-version` says
+   * that a new version of the app is ready (PG-18.4). Read once, when the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
+
+  // The message about a new version goes while presenting, as in the editor (PG-18.4).
+  $effect(() => {
+    if (shownOnOpen === "new-version" && !editor.isPresenting) {
+      return showNewVersionMessage({ onReload: () => location.reload() });
+    }
+  });
 
   /** Who else is here (RT-02): only the pointers move. */
   const isDrawingTogether = shownOnOpen === "drawing-together";

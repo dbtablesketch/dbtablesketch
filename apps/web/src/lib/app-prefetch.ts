@@ -133,7 +133,7 @@ export async function prefetchAppCode(): Promise<void> {
   // Marks the page once everything is loaded; the offline end-to-end tests wait for it.
   document.documentElement.dataset.appCodePrefetched = "true";
   // Last: by now the browser has most files, which the worker then need not load again (PG-18.8).
-  offlineApp?.then((registerOfflineApp) => registerOfflineApp()).catch(() => {});
+  offlineApp?.then((startOfflineApp) => startOfflineApp()).catch(() => {});
 }
 
 /** Starts the prefetch once the browser is idle, so the first page's load is not slowed. */

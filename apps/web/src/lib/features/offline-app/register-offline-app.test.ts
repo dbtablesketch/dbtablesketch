@@ -12,14 +12,15 @@ afterEach(() => {
 
 function browserWith(changes: Partial<OfflineAppBrowser> = {}) {
   const register = vi.fn(async () => ({}) as ServiceWorkerRegistration);
+  const getRegistration = vi.fn(async () => undefined as ServiceWorkerRegistration | undefined);
   const browser: OfflineAppBrowser = {
-    serviceWorker: { register },
+    serviceWorker: { register, getRegistration },
     locks: undefined,
     isSaveDataOn: false,
     isInFrame: false,
     ...changes,
   };
-  return { browser, register };
+  return { browser, register, getRegistration };
 }
 
 test("PG-18.8 the worker is registered for the app's own path", async () => {
@@ -36,10 +37,21 @@ test("PG-18.8 nobody who saves data gets a worker, nor a page inside another sit
   }
 });
 
+test("PG-18.4 somebody who saves data now is still offered a new version by an earlier worker", async () => {
+  const { browser, register, getRegistration } = browserWith({ isSaveDataOn: true });
+  const registration = {} as ServiceWorkerRegistration;
+  getRegistration.mockResolvedValue(registration);
+  expect(await registerOfflineApp(browser)).toBe(registration);
+  expect(getRegistration).toHaveBeenCalledExactlyOnceWith("/");
+  expect(register).not.toHaveBeenCalled();
+});
+
 test("PG-18.8 a browser without workers, or one that refuses, is no error", async () => {
   await registerOfflineApp(browserWith({ serviceWorker: undefined }).browser);
   const register = vi.fn(() => Promise.reject(new DOMException("blocked", "SecurityError")));
-  await registerOfflineApp(browserWith({ serviceWorker: { register } }).browser);
+  const getRegistration = vi.fn(async () => undefined);
+  const { browser } = browserWith({ serviceWorker: { register, getRegistration } });
+  expect(await registerOfflineApp(browser)).toBeNull();
   expect(register).toHaveBeenCalledOnce();
 });
 

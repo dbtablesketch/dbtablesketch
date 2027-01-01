@@ -31,11 +31,17 @@ const contentTypes: Record<string, string> = {
 /** One request the server answered: its path without the query, and the answer's status. */
 export type AnsweredRequest = { path: string; status: number };
 
+/** How a file fails: with this status, or with a connection that ends before an answer. */
+export type FileFailure = 503 | 404 | "broken connection";
+/** The status in `requests` of a file whose connection broke. */
+export const noAnswerStatus = 0;
+
 export class VersionedAppServer {
   /** Every request since the server was made, over all its versions. */
   readonly requests: AnsweredRequest[] = [];
   #buildFolder = "";
   #failingFiles: RegExp | null = null;
+  #failure: FileFailure = 503;
   #port = 0;
   #server: Server | null = null;
   readonly #basePath: string;
@@ -80,9 +86,10 @@ export class VersionedAppServer {
     this.#buildFolder = buildFolder;
   }
 
-  /** Answers 503 for every path the pattern matches, until it is called with `null`. */
-  failFile(pattern: RegExp | null): void {
+  /** Fails every path the pattern matches, until it is called with `null`. */
+  failFile(pattern: RegExp | null, failure: FileFailure = 503): void {
     this.#failingFiles = pattern;
+    this.#failure = failure;
   }
 
   /** Ends the server and every connection to it: for the browser, the network is gone. */
@@ -104,7 +111,12 @@ export class VersionedAppServer {
       response.writeHead(status, headers).end(body);
     };
     if (this.#failingFiles !== null && path.search(this.#failingFiles) !== -1) {
-      answer(503, { "Content-Type": "text/plain" }, "This file fails for the test");
+      if (this.#failure === "broken connection") {
+        this.requests.push({ path, status: noAnswerStatus });
+        response.destroy();
+        return;
+      }
+      answer(this.#failure, { "Content-Type": "text/plain" }, "This file fails for the test");
       return;
     }
     if (path === this.#basePath) {
