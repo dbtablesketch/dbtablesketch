@@ -30,9 +30,10 @@ jobs:
       rust: ${{ steps.areas.outputs.rust }}
       js: ${{ steps.areas.outputs.js }}
       canvas: ${{ steps.areas.outputs.canvas }}
-      # Whether the Rust tests run on Windows and macOS. The branch of stable-release (#1270) is here
-      # until its last part takes it out.
-      desktop: ${{ steps.areas.outputs.rust == 'true' && (github.ref == 'refs/heads/main' || github.head_ref == 'feat/stable-release') }}
+      # Whether the Rust tests run on Windows and macOS: on main always, whatever changed, since
+      # Publish stable refuses a commit without them (DR-08.5). The branch of stable-release (#1270)
+      # is here until its last part takes it out.
+      desktop: ${{ github.ref == 'refs/heads/main' || (steps.areas.outputs.rust == 'true' && github.head_ref == 'feat/stable-release') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -250,7 +251,7 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - if: env.RUNS_ON_DESKTOP != 'true'
-        run: echo "No Rust changes, or not on main, since only a stable release is tested on Windows and macOS."
+        run: echo "Not on main, since only a stable release is tested on Windows and macOS."
       - if: env.RUNS_ON_DESKTOP == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: env.RUNS_ON_DESKTOP == 'true'

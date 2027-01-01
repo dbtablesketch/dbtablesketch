@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { systemsOfStable } from "./release-decisions";
 import { releaseFilesFolder } from "./release-files";
 
 type Step = {
@@ -42,7 +43,7 @@ const workflowNames = [
 ] as const;
 type WorkflowName = (typeof workflowNames)[number];
 
-function readWorkflow(name: WorkflowName | "docker"): Workflow {
+function readWorkflow(name: WorkflowName | "docker" | "ci"): Workflow {
   const workflowPath = join(import.meta.dir, "..", "..", ".github", "workflows", `${name}.yml`);
   return Bun.YAML.parse(readFileSync(workflowPath, "utf8")) as Workflow;
 }
@@ -115,7 +116,7 @@ describe("release workflows", () => {
         passed: { contents: "read" },
       },
       "stable-publish": {
-        publish: { contents: "write", "security-events": "read" },
+        publish: { contents: "write", "security-events": "read", actions: "read" },
         release: {
           contents: "write",
           packages: "write",
@@ -206,6 +207,42 @@ describe("release workflows", () => {
     expect(readinessIndex).toBeLessThan(versionIndex);
     expect(versionIndex).toBeLessThan(openIndex);
     expect(steps[readinessIndex]?.if).toBeUndefined();
+  });
+
+  test("DR-08.4 Prepare release looks at the features for stable alone, in a dry run too, before it writes", () => {
+    const steps = stepsOf(readWorkflow("release-prepare"), "prepare");
+    const featuresIndex = steps.findIndex(
+      (step) => step.run === "bun scripts/release/release.ts finished-features",
+    );
+    expect(featuresIndex).toBeGreaterThan(-1);
+    expect(featuresIndex).toBeLessThan(steps.findIndex((step) => step.id === "version"));
+    expect(steps[featuresIndex]?.if).toBe("${{ inputs.bump == 'stable' }}");
+  });
+
+  test("DR-08.5 Publish stable looks for the tests on macOS and Windows before it publishes, in a dry run too", () => {
+    const steps = stepsOf(readWorkflow("stable-publish"), "publish");
+    const systemsIndex = steps.findIndex((step) => step.run?.includes("release.ts tested-systems"));
+    const publishIndex = steps.findIndex((step) => step.if === publishCondition);
+    expect(systemsIndex).toBeGreaterThan(-1);
+    expect(systemsIndex).toBeLessThan(publishIndex);
+    const step = steps[systemsIndex];
+    expect(step?.if).toBe("${{ steps.decision.outputs.should_act == 'true' }}");
+    expect(step?.run).toBe('bun scripts/release/release.ts tested-systems "$CI_RUN_ID"');
+    expect(step?.env?.CI_RUN_ID).toBe("${{ github.event.workflow_run.id }}");
+    // A beta is published without them.
+    expect(readWorkflowText("beta-publish")).not.toContain("tested-systems");
+    expect(readWorkflowText("beta-publish")).not.toContain("finished-features");
+  });
+
+  test("DR-08.5 the jobs Publish stable looks for are those of ci.yml, each on its own system", () => {
+    const desktopJob = readWorkflow("ci").jobs["rust-desktop"];
+    const systems = (desktopJob?.strategy?.matrix as { os?: string[] } | undefined)?.os ?? [];
+    expect(systems.map((system) => `rust (${system})`).sort()).toEqual(
+      systemsOfStable.map((system) => system.jobName as string).sort(),
+    );
+    for (const { jobName, runnerPrefix } of systemsOfStable) {
+      expect(jobName).toStartWith(`rust (${runnerPrefix}`);
+    }
   });
 
   test("DR-04.4 Prepare release runs only from develop and falls back when RELEASE_TOKEN is missing", () => {
@@ -499,6 +536,31 @@ describe("the release build", () => {
       for (const step of job.steps ?? []) {
         expect(step.run ?? "", `${jobName} ${step.name}`).not.toContain("gh release create");
       }
+    }
+  });
+
+  test("DR-08.5 a stable without every archive stops before anything is attested, attached or pushed", () => {
+    const publishSteps = stepsOf(releaseWorkflow, "publish");
+    // The manifest command refuses a stable with an archive missing.
+    const manifestIndex = publishSteps.findIndex((step) =>
+      step.run?.includes("release-assets.ts manifest"),
+    );
+    const firstPublishingIndex = publishSteps.findIndex(publishesOrReadsTheRelease);
+    expect(manifestIndex).toBeGreaterThan(-1);
+    expect(manifestIndex).toBeLessThan(firstPublishingIndex);
+    // The images wait for the plan, which refuses a stable with a target left out, and every build.
+    expect(releaseWorkflow.jobs.docker?.needs).toEqual(["changes", "app", "build"]);
+    expect(releaseWorkflow.jobs.build?.needs).toEqual(["changes", "app"]);
+  });
+
+  test("DR-08.5 a build that waited for a Mac can run again days later, with the files of the jobs before", () => {
+    for (const jobName of ["app", "build"]) {
+      const upload = stepsOf(releaseWorkflow, jobName).find((step) =>
+        step.uses?.startsWith("actions/upload-artifact@"),
+      );
+      expect(upload?.with?.["retention-days"], jobName).toBe(
+        "${{ needs.changes.outputs.is_dry_run == 'true' && 1 || 7 }}",
+      );
     }
   });
 

@@ -4,7 +4,9 @@
 # that commit, marked latest, with the version's dated changelog section word for word as its
 # body, then checks the published body against the section. Any other version, or a tag that
 # already exists, publishes nothing, so every push and every re-run is safe. An open code
-# scanning alert on main holds the release back.
+# scanning alert on main holds the release back, and so does a CI run whose Rust tests did not pass
+# on a macOS and on a Windows runner (DR-08.5): without a free Mac the release waits. Running that CI
+# run's failed job again starts this workflow once more, with no new commit.
 #
 # Run by hand (workflow_dispatch) it is a dry run: it prints the decision and the notes and
 # publishes nothing. No stable is published in Phase 1. The release job then calls release.yml
@@ -40,6 +42,7 @@ jobs:
     permissions:
       contents: write
       security-events: read
+      actions: read
     # For the release job: the version it builds (empty when there is nothing to publish) and
     # whether the release was published, so its assets and images publish only then.
     outputs:
@@ -70,6 +73,13 @@ jobs:
         run: bun scripts/release/release.ts code-scanning main
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      # DR-08.5: in the dry run too; by hand there is no CI run at hand, so the commit's latest is read.
+      - if: ${{ steps.decision.outputs.should_act == 'true' }}
+        name: Refuse while the Rust tests have not passed on macOS and Windows
+        run: bun scripts/release/release.ts tested-systems "$CI_RUN_ID"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CI_RUN_ID: ${{ github.event.workflow_run.id }}
       - if: ${{ steps.decision.outputs.should_act == 'true' }}
         name: Print the release notes
         id: print

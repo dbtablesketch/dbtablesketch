@@ -1,6 +1,8 @@
 // The command line the release workflows call (docs/plans/08-releases.md, Workflows).
 //
 //     bun scripts/release/release.ts readiness                     (GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA)
+//     bun scripts/release/release.ts finished-features
+//     bun scripts/release/release.ts tested-systems [ci-run-id]    (GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA)
 //     bun scripts/release/release.ts release-number
 //     bun scripts/release/release.ts release-body <version>
 //     bun scripts/release/release.ts release-description <version>
@@ -16,11 +18,14 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { parseReadmeStatus } from "../acceptance";
 import { workspaceVersion } from "../version";
 import {
   fetchCiConclusion,
+  fetchCiRunId,
   fetchCodeScanningAlerts,
   fetchOpenReleasePullRequestNumbers,
+  fetchWorkflowJobs,
 } from "./github-api";
 import {
   decidePublication,
@@ -29,7 +34,9 @@ import {
   findNextReleaseNumber,
   findReleaseBlockers,
   findReleaseBodyDifferences,
+  findUnfinishedFeatures,
   findUnpublishedVersion,
+  findUntestedSystems,
   planPromotePullRequest,
   planReleasePullRequest,
   type PublicationWorkflow,
@@ -73,11 +80,16 @@ function writeStepOutputs(outputs: Record<string, string>): void {
   appendFileSync(outputPath, lines.join(""));
 }
 
-async function checkReadiness(): Promise<void> {
+function requiredCommitSha(): string {
   const commitSha = process.env.GITHUB_SHA ?? "";
   if (commitSha === "") {
     throw new Error("GITHUB_SHA is not set");
   }
+  return commitSha;
+}
+
+async function checkReadiness(): Promise<void> {
+  const commitSha = requiredCommitSha();
   const [ciConclusion, openReleasePullRequestNumbers, codeScanning] = await Promise.all([
     fetchCiConclusion(commitSha),
     fetchOpenReleasePullRequestNumbers(),
@@ -101,6 +113,36 @@ async function checkReadiness(): Promise<void> {
   console.log(
     `Ready to release ${commitSha}: CI passed, no code scanning alert is open on ${releaseBranchName}, no release is in progress.`,
   );
+}
+
+/** DR-08.4: a stable release has every feature of Phase 0 to Phase 4b. */
+function checkFinishedFeatures(): void {
+  const unfinishedFeatures = findUnfinishedFeatures(
+    parseReadmeStatus(readRepositoryFile("docs/plans/acceptance/README.md")).rows,
+  );
+  if (unfinishedFeatures.length > 0) {
+    throw new ReleaseRefused(
+      `The stable release is refused, since features of Phase 0 to Phase 4b are neither Accepted nor Dropped:\n${unfinishedFeatures.map((feature) => `- ${feature}`).join("\n")}`,
+    );
+  }
+  console.log("Every feature of Phase 0 to Phase 4b is Accepted or Dropped.");
+}
+
+/** DR-08.5: the given CI run, or the latest one on this commit, tested macOS and Windows. */
+async function checkTestedSystems(givenRunId: string | undefined): Promise<void> {
+  const runId = givenRunId || (await fetchCiRunId(requiredCommitSha()));
+  if (runId === null) {
+    throw new ReleaseRefused(
+      "The stable release is refused: CI has not run on this commit, so nothing was tested on macOS and Windows",
+    );
+  }
+  const untestedSystems = findUntestedSystems(await fetchWorkflowJobs(runId));
+  if (untestedSystems.length > 0) {
+    throw new ReleaseRefused(
+      `The stable release is refused, since the Rust tests did not pass on every system in CI run ${runId}:\n${untestedSystems.map((system) => `- ${system}`).join("\n")}`,
+    );
+  }
+  console.log(`The Rust tests passed on macOS and on Windows in CI run ${runId}.`);
 }
 
 function printReleasePullRequest(version: string): void {
@@ -187,6 +229,12 @@ async function main(args: string[]): Promise<void> {
     case "readiness":
       await checkReadiness();
       return;
+    case "finished-features":
+      checkFinishedFeatures();
+      return;
+    case "tested-systems":
+      await checkTestedSystems(rest[0]);
+      return;
     case "release-number":
       console.log(findNextReleaseNumber(readTagNames()));
       return;
@@ -225,7 +273,7 @@ async function main(args: string[]): Promise<void> {
       return;
     default:
       throw new Error(
-        "Commands: readiness, release-number, release-body <version>, release-description <version>, release-pull-request <version>, publish-trigger, decide <workflow>, code-scanning <branch>, check-release-body <version> <file>, promote-pull-request <version>",
+        "Commands: readiness, finished-features, tested-systems [ci-run-id], release-number, release-body <version>, release-description <version>, release-pull-request <version>, publish-trigger, decide <workflow>, code-scanning <branch>, check-release-body <version> <file>, promote-pull-request <version>",
       );
   }
 }

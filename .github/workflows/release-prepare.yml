@@ -1,6 +1,7 @@
 # Prepare release (docs/plans/08-releases.md, Workflows; DR-04.1, DR-04.4). Run by hand on
 # develop. It refuses while CI on develop's head is not green, a code scanning alert is open or
-# a release is in progress; otherwise it writes the next version into every version copy and
+# a release is in progress, and refuses `stable` while a feature of Phase 0 to Phase 4b is neither
+# Accepted nor Dropped (DR-08.4); otherwise it writes the next version into every version copy and
 # opens `chore:[REL-N] release <version>` from `release/v<version>` into develop, with the
 # release notes (the [Unreleased] section for a beta) word for word as its description, or with
 # where to read them when they are longer than a description may be.
@@ -65,6 +66,10 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      # DR-08.4: first, and in the dry run too, so that it names the features whatever CI says.
+      - if: ${{ inputs.bump == 'stable' }}
+        name: Refuse a stable while a feature is neither Accepted nor Dropped
+        run: bun scripts/release/release.ts finished-features
       # DR-04.4: runs in the dry run too, so a dry run shows whether a real run would be refused.
       - name: Refuse while CI is not green, a code scanning alert is open or a release is in progress
         run: bun scripts/release/release.ts readiness

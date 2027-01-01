@@ -21,6 +21,7 @@ import {
   releaseManifest,
   releaseTargetNamed,
   releaseTargets,
+  serverFilesProblem,
   sha256SumsText,
   tagVersionProblem,
   writeReleaseManifest,
@@ -354,6 +355,61 @@ describe("the plan", () => {
 
   test("DR-05.9 without server files every target's job only reports, on ubuntu-latest", () => {
     expect(buildMatrix(true, false)).toEqual(buildMatrix(false, true));
+  });
+});
+
+describe("a stable without its server files", () => {
+  const planFor = (calledChannel: string, calledVersion: string, calledDryRun = "false") =>
+    binaryReleasePlan({
+      calledChannel,
+      calledVersion,
+      calledRevision: "a".repeat(40),
+      calledDryRun,
+      eventName: "workflow_run",
+      dispatchTag: "",
+      dispatchTagCommit: "",
+      releaseFilesChanged: false,
+      commitSha: "b".repeat(40),
+      workspaceVersion: calledVersion,
+    });
+
+  test("DR-08.5 a stable that leaves a target out is refused before any build, a dry run too", () => {
+    for (const calledDryRun of ["false", "true"]) {
+      expect(
+        serverFilesProblem(planFor("stable", "1.0.0", calledDryRun), buildMatrix(true, false)),
+      ).toContain("does not build x86_64-unknown-linux-musl");
+    }
+    const withoutMacs = {
+      include: buildMatrix(true, true).include.filter((job) => job.os !== "macos"),
+    };
+    expect(serverFilesProblem(planFor("stable", "1.0.0"), withoutMacs)).toBe(
+      "1.0.0 is a stable version and needs the server files of every target; this run does not build x86_64-apple-darwin, aarch64-apple-darwin.",
+    );
+  });
+
+  test("DR-08.5 a stable with every target, and a beta without any, are not refused", () => {
+    expect(serverFilesProblem(planFor("stable", "1.0.0"), buildMatrix(true, true))).toBeNull();
+    expect(
+      serverFilesProblem(planFor("beta", "1.0.0-beta.5"), buildMatrix(true, false)),
+    ).toBeNull();
+    expect(serverFilesProblem(planFor("stable", ""), buildMatrix(false, true))).toBeNull();
+  });
+
+  test("DR-08.5 the manifest of a stable names every archive that is missing", () => {
+    const folder = newFolder("stable-without-files");
+    for (const releaseTarget of releaseTargets.filter((target) => target.os === "linux")) {
+      writeFileSync(join(folder, archiveFileName("1.0.0", releaseTarget)), "archive");
+    }
+    expect(() =>
+      writeReleaseManifest({
+        folder,
+        version: "1.0.0",
+        channel: "stable",
+        releaseDate: "2027-01-20",
+      }),
+    ).toThrow(
+      "has no dbtablesketch-1.0.0-x86_64-apple-darwin.tar.gz, dbtablesketch-1.0.0-aarch64-apple-darwin.tar.gz, dbtablesketch-1.0.0-x86_64-pc-windows-msvc.zip",
+    );
   });
 });
 

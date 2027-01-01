@@ -103,7 +103,7 @@ describe("ci.yml", () => {
     expect(ciWorkflow.jobs.rust?.["runs-on"]).toContain("'ubuntu-latest'");
   });
 
-  test("DR-02.1 the Windows and macOS jobs run only on main, and are no-ops without Rust changes", () => {
+  test("DR-02.1 DR-08.5 the Windows and macOS jobs always test on main, and are no-ops elsewhere", () => {
     const desktopJob = ciWorkflow.jobs["rust-desktop"] as {
       "runs-on"?: string;
       env?: Record<string, string>;
@@ -112,7 +112,7 @@ describe("ci.yml", () => {
     const changesJob = ciWorkflow.jobs.changes as { outputs?: Record<string, string> };
     // The branch of stable-release (#1270) is here until its last part takes it out.
     expect(changesJob.outputs?.desktop).toBe(
-      "${{ steps.areas.outputs.rust == 'true' && (github.ref == 'refs/heads/main' || github.head_ref == 'feat/stable-release') }}",
+      "${{ github.ref == 'refs/heads/main' || (steps.areas.outputs.rust == 'true' && github.head_ref == 'feat/stable-release') }}",
     );
     expect(desktopJob.env?.RUNS_ON_DESKTOP).toBe("${{ needs.changes.outputs.desktop }}");
     expect(desktopJob["runs-on"]).toBe(
