@@ -17,6 +17,11 @@ with the sides swapped, which gives the same conflicts from the other side.
 `tests/merge_rules.rs` applies the ones with `results`, and every pair of cases
 with a delete or a broken rule with every choice.
 
+`code/` has the texts of code mode for `tests/merge_code.rs`: `base.dbml`, what each
+side wrote (`mine.dbml`, `other.dbml`), one that is `unfinished.dbml`, and the two
+results: `mine-merged.dbml` is the text of mine with the changes of the other, and
+`other-merged.dbml` the other's text with a column that was drawn here.
+
 | Cases | What they cover |
 | --- | --- |
 | `<kind>-one-side` | Every field of an object of the kind, of the diagram and of its settings, changed in the other file alone: no question |

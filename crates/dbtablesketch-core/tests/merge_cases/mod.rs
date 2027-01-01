@@ -51,6 +51,7 @@ pub fn cases() -> Vec<(String, Value)> {
 }
 
 /// The document after the steps of one side.
+#[allow(dead_code)]
 pub fn after_steps(base: &Value, steps: &Value) -> Value {
     let mut document = base.clone();
     for step in steps.as_array().expect("a list of steps") {
@@ -79,6 +80,7 @@ pub fn after_steps(base: &Value, steps: &Value) -> Value {
     document
 }
 
+#[allow(dead_code)]
 pub fn marker_of(document: &Value) -> Value {
     Bytes::marker_of(document.to_string().as_bytes())
 }
@@ -90,6 +92,7 @@ pub fn send(core: &mut Core, request_type: &str, payload: Value) -> Vec<Value> {
 }
 
 /// A core with `mine` open.
+#[allow(dead_code)]
 pub fn core_with(mine: &Value) -> Core {
     let mut core = Core::new("0.0.0");
     let messages = send(&mut core, "open", json!({ "bytes": marker_of(mine) }));

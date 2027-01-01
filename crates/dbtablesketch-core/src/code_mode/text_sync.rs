@@ -226,6 +226,7 @@ impl CoreState {
         self.make_edit(&edit);
         keep_text(self, text);
         self.code.is_written_text_due = false;
+        self.code.was_readable = false;
         self.code.abandon_reading();
         let number = self.code.next_step_number();
         self.history.add_text(number);
@@ -425,6 +426,7 @@ pub(super) fn take_in_edits(
 ) -> Option<Vec<DbmlDiagnostic>> {
     state.code.know_reading(started.reading_id);
     state.code.is_checked = true;
+    state.code.was_readable = true;
     state.code.base_schema = None;
     let count = started.written_count.min(state.code.pending.len());
     let changes: Vec<PendingText> = state.code.pending.drain(..count).collect();

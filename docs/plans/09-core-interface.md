@@ -863,15 +863,23 @@ goes out.
   `mine` for every conflict: an added or removed object once with all that is in
   it, no looks, settings or named schemas
 - A file that cannot be merged fails with `merge_refused` and `details.reason`:
-  `other_diagram` (another `id`), `newer_format`, `unreadable`, or
-  `other_is_locked` when `other` is locked and the document is not
+  `other_diagram` (another `id`), `newer_format`, `unreadable`,
+  `other_is_locked` when `other` is locked and the document is not, or
+  `code_has_errors` when the document's own text stays and cannot follow: it has
+  errors and the merge would write relationships in the other place, or it has had
+  errors since it was opened and the merge changes more than places and settings.
+  Such a text would delete what was merged once it is mended
+- Both requests are answered once the text of code mode was read, as `serialize` is,
+  and fail with `unsupported` on a diagram that is edited live
+- The text stays the document's where that was changed, and the merged changes are
+  written into it after the merge, as after every step. Where `other` alone changed
+  it, its text is taken with its comments, and follows what only the document has
 
 `merge.apply` (2027-01-01, PG-19.5) makes the same merge again from the same three.
 
 - `choices` has to name every conflict of the review and nothing else, else it fails
-  with `invalid_request`. It is refused as the review is, with `locked` on a locked
-  diagram and with `unsupported` on one that is edited live. A merge that fails
-  changes nothing and announces nothing
+  with `invalid_request`. It is refused as the review is, and with `locked` on a
+  locked diagram. A merge that fails changes nothing and announces nothing
 - It is one undo step with `label`, which goes back whole: an undo gives the document
   from before, a redo the merged one
 - `changed` names only what differs: each changed object with what is in it and what

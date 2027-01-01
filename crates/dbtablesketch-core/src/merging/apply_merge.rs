@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 use super::broken_rules::visit_ids;
 use super::differences::{find_object, object_lists};
 use super::merge_documents::Merge;
+use super::merged_text::leave_own_text;
 use super::three_documents::{MINE, ThreeDocuments};
 use crate::core::CoreEnvironment;
 use crate::editing::{Replacement, replace_as_one_step, require_unlocked};
@@ -21,13 +22,6 @@ pub(crate) fn merge_apply_request(
 ) -> Result<Value, CoreFailure> {
     let mine = state.require_editable_document("merge.apply")?;
     require_unlocked(mine)?;
-    #[cfg(feature = "live")]
-    if state.live.is_some() {
-        return Err(CoreFailure::new(
-            ErrorCode::Unsupported,
-            "A diagram that is edited live has nothing to merge",
-        ));
-    }
     let (Some(choices), Some(label)) = (
         payload.get("choices").and_then(Value::as_object),
         payload.get("label").and_then(Value::as_str),
@@ -37,16 +31,15 @@ pub(crate) fn merge_apply_request(
             "merge.apply needs choices and a label for the undo history",
         ));
     };
-    let documents = ThreeDocuments::read(payload, mine)?;
+    let Some(documents) = ThreeDocuments::of_request(payload, state, "merge.apply")? else {
+        return Ok(Value::Null);
+    };
     let sides = documents.sides();
     let mut merge = Merge::new(sides);
     merge.choose(choices)?;
     let mut merged = merge.document();
     let mine = sides[MINE];
-    if merged["dbml_text"] == mine["dbml_text"] {
-        // The text of code mode stays and follows the change.
-        merged["dbml_text"] = Value::Null;
-    }
+    leave_own_text(state, mine, &mut merged)?;
     let replacement = Replacement {
         touched: touched_ids(mine, &merged),
         is_schema_changed: mine["schema"] != merged["schema"],

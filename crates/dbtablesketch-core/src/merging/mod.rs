@@ -9,6 +9,7 @@ mod differences;
 mod merge_documents;
 mod merge_requests;
 mod merged_places;
+mod merged_text;
 mod pieces;
 mod three_documents;
 
