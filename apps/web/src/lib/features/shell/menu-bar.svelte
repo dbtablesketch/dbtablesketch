@@ -136,7 +136,7 @@
       "view.proposals",
       "view.assistant",
     ],
-    help: ["help.keyboardShortcuts", "help.docs", "help.about"],
+    help: ["help.keyboardShortcuts", "help.docs", "help.installApp", "help.about"],
   };
 
   function showNotBuiltYet() {

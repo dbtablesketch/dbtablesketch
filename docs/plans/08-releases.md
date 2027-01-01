@@ -154,6 +154,33 @@ Conventional prefixes drive the version bump and changelog review: `feat:`,
 Release commits are `chore:[REL-N] release X.Y.Z[-beta.N]`. Pull request test
 plans are plain bullet lists. Full rules are in `AGENTS.md`.
 
+## Taking the service worker back
+
+The app on the website has a service worker that answers every start from the
+files it kept (PG-18). If a published one is broken, it stays in people's
+browsers until they get another, so there is a build whose worker deletes the
+app's kept files and removes itself (`PUBLIC_OFFLINE_APP=false`, PG-18.8). It
+needs no commit and no release:
+
+1. In the repository's settings, under Secrets and variables > Actions >
+   Variables, set `OFFLINE_APP` to `false`. Any other value but `true` stops the
+   build, so a typo publishes nothing.
+2. Run `website.yml` by hand on `develop`. It builds the stable app (from its
+   tag) and the beta without the worker, and deploys both.
+3. A browser that has the worker gets the new one at its next start. That start
+   may still show the old app, or fail as before; the one after it comes from the
+   network, or for up to ten minutes from the browser's own cache, which may
+   still have the old page (GitHub Pages allows it that long). Diagrams and settings are not touched.
+4. Once the fix is published at the root and at `/next/`, delete the variable and
+   run `website.yml` again. Visitors get the worker again when a page is idle. A
+   browser that did not come by in between goes from the broken worker to the
+   fixed one, once every tab of the app is closed.
+
+The price: a tab that was open loses the files it had not loaded yet, so its
+first export, for example, may fail until it is reloaded. Nobody can start the
+app without a network meanwhile. So this is for a worker that keeps people from
+the app, and any other mistake is fixed by a release.
+
 ## Before 1.0.0
 
 What the first stable release needs (D33). Everything in the first list is a

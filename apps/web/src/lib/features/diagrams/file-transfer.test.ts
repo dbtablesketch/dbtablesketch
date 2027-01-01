@@ -60,6 +60,16 @@ describe("file transfer", () => {
     }
   });
 
+  test("PG-18.7 a blocked window is told, and the file waits for nobody", async () => {
+    const openedUrls: string[] = [];
+    const isOpened = openFileInNewWindow("diagram-1", shopFile, (url) => {
+      openedUrls.push(url);
+      return null;
+    });
+    expect(isOpened).toBe(false);
+    expect(await receiveTransferredFile(transferIdOf(openedUrls.join("")), 100)).toBeNull();
+  });
+
   test("PG-09.10 nobody answering gives null after the wait", async () => {
     expect(await receiveTransferredFile("unknown-transfer", 100)).toBeNull();
   });

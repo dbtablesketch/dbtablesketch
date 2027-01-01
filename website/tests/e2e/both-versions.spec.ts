@@ -126,3 +126,57 @@ for (const { siteBasePath, channel } of siteVersions) {
     await expectAppAtDeepLink();
   });
 }
+
+test.describe("with service workers", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("PG-18.1 PG-18.3 the stable app and the beta each have a manifest, a worker and a cache of their own", async ({
+    page,
+    request,
+  }) => {
+    // Each worker loads its whole app, from the deployed site too.
+    test.setTimeout(180_000);
+    const appPaths = siteVersions.map(({ siteBasePath }) => `${siteBasePath}/app/`);
+    const pathsWithWorker: string[] = [];
+    for (const appPath of appPaths) {
+      const manifest = await request.get(`${appPath}manifest.webmanifest`);
+      expect(await manifest.json()).toMatchObject({ id: appPath, scope: appPath });
+      await page.goto(appPath);
+      await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
+        "href",
+        `${appPath}manifest.webmanifest`,
+      );
+      // A site built with PUBLIC_OFFLINE_APP=false has the worker that removes itself (PG-18.8),
+      // which keeps no files and which no page registers.
+      const workerCode = await (await request.get(`${appPath}service-worker.js`)).text();
+      if (workerCode.includes("filesOfBuild")) {
+        pathsWithWorker.push(appPath);
+        await page.evaluate(async () => {
+          await navigator.serviceWorker.ready;
+        });
+      }
+    }
+
+    const workerPaths = await page.evaluate(async () =>
+      (await navigator.serviceWorker.getRegistrations()).map(
+        ({ scope }) => new URL(scope).pathname,
+      ),
+    );
+    expect(workerPaths.sort()).toEqual([...pathsWithWorker].sort());
+    const keptFiles = await page.evaluate(async () =>
+      Promise.all(
+        (await caches.keys()).map(async (cacheName) => ({
+          cacheName,
+          addresses: (await (await caches.open(cacheName)).keys()).map(({ url }) => url),
+        })),
+      ),
+    );
+    expect(keptFiles).toHaveLength(pathsWithWorker.length);
+    for (const appPath of pathsWithWorker) {
+      const ownCache = keptFiles.find(({ cacheName }) => cacheName.includes(` ${appPath} `));
+      const paths = (ownCache?.addresses ?? []).map((address) => new URL(address).pathname);
+      expect(paths).toContain(appPath);
+      expect(paths.filter((path) => !path.startsWith(appPath))).toEqual([]);
+    }
+  });
+});

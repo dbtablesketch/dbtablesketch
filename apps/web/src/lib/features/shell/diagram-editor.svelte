@@ -138,6 +138,8 @@
   import { currentTimeIso, describeSavedTime } from "#lib/features/diagrams/saved-time.ts";
   import { shortSessionStarter } from "#lib/features/diagrams/start-short-session.ts";
   import { docsTableAddress } from "#lib/features/docs/docs-addresses.ts";
+  import { InstallApp, installAppCommand } from "#lib/features/offline-app/install-app.svelte.ts";
+  import { openPage } from "#lib/features/offline-app/open-page.svelte.ts";
   import { createEditorExportSource } from "#lib/features/import-export/editor-export-source.ts";
   import { createEditorImportSource } from "#lib/features/import-export/editor-import-source.ts";
   import InspectorPanel from "#lib/features/inspector/inspector-panel.svelte";
@@ -877,7 +879,11 @@
   /** Optimized view (CV-25.1), remembered in this browser; Preferences shows it in both modes. */
   const viewPreferences = new ViewPreferences();
   // Server mode never asks where new diagrams are saved: the server is the only place (D2).
-  let isFirstVisitOpen = $state(!isOnServer && savingPreferences.shouldAskOnFirstVisit);
+  // Nor over a file the system handed over (PG-18.7): the next visit asks.
+  let isFirstVisitOpen = $state(
+    // svelte-ignore state_referenced_locally
+    !isOnServer && savingPreferences.shouldAskOnFirstVisit && !handOff.isLaunched(diagramId),
+  );
   let isPreferencesOpen = $state(false);
   let isShortcutsSheetOpen = $state(false);
   let isAboutDialogOpen = $state(false);
@@ -1565,6 +1571,13 @@
     },
   );
 
+  // Help > Install app (PG-18.6), which the build for a server does not have.
+  if (!isServerMode) {
+    const installApp = new InstallApp();
+    commands.register(installAppCommand(installApp));
+    onMount(() => installApp.follow());
+  }
+
   // The command palette (NV-03.1) lists the design preview's view actions first, with its
   // labels, then every other menu command that can run now.
   const paletteLabels = messages.commandPalette.actions;
@@ -1645,6 +1658,7 @@
     ...commandActions(proposalCommands),
     ...commandActions(assistantCommands),
     ...commandAction("view.docs"),
+    ...commandAction("help.installApp"),
   ]);
   const heldPaletteTables = heldWhile<PaletteTable[]>(
     () => isEditorCovered,
@@ -2005,7 +2019,13 @@
 
   onMount(() => {
     const clock = setInterval(() => (now = new Date()), 30_000);
-    const opening = openedFile();
+    const opening = openedFile().then((file) => {
+      if (file?.isLaunched) {
+        // It came from another window, which this one could not know before.
+        isFirstVisitOpen = false;
+      }
+      return file;
+    });
     // Server mode's Import SQL start (DM-07.3): taken now, so it opens once, never after a reload.
     const pendingImport = pendingImports.take(diagramId);
     // Back from signing in for Save to account (PG-03.1); the tab's mark counts once.
@@ -2337,6 +2357,27 @@
     const labels = liveMessages.appUpdated;
     toast.error(labels.notKept, { description: labels.notKeptHint });
   }
+
+  // Reload in the message about a new version (PG-18.4), which the installed app brings.
+  $effect(() => {
+    openPage.isMessageHeld = layout.isPresenting;
+  });
+  onMount(() => {
+    openPage.prepareForReload = async () => {
+      try {
+        await controller.keepForReload({ isEditingHere: tabLock.isEditingHere });
+      } catch {
+        controller.resumeWriting();
+        return false;
+      }
+      isLeaveConfirmed = true;
+      return true;
+    };
+    return () => {
+      openPage.prepareForReload = null;
+      openPage.isMessageHeld = false;
+    };
+  });
 
   async function leave() {
     const url = pendingLeaveUrl;

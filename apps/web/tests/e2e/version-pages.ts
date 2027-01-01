@@ -204,7 +204,8 @@ export async function expectVersionCannotBeEdited(
 
 /**
  * Everything this browser stores for the app, as text: local storage and every object store with
- * its keys, documents decoded.
+ * its keys, documents decoded. Left out is when a new version of the app was looked for last, which
+ * every page that opens writes (PG-18.4).
  */
 export async function readWholeBrowserStorage(page: Page): Promise<string> {
   return page.evaluate(
@@ -228,7 +229,10 @@ export async function readWholeBrowserStorage(page: Page): Promise<string> {
         });
       }
       database.close();
-      return JSON.stringify({ local: Object.entries(localStorage).sort(), stores }, null, 2);
+      const local = Object.entries(localStorage)
+        .filter(([key]) => key !== "dbtablesketch.looked-for-new-version")
+        .sort();
+      return JSON.stringify({ local, stores }, null, 2);
     },
     { databaseName: browserDatabaseName, databaseVersion: browserDatabaseVersion },
   );

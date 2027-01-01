@@ -18,6 +18,8 @@ export default defineConfig({
     : "list",
   use: {
     trace: "retain-on-failure",
+    // A server's app has no worker (PG-18.1); tests/server/no-app-manifest.spec.ts allows one and finds none.
+    serviceWorkers: "block",
   },
   projects: [
     {

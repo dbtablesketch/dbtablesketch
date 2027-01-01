@@ -21,14 +21,14 @@ function transferUrl(editorAddress: string, transferId: string): string {
 
 /**
  * Keeps the file for one request (or 60 s) and opens the diagram's address with a one-time id in
- * a new tab.
+ * a new tab. False when the browser blocked it: `openWindow` then answers null, as `window.open` does.
  */
 export function openFileInNewWindow(
   diagramId: string,
   file: OpenedFile,
-  openWindow: (url: string) => void = (url) => void window.open(url, "_blank"),
+  openWindow: (url: string) => unknown = (url) => window.open(url, "_blank"),
   place: Pick<DiagramPlace, "diagramPath"> = createDiagramPlace("browser"),
-): void {
+): boolean {
   // Not crypto.randomUUID, which a page over plain HTTP does not have (a server on a home network).
   const transferId = newObjectId();
   const channel = new BroadcastChannel(channelName);
@@ -43,7 +43,12 @@ export function openFileInNewWindow(
     clearTimeout(closeTimer);
     channel.close();
   };
-  openWindow(transferUrl(place.diagramPath(diagramId), transferId));
+  if (openWindow(transferUrl(place.diagramPath(diagramId), transferId)) === null) {
+    clearTimeout(closeTimer);
+    channel.close();
+    return false;
+  }
+  return true;
 }
 
 /** Asks the tab that opened this one for its file; null when nobody answers within the wait. */

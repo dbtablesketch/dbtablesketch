@@ -19,6 +19,10 @@ declare global {
   const __APP_COMMIT__: string;
   /** From PUBLIC_APP_RELEASE_TAG, else HEAD's `v<version>` tag; empty for any other build. */
   const __APP_RELEASE_TAG__: string;
+  /** The build's name: release tag and commit, or the version without git. */
+  const __APP_BUILD_NAME__: string;
+  /** Whether the app has its service worker: false for a server, and with PUBLIC_OFFLINE_APP=false. */
+  const __HAS_OFFLINE_APP__: boolean;
   /** False for the stable channel and with PUBLIC_DESIGN_PREVIEW=false, true otherwise. */
   const __HAS_DESIGN_PREVIEW__: boolean;
 }

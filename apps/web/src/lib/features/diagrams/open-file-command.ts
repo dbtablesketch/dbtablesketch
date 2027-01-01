@@ -37,6 +37,8 @@ type OpenFileOptions = {
   startSession: () => Promise<CoreSession>;
   /** "here" when left out. */
   where?: OpenFilePlace;
+  /** Called when the browser did not open the new window. */
+  onWindowBlocked?: () => void;
 };
 
 export async function openFileInEditor(
@@ -114,7 +116,9 @@ async function openInEditorPage(
   options: OpenFileOptions,
 ): Promise<void> {
   if (options.where === "new_window") {
-    openFileInNewWindow(diagramId, file, undefined, options.place);
+    if (!openFileInNewWindow(diagramId, file, undefined, options.place)) {
+      options.onWindowBlocked?.();
+    }
     return;
   }
   options.handOff.put(diagramId, file);
