@@ -311,19 +311,11 @@ async fn two_saves_started_together_from_the_same_revision_give_one_saved_and_on
     create_owner_diagram(&database).await;
     let repository = diagrams(&database);
 
+    let first_change = renaming_change("First tab", fixed_now() + Duration::seconds(1));
+    let second_change = renaming_change("Second tab", fixed_now() + Duration::seconds(2));
     let (first_outcome, second_outcome) = tokio::join!(
-        repository.save(
-            OWNER_EDITS,
-            DIAGRAM_ID,
-            1,
-            &renaming_change("First tab", fixed_now() + Duration::seconds(1)),
-        ),
-        repository.save(
-            OWNER_EDITS,
-            DIAGRAM_ID,
-            1,
-            &renaming_change("Second tab", fixed_now() + Duration::seconds(2)),
-        ),
+        repository.save(OWNER_EDITS, DIAGRAM_ID, 1, &first_change),
+        repository.save(OWNER_EDITS, DIAGRAM_ID, 1, &second_change),
     );
     let outcomes = [
         first_outcome.expect("the first save runs"),
