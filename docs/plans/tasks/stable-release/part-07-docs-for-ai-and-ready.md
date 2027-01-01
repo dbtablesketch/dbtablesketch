@@ -32,7 +32,7 @@ Files: `docs/wiki/` (the pages for AI and programs), `docs/wiki-coverage.json`, 
 1. **The last gaps** closed, and `"missing"` taken out of the check: it fails on one from now on.
 2. **All pages in one go**: links, words for one thing that differ between pages, sentences about betas that are not true for a stable release.
 3. **README and changelog** as the facts say.
-4. **Part 2's condition** taken out of `ci.yml`, after a last run on both systems.
+4. **Part 2's condition** taken out of `ci.yml` and its test, and `.github/workflows/desktop-tests.yml` deleted, after a last run on both systems.
 5. **The description** of the pull request, every check read, `gh pr ready`.
 6. **In Handoff**, for the adviser: the steps to 1.0.0 from `08-releases.md` with everything that is left, and what only a person can look at.
 
