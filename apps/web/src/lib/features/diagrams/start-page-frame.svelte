@@ -13,8 +13,14 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
-  import { appChannel, appVersion, isServerMode, sourceCodeUrl } from "#lib/app-info.ts";
-  import AppLogo from "#lib/components/app-logo.svelte";
+  import {
+    appChannel,
+    appVersion,
+    isServerMode,
+    siteAddress,
+    sourceCodeUrl,
+  } from "#lib/app-info.ts";
+  import AppName from "#lib/components/app-name.svelte";
   import { offerAgentTools } from "#lib/features/agent-tools/load-agent-tools.ts";
   import { loadLinkProblemDialog } from "#lib/features/diagram-links/load-diagram-links.ts";
   import SourceCodeFooter from "#lib/features/source-code/source-code-footer.svelte";
@@ -99,8 +105,7 @@
 
 <div class="flex min-h-dvh flex-col">
   <header class="flex h-14 items-center gap-3 border-b bg-card px-4 sm:px-6">
-    <AppLogo />
-    <span class="font-semibold tracking-tight">{messages.appName}</span>
+    <AppName />
     <span
       class="hidden rounded-full border px-2 py-0.5 font-mono text-[11px] text-muted-foreground sm:inline"
       data-testid="app-version"
@@ -108,6 +113,15 @@
       {messages.versionLabel(appVersion, appChannel)}
     </span>
     <div class="ml-auto flex items-center gap-2">
+      {#if !isServerMode}
+        <!-- eslint-disable svelte/no-navigation-without-resolve -- the website, outside the app -->
+        <a
+          class="mr-2 hidden text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:inline"
+          href={siteAddress}
+          rel="external">{messages.website}</a
+        >
+        <!-- eslint-enable svelte/no-navigation-without-resolve -->
+      {/if}
       <a
         class="hidden text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:inline"
         href={isServerMode ? sourceLink.url : sourceCodeUrl}

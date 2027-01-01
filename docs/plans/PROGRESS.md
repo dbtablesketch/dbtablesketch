@@ -547,3 +547,4 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   ticked, 1459 / 1459; archived.
 - 2027-01-01: The check of the live site found a page view that Google sends by itself, with a diagram's
   id (#1582). The counting is off until the fix, which the real container passed, is in `develop`.
+- 2027-01-01: The browser app's logo leads back to the website, as the owner missed it (#1584).

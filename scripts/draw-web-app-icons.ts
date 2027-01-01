@@ -1,5 +1,5 @@
-// Draws the installed app's icons (PG-18.1) from the favicon, as PNG files that are committed. Run
-// it again only when the favicon changes, on macOS, whose `sips` turns an SVG into a PNG.
+// Draws the installed app's icons (PG-18.1) and the website's PNG icons from the favicon, as PNG files
+// that are committed. Run it again only when the favicon changes, on macOS, whose `sips` turns an SVG into a PNG.
 //
 //     bun scripts/draw-web-app-icons.ts
 import { execFileSync } from "node:child_process";
@@ -10,6 +10,15 @@ import { join } from "node:path";
 import { webAppIcons, webAppIconsFolder } from "../apps/web/src/lib/web-app-icons";
 
 const appFolder = join(import.meta.dir, "..", "apps", "web");
+
+/**
+ * The website's icons beside its icon.svg, by the names Next.js links in every page: a PNG for what
+ * reads no SVG, and the one of a phone's home screen, which cuts the corners itself.
+ */
+const websiteIcons = [
+  { fileName: "icon1.png", pixels: 192, purpose: "any" },
+  { fileName: "apple-icon.png", pixels: 180, purpose: "maskable" },
+] as const;
 
 /**
  * The favicon for a system that cuts the icon to a shape of its own: the background fills the whole
@@ -31,13 +40,18 @@ if (import.meta.main) {
   const iconsFolder = join(appFolder, webAppIconsFolder);
   const drawingFolder = mkdtempSync(join(tmpdir(), "dbtablesketch-icons-"));
   mkdirSync(iconsFolder, { recursive: true });
-  for (const { fileName, pixels, purpose } of webAppIcons) {
+  const websiteFolder = join(import.meta.dir, "..", "website", "app");
+  const icons = [
+    ...webAppIcons.map((icon) => ({ ...icon, folder: iconsFolder })),
+    ...websiteIcons.map((icon) => ({ ...icon, folder: websiteFolder })),
+  ];
+  for (const { fileName, pixels, purpose, folder } of icons) {
     const svgFile = join(drawingFolder, `${fileName}.svg`);
     writeFileSync(svgFile, purpose === "maskable" ? maskableIconSvg(faviconSvg) : faviconSvg);
     const size = String(pixels);
     execFileSync("sips", [
       ...["--setProperty", "format", "png", "--resampleHeightWidth", size, size],
-      ...[svgFile, "--out", join(iconsFolder, fileName)],
+      ...[svgFile, "--out", join(folder, fileName)],
     ]);
   }
   rmSync(drawingFolder, { recursive: true });

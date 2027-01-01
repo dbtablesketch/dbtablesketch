@@ -11,8 +11,10 @@ import { notFound } from "next/navigation";
 
 import { createDocsLink, getMDXComponents } from "@/components/mdx";
 import { repositoryUrl } from "@/lib/community-links";
+import { docsTrail } from "@/lib/docs/docs-trail";
 import { pageMetadata } from "@/lib/page-metadata";
 import { source } from "@/lib/source";
+import { docsBreadcrumbData, structuredDataText } from "@/lib/structured-data";
 
 type DocsPageProps = {
   params: Promise<{ slug?: string[] }>;
@@ -26,9 +28,14 @@ export default async function Page({ params }: DocsPageProps) {
   }
 
   const MdxContent = docsPage.data.body;
+  const trail = docsTrail(docsPage.url, source.getPageTree());
 
   return (
     <DocsPage toc={docsPage.data.toc} full={docsPage.data.full}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: structuredDataText(docsBreadcrumbData(trail)) }}
+      />
       <DocsTitle>{docsPage.data.title}</DocsTitle>
       <DocsDescription>{docsPage.data.description}</DocsDescription>
       <DocsBody>

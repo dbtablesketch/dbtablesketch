@@ -147,6 +147,8 @@ jobs:
           # The usage analytics (WS-11.1): only a deploy has the IDs, and `not-set` counts as none.
           GOOGLE_TAG_MANAGER_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_TAG_MANAGER_ID || '' }}
           GOOGLE_ANALYTICS_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_ANALYTICS_ID || '' }}
+          # Where the project can be supported with money. Without the variable the site says nothing of it.
+          NEXT_PUBLIC_SUPPORT_ADDRESS: ${{ needs.changes.outputs.is_deploy == 'true' && vars.SUPPORT_ADDRESS || '' }}
           # The build reads the shown release from the Releases API (WS-07.1).
           GITHUB_TOKEN: ${{ github.token }}
           TAGGED_APP_CACHE: ${{ runner.temp }}/tagged-apps
