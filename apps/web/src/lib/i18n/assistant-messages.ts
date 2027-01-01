@@ -198,15 +198,15 @@ export const assistantMessages = {
   /** Those that say something else with a key of one's own, which the person can help (AI-13.4). */
   ownKeyProblems: {
     assistant_key_refused:
-      "The provider refused your own key. Check it, or enter a new one, in your settings.",
+      "The provider refused your own key. Check or replace it in your settings.",
     assistant_out_of_credit:
-      "Your account at the provider is out of credit or at its limit. Add credit there, or change what is used in your settings.",
+      "Your account at the provider is out of credit or at its limit. Add credit there, or change your settings.",
     assistant_model_missing:
       "The provider does not have the model you chose, or not for your key. Change it in your settings.",
     assistant_request_refused:
       "The provider did not take this request. Start a new chat and ask for less at once. If that does not help, choose another model in your settings.",
     not_found:
-      "Your own key is not used any more, or you can no longer open this diagram. Your settings say what became of the key.",
+      "Your own key is not used any more, or you can no longer open this diagram. Your settings say why.",
   },
 
   /** The same for what this server refuses or cannot do, by its code. */
