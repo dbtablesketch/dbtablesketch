@@ -66,7 +66,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2027-01-01.
-- [ ] Part 1 Both names
+- [x] Part 1 Both names (2027-01-01; CI on its commit is still open)
 - [ ] Part 2 In the browser
 - [ ] Part 3 Ready
 
@@ -75,12 +75,16 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D1 (2027-01-01, adviser): standing approvals apply (owner, 2026-12-03, 2026-12-05): parts commit and push to `fix/browser-tools-162`, CI on every part, a draft pull request and part issues; the adviser merges on green. Reason: delivery mode.
 - D2 (2027-01-01, adviser): where a browser has both names, the tools are offered under the new ones alone. Reason: Chrome keeps the old ones as a trial until 166, and a tool must not be there twice.
 - D3 (2027-01-01, adviser): no line in the changelog: `[Unreleased]` already says that the tools work in browsers that let a page offer tools (WebMCP). Reason: the changelog is written for users.
+- D4 (2027-01-01, part 1): `open_schema` and `suggest_changes` have the `effectHint` `modifies`. Reason: the draft uses it for a change that is easily undone, which fits an unsaved diagram and a review that the person decides on (MC-08.3). `unknown` means that the author said nothing, and the draft lets a careful agent treat it as `consequential`.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 3.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D3.
-- Files: none yet.
+- Done: part 1. `browser-tools.ts` offers a tool with `offerToToolManager` where the browser has `window.toolManager`, else with `offerToModelContext`; `answerCall` is the same for both. The condition in `load-agent-tools.ts` knows both names. `browser-tools.test.ts` covers the new names, the old ones, both and neither, and runs the calls against both shapes.
+- Checked on the laptop: the 21 unit tests of `browser-tools.test.ts` and eslint on the three files pass. Not run yet: svelte-check, the whole unit suite, the size budget of the first load, and Playwright. The condition in `load-agent-tools.ts` has no unit test; part 2's spec file goes through it with the new names.
+- CI: open on part 1's commit. The commit it started from (`975fa1b9`) had only three CodeQL runs, all cancelled, so there was nothing to fix. Part 2 reads the check runs of part 1's commit first.
+- Left: parts 2 and 3.
+- For part 2: the new names get one argument, `{ name, naturalLanguageProperties, signal, execute }`, without a `title`. `execute` reads `call.signal` without a check, so the stand-in must always send `{ signal }`, as the browser does.
+- For part 3: D4 goes into D35 beside the names.
+- Decisions: D1 to D4.
+- Files: `apps/web/src/lib/features/agent-tools/browser-tools.ts`, `load-agent-tools.ts` and `browser-tools.test.ts` in the same folder.
 - Open questions: none.
