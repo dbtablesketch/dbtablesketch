@@ -2,22 +2,30 @@
 // reasons why there is none are in `messages.fileChanged`.
 import type { MergeConflict } from "@dbtablesketch/core-protocol";
 
+type ChangedPlace = "file" | "other_tab";
+const theOtherSide: Record<ChangedPlace, string> = {
+  file: "The file",
+  other_tab: "The other tab",
+};
+
 type MergeObjectKind = MergeConflict["kind"];
 /** One of them, as it is above its name, and several of them in a sentence. */
 type KindNames = readonly [one: string, several: string];
 
 export const mergeMessages = {
   title: "Merge changes",
-  description: (fileName: string, conflictCount: number) =>
-    `${fileName} was changed outside this tab. ${
+  description: (fileName: string, conflictCount: number, place: ChangedPlace) =>
+    `${place === "file" ? `${fileName} was changed outside this tab` : "Another tab saved changes to this diagram"}. ${
       conflictCount === 1
         ? "One change there does not go together with yours"
         : `${conflictCount} changes there do not go together with yours`
     }. Choose which to keep. Nothing is saved until you click Merge.`,
-  mergedAnyway: (count: number) =>
-    count === 1
-      ? "1 other change from the file is merged without a question."
-      : `${count} other changes from the file are merged without a question.`,
+  mergedAnyway: (count: number, place: ChangedPlace) => {
+    const from = theOtherSide[place].toLowerCase();
+    return count === 1
+      ? `1 other change from ${from} is merged without a question.`
+      : `${count} other changes from ${from} are merged without a question.`;
+  },
   conflicts: "Changes to choose from",
   mineForAll: "Mine for all",
   theirsForAll: "Theirs for all",
@@ -28,10 +36,10 @@ export const mergeMessages = {
   mine: "Mine",
   theirs: "Theirs",
 
-  youDeleted: (objectText: string, whatChanged: string) =>
-    `You deleted the ${objectText}. The file has ${whatChanged}.`,
-  theyDeleted: (objectText: string, whatChanged: string) =>
-    `The file no longer has the ${objectText}. You have ${whatChanged}.`,
+  youDeleted: (objectText: string, whatChanged: string, place: ChangedPlace) =>
+    `You deleted the ${objectText}. ${theOtherSide[place]} has ${whatChanged}.`,
+  theyDeleted: (objectText: string, whatChanged: string, place: ChangedPlace) =>
+    `${theOtherSide[place]} no longer has the ${objectText}. You have ${whatChanged}.`,
   /** What a side did, after "The file has" or "You have". */
   inIt: (countsText: string) => `${countsText} in it`,
   needingIt: (countsText: string, count: number) =>

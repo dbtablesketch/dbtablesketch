@@ -206,6 +206,8 @@ export const messages = {
     onServer: "on this server",
     /** The linked file has changes that are not here; a click merges them (PG-19.7). */
     changedElsewhere: "The file changed elsewhere.",
+    /** The same for what another tab saved in this browser (PG-19.6). */
+    changedInOtherTab: "Another tab changed this diagram.",
     clickToMerge: "Merge the changes and save",
     clickToSave: "Save now",
     clickToAllowFile: "click to let the browser save to the file",
@@ -389,6 +391,8 @@ export const messages = {
       "Autosave does not write over it. Your changes are saved in this browser only, until you decide which version to keep.",
     openedBrowserCopy: "You see the copy in this browser, without the changes in the file.",
     decide: "Decide...",
+    /** On the notice, where the file's changes can be put together with those here. */
+    merge: "Merge",
     saveAsCopy: "Save as a copy",
     /** Why the changes of the file cannot be merged with those here (PG-19.8). */
     refusals: {
@@ -414,6 +418,28 @@ export const messages = {
     /** The merge as an undo step (PG-19.5). */
     mergeStep: (fileName: string) => `Merge changes from ${fileName}`,
     viewMerged: "View",
+  },
+  /** Another tab saved this diagram in the browser since this tab read it (PG-19.6). */
+  changedInOtherTab: {
+    /** In a sentence, as "Merged 2 changes from the other tab." */
+    name: "the other tab",
+    title: "Another tab saved this diagram",
+    description:
+      "This diagram was changed and saved in another tab since it was last opened or saved here. Saving now would replace those changes.",
+    openItsVersion: "Open the other tab's version",
+    opened: "Opened the version that the other tab saved",
+    refusals: {
+      other_diagram: "The other tab saved another diagram, so the changes cannot be merged.",
+      newer_format:
+        "The other tab runs a newer version of the app, so the changes cannot be merged. Make a copy keeps your version beside it.",
+      unreadable: "What the other tab saved cannot be read, so the changes cannot be merged.",
+      other_is_locked:
+        "The other tab locked the diagram, so it cannot be overwritten. Save as a copy keeps your version beside it.",
+      my_code_has_errors:
+        "Your code has errors, so the other tab's changes cannot be merged into it. Cancel, fix the errors in Code mode and save again.",
+      other_code_has_errors:
+        "The code that the other tab saved has errors, so it cannot be merged with your changes. Cancel, fix the errors in that tab and save again.",
+    },
   },
   linkedFile: {
     label: (path: string) => `Linked file: ${path}`,

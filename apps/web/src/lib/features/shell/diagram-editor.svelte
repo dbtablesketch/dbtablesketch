@@ -1951,6 +1951,10 @@
   let now = $state(new Date());
   /** The top bar's save status (PG-11.3), in the design preview's words. */
   const savedState = $derived(describeSaveStatus(controller.saveStatus, now));
+  /** The linked file, or another tab, has changes that the next Save merges (PG-19.6, PG-19.7). */
+  const isChangedElsewhere = $derived(
+    ["changed_elsewhere", "changed_in_other_tab"].includes(controller.saveStatus.kind),
+  );
 
   /**
    * The file this page opens: handed over in this window, or sent by the tab that opened this one
@@ -2090,6 +2094,14 @@
     }
   });
 
+  // A tab that lost editing writes nothing by itself any more (PG-17.4): what it has not saved stays in it
+  // and in its draft, and is merged when it takes editing back.
+  $effect(() => {
+    if (!isOnServer && !tabLock.isEditingHere) {
+      untrack(() => controller.stopAutosave());
+    }
+  });
+
   // Turning Autosave off drops a waiting autosave; the changes wait for Save (PG-17.2).
   $effect(() => {
     if (!isOnServer && !savingPreferences.isAutosaveOn) {
@@ -2138,12 +2150,17 @@
     }
   }
 
-  /** "Edit here" (PG-08.6): take editing over, then reload what the other tab saved. */
+  /**
+   * "Edit here" (PG-08.6): take editing over, then reload what the other tab saved. Changes of this tab
+   * that were not saved stay, and its next Save merges them with what the other tab saved (PG-19.6).
+   */
   async function editHere() {
     isTakingOverEditing = true;
     try {
       await tabLock.takeOver();
-      if (controller.savedAt) {
+      if (!isOnServer && controller.hasUnsavedChanges) {
+        await controller.keepEditing();
+      } else if (controller.savedAt) {
         await controller.openSaved(diagramId);
         void controller.tellWhenFileChanged();
       }
@@ -2786,7 +2803,8 @@
         {diagramName}
         {savedState}
         linkedFile={controller.linkedFile}
-        saveStatusHint={controller.isWaitingForFilePermission
+        saveStatusTip={isChangedElsewhere ? messages.saveStatus.clickToMerge : undefined}
+        saveStatusHint={controller.isWaitingForFilePermission && !isChangedElsewhere
           ? messages.saveStatus.clickToAllowFile
           : undefined}
         saveProblem={controller.saveStatus.kind === "not_saved"
@@ -3356,6 +3374,7 @@
     <FileChangedDialog
       isOpen={controller.fileChangedQuestion !== null}
       fileName={controller.fileChangedQuestion?.fileName ?? ""}
+      place={controller.fileChangedQuestion?.place}
       refusal={controller.fileChangedQuestion?.refusal}
       onOverwrite={() => void diagramCommands.overwriteChangedFile()}
       onOpenFileVersion={() => void diagramCommands.openFileVersion()}
@@ -3370,7 +3389,8 @@
       {#await loadMergeDialog() then { default: MergeDialog }}
         <MergeDialog
           isOpen
-          fileName={question.fileName}
+          fileName={question.source.name}
+          place={question.source.place}
           mergedCount={question.mergedCount}
           conflicts={question.conflicts}
           choices={question.choices}

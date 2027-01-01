@@ -1,6 +1,6 @@
 // The notice about a linked file that something else changed on disk, on the design preview and the
-// real editor: once when autosave leaves the file alone (PG-17.4), and once when a diagram opened
-// from the list shows this browser's older copy (PG-09.7).
+// real editor: once when autosave leaves a file alone that cannot be merged (PG-17.4), and once when a
+// diagram opened from the list shows this browser's older copy (PG-09.7).
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
@@ -9,6 +9,7 @@ import { readSavedDocumentText } from "./browser-storage";
 import { chooseDeviceFile, putDeviceFile, readDeviceFile, useDeviceFiles } from "./device-files";
 import { blogFileText, blogId, renameDiagram, saveAsDialog } from "./diagram-files";
 import { fakeFolderWindow } from "./folder-window";
+import { forgetLinkedFileBase } from "./merge-pages";
 import { chooseMenuItem, saveStatus } from "./saving-editor-pages";
 
 const blogChangedElsewhere = blogFileText.replace(
@@ -52,6 +53,10 @@ test("PG-17.4 autosave says once that the linked file changed, with the way to d
   page,
 }) => {
   await openAndSaveLinkedBlog(page);
+  // As for a link from before the browser kept what a file had, which cannot be merged.
+  await forgetLinkedFileBase(page);
+  await page.reload();
+  await expect(page.getByTestId("editor-title")).toHaveText("Blog");
   await putDeviceFile(page, "blog.dbts.json", blogChangedElsewhere);
   await renameAndAutosave(page, "Company blog");
 

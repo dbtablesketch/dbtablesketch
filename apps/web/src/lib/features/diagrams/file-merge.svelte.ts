@@ -1,6 +1,7 @@
-// The merge of a linked file that changed elsewhere (PG-19), for one save: it reviews the changes, asks
-// about the ones that contradict, and takes them into the open document as one undo step. It writes
-// nothing: the storage controller reads and writes the file, and loads this when a file changed.
+// The merge of what changed elsewhere (PG-19), in the linked file or in another tab, for one save: it
+// reviews the changes, asks about the ones that contradict, and takes them into the open document as one
+// undo step for each place. It writes nothing: the storage controller reads and writes the file and the
+// browser's copy, and loads this when one of them changed.
 import type { Diagram, MergeConflict as ReviewedConflict } from "@dbtablesketch/core-protocol";
 
 import { CoreRequestError } from "#lib/core";
@@ -16,12 +17,13 @@ import {
   type MergedChanges,
   type MergeRefusal,
   type MergeSide,
+  type MergeSource,
 } from "./merge-view.ts";
 
 /** The dialog's question (PG-19.3), with what is chosen so far. */
 export class MergeQuestion {
-  readonly fileName: string;
-  /** How many changes of the file go in without a question. */
+  readonly source: MergeSource;
+  /** How many changes made there go in without a question. */
   readonly mergedCount: number;
   readonly conflicts: readonly MergeConflict[];
   choices = $state.raw<MergeChoices>({});
@@ -29,8 +31,8 @@ export class MergeQuestion {
   readonly answered: Promise<MergeAnswer>;
   #answer!: (answer: MergeAnswer) => void;
 
-  constructor(asked: Pick<MergeQuestion, "fileName" | "mergedCount" | "conflicts" | "choices">) {
-    this.fileName = asked.fileName;
+  constructor(asked: Pick<MergeQuestion, "source" | "mergedCount" | "conflicts" | "choices">) {
+    this.source = asked.source;
     this.mergedCount = asked.mergedCount;
     this.conflicts = asked.conflicts;
     this.choices = asked.choices;
@@ -61,8 +63,6 @@ export type FileMergeOutcome =
 
 type FileMergeOptions = {
   session: CoreSession;
-  /** The file's path, as the top bar shows it. */
-  fileName: string;
   /** Shows the question, and takes it away with null. */
   onQuestion: (question: MergeQuestion | null) => void;
 };
@@ -72,6 +72,7 @@ export class FileMerge {
   /** The open diagram before the first merge of this save. */
   #before: ArrayBuffer | null = null;
   #stepCount = 0;
+  #sourceNames: readonly string[] = [];
   /** What the one review counted; null once a choice or another merge made it something else. */
   #reviewedCount: number | null = null;
   /** About as many, for when the core cannot count them. */
@@ -82,18 +83,23 @@ export class FileMerge {
   }
 
   /**
-   * Merges what changed from `base` to `other` into the open document. Called again when the file
-   * changed once more, with what was merged as the base, so nobody is asked about the same twice.
+   * Merges what changed from `base` to `other` into the open document. Called again for the other place,
+   * and when one changed once more, with what was merged as the base, so nobody is asked about the same
+   * twice.
    * Throws what the core or the table cap refuses for any other reason; the document then stays.
    */
-  async start(base: ArrayBuffer, other: ArrayBuffer): Promise<FileMergeOutcome> {
+  async start(
+    source: MergeSource,
+    base: ArrayBuffer,
+    other: ArrayBuffer,
+  ): Promise<FileMergeOutcome> {
     const { session } = this.#options;
     await session.whenEditsSettle();
     if (session.isDiagramLocked || !session.can("merge.apply")) {
       return { outcome: "refused", refusal: null };
     }
     try {
-      return await this.#merge(base, other);
+      return await this.#merge(source, base, other);
     } catch (error) {
       if (error instanceof CoreRequestError && error.code === "merge_refused") {
         return { outcome: "refused", refusal: refusalOf(error) };
@@ -102,16 +108,28 @@ export class FileMerge {
     }
   }
 
-  async #merge(base: ArrayBuffer, other: ArrayBuffer): Promise<FileMergeOutcome> {
-    const { session, fileName } = this.#options;
+  async #merge(
+    source: MergeSource,
+    base: ArrayBuffer,
+    other: ArrayBuffer,
+  ): Promise<FileMergeOutcome> {
+    const { session } = this.#options;
     let keptChoices: MergeChoices = {};
     for (;;) {
       const mine = await session.serialize({ markSaved: false });
       const { revision } = session;
       const review = await session.reviewMerge(base, other);
+      if (
+        review.conflicts.length === 0 &&
+        review.merged === 0 &&
+        (isSameBesidesMeta(mine, other) || isSameBesidesMeta(base, other))
+      ) {
+        // Nothing is new there, so there is no step to undo either.
+        return { outcome: "merged" };
+      }
       if (review.conflicts.length > 0) {
         const question = new MergeQuestion({
-          fileName,
+          source,
           mergedCount: review.merged,
           conflicts: describeConflicts(review.conflicts, { base, mine, other }),
           choices: keptChoices,
@@ -131,7 +149,7 @@ export class FileMerge {
         review.conflicts.map(({ key }) => [key, chosenSide(keptChoices, key)]),
       );
       await session.applyMerge(
-        messages.fileChanged.mergeStep(fileName),
+        messages.fileChanged.mergeStep(source.name),
         { base, other, choices },
         () => countAddedTables({ base, mine, other }, review.conflicts, choices),
       );
@@ -141,6 +159,9 @@ export class FileMerge {
       this.#reviewedCount = this.#stepCount === 0 && isMineAlone ? review.merged : null;
       this.#before ??= mine;
       this.#stepCount += 1;
+      if (!this.#sourceNames.includes(source.name)) {
+        this.#sourceNames = [...this.#sourceNames, source.name];
+      }
       return { outcome: "merged" };
     }
   }
@@ -164,7 +185,7 @@ export class FileMerge {
     if (before === null) {
       return null;
     }
-    const { session, fileName } = this.#options;
+    const { session } = this.#options;
     const count =
       this.#reviewedCount ??
       (await session.reviewMerge(after, before).then(
@@ -174,7 +195,7 @@ export class FileMerge {
     if (count === 0 && isSameBesidesMeta(before, after)) {
       return null;
     }
-    return { fileName, count, stepCount: this.#stepCount, before };
+    return { sourceNames: this.#sourceNames, count, stepCount: this.#stepCount, before };
   }
 }
 

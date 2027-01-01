@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Asked when Save finds a file that changed elsewhere and both sides changed the same thing
+  // Asked when Save finds a file, or the copy another tab saved, that changed and both sides changed the same thing
   // (PG-19.3): each conflict with Mine or Theirs, Mine chosen at first, and both for all. Nothing is
   // written before Merge. The old choice stays below (PG-19.8). It renders props, so the design
   // preview and the real editor share it, and it is loaded when first needed, with its words.
@@ -13,6 +13,7 @@
   import MergeConflictRow from "./merge-conflict-row.svelte";
   import {
     chosenSide,
+    type ChangedPlace,
     type MergeChoices,
     type MergeConflict,
     type MergeSide,
@@ -20,8 +21,11 @@
 
   type Props = {
     isOpen: boolean;
+    /** The linked file's path; not shown for another tab's changes. */
     fileName: string;
-    /** How many changes of the file go in without a question. */
+    /** Where the other changes are; the linked file unless it says another tab. */
+    place?: ChangedPlace;
+    /** How many of those changes go in without a question. */
     mergedCount: number;
     conflicts: readonly MergeConflict[];
     choices: MergeChoices;
@@ -36,6 +40,7 @@
   let {
     isOpen,
     fileName,
+    place = "file",
     mergedCount,
     conflicts,
     choices,
@@ -70,7 +75,7 @@
     <Dialog.Header class="shrink-0 border-b p-4 pr-12">
       <Dialog.Title>{labels.title}</Dialog.Title>
       <Dialog.Description class="text-sm wrap-anywhere text-muted-foreground">
-        {labels.description(fileName, conflicts.length)}
+        {labels.description(fileName, conflicts.length, place)}
       </Dialog.Description>
     </Dialog.Header>
 
@@ -106,6 +111,7 @@
           >
             <MergeConflictRow
               {conflict}
+              {place}
               side={chosenSide(choices, conflict.key)}
               choiceName="{dialogId}-{conflict.key}"
               onChoose={(side) => onChoose(conflict.key, side)}
@@ -118,7 +124,7 @@
 
     <div class="flex shrink-0 flex-col gap-3 border-t bg-muted/40 p-4">
       {#if mergedCount > 0}
-        <p>{labels.mergedAnyway(mergedCount)}</p>
+        <p>{labels.mergedAnyway(mergedCount, place)}</p>
       {/if}
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-xs text-muted-foreground">{labels.oneVersionWhole}</span>
@@ -126,7 +132,9 @@
           {messages.fileChanged.overwrite}
         </Button>
         <Button variant="outline" size="sm" onclick={onOpenFileVersion}>
-          {messages.fileChanged.openFileVersion}
+          {place === "file"
+            ? messages.fileChanged.openFileVersion
+            : messages.changedInOtherTab.openItsVersion}
         </Button>
       </div>
       <div class="flex justify-end gap-2">

@@ -6,14 +6,26 @@ import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 import { messages } from "#lib/i18n/en.ts";
 
 /** What found the changed file, and the file's path as the top bar shows it. */
-export type FileChangedNotice = { foundBy: "autosave" | "opening"; fileName: string };
+export type FileChangedNotice = {
+  foundBy: "autosave" | "opening";
+  fileName: string;
+  /** Save can merge the file; the save status says that it changed then too (PG-19.7). */
+  canMerge?: true;
+};
 
 const noticeId = "linked-file-changed";
 /** Long enough to read it and decide. */
 const noticeMilliseconds = 20_000;
 
-/** `onDecide` runs when the notice's button is clicked. */
-export function showFileChangedNotice(notice: FileChangedNotice, onDecide: () => void): void {
+/**
+ * `onDecide` runs when the notice's button is clicked, which says Merge with `offersMerge`. Without it
+ * the button opens the file's version, or after an autosave asks which one to keep.
+ */
+export function showFileChangedNotice(
+  notice: FileChangedNotice,
+  onDecide: () => void,
+  { offersMerge = false } = {},
+): void {
   const labels = messages.fileChanged;
   const isFromAutosave = notice.foundBy === "autosave";
   toast.warning(labels.noticeTitle(notice.fileName), {
@@ -21,7 +33,7 @@ export function showFileChangedNotice(notice: FileChangedNotice, onDecide: () =>
     description: isFromAutosave ? labels.autosaveLeftIt : labels.openedBrowserCopy,
     duration: noticeMilliseconds,
     action: {
-      label: isFromAutosave ? labels.decide : labels.openFileVersion,
+      label: offersMerge ? labels.merge : isFromAutosave ? labels.decide : labels.openFileVersion,
       onClick: onDecide,
     },
   });

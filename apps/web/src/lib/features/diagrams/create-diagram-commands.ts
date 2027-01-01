@@ -147,6 +147,17 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
       return;
     }
     const { announced, notLocked, notUnlocked } = editorMessages.diagramLock;
+    let merged: MergedChanges | null = null;
+    if (isDiagramLocked) {
+      // A locked diagram takes no changes, so those made elsewhere go in first (PG-19.8).
+      const before = await controller.mergeBeforeLock();
+      merged = before.merged;
+      if (before.refused !== null) {
+        reportSaveResult(controller, before.refused);
+        tellMerged(merged);
+        return;
+      }
+    }
     try {
       await session.apply(isDiagramLocked ? announced.locked : announced.unlocked, [
         { op: "diagram.lock", locked: isDiagramLocked },
@@ -155,9 +166,11 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
       toast.error(isDiagramLocked ? notLocked : notUnlocked, {
         description: (error as Error).message,
       });
+      tellMerged(merged);
       return;
     }
     await saveLock(controller);
+    tellMerged(merged);
   }
 
   /**
@@ -365,10 +378,22 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
     }
   }
 
+  /** Open the version in the question about a changed file, or about what another tab saved (PG-19.6). */
+  async function openAskedVersion(): Promise<void> {
+    if (controller?.fileChangedQuestion?.place !== "other_tab") {
+      await openFileVersion();
+      return;
+    }
+    await controller.openOtherTabsVersion();
+    if (controller.status === "ready") {
+      toast.success(messages.changedInOtherTab.opened);
+    }
+  }
+
   /** The merge dialog's answer (PG-19.3, PG-19.8), which the save waits for. */
   async function answerMerge(answer: MergeAnswer): Promise<void> {
-    const linkedFile = controller?.linkedFile;
-    if (!controller || !linkedFile) {
+    const source = controller?.mergeQuestion?.source;
+    if (!controller || !source) {
       return;
     }
     if (answer !== "cancel") {
@@ -376,31 +401,43 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
     }
     controller.answerMerge(answer);
     if (answer === "open_file_version") {
-      await controller.waitForSaves();
+      await controller.whenMerged();
       if (controller.status === "ready") {
-        toast.success(messages.fileChanged.opened(linkedFilePath(linkedFile)));
+        toast.success(
+          source.place === "file"
+            ? messages.fileChanged.opened(source.name)
+            : messages.changedInOtherTab.opened,
+        );
       }
     }
   }
 
   /** The message after a merge, until another step follows, which Undo would take back instead. */
-  function tellMerged(merged: MergedChanges): void {
+  function tellMerged(merged: MergedChanges | null): void {
+    if (merged === null) {
+      return;
+    }
     dismissFileChangedNotice();
     const stopFollowing = session?.onHistory(() => {
       stopFollowing?.();
       dismissMergedNotice();
     });
-    showMergedNotice(merged, {
-      onView: () => options.viewMergedChanges?.(merged.before),
-      onUndo: () => void undoMerge(merged),
-    });
+    const fileName = merged.sourceNames.join(" and ");
+    showMergedNotice(
+      { count: merged.count, fileName },
+      {
+        onView: () => options.viewMergedChanges?.(merged.before),
+        onUndo: () => void undoMerge(merged),
+      },
+    );
   }
 
-  async function undoMerge({ fileName, stepCount }: MergedChanges): Promise<void> {
+  async function undoMerge({ sourceNames, stepCount }: MergedChanges): Promise<void> {
+    const mergeSteps: (string | null)[] = sourceNames.map(messages.fileChanged.mergeStep);
     await session?.whenEditsSettle();
     for (let undone = 0; undone < stepCount; undone += 1) {
       // What was typed in the code is a later step.
-      if (session?.history.undoLabel !== messages.fileChanged.mergeStep(fileName)) {
+      if (!session || !mergeSteps.includes(session.history.undoLabel)) {
         return;
       }
       await undo();
@@ -408,20 +445,30 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
   }
 
   /**
-   * The notice about a linked file changed on disk. Its button asks what Save asks; after opening
-   * from the list it opens the file's version at once, when that drops nothing.
+   * The notice about a linked file changed on disk. Where the file can be merged, the save status alone
+   * says what autosave found, as on the design preview (PG-19.7), and after opening from the list the
+   * button merges. Otherwise it asks which version to keep. A diagram opened from the list without
+   * anything that the file lacks opens the file's version at once.
    */
   function tellFileChanged(notice: FileChangedNotice): void {
-    showFileChangedNotice(notice, () => {
+    const canMerge = notice.canMerge === true;
+    if (notice.foundBy === "autosave" && canMerge) {
+      return;
+    }
+    const offersMerge = canMerge && controller?.hasChangesMissingFromFile === true;
+    const decide = () => {
       if (!controller || !canKeep()) {
         return;
       }
       if (notice.foundBy === "opening" && !controller.hasChangesMissingFromFile) {
         void openFileVersion();
+      } else if (canMerge) {
+        void save();
       } else {
         void controller.askAboutChangedFile();
       }
-    });
+    };
+    showFileChangedNotice(notice, decide, { offersMerge });
   }
 
   async function unlinkFile(): Promise<void> {
@@ -580,7 +627,7 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
     canKeep,
     setDiagramLocked,
     overwriteChangedFile,
-    openFileVersion,
+    openFileVersion: openAskedVersion,
     tellFileChanged,
     cancelFileChanged: () => controller?.cancelFileChanged(),
     answerMerge,

@@ -4,6 +4,12 @@
 
 export type MergeSide = "mine" | "other";
 
+/** Where the other version is: in the linked file, or saved in this browser by another tab (PG-19.6). */
+export type ChangedPlace = "file" | "other_tab";
+
+/** What a merge takes changes from, with its name in a sentence: the file's path, or "the other tab". */
+export type MergeSource = { place: ChangedPlace; name: string };
+
 type ConflictBasics = {
   /** The same for the same three documents, so that a choice finds its conflict again. */
   key: string;
@@ -68,11 +74,11 @@ export type MergeAnswer = "merge" | "overwrite" | "open_file_version" | "cancel"
 
 /** What a merge brought in, for the message after it (PG-19.2). */
 export type MergedChanges = {
-  /** The file's path, as the top bar shows it. */
-  fileName: string;
+  /** The file's path, "the other tab", or both, each once. */
+  sourceNames: readonly string[];
   /** How many changes, as compare counts them; 0 when only a name, settings, places or looks came in. */
   count: number;
-  /** How many undo steps it is: more than one when the file changed again meanwhile. */
+  /** How many undo steps it is: more than one for two places, or a file that changed again. */
   stepCount: number;
   /** The diagram as it was here before, for View. */
   before: ArrayBuffer;

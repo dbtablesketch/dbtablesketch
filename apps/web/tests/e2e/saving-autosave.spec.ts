@@ -144,7 +144,7 @@ test.describe("autosave of a linked file on the real editor", () => {
 
     await renameDiagram(page, "Company blog");
     await expectBlogSavedInBrowserAs(page, "Company blog");
-    await expect(saveStatus(page)).toHaveText("unsaved changes");
+    await expect(saveStatus(page)).toHaveText("The file changed elsewhere.");
     await expect(page.getByRole("dialog", { name: "The file changed on disk" })).toHaveCount(0);
     expect(await readDeviceFile(page, "blog.dbts.json")).toBe(changedElsewhere);
 

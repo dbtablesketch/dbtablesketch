@@ -3,17 +3,19 @@
   // each with its value. Long names and values wrap. A delete says in words what each side did.
   import { mergeMessages as labels } from "#lib/i18n/merge-messages.ts";
 
-  import type { MergeConflict, MergeSide } from "./merge-view.ts";
+  import type { ChangedPlace, MergeConflict, MergeSide } from "./merge-view.ts";
 
   type Props = {
     conflict: MergeConflict;
     side: MergeSide;
+    /** Where theirs is. */
+    place: ChangedPlace;
     /** The name the two radio buttons share, one for each conflict of the page. */
     choiceName: string;
     onChoose: (side: MergeSide) => void;
   };
 
-  let { conflict, side, choiceName, onChoose }: Props = $props();
+  let { conflict, side, place, choiceName, onChoose }: Props = $props();
 
   const sides: { side: MergeSide; label: string; value: string | null }[] = $derived.by(() => {
     if (conflict.type !== "delete") {
@@ -35,7 +37,7 @@
     }
     const sentence = conflict.deletedBy === "mine" ? labels.youDeleted : labels.theyDeleted;
     const objectText = `${conflict.kindName.toLowerCase()} ${conflict.objectName}`;
-    return sentence(objectText, conflict.whatChanged);
+    return sentence(objectText, conflict.whatChanged, place);
   });
 </script>
 
