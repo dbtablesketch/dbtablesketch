@@ -105,26 +105,13 @@ fn written_relationships(parsed: &ParsedText) -> Vec<(usize, Relationship)> {
         }
     }
     for block in blocks_at_the_top::<RelationshipSyntax>(&parsed.tree) {
-        let block_settings = block.settings();
-        // The name is the first line's.
-        let mut block_name = block.name().and_then(|name| name.parts().pop());
-        for line in block.lines() {
-            let name = block_name.take();
-            let (Some(left), Some(operator), Some(right)) =
-                (line.left_side(), line.operator(), line.right_side())
-            else {
-                continue;
-            };
-            let settings = [block_settings.clone(), line.settings()].concat();
-            keep(
-                line.range(),
-                written_end(&left),
-                &operator,
-                &right,
-                name,
-                &settings,
-            );
-        }
+        block.read_lines(&mut |line| {
+            if let Some(line) = line {
+                let left = written_end(&line.left_side);
+                let (operator, right) = (&line.operator, &line.right_side);
+                keep(line.range, left, operator, right, line.name, &line.settings);
+            }
+        });
     }
     found
 }

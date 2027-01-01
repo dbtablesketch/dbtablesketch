@@ -288,21 +288,20 @@ impl<'run> Editing<'run> {
         block: &RelationshipSyntax,
         by_columns: &RelationshipsByColumns<'run>,
     ) -> Vec<SaidByLine<'run>> {
-        let block_settings = block.settings();
-        // The name is the first line's.
-        let mut block_name = block.name().and_then(|name| name.parts().pop());
-        let said = block.lines().map(|line| {
-            let name = block_name.take();
-            let ends = [
-                self.end_of(&line.left_side()?)?,
-                self.end_of(&line.right_side()?)?,
-            ];
-            let settings = [block_settings.clone(), line.settings()].concat();
-            let operator = line.operator()?;
-            let relationship = relationship_said(by_columns, &ends, &operator, name, &settings)?;
-            Some((relationship, ends))
+        let mut said = Vec::new();
+        block.read_lines(&mut |line| {
+            said.push(line.and_then(|line| {
+                let ends = [
+                    self.end_of(&line.left_side)?,
+                    self.end_of(&line.right_side)?,
+                ];
+                let (operator, settings) = (&line.operator, &line.settings);
+                let relationship =
+                    relationship_said(by_columns, &ends, operator, line.name, settings)?;
+                Some((relationship, ends))
+            }));
         });
-        said.collect()
+        said
     }
 
     /// Takes out the relationships that can stand where `code_relationships` says and do not, and

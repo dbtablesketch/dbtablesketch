@@ -6,11 +6,11 @@ use rowan::TextRange;
 
 use super::super::syntax_kind::SyntaxKind;
 use super::super::syntax_view::{
-    EndpointSyntax, NamedSyntax, RelationshipOperatorSyntax, RelationshipSyntax, SettingSyntax,
-    SyntaxView, SyntaxWithSettings, dotted_text, range_of_names,
+    EndpointSyntax, RelationshipOperatorSyntax, RelationshipSyntax, SettingSyntax, SyntaxView,
+    dotted_text, range_of_names,
 };
 use super::outside_relationships::{HalfFoundRelationship, table_name_keys};
-use super::{MappedTable, Mapping, MappingProblemKind, last_name, last_setting, setting_text};
+use super::{MappedTable, Mapping, MappingProblemKind, last_setting, setting_text};
 use crate::model::{Id, ReferentialAction, Relationship, RelationshipEnd, RelationshipKind};
 
 /// A `ref` setting of a column, whose other side is found once every table has its columns.
@@ -65,58 +65,46 @@ impl Mapping {
             }
         }
         for block in blocks {
-            let block_settings = block.settings();
-            let mut block_name = last_name(block.name());
-            for line in block.lines() {
-                // The name is the first line's, also when that one is left out.
-                let name = block_name.take();
-                let (Some(left_side), Some(operator), Some(right_side)) =
-                    (line.left_side(), line.operator(), line.right_side())
-                else {
-                    continue;
+            block.read_lines(&mut |line| {
+                let Some(line) = line else {
+                    return;
                 };
-                let sides_range = left_side.range().cover(right_side.range());
-                // The last setting of a name counts, so the line's win over the block's.
-                let settings = [block_settings.clone(), line.settings()].concat();
+                let sides_range = line.left_side.range().cover(line.right_side.range());
                 let ends = (
-                    self.find_end(tables, &left_side),
-                    self.find_end(tables, &right_side),
+                    self.find_end(tables, &line.left_side),
+                    self.find_end(tables, &line.right_side),
                 );
                 let (left, right) = match ends {
                     (Some(left), Some(right)) => (left, right),
-                    (None, None) => continue,
-                    (Some(found_side), None) => {
+                    (left, right) => {
+                        let is_found_side_left = left.is_some();
+                        let Some(found_side) = left.or(right) else {
+                            return;
+                        };
                         let half_found = HalfFoundRelationship {
                             found_side,
-                            is_found_side_left: true,
-                            operator: &operator,
-                            other_side: &right_side,
-                            name,
-                            settings: &settings,
+                            is_found_side_left,
+                            operator: &line.operator,
+                            other_side: if is_found_side_left {
+                                &line.right_side
+                            } else {
+                                &line.left_side
+                            },
+                            name: line.name,
+                            settings: &line.settings,
                         };
                         self.keep_outside_relationship(half_found, &table_name_keys);
-                        continue;
-                    }
-                    (None, Some(found_side)) => {
-                        let half_found = HalfFoundRelationship {
-                            found_side,
-                            is_found_side_left: false,
-                            operator: &operator,
-                            other_side: &left_side,
-                            name,
-                            settings: &settings,
-                        };
-                        self.keep_outside_relationship(half_found, &table_name_keys);
-                        continue;
+                        return;
                     }
                 };
                 if !self.have_equal_column_counts(sides_range, &left, &right) {
-                    continue;
+                    return;
                 }
                 let id = self.next_id();
-                let relationship = relationship_of(id, left, &operator, right, name, &settings);
+                let relationship =
+                    relationship_of(id, left, &line.operator, right, line.name, &line.settings);
                 found.extend(relationship.map(|relationship| (sides_range, relationship)));
-            }
+            });
         }
         // Of a link written twice, the first one stays (D18). Whether the diagram has the others
         // too is seen when the text is compared with it.
