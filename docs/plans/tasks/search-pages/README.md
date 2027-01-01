@@ -102,4 +102,5 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Left as it is: the online shop's yellow note is cut in its picture (the template is the app's). The beta's banner on a search page leads to the stable site's first page (`website/lib/stable-page.ts`).
 - Decisions: D1 to D13.
 - Files: `website/lib/search-pages/`, `website/components/search-pages/`, `website/lib/examples/`, `website/components/examples/`, `website/public/examples/`, `website/app/(search)/`.
-- Left: nothing. Open questions: none.
+- Left: nothing.
+- Open questions: none.
