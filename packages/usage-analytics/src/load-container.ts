@@ -3,12 +3,25 @@
 // repository names none (D41).
 import type { UsageChoice } from "./choice";
 import { type GoogleIds, googleIdsOf } from "./google-ids";
+import { usageSiteOrigin } from "./usage-names";
 
 /** The parts of a window that are needed. */
 export type ContainerPage = {
   dataLayer?: unknown[];
   readonly document: Pick<Document, "getElementById" | "createElement" | "head" | "cookie">;
   readonly location: { readonly hostname: string };
+};
+
+/**
+ * What Google's tag takes while it starts, before the container's own settings count (WS-11.4).
+ * Without them it sends a page view of its own with the browser's address and title, which in the
+ * app are a diagram's id. Each page and action we count brings its own values.
+ */
+const startingValues = {
+  page_location: `${usageSiteOrigin}/`,
+  page_title: "home",
+  page_referrer: `${usageSiteOrigin}/`,
+  send_page_view: false,
 };
 
 const scriptElementId = "usage-analytics-container";
@@ -53,6 +66,7 @@ export function loadContainer(
       functionality_storage: "denied",
       personalization_storage: "denied",
     });
+    tellGoogle(page, "set", startingValues);
   }
   tellGoogle(page, "consent", "update", { analytics_storage: "granted" });
   if (isLoaded) {
