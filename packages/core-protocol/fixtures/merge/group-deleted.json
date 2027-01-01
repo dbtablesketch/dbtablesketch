@@ -1,0 +1,47 @@
+{
+  "about": "The group changed here and deleted in the other file",
+  "mine": [["set", "/schema/groups/0/name", "Texts"]],
+  "other": [
+    ["set", "/schema/tables/1/group_id", null],
+    ["remove", "/schema/groups/0"],
+    ["remove", "/layout/groups/g-content"]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "group g-content deleted",
+        "kind": "group",
+        "id": "g-content",
+        "name": "Texts",
+        "table_name": null,
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "rule": "missing_reference",
+        "also": [
+          {
+            "change": "changed",
+            "by": "other",
+            "kind": "table",
+            "id": "t-posts",
+            "name": "posts",
+            "fields": ["group_id"]
+          },
+          {
+            "change": "changed",
+            "by": "mine",
+            "kind": "group",
+            "id": "g-content",
+            "name": "Texts",
+            "fields": ["name"]
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  }
+}

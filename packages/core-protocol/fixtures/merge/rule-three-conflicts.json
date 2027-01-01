@@ -1,0 +1,129 @@
+{
+  "about": "Three conflicts in tables that belong together, for every combination of choices",
+  "mine": [
+    ["set", "/schema/tables/0/group_id", "g-content"],
+    ["set", "/schema/tables/1/columns/2/comment", "Shown when published"],
+    ["set", "/schema/relationships/0/comment", "The author"]
+  ],
+  "other": [
+    ["set", "/schema/tables/1/group_id", null],
+    ["remove", "/schema/groups/0"],
+    ["remove", "/layout/groups/g-content"],
+    ["remove", "/schema/tables/1/indexes/1"],
+    ["remove", "/schema/tables/1/columns/2"],
+    ["remove", "/schema/enums/0"],
+    ["set", "/schema/relationships/0/comment", "The writer"],
+    ["set", "/schema/notes/0/content", "Launched"]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [
+      {
+        "key": "column c-posts-status deleted",
+        "kind": "column",
+        "id": "c-posts-status",
+        "name": "status",
+        "table_name": "posts",
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "rule": "missing_reference",
+        "also": [
+          {
+            "change": "removed",
+            "by": "other",
+            "kind": "enum",
+            "id": "e-status",
+            "name": "post_status",
+            "fields": []
+          },
+          {
+            "change": "changed",
+            "by": "mine",
+            "kind": "column",
+            "id": "c-posts-status",
+            "name": "status",
+            "fields": ["comment"]
+          },
+          {
+            "change": "removed",
+            "by": "other",
+            "kind": "index",
+            "id": "i-posts-pair",
+            "name": "posts_pair",
+            "fields": []
+          }
+        ]
+      },
+      {
+        "key": "group g-content deleted",
+        "kind": "group",
+        "id": "g-content",
+        "name": "Content",
+        "table_name": null,
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "rule": "missing_reference",
+        "also": [
+          {
+            "change": "changed",
+            "by": "mine",
+            "kind": "table",
+            "id": "t-users",
+            "name": "users",
+            "fields": ["group_id"]
+          },
+          {
+            "change": "changed",
+            "by": "other",
+            "kind": "table",
+            "id": "t-posts",
+            "name": "posts",
+            "fields": ["group_id"]
+          }
+        ]
+      },
+      {
+        "key": "relationship r-user-posts comment",
+        "kind": "relationship",
+        "id": "r-user-posts",
+        "name": "user_posts",
+        "table_name": null,
+        "field": "comment",
+        "row": null,
+        "before": "",
+        "mine": "The author",
+        "other": "The writer",
+        "deleted_by": null,
+        "rule": null,
+        "also": []
+      }
+    ],
+    "other_text_changed": false
+  },
+  "results": {
+    "mine": [
+      ["set", "/schema/tables/0/group_id", "g-content"],
+      ["set", "/schema/tables/1/columns/2/comment", "Shown when published"],
+      ["set", "/schema/relationships/0/comment", "The author"],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ],
+    "other": [
+      ["set", "/schema/tables/1/group_id", null],
+      ["remove", "/schema/groups/0"],
+      ["remove", "/layout/groups/g-content"],
+      ["remove", "/schema/tables/1/indexes/1"],
+      ["remove", "/schema/tables/1/columns/2"],
+      ["remove", "/schema/enums/0"],
+      ["set", "/schema/relationships/0/comment", "The writer"],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ]
+  }
+}

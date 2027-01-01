@@ -39,7 +39,9 @@
   import { createDiagramCommands } from "#lib/features/diagrams/create-diagram-commands.ts";
   import {
     dismissFileChangedNotice,
+    dismissMergedNotice,
     showFileChangedNotice,
+    showMergedNotice,
     type FileChangedNotice,
   } from "#lib/features/diagrams/file-changed-notice.ts";
   import FileChangedDialog from "#lib/features/diagrams/file-changed-dialog.svelte";
@@ -202,6 +204,7 @@
   } from "./preview-others-drawings.ts";
   import { choosePreviewFolder } from "./preview-folder.ts";
   import { previewPhotoOf } from "./preview-photos.ts";
+  import { previewChangedFile, withPreviewFileChanges } from "./preview-merge.ts";
   import { PreviewSaving } from "./preview-saving.svelte.ts";
   import { previewPlaygroundLinkMaker } from "./preview-snapshots.ts";
   import { readPreviewSide } from "./preview-comparison.ts";
@@ -353,8 +356,12 @@
    * `?show=threads` has threads pinned on the canvas and their tab (DS-11 to DS-13), and
    * `?show=threads-connecting` one of them held over a table. `&view-only` gives view on it, and `&badges` puts the discussion badges beside
    * them. `?show=locked` is a locked diagram and `?show=read-only` a tab that is read-only for
-   * itself (DM-12), with `&level=view` for somebody who may only look. Read once, when the preview
-   * opens.
+   * itself (DM-12), with `&level=view` for somebody who may only look. `?show=merge` asks about the
+   * conflicts with a linked file that changed elsewhere (PG-19), `?show=merge-many` about 60,
+   * `?show=merge-refused` says why such a file cannot be merged, with `&reason=newer_format`,
+   * `unreadable` or `other_is_locked` for the other reasons, and `?show=file-changed-status` is the save
+   * status after autosave left it alone, whose click merges without a question. Read once, when
+   * the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
 
@@ -628,18 +635,35 @@
     }
   }
 
+  /** A linked file that changed elsewhere and can be merged, or says why not (PG-19). */
+  const isMergeShown =
+    shownOnOpen !== null &&
+    ["merge", "merge-many", "merge-refused", "file-changed-status"].includes(shownOnOpen);
   /** Save, Save as and the save status pretend to save (D3 of the saving plan): nothing is written. */
   const saving = new PreviewSaving({
     canWriteFiles: storage.files.canWriteFiles,
-    isFileChangedOnDisk: shownOnOpen === "file-changed" || shownOnOpen === "newer-file",
+    isFileChangedOnDisk:
+      shownOnOpen === "file-changed" || shownOnOpen === "newer-file" || isMergeShown,
     chooseFolder: choosePreviewFolder,
     onFileChanged: tellFileChanged,
+    changedFile: previewChangedFile(shownOnOpen, page.url.searchParams.get("reason")),
+    takeFileChanges: () =>
+      diagram.replaceDiagram(
+        withPreviewFileChanges(diagram.copyDiagram()),
+        messages.fileChanged.mergeStep(saving.fileName ?? ""),
+      ),
+    onMerged: (count) =>
+      showMergedNotice(
+        { count, fileName: saving.fileName ?? "" },
+        { onView: viewMergedChanges, onUndo: () => diagram.undo() },
+      ),
   });
-  if (shownOnOpen === "opened-file" || shownOnOpen === "newer-file") {
+  if (shownOnOpen === "opened-file" || shownOnOpen === "newer-file" || isMergeShown) {
     saving.place = "device";
     saving.fileName = "orders.dbts.json";
     saving.folderName = null;
   }
+  saving.hasUnsavedChanges = isMergeShown;
   /** A change that was refused, with what was written in it, and one that another one replaced. */
   function previewConflicts(): [refused: Conflict, replaced: Conflict] {
     const { conflicts } = liveMessages;
@@ -680,8 +704,17 @@
       showConflictNotice([replaced]);
       showConflictNotice([refused, replaced]);
     }
-    saving.tellFileChanged("opening");
-    return dismissFileChangedNotice;
+    if (shownOnOpen === "file-changed-status") {
+      saving.leaveChangedFile();
+    } else if (isMergeShown) {
+      void saving.save();
+    } else {
+      saving.tellFileChanged("opening");
+    }
+    return () => {
+      dismissFileChangedNotice();
+      dismissMergedNotice();
+    };
   });
   /** Where new diagrams are saved and autosave, remembered in this browser (PG-11.4, PG-17.2). */
   const preferences = new SavingPreferences();
@@ -693,6 +726,7 @@
   });
   $effect(() => {
     if (diagram.changeCount > 0) {
+      dismissMergedNotice();
       untrack(() => saving.noteChange());
     }
   });
@@ -777,6 +811,12 @@
         saving.askAboutChangedFile();
       }
     });
+  }
+
+  /** Save as a copy, in place of Overwrite for a locked file (PG-19.8): the question is answered. */
+  function saveCopyOfChangedFile() {
+    saving.cancelFileChanged();
+    toast(messages.makeCopy.made);
   }
 
   function openFileVersion() {
@@ -1012,6 +1052,11 @@
     tellAssistant?.(outcome);
   }
 
+  /** View after a merge (PG-19.2): compare mode, which always draws the same pair here. */
+  function viewMergedChanges(): void {
+    comparedVersion = versions.versions[0] ?? null;
+  }
+
   async function exitCompare(): Promise<void> {
     const versionId = comparedVersion?.id;
     comparedVersion = null;
@@ -1022,7 +1067,16 @@
       replaceState(address, page.state);
     }
     await tick();
-    document.getElementById(`version-row-${versionId}`)?.focus();
+    const versionRow = document.getElementById(`version-row-${versionId}`);
+    if (versionRow) {
+      versionRow.focus();
+      return;
+    }
+    // Compare mode was opened by View after a merge, whose message is gone.
+    const canvasRegion = document.querySelector<HTMLElement>("[data-editor-region=canvas]");
+    if (canvasRegion) {
+      focusRegion(canvasRegion);
+    }
   }
 
   // Undo feedback (feature 21): a toast says what undo or redo changed, with the opposite action.
@@ -1791,6 +1845,9 @@
       {savedState}
       linkedFile={saving.linkedFile}
       saveProblem={endedAccess === null ? undefined : readOnlyReason}
+      saveStatusTip={saving.status.kind === "changed_elsewhere"
+        ? messages.saveStatus.clickToMerge
+        : undefined}
       onSaveStatusClick={canSave ? () => void saveFromPreview() : undefined}
       documentLock={{
         isDiagramLocked: diagram.isDiagramLocked,
@@ -2261,10 +2318,29 @@
   <FileChangedDialog
     isOpen={saving.isFileChangedOpen}
     fileName={saving.fileName ?? ""}
+    refusal={saving.mergeRefusal}
     onOverwrite={() => void overwriteChangedFile()}
     onOpenFileVersion={openFileVersion}
+    onSaveAsCopy={saveCopyOfChangedFile}
     onCancel={() => saving.cancelFileChanged()}
   />
+  {#if saving.mergeConflicts.length > 0}
+    {#await import("#lib/features/diagrams/merge-dialog.svelte") then { default: MergeDialog }}
+      <MergeDialog
+        isOpen={saving.isMergeOpen}
+        fileName={saving.fileName ?? ""}
+        mergedCount={saving.mergedWithoutQuestionCount}
+        conflicts={saving.mergeConflicts}
+        choices={saving.mergeChoices}
+        onChoose={(conflictKey, side) => saving.chooseMergeSide(conflictKey, side)}
+        onChooseAll={(side) => saving.chooseMergeSideForAll(side)}
+        onMerge={() => void saving.mergeChangedFile()}
+        onOverwrite={() => void overwriteChangedFile()}
+        onOpenFileVersion={openFileVersion}
+        onCancel={() => saving.cancelMerge()}
+      />
+    {/await}
+  {/if}
   <ReplaceFileDialog
     isOpen={saving.replaceQuestion !== null}
     fileName={saving.replaceQuestion?.fileName ?? ""}

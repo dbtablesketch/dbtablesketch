@@ -31,6 +31,7 @@
     savedState,
     linkedFile = null,
     saveStatusHint,
+    saveStatusTip,
     saveProblem,
     onSaveStatusClick,
     documentLock,
@@ -48,6 +49,11 @@
      * example while a linked file waits for permission (PG-17.3).
      */
     saveStatusHint?: string;
+    /**
+     * The tooltip of a save status whose click does more than save, such as merging a file that
+     * changed elsewhere (PG-19.7). The status then stands out.
+     */
+    saveStatusTip?: string;
     /**
      * Why the last save failed (SV-06.11, server mode): the status's tooltip, in the destructive
      * color, so "not saved" says why; a click saves again.
@@ -128,9 +134,13 @@
         type="button"
         class={[
           "hidden min-w-0 shrink-[9999] truncate rounded px-1 font-mono text-xs hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none lg:inline",
-          saveProblem ? "text-destructive" : "text-muted-foreground",
+          saveProblem
+            ? "text-destructive"
+            : saveStatusTip
+              ? "font-medium text-foreground"
+              : "text-muted-foreground",
         ]}
-        title={saveProblem ?? saveStatusHint ?? messages.saveStatus.clickToSave}
+        title={saveProblem ?? saveStatusTip ?? saveStatusHint ?? messages.saveStatus.clickToSave}
         data-testid="saved-state"
         onclick={onSaveStatusClick}
       >

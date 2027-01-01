@@ -3,10 +3,17 @@
 // but nothing is written anywhere. Part 7 puts the same dialog and status on the real editor.
 // Autosave and Unlink file (PG-17, PG-09.8) are simulated too; parts 6 and 9 build them for real.
 // A linked file changed on disk (PG-09.7) is pretended with `?show=file-changed`, and one that
-// changed before the diagram was opened with `?show=newer-file`.
+// changed before the diagram was opened with `?show=newer-file`. What can be merged from such a file
+// (PG-19) comes from preview-merge.ts.
 // Save as > This device asks for a real folder (D9) only to show its name and to ask before
 // replacing a file already there; it never writes into it.
 import type { FileChangedNotice } from "#lib/features/diagrams/file-changed-notice.ts";
+import {
+  chosenSide,
+  type MergeChoices,
+  type MergeRefusal,
+  type MergeSide,
+} from "#lib/features/diagrams/merge-view.ts";
 import {
   diagramFileName,
   linkedFilePath,
@@ -16,6 +23,8 @@ import {
   type SaveStatus,
 } from "#lib/features/diagrams/save-places.ts";
 import { currentTimeIso, timeIsoBefore } from "#lib/features/diagrams/saved-time.ts";
+
+import type { PreviewChangedFile } from "./preview-merge.ts";
 
 const twoMinutes = 2 * 60 * 1000;
 
@@ -44,6 +53,11 @@ export class PreviewSaving {
   /** The pretend linked file was changed outside the app; Save asks first (PG-09.7). */
   isFileChangedOnDisk = $state(false);
   isFileChangedOpen = $state(false);
+  /** The merge dialog is open (PG-19.3), with the side taken for each conflict. */
+  isMergeOpen = $state(false);
+  mergeChoices = $state.raw<MergeChoices>({});
+  /** Autosave found the changed file and left it alone; the save status says so (PG-19.7). */
+  #isChangeElsewhereShown = $state(false);
   /** Asked when the name chosen in Save as is already in the folder (D9). */
   replaceQuestion = $state<{ fileName: string; folderName: string } | null>(null);
   readonly places: SavePlace[];
@@ -53,6 +67,9 @@ export class PreviewSaving {
   readonly #autosaveDelayMilliseconds: number;
   readonly #chooseFolder: (() => Promise<PreviewFolder | null>) | null;
   readonly #onFileChanged: ((notice: FileChangedNotice) => void) | null;
+  readonly #changedFile: PreviewChangedFile;
+  readonly #takeFileChanges: (() => void) | null;
+  readonly #onMerged: ((count: number) => void) | null;
   /** Whether the pretend change of the file was already told or asked about. */
   #isFileChangeTold = false;
   /** The Save as choice waiting for the Replace answer, with its folder's name. */
@@ -72,6 +89,12 @@ export class PreviewSaving {
     chooseFolder?: () => Promise<PreviewFolder | null>;
     /** Called once when autosave, or opening the diagram, finds the pretend file changed. */
     onFileChanged?: (notice: FileChangedNotice) => void;
+    /** What the pretend file holds now; only the old choice is there without it. */
+    changedFile?: PreviewChangedFile;
+    /** Puts the pretend changes of the file into the diagram, as one undo step (PG-19.5). */
+    takeFileChanges?: () => void;
+    /** Called with how many changes came in, once the merged diagram is saved (PG-19.2). */
+    onMerged?: (count: number) => void;
   }) {
     this.places = savePlacesFor(options.canWriteFiles);
     this.#now = options.now ?? currentTimeIso;
@@ -80,6 +103,9 @@ export class PreviewSaving {
     this.isFileChangedOnDisk = options.isFileChangedOnDisk ?? false;
     this.#chooseFolder = options.chooseFolder ?? null;
     this.#onFileChanged = options.onFileChanged ?? null;
+    this.#changedFile = options.changedFile ?? { kind: "no_base" };
+    this.#takeFileChanges = options.takeFileChanges ?? null;
+    this.#onMerged = options.onMerged ?? null;
     this.savedAt = timeIsoBefore(this.#now(), twoMinutes);
   }
 
@@ -89,6 +115,9 @@ export class PreviewSaving {
     }
     if (this.isSaving) {
       return { kind: "saving", place: this.place, fileName: this.fileName };
+    }
+    if (this.isLinked && this.#isChangeElsewhereShown) {
+      return { kind: "changed_elsewhere" };
     }
     if (this.hasUnsavedChanges || this.savedAt === null) {
       return { kind: "unsaved", place: this.place, fileName: this.fileName };
@@ -118,7 +147,7 @@ export class PreviewSaving {
       // Autosave never overwrites a file changed on disk (PG-17.4); Save asks instead.
       const isBlockedByChangedFile = this.isLinked && this.isFileChangedOnDisk;
       if (isBlockedByChangedFile && this.isAutosaveOn && this.hasUnsavedChanges) {
-        this.tellFileChanged("autosave");
+        this.leaveChangedFile();
       }
       if (
         this.isAutosaveOn &&
@@ -170,12 +199,85 @@ export class PreviewSaving {
       return null;
     }
     if (this.isLinked && this.isFileChangedOnDisk) {
-      this.#isFileChangeTold = true;
-      this.isFileChangedOpen = true;
+      await this.#saveChangedFile();
       return null;
     }
     await this.#pretendWrite();
     return place;
+  }
+
+  /** Merges a changed file, asks about its conflicts, or asks the old choice (PG-19.2, PG-19.8). */
+  async #saveChangedFile(): Promise<void> {
+    this.#isFileChangeTold = true;
+    const changedFile = this.#changedFile;
+    if (changedFile.kind !== "mergeable") {
+      this.isFileChangedOpen = true;
+      return;
+    }
+    this.mergeChoices = {};
+    if (changedFile.conflicts.length === 0) {
+      await this.mergeChangedFile();
+      return;
+    }
+    this.isMergeOpen = true;
+  }
+
+  /** Autosave leaves the changed file alone: the status says so, or a notice where nothing merges. */
+  leaveChangedFile(): void {
+    if (this.#changedFile.kind === "mergeable") {
+      this.#isChangeElsewhereShown = true;
+    } else {
+      this.tellFileChanged("autosave");
+    }
+  }
+
+  get mergeConflicts(): Extract<PreviewChangedFile, { kind: "mergeable" }>["conflicts"] {
+    return this.#changedFile.kind === "mergeable" ? this.#changedFile.conflicts : [];
+  }
+
+  /** How many changes of the file go in without a question. */
+  get mergedWithoutQuestionCount(): number {
+    return this.#changedFile.kind === "mergeable" ? this.#changedFile.mergedCount : 0;
+  }
+
+  get mergeRefusal(): MergeRefusal | null {
+    return this.#changedFile.kind === "refused" ? this.#changedFile.refusal : null;
+  }
+
+  chooseMergeSide(conflictKey: string, side: MergeSide): void {
+    this.mergeChoices = { ...this.mergeChoices, [conflictKey]: side };
+  }
+
+  chooseMergeSideForAll(side: MergeSide): void {
+    this.mergeChoices = Object.fromEntries(this.mergeConflicts.map(({ key }) => [key, side]));
+  }
+
+  /** Merge in the dialog, or Save where nothing contradicts: one step, and it is saved. */
+  async mergeChangedFile(): Promise<void> {
+    const takenCount = this.mergeConflicts.filter(
+      ({ key }) => chosenSide(this.mergeChoices, key) === "other",
+    ).length;
+    const mergedCount = this.mergedWithoutQuestionCount + takenCount;
+    this.#endFileChange();
+    if (mergedCount > 0) {
+      this.#takeFileChanges?.();
+    }
+    await this.#pretendWrite();
+    if (mergedCount > 0) {
+      this.#onMerged?.(mergedCount);
+    }
+  }
+
+  cancelMerge(): void {
+    this.isMergeOpen = false;
+  }
+
+  /** The question is answered: the pretend file holds nothing new any more. */
+  #endFileChange(): void {
+    this.isMergeOpen = false;
+    this.isFileChangedOpen = false;
+    this.isFileChangedOnDisk = false;
+    this.#isChangeElsewhereShown = false;
   }
 
   /** Says once that the pretend linked file changed on disk, as the real editor does. */
@@ -194,15 +296,13 @@ export class PreviewSaving {
 
   /** Overwrite in the changed file question: the file takes this version. */
   async overwriteChangedFile(): Promise<void> {
-    this.isFileChangedOpen = false;
-    this.isFileChangedOnDisk = false;
+    this.#endFileChange();
     await this.#pretendWrite();
   }
 
   /** Open the file's version: the changes here are dropped for the file's (pretend) content. */
   openFileVersion(): void {
-    this.isFileChangedOpen = false;
-    this.isFileChangedOnDisk = false;
+    this.#endFileChange();
     this.hasUnsavedChanges = false;
     this.savedAt = this.#now();
   }

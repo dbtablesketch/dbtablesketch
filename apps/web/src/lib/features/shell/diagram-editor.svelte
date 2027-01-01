@@ -89,7 +89,10 @@
     type EndedAccess,
   } from "#lib/features/diagrams/diagram-storage-controller.svelte.ts";
   import { DiagramTabLock } from "#lib/features/diagrams/diagram-tab-lock.svelte.ts";
-  import { dismissFileChangedNotice } from "#lib/features/diagrams/file-changed-notice.ts";
+  import {
+    dismissFileChangedNotice,
+    dismissMergedNotice,
+  } from "#lib/features/diagrams/file-changed-notice.ts";
   import FileChangedDialog from "#lib/features/diagrams/file-changed-dialog.svelte";
   import RevisionConflictDialog from "#lib/features/diagrams/revision-conflict-dialog.svelte";
   import {
@@ -98,6 +101,7 @@
   } from "#lib/features/diagrams/file-transfer.ts";
   import FirstVisitDialog from "#lib/features/diagrams/first-visit-dialog.svelte";
   import { loadAccountPlaces } from "#lib/features/diagrams/load-account-places.ts";
+  import { loadFileMerge, loadMergeDialog } from "#lib/features/diagrams/load-file-merge.ts";
   import { loadSaveToAccount } from "#lib/features/diagrams/load-save-to-account.ts";
   import { newDiagramAddress } from "#lib/features/diagrams/new-diagram-link.ts";
   import PreferencesDialog from "#lib/features/diagrams/preferences-dialog.svelte";
@@ -230,7 +234,11 @@
   import { ServerStorage } from "#lib/storage/server-storage.ts";
   import { storageProblemOf, type DiagramSummary } from "#lib/storage/storage-adapter.ts";
   import { useAppStorage, useDiagramPlace } from "#lib/storage/storage-context.ts";
-  import type { VersionInput, VersionSummary } from "#lib/storage/version-storage.ts";
+  import type {
+    LoadedVersion,
+    VersionInput,
+    VersionSummary,
+  } from "#lib/storage/version-storage.ts";
 
   import { followAskedAddress } from "./asked-address.svelte.ts";
   import { CoreCrashRecovery } from "./core-crash-recovery.ts";
@@ -243,6 +251,7 @@
   import MemorySummary from "./memory-summary.svelte";
   import { showMemoryWarning } from "./memory-warning-toast.ts";
   import RightPanel from "./right-panel.svelte";
+  import { focusRegion } from "./region-cycle.ts";
   import { followShowOnCanvas } from "./show-on-canvas.svelte.ts";
   import { switchableDialects } from "./switchable-dialects.ts";
 
@@ -396,6 +405,12 @@
       onAccessEnded: (endedAccess) => void followEndedAccess(endedAccess),
       afterServerSave: (savedDiagramId) => noteServerSave(savedDiagramId),
       onFileChanged: (notice) => diagramCommands.tellFileChanged(notice),
+      loadFileMerge,
+      onMerged: (merged) => {
+        if (!isEditorClosed) {
+          diagramCommands.tellMerged(merged);
+        }
+      },
       loadLive:
         serverStorage && loadLive && loadPresence
           ? async (events) => {
@@ -902,6 +917,7 @@
     nameOfUser: (userId) => liveSaving?.nameOf(userId) ?? null,
     restoreSteps,
     stepNotes,
+    viewMergedChanges: (before) => void compareWithBeforeMerge(before),
     place,
     isOnServer,
   });
@@ -1257,7 +1273,26 @@
   let lastCompareRequest = 0;
 
   /** Compare with current (VH-02.3, VH-03.1), also where the diagram cannot be changed. */
-  async function compareWithCurrent(versionId: string): Promise<void> {
+  const compareWithCurrent = (versionId: string): Promise<void> =>
+    openCompareMode((history) => history.readForComparison(versionId));
+
+  /** View after a merge (PG-19.2): the diagram from before is compared like a version, which it is not. */
+  const compareWithBeforeMerge = (before: ArrayBuffer): Promise<void> =>
+    openCompareMode(async () => ({
+      summary: {
+        id: "before-merge",
+        name: messages.fileChanged.beforeMerge,
+        note: "",
+        taggedAt: currentTimeIso(),
+        revision: null,
+        author: null,
+      },
+      bytes: before,
+    }));
+
+  async function openCompareMode(
+    readOlderSide: (history: VersionHistoryState) => Promise<LoadedVersion | string>,
+  ): Promise<void> {
     lastCompareRequest += 1;
     const compareRequest = lastCompareRequest;
     const isDropped = () => isEditorClosed || compareRequest !== lastCompareRequest;
@@ -1266,7 +1301,7 @@
         openVersionHistory(),
         loadCompareMode(),
       ]);
-      const version = await history.readForComparison(versionId);
+      const version = await readOlderSide(history);
       if (isDropped()) {
         return;
       }
@@ -1307,7 +1342,16 @@
     const versionId = comparedVersion?.summary.id;
     comparedVersion = null;
     await tick();
-    document.getElementById(`version-row-${versionId}`)?.focus();
+    const versionRow = document.getElementById(`version-row-${versionId}`);
+    if (versionRow) {
+      versionRow.focus();
+      return;
+    }
+    // Compare mode was opened by View after a merge, whose message is gone.
+    const canvasRegion = document.querySelector<HTMLElement>("[data-editor-region=canvas]");
+    if (canvasRegion) {
+      focusRegion(canvasRegion);
+    }
   }
 
   // The diagram behind compare mode was opened again (a core restart, a conflict's Reload) or
@@ -1915,6 +1959,10 @@
   let now = $state(new Date());
   /** The top bar's save status (PG-11.3), in the design preview's words. */
   const savedState = $derived(describeSaveStatus(controller.saveStatus, now));
+  /** The linked file, or another tab, has changes that the next Save merges (PG-19.6, PG-19.7). */
+  const isChangedElsewhere = $derived(
+    ["changed_elsewhere", "changed_in_other_tab"].includes(controller.saveStatus.kind),
+  );
 
   /**
    * The file this page opens: handed over in this window, or sent by the tab that opened this one
@@ -2038,6 +2086,7 @@
     controller.closeLive();
     presence?.close();
     dismissFileChangedNotice();
+    dismissMergedNotice();
     session.close();
   });
 
@@ -2050,6 +2099,14 @@
       void session.codeWriter?.isAhead;
       controller.noteChange();
       forgetUnchangedTemplateDiagram(diagramId, place);
+    }
+  });
+
+  // A tab that lost editing writes nothing by itself any more (PG-17.4): what it has not saved stays in it
+  // and in its draft, and is merged when it takes editing back.
+  $effect(() => {
+    if (!isOnServer && !tabLock.isEditingHere) {
+      untrack(() => controller.stopAutosave());
     }
   });
 
@@ -2101,12 +2158,17 @@
     }
   }
 
-  /** "Edit here" (PG-08.6): take editing over, then reload what the other tab saved. */
+  /**
+   * "Edit here" (PG-08.6): take editing over, then reload what the other tab saved. Changes of this tab
+   * that were not saved stay, and its next Save merges them with what the other tab saved (PG-19.6).
+   */
   async function editHere() {
     isTakingOverEditing = true;
     try {
       await tabLock.takeOver();
-      if (controller.savedAt) {
+      if (!isOnServer && controller.hasUnsavedChanges) {
+        await controller.keepEditing();
+      } else if (controller.savedAt) {
         await controller.openSaved(diagramId);
         void controller.tellWhenFileChanged();
       }
@@ -2123,6 +2185,7 @@
   // unless that save fails; with autosave off it asks as static mode does.
   let pendingLeaveUrl = $state<URL | null>(null);
   let isLeaveConfirmed = false;
+  let isSavingToLeave = $state(false);
   /** Server mode: the save before leaving runs; another way back waits for it. */
   let isSavingBeforeLeaving = false;
   /** What goes on once text that was not sent in Discussions is given up; null without the question. */
@@ -2288,7 +2351,13 @@
   }
 
   async function saveAndLeave() {
-    await diagramCommands.save();
+    // Save may ask about a changed file (PG-19.3), which this dialog would be in the way of.
+    isSavingToLeave = true;
+    try {
+      await diagramCommands.save();
+    } finally {
+      isSavingToLeave = false;
+    }
     if (!controller.hasUnsavedChanges) {
       await leave();
     } else {
@@ -2742,7 +2811,8 @@
         {diagramName}
         {savedState}
         linkedFile={controller.linkedFile}
-        saveStatusHint={controller.isWaitingForFilePermission
+        saveStatusTip={isChangedElsewhere ? messages.saveStatus.clickToMerge : undefined}
+        saveStatusHint={controller.isWaitingForFilePermission && !isChangedElsewhere
           ? messages.saveStatus.clickToAllowFile
           : undefined}
         saveProblem={controller.saveStatus.kind === "not_saved"
@@ -3313,10 +3383,36 @@
     <FileChangedDialog
       isOpen={controller.fileChangedQuestion !== null}
       fileName={controller.fileChangedQuestion?.fileName ?? ""}
+      place={controller.fileChangedQuestion?.place}
+      refusal={controller.fileChangedQuestion?.refusal}
       onOverwrite={() => void diagramCommands.overwriteChangedFile()}
       onOpenFileVersion={() => void diagramCommands.openFileVersion()}
+      onSaveAsCopy={() => {
+        diagramCommands.cancelFileChanged();
+        void answerConflict(diagramCommands.saveChangesAsCopy);
+      }}
       onCancel={() => diagramCommands.cancelFileChanged()}
     />
+    {#if controller.mergeQuestion}
+      {@const question = controller.mergeQuestion}
+      {#await loadMergeDialog() then { default: MergeDialog }}
+        <MergeDialog
+          isOpen
+          fileName={question.source.name}
+          place={question.source.place}
+          mergedCount={question.mergedCount}
+          conflicts={question.conflicts}
+          isOtherTextLeftOut={question.isOtherTextLeftOut}
+          choices={question.choices}
+          onChoose={(conflictKey, side) => question.choose(conflictKey, side)}
+          onChooseAll={(side) => question.chooseAll(side)}
+          onMerge={() => void diagramCommands.answerMerge("merge")}
+          onOverwrite={() => void diagramCommands.answerMerge("overwrite")}
+          onOpenFileVersion={() => void diagramCommands.answerMerge("open_file_version")}
+          onCancel={() => void diagramCommands.answerMerge("cancel")}
+        />
+      {/await}
+    {/if}
     <!-- Static mode's save places (D2 of the server-saving plan): the server build has none. -->
     {#if !isOnServer}
       <SaveAsDialog
@@ -3396,7 +3492,7 @@
     {/if}
 
     <LeaveWithoutSavingDialog
-      isOpen={pendingLeaveUrl !== null}
+      isOpen={pendingLeaveUrl !== null && !isSavingToLeave}
       {diagramName}
       canSave={diagramCommands.canSave()}
       onStay={stayInEditor}

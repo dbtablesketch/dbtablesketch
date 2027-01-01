@@ -1,0 +1,201 @@
+{
+  "about": "A new table is in a group that the other file deleted: the table stays either way",
+  "mine": [
+    [
+      "add",
+      "/schema/tables/2",
+      {
+        "id": "t-tags",
+        "schema_id": null,
+        "name": "tags",
+        "alias": null,
+        "comment": "",
+        "color": null,
+        "group_id": "g-content",
+        "columns": [
+          {
+            "id": "c-tags-id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [],
+        "checks": [],
+        "records": null
+      }
+    ],
+    [
+      "set",
+      "/layout/tables/t-tags",
+      {
+        "x": 700,
+        "y": 0,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      }
+    ]
+  ],
+  "other": [
+    ["set", "/schema/tables/1/group_id", null],
+    ["remove", "/schema/groups/0"],
+    ["remove", "/layout/groups/g-content"],
+    ["set", "/schema/notes/0/content", "Launched"]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [
+      {
+        "key": "group g-content deleted",
+        "kind": "group",
+        "id": "g-content",
+        "name": "Content",
+        "table_name": null,
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "rule": "missing_reference",
+        "also": [
+          {
+            "change": "changed",
+            "by": "other",
+            "kind": "table",
+            "id": "t-posts",
+            "name": "posts",
+            "fields": ["group_id"]
+          },
+          {
+            "change": "changed",
+            "by": "mine",
+            "kind": "table",
+            "id": "t-tags",
+            "name": "tags",
+            "fields": ["group_id"]
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  },
+  "results": {
+    "mine": [
+      [
+        "add",
+        "/schema/tables/2",
+        {
+          "id": "t-tags",
+          "schema_id": null,
+          "name": "tags",
+          "alias": null,
+          "comment": "",
+          "color": null,
+          "group_id": "g-content",
+          "columns": [
+            {
+              "id": "c-tags-id",
+              "name": "id",
+              "type": {
+                "name": "bigint",
+                "params": [],
+                "array_dims": 0
+              },
+              "nullable": false,
+              "primary_key": true,
+              "unique": false,
+              "auto_increment": false,
+              "identity": null,
+              "unsigned": false,
+              "default": null,
+              "checks": [],
+              "comment": ""
+            }
+          ],
+          "indexes": [],
+          "checks": [],
+          "records": null
+        }
+      ],
+      [
+        "set",
+        "/layout/tables/t-tags",
+        {
+          "x": 700,
+          "y": 0,
+          "width": 240,
+          "collapsed": false,
+          "locked": false
+        }
+      ],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ],
+    "other": [
+      [
+        "add",
+        "/schema/tables/2",
+        {
+          "id": "t-tags",
+          "schema_id": null,
+          "name": "tags",
+          "alias": null,
+          "comment": "",
+          "color": null,
+          "group_id": null,
+          "columns": [
+            {
+              "id": "c-tags-id",
+              "name": "id",
+              "type": {
+                "name": "bigint",
+                "params": [],
+                "array_dims": 0
+              },
+              "nullable": false,
+              "primary_key": true,
+              "unique": false,
+              "auto_increment": false,
+              "identity": null,
+              "unsigned": false,
+              "default": null,
+              "checks": [],
+              "comment": ""
+            }
+          ],
+          "indexes": [],
+          "checks": [],
+          "records": null
+        }
+      ],
+      [
+        "set",
+        "/layout/tables/t-tags",
+        {
+          "x": 700,
+          "y": 0,
+          "width": 240,
+          "collapsed": false,
+          "locked": false
+        }
+      ],
+      ["set", "/schema/tables/1/group_id", null],
+      ["remove", "/schema/groups/0"],
+      ["remove", "/layout/groups/g-content"],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ]
+  }
+}

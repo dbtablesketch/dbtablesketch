@@ -276,8 +276,11 @@ export class CoreSession {
     mergeKey: string | null = null,
   ): Promise<RequestResult<"apply">> {
     try {
-      return await this.#applyWithinTableCap(label, operations, mergeKey, () =>
-        this.#client.request("apply", { label, merge_key: mergeKey, ops: operations }),
+      return await this.#applyWithinTableCap(
+        label,
+        () => countAddedTables(operations),
+        mergeKey,
+        () => this.#client.request("apply", { label, merge_key: mergeKey, ops: operations }),
       );
     } catch (error) {
       if (error instanceof CoreRequestError && error.code === "locked") {
@@ -287,15 +290,15 @@ export class CoreSession {
     }
   }
 
-  /** Sends operations that change the open diagram: typed code first, then as `apply` says. */
+  /** Sends what changes the open diagram: typed code first, then as `apply` says. */
   async #applyWithinTableCap(
     label: string,
-    operations: Operation[],
+    countAdded: () => number,
     mergeKey: string | null,
     send: () => Promise<RequestResult<"apply">>,
   ): Promise<RequestResult<"apply">> {
     this.codeWriter?.sendNow();
-    const applying = this.#sendWithinTableCap(() => countAddedTables(operations), send);
+    const applying = this.#sendWithinTableCap(countAdded, send);
     this.#editStarted(applying);
     let applied: RequestResult<"apply">;
     try {
@@ -330,14 +333,51 @@ export class CoreSession {
     snapStep: number | null,
   ): Promise<number | null> {
     let step: number | null = null;
-    await this.#applyWithinTableCap(label, ops, null, async () => {
-      const payload = { label, ops, digest, snap_step: snapStep };
-      const applied = await this.#client.request("patch.apply", payload);
-      // Its history event came just before the answer.
-      step = this.history.undoStep;
-      return applied;
-    });
+    await this.#applyWithinTableCap(
+      label,
+      () => countAddedTables(ops),
+      null,
+      async () => {
+        const payload = { label, ops, digest, snap_step: snapStep };
+        const applied = await this.#client.request("patch.apply", payload);
+        // Its history event came just before the answer.
+        step = this.history.undoStep;
+        return applied;
+      },
+    );
     return step;
+  }
+
+  /**
+   * What a merge of `other` would do to the open diagram, which stays as it is (`merge.review`, PG-19):
+   * both began with `base`. Throws a CoreRequestError, `merge_refused` with the reason in its details
+   * when the two cannot be put together.
+   */
+  async reviewMerge(base: ArrayBuffer, other: ArrayBuffer): Promise<RequestResult<"merge.review">> {
+    await this.#whenCodeSent();
+    return this.#client.request("merge.review", { base: base.slice(0), other: other.slice(0) });
+  }
+
+  /**
+   * Makes the merge that `reviewMerge` shows as one undo step (`merge.apply`, PG-19.5), with a side for
+   * each of its conflicts. Throws as that does, `invalid_request` when the conflicts are others by now,
+   * and a TableCapError as `apply` does; the diagram then stays as it is. `countAdded` is asked
+   * only where a playground has a table cap.
+   */
+  async applyMerge(
+    label: string,
+    merge: Pick<RequestPayload<"merge.apply">, "base" | "other" | "choices">,
+    countAdded: () => number,
+  ): Promise<void> {
+    const { base, other, choices } = merge;
+    await this.#applyWithinTableCap(label, countAdded, null, () =>
+      this.#client.request("merge.apply", {
+        base: base.slice(0),
+        other: other.slice(0),
+        choices,
+        label,
+      }),
+    );
   }
 
   /**

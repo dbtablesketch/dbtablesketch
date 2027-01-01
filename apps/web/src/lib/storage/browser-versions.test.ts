@@ -183,7 +183,7 @@ function fillingUp(database: IDBDatabase): IDBDatabase {
 }
 
 describe("browser database upgrade", () => {
-  test("VH-01.4 a version 2 database opens as version 3 with its diagram, draft and link", async () => {
+  test("VH-01.4 a version 2 database opens as version 4 with its diagram, draft and link", async () => {
     const databaseFactory = new IDBFactory();
     const request = databaseFactory.open("dbtablesketch", 2);
     request.onupgradeneeded = () => {
@@ -212,7 +212,7 @@ describe("browser database upgrade", () => {
     versionTwo.close();
 
     const database = await openBrowserDatabase(databaseFactory);
-    expect(database.version).toBe(3);
+    expect(database.version).toBe(4);
     const connection = async () => database;
     const diagrams = new BrowserStorage({ database: connection });
     expect(await diagrams.list()).toEqual([blogSummary]);

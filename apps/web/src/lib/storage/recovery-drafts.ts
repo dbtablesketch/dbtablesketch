@@ -12,6 +12,7 @@ import {
   transactionDone,
 } from "./browser-database.ts";
 import { DraftWorkerClient } from "./draft-worker-client.ts";
+import { putRecoveryDraft } from "./put-recovery-draft.ts";
 import { toStorageError, type StorageError } from "./storage-adapter.ts";
 
 /** What the draft of a live diagram has that the server did not confirm (RT-04.5, RT-04.8). */
@@ -28,12 +29,26 @@ export type KeptChanges = {
   isSentByItself: boolean;
 };
 
+/**
+ * The saved diagram in browser storage that a tab started from (PG-19.1): what it opened or last
+ * saved. A merge with what another tab saved since starts from it.
+ */
+export type BrowserCopyBase = {
+  /** When that one was saved; null when none was saved yet. */
+  savedAt: string | null;
+  /** When the diagram list renamed it after that, as its summary has it. */
+  renamedAt?: string;
+  bytes: ArrayBuffer;
+};
+
 export type RecoveryDraft = {
   /** The diagram's id; for the changes of somebody signed in `keptDraftId` (kept-changes.ts). */
   diagramId: string;
   bytes: ArrayBuffer;
   /** When the draft was written, as an ISO 8601 date and time. */
   writtenAt: string;
+  /** What the draft was made from, since another tab can save before it is restored; none on a server. */
+  base?: BrowserCopyBase;
   /** Only for a live diagram. */
   kept?: KeptChanges;
 };
@@ -69,10 +84,11 @@ export class RecoveryDrafts {
 
   /**
    * Writes a draft whose bytes nothing else needs: a large one's are moved to the draft worker, so
-   * they are empty here afterwards.
+   * they are empty here afterwards. Those of its base stay.
    */
   async writeAndGiveAway(draft: RecoveryDraft): Promise<void> {
-    if (draft.bytes.byteLength < largeDraftBytes || !isPageShown()) {
+    const byteCount = draft.bytes.byteLength + (draft.base?.bytes.byteLength ?? 0);
+    if (byteCount < largeDraftBytes || !isPageShown()) {
       return this.write(draft);
     }
     const earlierWrite = this.#workerWrite;
@@ -82,7 +98,7 @@ export class RecoveryDrafts {
         const { name } = await this.#database();
         await this.#draftWorker.write(name, draft);
       } else {
-        await this.#put(draft);
+        await putRecoveryDraft(await this.#database(), draft);
       }
     })();
     this.#workerWrite = written.catch(() => undefined);
@@ -96,18 +112,10 @@ export class RecoveryDrafts {
   async write(draft: RecoveryDraft): Promise<void> {
     try {
       await this.#workerWrite;
-      await this.#put(draft);
+      await putRecoveryDraft(await this.#database(), draft);
     } catch (error) {
       throw toStorageError(error, "The recovery draft could not be written.");
     }
-  }
-
-  async #put(draft: RecoveryDraft): Promise<void> {
-    const database = await this.#database();
-    const transaction = database.transaction(storeNames.recoveryDrafts, "readwrite");
-    const written = transactionDone(transaction);
-    transaction.objectStore(storeNames.recoveryDrafts).put(draft);
-    await written;
   }
 
   async read(diagramId: string): Promise<RecoveryDraft | null> {
@@ -158,6 +166,8 @@ type DraftWriterOptions = {
   drafts: Pick<RecoveryDrafts, "writeAndGiveAway">;
   /** The current document in bytes of its own, for example from the core's `serialize`. */
   readDocument: () => Promise<ArrayBuffer>;
+  /** What the document was made from in browser storage; null when nothing is known of it. */
+  readBase?: () => BrowserCopyBase | null;
   /** What a live diagram adds; null when the server has everything, so that no draft is needed. */
   readKept?: () => Promise<KeptInDraft | null | undefined>;
   /** How long after the last change the draft is written. */
@@ -170,8 +180,8 @@ type DraftWriterOptions = {
 
 /** Writes a recovery draft a short time after the last of a burst of changes (debounced). */
 export class DraftWriter {
-  readonly #options: Required<Omit<DraftWriterOptions, "onProblem" | "readKept">> &
-    Pick<DraftWriterOptions, "onProblem" | "readKept">;
+  readonly #options: Required<Omit<DraftWriterOptions, "onProblem" | "readBase" | "readKept">> &
+    Pick<DraftWriterOptions, "onProblem" | "readBase" | "readKept">;
   #timer: ReturnType<typeof setTimeout> | null = null;
   /** The diagram the next draft is written for. */
   diagramId: string;
@@ -224,16 +234,18 @@ export class DraftWriter {
   }
 
   #write(): Promise<void> {
-    const { drafts, readDocument, readKept, now, onProblem } = this.#options;
+    const { drafts, readDocument, readBase, readKept, now, onProblem } = this.#options;
     const diagramId = this.diagramId;
     // One write at a time, in order, so an older draft never replaces a newer one.
     this.#writing = this.#writing.then(async () => {
       try {
         const kept = await readKept?.();
         if (kept !== null) {
+          // Asked first: a save meanwhile has more than these bytes, and would be a base too new.
+          const base = readBase?.() ?? null;
           const bytes = await readDocument();
           const writtenAt = now();
-          const draft = { diagramId, bytes, writtenAt, ...kept };
+          const draft = { diagramId, bytes, writtenAt, ...(base && { base }), ...kept };
           await drafts.writeAndGiveAway(draft);
           this.lastWrittenAt = writtenAt;
           this.lastWrittenId = draft.diagramId;

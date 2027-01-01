@@ -1,0 +1,13 @@
+{
+  "about": "Every field of the schema changed in the other file alone",
+  "mine": [],
+  "other": [
+    ["set", "/schema/schemas/0/comment", "Sign-in"],
+    ["set", "/schema/schemas/0/name", "identity"]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [],
+    "other_text_changed": false
+  }
+}

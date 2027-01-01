@@ -1,0 +1,83 @@
+{
+  "about": "Every field of the settings changed on both sides, to two values where it has more than two",
+  "mine": [
+    ["set", "/settings/autosave_seconds", 30],
+    ["set", "/settings/code_relationships", "in_column"],
+    ["set", "/settings/comments_collapsed", true],
+    [
+      "set",
+      "/settings/default_column_type",
+      {
+        "name": "int",
+        "params": [],
+        "array_dims": 0
+      }
+    ],
+    ["set", "/settings/locked", true],
+    ["set", "/settings/relationship_style", "crows_foot"]
+  ],
+  "other": [
+    ["set", "/settings/autosave_seconds", 60],
+    ["set", "/settings/code_relationships", "in_column"],
+    ["set", "/settings/comments_collapsed", true],
+    [
+      "set",
+      "/settings/default_column_type",
+      {
+        "name": "text",
+        "params": [],
+        "array_dims": 0
+      }
+    ],
+    ["set", "/settings/locked", true],
+    ["set", "/settings/relationship_style", "crows_foot"]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "diagram d-blog settings.autosave_seconds",
+        "kind": "diagram",
+        "id": "d-blog",
+        "name": "Blog",
+        "table_name": null,
+        "field": "settings.autosave_seconds",
+        "row": null,
+        "before": null,
+        "mine": 30.0,
+        "other": 60.0,
+        "deleted_by": null,
+        "rule": null,
+        "also": []
+      },
+      {
+        "key": "diagram d-blog settings.default_column_type",
+        "kind": "diagram",
+        "id": "d-blog",
+        "name": "Blog",
+        "table_name": null,
+        "field": "settings.default_column_type",
+        "row": null,
+        "before": {
+          "name": "bigint",
+          "params": [],
+          "array_dims": 0
+        },
+        "mine": {
+          "name": "int",
+          "params": [],
+          "array_dims": 0
+        },
+        "other": {
+          "name": "text",
+          "params": [],
+          "array_dims": 0
+        },
+        "deleted_by": null,
+        "rule": null,
+        "also": []
+      }
+    ],
+    "other_text_changed": false
+  }
+}

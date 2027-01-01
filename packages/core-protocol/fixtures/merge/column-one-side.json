@@ -1,0 +1,42 @@
+{
+  "about": "Every field of the column changed in the other file alone",
+  "mine": [],
+  "other": [
+    ["set", "/schema/tables/0/columns/1/auto_increment", true],
+    ["set", "/schema/tables/0/columns/1/comment", "Login"],
+    [
+      "set",
+      "/schema/tables/0/columns/1/default",
+      {
+        "kind": "null"
+      }
+    ],
+    [
+      "set",
+      "/schema/tables/0/columns/1/identity",
+      {
+        "seed": 10,
+        "increment": 5
+      }
+    ],
+    ["set", "/schema/tables/0/columns/1/name", "address"],
+    ["set", "/schema/tables/0/columns/1/nullable", true],
+    ["set", "/schema/tables/0/columns/1/primary_key", true],
+    [
+      "set",
+      "/schema/tables/0/columns/1/type",
+      {
+        "name": "varchar",
+        "params": [320],
+        "array_dims": 0
+      }
+    ],
+    ["set", "/schema/tables/0/columns/1/unique", false],
+    ["set", "/schema/tables/0/columns/1/unsigned", true]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [],
+    "other_text_changed": false
+  }
+}

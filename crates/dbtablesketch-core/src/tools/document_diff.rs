@@ -176,7 +176,7 @@ pub(crate) fn id_of(object: &Value) -> &str {
 }
 
 /// Where each object stands in its list, by id.
-fn positions_by_id(objects: &[Value]) -> Map<String, Value> {
+pub(crate) fn positions_by_id(objects: &[Value]) -> Map<String, Value> {
     let mut positions = Map::new();
     for (position, object) in objects.iter().enumerate() {
         positions.insert(id_of(object).to_owned(), Value::from(position));
@@ -185,7 +185,7 @@ fn positions_by_id(objects: &[Value]) -> Map<String, Value> {
 }
 
 /// The ids of the objects in a list that the other list has too, in this list's order.
-fn shared_ids(objects: &Value, others: &Value) -> Value {
+pub(crate) fn shared_ids(objects: &Value, others: &Value) -> Value {
     let other_positions = positions_by_id(objects_of(others));
     let mut ids = Vec::new();
     for object in objects_of(objects) {

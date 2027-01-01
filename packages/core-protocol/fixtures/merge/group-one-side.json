@@ -1,0 +1,13 @@
+{
+  "about": "Every field of the group changed in the other file alone",
+  "mine": [],
+  "other": [
+    ["set", "/schema/groups/0/comment", "Texts"],
+    ["set", "/schema/groups/0/name", "Writing"]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [],
+    "other_text_changed": false
+  }
+}
