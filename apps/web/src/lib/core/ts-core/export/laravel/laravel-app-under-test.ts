@@ -150,23 +150,26 @@ export function runMigrations(
   return [...output.matchAll(/^\s*(\d{4}_.+?) [ .].*DONE\s*$/gm)].map(([, name]) => name!);
 }
 
-/** The schema as the database's own tool writes it. */
-export function dumpedSchema(name: string, dialect: Exclude<TestedDialect, "sqlserver">): string {
+/** Runs the database's own tool that writes its schema. */
+function dumpRun(name: string, dialect: Exclude<TestedDialect, "sqlserver">): ProgramRun {
   switch (dialect) {
     case "sqlite":
-      return expectSuccess(runProgram("sqlite3", [name, ".schema"]));
+      return runProgram("sqlite3", [name, ".schema"]);
     case "postgresql":
-      return expectSuccess(
-        runInContainer(["pg_dump", "--username=postgres", "--schema-only", name]),
-      );
+      return runInContainer(["pg_dump", "--username=postgres", "--schema-only", name]);
     case "mysql":
     case "mariadb": {
       const program = dialect === "mysql" ? "mysqldump" : "mariadb-dump";
-      return expectSuccess(
-        runInContainer([program, "--user=root", "--password=root", "--no-data", name]),
-      );
+      return runInContainer([program, "--user=root", "--password=root", "--no-data", name]);
     }
   }
+}
+
+/** The schema as the database's own tool writes it, without the warnings of the tool. */
+export function dumpedSchema(name: string, dialect: Exclude<TestedDialect, "sqlserver">): string {
+  const run = dumpRun(name, dialect);
+  expectSuccess(run);
+  return run.standardOutput;
 }
 
 /** The database's schema as the core imports its dump, or as SQL Server's catalog has it. */

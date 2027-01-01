@@ -15,7 +15,12 @@ export const databasePort = process.env.SQL_DATABASE_PORT ?? "";
 export const isSqlite = databaseDialect === "sqlite";
 export const hasDatabase = databaseContainer !== "" || isSqlite;
 
-export type ProgramRun = { exitCode: number; output: string };
+export type ProgramRun = {
+  exitCode: number;
+  output: string;
+  /** What it wrote to its standard output alone, without warnings. */
+  standardOutput: string;
+};
 
 /** Runs a program to its end; the output has what it wrote to both streams. */
 export function runProgram(
@@ -33,6 +38,7 @@ export function runProgram(
   return {
     exitCode: run.status ?? 1,
     output: `${run.stdout ?? ""}${run.stderr ?? ""}${run.error?.message ?? ""}`,
+    standardOutput: run.stdout ?? "",
   };
 }
 
