@@ -84,12 +84,14 @@ function fakeFolder(name: string) {
 /** File links kept in memory: fake handles hold functions IndexedDB cannot clone. */
 function memoryFileLinks() {
   const links = new Map<string, FileLink>();
+  const bases = new Map<string, ArrayBuffer | null>();
   const fileLinks = {
-    write: async (link: FileLink) => {
+    write: async (link: FileLink, baseBytes: ArrayBuffer | null = null) => {
       links.set(link.diagramId, link);
+      bases.set(link.diagramId, baseBytes);
     },
   } as unknown as FileLinks;
-  return { links, fileLinks };
+  return { links, bases, fileLinks };
 }
 
 function browserStorage(): BrowserStorage {
@@ -105,7 +107,7 @@ describe("createNewDiagram", () => {
   test("PG-11.4 a new diagram in This device's place is written to a file in the chosen folder and linked", async () => {
     const storage = browserStorage();
     const folder = fakeFolder("Projects");
-    const { links, fileLinks } = memoryFileLinks();
+    const { links, bases, fileLinks } = memoryFileLinks();
 
     const created = await createNewDiagram({
       diagramName: " Orders ",
@@ -128,6 +130,8 @@ describe("createNewDiagram", () => {
     expect(link?.fileName).toBe("Orders.dbts.json");
     expect(link?.folderHandle).toBe(folder.handle);
     expect(link?.stamp).toEqual({ lastModified: 2_000, size: fileText.length });
+    // PG-19.1: a merge with the file starts from what was written.
+    expect(new TextDecoder().decode(bases.get(created.diagramId)!)).toBe(fileText);
   });
 
   test("PG-11.4 a new diagram with Decide later is not saved anywhere", async () => {

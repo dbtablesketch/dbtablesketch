@@ -52,6 +52,7 @@ import {
 import { importedDiagramName } from "#lib/storage/imported-files.ts";
 import {
   DraftWriter,
+  type BrowserCopyBase,
   type RecoveryDraft,
   type RecoveryDrafts,
 } from "#lib/storage/recovery-drafts.ts";
@@ -206,6 +207,8 @@ export class DiagramStorageController {
    * link or the browser cannot write files.
    */
   link = $state.raw<FileLink | null>(null);
+  #baseOfLinkedFile: ArrayBuffer | null = null;
+  #baseOfBrowserCopy: BrowserCopyBase | null = null;
   /**
    * The file Save downloads again while Download is the diagram's save place (D4); null for a
    * linked diagram or one kept only in the browser.
@@ -305,6 +308,7 @@ export class DiagramStorageController {
       diagramId: "",
       drafts: this.#recoveryDrafts,
       readDocument: () => this.#session.serialize({ markSaved: false }),
+      readBase: () => this.#baseOfBrowserCopy,
       readKept: async () => this.#live?.readKept(),
       delayMilliseconds: options.draftDelayMilliseconds,
       now: () => this.#now(),
@@ -594,14 +598,40 @@ export class DiagramStorageController {
     return this.isLive ? { ok: false, reason: "storage", problem: "offline" } : null;
   }
 
+  /**
+   * What the linked file had when this tab last read or wrote it, byte for byte (PG-19.1): the base of
+   * a merge with a file that changed since. Null without a link, and while nothing is known of it.
+   */
+  get baseOfLinkedFile(): ArrayBuffer | null {
+    return this.#baseOfLinkedFile;
+  }
+
+  /**
+   * The saved diagram in this browser that the open one started from: what this tab opened or last
+   * saved (PG-19.1). Always null in server mode, where the server has every revision.
+   */
+  get baseOfBrowserCopy(): BrowserCopyBase | null {
+    return this.#baseOfBrowserCopy;
+  }
+
+  #keepBaseOfBrowserCopy(savedAt: string | null, bytes: ArrayBuffer | null): void {
+    this.#baseOfBrowserCopy = this.#isServerStorage || bytes === null ? null : { savedAt, bytes };
+  }
+
   /** Opens a diagram saved in this browser, and finds unsaved changes from an earlier visit. */
   async openSaved(diagramId: string): Promise<void> {
+    this.#baseOfBrowserCopy = null;
     await this.#open(async () => {
+      // Read before the diagram: when another tab saves in between, its save then counts as a newer one.
+      const summaryBefore = this.#isServerStorage ? null : await this.#savedSummaryOf(diagramId);
       await this.#openStored(diagramId);
-      const summary = await this.#savedSummaryOf(diagramId);
+      const summary = summaryBefore ?? (await this.#savedSummaryOf(diagramId));
       this.savedAt = summary?.savedAt ?? this.#storage.savedAtOf?.(diagramId) ?? null;
+      this.#keepBaseOfBrowserCopy(this.savedAt, this.#lastKnownBytes);
       // Blocked storage opens the diagram without its link; Save then writes browser storage only.
-      this.link = await this.#fileLinks.read(diagramId).catch(() => null);
+      const link = await this.#fileLinks.read(diagramId).catch(() => null);
+      this.#baseOfLinkedFile = link && (await this.#fileLinks.readBase(link).catch(() => null));
+      this.link = link;
       this.downloadFileName = this.link ? null : (summary?.downloadFileName ?? null);
     });
     await this.#findRecoveryDraft(diagramId);
@@ -616,6 +646,7 @@ export class DiagramStorageController {
    */
   async openFile(file: OpenedFile, { isLinkDraft = false } = {}): Promise<void> {
     this.#isLinkDraft = isLinkDraft;
+    this.#baseOfBrowserCopy = null;
     const importedName = importedDiagramName(file.name);
     this.#live?.leave();
     await this.#open(async () => {
@@ -623,19 +654,25 @@ export class DiagramStorageController {
       const documentId = this.#session.documentId ?? "";
       // In server mode the diagram's only save place is the server (D2), so a file is never linked.
       if (!this.#isServerStorage && file.handle && isDiagramFileName(file.name)) {
-        await this.#keepLink({
-          diagramId: documentId,
-          fileHandle: file.handle,
-          // The open picker gives no folder (D10).
-          folderHandle: null,
-          fileName: file.name,
-          stamp: file.stamp,
-        });
+        await this.#keepLink(
+          {
+            diagramId: documentId,
+            fileHandle: file.handle,
+            // The open picker gives no folder (D10).
+            folderHandle: null,
+            fileName: file.name,
+            stamp: file.stamp,
+          },
+          file.bytes,
+        );
       } else {
         this.link = null;
+        this.#baseOfLinkedFile = null;
       }
       const summary = await this.#savedSummaryOf(documentId);
       this.savedAt = summary?.savedAt ?? null;
+      // The file takes the place of a copy from before, so only what is saved after this is newer.
+      this.#keepBaseOfBrowserCopy(this.savedAt, this.#lastKnownBytes);
       this.downloadFileName = this.link ? null : (summary?.downloadFileName ?? null);
     });
   }
@@ -777,6 +814,7 @@ export class DiagramStorageController {
       }
       if (draft) {
         await this.#openBytes(draft.bytes);
+        this.#baseOfBrowserCopy = draft.base ?? this.#baseOfBrowserCopy;
         this.#hasUnwrittenChanges = true;
         if (kept) {
           this.#live?.followDraft(kept);
@@ -827,8 +865,10 @@ export class DiagramStorageController {
     if (!diagramId || (!this.hasUnsavedChanges && this.savedAt !== null)) {
       return;
     }
+    const base = this.#baseOfBrowserCopy;
     const bytes = await this.readOpenDocument();
-    await this.#recoveryDrafts.write({ diagramId, bytes, writtenAt: this.#now() });
+    const writtenAt = this.#now();
+    await this.#recoveryDrafts.write({ diagramId, bytes, writtenAt, ...(base && { base }) });
   }
 
   /**
@@ -867,6 +907,8 @@ export class DiagramStorageController {
     this.#live?.leave();
     await this.#open(async () => {
       await this.#openBytes(draft.bytes);
+      // Another tab may have saved since the draft was made from an older copy.
+      this.#baseOfBrowserCopy = draft.base ?? this.#baseOfBrowserCopy;
       this.#hasUnwrittenChanges = true;
       if (draft.kept) {
         this.#live?.followDraft(draft.kept);
@@ -1088,6 +1130,7 @@ export class DiagramStorageController {
       }
       this.#clearStorageProblem();
       this.savedAt = summary.savedAt;
+      this.#keepBaseOfBrowserCopy(summary.savedAt, bytes);
       if (this.#isServerStorage) {
         this.#tellServerSaved(summary.id);
       }
@@ -1280,8 +1323,7 @@ export class DiagramStorageController {
     if (bytes === null || stamp === null || this.status !== "ready") {
       return;
     }
-    this.link = { ...link, stamp };
-    await this.#fileLinks.updateStamp(link.diagramId, stamp).catch(() => undefined);
+    await this.#keepMetFile(link, stamp, bytes);
     const summary = await this.#summary(this.#now());
     try {
       await this.#storage.save(summary.id, bytes, summary);
@@ -1293,6 +1335,7 @@ export class DiagramStorageController {
     }
     this.#clearStorageProblem();
     this.savedAt = summary.savedAt;
+    this.#keepBaseOfBrowserCopy(summary.savedAt, bytes);
     this.#draftWriter.cancel();
     this.recoveryDraft = null;
     await this.#recoveryDrafts.remove(summary.id).catch(() => undefined);
@@ -1384,8 +1427,7 @@ export class DiagramStorageController {
     if (!link || !linkedFile) {
       return null;
     }
-    this.link = null;
-    await this.#fileLinks.remove(link.diagramId).catch(() => undefined);
+    await this.#dropLink();
     return linkedFilePath(linkedFile);
   }
 
@@ -1437,25 +1479,22 @@ export class DiagramStorageController {
   /** Links the diagram to the named file in the folder and saves it there (D9). */
   async #linkToFolder(folder: FileSystemDirectoryHandle, fileName: string): Promise<SaveAsOutcome> {
     const fileHandle = await folder.getFileHandle(fileName, { create: true });
-    await this.#keepLink({
-      diagramId: this.#session.documentId ?? "",
-      fileHandle,
-      folderHandle: folder,
-      fileName,
-      stamp: null,
-    });
+    const diagramId = this.#session.documentId ?? "";
+    const link = { diagramId, fileHandle, folderHandle: folder, fileName, stamp: null };
+    await this.#keepLink(link, null);
     this.downloadFileName = null;
     // The file is new or the user chose Replace, so nothing on disk is checked first.
     return { outcome: "saved", result: await this.#write({ isOverwriteAllowed: true }) };
   }
 
-  /** Save stops writing the linked file (Save as > Browser or Download); the file stays on disk. */
+  /** Save stops writing the linked file, which stays on disk, and what was last in it is forgotten. */
   async #dropLink(): Promise<void> {
     const link = this.link;
     if (!link) {
       return;
     }
     this.link = null;
+    this.#baseOfLinkedFile = null;
     await this.#fileLinks.remove(link.diagramId).catch(() => undefined);
   }
 
@@ -1513,21 +1552,31 @@ export class DiagramStorageController {
   async #writeLinkedFile(link: FileLink, bytes: ArrayBuffer): Promise<LinkedFileProblem | null> {
     try {
       const stamp = await writeLinkedFile(link.fileHandle, bytes);
-      this.link = { ...link, stamp };
       this.isWaitingForFilePermission = false;
-      await this.#fileLinks.updateStamp(link.diagramId, stamp).catch(() => undefined);
+      await this.#keepMetFile(link, stamp, bytes);
       return null;
     } catch (error) {
       return linkedFileProblemOf(error);
     }
   }
 
-  /** Links the diagram to the file and keeps the link in browser storage (PG-09.5). */
-  async #keepLink(link: FileLink): Promise<void> {
+  /** After the linked file was read or written: its new stamp, and the bytes it has now (PG-19.1). */
+  async #keepMetFile(link: FileLink, stamp: FileStamp, bytes: ArrayBuffer): Promise<void> {
+    this.link = { ...link, stamp };
+    this.#baseOfLinkedFile = bytes;
+    await this.#fileLinks.keepBase(link.diagramId, stamp, bytes).catch(() => undefined);
+  }
+
+  /**
+   * Links the diagram to the file and keeps the link in browser storage (PG-09.5), with what the file
+   * had at the link's stamp.
+   */
+  async #keepLink(link: FileLink, baseBytes: ArrayBuffer | null): Promise<void> {
     this.link = link;
+    this.#baseOfLinkedFile = link.stamp && baseBytes;
     this.#toldFileStamp = null;
     // Blocked storage keeps the link for this visit only.
-    await this.#fileLinks.write(link).catch(() => undefined);
+    await this.#fileLinks.write(link, baseBytes).catch(() => undefined);
   }
 
   async #open(load: () => Promise<void>): Promise<void> {
