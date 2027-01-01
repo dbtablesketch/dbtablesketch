@@ -21,9 +21,9 @@ body:
     attributes:
       label: How you run DBTableSketch
       options:
-        - Static mode (in the browser, GitHub Pages)
-        - Server mode with Docker
-        - Server mode with the binary
+        - In the browser, on dbtablesketch.com
+        - My own server, with Docker
+        - My own server, with the single file
         - Built from source
         - Other
     validations:
