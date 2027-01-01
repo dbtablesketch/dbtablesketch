@@ -71,7 +71,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - [x] Plan drafted 2027-01-02.
 - [x] Part 1 The table of features and engines, and every type (2027-01-02; CI on its commit still open)
 - [x] Part 2 Every switch from one engine to another (2027-01-02; CI on its commit still open)
-- [ ] Part 3 Out and in again
+- [x] Part 3 Out and in again (2027-01-02; the jobs `sql` of all six databases, `rust (ubuntu-latest)` and `js` passed on `2eb9f3b9`)
 - [ ] Part 4 The same walk in the browser on each engine
 - [ ] Part 5 On a server, and ready
 
@@ -88,7 +88,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
   - What a database keeps otherwise: `as-the-database-keeps-it.ts` makes it for the comparison, and `way-round-losses.ts` lists it with its words in `docs/wiki/editor/import.md`, which a test holds together.
   - Mended in both cores, import: our own SQL names its database (a MariaDB export was read as MySQL), the comments of SQL Server's indexes and keys are kept, and a dump of PostgreSQL 15 no longer warns about the owner of a sequence.
   - Mended in both cores, export: a check of one column that names another stands in the table (MySQL error 3813, SQL Server error 8141), MariaDB gets no check on a column that a foreign key changes (error 1901), `datetime2` gets sample times in UTC, a named primary key of SQL Server keeps its comment, and SQL Server loses only the actions it refuses, by the rule of the Issues panel (`cascade-tree.ts`; `cascade-paths.ts` is gone).
-- CI: on `30e693c3` the jobs `sql` of MySQL, MariaDB, PostgreSQL 15 and 19 and SQLite and the jobs `js` and `rust (ubuntu-latest)` passed. SQL Server passed its SQL, the way round and Laravel there, and stopped at a test of Blueprint that the next commit mends.
+- CI: on `2eb9f3b9` (run 53200514860) the jobs `sql` of all six databases, `js`, `rust (ubuntu-latest)` and `wasm` passed. The browser, server and performance jobs of that run were still open when part 3 ended: read them first. The commit that ticks part 3 changes this file alone and is not pushed, since the repository moves: nothing is pushed until the adviser says that the move is done.
 - Left: parts 4 and 5.
 - For part 4: the last rows with `none yet (part 4)` in `docs/plans/engine-coverage.md`.
 - To run tests on the laptop: those with "both cores" in their title need the built WebAssembly modules and wait for 60 seconds each without them. Leave them out by `-t`, but not by these words alone: other tests have them in their titles too.
