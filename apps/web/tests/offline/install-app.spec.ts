@@ -49,6 +49,8 @@ test("PG-18.6 the command palette has the entry while the browser offers it", as
   await searchInPalette(page, "Install app");
   await expect(option).toHaveCount(0);
   await page.keyboard.press("Escape");
+  // While the palette closes, the next search would be typed into the one that goes.
+  await expect(page.getByRole("dialog", { name: "Command palette" })).toHaveCount(0);
 
   await offerToInstall(page);
   await searchInPalette(page, "Install app");
