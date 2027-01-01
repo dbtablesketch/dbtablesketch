@@ -3393,6 +3393,7 @@
           place={question.source.place}
           mergedCount={question.mergedCount}
           conflicts={question.conflicts}
+          isOtherTextLeftOut={question.isOtherTextLeftOut}
           choices={question.choices}
           onChoose={(conflictKey, side) => question.choose(conflictKey, side)}
           onChooseAll={(side) => question.chooseAll(side)}

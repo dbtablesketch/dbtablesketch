@@ -7,6 +7,7 @@ import type { Diagram, MergeConflict as ReviewedConflict } from "@dbtablesketch/
 import { CoreRequestError } from "#lib/core";
 import { messages } from "#lib/i18n/en.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
+import { nextTask } from "#lib/state/next-task.ts";
 
 import { describeConflicts } from "./merge-conflict-words.ts";
 import {
@@ -26,15 +27,23 @@ export class MergeQuestion {
   /** How many changes made there go in without a question. */
   readonly mergedCount: number;
   readonly conflicts: readonly MergeConflict[];
+  /** Both sides changed the code, and what only the other one's says is left out (PG-19.9). */
+  readonly isOtherTextLeftOut: boolean;
   choices = $state.raw<MergeChoices>({});
   /** Resolves once, with the first answer. */
   readonly answered: Promise<MergeAnswer>;
   #answer!: (answer: MergeAnswer) => void;
 
-  constructor(asked: Pick<MergeQuestion, "source" | "mergedCount" | "conflicts" | "choices">) {
+  constructor(
+    asked: Pick<
+      MergeQuestion,
+      "source" | "mergedCount" | "conflicts" | "isOtherTextLeftOut" | "choices"
+    >,
+  ) {
     this.source = asked.source;
     this.mergedCount = asked.mergedCount;
     this.conflicts = asked.conflicts;
+    this.isOtherTextLeftOut = asked.isOtherTextLeftOut;
     this.choices = asked.choices;
     this.answered = new Promise((resolve) => {
       this.#answer = resolve;
@@ -73,6 +82,7 @@ export class FileMerge {
   #before: ArrayBuffer | null = null;
   #stepCount = 0;
   #sourceNames: readonly string[] = [];
+  #isOtherTextLeftOut = false;
   /** What the one review counted; null once a choice or another merge made it something else. */
   #reviewedCount: number | null = null;
   /** About as many, for when the core cannot count them. */
@@ -122,7 +132,7 @@ export class FileMerge {
       if (
         review.conflicts.length === 0 &&
         review.merged === 0 &&
-        (isSameBesidesMeta(mine, other) || isSameBesidesMeta(base, other))
+        ((await isSameBesidesMeta(mine, other)) || (await isSameBesidesMeta(base, other)))
       ) {
         // Nothing is new there, so there is no step to undo either.
         return { outcome: "merged" };
@@ -131,7 +141,8 @@ export class FileMerge {
         const question = new MergeQuestion({
           source,
           mergedCount: review.merged,
-          conflicts: describeConflicts(review.conflicts, { base, mine, other }),
+          conflicts: await describeConflicts(review.conflicts, { base, mine, other }),
+          isOtherTextLeftOut: review.other_text_changed,
           choices: keptChoices,
         });
         const answer = await this.#ask(question);
@@ -159,6 +170,7 @@ export class FileMerge {
       this.#reviewedCount = this.#stepCount === 0 && isMineAlone ? review.merged : null;
       this.#before ??= mine;
       this.#stepCount += 1;
+      this.#isOtherTextLeftOut ||= review.other_text_changed;
       if (!this.#sourceNames.includes(source.name)) {
         this.#sourceNames = [...this.#sourceNames, source.name];
       }
@@ -192,10 +204,17 @@ export class FileMerge {
         ({ merged }) => merged,
         () => this.#expectedCount,
       ));
-    if (count === 0 && isSameBesidesMeta(before, after)) {
+    const isNothingNew = count === 0 && (await isSameBesidesMeta(before, after));
+    if (isNothingNew && !this.#isOtherTextLeftOut) {
       return null;
     }
-    return { sourceNames: this.#sourceNames, count, stepCount: this.#stepCount, before };
+    return {
+      sourceNames: this.#sourceNames,
+      count: isNothingNew ? null : count,
+      isOtherTextLeftOut: this.#isOtherTextLeftOut,
+      stepCount: this.#stepCount,
+      before,
+    };
   }
 }
 
@@ -226,9 +245,13 @@ function countAddedTables(
   ).length;
 }
 
-function isSameBesidesMeta(first: ArrayBuffer, second: ArrayBuffer): boolean {
-  const textOf = (bytes: ArrayBuffer) => JSON.stringify({ ...documentOf(bytes), meta: null });
-  return textOf(first) === textOf(second);
+/** Each document in a task of its own, since a large one takes a good part of a frame (PG-19.9). */
+async function isSameBesidesMeta(first: ArrayBuffer, second: ArrayBuffer): Promise<boolean> {
+  const textOf = async (bytes: ArrayBuffer) => {
+    await nextTask();
+    return JSON.stringify({ ...documentOf(bytes), meta: null });
+  };
+  return (await textOf(first)) === (await textOf(second));
 }
 
 const documentOf = (bytes: ArrayBuffer): Diagram => JSON.parse(new TextDecoder().decode(bytes));

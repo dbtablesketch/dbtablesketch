@@ -43,7 +43,7 @@ function fileAfter(steps: Step[]): ArrayBuffer {
   return new TextEncoder().encode(JSON.stringify(document)).buffer as ArrayBuffer;
 }
 
-function conflictsOf(caseName: string): MergeConflict[] {
+async function conflictsOf(caseName: string): Promise<MergeConflict[]> {
   const { mine, other, answer } = readJson(`${caseName}.json`) as MergeCase;
   return describeConflicts(answer!.conflicts, {
     base: fileAfter([]),
@@ -53,16 +53,16 @@ function conflictsOf(caseName: string): MergeConflict[] {
 }
 
 /** `name field: before | mine | other`. */
-const linesOf = (caseName: string) =>
-  conflictsOf(caseName).map((conflict) =>
+const linesOf = async (caseName: string) =>
+  (await conflictsOf(caseName)).map((conflict) =>
     conflict.type === "field"
       ? `${conflict.objectName} ${conflict.fieldName}: ${conflict.before} | ${conflict.mine} | ${conflict.other}`
       : conflict.type,
   );
 
 describe("describeConflicts", () => {
-  test("PG-19.3 a column's values read as they do on the canvas and in compare mode", () => {
-    expect(linesOf("column-both-sides")).toEqual(
+  test("PG-19.3 a column's values read as they do on the canvas and in compare mode", async () => {
+    expect(await linesOf("column-both-sides")).toEqual(
       expect.arrayContaining([
         "users.mail comment: none | To write to | Login",
         "users.mail default: none | 'a@example.com' | NULL",
@@ -73,11 +73,11 @@ describe("describeConflicts", () => {
     );
   });
 
-  test("PG-19.3 ids are looked up in the document that has them", () => {
-    expect(linesOf("index-both-sides")).toContain(
+  test("PG-19.3 ids are looked up in the document that has them", async () => {
+    expect(await linesOf("index-both-sides")).toContain(
       "posts.posts_first columns: id, status descending | id descending | lower(status)",
     );
-    const [lineEnd] = conflictsOf("rule-column-count");
+    const [lineEnd] = await conflictsOf("rule-column-count");
     expect(lineEnd).toMatchObject({
       type: "field",
       kindName: "Relationship",
@@ -90,16 +90,18 @@ describe("describeConflicts", () => {
     });
   });
 
-  test("PG-19.3 the diagram's own fields and settings have the names of their dialogs", () => {
-    expect(linesOf("diagram-both-sides")).toContain("My blog dialect: PostgreSQL | MySQL | SQLite");
-    expect(linesOf("settings-both-sides")).toEqual([
+  test("PG-19.3 the diagram's own fields and settings have the names of their dialogs", async () => {
+    expect(await linesOf("diagram-both-sides")).toContain(
+      "My blog dialect: PostgreSQL | MySQL | SQLite",
+    );
+    expect(await linesOf("settings-both-sides")).toEqual([
       "Blog autosave: none | 30 seconds | 60 seconds",
       "Blog default column type: bigint | int | text",
     ]);
   });
 
-  test("PG-19.3 a deleted table names all that was done in it", () => {
-    expect(conflictsOf("table-deleted")).toEqual([
+  test("PG-19.3 a deleted table names all that was done in it", async () => {
+    expect(await conflictsOf("table-deleted")).toEqual([
       {
         type: "delete",
         key: "table t-posts deleted",
@@ -114,8 +116,8 @@ describe("describeConflicts", () => {
     ]);
   });
 
-  test("PG-19.3 what needs a deleted object is named, with what else the choice takes", () => {
-    expect(conflictsOf("rule-enum-deleted-new-table")[0]).toMatchObject({
+  test("PG-19.3 what needs a deleted object is named, with what else the choice takes", async () => {
+    expect((await conflictsOf("rule-enum-deleted-new-table"))[0]).toMatchObject({
       type: "delete",
       kindName: "Enum",
       objectName: "post_status",
@@ -123,14 +125,14 @@ describe("describeConflicts", () => {
       changedNames: ["drafts"],
       goesWith: ["column status"],
     });
-    expect(conflictsOf("rule-relationship-of-deleted-tables")[0]).toMatchObject({
+    expect((await conflictsOf("rule-relationship-of-deleted-tables"))[0]).toMatchObject({
       whatChanged: "1 changed relationship in it",
       goesWith: ["table posts"],
     });
   });
 
-  test("PG-19.3 two primary keys are said with what each side did", () => {
-    expect(conflictsOf("rule-primary-keys")).toEqual([
+  test("PG-19.3 two primary keys are said with what each side did", async () => {
+    expect(await conflictsOf("rule-primary-keys")).toEqual([
       {
         type: "rule",
         key: "table t-users multiple_primary_keys",
@@ -143,21 +145,21 @@ describe("describeConflicts", () => {
     ]);
   });
 
-  test("PG-19.3 sample data is cut around where the sides differ", () => {
-    const [conflict] = conflictsOf("records-rows");
+  test("PG-19.3 sample data is cut around where the sides differ", async () => {
+    const [conflict] = await conflictsOf("records-rows");
     expect(conflict).toMatchObject({ type: "field", fieldName: "sample data" });
     expect((conflict as { mine: string }).mine).toMatch(/^2 rows: 1, ada@example\.org/);
     expect((conflict as { other: string }).other).toMatch(/^3 rows: /);
   });
 
-  test("PG-19.3 no conflict of any case has an empty name, a missing value or an id in it", () => {
+  test("PG-19.3 no conflict of any case has an empty name, a missing value or an id in it", async () => {
     const caseNames = readdirSync(casesFolder)
       .filter((fileName) => fileName.endsWith(".json") && fileName !== "base.dbts.json")
       .map((fileName) => fileName.slice(0, -".json".length))
       .filter((caseName) => (readJson(`${caseName}.json`) as MergeCase).answer);
     expect(caseNames.length).toBeGreaterThan(30);
     for (const caseName of caseNames) {
-      for (const { key, ...shown } of conflictsOf(caseName)) {
+      for (const { key, ...shown } of await conflictsOf(caseName)) {
         for (const text of Object.values(shown).flat()) {
           expect(text, `${caseName}, ${key}`).not.toMatch(
             /^$|undefined|\[object|\b[a-z]{1,2}-[a-z]+(-[a-z]+)*\b(?= |$)/,

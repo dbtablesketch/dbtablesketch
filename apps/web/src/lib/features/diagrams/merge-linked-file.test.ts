@@ -132,6 +132,37 @@ describe("Saving a linked file that changed elsewhere", () => {
     expect(page.merged).toMatchObject([{ count: 2, stepCount: 1 }]);
   });
 
+  test("PG-19.9 code that both sides changed is said in the question and in the message", async () => {
+    const thisBrowser = browser();
+    const page = await thisBrowser.openLinkedBlog();
+    page.core.code.isChangedOnBothSides = true;
+    await page.controller.rename("Mine");
+    thisBrowser.file.changeElsewhere(blogWith({ name: "Theirs", description: "Theirs too" }));
+    const { saving, question } = await saveUntilAsked(page);
+    expect(question.isOtherTextLeftOut).toBe(true);
+    page.controller.answerMerge("merge");
+    await saving;
+    expect(page.merged).toMatchObject([{ count: 1, isOtherTextLeftOut: true }]);
+  });
+
+  for (const { isChangedOnBothSides, told } of [
+    { isChangedOnBothSides: false, told: [] },
+    { isChangedOnBothSides: true, told: [{ count: null, isOtherTextLeftOut: true }] },
+  ]) {
+    test(`PG-19.9 where nothing else came in there is ${told.length} message (code changed on both sides: ${isChangedOnBothSides})`, async () => {
+      const thisBrowser = browser();
+      const page = await thisBrowser.openLinkedBlog();
+      page.core.code.isChangedOnBothSides = isChangedOnBothSides;
+      await page.controller.rename("Mine");
+      thisBrowser.file.changeElsewhere(blogWith({ name: "Theirs" }));
+      const { saving } = await saveUntilAsked(page);
+      page.controller.answerMerge("merge");
+      expect(await saving).toMatchObject({ ok: true });
+      expect(page.merged).toHaveLength(told.length);
+      expect(page.merged).toMatchObject(told);
+    });
+  }
+
   test("PG-19.3 autosave writes nothing while the question is open, and goes on after Cancel", async () => {
     const thisBrowser = browser({ isAutosaveOn: true });
     const page = await thisBrowser.openLinkedBlog();

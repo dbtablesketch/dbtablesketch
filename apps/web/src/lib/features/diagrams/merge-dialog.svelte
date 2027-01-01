@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Asked when Save finds a file, or the copy another tab saved, that changed and both sides changed the same thing
-  // (PG-19.3): each conflict with Mine or Theirs, Mine chosen at first, and both for all. Nothing is
+  // Asked when Save finds a file, or the copy another tab saved, that changed, and both sides changed the
+  // same thing (PG-19.3): each conflict with Mine or Theirs, Mine chosen at first, and both for all. Nothing is
   // written before Merge. The old choice stays below (PG-19.8). It renders props, so the design
   // preview and the real editor share it, and it is loaded when first needed, with its words.
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
@@ -28,6 +28,8 @@
     /** How many of those changes go in without a question. */
     mergedCount: number;
     conflicts: readonly MergeConflict[];
+    /** Both sides changed the code, so comments of the other one's are left out (PG-19.9). */
+    isOtherTextLeftOut?: boolean;
     choices: MergeChoices;
     onChoose: (conflictKey: string, side: MergeSide) => void;
     onChooseAll: (side: MergeSide) => void;
@@ -43,6 +45,7 @@
     place = "file",
     mergedCount,
     conflicts,
+    isOtherTextLeftOut = false,
     choices,
     onChoose,
     onChooseAll,
@@ -125,6 +128,9 @@
     <div class="flex shrink-0 flex-col gap-3 border-t bg-muted/40 p-4">
       {#if mergedCount > 0}
         <p>{labels.mergedAnyway(mergedCount, place)}</p>
+      {/if}
+      {#if isOtherTextLeftOut}
+        <p data-other-text-left-out>{labels.otherTextLeftOut(place)}</p>
       {/if}
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-xs text-muted-foreground">{labels.oneVersionWhole}</span>

@@ -424,7 +424,7 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
     });
     const fileName = merged.sourceNames.join(" and ");
     showMergedNotice(
-      { count: merged.count, fileName },
+      { count: merged.count, fileName, isOtherTextLeftOut: merged.isOtherTextLeftOut },
       {
         onView: () => options.viewMergedChanges?.(merged.before),
         onUndo: () => void undoMerge(merged),

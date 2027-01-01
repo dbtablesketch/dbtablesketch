@@ -85,6 +85,7 @@ class LinksOfOneFile extends FileLinks {
 /** Merges the name and the description as the core would, with a conflict where both sides changed one. */
 function mergeNames(session: CoreSession) {
   const refusal: { error: Error | null } = { error: null };
+  const code = { isChangedOnBothSides: false };
   const canDo = session.can.bind(session);
   vi.spyOn(session, "can").mockImplementation(
     (capability) => capability.startsWith("merge.") || canDo(capability),
@@ -125,7 +126,7 @@ function mergeNames(session: CoreSession) {
           rule: null,
           also: [],
         })),
-        other_text_changed: false,
+        other_text_changed: code.isChangedOnBothSides,
       };
     });
   vi.spyOn(session, "applyMerge").mockImplementation(async (label, { base, other, choices }) => {
@@ -140,7 +141,7 @@ function mergeNames(session: CoreSession) {
       },
     ]);
   });
-  return { refusal, review };
+  return { refusal, review, code };
 }
 
 const sessions: CoreSession[] = [];

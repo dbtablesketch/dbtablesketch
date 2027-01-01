@@ -13,7 +13,7 @@ import type {
   RelationshipEnd,
   RelationshipKind,
 } from "@dbtablesketch/core-protocol";
-import { readDiagramFile } from "@dbtablesketch/file-format";
+import { currentFormatVersion, readDiagramFile } from "@dbtablesketch/file-format";
 
 import { kindLabel } from "#lib/features/canvas-ui/line-label.ts";
 import {
@@ -28,6 +28,7 @@ import { compareListMessages as words } from "#lib/i18n/compare-list-messages.ts
 import { editorMessages } from "#lib/i18n/editor-messages.ts";
 import { messages } from "#lib/i18n/en.ts";
 import { mergeMessages as labels } from "#lib/i18n/merge-messages.ts";
+import { nextTask } from "#lib/state/next-task.ts";
 
 import type { MergeConflict, MergeSide } from "./merge-view.ts";
 
@@ -64,19 +65,29 @@ const otherSideOf = (side: MergeSide): MergeSide => (side === "mine" ? "other" :
 const settingsPrefix = "settings.";
 
 /** What the dialog shows of each conflict, in the review's order. */
-export function describeConflicts(
+export async function describeConflicts(
   conflicts: readonly ReviewedConflict[],
   files: MergedFiles,
-): MergeConflict[] {
+): Promise<MergeConflict[]> {
   const documents: Documents = {
-    base: readDocument(files.base),
-    mine: readDocument(files.mine),
-    other: readDocument(files.other),
+    base: await readDocument(files.base),
+    mine: await readDocument(files.mine),
+    other: await readDocument(files.other),
   };
+  await nextTask();
   return conflicts.map((conflict) => describeConflict(conflict, documents));
 }
 
-function readDocument(bytes: ArrayBuffer): Document {
+/**
+ * Each file in a task of its own, since a large one takes a good part of a frame (PG-19.9). The core has
+ * read all three by now, so only a file of an older format goes through the reader, which upgrades it.
+ */
+async function readDocument(bytes: ArrayBuffer): Promise<Document> {
+  await nextTask();
+  const document = JSON.parse(new TextDecoder().decode(bytes)) as Diagram;
+  if (document.format_version === currentFormatVersion) {
+    return { diagram: document, names: new SideNames(document) };
+  }
   const read = readDiagramFile(bytes);
   if (!read.ok) {
     throw new Error(read.problem.message);

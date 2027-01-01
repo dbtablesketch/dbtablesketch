@@ -26,6 +26,8 @@ export const mergeMessages = {
       ? `1 other change from ${from} is merged without a question.`
       : `${count} other changes from ${from} are merged without a question.`;
   },
+  otherTextLeftOut: (place: ChangedPlace) =>
+    `Both sides changed the code. Yours stays, with the merged changes written into it. Comments added only in the code of ${theOtherSide[place].toLowerCase()} are not taken over.`,
   conflicts: "Changes to choose from",
   mineForAll: "Mine for all",
   theirsForAll: "Theirs for all",

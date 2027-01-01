@@ -47,16 +47,30 @@ export function dismissFileChangedNotice(): void {
 const mergedNoticeId = "linked-file-merged";
 const mergedNoticeMilliseconds = 10_000;
 
-/** Says how many changes of the file came in, with View (what they are) and Undo. */
+/**
+ * Says how many changes of the file came in, with View (what they are) and Undo, and that comments of its
+ * code did not (PG-19.9). Without a count that is all there is to say.
+ */
 export function showMergedNotice(
-  merged: { count: number; fileName: string },
+  merged: { count: number | null; fileName: string; isOtherTextLeftOut?: boolean },
   { onView, onUndo }: { onView: () => void; onUndo: () => void },
 ): void {
-  const viewButton = { label: messages.fileChanged.viewMerged, onClick: onView };
-  toast(messages.fileChanged.merged(merged.count, merged.fileName), {
+  const labels = messages.fileChanged;
+  const viewButton = { label: labels.viewMerged, onClick: onView };
+  const leftOut = labels.otherTextLeftOut(merged.fileName);
+  const look = {
     id: mergedNoticeId,
     duration: mergedNoticeMilliseconds,
-    classes: { title: "wrap-anywhere" },
+    classes: { title: "wrap-anywhere", description: "wrap-anywhere" },
+  };
+  if (merged.count === null) {
+    // A message with the same id keeps what the last one had and this one does not name.
+    toast(leftOut, { ...look, description: undefined, cancel: undefined, action: undefined });
+    return;
+  }
+  toast(labels.merged(merged.count, merged.fileName), {
+    ...look,
+    description: merged.isOtherTextLeftOut ? leftOut : undefined,
     // Compare shows nothing of what it does not count.
     cancel: merged.count > 0 ? viewButton : undefined,
     action: { label: messages.undoFeedback.undo, onClick: onUndo },

@@ -76,8 +76,13 @@ export type MergeAnswer = "merge" | "overwrite" | "open_file_version" | "cancel"
 export type MergedChanges = {
   /** The file's path, "the other tab", or both, each once. */
   sourceNames: readonly string[];
-  /** How many changes, as compare counts them; 0 when only a name, settings, places or looks came in. */
-  count: number;
+  /**
+   * How many changes, as compare counts them; 0 when only a name, settings, places or looks came in, and
+   * null when nothing did and there is only code left out to tell of.
+   */
+  count: number | null;
+  /** Both sides changed the code, so comments that only the other one's has were left out (PG-19.9). */
+  isOtherTextLeftOut: boolean;
   /** How many undo steps it is: more than one for two places, or a file that changed again. */
   stepCount: number;
   /** The diagram as it was here before, for View. */

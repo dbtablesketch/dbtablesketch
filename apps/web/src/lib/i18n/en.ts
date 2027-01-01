@@ -412,6 +412,9 @@ export const messages = {
       count === 0
         ? `Merged the name, settings, places or looks from ${fileName}.`
         : `Merged ${count} ${count === 1 ? "change" : "changes"} from ${fileName}.`,
+    /** When both sides changed the code; mine stays (PG-19.9). */
+    otherTextLeftOut: (fileName: string) =>
+      `Your code stays. Comments added only in the code of ${fileName} were not taken over.`,
     notMerged: "The changes could not be merged",
     /** The older side of View. */
     beforeMerge: "Your diagram before the merge",
