@@ -45,7 +45,7 @@ body:
   - type: dropdown
     id: mode
     attributes:
-      label: Mode
+      label: Where you use it
       multiple: true
       options:
         - In the browser, on dbtablesketch.com
