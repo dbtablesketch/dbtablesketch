@@ -182,7 +182,7 @@ export const messages = {
     },
     placeHints: {
       device: "You pick a folder next; Save writes the file there each time",
-      browser: "Kept in this browser's storage",
+      browser: "Kept in this browser only",
       download: "Kept in this browser and downloaded as a file",
     },
     cancel: "Cancel",
@@ -212,6 +212,8 @@ export const messages = {
     changedInOtherTab: "Another tab changed this diagram.",
     clickToMerge: "Merge the changes and save",
     clickToSave: "Save now",
+    /** A diagram that was never saved: the click opens Save as. */
+    clickToChoosePlace: "Choose where to save this diagram",
     clickToAllowFile: "click to let the browser save to the file",
   },
   editorStates: {
@@ -334,21 +336,6 @@ export const messages = {
     saveAndOpen: "Save and open",
     newWindowLater: "Opening a file in a new window comes with the editor.",
   },
-  firstVisit: {
-    title: "Where should new diagrams be saved?",
-    description: "You can change this any time in Preferences.",
-    places: {
-      device: "This device",
-      browser: "Browser",
-    },
-    placeHints: {
-      device: "A folder on this computer; Save writes the file there",
-      browser: "This browser's storage",
-    },
-    dontAskAgain: "Don't ask again",
-    decideLater: "Decide later",
-    saveChoice: "Save choice",
-  },
   preferences: {
     open: "Preferences",
     title: "Preferences",
@@ -360,7 +347,6 @@ export const messages = {
       browser: "In this browser",
       later: "Decide each time",
     },
-    askOnFirstVisit: "Ask where new diagrams are saved when the app opens",
     autosave: "Autosave diagrams in the browser or a linked file",
     viewHeading: "View",
     optimizedView: "Optimized view",

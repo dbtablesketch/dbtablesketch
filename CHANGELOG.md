@@ -193,6 +193,9 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Changed
 
+- The app no longer asks where new diagrams are saved before you have seen it. A new diagram opens right away, and its first Save asks where to keep it. Preferences still has where new diagrams are saved.
+- Your diagrams lists work that you never saved, such as after closing the tab, under Not saved yet: open it again and go on, or discard it. Don't save now throws such work away for good.
+- In a narrow window, the editor's top bar shows the save status as an icon. Click it to save.
 - Help > About leads to the website, what is new, the form for a problem and the place for questions, and has a Sponsor button. It opens a page that says what sponsors pay for and how to help without money.
 - The website and the app in the browser have moved to https://dbtablesketch.com. Diagrams saved in your browser do not move by themselves: if you have a `.dbts.json` file of one, open it there with File > Open.
 - Diagram files have format version 9. Files of earlier versions open as before; 0.1.0-beta.4 and older open a new one read-only, so upgrade a server before it takes such files.

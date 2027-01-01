@@ -15,8 +15,6 @@ export type LaunchQueue = {
 
 export type LaunchedFilesOptions = {
   launchQueue: LaunchQueue;
-  /** Called first when there are files, before any of them is read. */
-  onLaunched: () => void;
   openFile: (
     file: OpenedFile,
     options: { where: OpenFilePlace; onWindowBlocked: () => void },
@@ -30,7 +28,6 @@ export function openLaunchedFiles(options: LaunchedFilesOptions): void {
       (handle): handle is FileSystemFileHandle => handle.kind === "file",
     );
     if (fileHandles.length > 0) {
-      options.onLaunched();
       void openEach(fileHandles, options.openFile);
     }
   });
@@ -44,13 +41,10 @@ async function openEach(
   const blockedFileNames: string[] = [];
   for (const [index, fileHandle] of fileHandles.entries()) {
     try {
-      await openFile(
-        { ...(await openedFileFromHandle(fileHandle)), isLaunched: true },
-        {
-          where: index === 0 ? "here" : "new_window",
-          onWindowBlocked: () => blockedFileNames.push(fileHandle.name),
-        },
-      );
+      await openFile(await openedFileFromHandle(fileHandle), {
+        where: index === 0 ? "here" : "new_window",
+        onWindowBlocked: () => blockedFileNames.push(fileHandle.name),
+      });
     } catch (error) {
       // Gone, or the browser may not read it: what Open file says then.
       toast.error(messages.fileOpening.couldNotOpen, { description: (error as Error).message });

@@ -1,4 +1,4 @@
-// New diagrams saved where the first-visit answer says (PG-11.4, D5 of the saving plan), with the
+// New diagrams saved where Preferences says (PG-11.4), with the
 // real core in a worker and IndexedDB from fake-indexeddb.
 import { readFileSync } from "node:fs";
 
@@ -134,7 +134,7 @@ describe("createNewDiagram", () => {
     expect(new TextDecoder().decode(bases.get(created.diagramId)!)).toBe(fileText);
   });
 
-  test("PG-11.4 a new diagram with Decide later is not saved anywhere", async () => {
+  test("PG-11.4 a new diagram without a place is not saved anywhere", async () => {
     const storage = browserStorage();
     const { links, fileLinks } = memoryFileLinks();
 

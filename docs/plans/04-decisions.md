@@ -718,9 +718,11 @@ Phase 1, with linked files (PG-08.8, PG-09.5 to PG-09.8)
   place used last is selected next time
 - Save status in the top bar (PG-11.3): unsaved changes or all saved, and
   where; a click saves, or opens Save as for a diagram never saved
-- First visit (PG-11.4): ask where new diagrams are saved, or Decide later
-  (kept as a recovery draft); remembered, changeable in settings, and the
-  question can be turned off
+- First visit (PG-11.4): no question before the app is seen (owner,
+  2027-01-02, #1620). This replaces D5 of the saving plan, where a window asked
+  where new diagrams are saved. Without a choice a new diagram opens unsaved,
+  its work is kept as a recovery draft, and the first Save opens Save as, which
+  asks where. Preferences keeps where new diagrams are saved
 - Autosave (PG-17): a diagram saved to the browser or a linked file saves
   about a second after editing stops and at least every 20 seconds while
   editing goes on; on by default, switched off in the File menu. It never
@@ -1987,7 +1989,7 @@ file, as D20 decided.
 
 **The tour** (NV-10) is a page of its own, `/tour`, on a copy that is never
 stored, so it cannot touch a diagram. It is offered by a card and not by a
-window over the page: the first visit already asks where to save (PG-11.4). The
+window over the page: a first visit shows the app and no window (PG-11.4). The
 choice is kept in the browser, by account on a server.
 
 **Docs in the palette** (NV-12) has an ID of its own, since NV-08 is accepted.

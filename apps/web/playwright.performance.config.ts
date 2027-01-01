@@ -25,7 +25,7 @@ export default defineConfig({
     // The worker's own tests are in tests/offline (playwright.offline.config.ts): requests that a
     // worker answers do not reach `page.route`, and its downloads would disturb the other tests.
     serviceWorkers: "block",
-    // The first-visit question (PG-11.4) is answered, so only the tests about it meet it.
+    // New diagrams are saved in the browser (PG-11.4), so they are saved right away.
     storageState: answeredStorageState(`http://localhost:${port}`),
     viewport: { width: 1600, height: 1000 },
   },

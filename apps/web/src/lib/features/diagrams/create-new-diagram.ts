@@ -1,7 +1,7 @@
 // New diagram from the list (DB-01.1): an empty diagram with a name and a dialect, made by the
-// core (`new`) and saved where new diagrams go (PG-11.4, D5 of the saving plan): in browser storage
+// core (`new`) and saved where new diagrams go (PG-11.4, as Preferences says): in browser storage
 // right away, also in a file in a chosen folder (This device), or nowhere until the first Save as
-// (Decide later), handed to the editor page unsaved. In server mode the launchpad creates it on
+// (Decide each time), handed to the editor page unsaved. In server mode the launchpad creates it on
 // the server instead (DM-07.2), or creates a chosen file's document there as it is (DM-07.4).
 import type { Dialect } from "@dbtablesketch/core-protocol";
 
@@ -25,7 +25,7 @@ export const newDiagramDialects = [
 ] as const satisfies readonly Dialect[];
 
 type SaveNewDiagramOptions = {
-  /** Where the new diagram is saved (PG-11.4); "later" saves it nowhere yet (D5). */
+  /** Where the new diagram is saved (PG-11.4); "later" saves it nowhere yet. */
   place: NewDiagramPlace;
   storage: StorageAdapter;
   fileLinks: FileLinks;
@@ -46,7 +46,7 @@ type NewDiagramOptions = SaveNewDiagramOptions & {
 
 export type NewDiagram = {
   diagramId: string;
-  /** The diagram's bytes for the editor to open, for Decide later; null once saved. */
+  /** The diagram's bytes for the editor to open, for a new diagram saved nowhere yet; null once saved. */
   unsavedFile: OpenedFile | null;
 };
 

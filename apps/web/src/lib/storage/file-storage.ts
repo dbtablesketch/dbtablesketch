@@ -27,8 +27,6 @@ export type OpenedFile = {
    * as a new diagram with an id of its own (EX-13.4).
    */
   isTakenOut?: boolean;
-  /** Set when the system handed the file to the installed app (PG-18.7): nothing is asked over it. */
-  isLaunched?: boolean;
 };
 
 /** Why a linked file was not written (PG-09.6). */
