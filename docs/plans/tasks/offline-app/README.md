@@ -117,6 +117,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   4. If `guided-tour` (#1547) is in develop: `/tour` has to open without a network too.
   5. `bun scripts/ci/sync-required-checks.ts 1542 --apply` once the checks have passed, for the new job `offline app`.
   6. `gh pr edit 1542 --body-file ~/prefetch/dbtablesketch/offline-app/body.md` (the text on GitHub is the plan's first one and still promises files opened from the system), then `gh pr ready 1542`.
+- CI on `51979209`: the job `offline app` passed, so both mends of part 3 hold, and nothing else had failed but `js`: the type check does not know `Bun`, which `build-two-versions.ts` used to print a size. It uses `node:zlib` now. The lint, the unit tests and `firstLoadGzipBytes` come after the type check, so they still have no result. The e2e shards of that run were replaced before they ran.
 - Part 6's tests most likely to fail first: in `both-versions.spec.ts` the time two whole downloads take. That test also runs on the deployed site from the first stable release on, and holds for a site built without the worker.
 - The job `offline app` now builds the app three times, so it takes longer than the 1m23s of parts 1 and 2.
 - Part 6 on the laptop, all passing: eslint and prettier on the changed files, the unit tests of `features/offline-app/` (44), and those of `build-tagged-app`, `build-pages-site`, `workflow-gates` and the comparison (51).

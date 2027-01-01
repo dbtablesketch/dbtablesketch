@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 
 import { serviceWorkerFile } from "../../src/lib/features/offline-app/files-of-build.ts";
 import { appBasePath, appVersions } from "./app-versions.ts";
@@ -62,7 +63,7 @@ const keptFiles = readdirSync(appVersions.first.buildFolder, {
   .filter((entry) => entry.isFile() && entry.name !== serviceWorkerFile)
   .map((entry) => readFileSync(join(entry.parentPath, entry.name)));
 const rawBytes = keptFiles.reduce((bytes, file) => bytes + file.length, 0);
-const gzipBytes = keptFiles.reduce((bytes, file) => bytes + Bun.gzipSync(file).length, 0);
+const gzipBytes = keptFiles.reduce((bytes, file) => bytes + gzipSync(file).length, 0);
 console.log(
   `The worker keeps ${keptFiles.length} files: ${rawBytes} bytes, ${gzipBytes} bytes gzip`,
 );
