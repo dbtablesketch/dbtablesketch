@@ -14,6 +14,10 @@ What people click works the same on every engine, not only on PostgreSQL and MyS
 ## Known facts
 
 - CI runs the app's specs in six shards by test, so a test for each engine is spread out by itself. Each test opens its own page.
+- The repository is at `dbtablesketch/dbtablesketch` since 2027-01-02 (#1616). Use that name in `gh` commands.
+- Part 3's last commit has an open CI run with the first results of the browser, server and performance tests on parts 2 and 3. Do NOT push while it runs. Build this part meanwhile and commit it locally; read the run when it has ended, mend what it found, then push everything together.
+- `every-platform` (#1603) changes specs for Windows and macOS at the same time: write the new spec so that it runs there too, with `ControlOrMeta` for keys and no wait by time.
+- Docker, Release and Website runs on this branch may be cancelled by the adviser; that is no failure.
 
 ## Code
 
