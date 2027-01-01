@@ -91,6 +91,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Habits of the tests, mended: the clipboard's line ends (`clipboard-steps.ts`), no `unzip` on Windows (`zip-steps.ts`), a browser profile with a path over 260 characters, requests of Edge's own pages, `Shift+` where a Mac shows its sign, the key End, arrow keys on a closed selector, and steps too quick for a menu's focus, a drop or a moving view (`waitForMenuFocus`; `waitUntilStill` wants three equal readings).
 - Known: outside Linux the browser says its own system (`desktop-chrome.ts`) and CI runs one browser at a time, since all share the system's clipboard. Macs are slow and scarce: two to nine tests needed a second try in a whole run. `platforms.yml` also starts on a push to this branch; part 4 takes that out.
 - For the adviser: in the design preview, Export right after typing in the code misses what was typed (CM-10.1); the real editor does not, and the preview was not changed.
+- Checked by the adviser on Checked by the adviser 2027-01-02: committed, the runs on f07fcc66 still open
 - Left: parts 2 to 4.
 - Decisions: D1 to D3.
 - Files: `.github/workflows/platforms.yml`, `scripts/ci/platform-report.ts`, `scripts/ci/platforms-workflow.test.ts`, `apps/web/tests/desktop-chrome.ts`, `apps/web/tests/e2e/clipboard-steps.ts`, `apps/web/tests/e2e/zip-steps.ts`; DR-08.8 in the acceptance files, unticked.

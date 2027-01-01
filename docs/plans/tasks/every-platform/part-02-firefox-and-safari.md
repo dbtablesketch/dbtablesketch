@@ -16,6 +16,11 @@ Somebody on a Mac with Safari, or anywhere with Firefox, has an app that works, 
 - Firefox and Safari have no File System Access API, so linked files and folders do not exist there and Save as downloads (PG-09.2, PG-09.8).
 - WebMCP is Chromium's alone, and so is installing the app from the browser's own button in part.
 - Playwright's WebKit is close to Safari and not the same; its build for macOS is the closest.
+- Platforms run 53209968032 and CI run 53209972740 (both on f07fcc66) are still open: do not push before both have ended, a push cancels them. Build this part first, then read both, mend what they found, and push everything together.
+- Do not wait for CI with a watcher. When everything is written and only CI is left, commit, say so in Handoff and end your turn; the adviser comes back to this session with the results.
+- Light checks may run here, one at a time, through the shared lock: `lockf -k ~/prefetch/dbtablesketch/one-check.lock <command>` (eslint, prettier, the vitest or bun test files you changed). No svelte-check, Playwright, cargo or whole builds.
+- CI has few runners at the moment: give Firefox and WebKit as few jobs as their time allows, and run WebKit on macOS only in this workflow, never on pull requests.
+- The repository is dbtablesketch/dbtablesketch; use that name with gh.
 
 ## Code
 
