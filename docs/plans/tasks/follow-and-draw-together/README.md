@@ -81,7 +81,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 6 Late, lost, fast, and ready (2026-12-31, committed locally; its tests have not run, and the pull request is not open)
 - [x] Part 7 Measure how smooth and how costly it is (2026-12-31, pushed; its tests have not run, so there are no numbers yet)
 - [x] Part 8 Smooth for whoever watches (2026-12-31, committed and not pushed; RT-09.9 and RT-09.10 have not run on it, so they are not proven)
-- [x] Part 9 Cheap frames, and ready (2026-12-31, pushed; `gh pr ready` waits for every check on the head commit)
+- [x] Part 9 Cheap frames, and ready (2027-01-01; `gh pr ready` runs once every check on the newest commit has passed)
 
 ## Decisions
 
@@ -109,6 +109,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D22 (2026-12-31, part 8): the points of a stroke have no times of their own and are spread over the time since the message before; the laser's places have one each. Reason: a time for each point would be half as much memory again for the server, and the hand's pace within 100 ms is not seen.
 - D23 (2026-12-31, part 8): the laser's trail stays straight pieces between places 24 ms apart or more, and no curve is worked out. Reason: a circle of 150 px in a second then stays within a pixel, where 3 are allowed.
 - D24 (2026-12-31, part 9): a stroke by hand is drawn in pieces of 64 lines at any time, not only while it grows; one's own drawings are raw state whose strokes are replaced and never changed; the laser's glow is a gradient with the strengths of the blur, and the trail fades by an inline `opacity` in steps of 0.05. Reason: nothing is drawn anew when a stroke ends, undo and what is sent keep the same objects, and a line that keeps its opacity costs nothing in a frame. `stroke-opacity` was tried and went out again: it took more style work (9.1% where it was 2.2%).
+- D25 (2027-01-01, part 9): `totalGzipBytes` goes from 1,160,000 to 1,170,000. Reason: threads on the canvas, files kept with the diagram and this feature together measured 1,160,326, 326 bytes over; each fitted alone. `firstLoadGzipBytes` stays (182,236 of 190,000). It is allowed by the owner's rule of 2026-12-24.
 
 ## Handoff
 
@@ -134,25 +135,33 @@ None: the output is the code and its tests. Handoff carries what the next part n
   touch, the pointers, cost 1.5 times as much there. Over the pointers, the laser is 16.1 points busier (15.5 before part 9, on the
   faster one) and five strokes 14.9 (7.2 before). 25 are allowed.
 
-- The laser and the long stroke are clearly cheaper. **Five short strokes are not**: allowing for the processor they cost about
-  a third more than after part 8. That may be the runner or the pieces; it was not looked into, since it is within the limit.
+- A second run of the same drawing code (52930636831 on `d4f74a98`, AMD EPYC 9V74, the pointers 5.7% busy): the laser 14.2 points
+  busier than the pointers, five strokes 9.5, and a frame with 3,000 points costs 1.39 times one with 100, or 0.96 with a processor
+  four times slower.
+- So the laser is about a quarter cheaper, allowing for the processor. The ratio of the long stroke varies between runs (0.98
+  and 1.39, 1.5 allowed); its script alone is surely cheaper (0.29 and 0.33 ms a frame, 0.58 before). **Five short strokes are
+  not cheaper**: they cost a tenth to a third more than after part 8, which may be the runners.
 - `stroke-opacity` for the laser's trail was tried first (`494a8f6d`) and went out again: 9.1% style, 26.9 points busier.
 - **On a slow runner RT-08.7 is near its limit**: it failed once on `494a8f6d` (a task of 55 ms, 50 allowed) and passed on
   `704f6f43`, with no change to it between them.
 - Mended in part 9 besides: four server test files were missing in `scripts/ci/server-tests-on-both-databases.ts`, and the
   recorder found no laser in the design preview.
-- **No checks on the laptop** (owner, 2026-12-31, before every other rule here): no test, lint, type check or build, only
-  `prettier --write` on changed files. CI does the rest.
-- CI: on `704f6f43` the `performance` and `js` jobs passed (the size budgets too, unchanged); its e2e, server e2e and
-  acceptance jobs had not run when the next push ended it. So of part 9 these are **not checked yet**: how the drawings look
-  and behave in the browser with the strokes in pieces and the laser's new glow (`presentation-*`, `design-parity-*`,
-  `follow-and-draw-preview`, `draw-together*`) and the unit tests in `acceptance`. They run on the head commit. Everything
-  from parts 1 to 8 passed on `1f595aa9`, but for the list of test files above.
-- On `d4f74a98` one Rust test failed on SQLite, `pr_04_1_an_apply_whose_browser_hung_up_is_stored_and_told` ("the batch is
-  told", nothing for 20 seconds). It passed in the three runs before with the same Rust code, so it looks like a flake; the
-  cause is not known. `develop` with `proposals-panel` (#185) was merged after that, with four conflicts where both sides
-  were kept; lint, types and tests of the merged tree have only CI.
-- Left: every check of the head commit, then `gh pr ready 1482`. The adviser merges after 0.5.0.
+- **Merged in** (2027-01-01): `develop` with 0.1.0-beta.4, the files that hold the diagram, the docs in the palette, the threads on
+  the canvas and the landing page (#1506), and `docs/fold-beta-4` (#1529). `canvas-threads` used `showArea` of the viewport, which
+  this task had renamed: it is there again, and ends following as every move of one's own does, in the editor and the preview.
+  Pins are not drawn while presenting in either canvas, so no drawing can move one (read in the code, no test of its own).
+- **After those merges, before the last two**: on `cd2bc01d` every check passed but `js`, by 326 bytes of the whole app's size (D25).
+  `performance` on `e4da340d` (run 53054584471, Intel Xeon Platinum 8573C): the laser 16.0 points busier than the pointers, five
+  strokes 14.0, a frame with 3,000 points 1.18 times one with 100. All 50 tests passed, RT-08.7 in its second attempt only.
+- **RT-08.7 is the one to watch**: following somebody who pans had a task of 59 ms in the first attempt of that run and one of 55 ms
+  on `494a8f6d`, 50 allowed. Its long frames are rendering and no script. Part 9 changed nothing of it, and nobody looked into it.
+- **PR-04.1 looks like a flake**: `pr_04_1_an_apply_whose_browser_hung_up_is_stored_and_told` in
+  `crates/dbtablesketch-server/tests/proposal_moment.rs`, job 163874350969 on `d4f74a98`, panicked at line 280 with "the batch is
+  told" after 20 seconds without a message. It passed in every other run. The cause is not known.
+- CI on the newest commit is open while this is written. `gh pr ready 1482` runs once every check there has passed, with no
+  further commit.
+- For the fold: RT-08.1 to RT-08.7 and RT-09.1 to RT-09.11 are not ticked. `docs/plans/acceptance/README.md` has the fold's ticked
+  numbers with 1453 criteria in all, since RT-09 has 11. The comment in `performance-budgets.json` names this README for D25.
 - The recorder of the measurements reads the end of a stroke from the last path in the person's layer, the laser from
   `data-laser-dot` and the trail from every `line` and `path` beside the drawings. When these elements or the messages of
   `drawing-sender.ts` change, change `drawing-smoothness-pages.ts` with them.
@@ -188,7 +197,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   icon. Dragging a table to the canvas's edge scrolls and does not end following. A table that is being
   dragged when the leader begins to present goes back to its place, since presenting is read-only (read in the
   code, not tried).
-- Decisions: D1 to D24.
+- Decisions: D1 to D25.
 - Files: `apps/web/src/lib/features/canvas-ui/presentation/` (`drawing-together.svelte.ts`, `drawing-sender.ts`,
   `drawing-steps.ts`, `shared-drawings.svelte.ts`, `drawing-glide.ts`, `drawing-server-copy.ts` for the tests),
   `apps/web/src/lib/features/canvas/other-people-layer.svelte`, `apps/web/src/lib/features/live/live-session.svelte.ts`,
