@@ -42,6 +42,7 @@ test.describe("Search engines", () => {
 
   test("the landing page describes the app as free software in structured data", async ({
     page,
+    request,
   }) => {
     await page.goto(`${basePath}/`);
     const text = await page.locator('script[type="application/ld+json"]').textContent();
@@ -49,6 +50,12 @@ test.describe("Search engines", () => {
     const app = data["@graph"].find((entry) => entry["@type"] === "SoftwareApplication");
     expect(app).toMatchObject({ name: "DBTableSketch", isAccessibleForFree: true });
     expect(app?.url).toMatch(/^https:\/\//);
+    expect(app?.featureList).toContain("ER diagram editor on a canvas");
+    const screenshots = app?.screenshot as string[];
+    expect(screenshots).toHaveLength(2);
+    for (const screenshot of screenshots) {
+      expect((await request.get(pathOf(screenshot))).status(), screenshot).toBe(200);
+    }
   });
 
   test("the landing page says what it is in the words people search for", async ({

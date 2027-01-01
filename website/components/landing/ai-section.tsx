@@ -13,6 +13,7 @@ import type { ShownRelease } from "@/lib/download/shown-release";
 import { hasServerAi } from "@/lib/landing/feature-comparison";
 
 import { AiDemo } from "./ai-demo";
+import { DocsLinks } from "./docs-links";
 import { EditionBadge } from "./edition-badge";
 import { SectionHeading } from "./section-heading";
 import { selfHostedTint, TintedIcon, tintStyle } from "./table-tint";
@@ -119,6 +120,12 @@ export function AiSection({ shownRelease }: { shownRelease: ShownRelease | null 
           ))}
           {shownRelease !== null && hasServerAi(shownRelease.version) && <ServerAiCard />}
         </ul>
+        <DocsLinks
+          links={[
+            { docsPath: "/docs/ai-and-programs/your-own-ai/", label: "How to use your own AI" },
+          ]}
+          tint={tintStyle("blue")}
+        />
       </div>
     </section>
   );

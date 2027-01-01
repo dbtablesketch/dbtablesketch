@@ -1,5 +1,7 @@
 import { DesignDemo } from "./design-demo";
+import { DocsLinks } from "./docs-links";
 import { SectionHeading } from "./section-heading";
+import { tintStyle } from "./table-tint";
 
 /** The two ways to design a diagram: draw it on the canvas, or write it as DBML in code mode. */
 export function TwoWaysSection() {
@@ -13,6 +15,10 @@ export function TwoWaysSection() {
           description="Design on the canvas, or type in the DBML editor of code mode. Split shows both side by side: the diagram follows what you type, and a change on the canvas rewrites only its own lines, so your comments stay."
         />
         <DesignDemo />
+        <DocsLinks
+          links={[{ docsPath: "/docs/editor/code-mode/", label: "How code mode works" }]}
+          tint={tintStyle("blue")}
+        />
       </div>
     </section>
   );

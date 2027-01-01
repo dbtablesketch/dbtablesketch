@@ -3,7 +3,9 @@ import { dialectExamples } from "@/lib/landing/dialect-examples";
 import { hostedDatabases, namesInSentence, supportedDatabases } from "@/lib/landing/product-facts";
 
 import { DialectSwitch } from "./dialect-switch";
+import { DocsLinks } from "./docs-links";
 import { SectionHeading } from "./section-heading";
+import { tintStyle } from "./table-tint";
 
 /**
  * The databases the editor works with today, as text with no logos (07-site.md, Works with): one
@@ -37,6 +39,10 @@ export function WorksWithSection() {
           </ul>
         </div>
       </DialectSwitch>
+      <DocsLinks
+        links={[{ docsPath: "/docs/editor/databases/", label: "How databases differ" }]}
+        tint={tintStyle("blue")}
+      />
     </section>
   );
 }

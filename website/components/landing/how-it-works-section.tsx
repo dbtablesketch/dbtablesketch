@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import { exportFormatGroups, exportFormats, importFormats } from "@/lib/landing/product-facts";
 import { cn } from "@/lib/utils";
 
+import { DocsLinks } from "./docs-links";
 import { SectionHeading } from "./section-heading";
 import { type TableColor, TintedGrid, TintedIcon, tintStyle } from "./table-tint";
 import { WindowBar, WindowPicture } from "./window-picture";
@@ -230,6 +231,13 @@ export function HowItWorksSection() {
           </div>
         </div>
       </div>
+      <DocsLinks
+        links={[
+          { docsPath: "/docs/editor/import/", label: "How to import a schema" },
+          { docsPath: "/docs/editor/export/", label: "Every export format" },
+        ]}
+        tint={tintStyle("blue")}
+      />
     </section>
   );
 }

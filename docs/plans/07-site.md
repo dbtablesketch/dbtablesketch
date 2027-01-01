@@ -87,6 +87,7 @@ more than in words, for developers. In this order:
 | A database design tool, free and without an account | Six cards with a small picture each |
 | Design databases together, on your own server | A demo of two people on one diagram, and the Docker command or Compose file |
 | Every feature, side by side | All features of both editions, in groups that open and close, the basics open at first |
+| Questions about the ER diagram tool | Seven questions, and an eighth about a server, closed at first, each with a short answer and its docs page |
 | Free and open source, every feature | License, price and limits |
 
 - **Names:** Browser is the app on this site, Self-Hosted a server of one's

@@ -69,7 +69,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 The words (2027-01-01)
-- [ ] Part 2 Questions and links
+- [x] Part 2 Questions and links (2027-01-01)
 - [ ] Part 3 Support the project
 - [ ] Part 4 Checked, shown and ready
 
@@ -83,12 +83,12 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 1. New title (49 characters) and description (147), ten new h2, the hero's first sentence, and the description of every section except the comparison and presenting, which stay. `searchPhrases` in `website/lib/landing/search-phrases.ts` lists 20 phrases; the new test in `website/tests/e2e/search-engines.spec.ts` finds each in the built HTML without its scripts, in the title, the headings or the rest of the text. `07-site.md` has the new headings.
-- Checked on the laptop: eslint on the changed files, and the unit tests of the metadata and the design demo. Not run yet: the type check, the website build and every Playwright test, the new one too. CI on the commit of part 1 is still open.
-- Checked by the adviser on the headings, title, description and the list of phrases were read in the diff; CI on the commit was still open
-- Left: parts 2 to 4.
-- For part 2: read the check runs of part 1's commit first and fix what failed. A phrase that stands only in a section shown with a release (editions, working together, comparison) does not go into `searchPhrases`, since a build without a release has no such section. The heading of a new section also goes into the table of `07-site.md`.
-- For part 4: the new h2 are longer than the old ones, so look at how they wrap on a phone.
+- Done: parts 1 and 2. Part 2: `QuestionsSection` between the comparison and open source, seven questions and with a shown release an eighth about one's own server (`website/lib/landing/questions.ts`; `isAboutServer` and `serverAnswer` hold what needs a release). `DocsLinks` (`website/components/landing/docs-links.tsx`) leads from import and export, code mode, AI and databases into the docs; the Docker link stands beside Run your own server. The structured data has `featureList` and two pictures as `screenshot`; no markup of questions.
+- Checked on the laptop: eslint on the changed files and `questions.test.ts`. Not run yet: the type check, the website build and every Playwright test, part 1's too.
+- CI: open on part 2's commit. On part 1's commit nothing had failed when part 2 was pushed, but its Website run was cancelled and its CI run was not finished, so part 2's run is the first whole one for both.
+- Left: parts 3 and 4.
+- For part 3: read the check runs of part 2's commit first and fix what failed. A new link's name on the landing page must not contain the name of one that a test looks for on the whole page (`Changelog`, `Privacy`, `Apache License 2.0`).
+- For part 4: the new h2 are longer than the old ones, so look at how they wrap on a phone. Show the owner the questions open and closed, and the docs buttons under five sections, which are new on the page.
 - Decisions: D1 to D5.
-- Files: `website/lib/page-metadata.ts`, `website/lib/landing/search-phrases.ts`, `website/components/landing/*-section.tsx`, `website/tests/e2e/search-engines.spec.ts`, `docs/plans/07-site.md`.
+- Files: part 1's `website/lib/page-metadata.ts` and `website/lib/landing/search-phrases.ts`; part 2's `website/lib/landing/questions.ts`, `website/components/landing/questions-section.tsx`, `docs-links.tsx`, `website/lib/structured-data.ts`, tests in `website/tests/e2e/landing-page.spec.ts`, `landing-self-host.spec.ts` and `search-engines.spec.ts`; `docs/plans/07-site.md`.
 - Open questions: none.

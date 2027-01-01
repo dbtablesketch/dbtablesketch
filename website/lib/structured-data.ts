@@ -2,8 +2,27 @@
 // the page shows too: no ratings, no invented numbers.
 import { repositoryUrl } from "./community-links";
 import type { ShownRelease } from "./download/shown-release";
+import { namesInSentence, supportedDatabases } from "./landing/product-facts";
 import { siteDescription } from "./page-metadata";
 import { pageAddress, siteAddress } from "./site-address";
+
+const databaseNames = namesInSentence(supportedDatabases, "and");
+
+/** What the app does today, with and without a server, as the page's sections say it. */
+const appFeatures: readonly string[] = [
+  "ER diagram editor on a canvas",
+  "DBML editor that follows the canvas, and the canvas follows it",
+  `SQL to ER diagram for ${databaseNames}`,
+  "Import of a Rails schema.rb",
+  `SQL export for ${databaseNames}`,
+  "Laravel and AdonisJS migrations",
+  "Data dictionary as a PDF, and diagrams as images",
+  "Review of the changes an AI suggests before they are applied",
+  "Version history",
+];
+
+/** Two of the showcase's pictures, in public/landing. */
+const screenshotFiles: readonly string[] = ["canvas-light.webp", "code-light.webp"];
 
 export function appStructuredData(shownRelease: Pick<ShownRelease, "version"> | null) {
   return {
@@ -22,6 +41,8 @@ export function appStructuredData(shownRelease: Pick<ShownRelease, "version"> | 
         description: siteDescription,
         url: pageAddress("/"),
         image: `${siteAddress}/social-preview.png`,
+        screenshot: screenshotFiles.map((fileName) => `${siteAddress}/landing/${fileName}`),
+        featureList: appFeatures,
         applicationCategory: "DeveloperApplication",
         operatingSystem:
           shownRelease === null ? "Any, in the browser" : "Any, in the browser; Docker",
