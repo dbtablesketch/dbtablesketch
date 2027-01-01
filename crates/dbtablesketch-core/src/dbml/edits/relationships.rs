@@ -81,7 +81,10 @@ pub(in crate::dbml) fn is_same_relationship(first: &Relationship, second: &Relat
         && first.from_optional == second.from_optional
         && first.to_optional == second.to_optional
         && present(first.name.as_ref()) == present(second.name.as_ref())
-        && said_settings(first) == said_settings(second)
+        && first.on_delete == second.on_delete
+        && first.on_update == second.on_update
+        && present(first.color.as_ref()) == present(second.color.as_ref())
+        && written_note(&first.comment) == written_note(&second.comment)
 }
 
 fn is_many_to_one(relationship: &Relationship) -> bool {

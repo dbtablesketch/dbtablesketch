@@ -36,7 +36,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::diagnostics::{Diagnostic, Severity, diagnose};
 use super::mapping::{ProjectDetails, map_to_schema};
-use super::matching::keep_known_text;
+use super::matching::{forget_known_links, keep_known_text};
 use super::parser::{ParsedText, parse};
 use super::reread::KnownText;
 use super::syntax_tree::NodeView;
@@ -63,7 +63,7 @@ pub struct ReadText {
     /// The text itself.
     pub text: String,
     parsed: ParsedText,
-    /// Whether the mapping left something out or changed it.
+    /// Whether the mapping left something out or changed it, or the text links columns twice.
     has_problems: bool,
     /// The schema it says, with the ids of the diagram it was compared with.
     pub schema: SchemaSection,
@@ -82,12 +82,14 @@ impl ReadText {
         new_id: &mut dyn FnMut() -> Id,
     ) -> Self {
         let parsed = parse(&text);
-        let mapped = map_to_schema(&parsed, dialect);
+        let mut mapped = map_to_schema(&parsed, dialect);
+        let has_problems = !mapped.problems.is_empty();
+        forget_known_links(&mut mapped, known);
         let diagnostics = diagnose(&text, &parsed, &mapped, dialect);
         Self {
             schema: keep_known_text(mapped.schema, mapped.linked_again, known, new_id),
             project: mapped.project,
-            has_problems: !mapped.problems.is_empty(),
+            has_problems,
             text,
             parsed,
             diagnostics,

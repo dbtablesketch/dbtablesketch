@@ -46,12 +46,23 @@ pub struct MappedText {
     /// The database objects.
     pub schema: SchemaSection,
     /// The relationships left out of `schema` because an earlier one links the same columns (D18
-    /// of the dbml-parser plan), in text order, each with its place among those of `schema`.
-    pub linked_again: Vec<(usize, Relationship)>,
+    /// of the dbml-parser plan), in text order.
+    pub linked_again: Vec<LinkedAgain>,
     /// What was left out or changed, in no order.
     pub problems: Vec<MappingProblem>,
     /// Foreign keys to tables the text does not have, each of them in `problems` too.
     pub outside_relationships: Vec<OutsideRelationship>,
+}
+
+/// A relationship on the same columns as an earlier one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LinkedAgain {
+    /// Its place among the relationships of the schema it is left out of.
+    pub place: usize,
+    /// Where it stands, as the `LinkedBefore` about it says.
+    pub range: TextRange,
+    /// What it says.
+    pub relationship: Relationship,
 }
 
 /// What a `Project` block says about the whole diagram, as written.
@@ -216,7 +227,7 @@ struct Mapping {
     /// The enum of each name, whatever its schema; `None` when several schemas have one.
     only_enum_ids: HashMap<String, Option<Id>>,
     table_lookup: TableLookup,
-    linked_again: Vec<(usize, Relationship)>,
+    linked_again: Vec<LinkedAgain>,
     /// Where each name stands for the first time.
     first_places: HashMap<DefinedName, TextSize>,
     problems: Vec<MappingProblem>,

@@ -66,7 +66,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 Each line its own relationship (2027-01-01; CI on the commit still open)
-- [ ] Part 2 Changed, moved and found
+- [ ] Part 2 Changed, moved and found (code and tests written 2027-01-01; the size of `core.wasm` is read from CI next)
 - [ ] Part 3 The simulation, and ready
 
 ## Decisions
@@ -75,21 +75,20 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D2 (2027-01-01, adviser): the text keeps both lines, also when they say the very same thing. Reason: the diagram has two relationships, and the code has to say what the diagram says.
 - D3 (2027-01-01, adviser): the changelog gets one line under Fixed. Reason: people can lose a line of their code by it today.
 - D4 (2027-01-01, part 1): the reading had to change too, not only the match in `relationships.rs`. The mapping leaves out a second line on the same columns (D18 of the dbml-parser plan), so a read text never held two relationships and the second was forgotten after each write. A later line is now kept when the diagram has a relationship for it; one that a person writes twice stays one relationship. For this, one call in `code_mode/code_reader.rs` changed, outside `dbml/`: without it, typing anything would delete the second relationship from the diagram. Neither open branch changes that file.
+- D5 (2027-01-01, part 2): the notice `LinkedBefore` is told only for a line that the diagram has no relationship for, also while the text has an error elsewhere. The text is still read as a whole after each edit, since the short way never sees two lines on the same columns. Reason: the sentence says that the diagram shows only the other one.
+- D6 (2027-01-01, part 2): a place in the code tells all that its line says, not only the columns, and how many lines before it say the very same. The core chooses among the relationships on these columns with part 1's `is_same_relationship`. Reason: the core has no parser and the reader does not have the diagram.
 
 ## Handoff
 
-- Done: part 1. Deleting either of two relationships on the same columns takes out its own line alone: two `Ref` lines, two lines of a block, a setting and a line, two settings, and two that say the very same.
-  - `mapping/`: `MappedText::linked_again` has the later lines on the same columns; `relationship_of` makes a relationship from what a line says.
-  - `matching/`: `keep_known_text` (`keep_relationships`) gives each line the relationship that says the same, then the next on its columns, and drops a later line that the diagram has none for.
-  - `edits/relationships.rs`: `relationship_said` is the match. A line that says what none of them does goes with the first one and does not take the next free one: every relationship in a read text has a line that says the same, so a free one still has its line to come.
-- Tests: the 51 of `dbml::edits` passed on the laptop, the 8 new ones of `duplicate_relationship_tests.rs` among them. Not run yet: everything else, with the new `typing_keeps_two_relationships_on_the_same_columns` in `code_mode/relationship_choice_tests.rs`, clippy, the size of the wasm files and the speed checks. CI on part 1's commit is still open: part 2 reads it first.
-- Checked by the adviser on the match, its use in all three places and the tests of each form were read; CI on the commit was still queued
-- Left: parts 2 and 3.
-- For part 2:
-  - `places.rs` still finds the first of two by its columns.
-  - `follow_blocks.rs`: a text with two lines on the same columns has a notice, so `known_text` is `None` and the whole text is read. The short way never sees two.
-  - The notice `LinkedBefore` ("the diagram shows only that relationship") is still told when the diagram has both, which is not true then. It also keeps the short way off, so change only what is told.
-  - `take_out_relationships` can now move each of the two; no test covers that yet.
-- Decisions: D1 to D4.
-- Files: `dbml/mapping/mod.rs`, `dbml/mapping/relationships.rs`, `dbml/matching/mod.rs`, `dbml/matching/objects.rs`, `dbml/edits/mod.rs`, `dbml/edits/relationships.rs`, `dbml/edits/duplicate_relationship_tests.rs`, `dbml/mod.rs`, `code_mode/code_reader.rs`, `code_mode/relationship_choice_tests.rs`.
+- Done: part 2, but for the size of `core.wasm` (see Left). Changing, moving and finding one of two relationships on the same columns touches its own line.
+  - Already right with part 1's match, now tested: the kind, name, color and a swap of either; a setting that has to become a `Ref`; renaming the table; deleting the shared column and bringing both back; moving them to the columns and to `Ref` lines. `follow_blocks.rs` is not changed: with two new ones at once its own reading reports the second line, so the whole text is read.
+  - Mended, `places.rs`: each `Ref` line leads to its own relationship (`WrittenRelationship`, `id_of_written`). Of lines that say the very same, the first is the first in the diagram, `ref` settings before `Ref` lines. When such twins name their table in different ways (an alias and a name), both lead to the first.
+  - Mended, the notice: `forget_known_links` in `matching/mod.rs`, called before `diagnose` in `edits/mod.rs` and `code_reader.rs`.
+- What a person reads: nothing when the diagram has a relationship for each line. For a line more than that: "Line N links the same columns, so the diagram shows only that relationship.", at that line.
+- Tests: the 56 of `dbml::edits` passed on the laptop, the 13 of `duplicate_relationship_tests.rs` among them. Not run yet: everything else, with two new ones in `code_mode/finding_tests.rs`, clippy and the speed checks.
+- CI of part 1 (`09c49ea7`): what had run passed (the changes jobs and `wasm`), nothing had failed; the rest was still queued and is cancelled by this push.
+- Develop is merged in (`f90ff476`, with the lock), so part 3 can start from it.
+- Left: the size of `core.wasm`; part 3, which also writes the changelog line (D3).
+- Decisions: D1 to D6.
+- Files: `dbml/places.rs`, `dbml/matching/mod.rs`, `dbml/mapping/mod.rs`, `dbml/mapping/relationships.rs`, `dbml/mapping/problems.rs`, `dbml/edits/mod.rs`, `dbml/edits/relationships.rs`, `dbml/edits/duplicate_relationship_tests.rs`, `dbml/mod.rs`, `code_mode/code_reader.rs`, `code_mode/finding_tests.rs`.
 - Open questions: none.

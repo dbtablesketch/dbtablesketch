@@ -11,7 +11,9 @@ use super::super::syntax_view::{
     SyntaxView, SyntaxWithSettings, dotted_text, range_of_names,
 };
 use super::outside_relationships::{HalfFoundRelationship, table_name_keys};
-use super::{MappedTable, Mapping, MappingProblemKind, last_name, last_setting, setting_text};
+use super::{
+    LinkedAgain, MappedTable, Mapping, MappingProblemKind, last_name, last_setting, setting_text,
+};
 use crate::model::{Id, ReferentialAction, Relationship, RelationshipEnd, RelationshipKind};
 
 /// A `ref` setting of a column, whose other side is found once every table has its columns.
@@ -136,7 +138,11 @@ impl Mapping {
             match earlier_place {
                 Some(first_place) => {
                     self.report(range, MappingProblemKind::LinkedBefore { first_place });
-                    self.linked_again.push((relationships.len(), relationship));
+                    self.linked_again.push(LinkedAgain {
+                        place: relationships.len(),
+                        range,
+                        relationship,
+                    });
                 }
                 None => relationships.push(relationship),
             }

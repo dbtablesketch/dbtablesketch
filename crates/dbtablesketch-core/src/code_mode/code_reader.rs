@@ -11,8 +11,8 @@ use super::{
 };
 use crate::dbml::{
     Diagnostic, FollowedText, KnownText, ProjectDetails, ReadText, Severity, diagnose,
-    differing_ids, follow_schema, format_dbml, keep_known_text, map_to_schema, move_relationships,
-    parse, place_at, place_of_table,
+    differing_ids, follow_schema, forget_known_links, format_dbml, keep_known_text, map_to_schema,
+    move_relationships, parse, place_at, place_of_table,
 };
 #[cfg(feature = "live")]
 use crate::model::Diagram;
@@ -232,10 +232,11 @@ impl CodeReader {
             return Ok(CodeReadingAnswer::Read(Box::new(reading)));
         }
         let parsed = parse(text);
-        let mapped = map_to_schema(&parsed, dialect);
+        let mut mapped = map_to_schema(&parsed, dialect);
+        let has_problems = !mapped.problems.is_empty();
+        forget_known_links(&mut mapped, &previous.schema);
         let found = diagnose(text, &parsed, &mapped, dialect);
-        let known_text =
-            KnownText::new(text, dialect, &parsed, !mapped.problems.is_empty(), &found);
+        let known_text = KnownText::new(text, dialect, &parsed, has_problems, &found);
         let has_errors = found.iter().any(|one| one.severity == Severity::Error);
         let mut reading = CodeReading {
             diagnostics: found.into_iter().map(diagnostic_for_editors).collect(),

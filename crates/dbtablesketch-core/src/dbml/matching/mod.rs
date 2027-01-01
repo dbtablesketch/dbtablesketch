@@ -10,8 +10,10 @@ mod objects;
 
 use std::collections::{HashMap, HashSet};
 
+use rowan::TextRange;
+
 use super::edits::is_same_relationship;
-use super::mapping::{LinkedColumns, linked_columns};
+use super::mapping::{LinkedAgain, LinkedColumns, MappedText, MappingProblemKind, linked_columns};
 use crate::model::{ColumnType, Id, IndexPart, Relationship, SchemaSection, Table};
 use kept_details::{
     generated_note_name, keep_identity, keep_note_details, keep_part_lengths, keep_schemas,
@@ -77,11 +79,36 @@ pub fn keep_known_objects(
 /// `keep_known_objects` with the relationships that the mapping left out because an earlier one
 /// links the same columns. Where `previous` has several on these columns, each keeps its line.
 pub fn keep_known_text(
-    mut mapped: SchemaSection,
-    linked_again: Vec<(usize, Relationship)>,
+    mapped: SchemaSection,
+    linked_again: Vec<LinkedAgain>,
     previous: &SchemaSection,
     new_id: &mut dyn FnMut() -> Id,
 ) -> SchemaSection {
+    keep_text_with_lines(mapped, linked_again, previous, new_id).0
+}
+
+/// Takes the lines that `previous` has a relationship for out of the problems of `mapped`: the
+/// diagram shows these beside the earlier one on the same columns.
+pub fn forget_known_links(mapped: &mut MappedText, previous: &SchemaSection) {
+    if mapped.linked_again.is_empty() {
+        return;
+    }
+    let (schema, linked_again) = (mapped.schema.clone(), mapped.linked_again.clone());
+    // The ids are not used, and no object of the diagram has an empty one.
+    let (_, known_lines) = keep_text_with_lines(schema, linked_again, previous, &mut Id::new);
+    mapped.problems.retain(|problem| {
+        let is_link = matches!(problem.kind, MappingProblemKind::LinkedBefore { .. });
+        !(is_link && known_lines.contains(&problem.range))
+    });
+}
+
+/// `keep_known_text`, with the places of the lines of `linked_again` that `previous` has too.
+fn keep_text_with_lines(
+    mut mapped: SchemaSection,
+    linked_again: Vec<LinkedAgain>,
+    previous: &SchemaSection,
+    new_id: &mut dyn FnMut() -> Id,
+) -> (SchemaSection, HashSet<TextRange>) {
     let schema_places = pair_by_name(
         &names_alone(mapped.schemas.iter().map(|namespace| &*namespace.name)),
         &names_alone(previous.schemas.iter().map(|namespace| &*namespace.name)),
@@ -125,7 +152,7 @@ pub fn keep_known_text(
     for (table, place) in mapped.tables.iter_mut().zip(&table_places) {
         keep_table(table, at_place(&previous.tables, *place), &mut ids);
     }
-    keep_relationships(
+    let known_lines = keep_relationships(
         &mut mapped.relationships,
         linked_again,
         &previous.relationships,
@@ -133,7 +160,7 @@ pub fn keep_known_text(
     );
     keep_notes(&mut mapped, previous, &mut ids);
     keep_schemas(&mut mapped, previous, &enum_places, &table_places);
-    mapped
+    (mapped, known_lines)
 }
 
 /// A table that was read alone, with the ids of `known`, the table it was before, and ids from
@@ -262,17 +289,20 @@ fn keep_checks(
 /// Relationships are the same by a name that no other one has, else by the columns they link, from
 /// whichever side. Of several on the same columns, each is first the one that says the same.
 ///
-/// One that is linked again is there only when it is one that the diagram has.
+/// One that is linked again is there only when it is one that the diagram has. Gives the places of
+/// those.
 fn keep_relationships(
     relationships: &mut Vec<Relationship>,
-    linked_again: Vec<(usize, Relationship)>,
+    linked_again: Vec<LinkedAgain>,
     known: &[Relationship],
     ids: &mut FinalIds,
-) {
+) -> HashSet<TextRange> {
     let first_count = relationships.len();
-    let (text_places, linked_again): (Vec<usize>, Vec<Relationship>) =
-        linked_again.into_iter().unzip();
-    relationships.extend(linked_again);
+    let mut text_places = Vec::with_capacity(linked_again.len());
+    for again in linked_again {
+        text_places.push((again.place, again.range));
+        relationships.push(again.relationship);
+    }
     for relationship in &mut *relationships {
         for end in [&mut relationship.from, &mut relationship.to] {
             ids.follow(&mut end.table_id);
@@ -321,13 +351,16 @@ fn keep_relationships(
     }
     let again = linked_again.into_iter().zip(text_places);
     let again = again.zip(&known_places[first_count..]);
+    let mut known_lines = HashSet::new();
     // From the last to the first, so the places before stay.
-    for ((mut relationship, text_place), place) in again.rev() {
+    for ((mut relationship, (text_place, range)), place) in again.rev() {
         if let Some(known) = at_place(known, *place) {
             ids.give(&mut relationship.id, Some(&known.id));
             relationships.insert(text_place, relationship);
+            known_lines.insert(range);
         }
     }
+    known_lines
 }
 
 /// Sticky notes are the same by their name, which is the writer's for one without.

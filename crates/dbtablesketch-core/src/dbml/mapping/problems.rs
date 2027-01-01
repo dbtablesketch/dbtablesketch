@@ -64,7 +64,8 @@ pub enum MappingProblemKind {
         /// The columns of the second side.
         right_count: usize,
     },
-    /// The same columns are linked by another relationship, which stays (D18).
+    /// The same columns are linked by another relationship, which stays (D18). Not told when the
+    /// diagram has one for this line too (`forget_known_links`).
     LinkedBefore {
         /// Where the other one starts.
         first_place: TextSize,
