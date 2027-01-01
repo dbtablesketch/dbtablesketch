@@ -9,8 +9,9 @@ import type { AgentPage } from "./agent-tool.ts";
 /** Offers the page's tools while the component that calls this is on the page. */
 export function offerAgentTools(page: AgentPage): void {
   onMount(() => {
-    // Not there in other browsers, nor on a page over plain HTTP.
-    if (!("modelContext" in document)) {
+    // Chrome has the first from 162, and the second as a trial from 149 to 166. Neither is there in
+    // other browsers, nor on a page over plain HTTP.
+    if (!("toolManager" in window || "modelContext" in document)) {
       return;
     }
     let hasLeft = false;
