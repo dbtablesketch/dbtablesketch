@@ -709,17 +709,26 @@ export async function lassoThenPan(page: Page): Promise<FrameReport> {
   };
 }
 
-/** Waits until the view stops moving (a glide such as the fit when presenting starts). */
+/** How long the view stays as it is before it counts as still. */
+const stillViewMilliseconds = 250;
+
+/**
+ * Waits until the view stops moving (a glide such as the fit when presenting starts). The fit starts
+ * some frames after the presentation's bar shows, so the same view read twice is not enough (#1557).
+ */
 async function waitForStillView(page: Page) {
   let last = await canvasViewport(page);
+  let stillSince = Date.now();
   await expect
     .poll(async () => {
       const now = await canvasViewport(page);
-      const isStill = now.x === last.x && now.y === last.y && now.zoom === last.zoom;
-      last = now;
-      return isStill;
+      if (now.x !== last.x || now.y !== last.y || now.zoom !== last.zoom) {
+        last = now;
+        stillSince = Date.now();
+      }
+      return Date.now() - stillSince;
     })
-    .toBe(true);
+    .toBeGreaterThanOrEqual(stillViewMilliseconds);
 }
 
 /** Drags from a point by (dx, dy) in small steps, like a hand drawing a stroke. */

@@ -67,8 +67,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2027-01-01.
-- [x] Part 1 What the zoom styles (2027-01-01; written and linted, CI on its commit still open, so the counts are not read yet: see Handoff)
-- [ ] Part 2 Following with room (2027-01-01: pushed; the samples are not read yet, see Handoff)
+- [x] Part 1 What the zoom styles (2027-01-01)
+- [x] Part 2 Following with room (2027-01-01; RT-08.7 over 50 ms in none of 24 repeats; CI on the last commit still open, see Handoff)
 - [ ] Part 3 Ready
 
 ## Decisions
@@ -80,21 +80,34 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 1, and of part 2 everything but the table of the samples.
-- CI on `7eb8bdae`, run 53107427659, read by the adviser on 2027-01-01 (step 1 of Left is done by this):
-  - `performance` passed (job 164461486922, 55 tests). The counts of part 1: a step of the zoom from 50% styles 3 elements, and 1555 when everything inherits a number that changes with it (2579 are drawn); from 100% 3 and 633 (619 are drawn). So the quarter in the test has much room.
-  - `e2e (app 1/6)` failed (job 164461487005) in `canvas-dot-size.spec.ts` alone, and both causes were in the test. Mended: it starts from 100% on both pages (the preview opens fitted to the view), and at 200% it pans `orders` to the middle, since no whole row lay in view there.
-  - Everything else had passed but one `server e2e` job that was still running.
-- develop is merged in up to `c0964237` (#1503, following, the lock of a diagram), and `before` in the samples is now the app's code of `c0964237`, so that the two apps differ by this task alone (four files in `features/canvas/`).
-- Part 2 changed: the see-through dots take their zoom from a style rule that only they match (D4), so no change of the zoom should style the whole canvas any more. `zoom-styles.spec.ts` now also counts one step together with the 500 ms after it, and expects less than half of the same with everything styled once more.
-- Checked on the laptop: ESLint on the changed files of the app and `workflow-gates.test.ts` (31 pass). Not run yet, only CI can: svelte-check, the other unit tests and every Playwright test, among them `zoom-styles.spec.ts` and `canvas-dot-size.spec.ts` (which covers the size of the see-through dots at 50%, 100% and 200%).
-- Left: for part 2, in this order (then part 3):
-  1. Done: the check runs of `7eb8bdae` are read and what failed there is mended.
-  2. Done on 2027-01-01: pushed once (`c9198815`), which started `.github/workflows/speed-samples.yml` as run 53118587766; CI on the same commit is run 53118591644. Both were still queued when this was written, and this commit is only local so that the CI run goes on. A later push does not cancel it (it has no concurrency group), but one that changes more than `docs/` measures everything again.
-  3. The samples: four runners, six repeats of RT-08.7 and of the two pans of PF-01.5 with 500 tables for each app, so 24 of each. `before` is the app's code of `c0964237`. On each runner both the server binary (RT-08.7) and the files that Playwright builds the site from (PF-01.5) are those of the app that is measured. Each log begins its app in the job's output with `<app> has --canvas-zoom in N files`: 1 for before, 0 for after; with anything else the comparison is void.
-  4. Get the logs with `gh run download <run> --dir ~/prefetch/dbtablesketch/steady-zoom/samples` and write the table here: attempts over 50 ms, the longest task, dropped frames and repeats that failed, for each app and processor (the processor is in the job's output, not in the logs).
-  5. If RT-08.7 still fails after the change, say what its long frames are made of.
-- Part 3 takes `speed-samples.yml` out and sets the number of Chromium jobs in `scripts/ci/workflow-gates.test.ts` back from 7 to 6.
+- Done: parts 1 and 2. develop is merged in up to `c0964237`.
+- The samples: run 53118587766 on `c9198815`, 24 repeats of RT-08.7 and of each of the two pans of PF-01.5 with 500 tables, for each app. `before` is the app's code of `c0964237`, develop without this change; the logs confirm which app was measured (`--canvas-zoom` in 1 file before, in 0 after). A repeat measures once more when it misses a limit, so there can be more attempts than repeats; the pans have three zooms in each repeat.
+
+  | What | Processor | App | Attempts over 50 ms | Longest task | Dropped frames, mean and worst | Repeats that failed |
+  |---|---|---|---|---|---|---|
+  | Following (RT-08.7) | AMD EPYC 7763 | before | 2 of 8 | 92 ms | 21.4%, 31.3% | 0 of 6 |
+  | Following (RT-08.7) | AMD EPYC 7763 | after | 0 of 6 | none | 0.2%, 0.2% | 0 of 6 |
+  | Following (RT-08.7) | Intel Xeon 6975P-C | before | 0 of 6 | none | 5.3%, 6.2% | 0 of 6 |
+  | Following (RT-08.7) | Intel Xeon 6975P-C | after | 0 of 6 | none | 0.0%, 0.0% | 0 of 6 |
+  | Following (RT-08.7) | AMD EPYC 9V74 (two runners) | before | 1 of 13 | 56 ms | 11.6%, 14.3% | 0 of 12 |
+  | Following (RT-08.7) | AMD EPYC 9V74 (two runners) | after | 0 of 12 | none | 0.0%, 0.0% | 0 of 12 |
+  | Two pans (PF-01.5) | AMD EPYC 7763 | before | 0 of 36 | none | 0.9%, 3.6% | 0 of 12 |
+  | Two pans (PF-01.5) | AMD EPYC 7763 | after | 0 of 36 | none | 0.8%, 4.9% | 0 of 12 |
+  | Two pans (PF-01.5) | Intel Xeon 6975P-C | before | 0 of 36 | none | 0.2%, 1.5% | 0 of 12 |
+  | Two pans (PF-01.5) | Intel Xeon 6975P-C | after | 0 of 35 | none | 0.1%, 0.5% | 1 of 12, not for speed |
+  | Two pans (PF-01.5) | AMD EPYC 9V74 (two runners) | before | 0 of 72 | none | 0.1%, 1.4% | 0 of 24 |
+  | Two pans (PF-01.5) | AMD EPYC 9V74 (two runners) | after | 0 of 71 | none | 0.2%, 2.3% | 1 of 24, not for speed |
+
+  "None" is no task of 50 ms or more. Following now has room; the pans are as they were.
+- The two failures "not for speed", both with the app after the change: presenting reached 15.7% and 16.0% in place of 15% (`canvas-speed-pages.ts`, `presentWithDrawings`). The fit starts two frames after the presentation's bar shows (`editor-commands.ts`, `view.present`) and glides, and `waitForStillView` took the view for still when it read it twice before that, so the step of the wheel was worked out from the old zoom. That it came only with the app after the change is probably because its frames are lighter and the two reads closer together (not proven). Mended: the view has to stay the same for 250 ms. What is measured is unchanged.
+- The counts on `c9198815` (job 164490813246): a step of the zoom styles 3 elements, and 1555 from 50% and 633 from 100% when everything inherits a number that changes. One step with the zoom standing still after it styles 291 and 99, and 1622 and 586 when everything is styled once more.
+- CI on `c9198815` (run 53118591644): `performance` and `e2e (app 1/6)`, which has the mended `canvas-dot-size.spec.ts`, passed, and nothing had failed when the last push cancelled what was still running.
+- Left: for part 3:
+  1. Read the check runs of the head commit and mend what failed.
+  2. The push of the mended wait ran `speed-samples.yml` once more: look in its logs that presenting failed in none of the 48 repeats, before the workflow goes.
+  3. Take `speed-samples.yml` out and set the number of Chromium jobs in `scripts/ci/workflow-gates.test.ts` back from 7 to 6; then the rest of the part file.
+- Changelog: no line (D2); following somebody is itself new under Unreleased.
+- Not run yet: the mended wait (ESLint passed on the laptop).
 - Decisions: D1 to D4.
-- Files: `apps/web/src/lib/features/canvas/resting-dot-rule.ts`, `canvas-view.svelte`, `canvas-geometry.ts`, `apps/web/tests/performance/zoom-styles.spec.ts`, `.github/workflows/speed-samples.yml`, `scripts/ci/workflow-gates.test.ts`, `docs/plans/11-ui-architecture.md`.
+- Files: `apps/web/tests/performance/canvas-speed-pages.ts`, `apps/web/tests/e2e/canvas-dot-size.spec.ts`, `docs/plans/tasks/steady-zoom/README.md`.
 - Open questions: none.
