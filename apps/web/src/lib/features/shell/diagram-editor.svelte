@@ -137,6 +137,7 @@
   import { createEditorExportSource } from "#lib/features/import-export/editor-export-source.ts";
   import { createEditorImportSource } from "#lib/features/import-export/editor-import-source.ts";
   import InspectorPanel from "#lib/features/inspector/inspector-panel.svelte";
+  import { leaveTypedField } from "#lib/features/canvas-ui/shown-text.svelte.ts";
   import { dialectChangeIssues } from "#lib/features/issues/dialect-change-issues.ts";
   import { issueFix, type IssueFixContext } from "#lib/features/issues/issue-fixes.ts";
   import IssuesPanel from "#lib/features/issues/issues-panel.svelte";
@@ -146,6 +147,7 @@
     loadAppUpdatedBanner,
     loadKeptCodeRestorer,
     loadLiveSaving,
+    loadLockedOutChanges,
     loadRefusedChangesDialog,
     loadSignedOutBanner,
   } from "#lib/features/live/load-live-saving.ts";
@@ -448,6 +450,7 @@
                   onDiscussions: (message) => discussions?.live.take(message),
                   onProposals: (message) => proposals?.live.take(message),
                   onBatch: (message, isOwn) => presence?.takeBatch(message, isOwn),
+                  leaveTypedField,
                   editor,
                   access: {
                     mayChange: isChangeAllowed,
@@ -459,6 +462,8 @@
                 },
                 events,
               );
+              session.onLockedOut = (label, operations) =>
+                liveSaving?.noteLockedOut(label, operations);
               return liveSaving;
             }
           : undefined,
@@ -2051,7 +2056,10 @@
         // The code says it itself, once it has its place.
         return;
       }
-      toast(liveMessages.keptSent);
+      if (!session.isDiagramLocked) {
+        // A locked diagram takes none of them, which the list of refused changes says.
+        toast(liveMessages.keptSent);
+      }
       return;
     }
     if (controller.status === "ready") {
@@ -2216,6 +2224,17 @@
       await answer();
     } finally {
       isAnsweringConflict = false;
+    }
+  }
+
+  /** Save as a copy in the list of refused changes: those that a lock refused, in a new diagram (DM-12.6). */
+  async function saveLockedOutAsCopy() {
+    if (loadLockedOutChanges && liveSaving) {
+      const { openLockedOut } = await loadLockedOutChanges();
+      const ports = { openSession: session, startSession: startShortSession };
+      await diagramCommands.saveChangesAsCopy(
+        liveSaving.lockedOut.map((document) => () => openLockedOut(document, ports)),
+      );
     }
   }
 
@@ -3245,6 +3264,10 @@
         <RefusedChangesDialog
           changes={liveSaving.refusedChanges}
           onClose={() => liveSaving?.closeRefusedChanges()}
+          onSaveAsCopy={liveSaving.lockedOut.length > 0
+            ? () => void answerConflict(saveLockedOutAsCopy)
+            : undefined}
+          isBusy={isAnsweringConflict}
         />
       {/await}
     {/if}

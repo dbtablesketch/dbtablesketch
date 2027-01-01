@@ -256,8 +256,8 @@ export class VersionHistoryState {
   #describeProblem(error: unknown): string {
     const labels = editorMessages.versionHistory.storageProblems;
     const { problem, message } = toStorageError(error, "");
-    if (problem === "conflict") {
-      return messages.storageProblems.conflict;
+    if (problem === "conflict" || problem === "locked") {
+      return messages.storageProblems[problem];
     }
     if (problem === "failed" || problem === "exists") {
       // The server's messages are sentences for the user; a browser's are not.

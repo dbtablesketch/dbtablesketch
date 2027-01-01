@@ -105,6 +105,25 @@ describe("CoreSession", () => {
     expect(session.isReadOnly).toBe(false);
   });
 
+  test("DM-12.6 a change that is on its way when somebody else locks is told, and the lock is known", async () => {
+    const client = startCoreWorker();
+    const session = new CoreSession(client);
+    sessions.push(session);
+    await session.start("test");
+    await session.open(bytesOf(blogFileText));
+    const lockedOut: unknown[] = [];
+    session.onLockedOut = (label, operations) => void lockedOut.push([label, operations]);
+
+    const ops = [{ op: "diagram.lock" as const, locked: true }];
+    const locking = client.request("apply", { label: "Theirs", merge_key: null, ops });
+    const rename = [{ op: "diagram.update" as const, set: { name: "Corner shop" } }];
+    await expect(session.apply("Rename diagram", rename)).rejects.toMatchObject({ code: "locked" });
+    await locking;
+    expect(lockedOut).toEqual([["Rename diagram", rename]]);
+    await expect.poll(() => session.isDiagramLocked).toBe(true);
+    expect(session.diagramName).toBe("Blog");
+  });
+
   test("CM-03.6 the joined columns are read once, and again when a relationship changes", async () => {
     const session = await startedSession();
     await session.open(bytesOf(blogFileText));

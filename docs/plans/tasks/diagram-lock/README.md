@@ -102,6 +102,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
+- Part 5 is under way: its code and tests are written and not pushed yet, until the Rust jobs on `27321f81` (develop merged) have ended.
+
 - Done: parts 1 to 4. Part 3 went out with part 4's push, and CI on that push is still open. **First for part 5**: read its check runs and mend what fails in a commit of its own. The Rust code of part 4 has only been formatted here, never compiled, so begin with `rust (ubuntu-latest)`, `rust tests (SQLite)` and `server tests (PostgreSQL 15)`.
 - What CI run 53049739530 (on `14e48fbb`) showed of part 2, mended in part 4 without a run since: a test helper that the build without `live` does not use, the number of older file versions, a message in which the diagram's id "diagram" is told as its name, and two runs of `code_simulation_tests` (seeds 379 and 622). The other 2,864 tests passed on SQLite. `server tests (PostgreSQL 15)` passed.
 - **A bug from before this task, not mended, for the adviser**: when two relationships link the same columns and one of them is deleted, the DBML text of a live diagram can lose the lines of both, and then says something else than the diagram. The new operation shifted the simulation's random choices, and seeds 379 and 622 met it. The lock is out of that choice now, which gives the old choices back and hides the bug again. It is in `dbml/edits/relationships.rs`: `relationships_by_columns` finds a line's relationship by its columns alone. To see it, put `diagram.lock` back into the names of `Operations::any` in `every_operation_tests.rs` (answering `None` for it) and run with `LIVE_RUN_SEED=379`.

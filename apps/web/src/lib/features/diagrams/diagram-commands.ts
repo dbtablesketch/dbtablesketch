@@ -3,6 +3,8 @@
 // menu bar and the shortcuts run the same code (11-ui-architecture.md, Commands, menus and
 // shortcuts).
 
+import type { CoreSession } from "#lib/state/core-session.svelte.ts";
+
 import type { SaveAsChoice, SaveResult } from "./diagram-storage-controller.svelte.ts";
 import type { FileChangedNotice } from "./file-changed-notice.ts";
 import type { MakeCopyChoice } from "./make-copy-dialog.svelte";
@@ -62,9 +64,10 @@ export type DiagramCommands = {
   reloadStoredVersion: () => Promise<void>;
   /**
    * Save as a copy, after a revision conflict (SV-06.10) or where the person's access ended (TM-03.5):
-   * a new diagram, opened.
+   * a new diagram, opened. `openSources` opens what is copied in place of the open diagram, a copy of
+   * each, such as changes that a lock refused (DM-12.6).
    */
-  saveChangesAsCopy: () => Promise<void>;
+  saveChangesAsCopy: (openSources?: readonly (() => Promise<CoreSession>)[]) => Promise<void>;
   /** Closes the revision conflict question without an answer; Save shows it again (SV-06.10). */
   closeConflictQuestion: () => void;
   /** File > Unlink file (PG-09.8): Save stops writing to the file, which stays on disk. */

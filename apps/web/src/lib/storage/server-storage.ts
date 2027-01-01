@@ -33,6 +33,7 @@ type DiagramListItem = {
   visibility?: unknown;
   access?: unknown;
   folder_id?: unknown;
+  is_locked?: unknown;
 };
 
 /** Who can open a diagram besides its owner (SH-01.1): nobody, or anyone with its link. */
@@ -65,6 +66,8 @@ export type DashboardDiagram = {
   access: AccessLevel;
   /** The folder of its place it is in (DM-02), or null for none; always null under Shared with me. */
   folderId: string | null;
+  /** Set while it is locked, so its name and description cannot be changed (DM-12.8); else left out. */
+  isLocked?: true;
   /**
    * The stored revision when the list was read; Edit refuses to save over a newer one (DM-08.2).
    * 0 when the server sent none, which no stored diagram has, so such a diagram is never edited.
@@ -458,6 +461,7 @@ function dashboardDiagramOf(item: DiagramListItem): DashboardDiagram {
     access: accessLevelOf(item.access) ?? "view",
     folderId: typeof item.folder_id === "string" ? item.folder_id : null,
     revision: typeof item.revision === "number" ? item.revision : 0,
+    ...(item.is_locked === true ? { isLocked: true as const } : {}),
   };
 }
 
@@ -469,6 +473,7 @@ function summaryOf(item: DiagramListItem): DiagramSummary {
     tableCount: item.table_count,
     savedAt: item.updated_at,
     ...(item.access === "view" || item.access === "comment" ? { isChangeAllowed: false } : {}),
+    ...(item.is_locked === true ? { isLocked: true as const } : {}),
   };
 }
 

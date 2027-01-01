@@ -2,10 +2,18 @@
 // files keep the stable key order of the file format (06-data-model.md, File format), and
 // JSON.parse keeps that order, so writing the parsed document back with 2-space indentation and
 // a final newline gives the bytes the file format's writer would give, with every field kept.
+import { diagramLockMessages } from "#lib/i18n/diagram-lock-messages.ts";
+
 import { StorageError } from "./storage-adapter.ts";
 
-/** The document with a new top-level `name`, everything else unchanged. */
+/**
+ * The document with a new top-level `name`, everything else unchanged. Fails with the `locked` problem
+ * for a locked one, whose name is a part of what is locked (DM-12.8).
+ */
 export function renameDiagramDocument(bytes: ArrayBuffer, diagramName: string): ArrayBuffer {
+  if (isDocumentLocked(parseDocument(bytes))) {
+    throw new StorageError("locked", diagramLockMessages.diagramIsLocked);
+  }
   return changeDocumentFields(bytes, { name: diagramName });
 }
 
@@ -24,16 +32,22 @@ export function giveDocumentDbmlText(bytes: ArrayBuffer, dbmlText: string): Arra
  * that is not locked comes back as it is.
  */
 export function unlockDocument(bytes: ArrayBuffer): ArrayBuffer {
-  const { settings } = parseDocument(bytes);
-  if (
-    settings === null ||
-    typeof settings !== "object" ||
-    !("locked" in settings) ||
-    settings.locked !== true
-  ) {
-    return bytes;
-  }
-  return changeDocumentFields(bytes, { settings: { ...settings, locked: false } });
+  const document = parseDocument(bytes);
+  return isDocumentLocked(document)
+    ? changeDocumentFields(bytes, { settings: { ...document.settings, locked: false } })
+    : bytes;
+}
+
+function isDocumentLocked(
+  document: Record<string, unknown>,
+): document is { settings: { locked: true } } {
+  const { settings } = document;
+  return (
+    settings !== null &&
+    typeof settings === "object" &&
+    "locked" in settings &&
+    settings.locked === true
+  );
 }
 
 /** Puts new values in the place of the document's own top-level fields. */

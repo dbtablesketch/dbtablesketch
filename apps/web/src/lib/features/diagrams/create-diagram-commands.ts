@@ -293,19 +293,33 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
    * (TM-03.5): this tab's version becomes a new diagram with new ids, saved in Personal and opened;
    * the diagram on the server is not written. A copy that could not be saved leaves all as it was.
    */
-  async function saveChangesAsCopy(): Promise<void> {
+  async function saveChangesAsCopy(
+    openSources?: readonly (() => Promise<CoreSession>)[],
+  ): Promise<void> {
     if (!controller || !session) {
       return;
     }
-    let copyId: string;
-    try {
-      copyId = await makeDiagramCopy({
-        source: session,
+    const copyOf = (source: CoreSession): Promise<string> =>
+      makeDiagramCopy({
+        source,
         startSession: options.startSession,
         storage: options.diagrams,
         copyName: messages.makeCopy.copyName,
         now: options.now,
       });
+    let copyId = "";
+    try {
+      if (openSources === undefined) {
+        copyId = await copyOf(session);
+      }
+      for (const openSource of openSources ?? []) {
+        const source = await openSource();
+        try {
+          copyId = await copyOf(source);
+        } finally {
+          source.close();
+        }
+      }
     } catch (error) {
       toast.error(messages.makeCopy.notMade, { description: (error as Error).message });
       return;

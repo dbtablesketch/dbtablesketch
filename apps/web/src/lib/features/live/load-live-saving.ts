@@ -25,6 +25,10 @@ export const loadRefusedChangesDialog =
     ? async () => (await import("./refused-changes-dialog.svelte")).default
     : undefined;
 
+/** Opens what a lock refused, for a copy of it (DM-12.6). */
+export const loadLockedOutChanges =
+  __APP_MODE__ === "server" ? () => import("./locked-out-changes.ts") : undefined;
+
 /** Puts typed code of an earlier page back (RT-06.2). */
 export const loadKeptCodeRestorer =
   __APP_MODE__ === "server"

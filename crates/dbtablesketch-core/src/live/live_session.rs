@@ -1110,7 +1110,8 @@ fn explain(state: &CoreState, batch: WaitingBatch, failure: CoreFailure) -> NotA
         let details = details.get_or_insert_with(Map::new);
         details.insert("user_id".to_string(), json!(user_id));
     }
-    let message = if is_missing {
+    // "This diagram is locked." names nothing, and a diagram's id can be the word "diagram".
+    let message = if is_missing || failure.code == ErrorCode::Locked {
         failure.message
     } else {
         with_names(state, failure.message)

@@ -357,6 +357,21 @@ describe("ServerStorage", () => {
     ]);
   });
 
+  test("DM-12.8 both lists say which diagrams are locked", async () => {
+    const listed = [true, false].map((is_locked) => ({
+      id: String(is_locked),
+      name: "Blog",
+      dialect: "mysql",
+      table_count: 0,
+      updated_at: "2026-12-16T10:00:00Z",
+      is_locked,
+    }));
+    const { storage } = fakeFetch([jsonResponse(200, listed), jsonResponse(200, listed)]);
+    expect((await storage.list()).map(({ isLocked }) => isLocked)).toEqual([true, undefined]);
+    const cards = await storage.listDashboard();
+    expect(cards.map(({ isLocked }) => isLocked)).toEqual([true, undefined]);
+  });
+
   test("TM-03.6 the list says which diagrams the person may only look at", async () => {
     const listed = (["view", "comment", "edit", "admin"] as const).map((access) => ({
       id: access,

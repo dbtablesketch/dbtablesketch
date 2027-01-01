@@ -141,8 +141,8 @@ fn a_change_made_at_the_moment_of_the_lock_is_not_applied_and_its_person_hears_o
         panic!("{:?}", outcome.saras_gone);
     };
     assert_eq!(gone["code"], "locked");
-    // An id in a message is told as the object's name, and this diagram's id is the word "diagram".
-    assert_eq!(gone["message"], "This Blog is locked.");
+    // This diagram's id is the word "diagram", and no name takes its place.
+    assert_eq!(gone["message"], "This diagram is locked.");
     assert_eq!(gone["label"], "Edit");
     assert_eq!(gone["written_text"], "people");
     assert_eq!(gone["details"]["user_id"], "omar");

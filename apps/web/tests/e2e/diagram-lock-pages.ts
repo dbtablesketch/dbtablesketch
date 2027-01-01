@@ -72,3 +72,15 @@ export async function lockAndReload(page: Page, diagrams = staticBuildDiagrams):
   await expect(lockMark(page)).toHaveCount(0);
   await expect(page.getByTestId("recovery-offer")).toHaveCount(0);
 }
+
+/** Opens the list with the locked blog: Rename is off, and the keyboard reaches it with the reason. */
+export async function expectRenameIsOff(page: Page, diagrams = staticBuildDiagrams): Promise<void> {
+  await page.goto(diagrams.listAddress);
+  await page.getByRole("button", { name: "Actions for Blog" }).press("Enter");
+  const rename = page.getByRole("menuitem", { name: /^Rename/ });
+  await expect(rename).toHaveAttribute("aria-disabled", "true");
+  await expect(rename).toContainText(diagramIsLocked);
+  await expect(rename).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}

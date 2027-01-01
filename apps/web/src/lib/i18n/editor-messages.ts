@@ -1,6 +1,8 @@
 // The strings only the editor and the design preview show: SQLite's types, export,
 // import, shortcuts, memory and presentation. They are a file of their own because the start page loads `en.ts` whole, and its
 // first load has a budget (PF-03.1); the start page must never import this file.
+import { diagramLockMessages } from "./diagram-lock-messages.ts";
+
 export const editorMessages = {
   // Params of the default column type that only some types take (DM-05.4, DB-15.2)
   settingsTypeParams: {
@@ -28,7 +30,7 @@ export const editorMessages = {
     lock: "Lock diagram",
     unlock: "Unlock diagram",
     locked: "Locked",
-    diagramIsLocked: "This diagram is locked.",
+    diagramIsLocked: diagramLockMessages.diagramIsLocked,
     /** The name of the lock beside the save status, which begins with the word it shows. */
     lockedUnlock: "Locked. Unlock diagram",
     unlockHint: "This diagram is locked. Click to unlock it.",
