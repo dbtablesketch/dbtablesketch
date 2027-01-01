@@ -13,18 +13,22 @@ function whenIdle(): Promise<void> {
   });
 }
 
+/** Code that does not load leaves the app as it is: nothing is asked and nothing counted. */
+const loadUsageComponents = __HAS_USAGE_ANALYTICS__
+  ? () => import("./usage-components.ts").catch(() => null)
+  : async () => null;
+
 /**
  * Loads the question and the counting of pages once the page is idle; undefined where there is none.
- * Code that does not load leaves the app as it is: nothing is asked and nothing counted.
  */
 export const loadUsageVisitWhenIdle = __HAS_USAGE_ANALYTICS__
   ? async () => {
       await whenIdle();
-      return import("./usage-visit.svelte").catch(() => null);
+      return (await loadUsageComponents())?.UsageVisit ?? null;
     }
   : undefined;
 
 /** The choice in Preferences (WS-11.3). */
 export const loadUsageChoiceSection = __HAS_USAGE_ANALYTICS__
-  ? () => import("./usage-choice-section.svelte").catch(() => null)
+  ? async () => (await loadUsageComponents())?.UsageChoiceSection ?? null
   : undefined;

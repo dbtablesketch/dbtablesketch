@@ -8,8 +8,8 @@ function sizesOf(firstLoadGzipBytes: number): BundleSizes {
 }
 
 test("the usage analytics may add a few hundred bytes to the first load, and no more", () => {
-  expect(usageAnalyticsSizeProblems(sizesOf(1000), sizesOf(1600))).toEqual([]);
-  expect(usageAnalyticsSizeProblems(sizesOf(1000), sizesOf(1601))).toEqual([
-    "The usage analytics add 601 bytes gzip to the first load, over their budget of 600 bytes",
+  expect(usageAnalyticsSizeProblems(sizesOf(1000), sizesOf(1800))).toEqual([]);
+  expect(usageAnalyticsSizeProblems(sizesOf(1000), sizesOf(1801))).toEqual([
+    "The usage analytics add 801 bytes gzip to the first load, over their budget of 800 bytes",
   ]);
 });

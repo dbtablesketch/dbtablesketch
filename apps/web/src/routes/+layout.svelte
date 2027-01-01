@@ -40,7 +40,7 @@
     }
     // Loads the code the app fetches on demand once the first page is idle (PG-10.2).
     prefetchAppCodeWhenIdle();
-    void loadUsageVisitWhenIdle?.().then((loaded) => (UsageVisit = loaded?.default ?? null));
+    void loadUsageVisitWhenIdle?.().then((loaded) => (UsageVisit = loaded));
     // Server mode asks the server for its source link once (SV-09.3); the static build keeps its own.
     if (isServerMode) {
       void sourceLink.askServer();

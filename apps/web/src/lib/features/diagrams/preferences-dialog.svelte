@@ -188,9 +188,9 @@
       {/if}
 
       {#if loadUsageChoiceSection}
-        {#await loadUsageChoiceSection() then loaded}
-          {#if loaded}
-            <loaded.default />
+        {#await loadUsageChoiceSection() then UsageChoiceSection}
+          {#if UsageChoiceSection}
+            <UsageChoiceSection />
           {/if}
         {/await}
       {/if}

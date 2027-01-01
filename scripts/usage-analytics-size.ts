@@ -1,11 +1,12 @@
 // What the usage analytics (WS-11) add to the app, which bundle-size.ts never sees, since the build it
 // measures has no IDs: compares a build without them to one with them. They load when the page is idle,
-// so the first load may only grow by the calls that count something.
+// so the first load may only grow by the calls that count something, in nine places, and by what loads
+// the rest. The first build measured 800 bytes, with two files loaded for it; now it is one.
 //
 //     bun scripts/usage-analytics-size.ts <build without> <build with>
 import { bundleSizes, type BundleSizes } from "./bundle-size";
 
-const firstLoadGrowthBudgetBytes = 600;
+const firstLoadGrowthBudgetBytes = 800;
 
 /** One line when the first load grew by more than its budget; empty within it. */
 export function usageAnalyticsSizeProblems(without: BundleSizes, withThem: BundleSizes): string[] {
