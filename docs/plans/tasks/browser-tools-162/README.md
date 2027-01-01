@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/browser-tools-162` | 2027-01-01 |
 | Branch | `fix/browser-tools-162` from `origin/develop` at `31776712`; each part pulls it first | 2027-01-01 |
 | Commits | `<type>:[#1562] summary` | 2027-01-01 |
-| Pull request | PULL_REQUEST (draft; part 3 marks it ready) | 2027-01-01 |
+| Pull request | #1566 (draft; part 3 marks it ready) | 2027-01-01 |
 | CI | every part | 2027-01-01 |
 | Issues | bug #1562; part sub-issues #1563 to #1565 (label `part`) | 2027-01-01 |
 | Criteria | MC-08.1, MC-08.6 and MC-08.8 (ticked already; they then hold with the new names too) (tests name them; the adviser ticks them at the fold) | 2027-01-01 |
