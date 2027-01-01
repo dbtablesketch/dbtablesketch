@@ -10,7 +10,7 @@
 //                                               # checks come from sync-required-checks.ts
 import { spawnSync } from "node:child_process";
 
-export const repository = "shibbirweb/dbtablesketch";
+export const repository = "dbtablesketch/dbtablesketch";
 export const rulesetName = "Core Protection";
 export const protectedBranches = ["refs/heads/develop", "refs/heads/main"];
 

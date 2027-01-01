@@ -39,7 +39,7 @@ impl BuildChannel {
 }
 
 /// The repository the source links point into.
-pub const REPOSITORY_URL: &str = "https://github.com/shibbirweb/dbtablesketch";
+pub const REPOSITORY_URL: &str = "https://github.com/dbtablesketch/dbtablesketch";
 
 /// The build the server runs: its version (`None` when it does not parse as a release version),
 /// its channel, and the commit and release tag it was built from.
@@ -204,7 +204,7 @@ mod tests {
         );
         assert_eq!(
             build.source_code_link(),
-            "https://github.com/shibbirweb/dbtablesketch/tree/v1.2.0"
+            "https://github.com/dbtablesketch/dbtablesketch/tree/v1.2.0"
         );
     }
 
@@ -219,7 +219,7 @@ mod tests {
         );
         assert_eq!(
             build.source_code_link(),
-            "https://github.com/shibbirweb/dbtablesketch/tree/v0.2.0-beta.1"
+            "https://github.com/dbtablesketch/dbtablesketch/tree/v0.2.0-beta.1"
         );
     }
 
@@ -229,7 +229,7 @@ mod tests {
         let build = build_with(BuildChannel::Dev, "0.2.0", Some(BUILD_COMMIT), None);
         assert_eq!(
             build.source_code_link(),
-            format!("https://github.com/shibbirweb/dbtablesketch/tree/{BUILD_COMMIT}")
+            format!("https://github.com/dbtablesketch/dbtablesketch/tree/{BUILD_COMMIT}")
         );
     }
 
@@ -239,7 +239,7 @@ mod tests {
         let build = build_with(BuildChannel::Beta, "0.2.0", Some(BUILD_COMMIT), None);
         assert_eq!(
             build.source_code_link(),
-            format!("https://github.com/shibbirweb/dbtablesketch/tree/{BUILD_COMMIT}")
+            format!("https://github.com/dbtablesketch/dbtablesketch/tree/{BUILD_COMMIT}")
         );
     }
 
@@ -254,7 +254,7 @@ mod tests {
         );
         assert_eq!(
             build.source_code_link(),
-            format!("https://github.com/shibbirweb/dbtablesketch/tree/{BUILD_COMMIT}")
+            format!("https://github.com/dbtablesketch/dbtablesketch/tree/{BUILD_COMMIT}")
         );
     }
 
@@ -264,12 +264,12 @@ mod tests {
         let without_commit = build_with(BuildChannel::Dev, "0.2.0", None, None);
         assert_eq!(
             without_commit.source_code_link(),
-            "https://github.com/shibbirweb/dbtablesketch"
+            "https://github.com/dbtablesketch/dbtablesketch"
         );
         let unknown_commit = build_with(BuildChannel::Dev, "0.2.0", Some("unknown"), None);
         assert_eq!(
             unknown_commit.source_code_link(),
-            "https://github.com/shibbirweb/dbtablesketch"
+            "https://github.com/dbtablesketch/dbtablesketch"
         );
     }
 

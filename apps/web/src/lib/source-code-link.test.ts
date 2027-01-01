@@ -14,7 +14,7 @@ describe("sourceCodeLinkFor", () => {
         commit: buildCommit,
         releaseTag: "v1.2.0",
       }),
-    ).toBe("https://github.com/shibbirweb/dbtablesketch/tree/v1.2.0");
+    ).toBe("https://github.com/dbtablesketch/dbtablesketch/tree/v1.2.0");
   });
 
   test("SV-09.1 a beta release build links its release tag", () => {
@@ -25,19 +25,19 @@ describe("sourceCodeLinkFor", () => {
         commit: buildCommit,
         releaseTag: "v0.2.0-beta.1",
       }),
-    ).toBe("https://github.com/shibbirweb/dbtablesketch/tree/v0.2.0-beta.1");
+    ).toBe("https://github.com/dbtablesketch/dbtablesketch/tree/v0.2.0-beta.1");
   });
 
   test("SV-09.1 a development build links its commit", () => {
     expect(
       sourceCodeLinkFor({ version: "0.2.0", channel: "dev", commit: buildCommit, releaseTag: "" }),
-    ).toBe(`https://github.com/shibbirweb/dbtablesketch/tree/${buildCommit}`);
+    ).toBe(`https://github.com/dbtablesketch/dbtablesketch/tree/${buildCommit}`);
   });
 
   test("SV-09.1 a beta build without its release tag links its commit", () => {
     expect(
       sourceCodeLinkFor({ version: "0.2.0", channel: "beta", commit: buildCommit, releaseTag: "" }),
-    ).toBe(`https://github.com/shibbirweb/dbtablesketch/tree/${buildCommit}`);
+    ).toBe(`https://github.com/dbtablesketch/dbtablesketch/tree/${buildCommit}`);
   });
 
   test("SV-09.1 a release tag for another version links the commit", () => {
@@ -48,16 +48,16 @@ describe("sourceCodeLinkFor", () => {
         commit: buildCommit,
         releaseTag: "v1.1.0",
       }),
-    ).toBe(`https://github.com/shibbirweb/dbtablesketch/tree/${buildCommit}`);
+    ).toBe(`https://github.com/dbtablesketch/dbtablesketch/tree/${buildCommit}`);
   });
 
   test("SV-09.1 a build without a known commit links the repository", () => {
     expect(
       sourceCodeLinkFor({ version: "0.2.0", channel: "dev", commit: "", releaseTag: "" }),
-    ).toBe("https://github.com/shibbirweb/dbtablesketch");
+    ).toBe("https://github.com/dbtablesketch/dbtablesketch");
     expect(
       sourceCodeLinkFor({ version: "0.2.0", channel: "dev", commit: "unknown", releaseTag: "" }),
-    ).toBe("https://github.com/shibbirweb/dbtablesketch");
+    ).toBe("https://github.com/dbtablesketch/dbtablesketch");
     expect(
       sourceCodeLinkFor({
         version: "0.2.0",
@@ -65,6 +65,6 @@ describe("sourceCodeLinkFor", () => {
         commit: "0123456789ABCDEF0123456789ABCDEF01234567",
         releaseTag: "",
       }),
-    ).toBe("https://github.com/shibbirweb/dbtablesketch");
+    ).toBe("https://github.com/dbtablesketch/dbtablesketch");
   });
 });

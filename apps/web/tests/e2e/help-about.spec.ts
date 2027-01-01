@@ -25,7 +25,7 @@ for (const side of sides) {
     // A development build made in git links the commit it was built from (SV-09.1).
     await expect(sourceLink).toHaveAttribute(
       "href",
-      /^https:\/\/github\.com\/shibbirweb\/dbtablesketch\/tree\/[0-9a-f]{40}$/,
+      /^https:\/\/github\.com\/dbtablesketch\/dbtablesketch\/tree\/[0-9a-f]{40}$/,
     );
     await expect(sourceLink).toHaveAttribute("target", "_blank");
     // The docs of the site the app is on (WS-04.3).

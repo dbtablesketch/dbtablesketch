@@ -17,7 +17,7 @@ import { expect, test } from "./server-fixture";
 
 test.use({ timezoneId: "UTC", locale: "en-US" });
 
-const releaseUrl = "https://github.com/shibbirweb/dbtablesketch/releases/tag/v0.3.1";
+const releaseUrl = "https://github.com/dbtablesketch/dbtablesketch/releases/tag/v0.3.1";
 
 /** The notes of the routed release: Markdown with HTML in it, which must show as text. */
 const releaseNotes = "## Fixed\n\n- Saving keeps the <b>bold</b> notes as text.";
@@ -182,7 +182,7 @@ test("SV-08.6 Check for updates on a stable Docker install offers the release an
     releaseUrl,
   );
   await expect(
-    section.getByText("docker pull ghcr.io/shibbirweb/dbtablesketch:latest"),
+    section.getByText("docker pull ghcr.io/dbtablesketch/dbtablesketch:latest"),
   ).toBeVisible();
   await expect(section.getByRole("link", { name: "Download the new release" })).toHaveCount(0);
 });
@@ -206,7 +206,7 @@ test("SV-08.6 a beta Docker install is offered docker pull of the beta tag", asy
   const section = updatesSection(page);
   await expect(section.getByText("Version 0.3.0-beta.2 is available")).toBeVisible();
   await expect(
-    section.getByText("docker pull ghcr.io/shibbirweb/dbtablesketch:beta"),
+    section.getByText("docker pull ghcr.io/dbtablesketch/dbtablesketch:beta"),
   ).toBeVisible();
   await expect(section.getByText(":latest", { exact: false })).toHaveCount(0);
 });

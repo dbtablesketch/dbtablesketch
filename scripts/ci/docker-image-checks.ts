@@ -17,7 +17,7 @@ import { parseArgs } from "node:util";
 
 import { designPreviewInBinary } from "../design-preview-flag";
 
-export const repositoryUrl = "https://github.com/shibbirweb/dbtablesketch";
+export const repositoryUrl = "https://github.com/dbtablesketch/dbtablesketch";
 export const dataFolder = "/data";
 export const containerPort = "8080/tcp";
 export const databaseFileName = "dbtablesketch.sqlite3";

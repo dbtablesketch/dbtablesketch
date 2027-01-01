@@ -7,7 +7,7 @@ import type {
 } from "#lib/server-api/update-check-client.ts";
 
 /** The server image the Docker upgrade command pulls. */
-export const DOCKER_IMAGE = "ghcr.io/shibbirweb/dbtablesketch";
+export const DOCKER_IMAGE = "ghcr.io/dbtablesketch/dbtablesketch";
 
 /**
  * The command that upgrades this install: `docker pull` of the channel's tag for the image, or

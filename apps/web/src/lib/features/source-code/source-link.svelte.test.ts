@@ -9,7 +9,7 @@ import { SourceLink } from "./source-link.svelte.ts";
 // needs only these two.
 vi.mock("#lib/app-info.ts", () => ({ isServerMode: false, sourceCodeUrl: "" }));
 
-const buildSourceUrl = `https://github.com/shibbirweb/dbtablesketch/tree/${"a".repeat(40)}`;
+const buildSourceUrl = `https://github.com/dbtablesketch/dbtablesketch/tree/${"a".repeat(40)}`;
 
 /** A reader that answers each call with the next answer and counts the calls. */
 function readerAnswering(answers: Array<PublicInstance | Error>) {

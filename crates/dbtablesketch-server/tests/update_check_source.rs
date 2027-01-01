@@ -149,7 +149,7 @@ const RELEASE_LIST: &str = r###"[
     "prerelease": false,
     "published_at": "2026-12-20T10:00:00Z",
     "body": "## Changes\n- Faster canvas",
-    "html_url": "https://github.com/shibbirweb/dbtablesketch/releases/tag/v0.3.0"
+    "html_url": "https://github.com/dbtablesketch/dbtablesketch/releases/tag/v0.3.0"
   },
   {
     "tag_name": "v0.3.0-beta.2",
@@ -157,7 +157,7 @@ const RELEASE_LIST: &str = r###"[
     "prerelease": true,
     "published_at": "2026-12-18T08:30:00Z",
     "body": null,
-    "html_url": "https://github.com/shibbirweb/dbtablesketch/releases/tag/v0.3.0-beta.2"
+    "html_url": "https://github.com/dbtablesketch/dbtablesketch/releases/tag/v0.3.0-beta.2"
   },
   {
     "tag_name": "v0.4.0",
@@ -165,7 +165,7 @@ const RELEASE_LIST: &str = r###"[
     "prerelease": false,
     "published_at": null,
     "body": "Not out yet",
-    "html_url": "https://github.com/shibbirweb/dbtablesketch/releases/tag/untagged-1"
+    "html_url": "https://github.com/dbtablesketch/dbtablesketch/releases/tag/untagged-1"
   },
   {
     "tag_name": "v0.2.9",
@@ -187,7 +187,7 @@ async fn one_unauthenticated_get_of_the_release_list_with_the_server_user_agent(
     let request = record.only_request().await;
     let request_line = request.lines().next().expect("a request line");
     assert_eq!(request_line, format!("GET {RELEASES_PATH} HTTP/1.1"));
-    assert_eq!(RELEASES_PATH, "/repos/shibbirweb/dbtablesketch/releases");
+    assert_eq!(RELEASES_PATH, "/repos/dbtablesketch/dbtablesketch/releases");
     assert_eq!(
         header_value(&request, "user-agent"),
         Some(format!("dbtablesketch/{}", env!("CARGO_PKG_VERSION")))
@@ -215,14 +215,15 @@ async fn a_release_list_maps_into_published_releases() {
                 is_draft: false,
                 published_at: utc("2026-12-20T10:00:00Z"),
                 notes: "## Changes\n- Faster canvas".to_owned(),
-                url: "https://github.com/shibbirweb/dbtablesketch/releases/tag/v0.3.0".to_owned(),
+                url: "https://github.com/dbtablesketch/dbtablesketch/releases/tag/v0.3.0"
+                    .to_owned(),
             },
             PublishedRelease {
                 version_tag: "v0.3.0-beta.2".to_owned(),
                 is_draft: false,
                 published_at: utc("2026-12-18T08:30:00Z"),
                 notes: String::new(),
-                url: "https://github.com/shibbirweb/dbtablesketch/releases/tag/v0.3.0-beta.2"
+                url: "https://github.com/dbtablesketch/dbtablesketch/releases/tag/v0.3.0-beta.2"
                     .to_owned(),
             },
             PublishedRelease {
@@ -230,7 +231,7 @@ async fn a_release_list_maps_into_published_releases() {
                 is_draft: true,
                 published_at: OffsetDateTime::UNIX_EPOCH,
                 notes: "Not out yet".to_owned(),
-                url: "https://github.com/shibbirweb/dbtablesketch/releases/tag/untagged-1"
+                url: "https://github.com/dbtablesketch/dbtablesketch/releases/tag/untagged-1"
                     .to_owned(),
             },
         ])

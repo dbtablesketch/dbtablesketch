@@ -137,8 +137,6 @@ describe("pickNewerBeta", () => {
 });
 
 describe("olderReleasesFrom", () => {
-  const imageName = "ghcr.io/shibbirweb/dbtablesketch";
-
   test("WS-07.2 lists every other release with an image, newest first, under its own version", () => {
     const stable = releaseTagged("v0.2.0");
     const newerBeta = releaseTagged("v0.3.0-beta.2");
@@ -152,7 +150,6 @@ describe("olderReleasesFrom", () => {
         releaseTagged("v0.3.0-beta.1"),
       ],
       [stable, newerBeta],
-      imageName,
     );
 
     expect(older.map((release) => release.version)).toEqual([
@@ -167,8 +164,12 @@ describe("olderReleasesFrom", () => {
       channel: "stable",
       releaseDate: "2026-12-20",
       notesUrl: "https://example.test/releases/tag/v0.1.0",
-      dockerImage: "ghcr.io/shibbirweb/dbtablesketch:0.1.0",
+      dockerImage: "ghcr.io/dbtablesketch/dbtablesketch:0.1.0",
     });
+    // A beta from before the repository's move stays at the old address.
+    expect(olderReleasesFrom([releaseTagged("v0.1.0-beta.5")], [stable])[0]?.dockerImage).toBe(
+      "ghcr.io/shibbirweb/dbtablesketch:0.1.0-beta.5",
+    );
   });
 
   test("WS-07.2 leaves out drafts and releases without an image, and is empty for one release", () => {
@@ -177,7 +178,7 @@ describe("olderReleasesFrom", () => {
       releaseTagged("v0.1.0-beta.2", { hasManifest: false }),
       releaseTagged("v0.1.0-beta.1", { isDraft: true }),
     ];
-    expect(olderReleasesFrom([shown, ...others], [shown], imageName)).toEqual([]);
+    expect(olderReleasesFrom([shown, ...others], [shown])).toEqual([]);
   });
 });
 

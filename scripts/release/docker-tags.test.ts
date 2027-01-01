@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   dockerTags,
+  imageName,
+  imageNameBeforeMove,
+  imageNameOf,
   imageReferences,
   type ReleaseRunContext,
   releaseChannelOf,
@@ -32,8 +35,8 @@ describe("docker tags", () => {
   test("SV-02.2 a beta version is tagged beta and X.Y.Z-beta.N", () => {
     expect(dockerTags("0.2.0-beta.3")).toEqual(["beta", "0.2.0-beta.3"]);
     expect(imageReferences("0.2.0-beta.3")).toEqual([
-      "ghcr.io/shibbirweb/dbtablesketch:beta",
-      "ghcr.io/shibbirweb/dbtablesketch:0.2.0-beta.3",
+      "ghcr.io/dbtablesketch/dbtablesketch:beta",
+      "ghcr.io/dbtablesketch/dbtablesketch:0.2.0-beta.3",
     ]);
     expect(releaseChannelOf("0.2.0-beta.3")).toBe("beta");
   });
@@ -41,10 +44,10 @@ describe("docker tags", () => {
   test("SV-02.2 a stable version is tagged latest, X, X.Y and X.Y.Z", () => {
     expect(dockerTags("1.4.2")).toEqual(["latest", "1", "1.4", "1.4.2"]);
     expect(imageReferences("1.4.2")).toEqual([
-      "ghcr.io/shibbirweb/dbtablesketch:latest",
-      "ghcr.io/shibbirweb/dbtablesketch:1",
-      "ghcr.io/shibbirweb/dbtablesketch:1.4",
-      "ghcr.io/shibbirweb/dbtablesketch:1.4.2",
+      "ghcr.io/dbtablesketch/dbtablesketch:latest",
+      "ghcr.io/dbtablesketch/dbtablesketch:1",
+      "ghcr.io/dbtablesketch/dbtablesketch:1.4",
+      "ghcr.io/dbtablesketch/dbtablesketch:1.4.2",
     ]);
     expect(releaseChannelOf("1.4.2")).toBe("stable");
   });
@@ -53,6 +56,20 @@ describe("docker tags", () => {
     for (const version of ["1.4", "v1.4.2", "1.4.2-rc.1", "1.4.2-beta", "01.4.2", ""]) {
       expect(() => dockerTags(version), version).toThrow("is not a release version");
     }
+  });
+});
+
+describe("the image's address (D43)", () => {
+  test("SV-02.2 the releases before the repository's move keep the old address, all others have the new one", () => {
+    expect(imageNameBeforeMove).toBe("ghcr.io/shibbirweb/dbtablesketch");
+    expect(imageName).toBe("ghcr.io/dbtablesketch/dbtablesketch");
+    for (const version of ["0.1.0-beta.1", "0.1.0-beta.4", "0.1.0-beta.5"]) {
+      expect(imageNameOf(version), version).toBe(imageNameBeforeMove);
+    }
+    for (const version of ["0.1.0-beta.6", "0.1.0-beta.10", "0.1.0", "0.2.0-beta.1", "1.0.0"]) {
+      expect(imageNameOf(version), version).toBe(imageName);
+    }
+    expect(() => imageNameOf("latest")).toThrow("is not a release version");
   });
 });
 

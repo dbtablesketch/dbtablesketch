@@ -124,7 +124,7 @@ export function buildLlmsText(site: LlmsSite): string {
     ...plainFacts(site),
     "",
     `- App (runs in the browser): ${site.siteAddress}/app/`,
-    "- Star on GitHub (Apache-2.0): https://github.com/shibbirweb/dbtablesketch",
+    "- Star on GitHub (Apache-2.0): https://github.com/dbtablesketch/dbtablesketch",
     "",
     "## Docs",
     "",

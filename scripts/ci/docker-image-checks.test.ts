@@ -27,7 +27,7 @@ const goodConfig: ImageConfig = {
   Volumes: { "/data": {} },
   Labels: {
     "org.opencontainers.image.title": "DBTableSketch",
-    "org.opencontainers.image.source": "https://github.com/shibbirweb/dbtablesketch",
+    "org.opencontainers.image.source": "https://github.com/dbtablesketch/dbtablesketch",
     "org.opencontainers.image.version": "0.3.0",
     "org.opencontainers.image.revision": "065cfdde0123456789abcdef0123456789abcdef",
     "org.opencontainers.image.licenses": "Apache-2.0",

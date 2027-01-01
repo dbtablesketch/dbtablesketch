@@ -79,7 +79,7 @@ async fn without_the_setting_the_public_answer_gives_the_build_link() {
     };
     assert_eq!(
         answered_source_url(state_with_build(release_build)).await,
-        "https://github.com/shibbirweb/dbtablesketch/tree/v0.2.0",
+        "https://github.com/dbtablesketch/dbtablesketch/tree/v0.2.0",
         "a release build links its release tag"
     );
 
@@ -89,7 +89,7 @@ async fn without_the_setting_the_public_answer_gives_the_build_link() {
     };
     assert_eq!(
         answered_source_url(state_with_build(commit_build)).await,
-        format!("https://github.com/shibbirweb/dbtablesketch/tree/{BUILD_COMMIT}"),
+        format!("https://github.com/dbtablesketch/dbtablesketch/tree/{BUILD_COMMIT}"),
         "a build with only a commit links that commit"
     );
 }
