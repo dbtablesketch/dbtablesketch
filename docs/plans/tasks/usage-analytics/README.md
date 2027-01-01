@@ -69,7 +69,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2027-01-01.
-- [ ] Part 1 What may be sent
+- [x] Part 1 What may be sent (2027-01-01; CI on its commit still open)
 - [ ] Part 2 On the website
 - [ ] Part 3 In the app
 - [ ] Part 4 The container, and ready
@@ -83,12 +83,24 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D5 (2027-01-01, adviser): a browser that sends Global Privacy Control counts as No thanks and is not asked. Reason: it is an answer already given.
 - D6 (2027-01-01, adviser): advertising stays off: no Google signals, no ad personalization, and consent is given for `analytics_storage` alone.
 - D7 (2027-01-01, adviser): the last part cannot check the real container, since the IDs are not there yet. The adviser does it with the owner, by the steps of WS-11.5.
+- D8 (2027-01-01, part 1): the beta's site and app keep an answer of their own, under `next-dbtablesketch.usage-choice`. Reason: WS-04.2, the two share no stored name.
+- D9 (2027-01-01, part 1): a docs page is counted only when its path is in the list the site's build gives the sender (`docsPaths`), not in a list written by hand. Reason: an unknown path under `/docs/` could be anybody's words, and a new docs page should need no change here.
+- D10 (2027-01-01, part 1): WS-02.2 stays ticked with its new words. Reason: WS-02 is Accepted, and an unticked criterion would fail the acceptance check; its test still proves what it says without IDs.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 4.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D7.
-- Files: none yet.
+- Done: part 1. `packages/usage-analytics` holds the choice, the lists, the sender and the container's loader, with 21 unit tests for WS-11.1 to WS-11.4. WS-11 is in the plan docs (D41 in `04-decisions.md`), all six criteria unticked.
+- Checked on the laptop: the package's tests, the new tests in the app and on the website, the tests of the acceptance, wiki and roadmap scripts, eslint on the new files, `bun scripts/acceptance.ts` (no problem). Not run: any type check, builds, Playwright. CI on part 1's commit is still open, and the commit before it (`3020168b`) had checks queued: read both first.
+- Left: parts 2 to 4.
+- For parts 2 and 3, how it is used:
+  - `googleIdsOf(containerId, measurementId)` gives null for a missing or `not-set` ID: then show and load nothing.
+  - `visitorOf(window, storageName)`, then `shouldAsk`, `readChoice` and `keepChoice`. The app's name is `appUsageChoiceName` (`apps/web/src/lib/features/usage-analytics/usage-choice-name.ts`), the website's is `usageChoiceName`, with `next-` in front in the beta (D8).
+  - Accept: `keepChoice`, `loadContainer(window, ids, choice)`, then `countPage` for the page that is open. No thanks or taking it back: `keepChoice`, then `stopUsageAnalytics(window, ids)`.
+  - `createUsageSender({ page: window, choice, referrer: document.referrer, docsPaths })` once per load; `choice` is a function that reads the kept answer each time.
+  - Another tab that is open when the choice is taken back sends no page or action any more, but Google's own tag there is not stopped: listen to the `storage` event and call `stopUsageAnalytics` there too (WS-11.3, at once).
+- For part 3: the actions and kinds are in `usage-names.ts`; `diagram created` has the dialect, and a template is `template opened` with its id. A test compares them with the app's own lists.
+- For part 4: what is handed over is `measurement_id`, then `page_counted` with `page_name`, `page_address`, `page_referrer`, and `action_counted` with `action_name`, `action_kind`. There is no title, so the tag's page title should be `page_name`. `page_referrer` is "" when there is nothing to tell: check that Google's tag does not fall back to `document.referrer` then (verify), since in the app that could be an address of our own with a diagram's id.
+- For the adviser: `roadmap-issue-numbers.json` names #1568 for WS-11 (the sync's state may lack the hash and the item), so the next sync makes no double. It replaces the title and text of #1568 by the plan's and puts it on the board. `PROGRESS.md` still says 339 features and 1453 criteria; it is 340 and 1459.
+- Decisions: D1 to D10.
+- Files: `packages/usage-analytics/`, `apps/web/src/lib/features/usage-analytics/`, `website/lib/usage-site-origin.test.ts`, and the plan docs.
 - Open questions: none.

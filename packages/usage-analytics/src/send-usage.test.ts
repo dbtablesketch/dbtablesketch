@@ -1,0 +1,151 @@
+import { expect, test } from "vitest";
+
+import type { UsageChoice } from "./choice";
+import { handedOver, pageForTests } from "./page-for-tests";
+import { createUsageSender, type UsageSender } from "./send-usage";
+import { actionNames, docsPageName, pageNames } from "./usage-names";
+
+function senderForTests({
+  choice = "accepted" as UsageChoice | null,
+  referrer = "",
+  docsPaths = ["editor/tables"],
+} = {}) {
+  const { page } = pageForTests();
+  const sender = createUsageSender({ page, choice: () => choice, referrer, docsPaths });
+  return { page, sender };
+}
+
+/** The sender as a caller without types has it. */
+type UntypedSender = {
+  countPage: (...values: unknown[]) => boolean;
+  countAction: (...values: unknown[]) => boolean;
+};
+
+function untyped(sender: UsageSender): UntypedSender {
+  return sender as unknown as UntypedSender;
+}
+
+test("WS-11.4 a page is counted by its name and a fixed address", () => {
+  const { page, sender } = senderForTests();
+  expect(sender.countPage("diagram editor")).toBe(true);
+  expect(sender.countPage(docsPageName("editor/tables"))).toBe(true);
+  expect(sender.countPage(docsPageName(""))).toBe(true);
+  expect(handedOver(page)).toEqual([
+    {
+      event: "page_counted",
+      page_name: "diagram editor",
+      page_address: "https://dbtablesketch.com/app/d/",
+      page_referrer: "",
+    },
+    {
+      event: "page_counted",
+      page_name: "docs: editor/tables",
+      page_address: "https://dbtablesketch.com/docs/editor/tables/",
+      page_referrer: "",
+    },
+    {
+      event: "page_counted",
+      page_name: "docs",
+      page_address: "https://dbtablesketch.com/docs/",
+      page_referrer: "",
+    },
+  ]);
+});
+
+test("WS-11.4 an action is counted by its name and its kind", () => {
+  const { page, sender } = senderForTests();
+  expect(sender.countAction("diagram exported", "png")).toBe(true);
+  expect(sender.countAction("tour started")).toBe(true);
+  expect(handedOver(page)).toEqual([
+    { event: "action_counted", action_name: "diagram exported", action_kind: "png" },
+    { event: "action_counted", action_name: "tour started", action_kind: "" },
+  ]);
+});
+
+test("WS-11.4 every name and kind of the lists is taken", () => {
+  const { page, sender } = senderForTests();
+  const { countPage, countAction } = untyped(sender);
+  for (const name of Object.keys(pageNames)) {
+    expect(countPage(name), name).toBe(true);
+  }
+  for (const [name, kinds] of Object.entries(actionNames)) {
+    for (const kind of kinds.length === 0 ? [undefined] : kinds) {
+      expect(countAction(name, kind), `${name} ${kind}`).toBe(true);
+    }
+  }
+  expect(JSON.stringify(handedOver(page))).not.toMatch(/[?#]/);
+});
+
+test("WS-11.4 what is not in the lists is refused at run time too", () => {
+  const { page, sender } = senderForTests();
+  const { countPage, countAction } = untyped(sender);
+  for (const name of [
+    "My secret shop",
+    "Home",
+    "",
+    "toString",
+    "__proto__",
+    "docs: ",
+    "docs: editor/secret",
+    "docs: editor/tables?text=secret",
+    "docs: editor/tables#secret",
+    undefined,
+    null,
+    7,
+    {},
+  ]) {
+    expect(countPage(name), String(name)).toBe(false);
+  }
+  for (const [name, kind] of [
+    ["diagram renamed", "sql"],
+    ["constructor", undefined],
+    ["diagram exported", "My secret shop"],
+    ["diagram exported", undefined],
+    ["diagram exported", ""],
+    ["diagram exported", ["png"]],
+    ["template opened", "png"],
+    ["tour started", "My secret shop"],
+  ]) {
+    expect(countAction(name, kind), `${String(name)} ${String(kind)}`).toBe(false);
+  }
+  expect(page.dataLayer).toBeUndefined();
+});
+
+test("WS-11.4 of where somebody came from only the origin of another site is told, once", () => {
+  for (const [referrer, told] of [
+    ["https://search.example/find?q=secret#part", "https://search.example"],
+    ["https://dbtablesketch.com/app/d/secret", ""],
+    ["https://www.dbtablesketch.com/", ""],
+    ["https://notdbtablesketch.com/secret", "https://notdbtablesketch.com"],
+    ["android-app://com.example.mail/secret", ""],
+    ["no address", ""],
+    ["", ""],
+  ] as const) {
+    const { page, sender } = senderForTests({ referrer });
+    sender.countPage("home");
+    sender.countPage("download");
+    expect(page.dataLayer, referrer).toMatchObject([
+      { page_referrer: told },
+      { page_referrer: "" },
+    ]);
+  }
+});
+
+test("WS-11.2 without an Accept nothing is handed over", () => {
+  for (const choice of [null, "declined"] as const) {
+    const { page, sender } = senderForTests({ choice });
+    expect(sender.countPage("home")).toBe(false);
+    expect(sender.countAction("diagram created", "mysql")).toBe(false);
+    expect(page.dataLayer).toBeUndefined();
+  }
+});
+
+test("WS-11.3 a choice that is taken back holds from the next count on", () => {
+  const { page } = pageForTests();
+  let choice: UsageChoice = "accepted";
+  const sender = createUsageSender({ page, choice: () => choice, referrer: "" });
+  expect(sender.countPage("home")).toBe(true);
+  choice = "declined";
+  expect(sender.countPage("download")).toBe(false);
+  expect(page.dataLayer).toHaveLength(1);
+});

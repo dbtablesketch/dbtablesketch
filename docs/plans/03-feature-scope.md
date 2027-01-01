@@ -249,6 +249,7 @@ feature before 1.0 exists.
 - Docs in the command palette (NV-12, from NV-08, D23)
 - Site: WS-04 the stable release at `/` and the beta at `/next/` (moved from
   Phase 5, D33: without it every merge into `develop` changes the stable app)
+- Site: WS-11 usage analytics of the website and its app (D41, owner 2027-01-01)
 - Release: DR-08 upgrades from every beta, a restored backup and the checks
   that hold a stable back (`08-releases.md`, Before 1.0.0)
 

@@ -1,0 +1,104 @@
+// The only way to count something (WS-11.4). It takes names from usage-names.ts and refuses every
+// other value at run time too, so a mistake in a caller sends nothing instead of somebody's words.
+import type { UsageChoice } from "./choice";
+import type { ContainerPage } from "./load-container";
+import {
+  actionNames,
+  pageNames,
+  usageSiteOrigin,
+  type ActionName,
+  type KindOfAction,
+  type PageName,
+} from "./usage-names";
+
+export type UsageSenderOptions = {
+  /** The window, whose `dataLayer` the container reads. */
+  page: ContainerPage;
+  /** Read before every count, so that a No thanks holds at once. */
+  choice: () => UsageChoice | null;
+  /** `document.referrer`, of which only the origin of another site is passed on. */
+  referrer: string;
+  /** The paths below `/docs/` that the site has, from its build; none for the app. */
+  docsPaths?: readonly string[];
+};
+
+/** Both say whether it was counted. */
+export type UsageSender = {
+  countPage: (name: PageName) => boolean;
+  countAction: <Name extends ActionName>(
+    name: Name,
+    ...kind: [KindOfAction<Name>] extends [never] ? [] : [kind: KindOfAction<Name>]
+  ) => boolean;
+};
+
+const docsPagePrefix = "docs: ";
+
+/** Where a page is counted, or null when it is in no list. */
+function pathOfPage(name: string, docsPaths: readonly string[]): string | null {
+  if (Object.hasOwn(pageNames, name)) {
+    return pageNames[name as keyof typeof pageNames];
+  }
+  const docsPath = docsPaths.find((path) => path !== "" && name === `${docsPagePrefix}${path}`);
+  return docsPath === undefined ? null : `/docs/${docsPath}/`;
+}
+
+/** The origin of another website, and "" for our own, for an app and for none. */
+function otherSiteOf(referrer: string): string {
+  if (!URL.canParse(referrer)) {
+    return "";
+  }
+  const { protocol, hostname, origin } = new URL(referrer);
+  const ownHostname = new URL(usageSiteOrigin).hostname;
+  const isOwnSite = hostname === ownHostname || hostname.endsWith(`.${ownHostname}`);
+  return /^https?:$/.test(protocol) && !isOwnSite ? origin : "";
+}
+
+export function createUsageSender({
+  page,
+  choice,
+  referrer,
+  docsPaths = [],
+}: UsageSenderOptions): UsageSender {
+  let pageReferrer = otherSiteOf(referrer);
+
+  function send(values: Record<string, string>): boolean {
+    if (choice() !== "accepted") {
+      return false;
+    }
+    (page.dataLayer ??= []).push(values);
+    return true;
+  }
+
+  return {
+    countPage(name) {
+      const path = pathOfPage(name, docsPaths);
+      if (path === null) {
+        return false;
+      }
+      const isCounted = send({
+        event: "page_counted",
+        page_name: name,
+        page_address: `${usageSiteOrigin}${path}`,
+        page_referrer: pageReferrer,
+      });
+      if (isCounted) {
+        // The next page was reached from this one, which nobody is told.
+        pageReferrer = "";
+      }
+      return isCounted;
+    },
+    countAction(name, ...givenKind) {
+      if (!Object.hasOwn(actionNames, name)) {
+        return false;
+      }
+      const kind = (givenKind as readonly string[])[0];
+      const kinds: readonly string[] = actionNames[name];
+      const isKnownKind = kinds.length === 0 ? kind === undefined : kinds.includes(kind ?? "");
+      if (!isKnownKind) {
+        return false;
+      }
+      // The data layer keeps old values, so an action without a kind says so.
+      return send({ event: "action_counted", action_name: name, action_kind: kind ?? "" });
+    },
+  };
+}

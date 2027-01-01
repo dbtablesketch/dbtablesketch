@@ -1650,5 +1650,9 @@
   {
     "feature": "WS-10",
     "noDocs": "It is about the website itself, which a reader sees without help."
+  },
+  {
+    "feature": "WS-11",
+    "noDocs": "It is about the website itself, which has a page of its own about it."
   }
 ]

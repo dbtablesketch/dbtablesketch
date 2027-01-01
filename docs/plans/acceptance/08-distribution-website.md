@@ -97,7 +97,7 @@ Phase 0.
 Phase 1.
 
 - [x] WS-02.1 The landing page has the sections in `07-site.md`, Landing page, in that order, each describing only what works today: hero, screenshots, the two editions, import and export, drawing and writing, AI, presenting, databases, features, working together on a server, the comparison of every feature, open source and the footer. The sections about a server show only with a release that has a Docker image (WS-07.9). The quick start and the numbers were left out (owner, 2026-12-30), and so were the templates (owner, 2027-01-01). (#636, reworded with #280)
-- [x] WS-02.2 Animations respect reduced motion, and the page loads nothing from other sites and sets no cookies, apart from the analytics beacon the host adds to the live site (Cloudflare Web Analytics, which the owner keeps on, 2026-12-16). (#636, #739)
+- [x] WS-02.2 Animations respect reduced motion, and the page loads nothing from other sites and sets no cookies, apart from the analytics beacon the host adds to the live site (Cloudflare Web Analytics, which the owner keeps on, 2026-12-16) and, after the visitor agrees, the usage analytics of WS-11. (#636, #739, reworded with #1568)
 - [x] WS-02.3 The databases, formats and the SQL examples on the landing page come from the same source as the app's, or a test checks them against the app's own lists and what its core writes today; the comparison of every feature names each database and each import and export format. (#636, reworded with #280)
 
 ## WS-03 Docs pages with search
@@ -170,3 +170,14 @@ Phase 1.
 - [x] WS-10.1 Playwright checks every page loads under the base path and every internal link resolves. (#501)
 - [x] WS-10.2 axe finds no violations on the landing page and a docs page. (#501)
 - [x] WS-10.3 Lighthouse CI budgets (performance, accessibility, best practices, SEO at least 90) pass for the landing page. (#501)
+
+## WS-11 Usage analytics
+
+Phase 4b (owner, 2027-01-01). Plan: [02-feature-inventory.md](../02-feature-inventory.md), decision: [D41](../04-decisions.md#d41-usage-analytics).
+
+- [ ] WS-11.1 Only the published website and its app have usage analytics, and only with both IDs set, the container's (`GTM-...`) and the measurement's (`G-...`). A build for a server, a development build, a pull request's build and a build without an ID, or with one of another form, have no question, load no code of it and ask Google for nothing.
+- [ ] WS-11.2 Before the visitor agrees nothing is asked of Google and no cookie is set. There is one question for the website and the app together, with Accept and No thanks side by side and equally easy; the keyboard reaches it, axe finds no violations on it, and it covers no control of the editor. Embeds and a browser with Global Privacy Control are not asked and not counted, and where the browser blocks storage the visit is not counted either.
+- [ ] WS-11.3 The choice can be changed at any time, from the website's footer and the app's Preferences. Taking it back stops the counting at once and deletes the cookies it set.
+- [ ] WS-11.4 Only names from fixed lists are sent: the page or tool, and the action with its kind. A diagram's name, id and content, a page's title, what follows `?` or `#` in an address, and where on our own site somebody came from are never sent; of another site only its origin is.
+- [ ] WS-11.5 The container's settings are in the repository as a file that Tag Manager imports, and a test checks that its tags read only what WS-11.4 allows.
+- [ ] WS-11.6 A page of the website says what is counted, with what, which cookies there are and how to change the choice.
