@@ -27,15 +27,21 @@ import {
   withTagCheckout,
 } from "./site-versions";
 
-/** The settings of a version's app, in static mode under the version's own base path. */
+/**
+ * The settings of a version's app, in static mode under the version's own base path. With
+ * PUBLIC_OFFLINE_APP=false the app removes its service worker (PG-18.8): named here, so that a tag's
+ * app that was kept with the worker is not taken for the one without.
+ */
 export function appBuildEnvironment(
   versionBasePath: string,
   appChannel: string,
+  offlineAppSetting = process.env.PUBLIC_OFFLINE_APP ?? "",
 ): Record<string, string> {
   return {
     PUBLIC_BASE_PATH: `${versionBasePath}/app`,
     PUBLIC_APP_MODE: "static",
     PUBLIC_APP_CHANNEL: appChannel,
+    ...(offlineAppSetting === "" ? {} : { PUBLIC_OFFLINE_APP: offlineAppSetting }),
   };
 }
 

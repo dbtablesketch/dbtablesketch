@@ -240,6 +240,11 @@ As in SendMock:
 - The app of a tag is built with the packages, Rust and `wasm-bindgen` the tag
   pins (`scripts/build-tagged-app.ts`) and kept in CI's cache by the tag's
   commit and the build's settings, since it never changes
+- Each app has a web app manifest and a service worker of its own, with its path
+  in the cache's name (PG-18); the website's pages have neither. The repository
+  variable `OFFLINE_APP=false` builds both apps with a worker that removes itself
+  (`08-releases.md`, Taking the service worker back), and is part of the name a
+  tag's app is kept under
 - The apps are on one origin, so the beta at `/next/app/` puts `next-` in front
   of every name it keeps something under in the browser
   (`apps/web/src/lib/storage/storage-names.ts`), and a diagram goes from one app

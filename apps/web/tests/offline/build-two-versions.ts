@@ -1,5 +1,5 @@
-// Builds the app twice for the tests of the installed app, each into a folder of its own
-// (app-versions.ts). Run it before `bun run test:offline`; it needs the WebAssembly modules.
+// Builds the app for the tests of the installed app: two versions, and one that takes the worker
+// back, each into a folder of its own (app-versions.ts). Run it before `bun run test:offline`; it needs the WebAssembly modules.
 //
 //     bun run build:offline-versions
 import { execFileSync } from "node:child_process";
@@ -19,7 +19,7 @@ function scriptNamesOf(buildFolder: string): string[] {
     .filter((fileName) => fileName.endsWith(".js"));
 }
 
-for (const [versionName, { commit, buildFolder }] of Object.entries(appVersions)) {
+for (const [versionName, { commit, buildFolder, hasOfflineApp }] of Object.entries(appVersions)) {
   execFileSync(
     "bunx",
     ["--bun", "vite", "build", "--config", "tests/offline/vite-version.config.ts"],
@@ -33,6 +33,7 @@ for (const [versionName, { commit, buildFolder }] of Object.entries(appVersions)
         PUBLIC_APP_CHANNEL: "dev",
         PUBLIC_APP_COMMIT: commit,
         PUBLIC_APP_RELEASE_TAG: "",
+        PUBLIC_OFFLINE_APP: String(hasOfflineApp),
         OFFLINE_TEST_VERSION: versionName,
       },
     },

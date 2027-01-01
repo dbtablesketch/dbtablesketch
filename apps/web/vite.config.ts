@@ -21,6 +21,7 @@ import {
   serviceWorkerFile,
   withFilesOfBuild,
 } from "./src/lib/features/offline-app/files-of-build.ts";
+import { hasOfflineAppFromBuildSetting } from "./src/lib/features/offline-app/offline-app-setting.ts";
 import { withOriginTrialToken } from "./src/lib/origin-trial.ts";
 import { withRobotsOfSite } from "./src/lib/page-robots.ts";
 import {
@@ -37,6 +38,9 @@ const uiFolder = fileURLToPath(new URL("../../packages/ui/src", import.meta.url)
 const uiLibrary = `${uiFolder}/lib`;
 const basePath = process.env.PUBLIC_BASE_PATH ?? "";
 const appMode = appModeFromBuildSetting(process.env.PUBLIC_APP_MODE);
+/** False for a build that takes the static app's service worker back (PG-18.8). */
+const hasOfflineApp =
+  hasOfflineAppFromBuildSetting(process.env.PUBLIC_OFFLINE_APP) && appMode === "static";
 const wasmModulesFolder = fileURLToPath(new URL("./src/lib/core/wasm-modules", import.meta.url));
 
 /** The core's own module of this build (D26): the core with live editing for a server alone. */
@@ -208,6 +212,17 @@ function withWebAppManifest(page: string, buildFolder: string): string {
   return withManifestLink(page, basePath);
 }
 
+/**
+ * The worker's file: a path without one gives a build without a worker, as a server's has to be
+ * (D33). A static build always has one, since a browser that got a worker asks for it again.
+ */
+function serviceWorkerSource(): string {
+  if (appMode === "server") {
+    return "src/no-service-worker";
+  }
+  return hasOfflineApp ? "src/service-worker" : "src/service-worker/remove-offline-app";
+}
+
 /** Names every file of the finished build in its service worker, which keeps them (PG-18.3). */
 function listFilesInServiceWorker(buildFolder: string): void {
   const filePaths = readdirSync(buildFolder, { recursive: true, withFileTypes: true })
@@ -241,7 +256,7 @@ function staticFilesAdapter(): Adapter {
       if (page !== writtenPage) {
         writeFileSync(pageFile, page);
       }
-      if (appMode === "static") {
+      if (hasOfflineApp) {
         listFilesInServiceWorker(buildFolder);
       }
     },
@@ -262,12 +277,9 @@ export default defineConfig({
       // Absolute asset paths: deep links (and the ?route= restore) load the app from any path.
       paths: { base: basePath as "" | `/${string}`, relative: false },
       version: { name: buildName },
-      // The app registers its worker itself, once it is idle (register-offline-app.ts). A path
-      // without a file gives a build without a worker, as a server's has to be (D33).
+      // The app registers its worker itself, once it is idle (register-offline-app.ts).
       serviceWorker: { register: false },
-      files: {
-        serviceWorker: appMode === "static" ? "src/service-worker" : "src/no-service-worker",
-      },
+      files: { serviceWorker: serviceWorkerSource() },
     }),
   ],
   worker: {
@@ -305,6 +317,7 @@ export default defineConfig({
     __APP_COMMIT__: JSON.stringify(sourceValues.commit),
     __APP_BUILD_NAME__: JSON.stringify(buildName),
     __APP_RELEASE_TAG__: JSON.stringify(sourceValues.releaseTag),
+    __HAS_OFFLINE_APP__: JSON.stringify(hasOfflineApp),
     __HAS_DESIGN_PREVIEW__: JSON.stringify(hasDesignPreview()),
   },
   resolve: {
