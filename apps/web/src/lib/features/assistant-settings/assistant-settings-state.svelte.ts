@@ -12,6 +12,8 @@ import {
 } from "#lib/server-api/assistant-settings-client.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
+import { testFailureLines, type TestRequestResult } from "./test-failure-lines.ts";
+
 /** What the section asks for and tells. */
 export type AssistantSettingsPorts = {
   readSettings(): Promise<AssistantSettings>;
@@ -34,9 +36,6 @@ export type AssistantForm = {
   reasoningEffort: string;
   messagesPerDay: string;
 };
-
-export type TestRequestResult =
-  { kind: "passed"; model: string } | { kind: "failed"; lines: string[] };
 
 const emptyForm: AssistantForm = {
   isEnabled: false,
@@ -153,7 +152,10 @@ export class AssistantSettingsState {
       this.testResult = { kind: "passed", model: await this.#ports.sendTestRequest() };
     } catch (error) {
       if (!this.#leaveWhenForbidden(error)) {
-        this.testResult = { kind: "failed", lines: this.#testFailureLines(error) };
+        this.testResult = {
+          kind: "failed",
+          lines: testFailureLines(error, this.#unexpectedAnswer),
+        };
       }
     } finally {
       this.isSendingTest = false;
@@ -238,28 +240,6 @@ export class AssistantSettingsState {
     if (Object.keys(fieldErrors).length === 0) {
       this.formProblem = problemMessageOf(error, this.#unexpectedAnswer);
     }
-  }
-
-  /** The step that failed, what the admin can do, and the provider's status and code. */
-  #testFailureLines(error: unknown): string[] {
-    const lines = [problemMessageOf(error, this.#unexpectedAnswer)];
-    if (error instanceof AuthRequestError && error.code === "assistant_failed") {
-      const { step, status, provider_code: code } = error.details;
-      const stepLine = typeof step === "string" ? labels.failedSteps[step] : undefined;
-      if (stepLine !== undefined) {
-        lines.unshift(stepLine);
-      }
-      if (typeof status === "number") {
-        lines.push(
-          typeof code === "string"
-            ? labels.providerStatusAndCode(status, code)
-            : labels.providerStatus(status),
-        );
-      } else if (typeof code === "string") {
-        lines.push(labels.providerCode(code));
-      }
-    }
-    return lines;
   }
 
   #leaveWhenForbidden(error: unknown): boolean {

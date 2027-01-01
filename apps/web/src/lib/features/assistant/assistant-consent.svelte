@@ -41,7 +41,11 @@
   >
     {hasProviderChanged ? labels.changedHeading(provider.host) : labels.heading(provider.host)}
   </h2>
-  <p class="text-xs text-muted-foreground">{labels.provider(provider.model)}</p>
+  <p class="text-xs text-muted-foreground">
+    {provider.keyOwner === "own"
+      ? labels.ownProvider(provider.model)
+      : labels.provider(provider.model)}
+  </p>
   <div class="text-xs text-muted-foreground">
     <p>{labels.sentHeading}</p>
     <ul class="list-disc ps-5">

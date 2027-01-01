@@ -129,6 +129,12 @@ pub enum AuditKind {
     AccountApiTokenCreated,
     /// Somebody revoked such a token.
     AccountApiTokenRevoked,
+    /// Somebody gave a key of their own for the assistant (AI-13.7).
+    AccountAiKeySet,
+    /// Somebody changed it, its provider, its model or whether it is used.
+    AccountAiKeyChanged,
+    /// Somebody deleted it.
+    AccountAiKeyDeleted,
     /// Somebody signed in.
     SignedIn,
     /// Somebody tried to sign in to an account and gave a wrong password, or the right one of a
@@ -178,7 +184,7 @@ const fn of_instance(name: &'static str, subject: AuditSubject) -> AuditKindEntr
 
 impl AuditKind {
     /// Every kind, for reading one by its name.
-    pub const ALL: [Self; 50] = [
+    pub const ALL: [Self; 53] = [
         Self::TeamRenamed,
         Self::TeamDeleted,
         Self::MemberJoined,
@@ -219,6 +225,9 @@ impl AuditKind {
         Self::AccountInvitationRevoked,
         Self::AccountApiTokenCreated,
         Self::AccountApiTokenRevoked,
+        Self::AccountAiKeySet,
+        Self::AccountAiKeyChanged,
+        Self::AccountAiKeyDeleted,
         Self::SignedIn,
         Self::SignInFailed,
         Self::SignedOutEverywhere,
@@ -275,6 +284,9 @@ impl AuditKind {
             Self::AccountInvitationRevoked => of_instance("account_invitation_revoked", Invitation),
             Self::AccountApiTokenCreated => of_instance("account_api_token_created", ApiToken),
             Self::AccountApiTokenRevoked => of_instance("account_api_token_revoked", ApiToken),
+            Self::AccountAiKeySet => of_instance("account_ai_key_set", User),
+            Self::AccountAiKeyChanged => of_instance("account_ai_key_changed", User),
+            Self::AccountAiKeyDeleted => of_instance("account_ai_key_deleted", User),
             Self::SignedIn => of_instance("signed_in", User),
             Self::SignInFailed => of_instance("sign_in_failed", User),
             Self::SignedOutEverywhere => of_instance("signed_out_everywhere", User),

@@ -26,6 +26,7 @@ async function expectNoAssistantHere(page: Page): Promise<void> {
   await expect(assistantTab(page)).toHaveCount(0);
   await expect(assistantPanel(page)).toHaveCount(0);
   await expect(page.getByText(/assistant/i)).toHaveCount(0);
+  await expect(page.getByText(/own AI key/i)).toHaveCount(0);
   await expect(page.locator('[aria-label*="ssistant"], [title*="ssistant"]')).toHaveCount(0);
 }
 

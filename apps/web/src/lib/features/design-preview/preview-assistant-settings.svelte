@@ -4,10 +4,11 @@
 
   import AssistantSection from "#lib/features/assistant-settings/assistant-section.svelte";
   import { AssistantSettingsState } from "#lib/features/assistant-settings/assistant-settings-state.svelte.ts";
+  import { OwnKeyRulesState } from "#lib/features/assistant-settings/own-key-rules-state.svelte.ts";
   import SettingsFrame from "#lib/features/settings/settings-frame.svelte";
   import { messages } from "#lib/i18n/en.ts";
 
-  import { previewAssistantPorts } from "./preview-assistant-settings.ts";
+  import { previewAssistantPorts, previewOwnKeyRulesPorts } from "./preview-assistant-settings.ts";
 
   let { viewName }: { viewName: string } = $props();
 
@@ -18,10 +19,13 @@
     previewAssistantPorts(openedView),
     messages.accountPages.unexpectedAnswer,
   );
+  const rulesPorts = previewOwnKeyRulesPorts(openedView);
+  const ownKeyRules =
+    rulesPorts && new OwnKeyRulesState(rulesPorts, messages.accountPages.unexpectedAnswer);
   void openView();
 
   async function openView() {
-    await assistantState.load();
+    await Promise.all([assistantState.load(), ownKeyRules?.load()]);
     if (openedView.startsWith("test-")) {
       await assistantState.sendTest();
     }
@@ -37,5 +41,7 @@
 </script>
 
 <SettingsFrame {sections}>
-  <AssistantSection {assistantState} />
+  <div class="grid gap-6">
+    <AssistantSection {assistantState} {ownKeyRules} />
+  </div>
 </SettingsFrame>

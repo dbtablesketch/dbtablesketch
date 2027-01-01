@@ -13,6 +13,7 @@ use crate::features::api::request_limit::RequestLimiter;
 use crate::features::api_tokens::repository::ApiTokenRepository;
 use crate::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
 use crate::features::assistant::open_answers::OpenAnswers;
+use crate::features::assistant::own_keys::repository::OwnKeyRepository;
 use crate::features::assistant::provider::AssistantProvider;
 use crate::features::assistant::repository::AssistantSettingsRepository;
 use crate::features::assistant::settings::GivenAssistantSettings;
@@ -159,6 +160,8 @@ pub struct AppState {
     pub assistant_settings: Arc<dyn AssistantSettingsRepository>,
     /// Where the numbers of the assistant's use are stored (AI-11.8).
     pub assistant_usage: Arc<dyn AssistantUsageRepository>,
+    /// Where people's own AI keys are stored (AI-13).
+    pub own_keys: Arc<dyn OwnKeyRepository>,
     /// Where the audit log is read, and old events are deleted (SV-12).
     pub audit: Arc<dyn AuditRepository>,
     /// The key the instance's secrets are encrypted with (`DBTABLESKETCH_SECRET_KEY` or `secret.key`,
@@ -270,6 +273,7 @@ impl AppState {
             instance_settings: database.instance_settings,
             assistant_settings: database.assistant_settings,
             assistant_usage: database.assistant_usage,
+            own_keys: database.own_keys,
             audit: database.audit,
             instance_key: InstanceKey::of_this_process(),
             given_email_settings: Arc::new(GivenEmailSettings::default()),

@@ -65,6 +65,8 @@ environment variable, then the file.
 | `DBTABLESKETCH_ASSISTANT_MAX_ANSWER_TOKENS` | Not set | The longest answer in tokens, 1000 to 128000. Without it, 16000 |
 | `DBTABLESKETCH_ASSISTANT_REASONING_EFFORT` | Not set | The reasoning effort an `openai_compatible` provider is asked for, such as `low`. Without it, none is sent |
 | `DBTABLESKETCH_ASSISTANT_MESSAGES_PER_DAY` | Not set | How many messages each person can send in a day, 1 to 10000. Without it, there is no limit |
+| `DBTABLESKETCH_ASSISTANT_OWN_KEYS_ALLOWED` | Not set | Whether people can use an AI key of their own: `true` or `false`. Without it, they can |
+| `DBTABLESKETCH_ASSISTANT_OWN_KEY_ADDRESSES` | Not set | The addresses people can choose for a key of their own, beside OpenAI and Anthropic. Each is a name, a kind and an address with a vertical bar between them, and a `;` stands between two |
 | `DBTABLESKETCH_LOG_FORMAT` | `text` | `text`, or `json` for one JSON object per line |
 | `DBTABLESKETCH_LOG_LEVEL` | `info` | How much is logged: `error`, `warn`, `info`, `debug` or `trace`, from least to most |
 | `DBTABLESKETCH_CONFIG` | Not set | The path of a settings file |

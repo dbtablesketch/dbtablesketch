@@ -1,9 +1,10 @@
 // What a text could have done to a page that the app did not mean (DS-10.2, AI-01.8), wherever it shows.
 import type { Operation } from "@dbtablesketch/core-protocol";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import { attackTexts } from "../../src/lib/features/discussions/message-text/attack-texts";
 import { reviewList } from "../e2e/change-review-pages";
+import { assistantPanel } from "./assistant-steps";
 
 /** Notes each dialog and each request to another origin. Call it before anything could cause one. */
 export function followAttacks(
@@ -46,6 +47,14 @@ export function readTracesOfAttacks(page: Page): Promise<string[]> {
       )
       .map((element) => element.outerHTML.slice(0, 200)),
   );
+}
+
+/** The assistant's panel has one link, the app's own to the person's key (AI-13.4), and none of a text. */
+export async function expectNoLinkOfAttacks(page: Page): Promise<void> {
+  const links = assistantPanel(page).getByRole("link");
+  await expect(links).toHaveCount(1);
+  await expect(links).toHaveText("Change");
+  await expect(links).toHaveAttribute("href", "/settings/account#own-ai-key");
 }
 
 export const imageText = "<img src=x onerror=alert(1)>";

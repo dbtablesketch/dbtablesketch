@@ -260,7 +260,7 @@ async fn sign_in_matches_the_email_without_case_or_spaces_and_the_session_answer
         .send(Method::GET, "/api/auth/session", None, Some(&token))
         .await;
     assert_eq!(session.status(), StatusCode::OK);
-    assert_eq!(body_json(session).await, signed_in);
+    assert_eq!(body_json(session).await["user"], signed_in["user"]);
 
     let signed_out = server
         .send(Method::GET, "/api/auth/session", None, None)

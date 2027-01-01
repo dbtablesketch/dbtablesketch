@@ -12,6 +12,11 @@
     label: string;
     value: string;
     type?: "text" | "email" | "password";
+    /**
+     * Hides what is typed, for a secret that is no password of this site: the browser offers to keep what
+     * is typed into a password field.
+     */
+    isSecret?: boolean;
     autocomplete: HTMLInputAttributes["autocomplete"];
     hint?: string;
     /** The field's error message, shown under it and marking the input invalid. */
@@ -28,6 +33,7 @@
     label,
     value = $bindable(),
     type = "text",
+    isSecret = false,
     autocomplete,
     hint,
     error = null,
@@ -52,6 +58,7 @@
     bind:value
     bind:ref={input}
     {autocomplete}
+    class={isSecret ? "[-webkit-text-security:disc]" : undefined}
     spellcheck="false"
     disabled={isDisabled}
     readonly={isReadOnly}

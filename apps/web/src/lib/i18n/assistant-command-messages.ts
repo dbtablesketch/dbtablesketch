@@ -5,6 +5,9 @@ export const assistantCommandMessages = {
   assistant: "Assistant",
   ask: "Ask the assistant",
   askLine: "Ask about this diagram, or say what to add or change.",
+  /** Where there is no assistant yet and a key of one's own would bring one (AI-13.6). */
+  useOwnKey: "Use your own AI key",
+  useOwnKeyLine: "Set a key that you pay for, and ask an assistant about your diagrams.",
   /** The four things people ask first (AI-02). */
   quickActions: {
     group: "Quick actions",

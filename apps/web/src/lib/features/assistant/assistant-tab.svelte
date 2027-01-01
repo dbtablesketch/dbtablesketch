@@ -9,6 +9,7 @@
 
   import type { EditorAssistant } from "./editor-assistant.svelte.ts";
   import type { NamedGroup, NamedTable } from "./named-table.ts";
+  import { ownKeySettingsAddress } from "./own-key-settings-address.ts";
 
   type Props = {
     assistant: EditorAssistant;
@@ -40,7 +41,14 @@
 
 {#if assistant.opened}
   {@const { AssistantPanel, chat } = assistant.opened}
-  <AssistantPanel {chat} {tables} {groups} {onLocateTable} opening={assistant.opening} />
+  <AssistantPanel
+    {chat}
+    {tables}
+    {groups}
+    {onLocateTable}
+    opening={assistant.opening}
+    keySettingsAddress={ownKeySettingsAddress()}
+  />
 {:else}
   <div class="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm">
     {#if assistant.hasFailed}

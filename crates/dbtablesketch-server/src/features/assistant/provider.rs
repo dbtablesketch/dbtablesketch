@@ -12,7 +12,7 @@ use async_trait::async_trait;
 use futures_util::Stream;
 use serde_json::Value;
 
-use super::settings::{AssistantSettings, ProviderKey, ProviderServer};
+use super::settings::{AssistantSettings, DEFAULT_MAX_ANSWER_TOKENS, ProviderKey, ProviderServer};
 use crate::config::SecretSetting;
 
 /// The provider one question goes to, and its bounds.
@@ -45,6 +45,18 @@ impl AskedProvider {
             max_answer_tokens: settings.max_answer_tokens,
             reasoning_effort: settings.reasoning_effort.clone(),
         })
+    }
+
+    /// The provider a person chose, with their own key. Its bounds are the server's: the admin chose
+    /// theirs for another model, which this one may refuse.
+    pub fn of_person(server: ProviderServer, model: String, provider_key: SecretSetting) -> Self {
+        Self {
+            server,
+            model,
+            provider_key: Some(provider_key),
+            max_answer_tokens: DEFAULT_MAX_ANSWER_TOKENS,
+            reasoning_effort: String::new(),
+        }
     }
 }
 

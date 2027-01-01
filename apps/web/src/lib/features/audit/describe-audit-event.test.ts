@@ -168,6 +168,18 @@ test.each<[string, Partial<AuditEvent>, string]>([
     "Mara changed the setting Assistant, Key",
   ],
   [
+    "setting_changed",
+    {
+      subject: {
+        type: "setting",
+        id: "assistant.own_keys_allowed",
+        name: null,
+        isDeleted: false,
+      },
+    },
+    "Mara changed the setting Assistant, People can use their own key",
+  ],
+  [
     "signed_in",
     { person: ben, details: { way: "provider" } },
     "Ben signed in at the sign-in provider",
@@ -225,6 +237,21 @@ test.each<[string, Partial<AuditEvent>, string]>([
     "account_api_token_revoked",
     { subject: apiToken, concernedPerson: mara, details: { api_token: scriptToken } },
     "Mara revoked the API token Schema script for their own diagrams",
+  ],
+  [
+    "account_ai_key_set",
+    { subject: { type: "user", ...mara, isDeleted: false }, details: { ai_provider: "OpenAI" } },
+    "Mara added an AI key of their own for OpenAI",
+  ],
+  [
+    "account_ai_key_changed",
+    { subject: { type: "user", ...mara, isDeleted: false }, details: { ai_provider: "Anthropic" } },
+    "Mara changed their own AI key for Anthropic",
+  ],
+  [
+    "account_ai_key_deleted",
+    { subject: { type: "user", ...mara, isDeleted: false }, details: {} },
+    "Mara deleted their own AI key for an unknown provider",
   ],
   ["account_suspended", {}, "Mara suspended the account of Ben"],
   ["account_unsuspended", {}, "Mara ended the suspension of the account of Ben"],

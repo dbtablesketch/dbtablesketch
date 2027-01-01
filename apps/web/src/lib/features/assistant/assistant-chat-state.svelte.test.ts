@@ -203,6 +203,7 @@ test("AI-06.1 a question waits for the editor's changes and has the revision wit
   await settle();
   expect(answers[0]?.question).toEqual({
     providerHost: provider.host,
+    keyOwner: "instance",
     revision: 12,
     messages: [{ author: "person", text: "Explain it." }],
     selectedTableIds: ["posts"],
@@ -1053,7 +1054,7 @@ test("AI-01.6 nothing is sent before the person agrees, and a changed provider a
   expect(chat.consent).toBe("needed");
   expect(answers).toHaveLength(0);
   chat.giveConsent();
-  expect(keepConsent).toHaveBeenLastCalledWith(provider.host);
+  expect(keepConsent).toHaveBeenLastCalledWith(provider);
 
   const answer = await send("A shop");
   await answer.give(refusal("provider_changed"));
@@ -1065,8 +1066,40 @@ test("AI-01.6 nothing is sent before the person agrees, and a changed provider a
   await settle();
   expect(answers).toHaveLength(1);
   chat.giveConsent();
-  expect(keepConsent).toHaveBeenLastCalledWith(newProvider.host);
+  expect(keepConsent).toHaveBeenLastCalledWith(newProvider);
   expect((await send("A shop")).question.providerHost).toBe(newProvider.host);
+});
+
+test("AI-13.4 another's key at the same host asks again, and what was left of the instance's messages is gone", async () => {
+  const ownProvider: AssistantProvider = { ...provider, keyOwner: "own" };
+  const { chat, answers, keepConsent, send } = openChat({
+    provider: { ...provider, keyOwner: "instance" },
+    messagesLeft: 3,
+    readProvider: async () => ownProvider,
+  });
+  const answer = await send("A shop");
+  expect(answer.question.keyOwner).toBe("instance");
+  await answer.give(refusal("provider_changed"));
+  expect(chat.consent).toBe("provider_changed");
+  expect(chat.messagesLeft).toBeNull();
+  chat.send();
+  await settle();
+  expect(answers).toHaveLength(1);
+  chat.giveConsent();
+  expect(keepConsent).toHaveBeenLastCalledWith(ownProvider);
+  expect((await send("A shop")).question.keyOwner).toBe("own");
+});
+
+test("AI-13.4 what fails with one's own key says so to the person, and is not asked again", async () => {
+  const { chat, answers, send } = openChat({ provider: { ...provider, keyOwner: "own" } });
+  for (const code of ["assistant_key_refused", "assistant_out_of_credit", "not_found"] as const) {
+    const answer = await send("A shop");
+    await answer.give(refusal(code));
+    expect(chat.problem).toBe(assistantMessages.ownKeyProblems[code]);
+    chat.draft = "";
+  }
+  expect(answers).toHaveLength(3);
+  expect(chat.consent).toBe("given");
 });
 
 test("AI-01.6 no agreement is asked for while the new host is not known", async () => {
@@ -1158,7 +1191,7 @@ test("AI-11.3 every code has a sentence of its own, and an unknown one has one t
     "unreachable",
     "answer_broke_off",
   ];
-  const sentences = codes.map(problemText);
+  const sentences = codes.map((code) => problemText(code));
   expect(new Set(sentences).size).toBe(codes.length);
   expect(sentences).not.toContain(assistantMessages.unknownProblem);
   expect(problemText("of_a_newer_server")).toBe(assistantMessages.unknownProblem);

@@ -19,8 +19,17 @@ export const fakeProvider: AssistantProvider = {
   model: "example-model",
 };
 
+/** The provider that a person chose for a key of their own (AI-13.4). */
+const fakeOwnProvider: AssistantProvider = {
+  host: "models.example.net",
+  model: "own-example-model",
+  keyOwner: "own",
+};
+
 export type FakeChat = {
   messages: ChatMessage[];
+  /** `fakeProvider` when it is left out. */
+  provider?: AssistantProvider;
   draft?: string;
   consent?: "needed" | "provider_changed";
   problem?: string;
@@ -229,6 +238,33 @@ const chats: Record<string, () => FakeChat> = {
       answer({ text: wordsText }),
     ],
     messagesLeft: 3,
+  }),
+  // Whose key is used, above the messages (AI-13.4): one's own, or the instance's in its place.
+  "assistant-own-key": () => ({
+    messages: [question, answer({ text: wordsText })],
+    provider: fakeOwnProvider,
+  }),
+  "assistant-server-key": () => ({
+    messages: [question, answer({ text: wordsText })],
+    provider: { ...fakeProvider, keyOwner: "instance" },
+    messagesLeft: 3,
+  }),
+  "assistant-own-key-consent": () => ({
+    messages: [],
+    provider: fakeOwnProvider,
+    consent: "needed",
+  }),
+  "assistant-own-key-refused": () => ({
+    messages: [],
+    provider: fakeOwnProvider,
+    draft: question.text,
+    problem: assistantMessages.ownKeyProblems.assistant_key_refused,
+  }),
+  "assistant-own-key-out-of-credit": () => ({
+    messages: [],
+    provider: fakeOwnProvider,
+    draft: question.text,
+    problem: assistantMessages.ownKeyProblems.assistant_out_of_credit,
   }),
   "assistant-writing": () => ({
     messages: [question, answer({ text: beginning.slice(0, 90), status: "writing" })],

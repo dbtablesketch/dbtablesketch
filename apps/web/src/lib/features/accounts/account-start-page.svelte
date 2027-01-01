@@ -5,6 +5,7 @@
   import { page } from "$app/state";
 
   import { forgetAssistantChats } from "#lib/features/assistant/forget-chats.ts";
+  import OwnKeyStartSection from "#lib/features/assistant-settings/own-key-start-section.svelte";
   import { goToSignIn } from "#lib/features/settings/go-to-sign-in.ts";
 
   import { useSettingsSession } from "#lib/features/settings/settings-session.svelte.ts";
@@ -28,4 +29,8 @@
     });
   }}
   onSessionEnded={goToSignIn}
-/>
+>
+  {#snippet ownKeySection()}
+    <OwnKeyStartSection />
+  {/snippet}
+</AccountPage>

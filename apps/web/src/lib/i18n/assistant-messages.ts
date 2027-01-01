@@ -38,6 +38,8 @@ export const assistantMessages = {
     heading: (host: string) => `Your messages go to ${host}`,
     changedHeading: (host: string) => `Your messages now go to ${host}`,
     provider: (model: string) => `The admin of this instance chose it, with the model ${model}.`,
+    ownProvider: (model: string) =>
+      `You chose it in your settings, with the model ${model}. Your own key pays for your questions.`,
     sentHeading: "Each message sends:",
     sent: [
       "the messages of this chat, yours and the assistant's",
@@ -75,6 +77,9 @@ export const assistantMessages = {
   characterCount: (count: number, longest: number) =>
     `${count.toLocaleString("en")} of ${longest.toLocaleString("en")} characters`,
   provider: (host: string, model: string) => `${model} at ${host}`,
+  /** Whose key asks, before the provider (AI-13.4). */
+  keyOwners: { own: "Your own key:", instance: "The server's AI:" },
+  changeKey: "Change",
   messagesLeft: (count: number) => `${counted(count, ["message", "messages"])} left today`,
   limitReached: (endsAt: Date | null) =>
     endsAt === null
@@ -188,6 +193,20 @@ export const assistantMessages = {
     assistant_timeout: "The assistant took too long to answer. Try again, or ask for less at once.",
     assistant_unreachable:
       "This server got no answer from the assistant's provider. Try again later. If that does not help, tell the admin of this instance.",
+  },
+
+  /** Those that say something else with a key of one's own, which the person can help (AI-13.4). */
+  ownKeyProblems: {
+    assistant_key_refused:
+      "The provider refused your own key. Check or replace it in your settings.",
+    assistant_out_of_credit:
+      "Your account at the provider is out of credit or at its limit. Add credit there, or change your settings.",
+    assistant_model_missing:
+      "The provider does not have the model you chose, or not for your key. Change it in your settings.",
+    assistant_request_refused:
+      "The provider did not take this request. Start a new chat and ask for less at once. If that does not help, choose another model in your settings.",
+    not_found:
+      "Your own key is not used any more, or you can no longer open this diagram. Your settings say why.",
   },
 
   /** The same for what this server refuses or cannot do, by its code. */

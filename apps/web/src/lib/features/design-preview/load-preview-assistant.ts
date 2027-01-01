@@ -2,6 +2,7 @@
 // build's constants are read here, as in load-preview-discussions.ts, so the static build has none of it
 // (AI-01.4).
 import { createAssistantCommands } from "#lib/features/assistant/assistant-commands.ts";
+import { createOwnKeyCommand } from "#lib/features/assistant/own-key-command.ts";
 import {
   AssistantOpening,
   type AssistantLayout,
@@ -41,3 +42,9 @@ function createAccess(
 
 export const createPreviewAssistantAccess =
   __APP_MODE__ === "server" || import.meta.env.MODE === "development" ? createAccess : undefined;
+
+/** The AI menu's Use your own AI key without an assistant (AI-13.6), in the same builds. */
+export const createPreviewOwnKeyCommand =
+  __APP_MODE__ === "server" || import.meta.env.MODE === "development"
+    ? createOwnKeyCommand
+    : undefined;
