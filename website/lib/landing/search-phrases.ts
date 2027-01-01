@@ -9,7 +9,8 @@ export type SearchPhrase = { phrase: string; where: SearchPhrasePlace };
 
 /** Upper and lower case do not matter. */
 export const searchPhrases: readonly SearchPhrase[] = [
-  { phrase: "free, open source ER diagram tool", where: "title" },
+  { phrase: "free online ER diagram tool", where: "title" },
+  { phrase: "open source", where: "title" },
   { phrase: "ER diagram editor", where: "heading" },
   { phrase: "SQL to ER diagram", where: "heading" },
   { phrase: "write it in DBML", where: "heading" },
@@ -17,6 +18,7 @@ export const searchPhrases: readonly SearchPhrase[] = [
   { phrase: "PostgreSQL and MySQL ER diagrams", where: "heading" },
   { phrase: "database design tool", where: "heading" },
   { phrase: "free, open source ER diagram tool", where: "text" },
+  { phrase: "online database diagram", where: "text" },
   { phrase: "database schema designer", where: "text" },
   { phrase: "visualize your database schema", where: "text" },
   { phrase: "DBML editor", where: "text" },

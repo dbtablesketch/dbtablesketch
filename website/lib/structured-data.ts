@@ -1,6 +1,7 @@
 // What the landing page says about the app in schema.org's words, for search engines. Only facts
 // the page shows too: no ratings, no invented numbers.
 import { repositoryUrl } from "./community-links";
+import type { DocsTrailStep } from "./docs/docs-trail";
 import type { ShownRelease } from "./download/shown-release";
 import { namesInSentence, supportedDatabases } from "./landing/product-facts";
 import { siteDescription } from "./page-metadata";
@@ -24,6 +25,8 @@ const appFeatures: readonly string[] = [
 /** Two of the showcase's pictures, in public/landing. */
 const screenshotFiles: readonly string[] = ["canvas-light.webp", "code-light.webp"];
 
+const projectId = `${siteAddress}/#project`;
+
 export function appStructuredData(shownRelease: Pick<ShownRelease, "version"> | null) {
   return {
     "@context": "https://schema.org",
@@ -33,6 +36,16 @@ export function appStructuredData(shownRelease: Pick<ShownRelease, "version"> | 
         "@id": `${siteAddress}/#website`,
         name: "DBTableSketch",
         url: pageAddress("/"),
+        publisher: { "@id": projectId },
+      },
+      {
+        // A project in schema.org's words is a kind of organization: there is no company behind it.
+        "@type": "Project",
+        "@id": projectId,
+        name: "DBTableSketch",
+        url: pageAddress("/"),
+        logo: `${siteAddress}/icon1.png`,
+        sameAs: [repositoryUrl],
       },
       {
         "@type": "SoftwareApplication",
@@ -50,11 +63,26 @@ export function appStructuredData(shownRelease: Pick<ShownRelease, "version"> | 
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
         license: "https://www.apache.org/licenses/LICENSE-2.0",
         sameAs: [repositoryUrl],
+        publisher: { "@id": projectId },
         ...(shownRelease === null
           ? {}
           : { softwareVersion: shownRelease.version, downloadUrl: pageAddress("/download/") }),
       },
     ],
+  };
+}
+
+/** Where a docs page is, from the site's start page down to the page itself. */
+export function docsBreadcrumbData(trail: readonly DocsTrailStep[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: trail.map(({ name, path }, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name,
+      item: pageAddress(path),
+    })),
   };
 }
 

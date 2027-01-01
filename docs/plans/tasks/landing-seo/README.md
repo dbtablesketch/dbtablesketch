@@ -81,19 +81,23 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2027-01-01, adviser): the support block waits for an address. Reason: the site shows only what works, and the owner has no account yet.
 - D5 (2027-01-01, adviser): the owner looks at the page before it is merged. Reason: the owner's rule for this page (2026-12-30).
 - D6 (2027-01-01, owner through the adviser): the support block names three things the money pays for: the domain, the tools and services behind the development, and the time. It names no product or kind of tool, no amount and no goal.
+- D7 (2027-01-01, owner through the adviser): shared links get full tags. `og:title` of the website's pages is `<title> | DBTableSketch`, and the website's app gets tags of its own in the built page. The rule that only `website/` changes is lifted for `apps/web/vite.config.ts`, `page-sharing-tags.ts` and its test. The app's page gets no plain description, since the tools pages write one while they run. A server's app stays as it is. Reason: a shared link to the app showed a bare name.
+- D8 (2027-01-01, owner through the adviser): the title and the description say online, and the features' text has "online database diagram". The stable site's pages let a search result show a large picture and any length of text, and the site gets `og:locale`, its name, its color in both themes and PNG icons. The docs pages get a BreadcrumbList, where a folder has the address of its first page, since folders have no page. The publisher is a `Project`, schema.org's kind of organization with no company behind it. No keywords tag, hidden text, ratings or other product's name. Reason: the owner wants to be found for searches such as "online db diagram".
 
 ## Handoff
 
 - Done: parts 1 to 4. Part 4 looked at the page at 320, 390, 768, 1024, 1256 and 1440, light and dark. Nothing is cut off and nothing scrolls sideways. Three headings took three lines at 390, so they are shorter now: "PostgreSQL and MySQL ER diagrams", "A free database design tool" and "Design databases together, self-hosted". Section headings balance their lines (`text-balance` in `section-heading.tsx`), so none leaves one word alone on a phone. The features' text says "with no account" again, which its heading no longer does.
 - Pictures for the owner: `~/prefetch/dbtablesketch/landing-seo/pictures/for-the-owner/`. `page-light.png` and `page-dark.png` show the page as it goes live, without the support block; `support.png` shows the last section with a made-up address; `questions.png` has one question open; `phone.png` is the hero and three sections at 390. Every section at 390 and 1256 is one folder up.
 - CI: the first run on part 4 failed on the formatting of `section-heading.tsx`, which is mended. The pull request is marked ready only after every check on its head commit passed; its description has the Lighthouse scores of that run. The newest run on `develop` (53169049338) had 100 in performance, accessibility, best practices and SEO.
+- Tags of shared links (D7): `withSharingTags` in `apps/web/src/lib/page-sharing-tags.ts`, called in `apps/web/vite.config.ts`, and `og:title` in `website/lib/page-metadata.ts`. The app has the domain in a constant of its own, which a test compares with `siteOrigin`. The line in `CHANGELOG.md` is for these.
+- More for search engines (D8): `website/lib/page-metadata.ts` (words, robots, locale), `website/app/layout.tsx`, `website/lib/docs/docs-trail.ts`, `website/lib/structured-data.ts`, and `icon1.png` and `apple-icon.png` in `website/app/`, drawn by `scripts/draw-web-app-icons.ts`. The pictures were taken before the features' text changed by a few words.
 - Left: no part. The owner looks at the pictures before the merge (D5). The support block stays hidden until there is an address (D4).
 
 For the owner, the headings:
 
 | Before | After |
 |---|---|
-| Title: DBTableSketch: open source ER diagram tool for databases | Free, Open Source ER Diagram Tool \| DBTableSketch |
+| Title: DBTableSketch: open source ER diagram tool for databases | Free Online ER Diagram Tool, Open Source \| DBTableSketch |
 | Design your database on a canvas or in code | The same (D3) |
 | See it at work | An ER diagram editor for the whole schema |
 | In the browser, or on your own server | Use it online, or self-host it |
@@ -119,6 +123,6 @@ What would help next, outside of this page:
   1. Set the repository variable `SUPPORT_ADDRESS` to its `https:` address, then run the Website workflow on `develop`.
   2. Write `.github/FUNDING.yml` with one line: `custom: ["<the address>"]`, or for an Open Collective account `open_collective: <its name>`. GitHub shows its Sponsor button from that file.
   3. Add to `README.md`: `DBTableSketch is free, with every feature. If you want to help pay for the domain, the tools and services behind the development, and the time that goes into it, you can [support the project](<the address>).`
-- Decisions: D1 to D6.
+- Decisions: D1 to D8.
 - Files: part 4 changed `website/components/landing/section-heading.tsx`, `features-section.tsx`, `work-together-section.tsx`, `works-with-section.tsx`, `website/lib/landing/search-phrases.ts`, `docs/plans/07-site.md`.
 - Open questions: none.
