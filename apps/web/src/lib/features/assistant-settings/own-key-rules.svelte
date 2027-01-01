@@ -15,6 +15,7 @@
   import { providerKinds } from "#lib/server-api/assistant-settings-client.ts";
 
   import ConfirmDialog from "./confirm-dialog.svelte";
+  import { isFocusLost } from "./lost-focus.ts";
   import type { OwnKeyAddress, OwnKeyRulesState } from "./own-key-rules-state.svelte.ts";
 
   let { rulesState }: { rulesState: OwnKeyRulesState } = $props();
@@ -39,7 +40,7 @@
     (invalidField ?? formElement?.querySelector("input"))?.focus();
   }
 
-  async function remove(address: OwnKeyAddress) {
+  async function remove(address: OwnKeyAddress, removeButton: HTMLElement) {
     if (address.peopleCount > 0) {
       askedAddress = address;
       isRemovalAsked = true;
@@ -50,6 +51,11 @@
     if (problem === null) {
       // Its button is gone.
       listHeading?.focus();
+      return;
+    }
+    await tick();
+    if (isFocusLost()) {
+      removeButton.focus();
     }
   }
 
@@ -115,7 +121,7 @@
                     size="sm"
                     disabled={rulesState.isSaving}
                     aria-label={labels.removeNamed(address.name)}
-                    onclick={() => void remove(address)}
+                    onclick={(event) => void remove(address, event.currentTarget as HTMLElement)}
                   >
                     {labels.remove}
                   </Button>

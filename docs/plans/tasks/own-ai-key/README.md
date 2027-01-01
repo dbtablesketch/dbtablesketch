@@ -104,17 +104,20 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 4, in the app. `/settings/account` has the section above Session (`own-key-start-section.svelte`), `/settings/instance` the switch and the list, the AI menu and the command palette Use your own AI key where there is no assistant, and the panel whose key it is with Change. Both lead to `/settings/account#own-ai-key`, where the heading takes the focus.
-- Merged develop first (`8e1ec3ea`), one conflict in `preview-editor.svelte`, both sides kept.
-- CI on `8e1ec3ea`: part 3's Rust compiles, clippy and every server test passed on SQLite and PostgreSQL 15, so nothing of it was mended. This part's push cancelled the rest of that run, so the Playwright tests of part 1 (`own-ai-key-preview.spec.ts`) are not seen yet either.
-- Changed on the server, small: `ProviderNow.are_own_keys_allowed` for D18, with its line in `ai_13_5_off_or_without_its_address_...` and in `09-core-interface.md`. It was formatted and not compiled on the laptop.
-- Section: hidden while own keys are off and there is no key; a line for a provider without encryption (D9); the switch also while `uses_instance` is on and the server has no AI (D14); own words for a failed test at `connect`, `tls` and a missing model, where the server speaks of the address (`ownAiKeyMessages.failedTest`). The preview has two states more, `not-encrypted` and `uses-missing-server`.
-- Panel: `ownKeyProblems` has `assistant_request_refused` and `not_found` too, the second for a key that rests while the server has no AI. What was left of the instance's messages goes when the key owner changes.
-- Tests, Playwright: `own-ai-key.spec.ts` (AI-13.1, AI-13.4, AI-13.8), `own-ai-key-changes.spec.ts` (AI-13.4, AI-13.5), `own-ai-key-off.spec.ts` (AI-13.5, AI-13.6), steps in `own-ai-key-steps.ts`. `assistant-off.spec.ts` now turns own keys off by the environment, since with them on the AI menu has the entry (AI-01.4 as it is worded).
-- Checked on the laptop: eslint on the changed files, svelte-check on the whole app, and the unit tests of `assistant/`, `assistant-settings/`, the changed clients and the storage names. Not run yet: every Playwright test, the size budget and the Rust checks on this part's commit. Part 5 reads CI on it first.
-- Checked by the adviser on the commits, the files and the plan; its Playwright tests and its small Rust change had not run in CI yet.
-- Left: part 5. No CHANGELOG line and no row in the landing page's comparison yet: both are in part 5's Code.
-- For the owner to look at: the words of the section, and the example models `gpt-6.2-sol` and `claude-sonnet-5-6`, which get old.
+- Done: part 5's code, not seen in CI yet. Left: its checks, then `gh pr ready` on #1512.
+- New tests: `own-ai-key-whole.spec.ts` (from the AI menu to the deleted key, counting the requests of both providers after each step), `own-ai-key-keyboard.spec.ts` (both sections, axe in both themes at each state and dialog) and `ai_13_2_after_a_backup_restored_with_another_instance_key_...` in `own_ai_keys.rs`.
+- Mended for the keyboard: after Save and after a test request the focus was lost to the page, since the button was disabled meanwhile. Save goes back to the field it came from, or to Replace when that is gone; the test request goes back to its button, in the admin's Assistant section too; a Remove that fails goes back to its button (`lost-focus.ts`).
+- Texts: two lines in the changelog, one row in the landing page's comparison (`mergedAfter("0.1.0-beta.4", ...)`). `scripts/assistant/try-real-provider.ts` stays as it is: it starts a server of its own and its words are right.
+- Checked on the laptop: eslint on the changed files of the app, svelte-check on the whole app, the unit tests of `assistant-settings/` and of the comparison. Not run: the Rust test, every Playwright test, the size budget.
+- Which test proves which criterion (the Rust ones in `crates/dbtablesketch-server/tests/`, the others in `apps/web/tests/server/`):
+  - AI-13.1: `own_ai_keys.rs` (`ai_13_1_...`, three), `own-ai-key.spec.ts`, `own-ai-key-whole.spec.ts`.
+  - AI-13.2: `own_ai_key_secrets.rs`, `own_ai_keys.rs` (`ai_13_2_...`, four).
+  - AI-13.3: `own_ai_key_questions.rs` (`ai_13_3_...`, two), `own-ai-key-whole.spec.ts`.
+  - AI-13.4: `own_ai_key_questions.rs` (`ai_13_4_...`, five), `own-ai-key.spec.ts`, `own-ai-key-changes.spec.ts`, `own-ai-key-whole.spec.ts`.
+  - AI-13.5: `own_ai_keys.rs` (`ai_13_5_...`, four), `own_ai_key_questions.rs`, `own-ai-key-off.spec.ts`, `own-ai-key-changes.spec.ts`.
+  - AI-13.6: `own-ai-key-off.spec.ts`, `own_ai_key_questions.rs` (`ai_13_6_...`), `own-ai-key-whole.spec.ts`; that the static build has nothing of it, `scripts/design-preview-flag.ts`.
+  - AI-13.7: `own_ai_keys.rs` (`ai_13_7_...`, two), `own_ai_key_questions.rs` (`ai_13_7_...`, three), on both databases.
+  - AI-13.8: `own_ai_key_test_request.rs` (four), `own_ai_keys.rs` (`ai_13_8_...`), `own-ai-key.spec.ts`, `own-ai-key-keyboard.spec.ts`.
+- For the owner: should people's own keys be off on a new instance (D37)? They are on now. Also the words of the section, and the example models `gpt-6.2-sol` and `claude-sonnet-5-6`, which get old.
 - Decisions: D1 to D21.
-- Files: `features/assistant/`, `features/assistant-settings/`, `features/accounts/account-page.svelte`, `account-start-page.svelte` and `account-form-field.svelte`, `server-api/own-ai-key-client.ts`, `own-key-rules-client.ts`, `shown-provider-client.ts` and `assistant-client.ts` of `apps/web/src/lib/`; `answering.rs` of the server; the tests above.
-- Open questions: none.
+- Open questions: none that stop the merge.

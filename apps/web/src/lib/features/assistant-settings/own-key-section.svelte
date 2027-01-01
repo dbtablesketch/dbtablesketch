@@ -16,6 +16,7 @@
 
   import ConfirmDialog from "./confirm-dialog.svelte";
   import LastFailure from "./last-failure.svelte";
+  import { isFocusLost } from "./lost-focus.ts";
   import type { OwnKeyState } from "./own-key-state.svelte.ts";
   import TestRequest from "./test-request.svelte";
 
@@ -33,9 +34,20 @@
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
+    const focusedBefore = document.activeElement;
     await keyState.save();
     await tick();
-    formElement?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
+    const invalidField = formElement?.querySelector<HTMLElement>("[aria-invalid='true']");
+    if (invalidField) {
+      invalidField.focus();
+    } else if (isFocusLost()) {
+      const canHaveFocus =
+        focusedBefore instanceof HTMLElement &&
+        focusedBefore.isConnected &&
+        !focusedBefore.matches(":disabled");
+      // The field of the key is gone after a save, and Save has nothing to save.
+      (canHaveFocus ? focusedBefore : replaceButton)?.focus();
+    }
   }
 
   async function replaceKey() {
@@ -249,7 +261,7 @@
         obstacle={keyState.testObstacle}
         hint={labels.testHint}
         result={keyState.testResult}
-        onSend={() => void keyState.sendTest()}
+        onSend={() => keyState.sendTest()}
       />
       {#if saved.lastFailure !== null}
         <LastFailure failure={saved.lastFailure} />

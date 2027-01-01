@@ -300,6 +300,10 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
           "Programs and AI agents propose changes, a person applies them",
         ),
       ]),
+      ...mergedAfter(
+        "0.1.0-beta.4",
+        onServer("Use your own AI key for the assistant, or the one of the server"),
+      ),
     ],
   },
   {

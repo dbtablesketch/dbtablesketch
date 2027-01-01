@@ -21,6 +21,8 @@ use common::v1_requests::{make_api_token, v1_request};
 
 const OWN_KEY_PATH: &str = "/api/account/assistant-key";
 
+const OWN_KEY_TEST_PATH: &str = "/api/account/assistant-key/test";
+
 /// The member's request about their own key.
 async fn member_sends(server: &AssistantServer, method: Method, body: Option<Value>) -> Answer {
     let body = body.map(|body| body.to_string());
@@ -312,6 +314,58 @@ async fn ai_13_2_a_key_is_encrypted_for_its_person_its_provider_and_this_instanc
     let with_another_key = member_reads(&server).await;
     assert_eq!(with_another_key["rest_reason"], "key_required");
     assert_eq!(with_another_key["key_set"], true);
+}
+
+// AC: AI-13.2
+#[tokio::test]
+async fn ai_13_2_after_a_backup_restored_with_another_instance_key_each_person_enters_theirs_again()
+{
+    let mut server = AssistantServer::start("own-key-restored").await;
+    let owner_token = server.people.owner_token.clone();
+    let member_token = server.people.member_token.clone();
+    let tokens = [owner_token.as_str(), member_token.as_str()];
+    let whole_key = openai_key().to_string();
+    for token in tokens {
+        let saved = server
+            .send(Method::PUT, OWN_KEY_PATH, Some(&whole_key), Some(token))
+            .await;
+        assert_eq!(saved.status, StatusCode::OK);
+    }
+    // The database is the one of the backup, and the instance key is not.
+    server.instance_key = InstanceKey::generate().expect("the system gives random bytes");
+
+    for token in tokens {
+        let read = server
+            .send(Method::GET, OWN_KEY_PATH, None, Some(token))
+            .await
+            .json();
+        assert_eq!(read["rest_reason"], "key_required");
+        assert_eq!(read["key_set"], true);
+        assert_eq!(read["provider"], "openai");
+        assert_eq!(read["model"], "example-model");
+        let tested = server
+            .send(Method::POST, OWN_KEY_TEST_PATH, None, Some(token))
+            .await;
+        assert_eq!(tested.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(tested.error_code(), "key_required");
+    }
+    assert_save_refused(
+        &server,
+        json!({ "provider": "openai", "model": "other-model" }),
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "key_required",
+        "another model without a key",
+    )
+    .await;
+    assert_eq!(stored_keys(&server).await.len(), 2, "no key was deleted");
+
+    // Who enters theirs again helps nobody else.
+    let entered = member_saves(&server, openai_key()).await;
+    assert_eq!(entered["rest_reason"], Value::Null);
+    let of_owner = server
+        .send(Method::GET, OWN_KEY_PATH, None, Some(&owner_token))
+        .await;
+    assert_eq!(of_owner.json()["rest_reason"], "key_required");
 }
 
 // AC: AI-13.2

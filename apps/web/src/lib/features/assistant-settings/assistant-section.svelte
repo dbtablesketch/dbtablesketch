@@ -211,7 +211,7 @@
       obstacle={assistantState.testObstacle}
       hint={labels.testHint}
       result={assistantState.testResult}
-      onSend={() => void assistantState.sendTest()}
+      onSend={() => assistantState.sendTest()}
     />
 
     {#if lastFailure !== null}
