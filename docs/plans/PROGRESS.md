@@ -551,3 +551,4 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2027-01-02: #1594 on `fix/mysql-conversion`: SQL of a PostgreSQL diagram switched to MySQL or MariaDB
   (UUID defaults, order of a foreign key's columns, checks on the counter, sample times with an offset).
   The CI job `sql` now runs every template switched to both. Pull request #1595 is open.
+  The budget of `export.wasm` goes from 269,700 to 288,100 bytes (274,383 measured, 268,106 before).
