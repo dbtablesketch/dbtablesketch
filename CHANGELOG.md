@@ -218,6 +218,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - Unsaved changes are kept for you: if the tab closes before you save, opening the diagram again offers Restore changes or Discard. Leaving a diagram with unsaved changes asks first (Stay, Leave without saving, Save and leave), and a diagram open in a second tab is read-only there, with Edit here to move editing to that tab.
 - File > Diagram settings renames the open diagram, and Edit > Undo and Redo (Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z) undo and redo it.
 - Open a MySQL, MariaDB or PostgreSQL `.sql` file (for example from `mysqldump --no-data` or `pg_dump --schema-only`) to start a new diagram from it, named after the file: tables, columns, keys, indexes, checks, foreign keys, comments and enums come in; views, materialized views, triggers, functions, procedures and data rows are left out. Save to file never writes over the SQL file.
+- The website has a page for each of six things people often look for: SQL to ER diagram, a DBML editor, PostgreSQL and MySQL ER diagrams, ER diagrams with the AI chat you already use, and Laravel migrations. Each shows an example with its diagram, which opens in the app, and says what comes through and what does not. Under `/examples/` are five finished designs, from an online shop to a school, each with its diagram, what every table is for, and the SQL for PostgreSQL and MySQL.
 - The website and its app ask once, for both, whether they may count which pages and tools you use, with Google Analytics. Until you choose Accept nothing is asked of Google and no cookie is set, and No thanks is kept. A new page, Privacy, linked in the footer, says what is counted and what is never sent, and there and in the app's Preferences you can change your choice at any time. Nothing of a diagram is ever sent. DBTableSketch on your own server has nothing of this.
 
 ### Changed
@@ -261,11 +262,13 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - A column type your database does not know is listed in the Issues panel worded as in the design preview, with the type as you wrote it: "users.email uses citext, which is not a MySQL type; it is kept as a custom type".
 - The Issues panel lists a diagram's issues table by table, as the design preview does, and issues about relationships, foreign keys whose type differs from the column they point to, and references to missing objects now take you to their table with Show on canvas and add to its badge. "users has no primary key" and the duplicate name warnings are worded with the table's or column's own name.
 - Panning, selecting with the lasso and presenting a very large diagram zoomed out below 25% are smoother: tables and lines are lighter to draw, and with many lines they are drawn together as one layer.
+- A link to the app on the website, shared in a chat or a social network, shows a title, a short text and a picture, and a link to a page of the website shows its title with DBTableSketch after it. Before, the app's link had a bare name.
 
 ### Fixed
 
 - On Windows, tables you copy with Ctrl+C are pasted with Ctrl+V again. Before, nothing happened, since Windows changes the line ends of copied text and the app did not know its own copy any more.
 - On a Mac, the editor's top bar fits a window 768 pixels wide, such as a tablet held upright. Before, its last button was cut off there.
+- In the browser app, the logo on Your diagrams and on the Tools pages leads back to the website, and Your diagrams has a Website link beside it.
 - A new name that you give a diagram in the list of diagrams is no longer undone by another tab that has the diagram open. That tab's next Save keeps the new name together with its own changes, and asks which name to keep only when you renamed it there too.
 - When two relationships link the same columns, the code keeps a line for each of them. Changing or deleting one of the two changes or removes its own line only. Before, deleting one could take the lines of both out of the code.
 - In presentation mode the pointer looks like the chosen tool: a pen, a highlighter, an eraser, a crosshair for Arrow and Box, a text cursor, the laser's dot, and a hand for Pan alone. Before, it was a hand for every tool. While editing, the empty canvas has an arrow with the Select tool, not a hand.

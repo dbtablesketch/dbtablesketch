@@ -1,4 +1,4 @@
-// The frames of the landing page's design demo ("Draw it or write it"): a table drawn on the
+// The frames of the landing page's design demo ("Draw the diagram, or write it in DBML"): a table drawn on the
 // canvas turns up in the code, then columns typed in the code turn up on the canvas. The table is
 // then deleted on the canvas, which leaves the board as it was before the drawing, so the loop goes
 // on without a jump. Plain data, so the component only shows a frame and waits for its time.

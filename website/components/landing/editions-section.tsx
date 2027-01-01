@@ -199,8 +199,8 @@ export function EditionsSection() {
       <SectionHeading
         headingId="editions-heading"
         query="SELECT * FROM editions WHERE price = 0;"
-        title="In the browser, or on your own server"
-        description="The same editor, both free and open source. Live editing and access control need a server that connects people and holds the data, so they come with Self-Hosted."
+        title="Use it online, or self-host it"
+        description="The same database diagram tool in your browser or on your own server, both free. Live editing and access control need a server that connects people and holds the data, so they come with Self-Hosted."
       />
       {/* Two cards on narrow screens, so nothing of one stands beside the other; one panel on wide
           ones, where each card's parts join the panel's grid (display: contents). */}

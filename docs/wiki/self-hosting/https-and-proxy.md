@@ -1,5 +1,6 @@
 ---
 title: HTTPS and a proxy
+searchTitle: HTTPS with Caddy or nginx as the proxy
 description: Put a DBTableSketch server behind Caddy or nginx with HTTPS, and tell it its address and its proxy.
 ---
 

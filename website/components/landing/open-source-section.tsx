@@ -10,11 +10,12 @@ import {
 import type { ReactNode } from "react";
 
 import { buttonClassName } from "@/components/control-styles";
-import { repositoryUrl } from "@/lib/community-links";
+import { repositoryUrl, supportAddress } from "@/lib/community-links";
 import type { ShownRelease } from "@/lib/download/shown-release";
 import { appUrl } from "@/lib/layout.shared";
 
 import { SectionHeading } from "./section-heading";
+import { SupportBlock } from "./support-block";
 import { TintedGrid, TintedIcon, tintStyle } from "./table-tint";
 
 type ProjectFact = { id: string; subject: string; value: ReactNode; Icon: LucideIcon };
@@ -56,8 +57,8 @@ export function OpenSourceSection({ shownRelease }: { shownRelease: ShownRelease
           <SectionHeading
             headingId="open-source-heading"
             query="SELECT * FROM project WHERE free;"
-            title="Free for everyone, every feature"
-            description="Open source under the Apache License 2.0. No plans, paid tiers or limits."
+            title="Free and open source, every feature"
+            description="Use it, change it and host it under the Apache License 2.0. No plans, paid tiers or limits."
             className="items-center text-center"
           />
           <div className="flex w-full items-center justify-center gap-3 max-sm:flex-col max-sm:*:w-full">
@@ -86,6 +87,7 @@ export function OpenSourceSection({ shownRelease }: { shownRelease: ShownRelease
             </div>
           ))}
         </dl>
+        <SupportBlock address={supportAddress} />
       </div>
     </section>
   );

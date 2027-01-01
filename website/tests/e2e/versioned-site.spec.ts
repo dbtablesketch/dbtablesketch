@@ -4,6 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
+import { siteOrigin } from "../../lib/site-address";
 import { basePath } from "../../playwright.config";
 import {
   betaOnlyDocsPage,
@@ -193,7 +194,9 @@ test("WS-04.4 a docs page that only the beta has is in no list of the root", asy
     expect(listedText, fileName).not.toContain(betaOnlyDocsPage.name);
   }
   const betaText = await (await request.get(`${betaBasePath}/llms.txt`)).text();
-  expect(betaText).toContain(`(${betaBasePath}/docs/editor/${betaOnlyDocsPage.name}/)`);
+  expect(betaText).toContain(
+    `(${siteOrigin}${betaBasePath}/docs/editor/${betaOnlyDocsPage.name}/)`,
+  );
 });
 
 for (const path of ["/", "/docs/"]) {

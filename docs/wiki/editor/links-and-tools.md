@@ -1,5 +1,6 @@
 ---
 title: Links and tools
+searchTitle: Links that turn SQL or DBML into a diagram
 description: Links that open a schema as a new diagram, prompts that let an AI chat write one, and small pages that turn SQL or DBML into a diagram or format SQL.
 ---
 

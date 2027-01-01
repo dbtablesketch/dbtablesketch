@@ -7,7 +7,12 @@ import { type APIRequestContext, expect, type Page, test } from "@playwright/tes
 import { basePath } from "../../playwright.config";
 import { hasTwoVersions } from "./checkout-site";
 import { expectNoDesignPreview } from "./no-design-preview-steps";
-import { crawlSite, expectEveryDocsPageVisited, siteStartPaths } from "./site-crawl";
+import {
+  crawlSite,
+  expectEveryDocsPageVisited,
+  linkedSitePaths,
+  siteStartPaths,
+} from "./site-crawl";
 import { betaBasePath, siteVersions } from "./versioned-site-pages";
 
 test.beforeEach(async ({ request }, testInfo) => {
@@ -49,9 +54,7 @@ test("WS-04.4 /sitemap.xml and /llms.txt name only stable pages", async ({ reque
   expect(llmsText).toContain("# DBTableSketch");
   expect(llmsText).not.toContain("/next/");
   // Both list the same docs.
-  const llmsDocs = [...llmsText.matchAll(/\]\((\/(?:[^)\s]*\/)?docs\/[^)\s]*)\)/g)].map(
-    ([, path = ""]) => path,
-  );
+  const llmsDocs = linkedSitePaths(llmsText).filter((path) => path.startsWith(`${basePath}/docs/`));
   expect(llmsDocs.sort()).toEqual(
     pagePaths.filter((path) => path.startsWith(`${basePath}/docs/`)).sort(),
   );
@@ -74,7 +77,9 @@ test("WS-04.4 WS-10.1 every link of the stable site resolves, and only the switc
     hasApp: true,
     checkPage: async (openPage, path) => {
       expect(await otherLinksToBeta(openPage), `${path} links the beta`).toEqual([]);
-      await expect(robotsOf(openPage), `${path} is kept out of search results`).toHaveCount(0);
+      // The site's own pages have a robots element, which lets a search result show more of them.
+      const noindexElement = openPage.locator('meta[name="robots"][content*="noindex"]');
+      await expect(noindexElement, `${path} is kept out of search results`).toHaveCount(0);
     },
   });
   expect([...visited]).toEqual(

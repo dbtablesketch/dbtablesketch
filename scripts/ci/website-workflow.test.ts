@@ -73,6 +73,13 @@ describe("website.yml", () => {
     }
   });
 
+  test("only a deploy builds the site with the address for support", () => {
+    const testStep = stepsOf("build").find((step) => step.run === "bun run test:e2e");
+    expect(testStep?.env?.NEXT_PUBLIC_SUPPORT_ADDRESS).toBe(
+      "${{ needs.changes.outputs.is_deploy == 'true' && vars.SUPPORT_ADDRESS || '' }}",
+    );
+  });
+
   test("DR-08.6 the site's apps are searched for the design preview before the upload", () => {
     const steps = stepsOf("build");
     const searchIndex = steps.findIndex(

@@ -1,5 +1,6 @@
 ---
 title: Groups and notes
+searchTitle: Group tables and add notes to an ER diagram
 description: Put tables that belong together in a colored group, and write sticky notes on the canvas.
 ---
 

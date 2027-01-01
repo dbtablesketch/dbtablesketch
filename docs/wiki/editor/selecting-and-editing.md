@@ -1,5 +1,6 @@
 ---
 title: Selecting and editing
+searchTitle: Select, copy and undo in an ER diagram
 description: Select several tables, line them up, copy and paste, undo and redo, and use the right-click menus.
 ---
 

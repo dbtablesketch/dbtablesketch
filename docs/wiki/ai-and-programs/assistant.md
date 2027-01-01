@@ -1,5 +1,6 @@
 ---
 title: The assistant
+searchTitle: AI assistant for your database schema
 description: Ask about the diagram you have open, have it reviewed, and get changes that you look at before you apply them.
 ---
 

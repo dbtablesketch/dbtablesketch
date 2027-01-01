@@ -1,5 +1,6 @@
 ---
 title: Introduction
+searchTitle: User guide to the ER diagram tool
 description: What DBTableSketch is, what differs between this site and your own server, and where your diagrams are kept.
 ---
 

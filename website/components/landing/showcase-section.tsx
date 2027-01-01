@@ -15,8 +15,8 @@ export function ShowcaseSection({ shownRelease }: { shownRelease: ShownRelease |
         <SectionHeading
           headingId="showcase-heading"
           query="SELECT screenshot FROM editor;"
-          title="See it at work"
-          description="Real screenshots of the editor with the Online shop template, its relationship lines colored to match their tables."
+          title="An ER diagram editor for the whole schema"
+          description="Visualize your database schema, and edit it in the same place. These are real screenshots of the Online shop template, its relationship lines colored to match their tables."
         />
       </div>
       <EditionShowcase hasServer={shownRelease !== null} />

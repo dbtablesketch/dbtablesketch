@@ -1,5 +1,6 @@
 ---
 title: API tokens
+searchTitle: API tokens to read and create diagrams
 description: Let a program read the diagrams on your server and make new ones. Make a token, send a first request, and see what a program can and cannot do.
 ---
 

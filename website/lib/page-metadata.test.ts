@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 
+import { examplePages, examplePath, examplesOverview } from "./examples/example-pages";
 import { pageMetadata, siteDescription, siteTitle } from "./page-metadata";
 import { referencePagesOf } from "./reference/reference-pages";
+import { searchPages } from "./search-pages/search-pages";
 import { pageAddress, siteAddress } from "./site-address";
 import { sitemapPages } from "./sitemap-pages";
 import { appStructuredData, structuredDataText } from "./structured-data";
@@ -15,32 +17,64 @@ test("a page has one address, the same for search engines and link previews", ()
   const metadata = pageMetadata({ path: "/changelog", title: "Changelog", description: "News." });
   expect(metadata.alternates?.canonical).toBe(`${siteAddress}/changelog/`);
   expect(metadata.openGraph).toMatchObject({
-    title: "Changelog",
+    title: "Changelog | DBTableSketch",
     description: "News.",
     url: `${siteAddress}/changelog/`,
   });
   // The start page keeps the title of the whole site.
   expect(pageMetadata({ path: "/" }).title).toBeUndefined();
+  expect(pageMetadata({ path: "/" }).openGraph).toMatchObject({ title: siteTitle });
   expect(pageAddress("/")).toBe(`${siteAddress}/`);
 });
 
+test("search results may show a large picture of the stable site, and the beta stays out of them", () => {
+  const channelBefore = process.env.SITE_CHANNEL;
+  try {
+    process.env.SITE_CHANNEL = "stable";
+    expect(pageMetadata({ path: "/" }).robots).toMatchObject({
+      index: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    });
+    // The layout's noindex is the beta's only word.
+    process.env.SITE_CHANNEL = "beta";
+    expect(pageMetadata({ path: "/" })).not.toHaveProperty("robots");
+  } finally {
+    process.env.SITE_CHANNEL = channelBefore ?? "";
+  }
+});
+
 test("the sitemap has every page once, and Download only while there is one", () => {
-  const docsPaths = ["/docs", "/docs/getting-started"];
+  const docsPages = [
+    { path: "/docs", lastModified: "2026-12-30" },
+    { path: "/docs/getting-started" },
+  ];
   const withRelease = sitemapPages({
-    docsPaths,
+    docsPages,
     newestReleaseDate: "2026-12-29",
     hasDownloadPage: true,
     referencePages: [],
   });
   expect(withRelease.map((page) => page.url)).toEqual(
-    ["/", "/download/", "/changelog/", "/privacy/", "/docs/", "/docs/getting-started/"].map(
-      pageAddress,
-    ),
+    [
+      "/",
+      "/download/",
+      "/changelog/",
+      "/privacy/",
+      ...searchPages.map(({ path }) => path),
+      examplesOverview.path,
+      ...examplePages.map(({ id }) => examplePath(id)),
+      "/docs/",
+      "/docs/getting-started/",
+    ].map(pageAddress),
   );
   expect(withRelease[1]!.lastModified).toBe("2026-12-29");
+  // A docs page has its own day, and none where it is not known.
+  expect(withRelease.at(-2)).toEqual({ url: pageAddress("/docs/"), lastModified: "2026-12-30" });
+  expect(withRelease.at(-1)).toEqual({ url: pageAddress("/docs/getting-started/") });
 
   const withoutRelease = sitemapPages({
-    docsPaths,
+    docsPages: [{ path: "/docs" }],
     newestReleaseDate: null,
     hasDownloadPage: false,
     referencePages: [],
@@ -56,7 +90,7 @@ test("WS-08.3 the sitemap has the reference pages the site has", () => {
     mcpToolsText: "{}",
   });
   const pages = sitemapPages({
-    docsPaths: [],
+    docsPages: [],
     newestReleaseDate: "2026-12-29",
     hasDownloadPage: true,
     referencePages,
@@ -66,9 +100,11 @@ test("WS-08.3 the sitemap has the reference pages the site has", () => {
 });
 
 test("the structured data names the shown release, and cannot end its script element", () => {
-  const app = appStructuredData({ version: "0.1.0-beta.3" })["@graph"][1]!;
+  const appOf = (release: { version: string } | null) =>
+    appStructuredData(release)["@graph"].find((entry) => entry["@type"] === "SoftwareApplication")!;
+  const app = appOf({ version: "0.1.0-beta.3" });
   expect(app).toMatchObject({ "@type": "SoftwareApplication", softwareVersion: "0.1.0-beta.3" });
   expect(app).toMatchObject({ license: "https://www.apache.org/licenses/LICENSE-2.0" });
-  expect(appStructuredData(null)["@graph"][1]!).not.toHaveProperty("softwareVersion");
+  expect(appOf(null)).not.toHaveProperty("softwareVersion");
   expect(structuredDataText({ name: "</script>" })).not.toContain("</script>");
 });
