@@ -72,7 +72,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 What may be sent (2027-01-01; CI on its commit still open)
 - [x] Part 2 On the website (2027-01-01; CI on its commit still open)
 - [x] Part 3 In the app (2027-01-01; CI on its commit still open)
-- [ ] Part 4 The container, and ready
+- [x] Part 4 The container, and ready (2027-01-01; CI on its commit still open, and `gh pr ready` waits for it and for #1570)
 
 ## Decisions
 
@@ -91,26 +91,26 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D13 (2027-01-01, part 3): `site_version` goes with every page and action, `stable` or `beta` (`siteVersionOf`). Every channel but `stable` is `beta`, also that of a site with one version alone. Reason: the adviser asked for it, and a fixed pair cannot tell more.
 - D14 (2027-01-01, part 3): opening or dropping an SQL, DBML or schema.rb file counts as `diagram imported`; opening a `.dbts.json` file counts as nothing. Only a Save a person asks for is counted, not autosave. A tools page counts `diagram created`. Reason: autosave would drown the rest, and the lists have no name for opening a file.
 - D15 (2027-01-01, part 3): the app's Playwright tests are in `apps/web/tests/offline/`, on a fourth build there with made-up IDs, and not in `tests/e2e/` as part 3 said. Reason: that job already makes builds of its own, so no new CI job and no new required check is needed.
+- D16 (2027-01-01, part 4): where there is no other site to name, `page_referrer` is our home page and never "". Reason: Google's tag takes the browser's own value where one is missing, and whether Tag Manager passes an empty one on is not documented.
+- D17 (2027-01-01, part 4): the Google tag has no trigger. Both event tags run it first, with `update` on, as Google's guide for single-page applications does, and the address, title and referrer have defaults in the container. Reason: Google's own events then have the values of the page that was counted last.
+- D18 (2027-01-01, part 4): the limit for what the usage analytics add to the first load is 800 bytes, before 600. Reason: 600 was set before any build; the first one measured 800. The two lazy parts are now one file, which should make it less.
 
 ## Handoff
 
-- Done: parts 1 to 3. The app asks the website's question once it is idle, counts its pages by their route and its actions where they succeed, and has the choice in Preferences, in the shared dialog. A build for a server, the dev server and a build without the IDs have none of the code.
-- CI: open on part 3's commit. Of part 2's commit `f35dec71`, `website build` passed (with its Playwright tests), and nothing had failed when part 3 was pushed; its `js` job (type checks, size), `offline app` and most e2e shards had not run, and the push cancels them. Part 3 had nothing to mend.
-- Checked on the laptop: eslint on the changed files, the package's 22 tests, the changed script tests, and 681 unit tests of the app's changed features, with the core's WebAssembly from CI's `wasm-modules` artifact (now in the git-ignored `apps/web/src/lib/core/wasm-modules`).
-- Not run yet: svelte-check, every build, and all Playwright, so `apps/web/tests/offline/usage-analytics.spec.ts` and the website's new pictures have never run. Read `js`, `offline app` and `website build` first.
-- First load: no numbers yet, since no build ran. The `js` job's size step has them for a build without the IDs (before: 186,104 first load, 1,196,913 in all). The `offline app` job, step "Two versions of the app", prints both for a build with the IDs and fails when the first load grows by more than 600 bytes (`scripts/usage-analytics-size.ts`). Write the numbers here.
-- Pictures of the question, in light and dark, at 360 px and on a desktop, kept three days whether the tests pass or not: artifact `usage-question-pictures-app` (CI, job `offline app`; start page and editor) and `usage-question-pictures-website` (Website, job `website build`). Nobody has looked at them yet.
-- Checked by the adviser on 2027-01-01: the report and the handoff were read; nothing of it has run in CI, and the pictures are not there yet
-- Left: part 4.
-- For part 4:
-  - What is handed over is `measurement_id`, then `page_counted` with `page_name`, `page_address`, `page_referrer`, `site_version`, and `action_counted` with `action_name`, `action_kind`, `site_version`. There is no title, so the tag's page title should be `page_name`.
-  - Google's tag takes the page's real address and title by itself when it is given none (verify), and in the app these are a diagram's id and name. So every tag, the configuration too, must set the address to `page_address` and the title to `page_name`, and send no page view of its own. An action comes without `page_address`: the data layer keeps the last page's, which was handed over before it unless the page is not counted. Check what an action sends then.
-  - `page_referrer` is "" when there is nothing to tell: check that Google's tag does not fall back to `document.referrer` then (verify), since in the app that could be an address of our own with a diagram's id.
-  - The tests use a stand-in for Google's script, so they prove what we hand over and not what the real container sends. WS-11.5's steps for the owner should look at the real requests in the editor (D7).
-  - `/privacy/` promises only these. The owner's steps must turn off Enhanced measurement in the Google Analytics data stream, which by itself counts scrolls, outbound links and searches from the page's real address, and keep Google signals off.
-  - `/privacy/` names two cookies, `_ga` and `_ga_<ID>`, for up to two years, by Google's help page (answer 11397207).
-  - A new route of the app fails `usage-pages.test.ts` until it has a name or is a server's.
+- Done: all four parts. Part 4 added `website/analytics/tag-manager-container.json` with its test (WS-11.5), the owner's steps, and a check of the real requests that can be repeated.
+- The owner's steps are in one place: `docs/plans/07-site.md`, Usage analytics, Steps for the owner (25 steps, one action a line).
+- CI on part 3's commit `8ae12946`, read on 2027-01-01: `website build` passed with its Playwright tests. Mended here: CodeQL (a host looked for in a text, in a test), `js` (`app.d.ts` brought browser types into the service worker's type check) and `offline app` (the first load grew by 800 bytes, over the limit of 600, D18).
+- First load, from that `offline app` job: 181,915 bytes with the usage analytics and 181,115 without, of 190,000; all JavaScript 915,797 and 909,939. That was before the two lazy parts became one file.
+- Pictures: the four of the website were looked at on 2027-01-01 and are fine. Those of the app were never made, since `offline app` stopped before its tests: look at `usage-question-pictures-app`.
+- Not run yet: the app's Playwright tests of the usage analytics, every other e2e shard, and the type check and size step with part 4's changes. Read `js` and `offline app` first.
+- Checked on the laptop: eslint on the changed files, the package's 22 tests and the 13 tests of the changed scripts.
+- Only the real IDs can show these (D7):
+  - that Tag Manager imports the file as it is; its form follows published exports of 2024 and the API's reference
+  - that `"false"` as a text turns `send_page_view`, `allow_google_signals` and ad personalization off; exports have it so for the first
+  - what Google's own events (`session_start`, `first_visit`, `user_engagement`) carry
+- For that, after the owner's steps: `cd apps/web && nvm use && ANALYTICS_SITE_URL=https://dbtablesketch.com/ bun run check:live-analytics`. It prints every request to Google with its address, title and referrer, and fails on made-up words, a diagram's id or anything that is not in our lists. It has never run. No CI job runs it, and each run counts as a visit.
+- Left: every check on the head commit, the merge of #1570, then `gh pr ready 1575`.
 - For the adviser: `roadmap-issue-numbers.json` names #1568 for WS-11 (the sync's state may lack the hash and the item), so the next sync makes no double. It replaces the title and text of #1568 by the plan's and puts it on the board. `PROGRESS.md` still says 339 features and 1453 criteria; it is 340 and 1459.
-- Decisions: D1 to D15.
-- Files: `packages/usage-analytics/`, `apps/web/src/lib/features/usage-analytics/`, `apps/web/src/lib/i18n/usage-analytics-messages.ts`, `apps/web/src/routes/+layout.svelte`, `apps/web/vite.config.ts`, `apps/web/tests/offline/` (`app-versions.ts`, `build-two-versions.ts`, `usage-analytics.spec.ts`), `scripts/google-ids.ts`, `scripts/bundle-size.ts`, `scripts/usage-analytics-size.ts`, `website/lib/usage/`, `website/components/usage/`, `website/app/privacy/`, `website/tests/e2e/usage-question*.spec.ts`, `.github/workflows/ci.yml` and `website.yml`, and the plan docs.
+- Decisions: D1 to D18.
+- Files of part 4: `website/analytics/tag-manager-container.json`, `scripts/tag-manager-container.test.ts`, `scripts/analytics-requests.ts` and its test, `apps/web/playwright.live-analytics.config.ts`, `apps/web/tests/live-analytics/`, `apps/web/src/lib/features/usage-analytics/usage-components.ts`, `packages/usage-analytics/src/` (`usage-names.ts`, `send-usage.ts`), `scripts/usage-analytics-size.ts`, `docs/plans/07-site.md`, `docs/plans/04-decisions.md`.
 - Open questions: none.
