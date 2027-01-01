@@ -51,7 +51,7 @@ export const tourMessages = {
     },
     sharing: {
       title: "Share it",
-      text: "Share decides who can open the diagram and what they can do with it. A public diagram also has a link for everybody.",
+      text: "Share gives a diagram to others: for your own you choose who can open it and what they can do with it. Here it makes a link that holds the whole example.",
     },
   },
   end: {

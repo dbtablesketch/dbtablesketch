@@ -4,33 +4,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { measureStep, stepStops, stepTitles, stopShownAt } from "./guided-tour-pages";
 import { expectNoAxeViolationsInBothThemes } from "./shared-view-pages";
 
-const stepTitles = [
-  "The Tables list",
-  "The canvas",
-  "A relationship",
-  "The Inspector",
-  "The same diagram as code",
-  "Import a schema",
-  "Export the diagram",
-  "Issues",
-  "Saving",
-  "Share it",
-];
-/** What each step points at; on a screen without the save status, saving is in the File menu. */
-const stepStops = [
-  "tables",
-  "canvas",
-  "relationship",
-  "inspector",
-  "code",
-  "file-menu",
-  "file-menu",
-  "issues",
-  "saving",
-  "sharing",
-];
 const layoutKey = "dbtablesketch.editor-layout";
 
 const bubble = (page: Page) => page.locator("[data-tour-step]");
@@ -49,43 +25,6 @@ async function expectStep(page: Page, stepIndex: number, stepTotal = 9): Promise
   await expect(litArea(page)).toBeVisible();
 }
 
-/** How the lit area lies to the step's control and to the bubble, read in one go. */
-function measureStep(page: Page, stop: string) {
-  return page.evaluate((stopName) => {
-    const boxOf = (element: Element) => element.getBoundingClientRect();
-    const doOverlap = (one: DOMRect, other: DOMRect) =>
-      one.left <= other.right &&
-      one.right >= other.left &&
-      one.top <= other.bottom &&
-      one.bottom >= other.top;
-    const bubbleElement = document.querySelector("[data-tour-step]");
-    const litElement = document.querySelector("[data-tour-lit-area]");
-    if (!bubbleElement || !litElement) {
-      return null;
-    }
-    const bubbleBox = boxOf(bubbleElement);
-    const litBox = boxOf(litElement);
-    const isControlLit = [...document.querySelectorAll(`[data-tour-stop="${stopName}"]`)]
-      .map(boxOf)
-      .filter((box) => box.width > 0 || box.height > 0)
-      .some(
-        (box) =>
-          doOverlap(box, litBox) &&
-          litBox.left <= Math.max(box.left, 0) + 1 &&
-          litBox.top <= Math.max(box.top, 0) + 1,
-      );
-    return {
-      isControlLit,
-      isBubbleOverControl: doOverlap(bubbleBox, litBox),
-      isBubbleInWindow:
-        bubbleBox.left >= 0 &&
-        bubbleBox.top >= 0 &&
-        bubbleBox.right <= innerWidth &&
-        bubbleBox.bottom <= innerHeight,
-    };
-  }, stop);
-}
-
 for (const viewport of [
   { width: 360, height: 740 },
   { width: 768, height: 1024 },
@@ -100,9 +39,10 @@ for (const viewport of [
       await openTour(page, "&sharing");
       for (const [stepIndex, stop] of stepStops.entries()) {
         await expectStep(page, stepIndex, 10);
-        const shownStop = stop === "saving" && viewport.width < 1024 ? "file-menu" : stop;
         await expect
-          .poll(() => measureStep(page, shownStop), { message: `the step ${stop}` })
+          .poll(() => measureStep(page, stopShownAt(stop, viewport.width)), {
+            message: `the step ${stop}`,
+          })
           .toEqual({ isControlLit: true, isBubbleOverControl: false, isBubbleInWindow: true });
         await page.screenshot({
           path: `test-results/pictures/tour-${stepIndex + 1}-${stop}-${viewport.width}-${colorScheme}.png`,

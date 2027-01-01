@@ -256,7 +256,8 @@
   import { switchableDialects } from "./switchable-dialects.ts";
 
   // The route re-creates this component for every diagram id ({#key}), so the id is fixed here.
-  let { diagramId }: { diagramId: string } = $props();
+  // `overEditor` is drawn over the open editor and finds the editor's state in its context.
+  let { diagramId, overEditor }: { diagramId: string; overEditor?: Snippet } = $props();
 
   const storage = useAppStorage();
   const place = useDiagramPlace();
@@ -3513,6 +3514,8 @@
       onSaveAndLeave={saveAndLeave}
       {isOnServer}
     />
+
+    {@render overEditor?.()}
 
     <p class="sr-only" aria-live="polite">{announcer.message}</p>
   </div>

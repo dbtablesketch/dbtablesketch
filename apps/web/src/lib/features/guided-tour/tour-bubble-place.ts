@@ -39,6 +39,16 @@ export function isInside(inner: Box, outer: Box): boolean {
   );
 }
 
+/** Whether they have a point in common; a straight line, without a width or a height, can too. */
+export function doTouch(box: Box, other: Box): boolean {
+  return (
+    box.left <= other.left + other.width &&
+    box.left + box.width >= other.left &&
+    box.top <= other.top + other.height &&
+    box.top + box.height >= other.top
+  );
+}
+
 /** The part of the window that a bubble at the bottom of a narrow one leaves free. */
 export function freeArea(bubbleHeight: number, pageWindow: Size): Box {
   const takenHeight = pageWindow.width < narrowWindowWidth ? bubbleHeight + 2 * margin : 0;

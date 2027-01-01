@@ -2,8 +2,8 @@
 import type { TourView } from "./tour-steps.ts";
 
 export type TourStage = {
-  /** Opens what a step is about. */
-  show(view: TourView): void;
+  /** Opens what a step is about, and is done once it is where it stays. */
+  show(view: TourView): Promise<void>;
   /** Puts the editor back as it was before `show`; does nothing when nothing was shown. */
   restore(): void;
 };

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { freeArea, isInside, placeTourBubble, type Box } from "./tour-bubble-place.ts";
+import { doTouch, freeArea, isInside, placeTourBubble, type Box } from "./tour-bubble-place.ts";
 
 const desktop = { width: 1440, height: 900 };
 const phone = { width: 360, height: 700 };
@@ -65,4 +65,11 @@ describe("placeTourBubble", () => {
     expect(freeArea(bubbleHeight, phone).height).toBe(700 - bubbleHeight - 24);
     expect(freeArea(bubbleHeight, desktop).height).toBe(900);
   });
+});
+
+test("NV-10.4 a straight line touches what it runs through and nothing beside it", () => {
+  const canvas = { left: 100, top: 100, width: 200, height: 200 };
+  expect(doTouch({ left: 50, top: 150, width: 100, height: 0 }, canvas)).toBe(true);
+  expect(doTouch({ left: 150, top: 50, width: 0, height: 300 }, canvas)).toBe(true);
+  expect(doTouch({ left: 50, top: 320, width: 400, height: 0 }, canvas)).toBe(false);
 });

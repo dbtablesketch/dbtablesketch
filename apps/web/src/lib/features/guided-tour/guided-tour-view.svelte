@@ -11,7 +11,9 @@
   import TourEnd from "./tour-end.svelte";
   import type { TourStage } from "./tour-stage.ts";
   import TourStepBubble from "./tour-step-bubble.svelte";
+  import type { TourStep } from "./tour-steps.ts";
   import { findTourStop } from "./tour-stops.ts";
+  import { watchPageLayout } from "./watch-page-layout.ts";
 
   type Props = {
     tour: GuidedTour;
@@ -26,45 +28,54 @@
   let place = $state.raw<TourBubblePlace | null>(null);
   let isEndClosed = $state(false);
 
+  /** Done once the editor shows the step's control where it stays. */
+  let showing: Promise<void> = Promise.resolve();
+
   $effect(() => {
     const view = tour.step?.show;
     untrack(() => {
       stage.restore();
-      if (view) {
-        stage.show(view);
-      }
+      showing = view ? stage.show(view) : Promise.resolve();
     });
   });
   onDestroy(() => stage.restore());
 
-  // The control moves with panels, the window and the canvas, so it is measured with each frame, and
-  // only a change is drawn.
+  // The control moves with panels, the window and the canvas, so it is measured again after a change on
+  // the page, and only another place is drawn.
   $effect(() => {
     const step = tour.step;
-    if (!step) {
+    const height = bubbleHeight;
+    if (!step || height === 0) {
       return;
     }
     let control: Element | null = null;
     let drawnPlace = "";
-    let frame = requestAnimationFrame(function measure() {
-      frame = requestAnimationFrame(measure);
-      if (bubbleHeight === 0) {
-        return;
-      }
+    function measure(shownStep: TourStep) {
       const pageWindow = {
         width: document.documentElement.clientWidth,
         height: document.documentElement.clientHeight,
       };
-      const found = findTourStop(step, freeArea(bubbleHeight, pageWindow), control);
+      const found = findTourStop(shownStep, freeArea(height, pageWindow), control);
       control = found?.element ?? null;
-      const nextPlace = placeTourBubble(found?.box ?? null, bubbleHeight, pageWindow);
+      const nextPlace = placeTourBubble(found?.box ?? null, height, pageWindow);
       const nextPlaceText = JSON.stringify(nextPlace);
       if (nextPlaceText !== drawnPlace) {
         drawnPlace = nextPlaceText;
         place = nextPlace;
       }
+    }
+
+    let hasLeft = false;
+    let stopWatching: (() => void) | null = null;
+    void showing.then(() => {
+      if (!hasLeft) {
+        stopWatching = watchPageLayout(() => measure(step));
+      }
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      hasLeft = true;
+      stopWatching?.();
+    };
   });
 
   /** A menu or a dialog that is open closes with Escape itself, and so does what is typed in. */

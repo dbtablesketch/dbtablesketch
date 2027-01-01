@@ -9,8 +9,117 @@ import { tagVersion } from "./version-pages";
 export const tourBubble = (page: Page) => page.locator("[data-tour-step]");
 export const tourEnd = (page: Page) =>
   page.getByRole("dialog", { name: "Ready for your own diagram?" });
+export const tourLitArea = (page: Page) => page.locator("[data-tour-lit-area]");
 export const tourButton = (page: Page, name: string) =>
   tourBubble(page).getByRole("button", { name });
+
+/** The steps in their order; the last one is only on a server. */
+export const stepTitles = [
+  "The Tables list",
+  "The canvas",
+  "A relationship",
+  "The Inspector",
+  "The same diagram as code",
+  "Import a schema",
+  "Export the diagram",
+  "Issues",
+  "Saving",
+  "Share it",
+];
+/** What each step points at. */
+export const stepStops = [
+  "tables",
+  "canvas",
+  "relationship",
+  "inspector",
+  "code",
+  "file-menu",
+  "file-menu",
+  "issues",
+  "saving",
+  "sharing",
+];
+/** On a screen without the save status, saving is in the File menu. */
+export const stopShownAt = (stop: string, windowWidth: number) =>
+  stop === "saving" && windowWidth < 1024 ? "file-menu" : stop;
+
+/** How the lit area lies to the step's control and to the bubble, read in one go. */
+export function measureStep(page: Page, stop: string) {
+  return page.evaluate((stopName) => {
+    const boxOf = (element: Element) => element.getBoundingClientRect();
+    const doOverlap = (one: DOMRect, other: DOMRect) =>
+      one.left <= other.right &&
+      one.right >= other.left &&
+      one.top <= other.bottom &&
+      one.bottom >= other.top;
+    const bubbleElement = document.querySelector("[data-tour-step]");
+    const litElement = document.querySelector("[data-tour-lit-area]");
+    if (!bubbleElement || !litElement) {
+      return null;
+    }
+    const bubbleBox = boxOf(bubbleElement);
+    const litBox = boxOf(litElement);
+    const isControlLit = [...document.querySelectorAll(`[data-tour-stop="${stopName}"]`)]
+      .map(boxOf)
+      .filter((box) => box.width > 0 || box.height > 0)
+      .some(
+        (box) =>
+          doOverlap(box, litBox) &&
+          litBox.left <= Math.max(box.left, 0) + 1 &&
+          litBox.top <= Math.max(box.top, 0) + 1,
+      );
+    return {
+      isControlLit,
+      isBubbleOverControl: doOverlap(bubbleBox, litBox),
+      isBubbleInWindow:
+        bubbleBox.left >= 0 &&
+        bubbleBox.top >= 0 &&
+        bubbleBox.right <= innerWidth &&
+        bubbleBox.bottom <= innerHeight,
+    };
+  }, stop);
+}
+
+/**
+ * Whether the middle of what is lit is the step's control, with no panel, dialog or banner over it. A line
+ * takes no pointer of its own, so for a relationship it is the canvas.
+ */
+function isLitControlOnTop(page: Page, stop: string): Promise<boolean> {
+  return page.evaluate(
+    (stopName) => {
+      const litBox = document.querySelector("[data-tour-lit-area]")?.getBoundingClientRect();
+      if (!litBox) {
+        return false;
+      }
+      const onTop = document.elementFromPoint(
+        litBox.left + litBox.width / 2,
+        litBox.top + litBox.height / 2,
+      );
+      return Boolean(onTop?.closest(`[data-tour-stop="${stopName}"]`));
+    },
+    stop === "relationship" ? "canvas" : stop,
+  );
+}
+
+/** The step is shown, and its control is on the page, in view, and under neither the bubble nor a panel. */
+export async function expectStepAtItsControl(
+  page: Page,
+  stepIndex: number,
+  stepTotal: number,
+): Promise<void> {
+  const stop = stepStops[stepIndex] ?? "";
+  const windowWidth = page.viewportSize()?.width ?? 0;
+  const shownStop = stopShownAt(stop, windowWidth);
+  const message = `the step "${stop}" (${stepIndex + 1}) at ${windowWidth} px`;
+  await expect(tourBubble(page).getByRole("heading"), message).toHaveText(
+    stepTitles[stepIndex] ?? "",
+  );
+  await expect(tourBubble(page), message).toContainText(`${stepIndex + 1} of ${stepTotal}`);
+  await expect
+    .poll(() => measureStep(page, shownStop), { message })
+    .toEqual({ isControlLit: true, isBubbleOverControl: false, isBubbleInWindow: true });
+  await expect.poll(() => isLitControlOnTop(page, shownStop), { message }).toBe(true);
+}
 
 /** The tour's page with its example open and its first step shown. */
 export async function expectTourPage(page: Page): Promise<void> {
