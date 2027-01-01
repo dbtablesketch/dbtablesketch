@@ -538,6 +538,7 @@ export const messages = {
     theme: "Theme",
     keyboardShortcuts: "Keyboard shortcuts",
     docs: "Documentation",
+    tour: "Take the tour",
     about: "About DBTableSketch",
   },
   /** File > Switch diagram (NV-08.1). */

@@ -5,6 +5,7 @@
 import type { Rect } from "@dbtablesketch/core-protocol";
 import { getContext, setContext } from "svelte";
 
+import { browserRememberedValues, type RememberedValues } from "#lib/storage/remembered-values.ts";
 import { storageName } from "#lib/storage/storage-names.ts";
 
 export type Viewport = { x: number; y: number; zoom: number };
@@ -68,6 +69,7 @@ export class ViewportState {
   height = $state(0);
   readonly #diagramId: string | null;
   readonly #startView: Viewport | null;
+  readonly #rememberedValues: RememberedValues | null;
   /**
    * Whether opening shows the whole diagram however small it gets, as a template's does the first
    * time (TP-01.2); any other diagram opens at `lowestFitZoom` at least (CV-17.1).
@@ -90,9 +92,14 @@ export class ViewportState {
    * Without a diagram id the view is not saved: every opening starts at `startView`, or fits the
    * diagram (VH-03.2).
    */
-  constructor(diagramId: string | null, startView: Viewport | null = null) {
+  constructor(
+    diagramId: string | null,
+    startView: Viewport | null = null,
+    rememberedValues: RememberedValues | null = browserRememberedValues(),
+  ) {
     this.#diagramId = diagramId;
     this.#startView = startView;
+    this.#rememberedValues = rememberedValues;
   }
 
   /** Without a driver (the canvas left the page) the view is saved at once, so it comes back. */
@@ -117,7 +124,7 @@ export class ViewportState {
     }
     try {
       const saved = JSON.parse(
-        localStorage.getItem(storageKey(this.#diagramId)) ?? "null",
+        this.#rememberedValues?.getItem(storageKey(this.#diagramId)) ?? "null",
       ) as Viewport | null;
       if (saved && [saved.x, saved.y, saved.zoom].every(Number.isFinite)) {
         return { x: saved.x, y: saved.y, zoom: clampZoom(saved.zoom) };
@@ -362,7 +369,7 @@ export class ViewportState {
       return;
     }
     try {
-      localStorage.setItem(storageKey(this.#diagramId), JSON.stringify({ x, y, zoom }));
+      this.#rememberedValues?.setItem(storageKey(this.#diagramId), JSON.stringify({ x, y, zoom }));
     } catch {
       // Storage can be blocked; the view then starts with fit to view next time.
     }

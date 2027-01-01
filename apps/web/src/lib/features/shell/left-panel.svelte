@@ -90,6 +90,7 @@
       role="tabpanel"
       id="left-panel-{tab}"
       aria-labelledby="left-panel-tab-{tab}"
+      data-tour-stop={tab}
       hidden={editor.leftPanelTab !== tab}
       class="min-h-0 flex-1"
     >

@@ -3,18 +3,20 @@
 import { expect, test } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
-import { installEntry, openHelpMenu, searchInPalette } from "./install-app-steps";
+import {
+  expectHelpEntriesInOrder,
+  installEntry,
+  openHelpMenu,
+  searchInPalette,
+} from "./install-app-steps";
 
-test("PG-18.6 the preview has Install app between Documentation and About, and in the palette", async ({
+test("PG-18.6 the preview has Install app between Take the tour and About, and in the palette", async ({
   page,
 }) => {
   await page.goto(`${basePath}/d/online-shop?show=install-app`);
   await openHelpMenu(page);
   await expect(installEntry(page)).toBeVisible();
-  const entries = await page.getByRole("menuitem").allInnerTexts();
-  const names = entries.map((entry) => entry.trim());
-  expect(names.indexOf("Install app")).toBeGreaterThan(names.indexOf("Documentation"));
-  expect(names.at(-1)).toBe("About DBTableSketch");
+  await expectHelpEntriesInOrder(page);
   await installEntry(page).click();
   await expect(page.getByText("Not built yet: this is a design preview")).toBeVisible();
 

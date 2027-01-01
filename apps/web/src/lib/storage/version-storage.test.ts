@@ -1,11 +1,18 @@
 // The port for tagged versions: one list of tests run on both adapters, BrowserVersions over an
-// in-memory IndexedDB and ServerVersions over a small fake of the server's API.
+// in-memory IndexedDB and over the guided tour's database, and ServerVersions over a small fake of the
+// server's API.
 import { readFileSync } from "node:fs";
 
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, test } from "vitest";
 
-import { openBrowserDatabase, sharedDatabaseConnection } from "./browser-database.ts";
+import { createMemoryDatabase } from "#lib/features/guided-tour/memory-database.ts";
+
+import {
+  openBrowserDatabase,
+  sharedDatabaseConnection,
+  upgradeBrowserDatabase,
+} from "./browser-database.ts";
 import { BrowserStorage } from "./browser-storage.ts";
 import { BrowserVersions } from "./browser-versions.ts";
 import { describeDiagramFile } from "./diagram-summary.ts";
@@ -56,6 +63,15 @@ type StorageUnderTest = { diagrams: StorageAdapter; versions: VersionStorage };
 function browserUnderTest(): StorageUnderTest {
   const databaseFactory = new IDBFactory();
   const database = sharedDatabaseConnection(() => openBrowserDatabase(databaseFactory));
+  return {
+    diagrams: new BrowserStorage({ database }),
+    versions: new BrowserVersions({ database, now: steppingClock() }),
+  };
+}
+
+function memoryUnderTest(): StorageUnderTest {
+  const memoryDatabase = createMemoryDatabase(upgradeBrowserDatabase);
+  const database = () => Promise.resolve(memoryDatabase);
   return {
     diagrams: new BrowserStorage({ database }),
     versions: new BrowserVersions({ database, now: steppingClock() }),
@@ -147,6 +163,7 @@ function fakeServer(): typeof fetch {
 
 describe.each([
   { adapter: "BrowserVersions", createStorage: browserUnderTest },
+  { adapter: "BrowserVersions in the page's memory", createStorage: memoryUnderTest },
   { adapter: "ServerVersions", createStorage: serverUnderTest },
 ])("$adapter", ({ createStorage }) => {
   test("VH-01.4 VH-02.2 tags versions and lists them newest first", async () => {

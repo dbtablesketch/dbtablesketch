@@ -252,8 +252,10 @@ export class EditorPreviewState extends LayoutState {
 }
 
 /** Provides the preview's state, which is also the shell's LayoutState. */
-export function provideEditorPreviewState(): EditorPreviewState {
-  const state = provideLayoutState(new EditorPreviewState());
+export function provideEditorPreviewState(
+  options: { isRemembered?: boolean } = {},
+): EditorPreviewState {
+  const state = provideLayoutState(new EditorPreviewState(options));
   return setContext(contextKey, state);
 }
 

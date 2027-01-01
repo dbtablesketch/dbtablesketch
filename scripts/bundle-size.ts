@@ -20,6 +20,9 @@
 // Markdown parser, loaded when its tab is first shown. A static build with any trace of them fails
 // (DS-07.6, AI-01.4).
 //
+// The guided tour comes with its own page alone (NV-10.6): a build of either kind that loads a part of it
+// with another page fails.
+//
 //     (cd apps/web && bunx --bun vite build)
 //     bun scripts/bundle-size.ts   # measures apps/web/build, exits 1 over any budget
 //     (cd apps/web && bun run build:server)
@@ -67,30 +70,35 @@ function staticImportsOf(buildFolder: string, scriptPath: string): string[] {
 }
 
 /**
- * The start page's route node: the router's dictionary in the app entry maps "/" to its node
- * number (`"/":[2]`), and the node is `_app/immutable/nodes/<number>.<hash>.js`.
+ * A route's own nodes, its page first and then its layouts but the root one: the router's dictionary in
+ * the app entry maps the route to their numbers (`"/":[2]`, `"/tour":[30,[9]]`), and a node is
+ * `_app/immutable/nodes/<number>.<hash>.js`.
  */
-function startPageNode(buildFolder: string, firstLoadScripts: string[]): string {
-  const appEntry = firstLoadScripts.find((scriptPath) =>
+function routeNodes(buildFolder: string, scripts: string[], route: string): string[] {
+  const appEntry = scripts.find((scriptPath) =>
     /_app\/immutable\/entry\/app\.[^/]+\.js$/.test(scriptPath),
   );
   if (appEntry === undefined) {
     throw new Error("index.html loads no app entry (_app/immutable/entry/app.*.js)");
   }
   const appEntryText = readFileSync(join(buildFolder, appEntry), "utf8");
-  const startRoute = appEntryText.match(/["']\/["']\s*:\s*\[\s*~?(\d+)/);
-  if (startRoute === null) {
-    throw new Error(`${appEntry} has no route for "/" in its dictionary`);
+  const [, pageNumber, layoutNumbers = ""] =
+    appEntryText.match(
+      new RegExp(`["']${route}["']\\s*:\\s*\\[\\s*~?(\\d+)(?:\\s*,\\s*\\[([^\\]]*)\\])?`),
+    ) ?? [];
+  if (pageNumber === undefined) {
+    throw new Error(`${appEntry} has no route for "${route}" in its dictionary`);
   }
   const nodesFolder = join(buildFolder, immutableFolder, "nodes");
   // `.js` only: a build with source maps has the node's `.js.map` beside it.
-  const nodeFile = readdirSync(nodesFolder).find(
-    (fileName) => fileName.startsWith(`${startRoute[1]}.`) && fileName.endsWith(".js"),
-  );
-  if (nodeFile === undefined) {
-    throw new Error(`The start page's node ${startRoute[1]} is missing from ${nodesFolder}`);
-  }
-  return join(immutableFolder, "nodes", nodeFile);
+  const nodeFiles = readdirSync(nodesFolder).filter((fileName) => fileName.endsWith(".js"));
+  return [pageNumber, ...(layoutNumbers.match(/\d+/g) ?? [])].map((nodeNumber) => {
+    const nodeFile = nodeFiles.find((fileName) => fileName.startsWith(`${nodeNumber}.`));
+    if (nodeFile === undefined) {
+      throw new Error(`The node ${nodeNumber} of "${route}" is missing from ${nodesFolder}`);
+    }
+    return join(immutableFolder, "nodes", nodeFile);
+  });
 }
 
 /** The scripts and all they import statically, however deep. */
@@ -115,10 +123,17 @@ function allScriptsOf(buildFolder: string): string[] {
 }
 
 /** What the pages load by themselves, before anything is opened in them. */
-function pageScriptsOf(buildFolder: string, allScripts: string[]): Set<string> {
+function pageScriptsOf(
+  buildFolder: string,
+  allScripts: string[],
+  nodesLeftOut: string[] = [],
+): Set<string> {
   return withStaticImports(
     buildFolder,
-    allScripts.filter((scriptPath) => /_app\/immutable\/(entry|nodes)\//.test(scriptPath)),
+    allScripts.filter(
+      (scriptPath) =>
+        /_app\/immutable\/(entry|nodes)\//.test(scriptPath) && !nodesLeftOut.includes(scriptPath),
+    ),
   );
 }
 
@@ -158,7 +173,7 @@ export function bundleSizes(buildFolder: string): BundleSizes {
   ).filter((scriptPath) => existsSync(join(buildFolder, scriptPath)));
   const firstLoad = withStaticImports(buildFolder, [
     ...indexScripts,
-    startPageNode(buildFolder, indexScripts),
+    ...routeNodes(buildFolder, indexScripts, "/"),
   ]);
   const firstLoadFiles = [...firstLoad].sort();
   const allScripts = allScriptsOf(buildFolder);
@@ -256,6 +271,35 @@ export function serverPanelTraces(buildFolder: string, panel: ServerPanel): stri
       (scriptPath) => `${scriptPath}: the static build has the ${panel.name}: ${partName}`,
     ),
   );
+}
+
+/** What only the guided tour has in its scripts: its steps, its words and the storage of its page. */
+const guidedTourMarks: Record<string, string> = {
+  steps: "data-tour-step",
+  words: "Ready for your own diagram?",
+  storage: "There is no store ",
+};
+
+/**
+ * One line per script with a part of the guided tour that another page than `/tour` loads (NV-10.6); empty
+ * when none does. Fails for a build without the tour, where the marks would say nothing.
+ */
+export function guidedTourProblems(buildFolder: string): string[] {
+  const allScripts = allScriptsOf(buildFolder);
+  const tourNodes = routeNodes(buildFolder, allScripts, "/tour");
+  const otherPageScripts = pageScriptsOf(buildFolder, allScripts, tourNodes);
+  return Object.entries(guidedTourMarks).flatMap(([partName, mark]) => {
+    const markedScripts = scriptsWith(buildFolder, allScripts, mark);
+    if (markedScripts.length === 0) {
+      throw new Error(`No script of the build has the guided tour: ${partName} (${mark})`);
+    }
+    return markedScripts
+      .filter((scriptPath) => otherPageScripts.has(scriptPath))
+      .map(
+        (scriptPath) =>
+          `${scriptPath} has the guided tour: ${partName}, and is loaded with another page than /tour (NV-10.6)`,
+      );
+  });
 }
 
 export type WasmSizes = {
@@ -397,6 +441,7 @@ if (import.meta.main) {
       console.log(`${panel.name}: ${panelGzipBytes} bytes gzip (budget ${budgetBytes})`);
       return serverPanelSizeProblems(panel, panelGzipBytes, budgetBytes);
     });
+    panelProblems.push(...guidedTourProblems(buildFolder));
     if (panelProblems.length > 0) {
       console.error(panelProblems.join("\n"));
       process.exit(1);
@@ -443,6 +488,7 @@ if (import.meta.main) {
     ...serverPanelTraces(buildFolder, discussionsPanel),
     ...serverPanelTraces(buildFolder, assistantPanel),
     ...serverPanelTraces(buildFolder, proposalsPanel),
+    ...guidedTourProblems(buildFolder),
   ];
   if (problems.length > 0) {
     console.error(problems.join("\n"));

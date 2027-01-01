@@ -54,6 +54,7 @@
   aria-haspopup="dialog"
   title={shareMessages.share}
   data-share-button
+  data-tour-stop="sharing"
   onclick={() => void openDialog()}
 >
   <ShareIcon aria-hidden="true" class="size-3.5" /><span class="hidden xl:inline"
