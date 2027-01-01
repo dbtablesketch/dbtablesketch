@@ -541,3 +541,4 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   ticked, 1453 / 1453; eight plans archived.
 - 2027-01-01: The checks of the new domain (#1570) found one test that still named the old
   address (EX-14.3); mended.
+- 2027-01-01: The browser app's logo leads back to the website, as the owner missed it (#1584).
