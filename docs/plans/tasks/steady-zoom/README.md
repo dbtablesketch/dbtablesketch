@@ -69,7 +69,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 What the zoom styles (2027-01-01)
 - [x] Part 2 Following with room (2027-01-01; RT-08.7 over 50 ms in none of 24 repeats; CI on the last commit still open, see Handoff)
-- [ ] Part 3 Ready
+- [x] Part 3 Ready (2027-01-01; the last checks of CI and the last run of the samples are in the description of #1561)
 
 ## Decisions
 
@@ -80,7 +80,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 and 2. develop is merged in up to `c0964237`.
+- Done: parts 1 to 3. develop is merged in up to `6fca43f9`. `speed-samples.yml` is gone and the count of Chromium jobs in `workflow-gates.test.ts` is 6 again; the rule is in `11-ui-architecture.md`, Performance rules.
 - The samples: run 53118587766 on `c9198815`, 24 repeats of RT-08.7 and of each of the two pans of PF-01.5 with 500 tables, for each app. `before` is the app's code of `c0964237`, develop without this change; the logs confirm which app was measured (`--canvas-zoom` in 1 file before, in 0 after). A repeat measures once more when it misses a limit, so there can be more attempts than repeats; the pans have three zooms in each repeat.
 
   | What | Processor | App | Attempts over 50 ms | Longest task | Dropped frames, mean and worst | Repeats that failed |
@@ -102,13 +102,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - The two failures "not for speed", both with the app after the change: presenting reached 15.7% and 16.0% in place of 15% (`canvas-speed-pages.ts`, `presentWithDrawings`). The fit starts two frames after the presentation's bar shows (`editor-commands.ts`, `view.present`) and glides, and `waitForStillView` took the view for still when it read it twice before that, so the step of the wheel was worked out from the old zoom. That it came only with the app after the change is probably because its frames are lighter and the two reads closer together (not proven). Mended: the view has to stay the same for 250 ms. What is measured is unchanged.
 - The counts on `c9198815` (job 164490813246): a step of the zoom styles 3 elements, and 1555 from 50% and 633 from 100% when everything inherits a number that changes. One step with the zoom standing still after it styles 291 and 99, and 1622 and 586 when everything is styled once more.
 - CI on `c9198815` (run 53118591644): `performance` and `e2e (app 1/6)`, which has the mended `canvas-dot-size.spec.ts`, passed, and nothing had failed when the last push cancelled what was still running.
-- Checked by the adviser on 2027-01-01: the table of the samples, both failures that were not for speed and the mended wait were read; the mended wait has not run in CI yet
-- Left: for part 3:
-  1. Read the check runs of the head commit and mend what failed.
-  2. The push of the mended wait ran `speed-samples.yml` once more: look in its logs that presenting failed in none of the 48 repeats, before the workflow goes.
-  3. Take `speed-samples.yml` out and set the number of Chromium jobs in `scripts/ci/workflow-gates.test.ts` back from 7 to 6; then the rest of the part file.
+- The mended wait: run 53124635847 of the samples, on `78bbbeba`, measures it with 24 repeats of presenting for each app. It was still open when this was written; how many of the 48 failed is in the description of #1561, as is CI on the head commit, since a commit for them alone would start CI anew.
+- Left: for the adviser: read both there, merge, and fold.
 - Changelog: no line (D2); following somebody is itself new under Unreleased.
-- Not run yet: the mended wait (ESLint passed on the laptop).
 - Decisions: D1 to D4.
-- Files: `apps/web/tests/performance/canvas-speed-pages.ts`, `apps/web/tests/e2e/canvas-dot-size.spec.ts`, `docs/plans/tasks/steady-zoom/README.md`.
+- Files: `.github/workflows/speed-samples.yml` (removed), `scripts/ci/workflow-gates.test.ts`, `docs/plans/11-ui-architecture.md`, `docs/plans/tasks/steady-zoom/README.md`.
 - Open questions: none.

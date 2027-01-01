@@ -537,8 +537,7 @@ describe("ci.yml", () => {
         )
         .map(([jobName, job]) => ({ job: `${file} ${jobName}`, runner: job["runs-on"] })),
     );
-    // One of them is the temporary speed-samples.yml (#1557); without that file they are 6.
-    expect(chromiumJobs.length).toBe(7);
+    expect(chromiumJobs.length).toBe(6);
     for (const chromiumJob of chromiumJobs) {
       expect(chromiumJob.runner, chromiumJob.job).toBe("ubuntu-24.04");
     }

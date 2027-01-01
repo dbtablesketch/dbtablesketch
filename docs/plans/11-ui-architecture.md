@@ -1117,7 +1117,14 @@ it differs from the system.
   of it a few at a time: that was tried and measured (#1485, 2027-01-01) and
   made the longest task of a pan longer, 37 ms to 49 ms on average in six
   profiled runs, and following somebody slower, since each small change of
-  the zoom styles all that is on the page again
+  the zoom styled all that is on the page again then (#1557 ended that)
+- No number that changes with the view (the zoom, the position) stands in a
+  style that the whole canvas inherits (#1557, 2027-01-01): a custom property
+  on the canvas's outer element styles every element in it again at each
+  step, whether the element uses it or not. Set it on the few elements that
+  show it, or in a style rule that only they match (`resting-dot-rule.ts`),
+  and let what nobody sees wait until the view stands still.
+  `zoom-styles.spec.ts` counts the elements that a step of the zoom styles
 - Large lists are virtualized (tables list, search results, issue list)
 - Large collections in `$state.raw`
 - The core batches `changed` events per frame of work
