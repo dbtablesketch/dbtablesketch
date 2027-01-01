@@ -112,7 +112,8 @@ test("NV-10.4 with every table deleted the step about a relationship points at t
   await openTour(page);
   await goToStep(page, relationshipStep);
   await chooseMenuItem(page, "Edit", /^Select all/);
-  await page.keyboard.press("Delete");
+  // By the menu too: the Delete key does nothing while the focus is on the menu's button.
+  await chooseMenuItem(page, "Edit", /^Delete/);
   await expect(tableCount(page)).toContainText("0 tables");
   await expect
     .poll(() => measureStep(page, "canvas"))

@@ -159,7 +159,8 @@ export async function expectTourPage(page: Page): Promise<void> {
 
 /**
  * Everything this browser stores for the app, as text: local and session storage, and every database it
- * has. SvelteKit's own notes of a tab, such as its scroll positions, are left out.
+ * has. Left out are SvelteKit's own notes of a tab, such as its scroll positions, and when this browser last
+ * looked for a new version, which every page that opens writes (PG-18.4).
  */
 export function readEverythingStored(page: Page): Promise<string> {
   return page.evaluate(async () => {
@@ -187,7 +188,9 @@ export function readEverythingStored(page: Page): Promise<string> {
     const session = Object.entries(sessionStorage).filter(([key]) => !key.startsWith("sveltekit:"));
     return JSON.stringify(
       {
-        local: Object.entries(localStorage).sort(),
+        local: Object.entries(localStorage)
+          .filter(([key]) => key !== "dbtablesketch.looked-for-new-version")
+          .sort(),
         session: session.sort(),
         databases: Object.entries(databases).sort(([first], [second]) => (first < second ? -1 : 1)),
       },
@@ -209,6 +212,8 @@ export async function workInTheTour(page: Page): Promise<void> {
   const menuBar = page.getByRole("navigation", { name: "Menu" });
   await menuBar.getByRole("button", { name: "View" }).click();
   await page.getByRole("menuitemcheckbox", { name: /^Memory and performance/ }).click();
+  // The menu stays open for another choice.
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
 
   await chooseMenuItem(page, "Edit", /^Undo/);
