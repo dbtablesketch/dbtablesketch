@@ -1,7 +1,6 @@
 // Discussions and the document they are about (DS-01.4, DS-01.5) on the server build, against the real
 // binary: a renamed object keeps its discussion, and what is made from a diagram with 5 discussions is
 // what it is without them.
-import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 
 import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
@@ -10,6 +9,7 @@ import { groupHeader, header, note } from "../e2e/canvas-behavior-pages";
 import { putCursorBehind, showView, wholeCode } from "../e2e/code-mode-pages";
 import { downloadEveryFormat } from "../e2e/export-every-format-pages";
 import { tagVersion } from "../e2e/version-pages";
+import { pathsInZip, wholeTextInZip } from "../e2e/zip-steps";
 import { openCardMenu } from "./dashboard-pages";
 import {
   onlineShopId,
@@ -157,10 +157,10 @@ function withoutExportTime(testInfo: TestInfo, formatLabel: string, bytes: Buffe
   }
   const zipPath = testInfo.outputPath(`${formatLabel.replaceAll(" ", "-")}.zip`);
   writeFileSync(zipPath, bytes);
-  const readZip = (option: string) =>
-    execFileSync("unzip", [option, zipPath], { encoding: "utf8" });
-  const entryNames = readZip("-Z1").replaceAll(/^database\/migrations\/[\d_]+/gm, "");
-  return `${entryNames}\n${readZip("-p")}`;
+  const entryNames = pathsInZip(zipPath).map((path) =>
+    path.replace(/^database\/migrations\/[\d_]+/, ""),
+  );
+  return [...entryNames, wholeTextInZip(zipPath)].join("\n");
 }
 
 test("DS-01.5 with 5 discussions every export is the same file as without them", async ({

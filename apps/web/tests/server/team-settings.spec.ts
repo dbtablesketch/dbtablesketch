@@ -3,6 +3,7 @@
 // signs in as the person who looks.
 import type { Locator, Page } from "@playwright/test";
 
+import { readClipboardText } from "../e2e/clipboard-steps";
 import { expectNoAxeViolationsInBothThemes } from "../e2e/shared-view-pages";
 import { admin, member, setUpThroughApi, signInPage } from "./account-steps";
 import { onlineShopText } from "./diagram-steps";
@@ -127,7 +128,7 @@ test("TM-02.6 TM-01.2 an admin invites by keyboard, copies the link shown once a
   await expect(linkInput).toHaveValue(link);
   await dialog.getByRole("button", { name: "Copy link" }).press("Enter");
   await expect(dialog.getByText("Link copied.")).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  expect(await readClipboardText(page)).toBe(link);
   await expectNoAxeViolationsInBothThemes(page, "the dialog with the link");
   await dialog.getByRole("button", { name: "Done" }).press("Enter");
   await expect(dialog).toHaveCount(0);

@@ -2,6 +2,7 @@
 // server gets only with the first Save, and whose text no request holds before that.
 import type { Page } from "@playwright/test";
 
+import { readClipboardText } from "../e2e/clipboard-steps";
 import {
   linkChanges,
   linkDbml,
@@ -152,7 +153,7 @@ test("CM-11.1 CM-11.3 a DBML link opens as the same code on the server, copies a
   await codeRegion(page).getByRole("button", { name: "More code actions" }).click();
   await page.getByRole("menuitem", { name: "Copy DBML link" }).click();
   await expect(page.getByText("DBML link copied")).toBeVisible();
-  const link = await page.evaluate(() => navigator.clipboard.readText());
+  const link = await readClipboardText(page);
   expect(link).toBe(`${new URL(page.url()).origin}/?driver=pgsql${linkHash("dbml", code)}`);
   const opened = await context.newPage();
   await opened.goto(link);

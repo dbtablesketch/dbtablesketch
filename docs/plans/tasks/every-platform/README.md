@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2027-01-02.
 - [x] Part 1 The app on Windows and macOS (2027-01-02; the runs on f07fcc66 still open)
 - [ ] Part 2 Firefox and Safari (2027-01-02: written and committed, not pushed; no run in either browser yet)
-- [ ] Part 3 The server on each system
+- [ ] Part 3 The server on each system (2027-01-02: scripts and specs committed on `feat/every-platform-server`; the workflow is not written, no run yet)
 - [ ] Part 4 Held for the release, and ready
 
 ## Decisions

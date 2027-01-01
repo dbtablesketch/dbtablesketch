@@ -2,7 +2,9 @@
 // a pretend server in the page. The static build has none of it (DS-07.6).
 import type { Page } from "@playwright/test";
 
+import { readClipboardText } from "../e2e/clipboard-steps";
 import { setUpThroughApi } from "./account-steps";
+import { openDesignPreview } from "./design-preview-steps";
 import {
   answerField,
   chooseInMessageMenu,
@@ -29,7 +31,7 @@ test.beforeEach(({ request }) => setUpThroughApi(request));
 const viewOnlySentence = "You can read discussions here. Ask for comment access to write.";
 
 async function openPreview(page: Page, show = "discussions"): Promise<void> {
-  await page.goto(`/draw/d/online-shop?show=${show}`);
+  await openDesignPreview(page, `?show=${show}`);
   await discussionsTab(page).click();
   await expect(discussionRows(page).first()).toBeVisible();
 }
@@ -120,7 +122,7 @@ test("DS-02.5 Copy link in the preview copies the diagram's address with the dis
   await openDiscussion(page, "The order total");
   await panelButton(page, "Copy link").click();
   await expect(page.getByText("Link copied", { exact: true })).toBeVisible();
-  const copiedText = await page.evaluate(() => navigator.clipboard.readText());
+  const copiedText = await readClipboardText(page);
   expect(copiedText).toMatch(/\/d\/online-shop\?discussion=[0-9a-f-]{36}$/);
 });
 

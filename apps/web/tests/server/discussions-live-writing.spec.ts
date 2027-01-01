@@ -3,6 +3,7 @@
 // the team's owner.
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
+import { readClipboardText } from "../e2e/clipboard-steps";
 import { grantLevel, removeLevel, shareShopWithMember } from "./access-steps";
 import { admin } from "./account-steps";
 import { openOnlineShop } from "./diagram-steps";
@@ -184,7 +185,7 @@ test("RT-03.4 a deleted discussion leaves the field with its text and says who d
   await expect(answerField(page)).toHaveValue("One 2 three");
   await expect(panelButton(page, "Send")).toHaveCount(0);
   await panelButton(page, "Copy text").click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("One 2 three");
+  await expect.poll(() => readClipboardText(page)).toBe("One 2 three");
   expect(sent).toEqual([]);
 
   await panelButton(page, "Back").click();
@@ -293,9 +294,7 @@ test("RT-03.6 at view the field goes at once and its text can be copied, at none
   await expect(panelButton(page, "Back")).toBeFocused();
   await expect(unsentText(page)).toContainText("One two three");
   await unsentText(page).getByRole("button", { name: "Copy text" }).click();
-  await expect
-    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-    .toBe("One two three");
+  await expect.poll(() => readClipboardText(page)).toBe("One two three");
   // Somebody who may view still sees what others write.
   await answerThroughApi(request, threadId, "One is a copy.");
   await expect(messageShown(page, "One is a copy.")).toBeVisible();

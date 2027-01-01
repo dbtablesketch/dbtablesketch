@@ -1,5 +1,6 @@
 // One's own API tokens at /settings/tokens (AP-01.8, AP-10.8), against the real binary. No assertion
 // prints a token.
+import { readClipboardText } from "../e2e/clipboard-steps";
 import { expectNoSidewaysScroll } from "../e2e/invitation-mails-pages";
 import { expectNoAxeViolationsInBothThemes } from "../e2e/shared-view-pages";
 import {
@@ -77,7 +78,7 @@ test("AP-01.8 a token for a team is made and revoked by keyboard, and is nowhere
   expect(/^dbts_pat_[0-9a-f]{64}$/.test(tokenText)).toBe(true);
   await page.keyboard.press("Enter");
   await expect(dialog(page).getByRole("status")).toHaveText("Token copied.");
-  const copiedText = await page.evaluate(() => navigator.clipboard.readText());
+  const copiedText = await readClipboardText(page);
   expect(copiedText === tokenText).toBe(true);
   await waitUntilStill(page);
   await expectNoAxeViolationsInBothThemes(page, "the dialog with the token");

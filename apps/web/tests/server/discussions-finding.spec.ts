@@ -12,6 +12,7 @@ import {
   note,
   waitUntilStill,
 } from "../e2e/canvas-behavior-pages";
+import { readClipboardText } from "../e2e/clipboard-steps";
 import { canvasRegion, showView, viewButton } from "../e2e/code-mode-pages";
 import { admin } from "./account-steps";
 import {
@@ -161,7 +162,7 @@ test("DS-02.5 the copied link opens the editor with the discussion, once", async
   await openDiscussion(page, "Why two totals?");
   await panelButton(page, "Copy link").click();
   await expect(page.locator("[data-sonner-toast]")).toContainText("Link copied");
-  const link = await page.evaluate(() => navigator.clipboard.readText());
+  const link = await readClipboardText(page);
   expect(link).toBe(`${server.origin}${discussionPath(threadId)}`);
 
   await page.goto("/");

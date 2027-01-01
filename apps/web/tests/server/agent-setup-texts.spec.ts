@@ -16,6 +16,7 @@ import {
   connectionOfProgram,
   type AgentConnection,
 } from "../../src/lib/features/api-tokens/read-agent-setup-text";
+import { readClipboardText } from "../e2e/clipboard-steps";
 import { admin, setUpThroughApi, signInPage } from "./account-steps";
 import { makePersonalTokenThroughApi } from "./api-token-steps";
 import { expect, test } from "./server-fixture";
@@ -26,7 +27,7 @@ async function copySetupText(page: Page, programName: string): Promise<string> {
   await section.getByRole("tab", { name: programName }).click();
   await expect(section.getByRole("tabpanel", { name: programName })).toBeVisible();
   await section.getByRole("button", { name: "Copy" }).click();
-  const clipboardText = () => page.evaluate(() => navigator.clipboard.readText());
+  const clipboardText = () => readClipboardText(page);
   await expect.poll(clipboardText).toContain(tokenVariable);
   return clipboardText();
 }
