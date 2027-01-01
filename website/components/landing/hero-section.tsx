@@ -1,8 +1,9 @@
 import { MousePointer2Icon, ServerIcon } from "lucide-react";
+import Link from "next/link";
 
 import { buttonClassName } from "@/components/control-styles";
-import { repositoryUrl } from "@/lib/community-links";
 import type { ShownRelease } from "@/lib/download/shown-release";
+import { releaseBadge } from "@/lib/landing/release-badge";
 import { appUrl, downloadPageUrl } from "@/lib/layout.shared";
 
 import { HeroDiagram } from "./hero-diagram";
@@ -13,21 +14,23 @@ import { HeroDiagram } from "./hero-diagram";
  * (WS-07.2, which always has one) a Self-host button beside it opens `/download/` (WS-07.9).
  */
 export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | null }) {
+  const badge = releaseBadge(shownRelease);
   return (
     // Clipped at the sides only: the diagram's grid and glow run out softly around it.
     <section id="hero" className="relative overflow-x-clip">
       <div className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-10 sm:gap-12 px-4 pt-10 pb-12 sm:pb-16 sm:pt-20 lg:grid-cols-[minmax(0,1fr)_auto] xl:pt-24">
         <div className="flex flex-col items-start gap-6">
-          <a
-            href={repositoryUrl}
+          <Link
+            href="/changelog"
+            data-testid="release-badge"
             className="inline-flex items-center gap-2 rounded-full border bg-fd-card px-3 py-1 font-mono text-xs text-fd-muted-foreground transition-colors hover:text-fd-foreground"
           >
             <span aria-hidden="true" className="size-1.5 rounded-full bg-key" />
             <span>
-              -- in early development
-              <span className="max-sm:hidden">, follow along on GitHub</span>
+              -- {badge.text}
+              <span className="max-sm:hidden">{badge.continuation}</span>
             </span>
-          </a>
+          </Link>
           <h1 className="text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl lg:text-5xl xl:text-6xl">
             Design your database on a{" "}
             <span className="font-mono font-semibold text-blueprint">canvas</span> or in{" "}

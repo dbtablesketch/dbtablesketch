@@ -1,10 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { areasFor } from "./changes";
 import { failedJobs, macosCheckName } from "./gate";
-import { readWorkflows, type Workflow, workflowProblems } from "./workflow-gates";
+import {
+  readWorkflows,
+  sourceCheckScript,
+  type Step,
+  type Workflow,
+  workflowProblems,
+} from "./workflow-gates";
 
 const workflowsFolder = join(import.meta.dir, "..", "..", ".github", "workflows");
 const workflows = readWorkflows(workflowsFolder);
@@ -70,6 +78,135 @@ describe("workflow gates", () => {
     };
     expect(workflowProblems("noalways.yml", workflow)).toEqual([
       "noalways.yml: the passed gate must run with if: always()",
+    ]);
+  });
+});
+
+describe("workflows that another run starts", () => {
+  const startedWorkflowFiles = ["beta-publish.yml", "stable-promote.yml", "stable-publish.yml"];
+
+  /** A started workflow of the repository, as a copy whose first job a test can change. */
+  function startedWorkflow(file = "beta-publish.yml") {
+    const workflow = structuredClone(workflows.find(([name]) => name === file)?.[1]);
+    const job = Object.values(workflow?.jobs ?? {})[0];
+    const steps = job?.steps as Step[] | undefined;
+    if (workflow === undefined || job === undefined || steps === undefined) {
+      throw new Error(`${file} has no first job with steps`);
+    }
+    return { workflow, job, steps };
+  }
+
+  /** What the source step answers, run as the workflow runs it. */
+  function askSource(variables: Record<string, string>): Record<string, string> {
+    const folder = mkdtempSync(join(tmpdir(), "source-step-"));
+    try {
+      const outputFile = join(folder, "output");
+      const result = spawnSync("bash", ["-eo", "pipefail", "-c", sourceCheckScript], {
+        encoding: "utf8",
+        env: {
+          PATH: process.env.PATH,
+          GITHUB_OUTPUT: outputFile,
+          GITHUB_REPOSITORY: "dbtablesketch/dbtablesketch",
+          PUBLISHING_EVENTS: "push",
+          OWN_REVISION: "own",
+          RUN_REVISION: "started",
+          RUN_EVENT: "",
+          RUN_REPOSITORY: "",
+          ...variables,
+        },
+      });
+      expect(result.status).toBe(0);
+      const lines = readFileSync(outputFile, "utf8").trim().split("\n");
+      return Object.fromEntries(lines.map((line) => line.split("=") as [string, string]));
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+  }
+
+  test("DR-04.5 the release workflows ask where the run came from in their first step", () => {
+    for (const file of startedWorkflowFiles) {
+      const { workflow, steps } = startedWorkflow(file);
+      expect(workflowProblems(file, workflow)).toEqual([]);
+      expect(steps[0]?.id, file).toBe("source");
+      expect(steps[0]?.run, file).toBe(sourceCheckScript);
+      // Each later step waits for the answer, by itself or through the decision, which is then empty.
+      for (const step of steps.slice(1)) {
+        expect(String(step.if), file).toMatch(
+          /steps\.(source\.outputs\.is_ours|decision\.outputs\.should_act) == 'true'/,
+        );
+      }
+    }
+  });
+
+  test("DR-04.5 only a push to this repository, or a run by hand, has a commit to work on", () => {
+    const ourRun = {
+      EVENT_NAME: "workflow_run",
+      RUN_EVENT: "push",
+      RUN_REPOSITORY: "dbtablesketch/dbtablesketch",
+    };
+    const nothing = { is_ours: "false", revision: "" };
+    expect(askSource(ourRun)).toEqual({ is_ours: "true", revision: "started" });
+    expect(askSource({ EVENT_NAME: "workflow_dispatch" })).toEqual({
+      is_ours: "true",
+      revision: "own",
+    });
+    expect(askSource({ ...ourRun, RUN_EVENT: "pull_request" })).toEqual(nothing);
+    expect(askSource({ ...ourRun, RUN_EVENT: "workflow_dispatch" })).toEqual(nothing);
+    expect(askSource({ ...ourRun, RUN_EVENT: "" })).toEqual(nothing);
+    expect(askSource({ ...ourRun, RUN_REPOSITORY: "someone/dbtablesketch" })).toEqual(nothing);
+    expect(askSource({ ...ourRun, RUN_REPOSITORY: "" })).toEqual(nothing);
+    expect(askSource({ ...ourRun, EVENT_NAME: "pull_request" })).toEqual(nothing);
+  });
+
+  test("DR-04.5 a checkout of the run's commit before the source step fails", () => {
+    const problem =
+      'started.yml: job "publish" checks out a commit before the source step has said that it is ours';
+
+    const withoutStep = startedWorkflow();
+    withoutStep.steps.shift();
+    expect(workflowProblems("started.yml", withoutStep.workflow)).toContain(problem);
+
+    const afterCheckout = startedWorkflow();
+    afterCheckout.job.steps = [
+      ...afterCheckout.steps.slice(1, 2),
+      ...afterCheckout.steps.slice(0, 1),
+      ...afterCheckout.steps.slice(2),
+    ];
+    expect(workflowProblems("started.yml", afterCheckout.workflow)).toContain(problem);
+
+    const withoutCondition = startedWorkflow();
+    delete withoutCondition.steps[1]?.if;
+    expect(workflowProblems("started.yml", withoutCondition.workflow)).toContain(problem);
+
+    const withAnotherCheck = startedWorkflow();
+    Object.assign(withAnotherCheck.steps[0] ?? {}, { run: 'echo "is_ours=true"' });
+    expect(workflowProblems("started.yml", withAnotherCheck.workflow)).toContain(problem);
+
+    const withAnotherEvent = startedWorkflow();
+    Object.assign(withAnotherEvent.steps[0]?.env ?? {}, { PUBLISHING_EVENTS: "push pull_request" });
+    expect(workflowProblems("started.yml", withAnotherEvent.workflow)).toContain(problem);
+  });
+
+  test("DR-04.5 the run's commit reaches scripts and called workflows only from the source step", () => {
+    const { workflow } = startedWorkflow();
+    Object.assign(workflow.jobs?.release ?? {}, {
+      with: { revision: "${{ github.event.workflow_run.head_sha }}" },
+    });
+    expect(workflowProblems("started.yml", workflow)).toEqual([
+      'started.yml: job "release" reads the commit from the event; use the source step\'s revision',
+    ]);
+  });
+
+  test("DR-04.5 a value in a shell line fails, in every workflow", () => {
+    const workflow: Workflow = {
+      ...goodWorkflow,
+      jobs: {
+        ...goodWorkflow.jobs,
+        build: { steps: [{ run: 'echo "${{ github.head_ref }}"' }] },
+      },
+    };
+    expect(workflowProblems("shell.yml", workflow)).toEqual([
+      'shell.yml: job "build" puts a value into a shell line; use env instead',
     ]);
   });
 });
@@ -561,9 +698,9 @@ describe("ci.yml", () => {
         )
         .map(([jobName, job]) => ({ job: `${file} ${jobName}`, runner: job["runs-on"] })),
     );
-    expect(chromiumJobs.length).toBe(7);
+    expect(chromiumJobs.length).toBe(8);
     for (const chromiumJob of chromiumJobs) {
-      expect(chromiumJob.runner, chromiumJob.job).toBe("ubuntu-24.04");
+      expect(chromiumJob.runner, chromiumJob.job).toMatch(/^ubuntu-24\.04(-arm)?$/);
     }
   });
 });

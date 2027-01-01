@@ -1,8 +1,8 @@
 <script lang="ts">
   // The diagram list on browser storage (PG-08, PG-09): the diagrams saved in this browser, the
   // most recently saved first, with rename and delete (PG-08.2), Open file and dropping a file
-  // (PG-09.1), and New diagram with its dialect (DB-01.1). The first visit asks where new diagrams
-  // are saved and Preferences changes it (PG-11.4); the list notes when the browser refused to keep
+  // (PG-09.1), above them the work that was never saved (PG-08.11), and New diagram with its dialect (DB-01.1). Preferences says where new diagrams are
+  // saved, and nothing asks about it (PG-11.4); the list notes when the browser refused to keep
   // its storage (PG-08.8).
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
@@ -31,7 +31,6 @@
   import { createNewDiagram } from "./create-new-diagram.ts";
   import DeleteDiagramDialog from "./delete-diagram-dialog.svelte";
   import { provideDiagramListState } from "./diagram-list-state.svelte.ts";
-  import FirstVisitDialog from "./first-visit-dialog.svelte";
   import NewDiagramDialog from "./new-diagram-dialog.svelte";
   import { openFileInEditor } from "./open-file-command.ts";
   import { useOpenedFileHandOff } from "./opened-files.ts";
@@ -49,17 +48,29 @@
     forgetUnchangedTemplateDiagram,
     noteUnchangedTemplateDiagram,
   } from "./unchanged-templates.ts";
+  import type { UnsavedWork } from "./unsaved-work.ts";
   import { ViewPreferences } from "./view-preferences.svelte.ts";
 
   const storage = useAppStorage();
   const place = useDiagramPlace();
   const handOff = useOpenedFileHandOff();
-  const diagramList = provideDiagramListState(storage.diagrams, storage.fileLinks);
+  const diagramList = provideDiagramListState(
+    storage.diagrams,
+    storage.fileLinks,
+    storage.recoveryDrafts,
+  );
 
   /** Null on a server's playground, whose visitors would have to sign in for the tour. */
   const tourOffer = isServerMode ? null : new TourOffer();
 
   let now = $state(new Date());
+  /** The section is loaded with the first of them, and then stays, so its question can close. */
+  let isUnsavedWorkNeeded = $state(false);
+  $effect(() => {
+    if (diagramList.unsavedWork.length > 0) {
+      isUnsavedWorkNeeded = true;
+    }
+  });
   let diagramToRename = $state<DiagramSummary | null>(null);
   let diagramToDelete = $state<DiagramSummary | null>(null);
   let isNewDiagramOpen = $state(false);
@@ -68,7 +79,6 @@
   const savingPreferences = new SavingPreferences();
   /** Optimized view (CV-25.1), the same switch the editor's Preferences shows. */
   const viewPreferences = new ViewPreferences();
-  let isFirstVisitOpen = $state(savingPreferences.shouldAskOnFirstVisit);
   let isPreferencesOpen = $state(false);
   /**
    * The Preferences dialog loads when it is first opened, so the start page's first load stays
@@ -188,7 +198,7 @@
         now: currentTimeIso,
       });
       if (unsavedFile) {
-        // Decide later (D5): the editor opens it unsaved, and the first Save opens Save as.
+        // No place yet: the editor opens it unsaved, and the first Save opens Save as.
         handOff.put(diagramId, unsavedFile);
       }
       countAction?.("diagram created", choice.dialect);
@@ -246,8 +256,6 @@
       return;
     }
     void followLaunchedFiles?.({
-      // Not answered, so the next visit asks.
-      onLaunched: () => (isFirstVisitOpen = false),
       openFile: (file, { where, onWindowBlocked }) =>
         openFileInEditor(file, {
           handOff,
@@ -272,6 +280,26 @@
     }
   }
 
+  /** Another tab may have saved, changed or discarded something meanwhile. */
+  function reloadWhenShown() {
+    if (document.visibilityState === "visible") {
+      now = new Date();
+      void diagramList.load();
+    }
+  }
+
+  async function discardUnsavedWork(work: UnsavedWork) {
+    const { unsavedWorkMessages } = await import("#lib/i18n/unsaved-work-messages.ts");
+    try {
+      await diagramList.discard(work.id);
+      toast.success(unsavedWorkMessages.discarded(work.name));
+    } catch (error) {
+      toast.error(unsavedWorkMessages.notDiscarded, {
+        description: messages.storageProblems[storageProblemOf(error)],
+      });
+    }
+  }
+
   async function deleteDiagram(diagram: DiagramSummary) {
     try {
       await diagramList.remove(diagram.id);
@@ -286,6 +314,8 @@
   }
 </script>
 
+<svelte:document onvisibilitychange={reloadWhenShown} />
+
 <StartPageFrame
   {arrival}
   placeLine={messages.diagramsStoredLocally}
@@ -293,7 +323,6 @@
   onFileChosen={openFile}
   onFileDropped={openFile}
   onTemplateChosen={openTemplate}
-  isLinkProblemHeld={isFirstVisitOpen}
 >
   {#snippet barButton()}
     <Button variant="ghost" size="sm" onclick={openPreferences}>
@@ -311,10 +340,21 @@
     {#if tourOffer}
       <TourOfferCard
         offer={tourOffer}
-        hasDiagrams={diagramList.status === "ready" ? diagramList.diagrams.length > 0 : null}
+        hasDiagrams={diagramList.status === "ready"
+          ? diagramList.diagrams.length > 0 || diagramList.unsavedWork.length > 0
+          : null}
       />
     {/if}
   {/snippet}
+  {#if isUnsavedWorkNeeded}
+    {#await import("./unsaved-work-section.svelte") then { default: UnsavedWorkSection }}
+      <UnsavedWorkSection
+        unsavedWork={diagramList.unsavedWork}
+        {now}
+        onDiscard={discardUnsavedWork}
+      />
+    {/await}
+  {/if}
   {#if diagramList.status === "loading"}
     <p class="text-sm text-muted-foreground" role="status">{messages.loadingDiagrams}</p>
   {:else if diagramList.status === "failed"}
@@ -373,14 +413,6 @@
   folderName={replaceQuestion?.folderHandle.name ?? ""}
   onReplace={() => void replaceWithNewDiagram()}
   onCancel={() => (replaceQuestion = null)}
-/>
-<FirstVisitDialog
-  isOpen={isFirstVisitOpen}
-  canWriteFiles={storage.files.canChooseFolders}
-  onAnswer={(answer) => {
-    savingPreferences.answerFirstVisit(answer);
-    isFirstVisitOpen = false;
-  }}
 />
 {#if preferencesDialogLoading}
   {#await preferencesDialogLoading then { default: PreferencesDialog }}

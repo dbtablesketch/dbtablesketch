@@ -16,7 +16,7 @@
   import CutText from "#lib/components/cut-text.svelte";
   import LinkedFileBadge from "#lib/features/diagrams/linked-file-badge.svelte";
   import type { DiagramSwitch } from "#lib/features/diagrams/diagram-switch.ts";
-  import type { LinkedFile } from "#lib/features/diagrams/save-places.ts";
+  import type { LinkedFile, SaveStatus } from "#lib/features/diagrams/save-places.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { useLayoutState } from "#lib/state/layout-state.svelte.ts";
   import { useDiagramPlace } from "#lib/storage/storage-context.ts";
@@ -24,11 +24,13 @@
   import AiMenu from "./ai-menu.svelte";
   import DocumentLockButton from "./document-lock-button.svelte";
   import MenuBar from "./menu-bar.svelte";
+  import SaveStatusMark from "./save-status-mark.svelte";
   import ViewSwitch from "./view-switch.svelte";
 
   let {
     diagramName,
     savedState,
+    saveStatusKind,
     linkedFile = null,
     saveStatusHint,
     saveStatusTip,
@@ -42,6 +44,8 @@
   }: {
     diagramName: string;
     savedState: string;
+    /** What the status is about, for its icon on a narrower screen (PG-11.5). */
+    saveStatusKind: SaveStatus["kind"];
     /** The file a linked diagram writes, shown between the name and the status (PG-09.8). */
     linkedFile?: LinkedFile | null;
     /**
@@ -51,7 +55,8 @@
     saveStatusHint?: string;
     /**
      * The tooltip of a save status whose click does more than save, such as merging a file that
-     * changed elsewhere (PG-19.7). The status then stands out.
+     * changed elsewhere (PG-19.7) or choosing where a new diagram is saved (PG-11.4). The status
+     * then stands out.
      */
     saveStatusTip?: string;
     /**
@@ -74,6 +79,10 @@
   } = $props();
   const editor = useLayoutState();
   const place = useDiagramPlace();
+
+  const saveStatusTitle = $derived(
+    saveProblem ?? saveStatusTip ?? saveStatusHint ?? messages.saveStatus.clickToSave,
+  );
 
   const iconButton =
     "rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none aria-pressed:text-blueprint";
@@ -140,7 +149,7 @@
               ? "font-medium text-foreground"
               : "text-muted-foreground",
         ]}
-        title={saveProblem ?? saveStatusTip ?? saveStatusHint ?? messages.saveStatus.clickToSave}
+        title={saveStatusTitle}
         data-testid="saved-state"
         data-tour-stop="saving"
         onclick={onSaveStatusClick}
@@ -158,6 +167,12 @@
         {savedState}
       </span>
     {/if}
+    <SaveStatusMark
+      kind={saveStatusKind}
+      label={saveStatusHint ? `${savedState} · ${saveStatusHint}` : savedState}
+      title={onSaveStatusClick ? saveStatusTitle : savedState}
+      onclick={onSaveStatusClick}
+    />
     {#if documentLock}
       <DocumentLockButton {...documentLock} />
     {/if}

@@ -78,7 +78,7 @@ describe("creating a diagram from a tools page's text", () => {
     expect(read.diagram.schema.relationships).toHaveLength(1);
   });
 
-  test("IM-12.3 DBML goes into the chosen dialect, and Decide later leaves it unsaved", async () => {
+  test("IM-12.3 DBML goes into the chosen dialect, and Decide each time leaves it unsaved", async () => {
     const dbml = "Table users {\n  id int [pk]\n}";
     const { file, saved } = await create({ text: dbml, dialect: "sqlite" }, "later", "dbml");
     expect(saved).toEqual([]);
@@ -94,15 +94,11 @@ describe("creating a diagram from a tools page's text", () => {
   });
 
   test("IM-12.3 PG-11.4 the place is the person's own, and browser storage before they chose", () => {
-    const placeFor = (
-      newDiagramPlace: NewDiagramPlace | null,
-      shouldAskOnFirstVisit: boolean,
-      canChooseFolders = true,
-    ) => placeForToolDiagram({ newDiagramPlace, shouldAskOnFirstVisit }, canChooseFolders);
-    expect(placeFor(null, true)).toBe("browser");
-    expect(placeFor(null, false)).toBe("later");
-    expect(placeFor("later", false)).toBe("later");
-    expect(placeFor("device", false)).toBe("device");
-    expect(placeFor("device", false, false)).toBe("browser");
+    const placeFor = (newDiagramPlace: NewDiagramPlace | null, canChooseFolders = true) =>
+      placeForToolDiagram({ newDiagramPlace }, canChooseFolders);
+    expect(placeFor(null)).toBe("browser");
+    expect(placeFor("later")).toBe("later");
+    expect(placeFor("device")).toBe("device");
+    expect(placeFor("device", false)).toBe("browser");
   });
 });

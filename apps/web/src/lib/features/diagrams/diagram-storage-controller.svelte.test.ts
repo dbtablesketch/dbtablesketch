@@ -2878,6 +2878,69 @@ describe("while the diagram is live", () => {
   });
 });
 
+describe("work that was never saved", () => {
+  test("PG-08.11 it opens from its draft without a question, and stays unsaved", async () => {
+    const visit = browser();
+    const firstPage = await visit.openPage();
+    await firstPage.controller.openFile(openedBlogFile());
+    await firstPage.controller.rename("Company blog");
+    firstPage.controller.noteChange();
+    await firstPage.controller.flushDraft();
+    firstPage.session.close();
+
+    const { controller } = await visit.openPage();
+    expect(await controller.openNeverSaved(blogId)).toBe("opened");
+    expect(controller.status).toBe("ready");
+    expect(controller.diagramName).toBe("Company blog");
+    expect(controller.recoveryDraft).toBeNull();
+    expect(controller.hasUnsavedChanges).toBe(true);
+    expect(controller.saveStatus.kind).toBe("never_saved");
+    expect(await visit.recoveryDrafts.read(blogId)).not.toBeNull();
+  });
+
+  test("PG-08.11 nothing opens when it was saved or discarded meanwhile", async () => {
+    const visit = browser();
+    const { controller } = await visit.openPage();
+    expect(await controller.openNeverSaved(blogId)).toBe("none");
+    await controller.openFile(openedBlogFile());
+    await controller.saveAs({ place: "browser", fileName: "" });
+    const nextPage = await visit.openPage();
+    expect(await nextPage.controller.openNeverSaved(blogId)).toBe("saved");
+  });
+
+  test("PG-08.11 an untouched diagram that comes back is untouched still", async () => {
+    const visit = browser();
+    const firstPage = await visit.openPage();
+    await firstPage.controller.openFile(openedBlogFile());
+    await firstPage.controller.keepForReload({ isEditingHere: true });
+    firstPage.session.close();
+
+    const { controller } = await visit.openPage();
+    await controller.openNeverSaved(blogId);
+    expect(controller.hasUnsavedChanges).toBe(false);
+    await controller.keepForReload({ isEditingHere: true });
+    expect((await visit.recoveryDrafts.read(blogId))?.isUnchanged).toBe(true);
+  });
+
+  test("PG-08.11 Don't save drops the draft of a diagram never saved, and no other", async () => {
+    const visit = browser();
+    const { controller } = await visit.openPage();
+    await controller.openFile(openedBlogFile());
+    await controller.rename("Company blog");
+    controller.noteChange();
+    await controller.flushDraft();
+    await controller.dropNeverSaved();
+    expect(await visit.recoveryDrafts.read(blogId)).toBeNull();
+
+    await controller.saveAs({ place: "browser", fileName: "" });
+    await controller.rename("Our blog");
+    controller.noteChange();
+    await controller.flushDraft();
+    await controller.dropNeverSaved();
+    expect(await visit.recoveryDrafts.read(blogId)).not.toBeNull();
+  });
+});
+
 describe("before the diagram moves to an account", () => {
   test("PG-03.4 unsaved changes are kept in the draft, and come back when it opens again", async () => {
     const visit = browser();
@@ -2902,6 +2965,7 @@ describe("before the diagram moves to an account", () => {
     await controller.keepUnsavedChanges();
     const draft = await visit.recoveryDrafts.read(blogId);
     expect(draft && textOf(draft.bytes)).toBe(blogFileText);
+    expect(draft?.isUnchanged).toBe(true);
   });
 
   test("PG-18.4 a reload for a new version keeps what is not saved, and the next page offers it", async () => {

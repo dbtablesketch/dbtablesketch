@@ -51,8 +51,13 @@ export const test = providerTest.extend<{ needsKeycloak: void }>({
   needsKeycloak: [
     // eslint-disable-next-line no-empty-pattern -- Playwright reads the needed fixtures from the pattern
     async ({}, use, testInfo) => {
-      const isMissing = process.env.KEYCLOAK_ADDRESS === undefined && !process.env.CI;
-      testInfo.skip(isMissing, "Keycloak runs only in CI");
+      const isMissing = process.env.KEYCLOAK_ADDRESS === undefined;
+      testInfo.skip(isMissing && !process.env.CI, "Keycloak runs only in CI");
+      // On Linux a job in CI that did not start it fails (containerSetting).
+      testInfo.skip(
+        isMissing && process.platform !== "linux",
+        "GitHub's Windows machines and Macs run no Linux containers, and Keycloak is one",
+      );
       await use();
     },
     { auto: true },

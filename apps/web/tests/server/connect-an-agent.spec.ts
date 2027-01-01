@@ -1,6 +1,7 @@
 // Connect an agent at /settings/tokens (MC-05.3, MC-05.5), against the real binary.
 import type { Page } from "@playwright/test";
 
+import { readClipboardText } from "../e2e/clipboard-steps";
 import { expectNoSidewaysScroll } from "../e2e/invitation-mails-pages";
 import { expectNoAxeViolationsInBothThemes } from "../e2e/shared-view-pages";
 import { admin, member, setUpThroughApi, signInPage } from "./account-steps";
@@ -43,7 +44,7 @@ test("MC-05.3 each tab has the address and no token, and Copy gives exactly the 
     const shownText = await setupText(page).textContent();
     expect(shownText?.includes(tokenText)).toBe(false);
     await copyButton(page).click();
-    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(shownText);
+    await expect.poll(() => readClipboardText(page)).toBe(shownText);
   }
 });
 
@@ -66,9 +67,7 @@ test("MC-05.5 the tabs and Copy work by keyboard, and the chosen program is reme
   await page.keyboard.press("Tab");
   await expect(copyButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect
-    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-    .toContain("[mcp_servers.dbtablesketch]");
+  await expect.poll(() => readClipboardText(page)).toContain("[mcp_servers.dbtablesketch]");
 
   await page.reload();
   await expect(programTab(page, "Codex")).toHaveAttribute("aria-selected", "true");

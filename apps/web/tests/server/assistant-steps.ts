@@ -5,6 +5,7 @@ import { expect, type APIRequestContext, type Locator, type Page } from "@playwr
 import type { ChatMessage } from "../../src/lib/features/assistant/assistant-chat";
 import { fakeProvider } from "../../src/lib/features/assistant/fake-chats";
 import { paletteOptions, searchInPalette } from "../e2e/switch-diagram-pages";
+import { openDesignPreview } from "./design-preview-steps";
 import { expectNoAxeViolationsInPanel, rightPanel } from "./discussion-steps";
 import type { ModelTurn, ProviderKind } from "./fake-assistant-provider";
 
@@ -24,7 +25,7 @@ export const announcement = (page: Page): Locator =>
 
 /** Opens the design preview at one of the made-up chats (`fake-chats.ts`). */
 export async function openAssistantPreview(page: Page, viewName = "assistant"): Promise<void> {
-  await page.goto(`/draw/d/online-shop?show=${viewName}`);
+  await openDesignPreview(page, `?show=${viewName}`);
   await expect(assistantPanel(page)).toBeVisible();
 }
 

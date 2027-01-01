@@ -2,7 +2,6 @@
 // the browser's (storage/browser-storage.test.ts, storage/version-storage.test.ts).
 import { describe, expect, test, vi } from "vitest";
 
-import { SavingPreferences } from "#lib/features/diagrams/saving-preferences.svelte.ts";
 import { transactionDone, upgradeBrowserDatabase } from "#lib/storage/browser-database.ts";
 
 import { createMemoryDatabase } from "./memory-database.ts";
@@ -63,9 +62,8 @@ describe("the tour's storage", () => {
     expect(await fileLinks.read("shop")).toBeNull();
   });
 
-  test("NV-10.3 asks no question of a first visit, and two pages share nothing", () => {
+  test("NV-10.3 two pages share nothing", () => {
     const { rememberedValues } = createMemoryAppStorage();
-    expect(new SavingPreferences(rememberedValues).shouldAskOnFirstVisit).toBe(false);
     rememberedValues?.setItem("layout", "changed");
     expect(rememberedValues?.getItem("layout")).toBe("changed");
     expect(createMemoryAppStorage().rememberedValues?.getItem("layout")).toBeNull();

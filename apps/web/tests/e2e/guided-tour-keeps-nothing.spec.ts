@@ -65,7 +65,7 @@ test("NV-10.3 a tour that changes, saves, undoes and exports the example leaves 
 test.describe("in a browser that is new to the app", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("NV-10.3 the question of the first visit is not asked", async ({ page }) => {
+  test("NV-10.3 the tour is the only window", async ({ page }) => {
     await page.goto(tourAddress);
     await expectTourPage(page);
     await expect(page.getByRole("dialog")).toHaveCount(1);

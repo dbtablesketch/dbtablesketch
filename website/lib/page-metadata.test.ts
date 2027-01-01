@@ -60,6 +60,7 @@ test("the sitemap has every page once, and Download only while there is one", ()
       "/",
       "/download/",
       "/changelog/",
+      "/sponsor/",
       "/privacy/",
       ...searchPages.map(({ path }) => path),
       examplesOverview.path,

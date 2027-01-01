@@ -5,12 +5,11 @@ import { basePath } from "../../playwright.config";
 import type { DiagramSummary } from "../../src/lib/storage/storage-adapter.ts";
 
 import { minutesAgo, saveDiagramsInBrowser } from "./browser-storage";
-import { withoutFileSystemAccess } from "./diagram-files";
 import { firstVisitAnswered } from "./first-visit-answered";
 import { fakeFolderWindow } from "./folder-window";
 
-// The first-visit question, Preferences, the changed file question and the Make a copy dialog on
-// the design preview (PG-11.4, PG-09.7, DM-04.2; D3, D5 and D6 of the saving plan). The preview
+// The first Save without a place, Preferences, the changed file question and the Make a copy dialog on
+// the design preview (PG-11.4, PG-09.7, DM-04.2; D3 and D6 of the saving plan). The preview
 // pretends to save: nothing is written. Parts 6, 8 and 12 bring these dialogs to the real editor,
 // and these steps then run on both pages.
 
@@ -33,8 +32,6 @@ async function openEditorWithSavedDiagrams(page: Page) {
   await openEditor(page);
 }
 
-const firstVisitDialog = (page: Page) =>
-  page.getByRole("dialog", { name: "Where should new diagrams be saved?" });
 const preferencesDialog = (page: Page) => page.getByRole("dialog", { name: "Preferences" });
 const fileChangedDialog = (page: Page) =>
   page.getByRole("dialog", { name: "The file changed on disk" });
@@ -71,72 +68,31 @@ async function saveAsLinkedFile(page: Page, fileName: string) {
 }
 
 test.describe("first visit on the design preview", () => {
-  // A browser that never answered.
+  // A browser that is new to the app.
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("PG-11.4 the first visit asks where new diagrams are saved and remembers the answer", async ({
+  test("PG-11.4 no window asks, and the first Save opens Save as", async ({ page }) => {
+    await openEditor(page);
+    await expect(saveStatus(page)).toHaveText("not saved yet");
+    await expect(saveStatus(page)).toHaveAttribute("title", "Choose where to save this diagram");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(saveAsDialog(page)).toContainText("Kept in this browser only");
+    await page.keyboard.press("Escape");
+    await expect(saveAsDialog(page)).toBeHidden();
+    await expect(saveStatus(page)).toHaveText("not saved yet");
+  });
+
+  test("PG-11.4 Preferences has the three places and no switch for a question", async ({
     page,
   }) => {
-    await page.goto(`${basePath}/d/online-shop`);
-    const question = firstVisitDialog(page);
-    await expect(question).toBeVisible();
-    await expect(question).toContainText("You can change this any time in Preferences.");
-    await expect(question.getByRole("radio", { name: /^This device/ })).toBeChecked();
-    await expect(question.getByRole("radio", { name: /^Browser/ })).not.toBeChecked();
-    await expect(question.getByRole("checkbox", { name: "Don't ask again" })).not.toBeChecked();
-    await expect(question.getByRole("button", { name: "Close" })).toHaveCount(0);
-
-    await question.getByText("Browser", { exact: true }).click();
-    await question.getByRole("button", { name: "Save choice" }).click();
-    await expect(question).toBeHidden();
-    expect(await storedPreferences(page)).toEqual({
-      newDiagramPlace: "browser",
-      isFirstVisitQuestionOn: true,
-      isAutosaveOn: true,
-      lastSavePlace: null,
-    });
-
     await openEditor(page);
-    await expect(firstVisitDialog(page)).toHaveCount(0);
-  });
-
-  test("PG-11.4 without the File System Access API only Browser is offered", async ({ page }) => {
-    await withoutFileSystemAccess(page);
-    await page.goto(`${basePath}/d/online-shop`);
-    const question = firstVisitDialog(page);
-    await expect(question).toBeVisible();
-    await expect(question.getByRole("radio", { name: /^This device/ })).toHaveCount(0);
-    await expect(question.getByRole("radio", { name: /^Browser/ })).toBeChecked();
-  });
-
-  test("PG-11.4 Decide later leaves the diagram not saved yet", async ({ page }) => {
-    await page.goto(`${basePath}/d/online-shop`);
-    await firstVisitDialog(page).getByRole("button", { name: "Decide later" }).click();
-    await expect(firstVisitDialog(page)).toBeHidden();
-    await expect(saveStatus(page)).toHaveText("not saved yet");
-
-    // The first Save opens Save as (D5).
-    await page.keyboard.press("ControlOrMeta+s");
-    await expect(saveAsDialog(page)).toBeVisible();
-    await page.keyboard.press("Escape");
-
-    // Decide later asks again on the next visit; Escape is Decide later too.
-    await page.goto(`${basePath}/d/online-shop`);
-    await expect(firstVisitDialog(page)).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(firstVisitDialog(page)).toBeHidden();
-    await expect(saveStatus(page)).toHaveText("not saved yet");
-  });
-
-  test("PG-11.4 Preferences changes the answer and turns the question off", async ({ page }) => {
-    await page.goto(`${basePath}/d/online-shop`);
-    await firstVisitDialog(page).getByRole("button", { name: "Decide later" }).click();
-    await expect(firstVisitDialog(page)).toBeHidden();
-
     await chooseMenuItem(page, "File", /^Preferences\.\.\./);
     const preferences = preferencesDialog(page);
     await expect(preferences).toContainText("Saved in this browser.");
     await expect(preferences.getByRole("heading", { name: "Saving" })).toBeVisible();
+    await expect(preferences.getByRole("checkbox", { name: /^Ask where/ })).toHaveCount(0);
     const place = preferences.getByLabel("New diagrams are saved", { exact: true });
     await expect(place).toHaveValue("later");
     await expect(place.locator("option")).toHaveText([
@@ -144,40 +100,19 @@ test.describe("first visit on the design preview", () => {
       "In this browser",
       "Decide each time",
     ]);
-    const askOnFirstVisit = preferences.getByRole("checkbox", {
-      name: "Ask where new diagrams are saved when the app opens",
-    });
-    await expect(askOnFirstVisit).toBeChecked();
 
     await place.selectOption("device");
-    await askOnFirstVisit.uncheck();
     await preferences.getByRole("button", { name: "Done" }).click();
     await expect(preferences).toBeHidden();
     expect(await storedPreferences(page)).toEqual({
       newDiagramPlace: "device",
-      isFirstVisitQuestionOn: false,
       isAutosaveOn: true,
       lastSavePlace: null,
     });
-
-    // Back to Decide each time with the question off: the next visit does not ask.
-    await chooseMenuItem(page, "File", /^Preferences\.\.\./);
-    await expect(place).toHaveValue("device");
-    await place.selectOption("later");
-    await page.keyboard.press("Escape");
-    await openEditor(page);
-    await expect(firstVisitDialog(page)).toHaveCount(0);
   });
 });
 
 test.describe("saving dialogs on the design preview", () => {
-  test("PG-11.4 ?show=first-visit asks again for the owner's review", async ({ page }) => {
-    await page.goto(`${basePath}/d/online-shop?show=first-visit`);
-    await expect(firstVisitDialog(page)).toBeVisible();
-    await firstVisitDialog(page).getByRole("button", { name: "Save choice" }).click();
-    await expect(firstVisitDialog(page)).toBeHidden();
-  });
-
   test("PG-17.2 Preferences and File > Autosave turn autosave on and off together", async ({
     page,
   }) => {
@@ -289,7 +224,7 @@ test.describe("saving dialogs on the design preview", () => {
     ).toBeDisabled();
   });
 
-  test("axe finds no accessibility violations in the four saving dialogs in light and dark", async ({
+  test("axe finds no accessibility violations in the saving dialogs in light and dark", async ({
     page,
   }) => {
     await fakeFolderWindow(page, { folderName: "Projects" });
@@ -298,13 +233,7 @@ test.describe("saving dialogs on the design preview", () => {
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
 
-      await page.goto(`${basePath}/d/online-shop?show=first-visit`);
-      await expect(firstVisitDialog(page)).toBeVisible();
-      const firstVisitResults = await new AxeBuilder({ page })
-        .include("[data-first-visit-dialog]")
-        .analyze();
-      expect(firstVisitResults.violations).toEqual([]);
-      await firstVisitDialog(page).getByRole("button", { name: "Save choice" }).click();
+      await openEditor(page);
 
       await chooseMenuItem(page, "File", /^Preferences\.\.\./);
       await expect(preferencesDialog(page)).toBeVisible();

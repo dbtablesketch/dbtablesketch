@@ -39,7 +39,7 @@ test("the site sends Google nothing but names from the fixed lists", async ({ co
       name === "action_counted" ? ownValues.action_name : `${name}: ${pageTitle}`,
     );
 
-  // The question about where diagrams are saved (PG-11.4) is answered, at the root and at /next/.
+  // New diagrams are saved in the browser (PG-11.4), at the root and at /next/.
   await context.addInitScript(({ name, value }) => {
     localStorage.setItem(name, value);
     localStorage.setItem(`next-${name}`, value);

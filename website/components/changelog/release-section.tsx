@@ -65,6 +65,7 @@ function GroupCard({
             <ChangelogEntryItem
               key={`${entry.pullRequestNumber}-${entry.text}`}
               entry={entry}
+              topic={entry.topic === group.entries[index - 1]?.topic ? undefined : entry.topic}
               isHidden={index >= shownCount}
             />
           ))}

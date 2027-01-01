@@ -18,3 +18,7 @@ export const pathsInZip = (zipPath: string): string[] =>
 /** The text of one file in a zip. */
 export const textInZip = (zipPath: string, filePath: string): string =>
   readZip(["-p", zipPath, filePath], ["-xOf", zipPath, filePath]);
+
+/** The text of every file in a zip, one after the other. */
+export const wholeTextInZip = (zipPath: string): string =>
+  readZip(["-p", zipPath], ["-xOf", zipPath]);

@@ -9,7 +9,7 @@ export const mysqlErDiagram: SearchPage = {
     "Generate an ER diagram from mysqldump or SHOW CREATE TABLE. Reads unsigned, enum, AUTO_INCREMENT and index prefixes, and writes MySQL again. Free.",
   heading: "MySQL ER diagram generator",
   intro:
-    "Turn the output of mysqldump into a diagram of your tables. What MySQL writes its own way is understood: backticks, unsigned numbers, enum values in the column, AUTO_INCREMENT and keys on the start of a text.",
+    "Turn the output of mysqldump into a diagram of your tables. MySQL's own way of writing is understood: backticks, unsigned numbers, enum values in the column, AUTO_INCREMENT, and indexes on the first characters of a text.",
   ownStart: { label: "Paste your MySQL dump", appPage: "tools/sql-to-diagram" },
   example: {
     title: "A small hotel, as mysqldump writes it",
@@ -141,7 +141,7 @@ CREATE TABLE \`stays\` (
       id: "mariadb-dump",
       question: "Does it work with MariaDB?",
       answer:
-        "Yes, as a database of its own, since the two differ in some types: MariaDB has a uuid, for example, and MySQL has not. Use mariadb-dump with the same option, and choose MariaDB if it is not detected.",
+        "Yes, as a database of its own, since the two differ in some types: MariaDB has a uuid type, for example, and MySQL does not. Use mariadb-dump with the same option, and choose MariaDB if it is not detected.",
       docsPath: "/docs/editor/databases/",
       docsLabel: "The five databases",
     },

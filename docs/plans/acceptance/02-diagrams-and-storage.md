@@ -154,7 +154,7 @@ Phase 2, server mode; static mode is the playground already (PG-08 to PG-11, PG-
 
 - [x] PG-01.1 Signed out on the server build, `/draw` opens without a redirect (a new exception to SV-04.14, as `/login`) and shows the browser diagram list of static mode's `/` (PG-08.2) with New, Open and drop a file; `/draw/d/<id>` opens the editor on that browser diagram, and a signed-in user opens both too (Playwright on the server build). (#988)
 - [x] PG-01.2 The editor on `/draw/d/<id>` is the full editor: Playwright runs the static build's steps on it signed out (add a table and a column, draw a relationship, undo, import SQL, export SQL, Save) and gets the same results as on the static build. (#988)
-- [x] PG-01.3 Saving on `/draw` works as in static mode: the first-visit question (PG-11.4), Save and Save as to This device, Browser or Download (PG-11.1), autosave (PG-17) and the recovery draft written after every change (PG-08.3); a test edits, closes the page without saving, reopens `/draw` and is offered the change back. (#988)
+- [x] PG-01.3 Saving on `/draw` works as in static mode: a new diagram is not saved until its first Save, which asks where (PG-11.4; owner, 2027-01-02), Save and Save as to This device, Browser or Download (PG-11.1), autosave (PG-17) and the recovery draft written after every change (PG-08.3); a test edits, closes the page without saving, reopens `/draw` and is offered the change back. (#988)
 - [x] PG-01.4 The playground sends no diagram to the server: Playwright records every request while it creates, edits, saves and reloads a diagram on `/draw` and finds only the app's static files, `GET /api/playground` (PG-01.5) and `GET /api/instance/public` (the source link every page shows, SV-09.3), never `/api/diagrams`, and the signed-in user's server diagrams are not in the `/draw` list. (#988)
 - [x] PG-01.5 The instance setting `playground_open` (on by default, SV-05's page and request) closes the playground when turned off: `/draw` then redirects as every other page (SV-04.14, or to `/` when signed in), `POST /api/snapshots` answers 403 with the code `playground_closed`, and `/login` hides its "Try without an account" link to `/draw`, which it shows while open. `GET /api/playground` needs no session and answers `open` and `table_cap` (PG-02.1) only, so SV-05.7's answer stays as it is (a Rust test for each, Playwright for the link). (#1035)
 
@@ -232,6 +232,7 @@ Phase 1.
 - [x] PG-08.8 The first Save asks the browser to keep the app's storage (`navigator.storage.persist()`), so the browser does not clear saved diagrams to free disk space; if the browser says no, the diagram list shows a short note that the browser may clear saved diagrams and suggests saving a file with Save as (owner request 2026-12-02). (#480)
 - ~~PG-08.9 Opening the app without a diagram link reopens the diagram that was open last; the logo and File > Close still go to the diagram list, and a diagram that no longer exists opens the list (owner request 2026-12-03). (#480)~~ Dropped (owner, 2026-12-30): visiting the app opens no diagram by itself (PG-08.10).
 - [x] PG-08.10 Opening the app without a diagram link shows the start page, the list in static mode and the dashboard on a server, whatever was open last and whatever an earlier version stored in the browser; a link to a diagram still opens it (owner request 2026-12-30; Playwright on both builds). (#1356)
+- [x] PG-08.11 The start page and `/draw` list work that was never saved, from the recovery drafts, above the saved diagrams: each marked as not saved yet, with its name, its number of tables and when it was changed last. Choosing one opens it as it was, still unsaved, without another question; Discard asks first. An untouched new diagram and one left with Don't save are not listed, saved work leaves the list, and two tabs with the same work lose nothing (Playwright closes the tab and comes back, on the static build and on `/draw`). (#1620)
 
 ## PG-09 Open, upload and save to file
 
@@ -250,14 +251,14 @@ Phase 1.
 
 ## PG-11 Save as dialog
 
-Phase 1 (owner request 2026-12-03). The dialog, the save status and the
-first-visit question are added to the design preview first and shown to
-the owner.
+Phase 1 (owner request 2026-12-03). The dialog and the save status are added
+to the design preview first and shown to the owner.
 
 - [x] PG-11.1 File > Save as (Ctrl/Cmd+Shift+S, replacing Save to file) opens a dialog with the file name, the format (`.dbts.json`) and where to save: This device (a linked file, PG-09.5), Browser (browser storage, PG-08) or Download. Where the File System Access API is missing, This device is hidden and Download is offered instead. (#480)
 - [x] PG-11.2 The place used last is selected the next time the dialog opens, and the file name starts as the diagram's name; saving moves the diagram's save place to the chosen one. (#480)
 - [x] PG-11.3 The top bar's save status says whether there are unsaved changes or all changes are saved, and where; clicking it saves, or opens Save as when the diagram has never been saved. (#480)
-- [x] PG-11.4 On the first visit, before anything is saved, the app asks where new diagrams are saved (This device or Browser) or Decide later (the work stays as a recovery draft until saved); the answer is remembered, can be changed in settings, and the question can be turned off. (#480)
+- [x] PG-11.4 Nothing asks where to save before the app is seen, in the start page, the editor, `/draw` and the design preview (owner, 2027-01-02). Until a place is chosen in Preferences a new diagram opens unsaved, its work is kept as a recovery draft, and its first Save opens Save as, which says what each place means. Preferences keeps "New diagrams are saved" with On this device, In this browser and Decide each time, remembered in this browser, and new diagrams follow it; what an earlier version stored stays valid. (#480, #1620)
+- [x] PG-11.5 Below 1024 px, where the save status has no room for its words, the top bar shows it as an icon that is named with them; a click on it saves, as on the words. The design preview has it too (Playwright). (#1620)
 
 ## PG-17 Autosave for browser and linked files
 
@@ -274,7 +275,7 @@ Phase 1.
 
 - [x] PG-10.1 The static app is deployed under `/app/`; deep links such as `/app/d/<id>` load the editor. (#496)
 - [x] PG-10.2 Static mode never calls a server other than its own static files (but GitHub when the user imports from a GitHub address, IM-16.3), until the user connects a cloud storage provider (PG-12 to PG-15, after the stable release) or installs the app (PG-18). The app prefetches its on-demand code after start, so with the network blocked once the app has loaded, every Phase 1 feature still works. (#496)
-- [x] PG-10.3 Help > About shows the version and channel and links the source code and docs. (#489)
+- [x] PG-10.3 Help > About shows the version and channel and links the source code and docs, and also the website, what is new, the form for a problem and the place for questions, and has a Sponsor button that opens the website's page about sponsors (owner, 2027-01-02). (#489)
 
 ## PG-18 Install the app and use it offline
 
