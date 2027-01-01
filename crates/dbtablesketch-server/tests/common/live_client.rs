@@ -26,6 +26,9 @@ use super::team_server::{MEMBER_USER_ID, grant_path, level_body};
 /// How long a test waits for a message before it fails. No test waits for this to pass.
 const MESSAGE_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// How long nothing comes from a server that was killed before all it had sent is read.
+const SILENCE_OF_A_KILLED_SERVER: Duration = Duration::from_secs(2);
+
 /// The library on a server that listens, its owner and a member who has no level at first.
 pub struct LiveServer {
     pub server: SharingServer,
@@ -272,6 +275,17 @@ impl LiveClient {
             .await
             .expect("a frame comes in time");
         frame.and_then(Result::ok)
+    }
+
+    /// The next frame of those that a server sent before it was killed; `None` after the last one. It
+    /// does not wait for the connection to end: while the server had not read everything, macOS says
+    /// so only once it sends the rest again, which can take longer than a test waits.
+    pub async fn next_frame_of_a_killed_server(&mut self) -> Option<Message> {
+        tokio::time::timeout(SILENCE_OF_A_KILLED_SERVER, self.socket.next())
+            .await
+            .ok()
+            .flatten()
+            .and_then(Result::ok)
     }
 
     async fn next_but_pings(&mut self) -> Option<Message> {
