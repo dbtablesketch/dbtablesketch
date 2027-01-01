@@ -213,7 +213,7 @@ jobs:
         id: live_site
         name: Wait until the deployed site answers and find its final address
         run: |
-          # Pages reports http://shibbir.me/dbtablesketch/ and the site redirects to https. The tests'
+          # Pages reports https://dbtablesketch.com/ and the site redirects to https. The tests'
           # stored first-visit answer belongs to one origin, so they test the address the redirects end at.
           for attempt in $(seq 1 30); do
             if final_url=$(curl --silent --fail --location --output /dev/null --write-out '%{url_effective}' "$SITE_URL"); then

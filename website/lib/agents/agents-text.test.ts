@@ -139,7 +139,7 @@ test("AL-02.2 it has a part on the API and one on MCP, each only with its refere
 
 test("AL-02.1 AL-02.2 with both parts it still has at most 10,000 characters", () => {
   const publishedText = buildAgentsText(
-    "https://shibbir.me/dbtablesketch",
+    "https://dbtablesketch.com",
     referencePagesOf({ version: "0.5.0", openApiText: "{}", mcpToolsText: "{}" }),
   );
   expect(publishedText.length).toBeLessThanOrEqual(10_000);

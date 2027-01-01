@@ -20,7 +20,7 @@ Add one of these to the address of the app:
 For example, this opens a PostgreSQL diagram with one table:
 
 ```text
-https://shibbir.me/dbtablesketch/app/?driver=pgsql#ddl=CREATE%20TABLE%20users%20(id%20bigint%20PRIMARY%20KEY)%3B
+https://dbtablesketch.com/app/?driver=pgsql#ddl=CREATE%20TABLE%20users%20(id%20bigint%20PRIMARY%20KEY)%3B
 ```
 
 The text after the `=` must be percent-encoded. In JavaScript,
@@ -29,7 +29,7 @@ The text after the `=` must be percent-encoded. In JavaScript,
 ```js
 const sql = "CREATE TABLE users (id bigint PRIMARY KEY);";
 const link =
-  "https://shibbir.me/dbtablesketch/app/?driver=pgsql#ddl=" + encodeURIComponent(sql);
+  "https://dbtablesketch.com/app/?driver=pgsql#ddl=" + encodeURIComponent(sql);
 ```
 
 For your own server, use its address in place of the first part. Someone who
@@ -66,7 +66,7 @@ text.
 Without a `#` part, `?driver=` starts a new, empty diagram for that database:
 
 ```text
-https://shibbir.me/dbtablesketch/app/?driver=sqlite
+https://dbtablesketch.com/app/?driver=sqlite
 ```
 
 ### Links made by a program
@@ -133,10 +133,10 @@ This one makes two tables and a relationship between them:
   out. A link written for another version says so and does not open.
 
 The
-[JSON Schema of the format](https://shibbir.me/dbtablesketch/schema-patch-contract.json)
+[JSON Schema of the format](https://dbtablesketch.com/schema-patch-contract.json)
 lists every change and field, with what each one does. A program that writes
 links for people, such as an AI agent, finds all the rules with examples in
-[`agents.md`](https://shibbir.me/dbtablesketch/agents.md).
+[`agents.md`](https://dbtablesketch.com/agents.md).
 
 The same JSON can be [imported as text](./import.md#a-list-of-changes) when it is
 too large for a link.

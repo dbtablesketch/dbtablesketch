@@ -17,7 +17,7 @@ import { openOnlineShopFromServer } from "./diagram-steps";
 import { expect, test } from "./server-fixture";
 
 /** The site of every version up to 1.0.0 (WS-04.3, EX-14.3). */
-const siteAddress = "https://shibbir.me/dbtablesketch/";
+const siteAddress = "https://dbtablesketch.com/";
 
 test("NV-12.2 NV-12.3 on a server the Help group is the last one, and Enter opens the published docs", async ({
   page,

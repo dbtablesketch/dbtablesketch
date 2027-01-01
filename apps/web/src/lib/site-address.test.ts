@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { siteAddressFor, staticAppAddressFor } from "./site-address.ts";
 
-const publishedSite = "https://shibbir.me/dbtablesketch/";
+const publishedSite = "https://dbtablesketch.com/";
 
 describe("siteAddressFor", () => {
   const server = { mode: "server", basePath: "", origin: "https://diagrams.example" } as const;

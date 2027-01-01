@@ -13,7 +13,7 @@ It works with MySQL, MariaDB, PostgreSQL, SQL Server and SQLite.
 
 ## Two ways to use it
 
-- **Browser: on this site.** [The app](https://shibbir.me/dbtablesketch/app/) runs in
+- **Browser: on this site.** [The app](https://dbtablesketch.com/app/) runs in
   your browser. There is nothing to install and no account.
 - **Self-Hosted: on your own server.** You run DBTableSketch with
   [Docker](./self-hosting/docker.md) or from [a single

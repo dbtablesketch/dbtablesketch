@@ -5,7 +5,7 @@ import { basePath } from "./base-path";
  * link previews, the sitemap and the files for AI agents all build their addresses from it. The
  * path below it comes from the Website workflow (`basePath`), and is empty on a domain of its own.
  */
-export const siteOrigin = "https://shibbir.me";
+export const siteOrigin = "https://dbtablesketch.com";
 
 /** Where the site is, without a slash at its end, for what is read away from it. */
 export const siteAddress = `${siteOrigin}${basePath}`;
