@@ -17,6 +17,11 @@ It holds for 2,000 tables and for a person without a mouse, and is ready to merg
 - The canvas after a merge of hundreds of objects: `import.apply` had the same problem, see how its result reaches the canvas in steps.
 - No speed limit is widened: they are the owner's. A task over 50 ms is looked into.
 - The landing page's comparison: a row in `website/lib/landing/feature-comparison.ts` (`differs` or its Browser group, wrapped in `mergedAfter` with 0.1.0-beta.4, or the newest release by then), since a server's diagrams meet live. The changelog gets a line. `docs/wiki/` stays as it is.
+- Begin with the check runs of `a87d065b`; the handover commit is only local, so that this run goes on. It is the first run that shows parts 6 and 7 in a browser, so read it to its end before your first push: a push cancels it. Build what this part needs meanwhile.
+- The known flakes are the README's, and RT-08.7 (`follow-speed.spec.ts`), AI-03.4 and PR-03.7 until `steady-speed` (#1503) is in develop: re-run such a job once.
+- A rename in the diagram list that another open tab does not see (your Handoff names it) is older than this plan: leave it, the adviser notes it.
+- `duplicate-relationship-lines` (#1534) counts on a few hundred bytes of `core.wasm` too. Keep the budget as it is unless this part needs more, and say the measured size in Handoff.
+- Before `gh pr ready`: `gh pr view 1528 --json mergeable`, and merge develop in when it conflicts.
 
 ## Code
 
