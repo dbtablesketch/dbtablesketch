@@ -95,6 +95,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - `dbml.wasm` has 12 bytes left: the next change of the parser, the mapping or the text edits will meet its budget. `core.wasm` is 13 bytes larger than on develop, so `feat/merge-changes` has nearly all it counted on.
 - Tests on the laptop: the two seeds, and 137 of `dbml::edits`, `dbml::matching`, `dbml::mapping`, `dbml::diagnostics`, `finding_tests` and `relationship_choice_tests`. Everything else, the 1,000 usual runs, clippy and the speed checks among them, runs in CI.
-- Left for the adviser: merge once the pull request is ready, tick the criteria the tests name (CM-03.4, CM-04.1, CM-07.2, CM-13.4, RT-06.3 and RT-06.6, as far as they are not), fold and archive.
+- Left: for the adviser, merge once the pull request is ready, tick the criteria the tests name (CM-03.4, CM-04.1, CM-07.2, CM-13.4, RT-06.3 and RT-06.6, as far as they are not), fold and archive.
 - Decisions: D1 to D7.
+- Files: under `crates/dbtablesketch-core/src/dbml/`: `syntax_view.rs`, `places.rs`, `mapping/relationships.rs`, `mapping/mod.rs`, `matching/mod.rs`, `matching/objects.rs`, `edits/relationships.rs`, `edits/every_operation_tests.rs`, `mod.rs`; and `CHANGELOG.md`.
 - Open questions: none.
