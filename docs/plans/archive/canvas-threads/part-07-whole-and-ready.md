@@ -7,7 +7,7 @@ Everybody can use it, and nothing of the discussions is worse than before.
 ## Read first
 
 1. This plan's README and part 6's Handoff.
-2. The Handoffs of parts 1 to 6 (`git log -p docs/plans/tasks/canvas-threads/README.md`).
+2. The Handoffs of parts 1 to 6 (`git log -p docs/plans/archive/canvas-threads/README.md`).
 3. DS-02.7 in `docs/plans/acceptance/05-sharing-teams.md` (`grep -n`).
 4. The files the Code section names.
 

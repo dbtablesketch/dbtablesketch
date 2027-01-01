@@ -141,3 +141,7 @@ start.
 | [profile-photo](profile-photo/README.md) | #1487 | AC-07 (a photo for the avatar, on a server; its Handoff says which test has which criterion and where a photo stands) |
 | [assistant-findings](assistant-findings/README.md) | #1490 | AI-02, AI-04, AI-05.2, AI-05.3, AI-06.7, AI-01.8, AI-07.2 and AI-09.1 (quick actions, findings as cards, what gets lost, Arrange tables; D18 to D22 how cards follow the diagram, D26 and D27 how some tables are laid out; its Handoff has what `own-ai-key` and `canvas-threads` build on) |
 | [docs-for-beta-4](docs-for-beta-4/README.md) | #1498 | none of its own: `docs/wiki/` brought up to milestone 0.5.0 for #281 (the folder AI and programs, setting the assistant up, the server files gone), and three texts of the app |
+| [stable-and-beta-site](stable-and-beta-site/README.md) | #1437 | WS-04 (the stable release at the root of the site and the newest work at `/next/`; look at the first run after the first stable tag, no real tag was built yet) |
+| [docs-in-the-palette](docs-in-the-palette/README.md) | #1442 | NV-12 (the user docs in the command palette) |
+| [files-with-the-diagram](files-with-the-diagram/README.md) | #1483 | EX-13 and EX-14 (images and an HTML file that hold the diagram) |
+| [canvas-threads](canvas-threads/README.md) | #1504 | DS-11 to DS-13 (threads pinned on the canvas; its Handoff has the two choices D36 left open) |

@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue canvas-threads part N from docs/plans/tasks/canvas-threads/README.md.
+Continue canvas-threads part N from docs/plans/archive/canvas-threads/README.md.
 ```
 
 The session then:
@@ -124,6 +124,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - **Step 4 of part 8, in progress (2027-01-01).** `develop` at `5ef705f8` is merged in: photos and pins, the Move tool and the Thread tool are both there, the migrations are `0028_user_avatars.sql` and `0029_canvas_threads.sql`, and a row of a thread has 16 columns now, the most that sqlx reads. A pin shows the photo of who started its thread (AC-07.6, D33; `person-photo.svelte`, `canvas-threads-photo.spec.ts`, a test in `avatars_beside_names.rs`). Nothing of the merge has been checked here but the format of the web files. Left:
   1. Pull request #1504. Its first CI run, on `7dcb8ade`, was the first of all eight parts: Rust on both databases, performance, the app's e2e and the pixel comparisons passed. `js` (types) and 19 tests of server e2e failed, each by a wrong expectation in a test and none by the app; all are mended. `js` had stopped at the types, so the sizes, the unit tests and `acceptance` run with the next push for the first time.
   2. The second run, on `65972e21`: types, lint and script tests pass, and the mended tests too. It found one mistake of the app: a discussion that was opened without its list no longer read the list after a change (D18 is for canvas threads alone, mended in `discussions-state.svelte.ts`). `live-pictures.spec.ts` RT-07.8 needs 25 of its 30 seconds on `develop` too and went over them on a slow runner, so it has 60. The sizes and `acceptance` run with the next push for the first time. Their numbers come from what CI measures. Local lint, types and the touched unit tests are allowed again (owner, 2027-01-01); whatever needs `wasm-modules` fails here and not in CI.
+  - **All 68 checks passed on `99b865dc`** (third run, 2027-01-01), `acceptance`, performance and CodeQL too. Sizes there, gzip: first load 180,922 of 190,000, total 1,140,611 of 1,160,000; every other one is within its budget too, and no budget was raised.
   3. The landing page's row waits for the release after 0.1.0-beta.4 (adviser). `develop` has to be merged in once more after #1437, #1442, #1483 and #1482; the adviser says when.
   4. `gh pr ready` once every check on the head commit has passed. No commit of the plan alone after that: the last Status and Handoff stay uncommitted here, and the adviser takes them into the fold and merges later.
 
