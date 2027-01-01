@@ -80,6 +80,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
+- Part 3, under way: the random operations can choose the lock (answered with `None`, as the issue says), and seeds 379 and 622 pass. With the fix taken out for a moment both fail with "the text says something else", so they still meet the bug. Changelog line written.
 - Done: part 2; its size is not confirmed yet (see Left). Changing, moving and finding one of two relationships on the same columns touches its own line.
   - Already right with part 1's match, now tested: the kind, name, color and a swap of either; a setting that has to become a `Ref`; renaming the table; deleting the shared column and bringing both back; moving them to the columns and to `Ref` lines. `follow_blocks.rs` is not changed: with two new ones at once its own reading reports the second line, so the whole text is read.
   - Mended, `places.rs`: each `Ref` line leads to its own relationship (`WrittenRelationship`, `id_of_written`). Of lines that say the very same, the first is the first in the diagram, `ref` settings before `Ref` lines. When such twins name their table in different ways (an alias and a name), both lead to the first.
