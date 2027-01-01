@@ -25,6 +25,8 @@ type DiagramNow = {
   isLocked?: boolean;
   mayLock?: boolean;
   setDiagramLocked?: (isDiagramLocked: boolean) => Promise<void>;
+  isTabReadOnly?: boolean;
+  toggleTabReadOnly?: () => void;
 };
 
 function editorCommands(
@@ -61,6 +63,11 @@ function editorCommands(
       tagVersion: () => undefined,
       diagramLock: {
         isLocked: () => diagramNow.isLocked ?? false,
+        isOffered: () => diagramNow.mayLock ?? true,
+      },
+      tabReadOnly: {
+        isOn: () => diagramNow.isTabReadOnly ?? false,
+        toggle: diagramNow.toggleTabReadOnly ?? (() => undefined),
         isOffered: () => diagramNow.mayLock ?? true,
       },
       autosave: { isOn: () => true, toggle: () => undefined },
@@ -141,6 +148,23 @@ describe("editor commands by mode", () => {
       expect(unlock.find("file.lockDiagram")?.label).toBe("Unlock diagram");
       unlock.run("file.lockDiagram");
       expect(setDiagramLocked).toHaveBeenLastCalledWith(false);
+    }
+  });
+
+  test("DM-12.9 both modes have Read-only as a switch, for a person who may edit alone", () => {
+    for (const isOnServer of [false, true]) {
+      const toggleTabReadOnly = vi.fn();
+      const command = editorCommands(isOnServer, undefined, { toggleTabReadOnly }).find(
+        "view.readOnly",
+      );
+      expect(command?.label).toBe("Read-only");
+      expect(command?.isChecked?.()).toBe(false);
+      command?.run?.();
+      expect(toggleTabReadOnly).toHaveBeenCalledOnce();
+      const isOn = editorCommands(isOnServer, undefined, { isTabReadOnly: true });
+      expect(isOn.find("view.readOnly")?.isChecked?.()).toBe(true);
+      const withView = editorCommands(isOnServer, undefined, { mayLock: false });
+      expect(withView.find("view.readOnly")).toBeUndefined();
     }
   });
 

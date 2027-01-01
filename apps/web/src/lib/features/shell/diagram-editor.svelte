@@ -483,11 +483,24 @@
     !session.isReadOnly && tabLock.isEditingHere && !layout.isPresenting && accountMove === null;
   // Below edit nothing changes it, while Make a copy still works (TM-03.4).
   const isSavingKept = () => isInUseHere() && isChangeAllowed();
+  /**
+   * View > Read-only (DM-12.9): only this tab looks and changes nothing. It is kept nowhere else, so a
+   * reload ends it, and what comes from others or was not saved yet goes on.
+   */
+  let isTabReadOnly = $state(false);
+  function setTabReadOnly(isReadOnly: boolean) {
+    const { tabIsReadOnly, readOnlyEnded } = editorMessages.diagramLock;
+    isTabReadOnly = isReadOnly;
+    announcer.say(isReadOnly ? tabIsReadOnly : readOnlyEnded);
+  }
   // A lock leaves saving, tagging a version and unlocking (DM-12.3); the core refuses the rest too.
-  const isEditable = () => isSavingKept() && !session.isDiagramLocked;
-  /** Why a locked diagram cannot be changed, in words, or null when it is not locked. */
-  const lockReason = (): string | null =>
-    session.isDiagramLocked ? editorMessages.diagramLock.diagramIsLocked : null;
+  // A read-only tab leaves the same.
+  const isEditable = () => isSavingKept() && !session.isDiagramLocked && !isTabReadOnly;
+  /** Why a locked diagram or a read-only tab changes nothing, in words, or null when neither is so. */
+  const lockReason = (): string | null => {
+    const { diagramIsLocked, tabIsReadOnly } = editorMessages.diagramLock;
+    return session.isDiagramLocked ? diagramIsLocked : isTabReadOnly ? tabIsReadOnly : null;
+  };
   // A file from a newer format_version opens read-only, with the core's reason (PG-09.4).
   const readOnlyFileWarning = $derived(newerFileWarning(session.isReadOnly, session.warnings));
 
@@ -1463,6 +1476,11 @@
     takeToAi: () => void takeToAi.open(),
     tagVersion: () => openVersionDialog({ kind: "tag" }),
     diagramLock: { isLocked: () => session.isDiagramLocked, isOffered: isChangeAllowed },
+    tabReadOnly: {
+      isOn: () => isTabReadOnly,
+      toggle: () => setTabReadOnly(!isTabReadOnly),
+      isOffered: isChangeAllowed,
+    },
     autosave: {
       isOn: () => savingPreferences.isAutosaveOn,
       toggle: () => savingPreferences.update({ isAutosaveOn: !savingPreferences.isAutosaveOn }),
@@ -2728,8 +2746,8 @@
           onUnlock: diagramCommands.canKeep()
             ? () => diagramCommands.setDiagramLocked(false)
             : undefined,
-          isTabReadOnly: false,
-          onEndReadOnly: () => undefined,
+          isTabReadOnly: isTabReadOnly && isChangeAllowed(),
+          onEndReadOnly: () => setTabReadOnly(false),
         }}
         {diagramSwitch}
       >
@@ -3214,7 +3232,7 @@
         selection={selectionToTake}
         tableTotal={session.counts.tables}
         revision={session.revision}
-        answerPorts={isChangeAllowed() && !session.isReadOnly && !session.isDiagramLocked
+        answerPorts={isChangeAllowed() && !session.isReadOnly && lockReason() === null
           ? answerPorts
           : null}
         isOpen={takeToAi.isOpen}

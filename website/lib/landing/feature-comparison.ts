@@ -270,6 +270,7 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
         "Switch quickly between diagrams",
         "Make a copy, or add to another diagram",
       ),
+      ...mergedAfter("0.1.0-beta.4", inBoth("Lock a finished diagram against changes by mistake")),
       differs("Every change saved at once, for everybody", false, true),
       differs("Diagrams on all your devices", "With a synced file", true),
       differs("Linked to a file on your computer", "Chrome and Edge", "Playground"),

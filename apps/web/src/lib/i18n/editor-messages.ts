@@ -43,6 +43,8 @@ export const editorMessages = {
     endReadOnly: "End read-only",
     endReadOnlyHint: "Only this tab is read-only. Click to edit again.",
     tabIsReadOnly: "This tab is read-only.",
+    /** Only heard, by a screen reader, since the mark is gone. */
+    readOnlyEnded: "This tab is not read-only any more.",
   },
   // The docs view from the editor (DC-07, CO-16)
   docs: {

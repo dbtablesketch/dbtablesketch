@@ -59,6 +59,8 @@ type Dependencies = CanvasViewDependencies & {
   tagVersion: () => void;
   /** File > Lock diagram (DM-12.1): what it says, and whether the person may lock at all (DM-12.5). */
   diagramLock: { isLocked: () => boolean; isOffered: () => boolean };
+  /** View > Read-only (DM-12.9): whether only this tab is read-only, and whether the person could edit. */
+  tabReadOnly: { isOn: () => boolean; toggle: () => void; isOffered: () => boolean };
   /** File > Autosave (PG-17.2): whether it is on, and switching it, remembered in this browser. */
   autosave: { isOn: () => boolean; toggle: () => void };
   /** File > Save to account (PG-03.1), only in the playground: moves the diagram to an account. */
@@ -118,6 +120,7 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
     takeToAi,
     tagVersion,
     diagramLock,
+    tabReadOnly,
     autosave,
     saveToAccount,
     closeDiagram,
@@ -499,6 +502,13 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
       run: () => void actions.setAllTablesCollapsed(false),
     },
     canvasViewCommand("view.minimap"),
+    {
+      id: "view.readOnly",
+      label: editorMessages.diagramLock.readOnly,
+      isOffered: tabReadOnly.isOffered,
+      isChecked: tabReadOnly.isOn,
+      run: tabReadOnly.toggle,
+    },
     {
       id: "view.leftPanel",
       label: messages.toggleLeftPanel,

@@ -174,6 +174,8 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - Moving a diagram between Personal and a team says how many proposals go with it.
 - The review of changes, for an answer from an AI chat, an assistant's suggestion or a proposal, has Hide unchanged, which leaves what changes and the tables its lines end at.
 - The command palette (Ctrl/Cmd+K) finds pages of the documentation too: type a few words, such as "foreign key" or "how do I undo", and the group Help lists up to five places that have them, each with the text that was found. Enter opens the page at its heading in a new tab. What you type never leaves your browser, and the search goes on without a network once it was used.
+- Lock a finished diagram against changes by mistake: File > Lock diagram saves it and makes it read-only wherever it is opened, and a lock beside the save status says so. Whoever can edit the diagram unlocks it with one click there, or with File > Unlock diagram. Search, docs, compare, export, Tag a version and Make a copy go on working, and the copy is not locked. On a server everybody who has the diagram open reads who locked or unlocked it, discussions go on, and a proposal waits until the diagram is unlocked. Changes that were on their way when somebody locked it are listed, with Save as a copy to keep them.
+- View > Read-only makes only the tab you are in read-only, to look around without changing anything by mistake. The others go on, and their changes still arrive. An eye beside the save status ends it, and so does a reload.
 
 ### Changed
 
@@ -185,7 +187,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - Redo of a large change, such as deleting every table of a diagram with thousands, is much faster.
 - Add an id primary key in the Issues panel adds an `int unsigned` that counts up in MySQL and MariaDB diagrams, not a `uuid`, a type MySQL does not have.
 - The message after an undo or redo stands above the canvas controls, so it no longer covers their Undo and Redo buttons.
-- Diagram files have format version 8, which has room for a diagram's DBML text as you wrote it and for where its code has the relationships. Files of earlier versions open as before and are saved in version 8. An older app, 0.1.0-beta.1 among them, opens a version 8 file read-only and asks you to update it; a self-hosted server has to be updated before it takes such a file.
+- Diagram files have format version 9, which has room for a diagram's DBML text as you wrote it, for where its code has the relationships and for whether the diagram is locked. Files of earlier versions open as before and are saved in version 9. An older app, 0.1.0-beta.4 among them, opens a version 9 file read-only and asks you to update it; a self-hosted server has to be updated before it takes such a file.
 - Editing, undoing and redoing on a diagram with thousands of tables and relationships takes about half the time it did.
 - Renaming a column writes its new name in the checks of its table too, in one undo step, and deleting one lists the table's checks that still name it in the Issues panel.
 - The Issues panel lists a check without an expression and two checks of one table with the same name.
