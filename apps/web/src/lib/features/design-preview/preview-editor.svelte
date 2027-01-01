@@ -22,7 +22,7 @@
   import { withSchemaPause } from "#lib/commands/schema-pause.ts";
   import {
     formatCodeShortcut,
-    isInMenuOrDialog,
+    isKeyOfMenuOrDialog,
     isTyping,
     isUsedByCodeEditor,
     matchesShortcut,
@@ -1538,7 +1538,7 @@
     }
     const hasModifier = event.metaKey || event.ctrlKey;
     const isTypingNow = isTyping(event.target);
-    if (isInMenuOrDialog(event.target)) {
+    if (isKeyOfMenuOrDialog(event)) {
       return;
     }
     // F6 and Shift+F6 move between the regions (TH-04.5), from text fields too.

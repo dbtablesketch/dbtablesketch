@@ -37,6 +37,7 @@
   import { createEditorCommands } from "#lib/commands/editor-commands.ts";
   import {
     isInMenuOrDialog,
+    isKeyOfMenuOrDialog,
     isTyping,
     isUsedByCodeEditor,
     matchesShortcut,
@@ -2753,7 +2754,7 @@
       hasModifier &&
       !event.shiftKey &&
       event.key.toLowerCase() === "k" &&
-      !isInMenuOrDialog(event.target)
+      !isKeyOfMenuOrDialog(event)
     ) {
       event.preventDefault();
       isCommandPaletteOpen = true;

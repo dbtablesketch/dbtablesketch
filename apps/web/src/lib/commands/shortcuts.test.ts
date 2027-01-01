@@ -1,9 +1,9 @@
 // Registry shortcuts match on every keyboard layout (11-ui-architecture.md, Commands, menus and
 // shortcuts): Alt shortcuts on `event.code`, character keys on `event.key` with `event.code` as
 // the fallback when a modifier changes the character, and only text fields count as typing.
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { matchesShortcut, shortcutMatch } from "./shortcuts.ts";
+import { isKeyOfMenuOrDialog, matchesShortcut, shortcutMatch } from "./shortcuts.ts";
 
 type KeyPress = Partial<
   Pick<KeyboardEvent, "key" | "code" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey">
@@ -370,5 +370,63 @@ describe("matchesShortcut on keyboard layouts", () => {
       "code",
     ]);
     expect(matches({ key: "ö", code: "Semicolon", ctrlKey: true })).toEqual(["none", "none"]);
+  });
+});
+
+describe("isKeyOfMenuOrDialog", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /**
+   * A key pressed in a dialog of this state (the tests run without a browser), and what else is open on
+   * the page.
+   */
+  function isKeyOfDialog(
+    press: KeyPress & { defaultPrevented?: boolean },
+    dialogState: "open" | "closed",
+    openBehind: "nothing" | "dialog" | "menu" = "nothing",
+  ): boolean {
+    class DialogField {
+      closest() {
+        return { matches: () => dialogState === "closed" };
+      }
+    }
+    const isOpen: Record<string, boolean> = {
+      "[role=dialog][data-state=open]": dialogState === "open" || openBehind === "dialog",
+      "[role=menu][data-state=open]": openBehind === "menu",
+    };
+    vi.stubGlobal("HTMLElement", DialogField);
+    vi.stubGlobal("document", {
+      querySelector: (selector: string) => (isOpen[selector] ? {} : null),
+    });
+    return isKeyOfMenuOrDialog({
+      ...keyPress(press),
+      target: new DialogField(),
+    } as unknown as KeyboardEvent);
+  }
+
+  const saveAs = { key: "S", code: "KeyS", ctrlKey: true, shiftKey: true };
+
+  test("NV-09.1 a shortcut in an open dialog stays in the dialog", () => {
+    expect(isKeyOfDialog(saveAs, "open")).toBe(true);
+  });
+
+  test("PG-09.8 a shortcut right after a dialog closed reaches the editor", () => {
+    expect(isKeyOfDialog(saveAs, "closed")).toBe(false);
+    expect(isKeyOfDialog({ key: "k", metaKey: true }, "closed")).toBe(false);
+  });
+
+  test("NV-09.1 the key that closed the dialog, and any plain key, does nothing behind it", () => {
+    for (const key of ["Escape", "Enter", "Delete", "t"]) {
+      expect(isKeyOfDialog({ key }, "closed"), key).toBe(true);
+    }
+    const sending = { key: "Enter", ctrlKey: true, defaultPrevented: true };
+    expect(isKeyOfDialog(sending, "closed")).toBe(true);
+  });
+
+  test("NV-09.1 a dialog or menu that is open behind the closing one keeps the shortcut", () => {
+    expect(isKeyOfDialog(saveAs, "closed", "dialog")).toBe(true);
+    expect(isKeyOfDialog(saveAs, "closed", "menu")).toBe(true);
   });
 });
