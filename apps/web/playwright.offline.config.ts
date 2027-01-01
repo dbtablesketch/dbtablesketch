@@ -2,7 +2,9 @@
 // another build (tests/offline/offline-app-test.ts), so there is no webServer. Build both versions
 // first with `bun run build:offline-versions`. This is the only run that lets a page register a
 // service worker. Playwright runs on Node (.nvmrc); it does not support the Bun runtime.
-import { defineConfig, devices } from "@playwright/test";
+import { defineConfig } from "@playwright/test";
+
+import { desktopChrome, desktopEdge, hasEdge } from "./tests/desktop-chrome";
 
 export default defineConfig({
   testDir: "tests/offline",
@@ -21,7 +23,8 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
+      use: desktopChrome,
     },
+    ...(hasEdge ? [{ name: "edge", use: desktopEdge }] : []),
   ],
 });

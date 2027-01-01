@@ -1,7 +1,8 @@
 // End-to-end tests against the built app, served under the GitHub Pages base path
 // (12-phase-0.md, W8). Playwright runs on Node (.nvmrc); it does not support the Bun runtime.
-import { defineConfig, devices } from "@playwright/test";
+import { defineConfig } from "@playwright/test";
 
+import { desktopChrome, desktopEdge, hasEdge } from "./tests/desktop-chrome";
 import { answeredStorageState } from "./tests/e2e/first-visit-answered";
 
 export const basePath = "/dbtablesketch/app";
@@ -9,6 +10,10 @@ export const basePath = "/dbtablesketch/app";
 const port = Number(process.env.E2E_PORT ?? 4173);
 /** Where the app is served, for spec files that set their own storage state. */
 export const appOrigin = `http://localhost:${port}`;
+
+/** The specs that open, save, link and merge files. */
+const specsOfFiles = /[\\/](code-mode-files|(merge|open|saving)-[\w-]+)\.spec\.ts$/;
+const previewCommand = `bun run preview -- --port ${port} --strictPort`;
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -32,21 +37,24 @@ export default defineConfig({
     storageState: answeredStorageState(appOrigin),
   },
   // Two projects so CI can shard the slow pixel comparisons apart from the rest (ci.yml, e2e);
-  // a run without --project runs both.
+  // a run without --project runs both. On Windows the specs of files run in Edge too (platforms.yml).
   projects: [
     {
       name: "app",
       testIgnore: /design-parity[\w-]*\.spec\.ts$/,
-      use: { ...devices["Desktop Chrome"] },
+      use: desktopChrome,
     },
     {
       name: "parity",
       testMatch: /design-parity[\w-]*\.spec\.ts$/,
-      use: { ...devices["Desktop Chrome"] },
+      use: desktopChrome,
     },
+    ...(hasEdge ? [{ name: "edge", testMatch: specsOfFiles, use: desktopEdge }] : []),
   ],
   webServer: {
-    command: `bun run build && bun run preview -- --port ${port} --strictPort`,
+    // platforms.yml builds the app once, on Linux, and hands it to every system.
+    command:
+      process.env.E2E_IS_BUILT === "true" ? previewCommand : `bun run build && ${previewCommand}`,
     url: `http://localhost:${port}${basePath}/`,
     // The design preview's tests need a build that has it, and only this setting gives a build one
     // (DR-08.6). The app as it is published is tested in website/tests/e2e/.

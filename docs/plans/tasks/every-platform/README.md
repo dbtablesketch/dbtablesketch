@@ -81,9 +81,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 4.
-- For part 1: start from this README and the part's Code section.
+- Done: part 1 is under way. `platforms.yml` runs the app's browser tests on Windows and macOS on one build, its report is `scripts/ci/platform-report.ts`.
+- Left: the failures of its first runs, then parts 2 to 4.
 - Decisions: D1 to D3.
-- Files: none yet.
+- Files: `.github/workflows/platforms.yml`, `scripts/ci/platform-report.ts`, `apps/web/tests/desktop-chrome.ts`.
 - Open questions: none.

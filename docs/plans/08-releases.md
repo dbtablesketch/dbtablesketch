@@ -114,6 +114,7 @@ bun scripts/version.ts notes 0.4.0
 | `release.yml` | called by the publish workflows, or by hand to rebuild; a dry run on pull requests that change it | Builds server binaries for every target (Linux `x86_64` and `aarch64` musl, macOS `aarch64` and `x86_64`, Windows `x86_64`; not for a beta, which comes as the Docker image alone; a run by hand for its tag adds them; a stable without all of them is refused, DR-08.5), `openapi-v1.json` and `mcp-tools.json` (the server's own descriptions of its API and tools, in every release, WS-08.1), `SHA256SUMS`, `release-manifest.json`, build provenance attestations and Docker images; runs the binary tests on every platform before anything is published; the version must match the tag; then starts `website.yml` so `/download/` and the reference pages show the release (DR-05, WS-07, WS-08). No code signing before the extra channels are decided |
 | `docker.yml` | push to `develop`, pull requests, release | Builds and tests the image every time; publishes tags only from a release |
 | `website.yml` | see `07-site.md` | Builds every docs version (each with its `/app/`) and deploys GitHub Pages |
+| `platforms.yml` (Platforms) | by hand, and for a stable release | The app's browser tests on Windows and macOS, on one build made on Linux, and in Edge on Windows the tests of files and of the installed app (DR-08.8). Never on a pull request, since GitHub may be short of Macs |
 
 Repository settings: allow GitHub Actions to create and approve pull
 requests; Pages source GitHub Actions; container registry permissions.
