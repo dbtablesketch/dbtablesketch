@@ -79,12 +79,13 @@ impl Operations {
         }
     }
 
-    /// A random operation of any kind but the lock, after which nothing else runs.
+    /// A random operation of any kind; `None` for the lock, after which nothing else runs.
     #[cfg(feature = "dbml-import")]
     pub(crate) fn any(&mut self, diagram: &Diagram, number: usize) -> Option<Value> {
-        let names = OPERATION_TYPES.iter().copied();
-        let names: Vec<&str> = names.filter(|name| *name != "diagram.lock").collect();
-        let name = names[self.maker.below(names.len())];
+        let name = OPERATION_TYPES[self.maker.below(OPERATION_TYPES.len())];
+        if name == "diagram.lock" {
+            return None;
+        }
         self.next(name, diagram, number)
     }
 

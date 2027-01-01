@@ -284,3 +284,34 @@ fn with_errors_in_the_code_only_this_setting_is_refused() {
         assert_eq!(editor.text, library_in_columns());
     }
 }
+
+// AC: CM-03.4
+#[test]
+fn typing_keeps_two_relationships_on_the_same_columns() {
+    let first = "Ref: a.b_id > b.id\n";
+    let text = format!("Table a {{\n  b_id int\n}}\n\nTable b {{\n  id int\n}}\n\n{first}");
+    for is_outside in [false, true] {
+        let mut editor = Editor::with_text(is_outside, &text);
+        let drawn = editor.diagram().schema.relationships;
+        let first_id = drawn[0].id.clone();
+        let second_id = "01a2291d-7571-7000-8000-000000000001";
+        let mut second = json!(drawn[0]);
+        second["id"] = json!(second_id);
+        second["name"] = json!("second");
+        editor.change(json!([{ "op": "relationship.add", "relationship": second }]));
+        let second = "Ref second: a.b_id > b.id\n";
+        assert_eq!(editor.text, format!("{text}{second}"));
+
+        let ids = |editor: &mut Editor| -> Vec<String> {
+            let relationships = editor.diagram().schema.relationships.into_iter();
+            relationships.map(|one| one.id).collect()
+        };
+        editor.replace("  b_id int\n", "  b_id int\n  name text\n");
+        assert_eq!(ids(&mut editor), [first_id.as_str(), second_id]);
+        editor.assert_text_is_the_diagram("typed beside both");
+        // The line that is typed away takes its own relationship along.
+        editor.replace(first, "");
+        assert_eq!(ids(&mut editor), [second_id]);
+        editor.assert_text_is_the_diagram("typed one away");
+    }
+}
