@@ -72,7 +72,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - [x] Part 1 The table of features and engines, and every type (2027-01-02; CI on its commit still open)
 - [x] Part 2 Every switch from one engine to another (2027-01-02; CI on its commit still open)
 - [x] Part 3 Out and in again (2027-01-02; the jobs `sql` of all six databases, `rust (ubuntu-latest)` and `js` passed on `2eb9f3b9`)
-- [ ] Part 4 The same walk in the browser on each engine
+- [x] Part 4 The same walk in the browser on each engine (2027-01-02; not run in CI yet)
 - [ ] Part 5 On a server, and ready
 
 ## Decisions
@@ -83,14 +83,15 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 
 ## Handoff
 
-- Done: parts 1 to 3. Part 4 is written and committed, but not ticked: nothing of it has run in CI yet.
+- Done: parts 1 to 4. Part 4 is committed but not pushed, and nothing of it has run in CI yet.
   - `apps/web/tests/e2e/every-engine.spec.ts`, with what it types and expects for each database in `every-engine-cases.ts`: 8 tests for each of the five. A table drawn by hand and its SQL; an action, an index and a relationship after a reload; a type of another database; code mode's types and a mistake; a dump into a diagram that has tables; a switch and its undo; the tools pages; the formatter.
   - The other gaps of part 4 in `docs/plans/engine-coverage.md`, for the databases that had none: defaults as typed (`column-editing.test.ts`), code mode's suggestions (`dbml-completions.test.ts`) and errors (`diagnostics_tests.rs`), and shared fixtures that both cores read: `import-links/cases.json`, `issues/mariadb-types` and `document-diff/types-*`.
   - Nothing in the app had to be mended so far. The table has no cell left for part 4, and 18 for part 5.
-- Run on the laptop, and passed: the fixtures of links, issues and differences in the TypeScript core; defaults and suggestions with the TypeScript core in place of the worker; eslint on the changed files of `apps/web`. The expected SQL, messages, dialects and converted types of `every-engine-cases.ts` were compared with what the TypeScript core gives.
+- Run on the laptop, and passed (but for the suggestions of `inet` on MariaDB, whose expected list was corrected after the run and not run again): the fixtures of links, issues and differences in the TypeScript core; defaults and suggestions with the TypeScript core in place of the worker; eslint on the changed files of `apps/web`. The expected SQL, messages, dialects and converted types of `every-engine-cases.ts` were compared with what the TypeScript core gives.
 - Not run yet: the new Playwright spec, the Rust tests and the WebAssembly core on the new fixtures, and svelte-check.
-- CI: run 53205058243 on `418c58c5` has the first results of the browser, server and performance jobs for parts 2 and 3. It was still queued at 22:07 UTC on 2027-01-01, as were the runs of the other branches. Part 4 is pushed after it has ended, with what it found mended.
-- Left: that, then part 5.
+- CI: run 53205058243 on `418c58c5` has the first results of the browser, server and performance jobs for parts 2 and 3. It was still queued at 22:07 UTC on 2027-01-01, as were the runs of the other branches.
+- For part 5, first: read run 53205058243 when it has ended and mend what it found. Do not push before that, since a push cancels it; part 4's commits go up with that push. Then mend what part 4's own tests find in the new run.
+- Left: that, and part 5.
 - To run tests on the laptop: those with "both cores" in their title need the built WebAssembly modules and wait for 60 seconds each without them. Leave them out by `-t`, but not by these words alone: other tests have them in their titles too. Those that use `startCoreWorker` need the modules too.
 - Known limits: the export dialog has no Copy, so the browser test reads the SQL from the download. SQLite's `.schema` of plain tables has nothing that only SQLite writes, so the import takes the diagram's database, which the docs say. The dumps of MySQL and MariaDB are read by the TypeScript core alone in the job `sql`; the Rust core reads the recorded ones of `packages/core-protocol/fixtures/sql-import/`. Those of part 2 still hold: a function in a check or a sample value that no list knows is kept as it is.
 - Decisions: D1 to D3.
