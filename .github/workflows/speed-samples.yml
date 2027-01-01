@@ -16,13 +16,13 @@ defaults:
     shell: bash
 
 jobs:
-  # To compare a change with the app before it on the same runners, add `before` to `app` here and to APPS
-  # below: it has the app's code of the commit in APP_BEFORE, and all else is the same.
+  # Part 3 compares a review with the app before it on the same runners: `before` has the app's code of the
+  # commit in APP_BEFORE, and all else is the same. Without `before` here and in APPS it measures one app.
   build:
     name: speed samples build (${{ matrix.app }})
     strategy:
       matrix:
-        app: [after]
+        app: [before, after]
     # The system of the jobs that run the binary.
     runs-on: ubuntu-24.04
     outputs:
@@ -43,9 +43,9 @@ jobs:
           BEFORE: ${{ github.event.before }}
       - if: steps.changes.outputs.measures == 'true' && matrix.app == 'before'
         name: The app as it was
-        run: git checkout "$APP_BEFORE" -- apps/web/src
+        run: git checkout "$APP_BEFORE" -- apps/web/src packages/file-format/src
         env:
-          APP_BEFORE: b540bd92625e998c9904871e78b298b4c66659eb
+          APP_BEFORE: 20c299ef87a9fea3f4aeb1976523d5a18524044d
       - if: steps.changes.outputs.measures == 'true'
         name: Install the pinned toolchain (rust-toolchain.toml)
         run: rustup toolchain install
@@ -97,7 +97,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      APPS: after
+      APPS: before after
     steps:
       - if: needs.build.outputs.measures != 'true'
         run: echo "Only docs changed, nothing to measure."
@@ -137,7 +137,7 @@ jobs:
       # The trace of the collections lengthened no task (README of the plan, Handoff), so it stays on.
       # Every other runner begins with the other app, so that neither always has the warmer machine.
       - if: needs.build.outputs.measures == 'true'
-        name: The three tests, three times with each app
+        name: The review, three times with each app
         working-directory: apps/web
         run: |
           apps="$APPS"
@@ -147,7 +147,7 @@ jobs:
           for app in $apps; do
             DBTABLESKETCH_BINARY="$GITHUB_WORKSPACE/target/release/dbtablesketch-$app" \
               bunx playwright test -c playwright.performance.config.ts --repeat-each=3 \
-              -g "AI-03.4 a text|PR-03.7|PF-01.5" 2>&1 | tee "$RUNNER_TEMP/samples-$app.log" || true
+              -g "PR-03.7" 2>&1 | tee "$RUNNER_TEMP/samples-$app.log" || true
           done
         env:
           RUNNER_NUMBER: ${{ matrix.runner }}

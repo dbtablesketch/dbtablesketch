@@ -755,6 +755,11 @@ const outcome = await changeReview.show({
   the core's files and compares them in tasks of their own, and nobody looks for
   parts of a newer format in what this page's core wrote. Reviews are drawn one
   after the other, the newest next. `review-speed.spec.ts` holds 50 ms
+- What is not needed is not made (2027-01-01): while nothing is removed the
+  review's session opens the file the core wrote (`drawnFile`), the drawn
+  document shares its tables with the two sides (`putBackRemoved`), and a newer
+  review is drawn on the canvas of the one before, which keeps the view, the
+  selection and every table that is the same (`showReopenedDocument`)
 - `window.reviewChanges` is `show` for the browser tests, only in builds with
   the design preview (`review-hook.ts`)
 

@@ -7,6 +7,7 @@ import type { Page } from "@playwright/test";
 import { card, clickHeader, tableCount } from "../e2e/canvas-behavior-pages";
 import {
   applyChanges,
+  changeAsSomebodyElse,
   changeReview,
   closeReview,
   expectReview,
@@ -52,14 +53,6 @@ const request = {
   operations,
   undoLabel: "Apply changes from an answer",
 };
-
-/** Hands over one change of somebody else and applies it at once, as an edit of its own. */
-async function changeAsSomebodyElse(page: Page, change: Operation): Promise<void> {
-  await handOverChanges(page, { title: "Theirs", operations: [change], undoLabel: "Theirs" });
-  await expectReview(page, "Theirs");
-  await applyChanges(page).click();
-  await expect(changeReview(page)).toHaveCount(0);
-}
 
 async function deleteTable(page: Page, tableId: string): Promise<void> {
   await clickHeader(page, tableId);

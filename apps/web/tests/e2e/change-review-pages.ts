@@ -58,3 +58,11 @@ export async function handOverChanges(page: Page, request: ReviewRequest): Promi
 /** What the last handed over changes came to, once it is known. */
 export const reviewOutcome = (page: Page): Promise<unknown> =>
   page.evaluate(() => (window as unknown as ReviewWindow).reviewOutcome);
+
+/** Hands over one change of somebody else and applies it at once, as an edit of its own. */
+export async function changeAsSomebodyElse(page: Page, change: Operation): Promise<void> {
+  await handOverChanges(page, { title: "Theirs", operations: [change], undoLabel: "Theirs" });
+  await expectReview(page, "Theirs");
+  await applyChanges(page).click();
+  await expect(changeReview(page)).toHaveCount(0);
+}
