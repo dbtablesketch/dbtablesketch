@@ -2423,3 +2423,18 @@ are the adviser's. Criteria: WS-11 in `acceptance/08-distribution-website.md`.
   or `beta`, from the build's channel and nothing else
 - In the app the question has a place of its own below the page, which gives it its
   height, so it covers neither the canvas's controls nor the status bar
+
+## D42. Docker Hub beside GitHub's registry
+
+Decided 2027-01-02: the owner wants the image on Docker Hub too, from now on. The
+details are the adviser's. Criterion: SV-02.10 in `acceptance/07-platform.md`.
+
+- Reason: people who look for something to host themselves search there, and Docker
+  Desktop does. It shows how often the image was downloaded
+- GitHub's registry stays the source and the address in the docs, since Docker Hub
+  limits how much one can download without an account
+- Copied and never built again, so both have the same image with the same digest
+- A workflow of its own after the release: a problem with Docker Hub holds no release
+  back. It compares the two registries, so the next run makes up for a failed one
+- The page's text is `.github/docker-hub-overview.md`. The owner pastes it there, since
+  the token of the workflow may only write images
