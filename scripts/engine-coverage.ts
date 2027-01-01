@@ -144,7 +144,7 @@ if (import.meta.main) {
   console.log(
     `${counts.tested} cells with tests, ${counts.notThere} that do not apply, ${counts.missing} without a test yet`,
   );
-  const problems = engineCoverageProblems(documentText, hasFile, { allowsMissing: true });
+  const problems = engineCoverageProblems(documentText, hasFile, { allowsMissing: false });
   for (const problem of problems) {
     console.error(problem);
   }

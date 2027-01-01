@@ -25,10 +25,9 @@ function problemsOf(
 const rowWith = (cell: string) => [cell, ...Array<string>(4).fill(testedCell)];
 
 describe("the tables of this checkout", () => {
-  // Part 5 of docs/plans/tasks/every-engine/ turns `allowsMissing` off.
-  test("DR-08.7 have a test, a reason or a part for every feature on every database", () => {
+  test("DR-08.7 have a test or a reason for every feature on every database", () => {
     const { documentText, hasFile } = readEngineCoverageFile();
-    expect(engineCoverageProblems(documentText, hasFile, { allowsMissing: true })).toEqual([]);
+    expect(engineCoverageProblems(documentText, hasFile, { allowsMissing: false })).toEqual([]);
   });
 });
 

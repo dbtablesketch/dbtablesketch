@@ -6,8 +6,7 @@ every pull request:
 
 - A cell names one or more test files that exist, or starts with `no:` and the reason why the
   database or the app has no such thing. A number in parentheses leads to the notes below.
-- `none yet (part N)` is a gap that part N of `docs/plans/tasks/every-engine/` closes. From part 5
-  on the check refuses it.
+- No cell is empty or says `none yet`: the check refuses both.
 - A new feature that depends on the database gets a row, and a new database a column.
 
 The beginnings of the paths: `core/` is `apps/web/src/lib/core/ts-core/`, `app/` is
@@ -89,11 +88,11 @@ fixtures in `packages/core-protocol/fixtures/` hold the Rust core, which the app
 | --- | --- | --- | --- | --- | --- |
 | The API reads a diagram | `server/v1_schema.rs`, `server/v1_schema_markdown.rs` | `server/v1_schema.rs`, `server/v1_schema_markdown.rs` | `server/v1_schema.rs`, `server/v1_schema_markdown.rs` | `server/v1_schema.rs`, `server/v1_schema_markdown.rs` | `server/v1_schema.rs`, `server/v1_schema_markdown.rs` |
 | The API makes a diagram from SQL | `server/diagram_making.rs` | `server/diagram_making.rs` | `server/diagram_making.rs` | `server/diagram_making.rs` | `server/diagram_making.rs` |
-| The API makes a diagram from DBML | none yet (part 5) | none yet (part 5) | none yet (part 5) | none yet (part 5) | none yet (part 5) |
+| The API makes a diagram from DBML (19) | `server/diagram_dialects.rs` | `server/diagram_dialects.rs` | `server/diagram_dialects.rs` | `server/diagram_dialects.rs` | `server/diagram_dialects.rs` |
 | MCP gives the types and the rules | `server/mcp_dialect_rules.rs` | `server/mcp_dialect_rules.rs` | `server/mcp_dialect_rules.rs` | `server/mcp_dialect_rules.rs` | `server/mcp_dialect_rules.rs` |
-| MCP reads a diagram | `server/mcp_reading.rs` | none yet (part 5) | none yet (part 5) | none yet (part 5) | `server/mcp_reading.rs` |
-| A proposal with a type of the database, applied or refused | none yet (part 5) | none yet (part 5) | none yet (part 5) | none yet (part 5) | none yet (part 5) |
-| A version from before a switch is restored | none yet (part 5) | none yet (part 5) | none yet (part 5) | none yet (part 5) | none yet (part 5) |
+| MCP reads a diagram | `server/mcp_reading.rs` | `server/mcp_reading.rs` | `server/mcp_reading.rs` | `server/mcp_reading.rs` | `server/mcp_reading.rs` |
+| A proposal with a type of the database, and with another (20) | `server/diagram_dialects.rs` | `server/diagram_dialects.rs` | `server/diagram_dialects.rs` | `server/diagram_dialects.rs` | `server/diagram_dialects.rs` |
+| A version from before a switch is restored | `server/diagram_dialects.rs` | `server/diagram_dialects.rs` | `server/diagram_dialects.rs` | `server/diagram_dialects.rs` | `server/diagram_dialects.rs` |
 | The assistant | `apps/web/tests/server/assistant-dialects.spec.ts` | `apps/web/tests/server/assistant-dialects.spec.ts` | `apps/web/tests/server/assistant-dialects.spec.ts` | `apps/web/tests/server/assistant-dialects.spec.ts` | `apps/web/tests/server/assistant-dialects.spec.ts` |
 
 ## Notes
@@ -150,3 +149,7 @@ fixtures in `packages/core-protocol/fixtures/` hold the Rust core, which the app
     the exported SQL; a switch and its undo; and the tools pages. SQLite and SQL Server have no enum
     types, and SQLite takes any type name, so its Issues panel has nothing to say about one
     ([SQLite, Datatypes](https://www.sqlite.org/datatype3.html)).
+19. The text names the database, and the diagram's own SQL and DBML make the same diagram again.
+20. An agent proposes the column at `/mcp`. One with a type of the database is applied. One with a type
+    of another database is not refused, as in the app: its review says that the database lacks the
+    type, and the person declines it. SQLite takes any type name, so its review has nothing to say.
