@@ -20,9 +20,7 @@ use super::sql_dialect::{
 };
 use super::time_in_utc::time_in_utc;
 use crate::export::primary_key::{ordered_primary_index, primary_key_column_ids, primary_key_name};
-use crate::export::refused_by_database::{
-    document_without_refused, is_refused_table, refused_texts_by_table,
-};
+use crate::export::refused_by_database::{is_refused_table, taken_by_database};
 use crate::file_format::javascript_number_text;
 use crate::index_names::{generated_index_name, shortened_name};
 use crate::model::{
@@ -1261,8 +1259,8 @@ pub fn write_sql(document: &Diagram, sql: &dyn SqlDialect, options: SqlWriteOpti
         copy = without_comments(document, sql);
         &copy
     };
-    let taken_document = document_without_refused(written, sql);
+    let (taken_document, refused_texts) = taken_by_database(written, sql);
     let mut writer = SqlWriter::new(&taken_document, sql);
-    writer.refused_texts = refused_texts_by_table(written, sql);
+    writer.refused_texts = refused_texts;
     writer.write(options)
 }

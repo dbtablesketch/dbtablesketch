@@ -3,6 +3,7 @@
 //! without it, and a comment at the table says what is different. The columns of a foreign key may
 //! only change places, which no comment says.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use super::foreign_expressions::{compared_with_no_value, foreign_part_of};
@@ -43,9 +44,8 @@ fn refused_action_reason(
     sql: &dyn SqlDialect,
 ) -> Option<String> {
     let database = dialect.display_name();
-    let primary_key = primary_key_column_ids(from);
     let is_required = |column: &Column| {
-        !column.nullable || counts(column, sql) || primary_key.contains(&column.id)
+        !column.nullable || counts(column, sql) || primary_key_column_ids(from).contains(&column.id)
     };
     let mut columns = from
         .columns
@@ -70,15 +70,15 @@ fn refused_action_reason(
     }
 }
 
+fn tables_by_id(document: &Diagram) -> HashMap<&str, &Table> {
+    let tables = document.schema.tables.iter();
+    tables.map(|table| (table.id.as_str(), table)).collect()
+}
+
 /// What the database refuses of the diagram's foreign keys (`refusedActions`).
 pub(super) fn refused_actions(document: &Diagram, sql: &dyn SqlDialect) -> RefusedActionsById {
     let dialect = document.dialect;
-    let tables_by_id: HashMap<&str, &Table> = document
-        .schema
-        .tables
-        .iter()
-        .map(|table| (table.id.as_str(), table))
-        .collect();
+    let tables_by_id = tables_by_id(document);
     let positions: HashMap<&str, usize> = document
         .schema
         .tables
@@ -520,16 +520,17 @@ pub(super) fn refused_action_texts(
     .collect()
 }
 
-/// Everything each table's SQL has otherwise than the diagram, one text each, by the table's id
-/// (`refusedTextsByTable`).
-pub(super) fn refused_texts_by_table(
+/// Everything each table's SQL has otherwise than the diagram, one text each, by the table's id; a
+/// table without any is not in it (`refusedTextsByTable`).
+fn refused_texts_by_table(
     document: &Diagram,
     sql: &dyn SqlDialect,
+    refused_by_id: &RefusedActionsById,
 ) -> HashMap<Id, Vec<String>> {
     let schema = &document.schema;
     let dialect = document.dialect;
-    let refused_by_id = refused_actions(document, sql);
-    let texts_of = |table: &Table| {
+    let mut action_texts = refused_action_texts_by_table(document, refused_by_id);
+    let mut texts_of = |table: &Table| {
         if is_refused_table(table, sql) {
             return vec![refused_table_text(table, dialect)];
         }
@@ -539,42 +540,52 @@ pub(super) fn refused_texts_by_table(
             .filter(|column| is_refused_enum(column, &schema.enums, sql))
             .map(|column| refused_enum_text(column, dialect))
             .collect();
-        texts.extend(refused_part_texts(table, document, sql, &refused_by_id));
-        for relationship in &schema.relationships {
-            if relationship.from.table_id != table.id {
-                continue;
-            }
-            let to = schema
-                .tables
-                .iter()
-                .find(|to| to.id == relationship.to.table_id);
-            if let Some(to) = to {
-                texts.extend(refused_action_texts(
-                    relationship,
-                    table,
-                    to,
-                    &refused_by_id,
-                ));
-            }
-        }
+        texts.extend(refused_part_texts(table, document, sql, refused_by_id));
+        texts.extend(action_texts.remove(table.id.as_str()).unwrap_or_default());
         texts
     };
     schema
         .tables
         .iter()
         .map(|table| (table.id.clone(), texts_of(table)))
+        .filter(|(_, texts)| !texts.is_empty())
         .collect()
 }
 
-/// The table as its database takes it, but for its foreign keys.
-fn table_without_refused(
+/// What comments say of the refused actions, by the id of the table that has the foreign key. It goes
+/// over the relationships once, since a large diagram has thousands of them and of tables.
+fn refused_action_texts_by_table<'document>(
+    document: &'document Diagram,
+    refused_by_id: &RefusedActionsById,
+) -> HashMap<&'document str, Vec<String>> {
+    let mut texts_by_table: HashMap<&str, Vec<String>> = HashMap::new();
+    if refused_by_id.is_empty() {
+        return texts_by_table;
+    }
+    let tables_by_id = tables_by_id(document);
+    for relationship in &document.schema.relationships {
+        let from = tables_by_id.get(relationship.from.table_id.as_str());
+        let to = tables_by_id.get(relationship.to.table_id.as_str());
+        if let (Some(from), Some(to)) = (from, to) {
+            let texts = refused_action_texts(relationship, from, to, refused_by_id);
+            texts_by_table
+                .entry(from.id.as_str())
+                .or_default()
+                .extend(texts);
+        }
+    }
+    texts_by_table
+}
+
+/// Makes the copy of a table what its database takes, but for its foreign keys.
+fn take_refused_out(
+    table: &mut Table,
     whole_table: &Table,
     document: &Diagram,
     sql: &dyn SqlDialect,
     refused_by_id: &RefusedActionsById,
-) -> Table {
+) {
     let dialect = document.dialect;
-    let mut table = whole_table.clone();
     let refused_checks = refused_checks(whole_table, document, sql, refused_by_id);
     let is_taken = |check: &Check| {
         !refused_checks
@@ -629,19 +640,41 @@ fn table_without_refused(
             }
         }
     }
-    table
 }
 
 /// The diagram as its database takes it.
 pub(super) fn document_without_refused(document: &Diagram, sql: &dyn SqlDialect) -> Diagram {
+    copy_without_refused(document, sql, &refused_actions(document, sql))
+}
+
+/// The diagram as its database takes it, and what comments say of each table that differs, by its id. A
+/// diagram of which nothing is refused is not copied, which takes long for a large one.
+pub(super) fn taken_by_database<'document>(
+    document: &'document Diagram,
+    sql: &dyn SqlDialect,
+) -> (Cow<'document, Diagram>, HashMap<Id, Vec<String>>) {
     let refused_by_id = refused_actions(document, sql);
+    let texts = refused_texts_by_table(document, sql, &refused_by_id);
+    // These two change a diagram without a comment: the order of a key, and how a column counts.
+    let changes_silently = sql.orders_foreign_keys() || sql.counts_one_column();
+    let taken = if texts.is_empty() && !changes_silently {
+        Cow::Borrowed(document)
+    } else {
+        Cow::Owned(copy_without_refused(document, sql, &refused_by_id))
+    };
+    (taken, texts)
+}
+
+fn copy_without_refused(
+    document: &Diagram,
+    sql: &dyn SqlDialect,
+    refused_by_id: &RefusedActionsById,
+) -> Diagram {
     let mut taken = document.clone();
-    taken.schema.tables = document
-        .schema
-        .tables
-        .iter()
-        .map(|table| table_without_refused(table, document, sql, &refused_by_id))
-        .collect();
+    for (table, whole_table) in taken.schema.tables.iter_mut().zip(&document.schema.tables) {
+        take_refused_out(table, whole_table, document, sql, refused_by_id);
+    }
+    let ordered_tables = sql.orders_foreign_keys().then(|| tables_by_id(document));
     for relationship in &mut taken.schema.relationships {
         if let Some(refused) = refused_by_id.get(&relationship.id) {
             if refused.on_delete.is_some() {
@@ -651,14 +684,60 @@ pub(super) fn document_without_refused(document: &Diagram, sql: &dyn SqlDialect)
                 relationship.on_update = None;
             }
         }
-        let to = document
-            .schema
-            .tables
-            .iter()
-            .find(|table| table.id == relationship.to.table_id);
-        if let (true, Some(to)) = (sql.orders_foreign_keys(), to) {
+        let to = ordered_tables
+            .as_ref()
+            .and_then(|tables| tables.get(relationship.to.table_id.as_str()));
+        if let Some(to) = to {
             put_in_key_order(relationship, to);
         }
     }
     taken
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::export::sql::{MySqlDialect, PostgreSqlDialect};
+    use crate::file_format::read_document;
+
+    fn online_shop(text: &str) -> Diagram {
+        let read = read_document(text.as_bytes()).expect("the online shop is readable");
+        read.diagram
+    }
+
+    // AC: DR-08.7
+    #[test]
+    fn a_diagram_of_which_nothing_is_refused_is_written_without_a_copy() {
+        let shop = online_shop(include_str!(
+            "../../../../packages/core-protocol/fixtures/online-shop/postgresql.dbts.json"
+        ));
+        let (taken, texts) = taken_by_database(&shop, &PostgreSqlDialect);
+        assert!(matches!(taken, Cow::Borrowed(_)));
+        assert!(texts.is_empty());
+        // A copy would be the same.
+        assert!(document_without_refused(&shop, &PostgreSqlDialect) == shop);
+    }
+
+    // AC: DR-08.7
+    #[test]
+    fn a_refused_action_is_taken_out_of_a_copy_and_told_at_its_own_table() {
+        let mut shop = online_shop(include_str!(
+            "../../../../packages/core-protocol/fixtures/online-shop/mysql.dbts.json"
+        ));
+        let (_, texts_before) = taken_by_database(&shop, &MySqlDialect);
+        let relationship = &mut shop.schema.relationships[0];
+        relationship.on_delete = Some(ReferentialAction::SetDefault);
+        let from_id = relationship.from.table_id.clone();
+        let (taken, mut texts) = taken_by_database(&shop, &MySqlDialect);
+        assert_eq!(taken.schema.relationships[0].on_delete, None);
+        let told = texts.remove(&from_id).expect("the table has a comment");
+        let refused = told
+            .iter()
+            .filter(|text| text.contains("has no ON DELETE SET DEFAULT"));
+        assert_eq!(refused.count(), 1);
+        // Every other table says what it said before.
+        let mut others = texts_before;
+        others.remove(&from_id);
+        assert_eq!(texts, others);
+    }
 }

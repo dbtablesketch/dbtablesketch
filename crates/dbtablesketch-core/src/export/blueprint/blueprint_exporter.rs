@@ -17,9 +17,7 @@ use super::model_names::{DraftModel, draft_models};
 use super::yaml_text::{YamlValue, yaml_line};
 use crate::export::laravel::column_types::{LaravelDialect, laravel_dialect_for};
 use crate::export::laravel::columns::LaravelColumnContext;
-use crate::export::refused_by_database::{
-    document_without_refused, is_refused_table, refused_table_text, refused_texts_by_table,
-};
+use crate::export::refused_by_database::{is_refused_table, refused_table_text, taken_by_database};
 use crate::export::sql::{SqlWriter, on_one_line};
 use crate::export::table_order::tables_by_dependency;
 use crate::export::{ExportContent, ExportInput, ExportOutput, Exporter};
@@ -134,10 +132,9 @@ fn blueprint_draft(
     whole_diagram: &Diagram,
     laravel: &'static LaravelDialect,
 ) -> String {
-    let document = document_without_refused(diagram, laravel.sql);
+    let (document, refused_texts) = taken_by_database(diagram, laravel.sql);
     let writer = SqlWriter::new(&document, laravel.sql);
     let tables = &document.schema.tables;
-    let refused_texts = refused_texts_by_table(diagram, laravel.sql);
     let mut drafts: Vec<DraftTable<'_>> =
         draft_models(tables, |table| writer.schema_name(table.schema_id.as_ref()))
             .into_iter()
