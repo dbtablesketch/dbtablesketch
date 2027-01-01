@@ -296,6 +296,25 @@ describe("the review over the editor", () => {
     expect(session.reviewPatch).toHaveBeenCalledTimes(3);
   });
 
+  test("PR-03.6 PR-03.7 a change that comes while it looks is in the review that stays", async () => {
+    const { review, core, session, changeDiagram } = openEditor();
+    void review.show(request);
+    await settle();
+    // The core takes its time for the next look, which began before the last change.
+    session.reviewPatch.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => setTimeout(() => resolve(answerWith("before the last")), 1500)),
+    );
+    changeDiagram();
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(session.reviewPatch).toHaveBeenCalledTimes(2);
+    core.digest = "last";
+    changeDiagram();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(review.reviewed?.answer.digest).toBe("last");
+    expect(session.reviewPatch).toHaveBeenCalledTimes(3);
+  });
+
   test("AI-07.3 what no longer fits says why in names, and fits again once the reason is gone", async () => {
     const { review, core, session, changeDiagram } = openEditor();
     void review.show(request);

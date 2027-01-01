@@ -35,9 +35,31 @@ export class DiagramIndex {
     return tablesByGroup;
   });
 
+  /**
+   * Reads all of it. As with a change, what says the same as before is kept: a review that follows a
+   * large diagram reads it again each second (PR-03.7).
+   */
   async load(session: CoreSession): Promise<void> {
     const entries = await session.objectIndex();
-    this.entries = new Map(entries.map((entry) => [entry.id, entry]));
+    this.#show(new Map(this.#withKnown(entries).map((entry) => [entry.id, entry])));
+  }
+
+  /** The entries, with the known object for each that says the same. */
+  #withKnown(entries: readonly IndexEntry[]): IndexEntry[] {
+    return entries.map((entry) => {
+      const known = this.entries.get(entry.id);
+      return known && isSame(known, entry) ? known : entry;
+    });
+  }
+
+  #show(entries: ReadonlyMap<Id, IndexEntry>): void {
+    const shown = this.entries.values();
+    if (
+      entries.size !== this.entries.size ||
+      [...entries.values()].some((entry) => entry !== shown.next().value)
+    ) {
+      this.entries = entries;
+    }
   }
 
   /**
@@ -49,18 +71,7 @@ export class DiagramIndex {
     if (change.index.length === 0 && change.removed.length === 0) {
       return;
     }
-    const changed = change.index.map((entry) => {
-      const known = this.entries.get(entry.id);
-      return known && isSame(known, entry) ? known : entry;
-    });
-    const entries = this.#entriesAfter(changed, change.removed);
-    const shown = this.entries.values();
-    if (
-      entries.size !== this.entries.size ||
-      [...entries.values()].some((entry) => entry !== shown.next().value)
-    ) {
-      this.entries = entries;
-    }
+    this.#show(this.#entriesAfter(this.#withKnown(change.index), change.removed));
   }
 
   #entriesAfter(changed: readonly IndexEntry[], removed: readonly Id[]): Map<Id, IndexEntry> {

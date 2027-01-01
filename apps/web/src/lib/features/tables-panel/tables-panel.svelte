@@ -29,6 +29,7 @@
   import { messages } from "#lib/i18n/en.ts";
   import { afterFrame } from "#lib/state/after-frame.ts";
   import { useDiagramIndex } from "#lib/state/diagram-index.svelte.ts";
+  import { heldWhile } from "#lib/state/held-while.svelte.ts";
   import { useSelectionState } from "#lib/state/selection-state.svelte.ts";
   import { useTableSearch } from "#lib/state/table-search.svelte.ts";
   import { useViewportState } from "#lib/state/viewport-state.svelte.ts";
@@ -47,6 +48,13 @@
     type TableRow,
   } from "./table-list-rows.ts";
   import TableListItem from "./table-list-item.svelte";
+
+  type Props = {
+    /** Whether a screen of its own is over the editor: the list waits until it is gone. */
+    isCovered?: boolean;
+  };
+
+  let { isCovered = false }: Props = $props();
 
   const index = useDiagramIndex();
   const selection = useSelectionState();
@@ -67,14 +75,17 @@
   /** Show every table's columns, read-only (TB-10.2). */
   let isEveryTableExpanded = $state(false);
 
-  const rows = $derived(
-    buildListRows(
-      index.groups,
-      index.tables,
-      isSearching ? (tableSearch.matchingTableIds ?? new Set()) : null,
-      closedGroupIds,
-    ),
+  const heldRows = heldWhile(
+    () => isCovered,
+    () =>
+      buildListRows(
+        index.groups,
+        index.tables,
+        isSearching ? (tableSearch.matchingTableIds ?? new Set()) : null,
+        closedGroupIds,
+      ),
   );
+  const rows = $derived(heldRows.current);
   const groupRows = $derived(rows.filter((row): row is GroupRow => row.kind === "group"));
   const isAnyFolderOpen = $derived(groupRows.some((row) => !closedGroupIds.has(row.group.id)));
 

@@ -32,22 +32,27 @@ function objectKey(kind: DiffObject["kind"], id: string, tableId = ""): string {
 
 /** Every id the document uses, of any kind: the canvas looks objects up by id alone. */
 function idsIn({ schema }: Diagram): Set<string> {
-  const tableParts = schema.tables.flatMap((table) => [
-    table,
-    ...table.columns.flatMap((column) => [column, ...column.checks]),
-    ...table.indexes,
-    ...table.checks,
-  ]);
-  return new Set(
-    [
-      ...schema.schemas,
-      ...schema.enums,
-      ...tableParts,
-      ...schema.relationships,
-      ...schema.groups,
-      ...schema.notes,
-    ].map((object) => object.id),
-  );
+  const ids = new Set<string>();
+  const addIdsOf = (objects: readonly { id: string }[]) => {
+    for (const { id } of objects) {
+      ids.add(id);
+    }
+  };
+  for (const table of schema.tables) {
+    for (const column of table.columns) {
+      addIdsOf(column.checks);
+    }
+    addIdsOf(table.columns);
+    addIdsOf(table.indexes);
+    addIdsOf(table.checks);
+  }
+  addIdsOf(schema.schemas);
+  addIdsOf(schema.enums);
+  addIdsOf(schema.tables);
+  addIdsOf(schema.relationships);
+  addIdsOf(schema.groups);
+  addIdsOf(schema.notes);
+  return ids;
 }
 
 /** Puts a removed column after the one it followed, or first when none of those is left. */
@@ -72,25 +77,43 @@ export function documentOfBothSides(
   other: Diagram,
   removed: DiffResult["removed"],
 ): BothSides {
-  return putBackRemoved(
-    knownDiagramParts(base),
-    structuredClone(knownDiagramParts(other)),
-    removed,
-  );
+  return putBackRemoved(knownDiagramParts(base), knownDiagramParts(other), removed);
 }
 
 /**
- * The same in the newer side's own document, which becomes the one to draw. Neither side may have
- * parts of a newer app's format. The older one stays as it is, and the document shares parts with it.
+ * The same for two sides without parts of a newer app's format. Both stay as they are, and the document
+ * shares with them all that it has as they do: a copy of thousands of tables is work and garbage for
+ * the page each time a review follows the diagram (PR-03.7).
  */
 export function putBackRemoved(
   older: Diagram,
-  document: Diagram,
+  newer: Diagram,
   removed: DiffResult["removed"],
 ): BothSides {
-  document.format_version = currentFormatVersion;
   // The code mode text is of the newer side alone, not of what is drawn.
-  document.dbml_text = null;
+  const sharedDocument = { ...newer, format_version: currentFormatVersion, dbml_text: null };
+  if (removed.length === 0) {
+    return { document: sharedDocument, drawnIdOf: ({ id }) => id };
+  }
+  const document: Diagram = {
+    ...sharedDocument,
+    schema: {
+      ...newer.schema,
+      schemas: [...newer.schema.schemas],
+      enums: [...newer.schema.enums],
+      tables: [...newer.schema.tables],
+      relationships: [...newer.schema.relationships],
+      groups: [...newer.schema.groups],
+      notes: [...newer.schema.notes],
+    },
+    layout: {
+      ...newer.layout,
+      tables: { ...newer.layout.tables },
+      relationships: { ...newer.layout.relationships },
+      groups: { ...newer.layout.groups },
+      notes: { ...newer.layout.notes },
+    },
+  };
   const { schema, layout } = document;
 
   const takenIds = idsIn(document);
@@ -191,7 +214,7 @@ export function putBackRemoved(
     };
   }
 
-  const tablesById = new Map(schema.tables.map((table) => [table.id, table]));
+  const tablePositions = new Map(schema.tables.map((table, position) => [table.id, position]));
   for (const olderTable of older.schema.tables) {
     if (isRemoved("table", olderTable.id)) {
       const table = putBackTable(olderTable);
@@ -202,25 +225,33 @@ export function putBackRemoved(
       }
       continue;
     }
-    const table = tablesById.get(olderTable.id);
-    if (!table) {
+    const position = tablePositions.get(olderTable.id);
+    if (position === undefined) {
       continue;
     }
     // A group is drawn around its tables, so a removed one keeps those now in no group.
     if (
-      table.group_id === null &&
+      schema.tables[position]!.group_id === null &&
       olderTable.group_id !== null &&
       isRemoved("group", olderTable.group_id)
     ) {
-      table.group_id = drawnGroupId(olderTable.group_id);
+      schema.tables[position] = {
+        ...schema.tables[position]!,
+        group_id: drawnGroupId(olderTable.group_id),
+      };
     }
+    if (!olderTable.columns.some((column) => isRemoved("column", column.id, olderTable.id))) {
+      continue;
+    }
+    const columns = [...schema.tables[position]!.columns];
     const columnIdsBefore: string[] = [];
     for (const column of olderTable.columns) {
       if (isRemoved("column", column.id, olderTable.id)) {
-        insertAfterPrevious(table.columns, putBackColumn(column, olderTable.id), columnIdsBefore);
+        insertAfterPrevious(columns, putBackColumn(column, olderTable.id), columnIdsBefore);
       }
       columnIdsBefore.push(drawnId("column", column.id, olderTable.id));
     }
+    schema.tables[position] = { ...schema.tables[position]!, columns };
   }
 
   const drawnEnd = (end: Relationship["from"]): Relationship["from"] => ({

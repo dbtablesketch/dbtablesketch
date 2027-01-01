@@ -3,6 +3,7 @@
 import type { Page } from "@playwright/test";
 
 import { card, waitUntilStill } from "../e2e/canvas-behavior-pages";
+import { canvasViewport } from "../e2e/canvas-diagrams";
 import { showView } from "../e2e/code-mode-pages";
 import { admin, member } from "./account-steps";
 import {
@@ -49,6 +50,16 @@ test("RT-08.4 the follower presents while the leader does, with the leader's vie
   await expectWhollyInView(adminPage, page);
   // Drawing goes on while following.
   await drawDot(page);
+  await expect(frame(page)).toBeVisible();
+  // A drawing held at the view's edge scrolls the view, which does not end following either (RT-08.3).
+  const canvas = (await canvasRegion(page).boundingBox())!;
+  const middleY = canvas.y + canvas.height / 2;
+  const before = await canvasViewport(page);
+  await page.mouse.move(canvas.x + canvas.width / 2, middleY);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + canvas.width - 10, middleY, { steps: 4 });
+  await expect.poll(async () => (await canvasViewport(page)).x).toBeLessThan(before.x - 100);
+  await page.mouse.up();
   await expect(frame(page)).toBeVisible();
 
   await stopButton(adminPage).click();

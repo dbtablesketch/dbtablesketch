@@ -124,6 +124,26 @@ test("VH-05.2 the drawn document is the one compare mode draws, and both sides s
   }
 });
 
+describe("PR-03.7 the file the review opens", () => {
+  const readFile = (bytes: ArrayBuffer): Diagram => JSON.parse(new TextDecoder().decode(bytes));
+
+  test("PR-03.7 it is the core's own while nothing was removed, and says what is drawn", async () => {
+    const bytes = readPairSide("online-shop", "other");
+    const { comparison, drawnFile } = await reviewPair("online-shop", { removed: [], bytes });
+    expect(drawnFile).toBe(bytes);
+    expect(readFile(bytes)).toEqual(comparison.document);
+  });
+
+  test("PR-03.7 with something removed, or with the text of code mode, the page writes it", async () => {
+    expect((await reviewPair("online-shop")).drawnFile).toBeNull();
+    const withText = { ...readFile(readPairSide("online-shop", "other")), dbml_text: "Table a {}" };
+    const bytes = new TextEncoder().encode(JSON.stringify(withText)).buffer as ArrayBuffer;
+    const { comparison, drawnFile } = await reviewPair("online-shop", { removed: [], bytes });
+    expect(drawnFile).toBeNull();
+    expect(comparison.document.dbml_text).toBeNull();
+  });
+});
+
 describe("what only a review has", () => {
   test("PR-03.5 named schemas are listed and counted, a renamed one with both names", async () => {
     const changes = await reviewPair("same", {
