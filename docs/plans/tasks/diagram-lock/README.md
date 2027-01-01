@@ -117,6 +117,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - "Your changes are added to the diagram." is not said any more when kept changes are restored on a locked diagram.
 - Known limit: when a person is offline while the diagram is locked and unlocked again, the list can name a change as not applied that the server took, as RT-04.5 can for other refusals. Nothing is lost.
 - The design preview's `?show=refused-changes` shows the same dialog without Save as a copy; no view of the preview has the locked form of it.
+- Checked by the adviser on the commits, the files, the plan and the mended message; none of its Playwright tests had run in CI yet.
 - Left: part 6. `diagram-editor.svelte` hands `documentLock` a fixed `isTabReadOnly: false`, and `view.readOnly` is not registered. The words are there (`editorMessages.diagramLock`), and `isTaggingKept` of `HistoryPanel` is in use. `leaveTypedField` and the list belong to the lock alone; a tab made read-only by its own person needs neither.
 - The changelog needs the lock, the list with Save as a copy and that files have format version 9 now (the line about version 8 under Unreleased). The landing page's comparison (`website/lib/landing/feature-comparison.ts`) has no row for the lock yet.
 - **A bug from before this task, an issue of its own, not to be mended here**: two relationships on the same columns, one of them deleted, can lose the DBML lines of both (`dbml/edits/relationships.rs`).
