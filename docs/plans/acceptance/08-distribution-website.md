@@ -82,7 +82,8 @@ Phase 0.
 - [x] DR-07.1 CI builds the roadmap from the plan docs (`bun scripts/roadmap/plan.ts --check`) and fails on a duplicate feature ID or key, an ID without an area, or a feature that is in no phase and not listed under "Not building". (#318)
 - [x] DR-07.2 Unit tests cover feature parsing, phase ranges and short titles. (#318)
 - [x] DR-07.3 Running `sync.ts` twice in a row against a fake `gh` changes nothing the second time. (#318)
-- [x] DR-07.4 Board Status follows the acceptance status table: Not started (or no row) is Todo, In progress is In Progress, Accepted is Done, Dropped is left as it is; a feature's Status changed by hand is put back by the next sync, a task issue keeps its own Status, and a second run changes nothing. (#360)
+- [x] DR-07.4 Board Status follows the acceptance status table: Not started (or no row) is Todo, In progress is In Progress, Accepted is Done, Dropped is left as it is and not added; a feature's Status changed by hand is put back by the next sync, a task issue keeps its own Status until it is closed, which is Done, and a second run changes nothing. (#360, reworded with #1619)
+- [x] DR-07.5 The board belongs to the organization, is public and linked to the repository, and its texts, views and status update are those of `scripts/roadmap/board.ts`. It has the features, every open issue and what people reported, and never an issue with the label `part`. (#1619)
 
 ## WS-01 Website skeleton and Pages deploy
 

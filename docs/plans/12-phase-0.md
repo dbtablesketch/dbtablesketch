@@ -89,7 +89,7 @@ Accepted (DR-07.4).
 | W3 CI with gate jobs | DR-02 (#273) | DR-02.1 to DR-02.6 |
 | W4 version script and changelog | DR-03 (#274) | DR-03.1 to DR-03.4 |
 | W5 acceptance check | DR-06 (#277) | DR-06.1, DR-06.2 |
-| W6 roadmap checks | DR-07 (#278) | DR-07.1 to DR-07.4 |
+| W6 roadmap checks | DR-07 (#278) | DR-07.1 to DR-07.5 |
 | W7 core protocol package | CR-01 (#250) | CR-01.1, CR-01.2 |
 | W8 app and UI skeletons | WS-01 (#279) | (the app WS-01 serves) |
 | W9 website and Pages deploy | WS-01 (#279) | WS-01.1 to WS-01.3 |
@@ -282,7 +282,7 @@ Details settled in W5:
   replace with a fake `gh` holding state in memory; a test runs the sync
   twice against the fake and checks the second run changes nothing
 - The real sync stays a manual command run by the owner
-  (`bun scripts/roadmap/sync.ts`): writing to a user-owned project board
+  (`bun scripts/roadmap/sync.ts`): writing to a project board
   needs a personal token, which CI does not get
 
 Details settled in W6:
@@ -300,6 +300,10 @@ Details settled in W6:
   reads the board once and sets only the Area, Phase, Target and Status
   values that differ, adds missing options to existing fields, and reports
   closed issues the plan does not mark Done (never reopening them)
+- Changed 2027-01-02 (#1619, owner): the board belongs to the organization
+  `dbtablesketch`, and its texts, fields, views and status update are data in
+  `scripts/roadmap/board.ts` (DR-07.5). It has no Phase field any more: the
+  Target says the same in words a visitor knows
 
 ## W7: Core protocol package (CR-01)
 
@@ -525,7 +529,7 @@ Details settled in W10:
 
 The criteria live in `docs/plans/acceptance/` and are not repeated here:
 DR-01.1 to DR-01.4, DR-02.1 to DR-02.6, DR-03.1 to DR-03.4, DR-06.1 and
-DR-06.2, DR-07.1 to DR-07.4 (`08-distribution-website.md`), CR-01.1 and
+DR-06.2, DR-07.1 to DR-07.5 (`08-distribution-website.md`), CR-01.1 and
 CR-01.2 (`07-platform.md`), WS-01.1 to WS-01.3
 (`08-distribution-website.md`). The workstream table above says which
 workstream ticks which.
