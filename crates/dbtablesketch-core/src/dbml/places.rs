@@ -111,68 +111,55 @@ fn written_relationship(
     })
 }
 
-/// The lines of a `Ref`: where each starts and what it says.
-fn written_lines(block: &RelationshipSyntax) -> Vec<(usize, Option<WrittenRelationship>)> {
-    let block_settings = block.settings();
-    // The name is the first line's.
-    let mut block_name = block.name().and_then(|name| name.parts().pop());
-    let lines = block.lines().map(|line| {
-        let name = block_name.take();
-        let sides = line.left_side().zip(line.right_side());
-        let said = sides
-            .zip(line.operator())
-            .and_then(|((left, right), operator)| {
-                let settings = [block_settings.clone(), line.settings()].concat();
-                let (left, right) = (written_end(&left), written_end(&right));
-                written_relationship(left, &operator, right, name, &settings)
-            });
-        (bytes(line.range()).start, said)
-    });
-    lines.collect()
-}
-
-/// The relationships in the settings of a table's columns.
-fn written_in_columns(table: &TableSyntax) -> Vec<WrittenRelationship> {
-    let Some(table_name) = table.name() else {
-        return Vec::new();
-    };
-    let table_name = texts(&table_name.written_parts());
+/// Every relationship the text says with the start of its line or setting, those in columns first,
+/// as when the text is compared with the diagram.
+fn written_relationships(parsed: &ParsedText) -> Vec<(usize, WrittenRelationship)> {
     let mut found = Vec::new();
-    for column in table.columns() {
-        for setting in column.settings() {
-            let value = setting.value().filter(|_| setting.name() == "ref");
-            let relationship = value.and_then(|value| value.relationship());
-            let Some(((operator, endpoint), column_name)) = relationship.zip(column.name()) else {
+    for table in blocks_at_the_top::<TableSyntax>(&parsed.tree) {
+        let table_name = table.name().map(|name| texts(&name.written_parts()));
+        for column in table.columns() {
+            for setting in column.settings() {
+                let value = setting.value().filter(|_| setting.name() == "ref");
+                let Some((operator, right)) = value.and_then(|value| value.relationship()) else {
+                    continue;
+                };
+                let left = WrittenEnd {
+                    table: table_name.clone().unwrap_or_default(),
+                    columns: column.name().map(|name| name.parts()).unwrap_or_default(),
+                };
+                let said = written_relationship(left, &operator, written_end(&right), None, &[]);
+                found.extend(said.map(|said| (bytes(setting.range()).start, said)));
+            }
+        }
+    }
+    for block in blocks_at_the_top::<RelationshipSyntax>(&parsed.tree) {
+        let block_settings = block.settings();
+        // The name is the first line's.
+        let mut block_name = block.name().and_then(|name| name.parts().pop());
+        for line in block.lines() {
+            let name = block_name.take();
+            let (Some(left), Some(operator), Some(right)) =
+                (line.left_side(), line.operator(), line.right_side())
+            else {
                 continue;
             };
-            let left = WrittenEnd {
-                table: table_name.clone(),
-                columns: column_name.parts(),
-            };
-            let right = written_end(&endpoint);
-            found.extend(written_relationship(left, &operator, right, None, &[]));
+            let settings = [block_settings.clone(), line.settings()].concat();
+            let (left, right) = (written_end(&left), written_end(&right));
+            let said = written_relationship(left, &operator, right, name, &settings);
+            found.extend(said.map(|said| (bytes(line.range()).start, said)));
         }
     }
     found
 }
 
-/// How many relationships before the line that starts at `line_start` say the very same. Those in
-/// columns come first, as when the text is compared with the diagram.
-fn count_same_before(
-    parsed: &ParsedText,
-    line_start: usize,
-    wanted: &WrittenRelationship,
-) -> usize {
-    let in_columns =
-        blocks_at_the_top::<TableSyntax>(&parsed.tree).flat_map(|table| written_in_columns(&table));
-    let in_blocks = blocks_at_the_top::<RelationshipSyntax>(&parsed.tree)
-        .flat_map(|block| written_lines(&block))
-        .take_while(|(start, _)| *start < line_start)
-        .filter_map(|(_, said)| said);
-    in_columns
-        .chain(in_blocks)
-        .filter(|said| said == wanted)
-        .count()
+/// What the line of a `Ref` that starts at `line_start` says.
+fn relationship_at(parsed: &ParsedText, line_start: usize) -> Option<WrittenObject> {
+    let mut all = written_relationships(parsed);
+    let number = all.iter().position(|(start, _)| *start == line_start)?;
+    let (_, mut said) = all.swap_remove(number);
+    let before = all.iter().take(number);
+    said.same_before = before.filter(|(_, other)| *other == said).count();
+    Some(WrittenObject::Relationship(Box::new(said)))
 }
 
 /// The line of a `Ref` that `offset` belongs to: the last one that starts before it, else the first.
@@ -187,8 +174,8 @@ fn relationship_place(
         name_start: whole.start,
         object: None,
     };
-    let mut line_said = None;
-    for (line_number, (start, said)) in written_lines(block).into_iter().enumerate() {
+    for (line_number, line) in block.lines().enumerate() {
+        let start = bytes(line.range()).start;
         if line_number > 0 {
             if start > offset {
                 place.range.end = start - 1;
@@ -197,12 +184,8 @@ fn relationship_place(
             place.range.start = start;
         }
         place.name_start = start;
-        line_said = said;
     }
-    place.object = line_said.map(|mut said| {
-        said.same_before = count_same_before(parsed, place.name_start, &said);
-        WrittenObject::Relationship(Box::new(said))
-    });
+    place.object = relationship_at(parsed, place.name_start);
     place
 }
 
@@ -252,7 +235,7 @@ pub fn table_name_parts(schema: &SchemaSection, table_id: &str) -> Option<Vec<St
 }
 
 /// The id of the object a text means by `written`; `None` when the diagram does not have it.
-pub fn id_of_written(schema: &SchemaSection, written: &WrittenObject) -> Option<Id> {
+pub fn id_of_written(schema: &SchemaSection, written: WrittenObject) -> Option<Id> {
     let names = Names::new(schema);
     let end_of = |end: &WrittenEnd| -> Option<RelationshipEnd> {
         let table = names.table_of(end.table.clone())?;
@@ -270,7 +253,7 @@ pub fn id_of_written(schema: &SchemaSection, written: &WrittenObject) -> Option<
     match written {
         WrittenObject::Table(parts) => {
             // The name of a block is never an alias or a table of another schema.
-            let wanted = QualifiedName::from_parts(parts.clone())?;
+            let wanted = QualifiedName::from_parts(parts)?;
             let found = schema.tables.iter().find(|table| {
                 table.name == wanted.name
                     && names.schema_name(table.schema_id.as_ref()) == wanted.schema_name.as_deref()
@@ -281,18 +264,24 @@ pub fn id_of_written(schema: &SchemaSection, written: &WrittenObject) -> Option<
             let said = Relationship {
                 from: end_of(&written.from)?,
                 to: end_of(&written.to)?,
-                ..written.said.clone()
+                ..written.said
             };
             let wanted = linked_columns(&said);
-            let relationships = schema.relationships.iter();
-            let same_columns: Vec<&Relationship> = relationships
-                .filter(|one| linked_columns(one) == wanted)
-                .collect();
-            // Of several on the same columns it is the one that says the same.
-            let mut same = same_columns
-                .iter()
-                .filter(|one| is_same_relationship(one, &said));
-            let found = same.nth(written.same_before).or(same_columns.first());
+            // Of several on the same columns it is the one that says the same, else the first.
+            let mut found: Option<&Relationship> = None;
+            let mut same_before = written.same_before;
+            for one in &schema.relationships {
+                if linked_columns(one) != wanted {
+                    continue;
+                }
+                if is_same_relationship(one, &said) {
+                    if same_before == 0 {
+                        return Some(one.id.clone());
+                    }
+                    same_before -= 1;
+                }
+                found = found.or(Some(one));
+            }
             found.map(|one| one.id.clone())
         }
     }

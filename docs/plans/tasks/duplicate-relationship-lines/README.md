@@ -88,7 +88,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Tests: the 56 of `dbml::edits` passed on the laptop, the 13 of `duplicate_relationship_tests.rs` among them. Not run yet: everything else, with two new ones in `code_mode/finding_tests.rs`, clippy and the speed checks.
 - CI of part 1 (`09c49ea7`): what had run passed (the changes jobs and `wasm`), nothing had failed; the rest was still queued and is cancelled by this push.
 - Develop is merged in (`f90ff476`, with the lock), so part 3 can start from it.
-- Left: the size of `core.wasm`; part 3, which also writes the changelog line (D3).
+- Size: the first commit of this part (`a6e56755`) was too large (gzip: `core.wasm` 491,073 of 491,000, `dbml.wasm` 407,543 of 406,600; after part 1 they were 489,815 and 403,642), so the next one says the same with less code.
+- Left: the size of `core.wasm` after that; part 3, which also writes the changelog line (D3).
 - Decisions: D1 to D6.
 - Files: `dbml/places.rs`, `dbml/matching/mod.rs`, `dbml/mapping/mod.rs`, `dbml/mapping/relationships.rs`, `dbml/mapping/problems.rs`, `dbml/edits/mod.rs`, `dbml/edits/relationships.rs`, `dbml/edits/duplicate_relationship_tests.rs`, `dbml/mod.rs`, `code_mode/code_reader.rs`, `code_mode/finding_tests.rs`.
 - Open questions: none.

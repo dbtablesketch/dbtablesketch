@@ -53,7 +53,7 @@ pub use edits::{
     FollowedText, ReadText, TextReplacement, differing_ids, follow_schema, move_relationships,
 };
 pub use format_dbml::format_dbml;
-pub use mapping::{LinkedAgain, MappedText, OutsideRelationship, ProjectDetails, map_to_schema};
+pub use mapping::{MappedText, OutsideRelationship, ProjectDetails, map_to_schema};
 pub use matching::{forget_known_links, keep_known_objects, keep_known_text};
 pub use parser::{ParsedText, parse};
 pub use places::{
