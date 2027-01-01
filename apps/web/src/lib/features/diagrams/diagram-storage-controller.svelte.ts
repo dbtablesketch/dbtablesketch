@@ -689,8 +689,11 @@ export class DiagramStorageController {
     return this.#baseOfBrowserCopy;
   }
 
-  #keepBaseOfBrowserCopy(savedAt: string | null, bytes: ArrayBuffer | null): void {
-    this.#baseOfBrowserCopy = this.#isServerStorage || bytes === null ? null : { savedAt, bytes };
+  #keepBaseOfBrowserCopy(summary: DiagramSummary | null, bytes: ArrayBuffer | null): void {
+    this.#baseOfBrowserCopy =
+      this.#isServerStorage || bytes === null
+        ? null
+        : { savedAt: summary?.savedAt ?? null, renamedAt: summary?.renamedAt, bytes };
   }
 
   /** Opens a diagram saved in this browser, and finds unsaved changes from an earlier visit. */
@@ -703,7 +706,7 @@ export class DiagramStorageController {
       await this.#openStored(diagramId);
       const summary = summaryBefore ?? (await this.#savedSummaryOf(diagramId));
       this.savedAt = summary?.savedAt ?? this.#storage.savedAtOf?.(diagramId) ?? null;
-      this.#keepBaseOfBrowserCopy(this.savedAt, this.#lastKnownBytes);
+      this.#keepBaseOfBrowserCopy(summary, this.#lastKnownBytes);
       // Blocked storage opens the diagram without its link; Save then writes browser storage only.
       const link = await this.#fileLinks.read(diagramId).catch(() => null);
       this.#baseOfLinkedFile = link && (await this.#fileLinks.readBase(link).catch(() => null));
@@ -749,7 +752,7 @@ export class DiagramStorageController {
       const summary = await this.#savedSummaryOf(documentId);
       this.savedAt = summary?.savedAt ?? null;
       // The file takes the place of a copy from before, so only what is saved after this is newer.
-      this.#keepBaseOfBrowserCopy(this.savedAt, this.#lastKnownBytes);
+      this.#keepBaseOfBrowserCopy(summary, this.#lastKnownBytes);
       this.downloadFileName = this.link ? null : (summary?.downloadFileName ?? null);
     });
   }
@@ -1198,7 +1201,8 @@ export class DiagramStorageController {
   }
 
   /**
-   * What another tab saved in this browser since this one opened or saved the diagram (PG-19.6). Null
+   * What another tab saved in this browser since this one opened or saved the diagram (PG-19.6), with a
+   * new name from the diagram list. Null
    * in server mode, whose revisions tell it.
    */
   async #findNewerBrowserCopy(): Promise<NewerBrowserCopy | null> {
@@ -1210,7 +1214,7 @@ export class DiagramStorageController {
     const found = await findNewerBrowserCopy(
       { storage: this.#storage, fileLinks: this.#fileLinks },
       diagramId,
-      base === null ? this.savedAt : base.savedAt,
+      base ?? { savedAt: this.savedAt },
     );
     if (found === null) {
       return null;
@@ -1589,7 +1593,7 @@ export class DiagramStorageController {
       }
       this.#clearStorageProblem();
       this.savedAt = summary.savedAt;
-      this.#keepBaseOfBrowserCopy(summary.savedAt, bytes);
+      this.#keepBaseOfBrowserCopy(summary, bytes);
       this.#settleChangedPlace("other_tab");
       if (this.#isServerStorage) {
         this.#tellServerSaved(summary.id);
@@ -1849,7 +1853,7 @@ export class DiagramStorageController {
     }
     this.#clearStorageProblem();
     this.savedAt = summary.savedAt;
-    this.#keepBaseOfBrowserCopy(summary.savedAt, bytes);
+    this.#keepBaseOfBrowserCopy(summary, bytes);
     this.#draftWriter.cancel();
     this.recoveryDraft = null;
     await this.#recoveryDrafts.remove(summary.id).catch(() => undefined);

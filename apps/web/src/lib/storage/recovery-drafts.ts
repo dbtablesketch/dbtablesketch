@@ -36,6 +36,8 @@ export type KeptChanges = {
 export type BrowserCopyBase = {
   /** When that one was saved; null when none was saved yet. */
   savedAt: string | null;
+  /** When the diagram list renamed it after that, as its summary has it. */
+  renamedAt?: string;
   bytes: ArrayBuffer;
 };
 
