@@ -67,6 +67,39 @@ export async function saveDiagramsInBrowser(
   );
 }
 
+/** Gives a diagram saved on the page's browser another document, as another tab that saves it does. */
+export async function replaceSavedDocument(
+  page: Page,
+  diagramId: string,
+  documentText: string,
+): Promise<void> {
+  await page.evaluate(
+    async ({ databaseName, databaseVersion, storeName, diagramId, documentText }) => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(databaseName, databaseVersion);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const transaction = database.transaction(storeName, "readwrite");
+      transaction
+        .objectStore(storeName)
+        .put(new TextEncoder().encode(documentText).buffer, diagramId);
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+      });
+      database.close();
+    },
+    {
+      databaseName: staticBuildDiagrams.databaseName,
+      databaseVersion: browserDatabaseVersion,
+      storeName: storeNames.diagramDocuments,
+      diagramId,
+      documentText,
+    },
+  );
+}
+
 /** The text of a saved document, read straight from the page's browser storage. */
 export async function readSavedDocumentText(
   page: Page,

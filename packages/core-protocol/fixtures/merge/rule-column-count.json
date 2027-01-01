@@ -1,0 +1,61 @@
+{
+  "about": "A relationship got two columns at both ends here, and another column at one end in the other file",
+  "mine": [
+    ["set", "/schema/relationships/0/from/column_ids", ["c-posts-user", "c-posts-id"]],
+    ["set", "/schema/relationships/0/to/column_ids", ["c-users-id", "c-users-email"]]
+  ],
+  "other": [
+    ["set", "/schema/relationships/0/to/column_ids", ["c-users-email"]],
+    ["set", "/schema/notes/0/content", "Launched"]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [
+      {
+        "key": "relationship r-user-posts to",
+        "kind": "relationship",
+        "id": "r-user-posts",
+        "name": "user_posts",
+        "table_name": null,
+        "field": "to",
+        "row": null,
+        "before": {
+          "table_id": "t-users",
+          "column_ids": ["c-users-id"]
+        },
+        "mine": {
+          "table_id": "t-users",
+          "column_ids": ["c-users-id", "c-users-email"]
+        },
+        "other": {
+          "table_id": "t-users",
+          "column_ids": ["c-users-email"]
+        },
+        "deleted_by": null,
+        "rule": "relationship_column_count",
+        "also": [
+          {
+            "change": "changed",
+            "by": "mine",
+            "kind": "relationship",
+            "id": "r-user-posts",
+            "name": "user_posts",
+            "fields": ["from"]
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  },
+  "results": {
+    "mine": [
+      ["set", "/schema/relationships/0/from/column_ids", ["c-posts-user", "c-posts-id"]],
+      ["set", "/schema/relationships/0/to/column_ids", ["c-users-id", "c-users-email"]],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ],
+    "other": [
+      ["set", "/schema/relationships/0/to/column_ids", ["c-users-email"]],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ]
+  }
+}

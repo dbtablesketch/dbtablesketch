@@ -1,0 +1,14 @@
+{
+  "about": "A table that only the other file deleted goes, with its line",
+  "mine": [],
+  "other": [
+    ["remove", "/schema/relationships/0"],
+    ["remove", "/schema/tables/1"],
+    ["remove", "/layout/tables/t-posts"]
+  ],
+  "answer": {
+    "merged": 2,
+    "conflicts": [],
+    "other_text_changed": false
+  }
+}

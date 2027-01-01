@@ -1,0 +1,106 @@
+{
+  "about": "A new relationship of a column that the other file deleted",
+  "mine": [
+    [
+      "add",
+      "/schema/relationships/1",
+      {
+        "id": "r-editor",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "t-posts",
+          "column_ids": ["c-posts-user"]
+        },
+        "to": {
+          "table_id": "t-users",
+          "column_ids": ["c-users-id"]
+        },
+        "from_optional": true,
+        "to_optional": true,
+        "on_delete": null,
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      }
+    ]
+  ],
+  "other": [
+    ["remove", "/schema/relationships/0"],
+    ["remove", "/schema/tables/1/indexes/0"],
+    ["remove", "/schema/tables/1/columns/1"],
+    ["set", "/schema/notes/0/content", "Launched"]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [
+      {
+        "key": "column c-posts-user deleted",
+        "kind": "column",
+        "id": "c-posts-user",
+        "name": "user_id",
+        "table_name": "posts",
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "rule": "missing_reference",
+        "also": [
+          {
+            "change": "removed",
+            "by": "other",
+            "kind": "index",
+            "id": "i-posts-user",
+            "name": null,
+            "fields": []
+          },
+          {
+            "change": "added",
+            "by": "mine",
+            "kind": "relationship",
+            "id": "r-editor",
+            "name": null,
+            "fields": []
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  },
+  "results": {
+    "mine": [
+      [
+        "add",
+        "/schema/relationships/1",
+        {
+          "id": "r-editor",
+          "name": null,
+          "kind": "many_to_one",
+          "from": {
+            "table_id": "t-posts",
+            "column_ids": ["c-posts-user"]
+          },
+          "to": {
+            "table_id": "t-users",
+            "column_ids": ["c-users-id"]
+          },
+          "from_optional": true,
+          "to_optional": true,
+          "on_delete": null,
+          "on_update": null,
+          "color": null,
+          "comment": ""
+        }
+      ],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ],
+    "other": [
+      ["remove", "/schema/relationships/0"],
+      ["remove", "/schema/tables/1/indexes/0"],
+      ["remove", "/schema/tables/1/columns/1"],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ]
+  }
+}

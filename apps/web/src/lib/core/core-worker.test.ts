@@ -56,12 +56,14 @@ function startTypeScriptCoreClient(): CoreClient {
   return new CoreClient(workerTransport(startWorker()));
 }
 
-/** Only the Rust core reads DBML, formats SQL, applies a link's changes, reviews a patch and reverts some of a step: their checks are skipped here. */
+/** Only the Rust core reads DBML, formats SQL, applies a link's changes, reviews a patch, merges two files and reverts some of a step: their checks are skipped here. */
 const rustOnlyCapabilities = [
   "import:dbml",
   "sql.format",
   "patch.apply",
   "patch.review",
+  "merge.review",
+  "merge.apply",
   "op:changes.revert",
 ];
 const rustOnlyCheckNames = conformanceChecks

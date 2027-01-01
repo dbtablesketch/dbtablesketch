@@ -38,6 +38,10 @@ export type SaveStatus =
   /** Live (RT-06.2): typed code has errors, or was refused, and everything else is saved. */
   | { kind: "code_waits"; hasErrors: boolean }
   | { kind: "unsaved"; place: SaveStatusPlace; fileName: string | null }
+  /** Autosave left a linked file alone that changed elsewhere (PG-19.7); a save merges it. */
+  | { kind: "changed_elsewhere" }
+  /** Another tab saved the diagram in this browser since this one read it (PG-19.6); a save merges it. */
+  | { kind: "changed_in_other_tab" }
   /**
    * A server save failed (SV-06.11, server mode only): the changes are kept and tried again; the
    * reason is the top bar's hint.
@@ -61,6 +65,12 @@ export function describeSaveStatus(status: SaveStatus, now: Date): string {
   }
   if (status.kind === "code_waits") {
     return labels.codeWaits(status.hasErrors);
+  }
+  if (status.kind === "changed_elsewhere") {
+    return labels.changedElsewhere;
+  }
+  if (status.kind === "changed_in_other_tab") {
+    return labels.changedInOtherTab;
   }
   const stateText =
     status.kind === "saving"

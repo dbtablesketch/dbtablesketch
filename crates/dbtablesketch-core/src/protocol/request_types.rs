@@ -11,6 +11,8 @@
 //! `diff`) are `ArrayBuffer`s in TypeScript and the `{ "$bytes": [...] }` marker in the core's
 //! JSON (`Bytes`).
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
@@ -1125,6 +1127,173 @@ pub struct PatchReviewResult {
     /// The operations with their new ids, and last the `layout.move` that places what had no
     /// position: they give the same diagram when they run again.
     pub ops: Vec<OperationPayload>,
+}
+
+/// `merge.review`: what a merge of the changes made elsewhere would do to the open diagram, which
+/// stays as it is (PG-19).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct MergeReviewPayload {
+    /// The file that the open diagram and the other one both began with.
+    #[cfg_attr(feature = "typescript", ts(type = "ArrayBuffer"))]
+    pub base: Bytes,
+    /// The file with the changes made elsewhere.
+    #[cfg_attr(feature = "typescript", ts(type = "ArrayBuffer"))]
+    pub other: Bytes,
+}
+
+/// `merge.apply`: the merge that `merge.review` shows, as one undo step that goes back whole. It answers
+/// as `apply` does.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct MergeApplyPayload {
+    /// The file that the open diagram and the other one both began with.
+    #[cfg_attr(feature = "typescript", ts(type = "ArrayBuffer"))]
+    pub base: Bytes,
+    /// The file with the changes made elsewhere.
+    #[cfg_attr(feature = "typescript", ts(type = "ArrayBuffer"))]
+    pub other: Bytes,
+    /// The side taken for each conflict, by its key: every conflict of the review and nothing else.
+    pub choices: BTreeMap<String, MergeSide>,
+    /// The undo step's name.
+    pub label: String,
+}
+
+/// One side of a merge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum MergeSide {
+    /// The open diagram.
+    Mine,
+    /// The other file.
+    Other,
+}
+
+/// What an object in a merge is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum MergeObjectKind {
+    /// The diagram itself.
+    Diagram,
+    /// A named schema.
+    Schema,
+    /// An enum.
+    Enum,
+    /// A table.
+    Table,
+    /// A table's column.
+    Column,
+    /// A table's index.
+    Index,
+    /// A check of a table or of one of its columns.
+    Check,
+    /// A relationship.
+    Relationship,
+    /// A group.
+    Group,
+    /// A sticky note.
+    Note,
+}
+
+/// What happened to an object in a change that goes with a conflict.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum MergeChangeKind {
+    /// It is new, with all that is in it.
+    Added,
+    /// Fields of its own have other values.
+    Changed,
+    /// It is gone.
+    Removed,
+}
+
+/// A change that goes with a conflict.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct MergeChange {
+    /// What happened to the object.
+    pub change: MergeChangeKind,
+    /// The side that did it.
+    pub by: MergeSide,
+    /// What the object is.
+    pub kind: MergeObjectKind,
+    /// Its id.
+    pub id: Id,
+    /// Its name, null when it has none of its own.
+    #[serde(deserialize_with = "required_nullable")]
+    pub name: Option<String>,
+    /// The names of its fields that changed; none for one that was added or removed.
+    pub fields: Vec<String>,
+}
+
+/// What a merge has to ask: one field with two new values, an object that one side deleted and the
+/// other changed, or changes that break a rule together. The choice takes one side's version of
+/// everything in it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct MergeConflict {
+    /// The same for the same three documents, so that a choice finds its conflict again.
+    pub key: String,
+    /// What the object is.
+    pub kind: MergeObjectKind,
+    /// Its id.
+    pub id: Id,
+    /// Its name in the open diagram, or in the other file when it was deleted here; null when it has
+    /// none of its own.
+    #[serde(deserialize_with = "required_nullable")]
+    pub name: Option<String>,
+    /// The name of the table it is in, null for what is in no table.
+    #[serde(deserialize_with = "required_nullable")]
+    pub table_name: Option<String>,
+    /// The field's name in the file format, with `settings.` before one of the settings, and
+    /// `records` for sample data. Null for a deleted object, and for a table with two primary keys.
+    #[serde(deserialize_with = "required_nullable")]
+    pub field: Option<String>,
+    /// The row of a cell of the sample data, from 0; the object is its column. Null for all else.
+    #[serde(deserialize_with = "required_nullable")]
+    pub row: Option<usize>,
+    /// The value that both sides began with. All three are null for a deleted object.
+    #[cfg_attr(feature = "typescript", ts(type = "unknown"))]
+    pub before: Value,
+    /// The value in the open diagram.
+    #[cfg_attr(feature = "typescript", ts(type = "unknown"))]
+    pub mine: Value,
+    /// The value in the other file.
+    #[cfg_attr(feature = "typescript", ts(type = "unknown"))]
+    pub other: Value,
+    /// The side that deleted the object, null when both have it.
+    #[serde(deserialize_with = "required_nullable")]
+    pub deleted_by: Option<MergeSide>,
+    /// The code of the rule that the changes would break together, as Issues names it
+    /// (`missing_reference`, `multiple_primary_keys` or `relationship_column_count`). Null when they
+    /// contradict each other without one.
+    #[serde(deserialize_with = "required_nullable")]
+    pub rule: Option<String>,
+    /// What else goes with the choice, of both sides: what was done in a deleted object, what names it,
+    /// and the changes that made two primary keys.
+    pub also: Vec<MergeChange>,
+}
+
+/// `merge.review`'s answer.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct MergeReviewResult {
+    /// How many changes the open diagram would take with `mine` for every conflict, counted as compare
+    /// counts them: places, looks, settings and named schemas are none.
+    pub merged: usize,
+    /// What needs a choice.
+    pub conflicts: Vec<MergeConflict>,
+    /// Whether both sides changed the text of code mode, so that comments that only the other text
+    /// has are left out.
+    pub other_text_changed: bool,
 }
 
 // Code mode.

@@ -18,6 +18,18 @@ import {
 } from "./diagram-files";
 import { autosaveOffStorageState } from "./first-visit-answered";
 import {
+  blogAfter,
+  changeBlogElsewhere,
+  columnOf,
+  commentAndNewColumn,
+  conflictRows,
+  dialogButton,
+  mergeDialog,
+  openLinkedBlog,
+  pressSave,
+  readBlogFile,
+} from "./merge-pages";
+import {
   askToRestoreVersion,
   confirmRestore,
   historyTab,
@@ -140,36 +152,28 @@ test("VH-04.3 restoring writes the linked file too", async ({ page }) => {
   expect(await readSavedDocumentText(page, blogId)).toBe(fileText);
 });
 
-test("VH-04.3 a linked file changed on disk asks its question over the restored diagram", async ({
+test("VH-04.3 a linked file changed on disk is merged into the restored diagram, and asks over its question", async ({
   page,
 }) => {
-  await useDeviceFiles(page);
-  await page.goto(`${basePath}/`);
-  await putDeviceFile(page, "blog.dbts.json", blogFileText);
-  await chooseDeviceFile(page, "open", "blog.dbts.json");
-  await page.getByRole("button", { name: "Open file" }).click();
-  await expect(diagramTitle(page)).toHaveText("Blog");
+  await openLinkedBlog(page);
   await tagVersion(page, "First draft");
   await openHistoryTab(page);
   await renameDiagram(page, "Company blog");
-  await putDeviceFile(
-    page,
-    "blog.dbts.json",
-    blogFileText.replace('"name": "Blog"', '"name": "Blog from elsewhere"'),
-  );
+  await pressSave(page);
+  await expect(page.getByText("Saved to blog.dbts.json")).toBeVisible();
+  await changeBlogElsewhere(page, blogAfter(commentAndNewColumn, { name: "Blog from elsewhere" }));
 
   await askToRestoreVersion(page, "First draft");
   await tagCurrentFirst(page).uncheck();
   await confirmRestore(page, "First draft").click();
-  const question = page.getByRole("dialog", { name: "The file changed on disk" });
-  await expect(question).toBeVisible();
+  await expect(conflictRows(page)).toHaveCount(1);
+  await expect(mergeDialog(page)).toContainText("Blog from elsewhere");
+  await dialogButton(mergeDialog(page), "Merge").click();
+  await expect(mergeDialog(page)).toHaveCount(0);
   await expect(restoreQuestion(page, "First draft")).toHaveCount(0);
   await expect(diagramTitle(page)).toHaveText("Blog");
-  await question.getByRole("button", { name: "Overwrite" }).click();
-  await expect(question).toHaveCount(0);
-  await expect
-    .poll(async () => JSON.parse((await readDeviceFile(page, "blog.dbts.json")) ?? "{}").name)
-    .toBe("Blog");
+  await expect.poll(async () => (await readBlogFile(page)).name).toBe("Blog");
+  expect(columnOf(await readBlogFile(page), "posts", "title")).toBeDefined();
 });
 
 test("VH-04.1 Restore on the version's page asks in the editor, once", async ({ page }) => {

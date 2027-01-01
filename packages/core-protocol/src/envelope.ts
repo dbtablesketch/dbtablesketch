@@ -16,6 +16,7 @@ export const errorCodes = [
   "invalid_op",
   "not_found",
   "conflict",
+  "merge_refused",
   "parse_error",
   "unsupported",
   "too_large",

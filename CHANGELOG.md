@@ -180,6 +180,8 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - View > Read-only makes only the tab you are in read-only, to look around without changing anything by mistake. The others go on, and their changes still arrive. An eye beside the save status ends it, and so does a reload.
 - The app on the website can be installed from the browser's menu, in browsers that install web apps: it then has an icon and a window of its own. The beta installs beside it as an app of its own, DBTableSketch Beta.
 - The app on the website opens without a network once you have visited it, in a tab or installed: your browser keeps the app's files. When your browser is set to save data, it does not load them for this.
+- Save merges a linked file that somebody else, or another program, has changed since you opened it. What only one side changed goes together by itself, and a message says how many changes came in, with View to see them and Undo to take them back. Where both sides changed the same thing, a dialog lists each with the value before, yours and theirs; yours is chosen until you pick another, nothing is written before you click Merge, and Cancel leaves everything as it was. A file that cannot be merged, such as another diagram or a locked one, says why and asks which version to keep, as before. When both sides changed the diagram's code, yours stays with the merged changes written into it, and you are told that comments added only in the other code are not taken over.
+- Two tabs with the same diagram lose nothing. A tab that takes editing back with Edit here keeps the changes you had not saved in it, and its next Save merges them with what the other tab saved, asking only about what contradicts. Autosave never merges: when the linked file or another tab has changes that are not here, the save status says so, and a click on it merges. File > Lock diagram takes in the changes of the file first and then locks.
 
 ### Changed
 
@@ -282,6 +284,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - SQL export for SQL Server runs when a column has more than one check, such as an enum with a check of its own, which SQL Server refuses in a column: the column's own checks are written as the table's.
 - On a SQL Server diagram, the Issues panel lists only the cascading foreign keys SQL Server refuses. A key with `SET NULL` or `SET DEFAULT` on delete no longer counts as passing the delete on to further tables, and a delete that goes on by `ON UPDATE` keys from there is now found.
 - A PostgreSQL type name written in quotes keeps them. Importing `"Name"` no longer turns it into `name`, another type, so the exported SQL, Laravel migrations and DBML say the same type as the script you imported, and an enum `"Mood"` stays apart from an enum `mood`.
+- After you restore unsaved changes of a saved diagram, you can go on editing and saving at once. Before, the tab took itself for a second one: it said that the diagram was open in another tab and was read-only until Edit here.
 
 ### Added
 

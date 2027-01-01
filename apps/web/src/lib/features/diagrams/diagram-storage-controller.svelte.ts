@@ -17,7 +17,21 @@ import {
   type SaveStatusPlace,
 } from "./save-places.ts";
 import { AutosaveTimer } from "./autosave-timer.ts";
+import {
+  findNewerBrowserCopy,
+  haveSameBytes,
+  laterMeetingWithFile,
+  type NewerBrowserCopy,
+} from "./browser-copy-merge.ts";
 import type { FileChangedNotice } from "./file-changed-notice.ts";
+import type { FileMerge, FileMergeOutcome, MergeQuestion } from "./file-merge.svelte.ts";
+import type {
+  ChangedPlace,
+  MergeAnswer,
+  MergedChanges,
+  MergeRefusal,
+  MergeSource,
+} from "./merge-view.ts";
 import {
   settingsChangesOf,
   settingsOperationsOf,
@@ -52,6 +66,7 @@ import {
 import { importedDiagramName } from "#lib/storage/imported-files.ts";
 import {
   DraftWriter,
+  type BrowserCopyBase,
   type RecoveryDraft,
   type RecoveryDrafts,
 } from "#lib/storage/recovery-drafts.ts";
@@ -75,7 +90,8 @@ export type DiagramLoadStatus = "loading" | "ready" | "not_found" | "failed";
 export type EndedAccess = "lowered" | "gone" | "deleted";
 
 export type SaveResult =
-  | { ok: true; fileProblem: LinkedFileProblem | null }
+  /** `isMerged` when changes of the linked file came in, which the message about them says (PG-19.2). */
+  | { ok: true; fileProblem: LinkedFileProblem | null; isMerged?: true }
   | { ok: false; reason: "read_only" }
   /** The person is signed out, which the editor's banner says (RT-04.4). */
   | { ok: false; reason: "signed_out" }
@@ -85,7 +101,10 @@ export type SaveResult =
   | { ok: false; reason: "code_waits"; hasErrors: boolean }
   /** The diagram was never saved: nothing is written and the editor opens Save as (PG-11.3). */
   | { ok: false; reason: "never_saved" }
+  /** The question about a changed file waits, or was answered without a save. */
   | { ok: false; reason: "file_changed"; fileName: string }
+  /** The changes of the linked file could not be taken, so nothing is written: `message` says why. */
+  | { ok: false; reason: "not_merged"; message: string }
   | {
       ok: false;
       reason: "storage";
@@ -96,6 +115,21 @@ export type SaveResult =
        */
       downloadedAs?: string;
     };
+
+/** A place that changed since this tab last read or wrote it. */
+type ChangeElsewhere =
+  | { place: "other_tab"; found: NewerBrowserCopy }
+  | { place: "file"; link: FileLink; stamp: FileStamp };
+
+/** What became of the changes made elsewhere, before anything is written. */
+type TakenChanges = {
+  /** Null when the save goes on. */
+  result: SaveResult | null;
+  mayWriteFile: boolean;
+  isOverwriteAllowed: boolean;
+  /** The person chose to open the other version, so nothing was merged into it. */
+  isVersionOpened?: true;
+};
 
 /** Save as > Save: saved, stopped to ask Replace (D9), or the folder window was cancelled. */
 export type SaveAsOutcome =
@@ -162,6 +196,13 @@ type ControllerOptions = {
    * disk: once for each change of the file, and not for one that Save already asked about.
    */
   onFileChanged?: (notice: FileChangedNotice) => void;
+  /**
+   * Loads the merge of a linked file that changed elsewhere (PG-19); without it, or when it does not
+   * load, Save asks which version to keep.
+   */
+  loadFileMerge?: () => Promise<typeof import("./file-merge.svelte.ts")>;
+  /** Called after a save that took changes of the linked file into the open diagram (PG-19.2). */
+  onMerged?: (merged: MergedChanges) => void;
 };
 
 export class DiagramStorageController {
@@ -181,6 +222,8 @@ export class DiagramStorageController {
   readonly #onAccessEnded: ((endedAccess: EndedAccess) => void) | null;
   readonly #afterServerSave: ((diagramId: string) => void) | null;
   readonly #onFileChanged: ((notice: FileChangedNotice) => void) | null;
+  readonly #loadFileMerge: ControllerOptions["loadFileMerge"] | null;
+  readonly #onMerged: ((merged: MergedChanges) => void) | null;
   readonly #loadLive: ControllerOptions["loadLive"] | null;
   /** Saves the changes of a diagram on a server as they are made (RT-07.1); null until loaded. */
   #live = $state.raw<LiveSavingPort | null>(null);
@@ -206,6 +249,13 @@ export class DiagramStorageController {
    * link or the browser cannot write files.
    */
   link = $state.raw<FileLink | null>(null);
+  #baseOfLinkedFile: ArrayBuffer | null = null;
+  /**
+   * What was merged from the linked file, until the merged diagram is stored: kept in the browser
+   * before, a page that closes in between would take the file's changes for ones it has.
+   */
+  #metFileToKeep: { stamp: FileStamp; bytes: ArrayBuffer } | null = null;
+  #baseOfBrowserCopy: BrowserCopyBase | null = null;
   /**
    * The file Save downloads again while Download is the diagram's save place (D4); null for a
    * linked diagram or one kept only in the browser.
@@ -234,10 +284,31 @@ export class DiagramStorageController {
   endedAccess = $state<EndedAccess | null>(null);
   isSaving = $state(false);
   /**
-   * The linked file changed on disk since the app last read or wrote it (PG-09.7): Save stopped
-   * and the editor asks to Overwrite, Open the file's version or Cancel. Null when not asking.
+   * The linked file changed on disk since the app last read or wrote it and cannot be merged (PG-09.7):
+   * Save stopped and the editor asks to Overwrite, Open the file's version or Cancel, with the
+   * `refusal` when there is one (PG-19.8). With `place` it is about what another tab saved (PG-19.6).
+   * Null when not asking.
    */
-  fileChangedQuestion = $state<{ fileName: string } | null>(null);
+  fileChangedQuestion = $state<{
+    fileName: string;
+    refusal?: MergeRefusal;
+    place?: "other_tab";
+  } | null>(null);
+  /** What Save asks about the changes made elsewhere that contradict the ones here (PG-19.3). */
+  mergeQuestion = $state.raw<MergeQuestion | null>(null);
+  /** The save that merges, its question included: a second Save is the same one. */
+  #mergingSave: Promise<SaveResult> | null = null;
+  /** Settles once the document that is being written is. */
+  #documentWrite: Promise<void> = Promise.resolve();
+  /**
+   * The place that autosave, or opening the diagram, found changed and left alone (PG-19.6, PG-19.7):
+   * the save status says so until a save has taken the changes.
+   */
+  #changedPlace = $state<ChangedPlace | null>(null);
+  /** What another tab saved, while Save asks whether to overwrite it. */
+  #askedBrowserCopy: BrowserCopyBase | null = null;
+  /** The write permission asked for on the click that answered the question. */
+  #permissionOnAnswer: Promise<boolean> | null = null;
   /**
    * An autosave could not write the linked file because the browser has not given permission
    * since the page loaded (PG-17.3): the file waits for a click on the save status or Save.
@@ -290,6 +361,8 @@ export class DiagramStorageController {
     this.#onAccessEnded = options.onAccessEnded ?? null;
     this.#afterServerSave = options.afterServerSave ?? null;
     this.#onFileChanged = options.onFileChanged ?? null;
+    this.#loadFileMerge = options.loadFileMerge ?? null;
+    this.#onMerged = options.onMerged ?? null;
     this.#loadLive = options.loadLive ?? null;
     // Server mode: autosave is a setting of the diagram, the same in every browser (DM-03.4).
     this.#isAutosaveOn = this.#isServerStorage
@@ -305,6 +378,7 @@ export class DiagramStorageController {
       diagramId: "",
       drafts: this.#recoveryDrafts,
       readDocument: () => this.#session.serialize({ markSaved: false }),
+      readBase: () => this.#baseOfBrowserCopy,
       readKept: async () => this.#live?.readKept(),
       delayMilliseconds: options.draftDelayMilliseconds,
       now: () => this.#now(),
@@ -384,6 +458,11 @@ export class DiagramStorageController {
     }
     if (isCodeWaiting) {
       return { kind: "code_waits", hasErrors: this.#hasCodeErrors };
+    }
+    if (this.#changedPlace !== null) {
+      return {
+        kind: this.#changedPlace === "file" ? "changed_elsewhere" : "changed_in_other_tab",
+      };
     }
     if (this.hasUnsavedChanges || this.savedAt === null) {
       return { kind: "unsaved", place, fileName };
@@ -594,14 +673,41 @@ export class DiagramStorageController {
     return this.isLive ? { ok: false, reason: "storage", problem: "offline" } : null;
   }
 
+  /**
+   * What the linked file had when this tab last read or wrote it, byte for byte (PG-19.1): the base of
+   * a merge with a file that changed since. Null without a link, and while nothing is known of it.
+   */
+  get baseOfLinkedFile(): ArrayBuffer | null {
+    return this.#baseOfLinkedFile;
+  }
+
+  /**
+   * The saved diagram in this browser that the open one started from: what this tab opened or last
+   * saved (PG-19.1). Always null in server mode, where the server has every revision.
+   */
+  get baseOfBrowserCopy(): BrowserCopyBase | null {
+    return this.#baseOfBrowserCopy;
+  }
+
+  #keepBaseOfBrowserCopy(savedAt: string | null, bytes: ArrayBuffer | null): void {
+    this.#baseOfBrowserCopy = this.#isServerStorage || bytes === null ? null : { savedAt, bytes };
+  }
+
   /** Opens a diagram saved in this browser, and finds unsaved changes from an earlier visit. */
   async openSaved(diagramId: string): Promise<void> {
+    this.#baseOfBrowserCopy = null;
+    this.#metFileToKeep = null;
     await this.#open(async () => {
+      // Read before the diagram: when another tab saves in between, its save then counts as a newer one.
+      const summaryBefore = this.#isServerStorage ? null : await this.#savedSummaryOf(diagramId);
       await this.#openStored(diagramId);
-      const summary = await this.#savedSummaryOf(diagramId);
+      const summary = summaryBefore ?? (await this.#savedSummaryOf(diagramId));
       this.savedAt = summary?.savedAt ?? this.#storage.savedAtOf?.(diagramId) ?? null;
+      this.#keepBaseOfBrowserCopy(this.savedAt, this.#lastKnownBytes);
       // Blocked storage opens the diagram without its link; Save then writes browser storage only.
-      this.link = await this.#fileLinks.read(diagramId).catch(() => null);
+      const link = await this.#fileLinks.read(diagramId).catch(() => null);
+      this.#baseOfLinkedFile = link && (await this.#fileLinks.readBase(link).catch(() => null));
+      this.link = link;
       this.downloadFileName = this.link ? null : (summary?.downloadFileName ?? null);
     });
     await this.#findRecoveryDraft(diagramId);
@@ -616,6 +722,8 @@ export class DiagramStorageController {
    */
   async openFile(file: OpenedFile, { isLinkDraft = false } = {}): Promise<void> {
     this.#isLinkDraft = isLinkDraft;
+    this.#baseOfBrowserCopy = null;
+    this.#metFileToKeep = null;
     const importedName = importedDiagramName(file.name);
     this.#live?.leave();
     await this.#open(async () => {
@@ -623,19 +731,25 @@ export class DiagramStorageController {
       const documentId = this.#session.documentId ?? "";
       // In server mode the diagram's only save place is the server (D2), so a file is never linked.
       if (!this.#isServerStorage && file.handle && isDiagramFileName(file.name)) {
-        await this.#keepLink({
-          diagramId: documentId,
-          fileHandle: file.handle,
-          // The open picker gives no folder (D10).
-          folderHandle: null,
-          fileName: file.name,
-          stamp: file.stamp,
-        });
+        await this.#keepLink(
+          {
+            diagramId: documentId,
+            fileHandle: file.handle,
+            // The open picker gives no folder (D10).
+            folderHandle: null,
+            fileName: file.name,
+            stamp: file.stamp,
+          },
+          file.bytes,
+        );
       } else {
         this.link = null;
+        this.#baseOfLinkedFile = null;
       }
       const summary = await this.#savedSummaryOf(documentId);
       this.savedAt = summary?.savedAt ?? null;
+      // The file takes the place of a copy from before, so only what is saved after this is newer.
+      this.#keepBaseOfBrowserCopy(this.savedAt, this.#lastKnownBytes);
       this.downloadFileName = this.link ? null : (summary?.downloadFileName ?? null);
     });
   }
@@ -689,7 +803,7 @@ export class DiagramStorageController {
 
   /**
    * Whether autosave may run now (PG-17.2, PG-17.4, SV-06.10, TM-03.4, TM-03.5, RT-07.1): it is on, the diagram is not live, is editable,
-   * has been saved somewhere (a diagram from a link by its first Save), is open, and no file changed or revision conflict question is waiting.
+   * has been saved somewhere (a diagram from a link by its first Save), is open, nothing is being merged, and no file changed or revision conflict question is waiting.
    */
   get canAutosave(): boolean {
     return (
@@ -700,6 +814,7 @@ export class DiagramStorageController {
       this.savePlace !== null &&
       !(this.#isLinkDraft && this.savedAt === null) &&
       this.fileChangedQuestion === null &&
+      this.#mergingSave === null &&
       this.conflictQuestion === null &&
       this.status === "ready"
     );
@@ -777,6 +892,7 @@ export class DiagramStorageController {
       }
       if (draft) {
         await this.#openBytes(draft.bytes);
+        this.#baseOfBrowserCopy = draft.base ?? this.#baseOfBrowserCopy;
         this.#hasUnwrittenChanges = true;
         if (kept) {
           this.#live?.followDraft(kept);
@@ -827,8 +943,10 @@ export class DiagramStorageController {
     if (!diagramId || (!this.hasUnsavedChanges && this.savedAt !== null)) {
       return;
     }
+    const base = this.#baseOfBrowserCopy;
     const bytes = await this.readOpenDocument();
-    await this.#recoveryDrafts.write({ diagramId, bytes, writtenAt: this.#now() });
+    const writtenAt = this.#now();
+    await this.#recoveryDrafts.write({ diagramId, bytes, writtenAt, ...(base && { base }) });
   }
 
   /**
@@ -867,6 +985,8 @@ export class DiagramStorageController {
     this.#live?.leave();
     await this.#open(async () => {
       await this.#openBytes(draft.bytes);
+      // Another tab may have saved since the draft was made from an older copy.
+      this.#baseOfBrowserCopy = draft.base ?? this.#baseOfBrowserCopy;
       this.#hasUnwrittenChanges = true;
       if (draft.kept) {
         this.#live?.followDraft(draft.kept);
@@ -898,9 +1018,10 @@ export class DiagramStorageController {
    * file when it has one, or downloads it again while Download is its save place (D4). A diagram
    * never saved writes nothing and reports `never_saved`, so the editor opens Save as. A file
    * problem never stops the browser save: it is reported in the result, the changes stay unsaved
-   * and the recovery draft stays (PG-09.9). A linked file changed on disk stops the save before
-   * anything is written and asks first (PG-09.7), unless `isOverwriteAllowed` says the user chose
-   * Overwrite. While a revision conflict waits for its answer (SV-06.10), Save writes nothing and
+   * and the recovery draft stays (PG-09.9). A linked file changed on disk is merged before anything
+   * is written, and the save goes on once what contradicts is answered (PG-19.2, PG-19.3); one that
+   * cannot be merged stops the save and asks (PG-09.7), unless `isOverwriteAllowed` says the user
+   * chose Overwrite. So is what another tab saved in this browser since (PG-19.6). While a revision conflict waits for its answer (SV-06.10), Save writes nothing and
    * shows the question again. In server mode (DM-03.1) Save always writes to the server, and sends
    * nothing when there are no unsaved changes. While the diagram is live (RT-07.1) it only waits
    * until the server has every change.
@@ -911,6 +1032,9 @@ export class DiagramStorageController {
     }
     if (this.savePlace === null) {
       return { ok: false, reason: "never_saved" };
+    }
+    if (this.#mergingSave !== null) {
+      return this.#mergingSave;
     }
     if (this.conflictQuestion !== null) {
       this.isConflictDialogOpen = true;
@@ -1033,8 +1157,8 @@ export class DiagramStorageController {
 
   /**
    * Writes the diagram to its save place; Save, Save as and autosave share it. An autosave never
-   * asks for permission (PG-17.3), never asks about a file changed on disk and never downloads
-   * (D4): the file it cannot write then waits for Save, while browser storage is still written.
+   * asks for permission (PG-17.3), never asks about or merges what changed elsewhere (PG-19.7) and never
+   * downloads (D4): the file it cannot write then waits for Save, while browser storage is still written.
    */
   async #writeNow(options: {
     isOverwriteAllowed?: boolean;
@@ -1042,6 +1166,7 @@ export class DiagramStorageController {
   }): Promise<SaveResult> {
     const link = this.link;
     const isAutosave = options.isAutosave === true;
+    const isOverwriteAllowed = options.isOverwriteAllowed === true;
     // PG-09.9: the browser shows its permission prompt only during the click, so Save asks first;
     // autosave runs outside a click and only checks (PG-17.3).
     let mayWriteFile = false;
@@ -1051,25 +1176,401 @@ export class DiagramStorageController {
     if (isAutosave) {
       this.isWaitingForFilePermission = link !== null && !mayWriteFile;
     }
-    // Autosave that finds the linked file changed on disk writes only browser storage (PG-17.4).
-    let changedStamp: FileStamp | null = null;
-    if (link && mayWriteFile && !options.isOverwriteAllowed) {
-      // A missing file goes on to the write, which reports it as file_missing.
-      changedStamp = await this.#changedStampOf(link);
-      if (changedStamp !== null && !isAutosave) {
-        const fileName = this.#linkedPathOf(link);
-        this.#toldFileStamp = changedStamp;
-        this.fileChangedQuestion = { fileName };
-        // Nothing was serialized or written: the recovery draft keeps the work.
-        this.#hasUnwrittenChanges = true;
-        return { ok: false, reason: "file_changed", fileName };
+    const plan = { mayWriteFile, isOverwriteAllowed };
+    if (isAutosave) {
+      const written = await this.#writeDocument({ ...plan, isAutosave });
+      return written ?? this.#leftToSave();
+    }
+    await this.#documentWrite;
+    // Before anything is written, so that Cancel leaves every place as it was.
+    if ((await this.#findChangeElsewhere(plan)) === null) {
+      const written = await this.#writeDocument({ ...plan, isAutosave });
+      if (written !== null) {
+        return written;
       }
     }
-    const isFileChangedOnDisk = changedStamp !== null;
+    return this.#mergeAndWrite(plan);
+  }
+
+  /** Something changed elsewhere, and only a Save takes it. */
+  #leftToSave(): SaveResult {
+    return { ok: false, reason: "file_changed", fileName: this.#linkedPath };
+  }
+
+  /**
+   * What another tab saved in this browser since this one opened or saved the diagram (PG-19.6). Null
+   * in server mode, whose revisions tell it.
+   */
+  async #findNewerBrowserCopy(): Promise<NewerBrowserCopy | null> {
+    const diagramId = this.#session.documentId;
+    if (this.#isServerStorage || diagramId === null) {
+      return null;
+    }
+    const base = this.#baseOfBrowserCopy;
+    const found = await findNewerBrowserCopy(
+      { storage: this.#storage, fileLinks: this.#fileLinks },
+      diagramId,
+      base === null ? this.savedAt : base.savedAt,
+    );
+    if (found === null) {
+      return null;
+    }
+    const knownBytes = [base?.bytes, this.#lastKnownBytes];
+    if (knownBytes.some((bytes) => bytes && haveSameBytes(bytes, found.copy.bytes))) {
+      // As with a draft that was written just before this diagram was saved: nothing is new in it.
+      this.#baseOfBrowserCopy = found.copy;
+      return null;
+    }
+    return found;
+  }
+
+  /** The next place to merge: the browser's copy first, since it can have the file's changes already. */
+  async #findChangeElsewhere({
+    mayWriteFile,
+    isOverwriteAllowed,
+  }: {
+    mayWriteFile: boolean;
+    isOverwriteAllowed: boolean;
+  }): Promise<ChangeElsewhere | null> {
+    const found = await this.#findNewerBrowserCopy();
+    if (found !== null) {
+      return { place: "other_tab", found };
+    }
+    const link = this.link;
+    if (link === null || !mayWriteFile || isOverwriteAllowed) {
+      return null;
+    }
+    // A missing file goes on to the write, which reports it as file_missing.
+    const stamp = await this.#changedStampOf(link);
+    return stamp && { place: "file", link, stamp };
+  }
+
+  /**
+   * Save when another tab or the linked file has changes that are not here (PG-19): they go into the open
+   * diagram, which is then written. One at a time.
+   */
+  #mergeAndWrite(plan: {
+    mayWriteFile: boolean;
+    isOverwriteAllowed: boolean;
+  }): Promise<SaveResult> {
+    return this.#mergeOnce(async (merge) => {
+      for (;;) {
+        const taken = await this.#takeChanges(plan, merge);
+        const merged = await this.#mergedChanges(merge, taken);
+        const result =
+          taken.result ??
+          (await this.#writeDocument({
+            mayWriteFile: taken.mayWriteFile,
+            isOverwriteAllowed: taken.isOverwriteAllowed,
+            isAutosave: false,
+          }));
+        if (result === null) {
+          // A place changed once more before it was written, so that is merged too.
+          this.isSaving = true;
+          continue;
+        }
+        if (merged === null) {
+          return result;
+        }
+        this.#onMerged?.(merged);
+        return result.ok ? { ...result, isMerged: true } : result;
+      }
+    });
+  }
+
+  /**
+   * Before File > Lock diagram (PG-19.8): takes what changed elsewhere into the open diagram, since a
+   * locked one takes nothing, and writes nothing yet. `refused` is null when the diagram can be locked,
+   * otherwise why not, as Save says it; `merged` is for the message. Called in the click, as Save is.
+   */
+  async mergeBeforeLock(): Promise<{ refused: SaveResult | null; merged: MergedChanges | null }> {
+    const nothing = { refused: null, merged: null };
+    if (this.#isServerStorage || this.#session.isReadOnly || this.savePlace === null) {
+      return nothing;
+    }
+    const plan = {
+      mayWriteFile: this.link !== null && (await askWritePermission(this.link)),
+      isOverwriteAllowed: false,
+    };
+    await this.#documentWrite;
+    if (this.#mergingSave === null && (await this.#findChangeElsewhere(plan)) === null) {
+      return nothing;
+    }
+    let merged: MergedChanges | null = null;
+    const result = await this.#mergeOnce(async (merge) => {
+      const taken = await this.#takeChanges(plan, merge);
+      merged = await this.#mergedChanges(merge, taken);
+      return taken.result ?? { ok: true, fileProblem: null };
+    });
+    return { refused: result.ok ? null : result, merged };
+  }
+
+  /** Resolves once what is being merged is in the diagram or was given up, with its save. */
+  async whenMerged(): Promise<void> {
+    await this.#mergingSave;
+  }
+
+  #mergeOnce(run: (merge: FileMerge | null) => Promise<SaveResult>): Promise<SaveResult> {
+    this.#mergingSave ??= (async () => {
+      this.isSaving = true;
+      try {
+        return await run(await this.#createFileMerge());
+      } finally {
+        this.#mergingSave = null;
+        this.#permissionOnAnswer = null;
+        this.isSaving = false;
+        // An autosave that came meanwhile was dropped.
+        if (this.canAutosave && this.hasUnsavedChanges) {
+          this.#autosaveTimer.noteChange();
+        }
+      }
+    })();
+    return this.#mergingSave;
+  }
+
+  /** Merges one place after the other until none has anything new, or the person stops it. */
+  async #takeChanges(
+    plan: { mayWriteFile: boolean; isOverwriteAllowed: boolean },
+    merge: FileMerge | null,
+  ): Promise<TakenChanges> {
+    let { mayWriteFile, isOverwriteAllowed } = plan;
+    try {
+      for (;;) {
+        const change = await this.#findChangeElsewhere({
+          mayWriteFile: plan.mayWriteFile,
+          isOverwriteAllowed,
+        });
+        if (change === null) {
+          return { result: null, mayWriteFile, isOverwriteAllowed };
+        }
+        const taken =
+          change.place === "file"
+            ? await this.#takeFileChanges(change, merge)
+            : await this.#takeOtherTabsChanges(change.found, merge);
+        mayWriteFile = (await this.#permissionOnAnswer) ?? mayWriteFile;
+        if (taken.outcome === "merged") {
+          continue;
+        }
+        if (taken.outcome === "overwrite") {
+          if (change.place === "file") {
+            isOverwriteAllowed = true;
+          } else {
+            this.#baseOfBrowserCopy = change.found.copy;
+          }
+          continue;
+        }
+        const result = this.#leftToSave();
+        if (taken.outcome === "refused") {
+          this.#askWhichVersion(change, taken.refusal);
+        }
+        if (taken.outcome === "open_file_version") {
+          await (change.place === "file" ? this.openFileVersion() : this.openOtherTabsVersion());
+          return { result, mayWriteFile, isOverwriteAllowed, isVersionOpened: true };
+        }
+        return { result, mayWriteFile, isOverwriteAllowed };
+      }
+    } catch (error) {
+      const result = {
+        ok: false,
+        reason: "not_merged",
+        message: (error as Error).message,
+      } as const;
+      return { result, mayWriteFile, isOverwriteAllowed };
+    }
+  }
+
+  /** The old choice, where nothing can be merged (PG-19.8). */
+  #askWhichVersion(change: ChangeElsewhere, refusal: MergeRefusal | null): void {
+    const isOtherTab = change.place === "other_tab";
+    this.#askedBrowserCopy = isOtherTab ? change.found.copy : null;
+    this.fileChangedQuestion = {
+      fileName: this.#linkedPath,
+      ...(refusal && { refusal }),
+      ...(isOtherTab && { place: "other_tab" as const }),
+    };
+    // Nothing was written: the recovery draft keeps the work.
+    this.#hasUnwrittenChanges = true;
+  }
+
+  /**
+   * What came in, for the message: also after a merge whose next one was cancelled, since it is in the
+   * diagram all the same. Null when nothing did, and when another version was opened in its place.
+   */
+  async #mergedChanges(
+    merge: FileMerge | null,
+    { isVersionOpened }: TakenChanges,
+  ): Promise<MergedChanges | null> {
+    const openBytes = this.#lastKnownBytes;
+    return merge === null || openBytes === null || isVersionOpened
+      ? null
+      : merge.mergedChanges(openBytes);
+  }
+
+  /** Null when the merge does not load, as without a network before the app has loaded it. */
+  async #createFileMerge(): Promise<FileMerge | null> {
+    try {
+      const loaded = await this.#loadFileMerge?.();
+      if (!loaded) {
+        return null;
+      }
+      return new loaded.FileMerge({
+        session: this.#session,
+        onQuestion: (question) => {
+          this.mergeQuestion = question;
+          this.isSaving = question === null;
+        },
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Takes what another tab saved into the open diagram (PG-19.6). From then on that copy is the base, and
+   * so is what the other tab last met in the linked file, whose changes the copy has.
+   */
+  async #takeOtherTabsChanges(
+    { copy, link: linkOfOtherTab }: NewerBrowserCopy,
+    merge: FileMerge | null,
+  ): Promise<FileMergeOutcome> {
+    const base = this.#baseOfBrowserCopy;
+    if (merge === null || base === null) {
+      return { outcome: "refused", refusal: null };
+    }
+    const source: MergeSource = { place: "other_tab", name: messages.changedInOtherTab.name };
+    const outcome = await merge.start(source, base.bytes, copy.bytes);
+    if (outcome.outcome !== "merged") {
+      return outcome;
+    }
+    await this.#rememberMergedDocument();
+    this.#baseOfBrowserCopy = copy;
+    this.#settleChangedPlace("other_tab");
+    const link = this.link;
+    const later = link && (await laterMeetingWithFile(this.#fileLinks, link, linkOfOtherTab));
+    if (later && this.link === link) {
+      this.link = later.link;
+      this.#baseOfLinkedFile = later.base;
+      this.#metFileToKeep = null;
+    }
+    return outcome;
+  }
+
+  /**
+   * Takes what the changed file has now into the open diagram. From then on the file's bytes are the
+   * base, also when the write fails (D6), and what was opened before would be too old after a crash.
+   */
+  async #takeFileChanges(
+    { link, stamp }: { link: FileLink; stamp: FileStamp },
+    merge: FileMerge | null,
+  ): Promise<FileMergeOutcome> {
+    this.#toldFileStamp = stamp;
+    const base = this.#baseOfLinkedFile;
+    if (merge === null || base === null) {
+      return { outcome: "refused", refusal: null };
+    }
+    let file: { bytes: ArrayBuffer; stamp: FileStamp };
+    try {
+      // The browser refuses a file that is written while it is read, so once more.
+      file = await readLinkedFile(link.fileHandle).catch(() => readLinkedFile(link.fileHandle));
+    } catch {
+      return { outcome: "refused", refusal: "unreadable" };
+    }
+    const copy = this.#baseOfBrowserCopy?.bytes;
+    // Only touched, or what another tab wrote there and in the browser, which is merged by now.
+    const isHereAlready =
+      haveSameBytes(base, file.bytes) || (copy !== undefined && haveSameBytes(copy, file.bytes));
+    if (!isHereAlready) {
+      const source: MergeSource = { place: "file", name: this.#linkedPathOf(link) };
+      const outcome = await merge.start(source, base, file.bytes);
+      if (outcome.outcome !== "merged") {
+        return outcome;
+      }
+      await this.#rememberMergedDocument();
+    }
+    this.link = { ...link, stamp: file.stamp };
+    this.#baseOfLinkedFile = file.bytes;
+    this.#metFileToKeep = file;
+    this.#settleChangedPlace("file");
+    return { outcome: "merged" };
+  }
+
+  /** Before the base moves on: when the core stops here, the old base merges the same changes once more. */
+  async #rememberMergedDocument(): Promise<void> {
+    const mergedBytes = await this.#session.serialize({ markSaved: false });
+    this.#rememberBytes(mergedBytes, this.#session.documentId);
+  }
+
+  #settleChangedPlace(place: ChangedPlace): void {
+    if (this.#changedPlace === place) {
+      this.#changedPlace = null;
+    }
+  }
+
+  /**
+   * The answer to the merge question (PG-19.3). Called in the click, since the browser may have to ask
+   * for the file's permission again after a dialog that was open for long.
+   */
+  answerMerge(answer: MergeAnswer): void {
+    const { mergeQuestion: question, link } = this;
+    if (question === null) {
+      return;
+    }
+    if (link !== null && (answer === "merge" || answer === "overwrite")) {
+      this.#permissionOnAnswer = askWritePermission(link);
+    }
+    question.answer(answer);
+  }
+
+  /**
+   * Writes the open diagram to browser storage and to its linked file, or downloads it: one write after
+   * the other. Each place is looked at once more right before. Null when one has changed since, and
+   * then it is not written; an autosave still writes the browser when only the file changed.
+   */
+  #writeDocument(plan: {
+    mayWriteFile: boolean;
+    isOverwriteAllowed: boolean;
+    isAutosave: boolean;
+  }): Promise<SaveResult | null> {
+    this.isSaving = true;
+    const link = this.link;
+    const write = this.#documentWrite.then(() => {
+      // The write before this one has moved the link's stamp on.
+      const isSameLink = this.link?.fileHandle === link?.fileHandle;
+      return this.#writeDocumentNow({ ...plan, link: isSameLink ? this.link : link });
+    });
+    this.#documentWrite = write.then(
+      () => undefined,
+      () => undefined,
+    );
+    return write;
+  }
+
+  async #writeDocumentNow({
+    link,
+    mayWriteFile,
+    isOverwriteAllowed,
+    isAutosave,
+  }: {
+    link: FileLink | null;
+    mayWriteFile: boolean;
+    isOverwriteAllowed: boolean;
+    isAutosave: boolean;
+  }): Promise<SaveResult | null> {
     this.isSaving = true;
     try {
+      if (isAutosave && (await this.#findNewerBrowserCopy()) !== null) {
+        this.#changedPlace = "other_tab";
+        return null;
+      }
       const bytes = await this.#session.serialize();
       const summary = await this.#summary(this.#now());
+      if ((await this.#findNewerBrowserCopy()) !== null) {
+        this.#hasUnwrittenChanges = true;
+        if (isAutosave) {
+          this.#changedPlace = "other_tab";
+        }
+        return null;
+      }
       try {
         await this.#storage.save(summary.id, bytes, summary);
       } catch (error) {
@@ -1088,21 +1589,34 @@ export class DiagramStorageController {
       }
       this.#clearStorageProblem();
       this.savedAt = summary.savedAt;
+      this.#keepBaseOfBrowserCopy(summary.savedAt, bytes);
+      this.#settleChangedPlace("other_tab");
       if (this.#isServerStorage) {
         this.#tellServerSaved(summary.id);
       }
       // PG-08.8: the first browser save of the page asks the browser to keep the app's storage.
       void this.#persistence?.askOnce();
       let fileProblem: LinkedFileProblem | null = null;
-      // Autosave leaves a file changed on disk as it is, so the changes are not in it yet.
+      // A file changed on disk stays as it is (PG-17.4), so the changes are not in it yet.
+      const changedStamp =
+        link && mayWriteFile && !isOverwriteAllowed ? await this.#changedStampOf(link) : null;
+      const isFileChangedOnDisk = changedStamp !== null;
       if (link && !isFileChangedOnDisk) {
         fileProblem = mayWriteFile ? await this.#writeLinkedFile(link, bytes) : "permission_denied";
       } else if (!link && this.downloadFileName !== null && !isAutosave) {
         this.#files.download(bytes, this.downloadFileName);
       }
+      if (link && this.#metFileToKeep !== null) {
+        // The browser has the merged diagram now, and the file could not be written.
+        const { stamp, bytes: mergedBytes } = this.#metFileToKeep;
+        await this.#keepMetFile(link, stamp, mergedBytes);
+      }
       this.#hasUnwrittenChanges = fileProblem !== null || isFileChangedOnDisk;
       this.#rememberBytes(bytes, summary.id);
       if (link && changedStamp !== null) {
+        if (!isAutosave) {
+          return null;
+        }
         this.#tellFileChanged(link, changedStamp, "autosave");
       }
       if (fileProblem === null && !isFileChangedOnDisk) {
@@ -1249,10 +1763,47 @@ export class DiagramStorageController {
     }
   }
 
-  /** Overwrite in the file changed question (PG-09.7): saves without checking the file again. */
+  /**
+   * Overwrite in the file changed question (PG-09.7): saves without checking the file again. Where it was
+   * about another tab's version, that one is replaced, and the file is still looked at.
+   */
   async overwriteChangedFile(): Promise<SaveResult> {
-    this.fileChangedQuestion = null;
-    return this.save({ isOverwriteAllowed: true });
+    const askedCopy = this.#askedBrowserCopy;
+    this.cancelFileChanged();
+    if (askedCopy !== null) {
+      this.#baseOfBrowserCopy = askedCopy;
+    }
+    return this.save({ isOverwriteAllowed: askedCopy === null });
+  }
+
+  /**
+   * Open the other tab's version (PG-19.6): the diagram as it is in this browser, in place of this tab's
+   * changes and their recovery draft.
+   */
+  async openOtherTabsVersion(): Promise<void> {
+    const diagramId = this.#session.documentId;
+    this.cancelFileChanged();
+    if (diagramId === null) {
+      return;
+    }
+    this.#autosaveTimer.cancel();
+    this.#draftWriter.cancel();
+    await this.openSaved(diagramId);
+    if (this.status === "ready") {
+      this.recoveryDraft = null;
+      await this.#removeDrafts(diagramId);
+    }
+  }
+
+  /**
+   * After Edit here in a tab that keeps its unsaved changes (PG-19.6): they are in the recovery draft
+   * again, which the other tab may have replaced, and the status says when that tab has saved.
+   */
+  async keepEditing(): Promise<void> {
+    this.noteChange();
+    if ((await this.#findNewerBrowserCopy()) !== null) {
+      this.#changedPlace = "other_tab";
+    }
   }
 
   /**
@@ -1261,7 +1812,7 @@ export class DiagramStorageController {
    * and nothing is unsaved, as on the design preview.
    */
   async openFileVersion(): Promise<void> {
-    this.fileChangedQuestion = null;
+    this.cancelFileChanged();
     const link = this.link;
     if (!link) {
       return;
@@ -1280,9 +1831,14 @@ export class DiagramStorageController {
     if (bytes === null || stamp === null || this.status !== "ready") {
       return;
     }
-    this.link = { ...link, stamp };
-    await this.#fileLinks.updateStamp(link.diagramId, stamp).catch(() => undefined);
+    await this.#keepMetFile(link, stamp, bytes);
     const summary = await this.#summary(this.#now());
+    if ((await this.#findNewerBrowserCopy()) !== null) {
+      // Another tab saved meanwhile: the next Save merges that.
+      this.#hasUnwrittenChanges = true;
+      this.#changedPlace = "other_tab";
+      return;
+    }
     try {
       await this.#storage.save(summary.id, bytes, summary);
     } catch (error) {
@@ -1293,6 +1849,7 @@ export class DiagramStorageController {
     }
     this.#clearStorageProblem();
     this.savedAt = summary.savedAt;
+    this.#keepBaseOfBrowserCopy(summary.savedAt, bytes);
     this.#draftWriter.cancel();
     this.recoveryDraft = null;
     await this.#recoveryDrafts.remove(summary.id).catch(() => undefined);
@@ -1355,11 +1912,34 @@ export class DiagramStorageController {
     changedStamp: FileStamp,
     foundBy: FileChangedNotice["foundBy"],
   ): void {
+    const canMerge = this.#canMergeFile;
+    if (canMerge) {
+      this.#changedPlace = "file";
+    }
     if (this.#toldFileStamp !== null && isSameStamp(this.#toldFileStamp, changedStamp)) {
       return;
     }
     this.#toldFileStamp = changedStamp;
-    this.#onFileChanged?.({ foundBy, fileName: this.#linkedPathOf(link) });
+    this.#onFileChanged?.({
+      foundBy,
+      fileName: this.#linkedPathOf(link),
+      ...(canMerge && { canMerge }),
+    });
+  }
+
+  /** Whether Save can merge the changed file, as far as is known without reading it. */
+  get #canMergeFile(): boolean {
+    return (
+      this.#loadFileMerge !== null &&
+      this.#baseOfLinkedFile !== null &&
+      !this.#session.isDiagramLocked &&
+      this.#session.can("merge.apply")
+    );
+  }
+
+  /** The linked file's path; empty without one. */
+  get #linkedPath(): string {
+    return this.link === null ? "" : this.#linkedPathOf(this.link);
   }
 
   #linkedPathOf(link: FileLink): string {
@@ -1372,6 +1952,7 @@ export class DiagramStorageController {
   /** Cancel in the file changed question (PG-09.7): nothing is written. */
   cancelFileChanged(): void {
     this.fileChangedQuestion = null;
+    this.#askedBrowserCopy = null;
   }
 
   /**
@@ -1384,8 +1965,7 @@ export class DiagramStorageController {
     if (!link || !linkedFile) {
       return null;
     }
-    this.link = null;
-    await this.#fileLinks.remove(link.diagramId).catch(() => undefined);
+    await this.#dropLink();
     return linkedFilePath(linkedFile);
   }
 
@@ -1437,25 +2017,24 @@ export class DiagramStorageController {
   /** Links the diagram to the named file in the folder and saves it there (D9). */
   async #linkToFolder(folder: FileSystemDirectoryHandle, fileName: string): Promise<SaveAsOutcome> {
     const fileHandle = await folder.getFileHandle(fileName, { create: true });
-    await this.#keepLink({
-      diagramId: this.#session.documentId ?? "",
-      fileHandle,
-      folderHandle: folder,
-      fileName,
-      stamp: null,
-    });
+    const diagramId = this.#session.documentId ?? "";
+    const link = { diagramId, fileHandle, folderHandle: folder, fileName, stamp: null };
+    await this.#keepLink(link, null);
     this.downloadFileName = null;
     // The file is new or the user chose Replace, so nothing on disk is checked first.
     return { outcome: "saved", result: await this.#write({ isOverwriteAllowed: true }) };
   }
 
-  /** Save stops writing the linked file (Save as > Browser or Download); the file stays on disk. */
+  /** Save stops writing the linked file, which stays on disk, and what was last in it is forgotten. */
   async #dropLink(): Promise<void> {
     const link = this.link;
     if (!link) {
       return;
     }
     this.link = null;
+    this.#baseOfLinkedFile = null;
+    this.#metFileToKeep = null;
+    this.#settleChangedPlace("file");
     await this.#fileLinks.remove(link.diagramId).catch(() => undefined);
   }
 
@@ -1513,26 +2092,41 @@ export class DiagramStorageController {
   async #writeLinkedFile(link: FileLink, bytes: ArrayBuffer): Promise<LinkedFileProblem | null> {
     try {
       const stamp = await writeLinkedFile(link.fileHandle, bytes);
-      this.link = { ...link, stamp };
       this.isWaitingForFilePermission = false;
-      await this.#fileLinks.updateStamp(link.diagramId, stamp).catch(() => undefined);
+      await this.#keepMetFile(link, stamp, bytes);
       return null;
     } catch (error) {
       return linkedFileProblemOf(error);
     }
   }
 
-  /** Links the diagram to the file and keeps the link in browser storage (PG-09.5). */
-  async #keepLink(link: FileLink): Promise<void> {
+  /** After the linked file was read or written: its new stamp, and the bytes it has now (PG-19.1). */
+  async #keepMetFile(link: FileLink, stamp: FileStamp, bytes: ArrayBuffer): Promise<void> {
+    this.link = { ...link, stamp };
+    this.#baseOfLinkedFile = bytes;
+    this.#metFileToKeep = null;
+    this.#settleChangedPlace("file");
+    await this.#fileLinks.keepBase(link.diagramId, stamp, bytes).catch(() => undefined);
+  }
+
+  /**
+   * Links the diagram to the file and keeps the link in browser storage (PG-09.5), with what the file
+   * had at the link's stamp.
+   */
+  async #keepLink(link: FileLink, baseBytes: ArrayBuffer | null): Promise<void> {
     this.link = link;
+    this.#baseOfLinkedFile = link.stamp && baseBytes;
+    this.#metFileToKeep = null;
     this.#toldFileStamp = null;
+    this.#settleChangedPlace("file");
     // Blocked storage keeps the link for this visit only.
-    await this.#fileLinks.write(link).catch(() => undefined);
+    await this.#fileLinks.write(link, baseBytes).catch(() => undefined);
   }
 
   async #open(load: () => Promise<void>): Promise<void> {
     this.status = "loading";
     this.loadProblem = null;
+    this.#changedPlace = null;
     try {
       await load();
       this.status = "ready";

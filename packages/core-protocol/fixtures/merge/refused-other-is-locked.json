@@ -1,0 +1,6 @@
+{
+  "about": "A locked file, while the diagram here is not locked",
+  "mine": [],
+  "other": [["set", "/settings/locked", true]],
+  "refused": "other_is_locked"
+}

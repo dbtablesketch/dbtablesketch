@@ -99,6 +99,12 @@ describe("save status", () => {
     ).toBe("not saved");
   });
 
+  test("PG-19.7 a linked file that changed elsewhere is said in a sentence", () => {
+    expect(describeSaveStatus({ kind: "changed_elsewhere" }, now)).toBe(
+      "The file changed elsewhere.",
+    );
+  });
+
   test("PG-09.8 a linked file's path is its folder and file name, or the file name alone", () => {
     expect(linkedFilePath({ folderName: "Projects", fileName: "orders.dbts.json" })).toBe(
       "Projects/orders.dbts.json",

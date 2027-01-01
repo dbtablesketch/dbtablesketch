@@ -1,0 +1,106 @@
+{
+  "about": "A new index of a column that the other file deleted",
+  "mine": [
+    [
+      "add",
+      "/schema/tables/0/indexes/0",
+      {
+        "id": "i-users-email",
+        "name": null,
+        "kind": "index",
+        "method": null,
+        "parts": [
+          {
+            "column_id": "c-users-email",
+            "order": "asc"
+          }
+        ],
+        "comment": ""
+      }
+    ]
+  ],
+  "other": [
+    [
+      "set",
+      "/schema/tables/0/records",
+      {
+        "columns": ["c-users-id"],
+        "rows": [[1], [2]]
+      }
+    ],
+    ["remove", "/schema/tables/0/columns/1"],
+    ["set", "/schema/notes/0/content", "Launched"]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [
+      {
+        "key": "column c-users-email deleted",
+        "kind": "column",
+        "id": "c-users-email",
+        "name": "email",
+        "table_name": "users",
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "rule": "missing_reference",
+        "also": [
+          {
+            "change": "changed",
+            "by": "other",
+            "kind": "table",
+            "id": "t-users",
+            "name": "users",
+            "fields": ["records"]
+          },
+          {
+            "change": "added",
+            "by": "mine",
+            "kind": "index",
+            "id": "i-users-email",
+            "name": null,
+            "fields": []
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  },
+  "results": {
+    "mine": [
+      [
+        "add",
+        "/schema/tables/0/indexes/0",
+        {
+          "id": "i-users-email",
+          "name": null,
+          "kind": "index",
+          "method": null,
+          "parts": [
+            {
+              "column_id": "c-users-email",
+              "order": "asc"
+            }
+          ],
+          "comment": ""
+        }
+      ],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ],
+    "other": [
+      [
+        "set",
+        "/schema/tables/0/records",
+        {
+          "columns": ["c-users-id"],
+          "rows": [[1], [2]]
+        }
+      ],
+      ["remove", "/schema/tables/0/columns/1"],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ]
+  }
+}

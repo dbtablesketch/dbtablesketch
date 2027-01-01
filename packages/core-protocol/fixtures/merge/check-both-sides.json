@@ -1,0 +1,47 @@
+{
+  "about": "Every field of the check changed on both sides, to two values where it has more than two",
+  "mine": [
+    ["set", "/schema/tables/0/columns/1/checks/0/expression", "email <> ''"],
+    ["set", "/schema/tables/0/columns/1/checks/0/name", "email_there"]
+  ],
+  "other": [
+    ["set", "/schema/tables/0/columns/1/checks/0/expression", "length(email) > 3"],
+    ["set", "/schema/tables/0/columns/1/checks/0/name", "email_long"]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "check k-users-email expression",
+        "kind": "check",
+        "id": "k-users-email",
+        "name": "email_there",
+        "table_name": "users",
+        "field": "expression",
+        "row": null,
+        "before": "email like '%@%'",
+        "mine": "email <> ''",
+        "other": "length(email) > 3",
+        "deleted_by": null,
+        "rule": null,
+        "also": []
+      },
+      {
+        "key": "check k-users-email name",
+        "kind": "check",
+        "id": "k-users-email",
+        "name": "email_there",
+        "table_name": "users",
+        "field": "name",
+        "row": null,
+        "before": "email_has_at",
+        "mine": "email_there",
+        "other": "email_long",
+        "deleted_by": null,
+        "rule": null,
+        "also": []
+      }
+    ],
+    "other_text_changed": false
+  }
+}

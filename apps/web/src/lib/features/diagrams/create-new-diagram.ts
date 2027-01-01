@@ -90,7 +90,7 @@ export async function saveNewDiagram(
     const { handle: folderHandle, fileName } = options.folder;
     const fileHandle = await folderHandle.getFileHandle(fileName, { create: true });
     const stamp = await writeLinkedFile(fileHandle, bytes);
-    await options.fileLinks.write({ diagramId, fileHandle, folderHandle, fileName, stamp });
+    await options.fileLinks.write({ diagramId, fileHandle, folderHandle, fileName, stamp }, bytes);
   }
   return { diagramId, unsavedFile: null };
 }

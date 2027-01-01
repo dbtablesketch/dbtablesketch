@@ -43,6 +43,7 @@ export class TabLock {
   readonly #onChange: (isEditingHere: boolean) => void;
   #channel: BroadcastChannel | undefined;
   #releaseLock: (() => void) | null = null;
+  #starting: Promise<boolean> | null = null;
   #isClosed = false;
 
   /** `onChange` hears whether this tab may edit, each time that changes after `start`. */
@@ -56,18 +57,38 @@ export class TabLock {
     this.#browser = browser;
   }
 
-  /** Takes the lock when no other tab holds it. Resolves with whether this tab may edit. */
-  async start(): Promise<boolean> {
+  /**
+   * Takes the lock when no other tab holds it. Resolves with whether this tab may edit. Called again,
+   * as after a recovery draft was opened, it keeps the lock that this tab has.
+   */
+  start(): Promise<boolean> {
+    this.#starting ??= this.#takeWhenFree().finally(() => {
+      this.#starting = null;
+    });
+    return this.#starting;
+  }
+
+  async #takeWhenFree(): Promise<boolean> {
+    if (this.#releaseLock !== null) {
+      return true;
+    }
+    this.#listen();
+    if (!this.#browser.locks) {
+      return true;
+    }
+    return this.#hold({ ifAvailable: true });
+  }
+
+  #listen(): void {
+    if (this.#channel) {
+      return;
+    }
     this.#channel = this.#browser.createChannel(tabLockChannelName);
     this.#channel?.addEventListener("message", (event: MessageEvent<unknown>) => {
       if (isTakeOverMessage(event.data, this.#diagramId)) {
         this.#lose();
       }
     });
-    if (!this.#browser.locks) {
-      return true;
-    }
-    return this.#hold({ ifAvailable: true });
   }
 
   /** "Edit here": takes the lock from the tab that holds it, which then turns read-only. */

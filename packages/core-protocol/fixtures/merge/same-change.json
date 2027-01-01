@@ -1,0 +1,10 @@
+{
+  "about": "The same change on both sides asks nothing and takes nothing",
+  "mine": [["set", "/schema/tables/0/name", "people"]],
+  "other": [["set", "/schema/tables/0/name", "people"]],
+  "answer": {
+    "merged": 0,
+    "conflicts": [],
+    "other_text_changed": false
+  }
+}

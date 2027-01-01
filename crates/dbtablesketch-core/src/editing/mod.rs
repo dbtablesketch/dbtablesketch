@@ -30,6 +30,7 @@ pub use apply::{
     AppliedStep, BatchResult, EDITING_REQUESTS, apply_as_one_step, apply_import_as_one_step,
     run_operations, run_operations_with_paste,
 };
+pub(crate) use apply::{Replacement, replace_as_one_step};
 pub use change_checks::ChangeChecks;
 pub use change_json::{ChangeToRevert, read_change, write_changes};
 pub use change_recorder::ChangeRecorder;

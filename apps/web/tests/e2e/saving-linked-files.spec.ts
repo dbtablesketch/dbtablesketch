@@ -29,6 +29,7 @@ import {
   withoutFileSystemAccess,
 } from "./diagram-files";
 import { autosaveOffStorageState } from "./first-visit-answered";
+import { forgetLinkedFileBase } from "./merge-pages";
 
 // Edits stay unsaved until the test saves, as with Autosave off (PG-17.2).
 test.use({ storageState: autosaveOffStorageState(appOrigin) });
@@ -54,9 +55,17 @@ const blogChangedElsewhere = blogFileText.replace(
   '"name": "Blog from elsewhere"',
 );
 
-/** Opens the linked blog, renames it and changes the file on disk, then presses Save. */
+/**
+ * Opens the linked blog, renames it and changes the file on disk, then presses Save. The browser does not
+ * know what the file had before, as for a link from before PG-19.1, so nothing can be merged.
+ */
 async function saveOverAChangedFile(page: Page): Promise<void> {
   await openLinkedBlog(page);
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(page.getByText("Saved to blog.dbts.json")).toBeVisible();
+  await forgetLinkedFileBase(page);
+  await page.reload();
+  await expect(page.getByTestId("editor-title")).toHaveText("Blog");
   await renameDiagram(page, "Company blog");
   await putDeviceFile(page, "blog.dbts.json", blogChangedElsewhere);
   await page.keyboard.press("ControlOrMeta+s");
@@ -171,7 +180,7 @@ test.describe("Linked files", () => {
       "Overwrite",
     ]);
     expect(await readDeviceFile(page, "blog.dbts.json")).toBe(blogChangedElsewhere);
-    expect(await readSavedDocumentText(page, blogId)).toBeNull();
+    expect(await readSavedDocumentText(page, blogId)).toBe(blogFileText);
 
     await question.getByRole("button", { name: "Overwrite" }).click();
 
@@ -189,7 +198,7 @@ test.describe("Linked files", () => {
 
     await expect(fileChangedQuestion(page)).toBeHidden();
     expect(await readDeviceFile(page, "blog.dbts.json")).toBe(blogChangedElsewhere);
-    expect(await readSavedDocumentText(page, blogId)).toBeNull();
+    expect(await readSavedDocumentText(page, blogId)).toBe(blogFileText);
     await expect(page.getByTestId("editor-title")).toHaveText("Company blog");
     await expect(page.getByTestId("saved-state")).toContainText("unsaved changes");
 

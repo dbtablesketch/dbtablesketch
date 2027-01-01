@@ -552,6 +552,18 @@ same name. No cache ever holds a diagram or an answer of another host. They
 count toward the browser's storage together with the diagrams, and the browser
 clears both or neither, so `persist()` (PG-08.8) guards them too.
 
+What a merge starts from (PG-19.1) is in the same database, from its version 4:
+
+- `linkedFileBases` has the bytes of a linked file as they were last read or
+  written, under the diagram's id, with the file's stamp at that time. They are
+  written in one transaction with the link's stamp, count only while both stamps
+  are the same, and go with the link and with the diagram. Without room for them
+  the link is kept alone
+- A recovery draft has a `base`: the saved diagram that the tab had opened or
+  last saved (`savedAt`, null when none was saved, and its bytes). Without room
+  for it the draft is kept alone. Drafts from before, and those of a diagram on a
+  server, have none
+
 ## Type catalog (built into the core, not in the document)
 
 One list per dialect, used for the type picker (CO-03), validation, import,

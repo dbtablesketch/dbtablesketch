@@ -164,24 +164,27 @@ describe("BrowserStorage", () => {
     expect(await browser.drafts.read("blog")).toBeNull();
   });
 
-  test("PG-09.5 deleting a diagram removes its file link", async () => {
+  test("PG-09.5 PG-19.1 deleting a diagram removes its file link and what the file had", async () => {
     const browser = browserWithStorage();
     await browser.diagrams.save(
       "blog",
       bytesOf(blogFileText),
       summary("blog", "Blog", "2026-11-30T10:00:00.000Z"),
     );
-    await browser.fileLinks.write({
+    const link = {
       diagramId: "blog",
       fileHandle: { kind: "file", name: "blog.dbts.json" } as unknown as FileSystemFileHandle,
       folderHandle: null,
       fileName: "blog.dbts.json",
-      stamp: null,
-    });
+      stamp: { lastModified: 1000, size: 20 },
+    };
+    await browser.fileLinks.write(link, bytesOf(blogFileText));
+    expect(await browser.fileLinks.readBase(link)).not.toBeNull();
 
     await browser.diagrams.remove("blog");
 
     expect(await browser.fileLinks.read("blog")).toBeNull();
+    expect(await browser.fileLinks.readBase(link)).toBeNull();
   });
 
   test("loading or renaming a diagram that is not saved fails with not_found", async () => {

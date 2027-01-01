@@ -246,6 +246,38 @@ fn a_save_never_waits_for_a_reader_that_does_not_come() {
     assert!(bytes.as_str().expect("a file").contains("buyers"));
 }
 
+// PG-19.9: whether a merge can be written into the text is known only once it was read.
+#[test]
+fn a_merge_reads_a_kept_text_first_and_never_waits_for_a_reader_that_does_not_come() {
+    let mut diagram = Editor::with_text(false, SHOP).diagram();
+    let review = |diagram: &Diagram| {
+        let bytes = Bytes(write_document(diagram).into_bytes()).into_json();
+        json!({ "base": bytes, "other": bytes })
+    };
+    let mut editor = Editor::open(true, &write_document(&diagram));
+    assert!(editor.start("merge.review", review(&diagram)).is_empty());
+    let messages = editor.finish();
+    assert_eq!(answer_in(&messages)["ok"], true);
+    // Once it was readable nothing is read again.
+    let messages = editor.start("merge.review", review(&diagram));
+    assert_eq!(answer_in(&messages)["ok"], true);
+
+    diagram.dbml_text = Some(format!("{SHOP}\nTable half {{"));
+    let mut editor = Editor::open(true, &write_document(&diagram));
+    assert!(editor.start("merge.review", review(&diagram)).is_empty());
+    let reading = editor.take_reading().expect("the text");
+    let reading_id = reading.request.reading_id;
+    let failure = CoreFailure::new(ErrorCode::Internal, "not loaded");
+    editor
+        .core
+        .deliver_code_reading_failure(reading_id, failure);
+    let mut messages = Vec::new();
+    while editor.core.has_pending_work() {
+        messages.extend(editor.core.run_pending_work(&mut editor.environment));
+    }
+    assert_eq!(answer_in(&messages)["ok"], true);
+}
+
 #[test]
 fn the_project_follows_a_new_name_and_undo_takes_it_back() {
     for is_outside in [false, true] {

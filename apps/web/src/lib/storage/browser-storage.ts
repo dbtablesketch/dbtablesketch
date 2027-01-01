@@ -133,6 +133,7 @@ export class BrowserStorage implements StorageAdapter {
           storeNames.diagramDocuments,
           storeNames.recoveryDrafts,
           storeNames.fileLinks,
+          storeNames.linkedFileBases,
           storeNames.diagramVersions,
           storeNames.versionDocuments,
         ],
@@ -145,6 +146,7 @@ export class BrowserStorage implements StorageAdapter {
       transaction.objectStore(storeNames.diagramDocuments).delete(diagramId);
       transaction.objectStore(storeNames.recoveryDrafts).delete(diagramId);
       transaction.objectStore(storeNames.fileLinks).delete(diagramId);
+      transaction.objectStore(storeNames.linkedFileBases).delete(diagramId);
       const versions = transaction.objectStore(storeNames.diagramVersions);
       const versionIds = await requestResult(
         versions.index(versionsByDiagramIndex).getAllKeys(diagramId),

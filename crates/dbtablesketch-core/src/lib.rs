@@ -24,6 +24,7 @@ pub mod index_names;
 pub mod jobs;
 #[cfg(feature = "live")]
 pub mod live;
+mod merging;
 pub mod model;
 pub mod mysql_reserved_words;
 pub mod naming_styles;
