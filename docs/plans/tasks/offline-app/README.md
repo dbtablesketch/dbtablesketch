@@ -53,6 +53,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - A server's build has neither manifest nor worker, and its image does not grow by the icons.
 - A worker that was published stays in people's browsers: whatever part 2 writes must be replaceable by what part 6 writes, whatever state it is in.
 - The names of files and functions below are those of 2026-12-31, before `docs-in-the-palette`, `files-with-the-diagram`, `diagram-lock` and `merge-changes`: look for them again before using them.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
