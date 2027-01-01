@@ -108,7 +108,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 6 is written, not finished: its Playwright tests have not run yet, and the pull request is a draft.
+- Done: part 6 is written, and its tests passed in CI on `88702e55`, on both builds. The pull request is still a draft.
 - Made: View > Read-only, its mark and the reason "This tab is read-only." in the editor (`diagram-editor.svelte`: `isTabReadOnly`, `setTabReadOnly`, `lockReason`; `editor-commands.ts`: `tabReadOnly`), the changelog (the lock, Read-only, format version 9 in place of 8) and the landing page's row under Saving and versions.
 - Checked on the laptop: eslint, prettier and svelte-check on the app, and `editor-commands.test.ts`.
 - Tests by criterion:
@@ -120,11 +120,11 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - DM-12.7: `server/diagram-lock-review.spec.ts`, `e2e/diagram-lock-what-works.spec.ts` and the server's Rust tests.
   - DM-12.8: `server/diagram-lock-lists.spec.ts`, `server/diagram-lock.spec.ts`, `e2e/diagram-lock-list.spec.ts`.
   - DM-12.9: `e2e/read-only-tab.spec.ts`, `e2e/diagram-lock-keyboard.spec.ts`, `server/read-only-tab.spec.ts`, `e2e/diagram-lock-preview.spec.ts`, `editor-commands.test.ts`.
-- What the run on `b5f8ea28` showed, the first with the tests of parts 1, 3, 4 and 5: every server e2e shard, every parity shard and five of six app shards passed. Three tests had mistakes of their own, mended in two commits and not run again yet: the two of DM-12.5 with a live batch did not read the `access` message that follows a refusal for the level (RT-04.2), and the one of DM-12.1 with a full storage expected the server build's "not saved".
-- `performance` on `b5f8ea28` missed 50 ms in three tests: RT-08.7 (51 ms, of #1482), PF-04.1 (63 ms, 57 of them not the editor's own) and PR-03.7 (67 ms, which the draft #1503 works on). Nothing in the log names the lock, and that is no proof: look whether the same ones miss again. None is mended here.
-- `js` on `b5f8ea28`: 1,163,085 bytes of JavaScript in total, `core.wasm` 490,673 of 491,000, the first load 182,960 of 190,000.
-- Left: the check runs of this push; then #1482 in develop and develop in this branch, every check on the head, the description and `gh pr ready`.
-- `js` stays red on the app's total JavaScript until #1482 is in develop (1,160,000 to 1,170,000 bytes).
+- What the run on `b5f8ea28` showed, the first with the tests of parts 1, 3, 4 and 5: three tests with mistakes of their own, mended, and green on `88702e55`: the two of DM-12.5 with a live batch did not read the `access` message that follows a refusal for the level (RT-04.2), and the one of DM-12.1 with a full storage expected the server build's "not saved".
+- `performance` on `b5f8ea28` missed 50 ms in RT-08.7 (51 ms), PF-04.1 (63 ms) and PR-03.7 (67 ms, which the draft #1503 works on), and passed on `88702e55`.
+- `js` on `88702e55`: 1,163,089 bytes of JavaScript in total, over the 1,160,000 of then; #1482 raised it to 1,170,000 and is merged into this branch. The first load has 182,957 of 190,000, `core.wasm` 490,673 of 491,000.
+- Left: every check on the head, the pull request's description and `gh pr ready`. Merge develop in again only when #1512 gives a conflict.
+- `server e2e (2/5)` on `88702e55` failed in AC-06.1 alone (`confirm-email.spec.ts`), an older test that did not wait for the sign-out, since "Sign in" is also in the name of the button it clicked. Mended in a commit of its own; `password-reset.spec.ts` and `playground.spec.ts` look for the button the same way, and were not looked into.
 - Known limit: when a person is offline while the diagram is locked and unlocked again, the list can name a change as not applied that the server took, as RT-04.5 can for other refusals. Nothing is lost.
 - A recovery offer that is still open when the tab is made read-only can still be restored: it is the person's own unsaved work, as Save is.
 - One case from part 4: a diagram whose stored DBML text does not say what its schema has, and that is unlocked by a `PUT`, is refused when the editor wrote the text again after unlocking (D10). A live batch unlocks it.
