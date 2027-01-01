@@ -1490,7 +1490,8 @@ connection with 1008.
 | --- | --- |
 | `join` | `revision` (what `GET` answered or the last one received), `app_version` (the version of the app in the browser, which has to be the server's, below) |
 | `batch` | `batch_id` (UUIDv7), `base_revision` (the last revision received), and either `operations` with `created_ids`, or `code_changes` (as `dbml.edit`'s `changes`, placed in the text of `base_revision` with the batches of `own_waiting` made) with `own_waiting` (`[{ batch_id, code_changes }]`), `created_objects` (`[{ id, kind, name }]`) and, for an undo or a redo of typed code, `reverts` (`{ mode, changes }`), below |
-| `presence` | `cursor` (`{ x, y }` on the canvas, or null), `selection` (ids), `code_selection` (`{ from, to }` or null), `code_revision` (the revision of the text that `code_selection` is placed in, null exactly when that is), `view` (the visible rectangle `{ x, y, width, height }`, or null) |
+| `presence` | `cursor` (`{ x, y }` on the canvas, or null), `selection` (ids), `code_selection` (`{ from, to }` or null), `code_revision` (the revision of the text that `code_selection` is placed in, null exactly when that is), `view` (the visible rectangle `{ x, y, width, height }`, or null), `place` (what the person has in front of them: `canvas`, also beside the code, `code` alone, `docs`, or `other`, such as two versions side by side), `is_presenting` (true or false), `following` (the `user_id` of the person they follow, or null; not empty and at most 36 bytes; the server passes it on without looking for the person) |
+| `drawing` | `at` (when it was sent, in milliseconds on a clock of the editor's own that begins with its sharing, from 0 to 1e9) and `steps`, what the person draws while presenting (RT-09, below) |
 
 | From the server | Fields |
 | --- | --- |
@@ -1499,7 +1500,9 @@ connection with 1008.
 | `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `user_name` (their name when it is told, also for the missing ones after `join`; null for a deleted account), `operations` or `schema_change`, `code_changes`, `is_code_written_again`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
 | `refused` | `batch_id`, `code`, `message`, `details` (with `user_id` when somebody else's change is the reason) |
 | `access` | `access`, the new level; the same one again when somebody made the diagram public or private or gave it a new link, which the editor then asks for, and after a `refused` with `forbidden` |
-| `presence` | `people`, every other connection that came or changed, whole: `connection_id`, `user_id`, `name`, `avatar_id` (A photo for the avatar, above), `access`, `is_guest` and the five fields of the editor's `presence`; `left`, the `connection_id` of each that is gone |
+| `presence` | `people`, every other connection that came or changed, whole: `connection_id`, `user_id`, `name`, `avatar_id` (A photo for the avatar, above), `access`, `is_guest` and the eight fields of the editor's `presence`; `left`, the `connection_id` of each that is gone |
+| `drawings` | what is new of the others' drawings, only to somebody who presents: `is_first`, `people` (`[{ connection_id, at, steps }]`, `at` that of the last message in it, on the clock of that editor), `left` (the `connection_id` of each that shares nothing any more), below |
+| `drawing_refused` | `code`, `stroke_ids` (the strokes a step was refused for, empty when nothing of the message was taken), below |
 | `discussion` | something in a discussion changed (below) |
 | `discussion_count` | `discussion_count` alone: another server on the same database stored something in the discussions (below) |
 | `discussion_read` | `thread_id`, `last_read_number`, both null after Mark all as read: only to the same person's connections (below) |
@@ -1655,6 +1658,49 @@ connection with 1008.
   it has an empty position until then. The name, the photo's id and `is_guest` are read with
   `joined` and when the server is told of a change of access or of the photo, and the level is the one the connection was told.
   The server names no color
+- **Drawing together** (RT-09, D39) is stored nowhere either, and is in no log line. `steps` are, each
+  with its `kind`:
+  - `sharing` `{ is_on }`, only from the editor: the toggle. On begins with nothing, also when it was
+    on; off takes everything away
+  - `put_stroke` `{ stroke, before }`: a stroke that is new, or takes the place of the one with its
+    id. It goes right under the stroke `before`, and on top with null or when there is none. A stroke
+    is `{ id, tool, color, width, points, text }`: `tool` `pen`, `highlighter`, `arrow`, `box` or
+    `text`, `color` `red`, `blue`, `green`, `amber` or `ink`, `points` at least one, `text` only for
+    the tool `text`, passed on as it is
+  - `add_points` `{ id, points }`, `move_stroke` `{ id, x, y }` (how far), `remove_strokes` `{ ids }`
+  - `laser` `{ laser, way }`: `laser` is `{ x, y, color, size, at }` with `size` `thin`, `medium` or
+    `thick`, or null; `way`, left out when empty, has the places it came by since the last one told,
+    the oldest first and at most 31, each `{ x, y, at }` on the clock of the message. An editor tells
+    places at least 24 ms apart
+- **Who shares and who is told**: the server takes a `drawing` only from a connection whose last
+  `presence` had `is_presenting` true, after a `sharing` that is on, whatever the level. Before that,
+  and for a stroke that is not there, a step changes nothing and has no answer, so the `presence` goes
+  first. Drawings go when the toggle goes off, `is_presenting` is false, or the connection ends, joins
+  again or is told `reload_needed`. Only connections that present are told, and never of their own
+- **`drawings`** goes beside the queue of batches as `presence` does, at most every 50 ms: the server
+  notes what each editor has of each drawing and writes the steps from there to what is shared then, so
+  points are added from the number the editor has, and of the laser the places it has not been told, of
+  the last 32. Whoever comes later is told only where it is.
+  A message tells at most about 128 KiB of the server's memory, near 8,000 points; the rest is in the
+  next ones. The first one after beginning to present has `is_first` and comes also when nobody
+  shares: whatever came before it is void. `left` goes first, and a connection in both has begun to
+  share anew; one with empty `steps` only began to share. It can come before the `presence` that has
+  the person
+- **How drawings are played** (RT-09.9, RT-09.10, `drawing-glide.ts`): an editor shows what comes 140 ms
+  after it was drawn beside the time that the quickest messages take, and up to 150 ms more when some
+  of the last 30 came later than others, so a late message stops nothing. The points of a message are
+  spread over the time since the one before. After a gap it goes on from where it stopped, faster until
+  it is there. With reduced motion all is where it goes at once. A message that the network cannot take
+  yet is tried again every 20 ms
+- **Bounds of drawings** (RT-09.7): 500 strokes, 5,000 points in one, 2,000 characters in a text,
+  512 KiB of the server's memory for a connection (16 bytes a point, 160 a stroke and its text), 64 KiB
+  for a message, and 20 messages a second with up to 200 at once after the network stood still. Beyond
+  one the answer is `drawing_refused` with `too_many_strokes`, `stroke_too_long`, `text_too_long`,
+  `too_much_drawn`, `message_too_long` or `too_many_messages` (told once until one is taken again), and
+  the connection stays. Each step is taken or refused by itself, and what was shared before stays. A
+  stroke whose points were refused has ended: it gets no more until it is put again. An id that is
+  empty or over 36 bytes, a width below 0 and a number beyond 1e9 close with 1008
+- **Several servers** on one database tell each other neither presence nor drawings
 - **Session and level** are asked again every 30 seconds, and the level with each
   `join` and `batch`. An open connection does not renew the session. Whatever changes a
   level or a photo or ends a session on this server tells its connections to ask at once, by one

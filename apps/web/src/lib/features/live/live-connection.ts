@@ -33,6 +33,8 @@ export interface LiveConnection {
   open(diagramId: string, listeners: LiveConnectionListeners): void;
   /** Sends a message and tells its length in characters. Without an open connection it is dropped. */
   send(message: LiveEditorMessage): number;
+  /** Whether the network has not taken all that was sent yet. */
+  readonly isBehind: boolean;
   /** Ends the connection. Its listeners hear no more, `closed` included. */
   close(): void;
 }

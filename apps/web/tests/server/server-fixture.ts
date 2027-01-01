@@ -21,6 +21,8 @@ export type RunningServer = {
   origin: string;
   /** The data folder the server was started with, which did not exist before. */
   dataFolder: string;
+  /** The number of the server's process now, to read what it costs. */
+  processId: () => number;
   /** Ends the server at once, as a power cut does: nothing it still had to do is done. */
   kill: () => Promise<void>;
   /** Starts it again where it was, on the same port with the same data folder. */
@@ -176,6 +178,7 @@ export const test = base.extend<{
         origin,
         dataFolder,
         outputLines,
+        processId: () => serverProcess.pid!,
         kill: () => stopServer(serverProcess, "SIGKILL"),
         startAgain: async () => {
           serverProcess = startProcess();

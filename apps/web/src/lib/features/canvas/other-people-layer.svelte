@@ -1,11 +1,12 @@
 <script lang="ts">
   // The others on the canvas (RT-02.2, RT-02.3): their pointers and what they have selected, in Svelte
-  // Flow's zoomed layer, and this person's pointer for them. Loaded on a server only
-  // (load-other-people-layer.ts). The selections get their places again when they, or what is drawn,
-  // changes, and never for a pointer that moves.
+  // Flow's zoomed layer, what they draw while both present (RT-09.2), and this person's pointer for them.
+  // Loaded on a server only (load-other-people-layer.ts). The selections get their places again when they,
+  // or what is drawn, changes, and never for a pointer that moves.
   import type { IndexEntry } from "@dbtablesketch/core-protocol";
   import { ViewportPortal, type Viewport } from "@xyflow/svelte";
 
+  import OthersDrawings from "#lib/features/canvas-ui/presentation/others-drawings.svelte";
   import type { DiagramPresence } from "#lib/features/presence/diagram-presence.svelte.ts";
   import OtherPointers from "#lib/features/presence/other-pointers.svelte";
   import OtherSelections from "#lib/features/presence/other-selections.svelte";
@@ -43,8 +44,24 @@
 
   const canvas = useCanvasState();
   const layout = useLayoutState();
-  /** View > Show other cursors leaves the outlines there. */
-  const shownPointers = $derived(layout.areOtherCursorsShown ? presence.others.pointers : []);
+  const othersDrawings = $derived(layout.isPresenting ? presence.drawings.others.drawings : []);
+  /** Not reactive to what they draw, only to who does. */
+  const drawingConnections = $derived(
+    othersDrawings.map(({ connectionId }) => connectionId).join(" "),
+  );
+  /**
+   * View > Show other cursors leaves the outlines there. Whose drawings show has no pointer besides:
+   * their pen or laser is where they are.
+   */
+  const shownPointers = $derived.by(() => {
+    if (!layout.areOtherCursorsShown) {
+      return [];
+    }
+    const hiddenConnections = drawingConnections.split(" ");
+    return presence.others.pointers.filter(
+      ({ connectionId }) => !hiddenConnections.includes(connectionId),
+    );
+  });
 
   const placedSelections = $derived(
     presence.others.selections.length === 0
@@ -112,5 +129,15 @@
   >
     <OtherSelections selections={placedSelections} layer="front" zoom={view.zoom} />
     <OtherPointers pointers={shownPointers} zoom={view.zoom} />
+  </ViewportPortal>
+{/if}
+{#if othersDrawings.length > 0}
+  <!-- Under one's own drawings, whichever of the two came first. -->
+  <ViewportPortal
+    target="front"
+    aria-hidden="true"
+    class="pointer-events-none absolute top-0 left-0 z-1999"
+  >
+    <OthersDrawings drawings={othersDrawings} zoom={view.zoom} now={presence.drawings.others.now} />
   </ViewportPortal>
 {/if}

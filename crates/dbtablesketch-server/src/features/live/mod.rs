@@ -16,5 +16,6 @@ pub mod repository;
 pub mod routes;
 pub mod sent_batch;
 pub mod service;
+pub mod shared_drawings;
 pub mod stored_document;
 pub mod upkeep;

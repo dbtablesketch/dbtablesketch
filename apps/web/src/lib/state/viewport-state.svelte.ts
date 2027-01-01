@@ -78,6 +78,13 @@ export class ViewportState {
   /** Where a glide is heading, so a key pressed during it steps on from there. */
   #glideTarget: Viewport | null = null;
   #glideTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Ends following a person (RT-08); null while nobody is followed. */
+  #endFollowing: (() => void) | null = null;
+  /**
+   * Whether the canvas is where following brought it, which is never saved (RT-08.7). It stays so after
+   * following has ended, until the person moves the canvas themselves.
+   */
+  #isBroughtByFollowing = false;
 
   /**
    * Without a diagram id the view is not saved: every opening starts at `startView`, or fits the
@@ -97,8 +104,14 @@ export class ViewportState {
     }
   }
 
-  /** The viewport saved for this diagram, or null the first time it is opened. */
+  /**
+   * The viewport saved for this diagram, or null the first time it is opened. While a person is followed
+   * it is where the canvas is, so a canvas that comes back does not go to this person's own view.
+   */
   restore(): Viewport | null {
+    if (this.isFollowing) {
+      return this.#targetView();
+    }
     if (this.#diagramId === null) {
       return this.#startView;
     }
@@ -120,7 +133,7 @@ export class ViewportState {
     this.x = viewport.x;
     this.y = viewport.y;
     this.zoom = viewport.zoom;
-    if (this.#diagramId === null) {
+    if (this.#diagramId === null || this.#isBroughtByFollowing) {
       return;
     }
     if (this.#saveTimer) {
@@ -134,9 +147,53 @@ export class ViewportState {
     this.height = height;
   }
 
+  /** Whether the canvas stays with somebody else's view (RT-08). */
+  get isFollowing(): boolean {
+    return this.#endFollowing !== null;
+  }
+
+  /** From now on `followArea` moves the canvas, until `stopFollowing` or a move of the person's own. */
+  startFollowing(onEndedByPerson: () => void): void {
+    if (!this.#isBroughtByFollowing) {
+      if (this.#saveTimer || this.#glideTarget) {
+        clearTimeout(this.#saveTimer ?? undefined);
+        this.#save(this.#targetView());
+      }
+      this.#isBroughtByFollowing = true;
+    }
+    this.#endFollowing = onEndedByPerson;
+  }
+
+  stopFollowing(): void {
+    this.#endFollowing = null;
+  }
+
+  /** The person ends following without a move, with Escape. Tells whether they followed anybody. */
+  endFollowing(): boolean {
+    const end = this.#endFollowing;
+    this.#endFollowing = null;
+    end?.();
+    return end !== null;
+  }
+
+  /**
+   * The person pans or zooms by themselves, which ends following (RT-08.3). The canvas says so for the
+   * wheel and drags; the methods here say it for the keys, the buttons, the minimap and locate.
+   */
+  noteOwnMove(): void {
+    this.#isBroughtByFollowing = false;
+    this.endFollowing();
+  }
+
+  /** Where the canvas is, or where a running glide ends. */
+  #targetView(): Viewport {
+    const { x, y, zoom } = this.#glideTarget ?? this;
+    return { x, y, zoom };
+  }
+
   /** The diagram rectangle on screen, or the one a running glide ends on. */
   viewRect(): Rect {
-    const { x, y, zoom } = this.#glideTarget ?? this;
+    const { x, y, zoom } = this.#targetView();
     return { x: -x / zoom, y: -y / zoom, w: this.width / zoom, h: this.height / zoom };
   }
 
@@ -167,6 +224,7 @@ export class ViewportState {
 
   /** Zooms around the middle of the view. */
   zoomTo(zoom: number): void {
+    this.noteOwnMove();
     const center = this.viewCenter();
     const nextZoom = clampZoom(zoom);
     this.#move({
@@ -182,6 +240,9 @@ export class ViewportState {
    * pan or zoom.
    */
   fitTo(bounds: Rect | null, isInstant = false, lowestZoom = lowestFitZoom): void {
+    if (!isInstant) {
+      this.noteOwnMove();
+    }
     const move = (viewport: Viewport) => (isInstant ? this.#jump(viewport) : this.#move(viewport));
     if (!bounds || this.width === 0 || this.height === 0) {
       move({ x: this.width / 2, y: this.height / 2, zoom: 1 });
@@ -216,6 +277,7 @@ export class ViewportState {
    * design preview does, except to a box far away in a large diagram.
    */
   centerOn(box: Rect): void {
+    this.noteOwnMove();
     const zoom = this.#currentZoom();
     const target = {
       x: this.width / 2 - (box.x + box.w / 2) * zoom,
@@ -225,8 +287,17 @@ export class ViewportState {
     this.#goTo(target);
   }
 
-  /** Shows a whole box as large as it fits, such as what somebody else sees (RT-02.5). */
+  /** Shows a whole box as large as it fits, such as pins that part there (DS-13.4). */
   showArea(area: Rect): void {
+    this.noteOwnMove();
+    this.followArea(area);
+  }
+
+  /** Shows all of what the followed person sees, as large as it fits, in the middle (RT-08.2). */
+  followArea(area: Rect): void {
+    if (this.width === 0 || this.height === 0 || area.w <= 0 || area.h <= 0) {
+      return;
+    }
     const zoom = clampZoom(Math.min(this.width / area.w, this.height / area.h));
     this.#goTo({
       x: this.width / 2 - (area.x + area.w / 2) * zoom,
@@ -253,6 +324,7 @@ export class ViewportState {
    * click and drag (CV-04.2), which follows the pointer, so it never glides.
    */
   jumpTo(diagramX: number, diagramY: number): void {
+    this.noteOwnMove();
     const zoom = this.#currentZoom();
     this.#jump({
       x: this.width / 2 - diagramX * zoom,
@@ -284,16 +356,13 @@ export class ViewportState {
     this.#driver?.setViewport(viewport, 0);
   }
 
-  #save(): void {
+  #save({ x, y, zoom }: Viewport = this): void {
     this.#saveTimer = null;
     if (this.#diagramId === null) {
       return;
     }
     try {
-      localStorage.setItem(
-        storageKey(this.#diagramId),
-        JSON.stringify({ x: this.x, y: this.y, zoom: this.zoom }),
-      );
+      localStorage.setItem(storageKey(this.#diagramId), JSON.stringify({ x, y, zoom }));
     } catch {
       // Storage can be blocked; the view then starts with fit to view next time.
     }
