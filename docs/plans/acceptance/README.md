@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 320 / 340 features, 1459 / 1460 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 320 / 340 features, 1460 / 1461 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release with threads pinned on the canvas, a person's own AI key, following and drawing together, and usage analytics (Phase 4b); later phases get theirs before they start.
 
@@ -415,7 +415,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [TH-01](07-platform.md#th-01-light-and-dark-theme) | Light and dark theme | Phase 1 | 3 | Accepted 2026-12-24 |
 | [TH-04](07-platform.md#th-04-keyboard-and-screen-reader-support) | Keyboard and screen reader support | Phase 1 | 5 | Accepted 2026-12-24 |
 | [SV-01](07-platform.md#sv-01-rust-server) | Rust server | Phase 1b | 12 | Accepted 2026-12-24 |
-| [SV-02](07-platform.md#sv-02-docker-image) | Docker image | Phase 1b | 9 | Accepted 2026-12-24 |
+| [SV-02](07-platform.md#sv-02-docker-image) | Docker image | Phase 1b | 10 | Accepted 2026-12-24 |
 | [SV-03](07-platform.md#sv-03-first-run-setup) | First-run setup | Phase 1b | 6 | Accepted 2026-12-24 |
 | [SV-04](07-platform.md#sv-04-email-and-password-accounts-sessions) | Email and password accounts, sessions | Phase 1b | 15 | Accepted 2026-12-24 |
 | [SV-05](07-platform.md#sv-05-instance-settings) | Instance settings | Phase 1b | 8 | Accepted 2026-12-24 |
