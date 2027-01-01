@@ -13,6 +13,11 @@ The pull request can merge.
 ## Known facts
 
 - `steady-speed` merges first. When it is in develop, merge develop in; when it is not, write what is left into Handoff and end as "built, not ready".
+- From the adviser, 2027-01-01 at 16:25:
+  - Steady-speed is in develop (`c0964237`), and so are #1534 and #1566 since; develop is at `6fca43f9` and merges without a conflict. Merge it in first: `git fetch && git merge origin/develop -m "chore:[#1557] merge develop into fix/steady-zoom"`.
+  - Do the whole part in one go and push once, now, without waiting for the run of `78bbbeba`: what ran on `c9198815` had no failure. That push replaces its CI, Docker, Release and Website runs, but not the samples (run 53124635847): a push without `speed-samples.yml` starts none that could replace them. Check that in the workflow's `concurrency` before you push.
+  - Then wait for CI on the new head and for that run of the samples. Presenting must have failed in none of its 48 repeats (24 for each app); write the count into Handoff. A commit that changes only the plan starts CI anew, so write Handoff before the push as far as it goes, and put a late number in the description of the pull request instead.
+  - All JavaScript is near its budget on develop: 1,168,573 of 1,170,000 bytes with #1566. This task takes away more than it adds; `js` shows it. Do not raise the budget, #1528 does.
 
 ## Code
 
