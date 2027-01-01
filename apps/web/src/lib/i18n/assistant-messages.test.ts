@@ -1,12 +1,13 @@
 // The line that says what a suggestion does (AI-07.1).
 import { expect, test } from "vitest";
 
+import { answerCardMessages } from "./answer-card-messages.ts";
 import { assistantMessages } from "./assistant-messages.ts";
 import { assistantSettingsMessages } from "./assistant-settings-messages.ts";
 
 test("AI-07.1 the counts are one line: added, changed, removed, then the layout", () => {
   expect(
-    assistantMessages.counts({
+    answerCardMessages.suggestion.counts({
       changes: [
         { kind: "column", mark: "changed", count: 1 },
         { kind: "table", mark: "added", count: 3 },
@@ -19,7 +20,9 @@ test("AI-07.1 the counts are one line: added, changed, removed, then the layout"
 });
 
 test("AI-07.1 a suggestion that only moves things says so", () => {
-  expect(assistantMessages.counts({ changes: [], layoutChangeCount: 1 })).toBe("1 layout change");
+  expect(answerCardMessages.suggestion.counts({ changes: [], layoutChangeCount: 1 })).toBe(
+    "1 layout change",
+  );
 });
 
 test("AI-01.6 the person and the admin read that a review also sends the issues and how names are written", () => {
