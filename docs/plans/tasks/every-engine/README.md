@@ -79,6 +79,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 
 - D1 (2027-01-02, adviser): standing approvals apply (owner, 2026-12-03, 2026-12-05): parts commit and push to `feat/every-engine`, CI on every part, a draft pull request and part issues; the adviser merges on green. Reason: delivery mode.
 - D2 (2027-01-02, adviser): the last beta does not wait for this task, 1.0.0 does. Reason: the owner asked for the tests before the stable release; what they find goes into 1.0.0.
+- D3 (2027-01-02, part 3, by the adviser's rule): the size limits of the WebAssembly modules move between modules and their sum stays 2,000,000 bytes. Core goes from 506,100 to 515,000 (511,508 measured) and export from 283,000 to 288,000 (284,067 measured, 1,337 less than after part 2, since the export shares the cascade rule of the Issues panel). The room is from import, 820,000 to 770,000 (758,211 measured), and core and import together, 1,290,000 to 1,285,000 (1,269,719 measured). Reason: no more could be saved without leaving out what a switch converts.
 
 ## Handoff
 
@@ -86,6 +87,6 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - Done: parts 1 and 2. What CI run 53188082481 found in part 2 is mended with this part's first commit: checks of one column that name another (MySQL error 3813, SQL Server error 8141), checks on columns that a foreign key changes (MariaDB error 1901), sample times with an offset in a `datetime2`, the cascades of SQL Server, and one clippy lint.
 - The way round: `way-round-on-databases.test.ts` (on the databases), `way-round.test.ts` (both cores on the app's own SQL), `way-round-cases.ts`, `way-round-steps.ts`, `way-round-losses.ts` and `as-the-database-keeps-it.ts`, all in `apps/web/src/lib/core/ts-core/export/`.
 - Left: parts 4 and 5.
-- Decisions: D1 to D2.
+- Decisions: D1 to D3.
 - Files: those above, `docs/plans/engine-coverage.md` (note 17), `docs/wiki/editor/import.md`.
 - Open questions: none.
