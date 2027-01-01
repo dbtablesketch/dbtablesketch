@@ -115,6 +115,16 @@ function ExampleSection({ example }: { example: SearchPageExample }) {
           <ExampleDiagram {...example} />
         </figure>
       </div>
+      {example.importLog?.map((message) => (
+        <p
+          key={message}
+          className="mt-4 max-w-3xl text-sm text-fd-muted-foreground"
+          data-import-log
+        >
+          When you open the example, the app tells you what it changed:{" "}
+          <span className="font-mono text-fd-foreground wrap-anywhere">{message}</span>
+        </p>
+      ))}
     </section>
   );
 }

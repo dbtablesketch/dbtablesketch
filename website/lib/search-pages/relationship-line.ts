@@ -20,9 +20,11 @@ export type RelationshipLine = {
 
 type Side = "left" | "right";
 
-/** The table and the row that `orders.customer_id` names. */
+/** The table and the row that `orders.customer_id` or `sales.orders.customer_id` names. */
 function rowOf(reference: string, tables: readonly ExampleTable[]) {
-  const [tableName, columnName] = reference.split(".");
+  const columnStart = reference.lastIndexOf(".");
+  const tableName = reference.slice(0, columnStart);
+  const columnName = reference.slice(columnStart + 1);
   const table = tables.find((candidate) => candidate.name === tableName);
   const rowIndex = table?.columns.findIndex((column) => column.name === columnName) ?? -1;
   if (table === undefined || rowIndex < 0) {

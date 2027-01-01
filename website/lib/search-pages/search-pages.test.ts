@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import type { Diagram } from "@dbtablesketch/core-protocol";
+import type { Column, Diagram } from "@dbtablesketch/core-protocol";
 import { inProcessTransport } from "@dbtablesketch/core-protocol/conformance";
 
 import { CoreClient } from "../../../apps/web/src/lib/core/core-client";
@@ -14,14 +14,19 @@ import { createTypescriptCore } from "../../../apps/web/src/lib/core/ts-core/ind
 import { docsPageOrder } from "../docs/docs-page-order";
 import { appPageLink, exampleLink } from "./example-link";
 import { exampleBoard, relationshipLine } from "./relationship-line";
-import { type SearchPageExample, searchPages } from "./search-pages";
+import { type SearchPage, type SearchPageExample, searchPages } from "./search-pages";
+import { createWasmCoreInProcess, hasWasmCore } from "./wasm-core-in-process";
 
 const websiteFolder = join(import.meta.dir, "..", "..");
 const repositoryRoot = join(websiteFolder, "..");
 
+/** DBML is read by the WebAssembly core alone, which a laptop without a Rust build does not have. */
+const canBeRead = ({ format }: SearchPageExample) => format === "ddl" || hasWasmCore;
+
 /** The example as the app reads it from its link: a new diagram with the text imported. */
 async function readByCore({ format, dialect, text }: SearchPageExample) {
-  const client = new CoreClient(inProcessTransport(createTypescriptCore()));
+  const core = format === "ddl" ? createTypescriptCore() : await createWasmCoreInProcess();
+  const client = new CoreClient(inProcessTransport(core));
   try {
     await client.request("new", { name: "Example", dialect });
     const reading = await client.request("import.parse", {
@@ -40,6 +45,53 @@ async function readByCore({ format, dialect, text }: SearchPageExample) {
     client.close();
   }
 }
+
+/** A column's type as the canvas shows it: `int unsigned`, `enum('held','paid')`. */
+function shownType({ type, unsigned }: Column, enumNames: ReadonlyMap<string, string>): string {
+  if ("values" in type && type.values) {
+    return `${type.name}(${type.values.map((value) => `'${value}'`).join(",")})`;
+  }
+  return `${columnTypeText(type, enumNames)}${unsigned ? " unsigned" : ""}`;
+}
+
+/** Everything a page says in its own words, without names, commands and the example's text. */
+function textsOf(searchPage: SearchPage): string[] {
+  const { example, steps, limits, questions, docsPages } = searchPage;
+  return [
+    searchPage.description,
+    searchPage.heading,
+    searchPage.intro,
+    searchPage.ownStart.label,
+    example.title,
+    example.description,
+    example.text,
+    steps.title,
+    steps.description,
+    ...steps.steps.flatMap((step) => [step.title, step.description]),
+    limits.title,
+    limits.description,
+    limits.keptTitle,
+    ...limits.kept,
+    limits.leftOutTitle,
+    ...limits.leftOut,
+    ...questions.flatMap(({ question, answer }) => [question, answer]),
+    ...docsPages.map(({ label }) => label),
+  ];
+}
+
+/** The sentences of a text, in lower case and without the signs around them. */
+function sentencesOf(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[.?!:;]\s+/)
+    .map((sentence) => sentence.replace(/[.?!:;]$/, "").trim())
+    .filter((sentence) => sentence.split(/\s+/).length >= 4);
+}
+
+// The checks above skip DBML on a laptop without the modules; CI always has them.
+test.skipIf(!process.env.CI)("the WebAssembly core is there to read the DBML examples", () => {
+  expect(hasWasmCore).toBe(true);
+});
 
 for (const searchPage of searchPages) {
   const { example } = searchPage;
@@ -78,54 +130,79 @@ for (const searchPage of searchPages) {
     expect(searchPage.questions).toHaveLength(3);
   });
 
-  test(`${searchPage.path} draws what the app reads from its example`, async () => {
-    const { reading, schema } = await readByCore(example);
-    expect(reading.warnings).toEqual([]);
-    expect(reading.skipped).toEqual([]);
+  test.skipIf(!canBeRead(example))(
+    `${searchPage.path} draws what the app reads from its example`,
+    async () => {
+      const { reading, schema } = await readByCore(example);
+      expect(reading.warnings.map(({ message }) => message)).toEqual(example.importLog ?? []);
+      expect(reading.skipped).toEqual([]);
 
-    const enumNames = new Map(schema.enums.map((namedEnum) => [namedEnum.id, namedEnum.name]));
-    const nameOf = ({ table_id, column_ids }: { table_id: string; column_ids: string[] }) => {
-      const table = schema.tables.find((candidate) => candidate.id === table_id);
-      const column = table?.columns.find((candidate) => candidate.id === column_ids[0]);
-      return `${table?.name}.${column?.name}`;
-    };
-    const relationships = schema.relationships.map(({ from, to }) => ({
-      from: nameOf(from),
-      to: nameOf(to),
-    }));
-    const foreignKeys = new Set(relationships.map(({ from }) => from));
-    const byFrom = (first: { from: string }, second: { from: string }) =>
-      first.from.localeCompare(second.from);
-    expect(relationships.sort(byFrom)).toEqual([...example.relationships].sort(byFrom));
+      const enumNames = new Map(schema.enums.map((namedEnum) => [namedEnum.id, namedEnum.name]));
+      const schemaNames = new Map(schema.schemas.map(({ id, name }) => [id, name]));
+      const shownName = ({ name, schema_id }: { name: string; schema_id: string | null }) =>
+        schema_id === null ? name : `${schemaNames.get(schema_id)}.${name}`;
+      const nameOf = ({ table_id, column_ids }: { table_id: string; column_ids: string[] }) => {
+        const table = schema.tables.find((candidate) => candidate.id === table_id);
+        const column = table?.columns.find((candidate) => candidate.id === column_ids[0]);
+        return `${table && shownName(table)}.${column?.name}`;
+      };
+      const relationships = schema.relationships.map(({ from, to }) => ({
+        from: nameOf(from),
+        to: nameOf(to),
+      }));
+      const foreignKeys = new Set(relationships.map(({ from }) => from));
+      const byFrom = (first: { from: string }, second: { from: string }) =>
+        first.from.localeCompare(second.from);
+      expect(relationships.sort(byFrom)).toEqual([...example.relationships].sort(byFrom));
 
-    const drawnTables = new Map(
-      example.tables.map(({ name, columns }) => [
+      const drawnTables = new Map(
+        example.tables.map(({ name, columns }) => [
+          name,
+          columns.map((column) => ({ ...column, key: column.key ?? null })),
+        ]),
+      );
+      const readTables = new Map(
+        schema.tables.map((table) => [
+          shownName(table),
+          table.columns.map((column) => ({
+            name: column.name,
+            type: shownType(column, enumNames),
+            key: primaryKeyColumnIds(table).includes(column.id)
+              ? ("primary" as const)
+              : foreignKeys.has(`${shownName(table)}.${column.name}`)
+                ? ("foreign" as const)
+                : null,
+          })),
+        ]),
+      );
+      expect(drawnTables).toEqual(readTables);
+
+      const readGroups = schema.groups.map(({ id, name }) => ({
         name,
-        columns.map((column) => ({ ...column, key: column.key ?? null })),
-      ]),
-    );
-    const readTables = new Map(
-      schema.tables.map((table) => [
-        table.name,
-        table.columns.map((column) => ({
-          name: column.name,
-          type: columnTypeText(column.type, enumNames),
-          key: primaryKeyColumnIds(table).includes(column.id)
-            ? ("primary" as const)
-            : foreignKeys.has(`${table.name}.${column.name}`)
-              ? ("foreign" as const)
-              : null,
-        })),
-      ]),
-    );
-    expect(drawnTables).toEqual(readTables);
-  });
+        tableNames: schema.tables.filter((table) => table.group_id === id).map(shownName),
+      }));
+      expect((example.groups ?? []).map(({ name, tableNames }) => ({ name, tableNames }))).toEqual(
+        readGroups,
+      );
+      expect((example.notes ?? []).map(({ text }) => text)).toEqual(
+        schema.notes.map(({ content }) => content),
+      );
+    },
+  );
 
   test(`${searchPage.path} keeps its diagram on the board`, () => {
     for (const { left, width, top } of example.tables) {
       expect(left).toBeGreaterThanOrEqual(0);
       expect(top).toBeGreaterThanOrEqual(0);
       expect(left + width).toBeLessThanOrEqual(exampleBoard.width);
+    }
+    for (const { tableNames, left, top, width, height } of example.groups ?? []) {
+      expect(left + width).toBeLessThanOrEqual(exampleBoard.width);
+      expect(top + height).toBeLessThanOrEqual(exampleBoard.height);
+      for (const table of example.tables) {
+        const isInside = table.left > left && table.left + table.width < left + width;
+        expect(isInside, `${table.name} inside the group`).toBe(tableNames.includes(table.name));
+      }
     }
     for (const relationship of example.relationships) {
       const { path } = relationshipLine(relationship, example.tables);
@@ -141,6 +218,19 @@ test("no two search pages have an address, a title, a description or a heading i
       searchPages.length,
     );
   }
+});
+
+test("no two search pages share a paragraph, a list entry or a sentence", () => {
+  const pagesOfText = new Map<string, Set<string>>();
+  for (const searchPage of searchPages) {
+    for (const text of textsOf(searchPage)) {
+      for (const part of [text.toLowerCase(), ...sentencesOf(text)]) {
+        pagesOfText.set(part, (pagesOfText.get(part) ?? new Set()).add(searchPage.id));
+      }
+    }
+  }
+  const sharedTexts = [...pagesOfText].filter(([, pageIds]) => pageIds.size > 1);
+  expect(sharedTexts.map(([text, pageIds]) => `${[...pageIds].join(", ")}: ${text}`)).toEqual([]);
 });
 
 test("the links into the app name the database, encode the text, and go through the app's first page", () => {

@@ -17,6 +17,13 @@ for (const searchPage of searchPages) {
       await page.goto(`${checkoutPath}${path}`);
       await page.getByRole("link", { name: "Open the example" }).click();
       await expect(page).toHaveURL((url) => url.pathname.startsWith(`${checkoutPath}/app/d/`));
+      if (example.importLog !== undefined) {
+        const importLog = page.locator("[data-opened-link-log]");
+        for (const message of example.importLog) {
+          await expect(importLog).toContainText(message);
+        }
+        await importLog.locator("[data-slot=dialog-footer]").getByRole("button").click();
+      }
       await expect(
         page.getByRole("button", {
           name: `Dialect: ${dialectNames[example.dialect]}. Change the dialect`,
@@ -48,6 +55,7 @@ for (const searchPage of searchPages) {
       for (const { name } of example.tables) {
         await expect(diagram).toHaveAccessibleName(new RegExp(`\\b${name}\\b`));
       }
+      await expect(page.locator("[data-import-log]")).toHaveCount(example.importLog?.length ?? 0);
       await expect(page.locator("#steps ol > li")).toHaveCount(3);
       await expect(page.locator("#limits ul > li")).toHaveCount(
         searchPage.limits.kept.length + searchPage.limits.leftOut.length,
