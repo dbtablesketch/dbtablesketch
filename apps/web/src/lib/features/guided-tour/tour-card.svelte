@@ -3,7 +3,7 @@
   // it away.
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
-  import { tourMessages } from "#lib/i18n/tour-messages.ts";
+  import { tourCardMessages } from "#lib/i18n/tour-card-messages.ts";
 
   type Props = { onStart: () => void; onDecline: () => void };
 
@@ -17,11 +17,11 @@
   class="flex flex-col gap-4 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
 >
   <div>
-    <h2 id={headingId} class="font-medium">{tourMessages.card.title}</h2>
-    <p class="mt-1 text-sm text-muted-foreground">{tourMessages.card.text}</p>
+    <h2 id={headingId} class="font-medium">{tourCardMessages.title}</h2>
+    <p class="mt-1 text-sm text-muted-foreground">{tourCardMessages.text}</p>
   </div>
   <div class="flex shrink-0 flex-wrap gap-2">
-    <Button size="sm" onclick={onStart}>{tourMessages.card.start}</Button>
-    <Button size="sm" variant="ghost" onclick={onDecline}>{tourMessages.card.decline}</Button>
+    <Button size="sm" onclick={onStart}>{tourCardMessages.start}</Button>
+    <Button size="sm" variant="ghost" onclick={onDecline}>{tourCardMessages.decline}</Button>
   </div>
 </section>

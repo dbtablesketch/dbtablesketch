@@ -56,6 +56,7 @@
   import type { ServerStorage } from "#lib/storage/server-storage.ts";
   import { useDiagramPlace } from "#lib/storage/storage-context.ts";
 
+  import DashboardTourOffer from "./dashboard-tour-offer.svelte";
   import DashboardPage from "./dashboard-page.svelte";
   import { provideDashboardState, urlForView, viewFromUrl } from "./dashboard-state.svelte.ts";
   import { FoldersState } from "./folders-state.svelte.ts";
@@ -95,6 +96,9 @@
   );
   // svelte-ignore state_referenced_locally
   const dashboard = provideDashboardState(serverStorage, undefined, folders);
+
+  /** Known once the account menu has asked who is signed in. */
+  let accountId = $state<string | null>(null);
 
   let isNewDiagramOpen = $state(false);
   /** The launchpad's start and file when a file was dropped on the page (DM-07.5). */
@@ -396,7 +400,18 @@
       >
     </Button>
   {/snippet}
-  {#snippet cornerButton()}<AccountMenu />{/snippet}
+  {#snippet cornerButton()}
+    <AccountMenu onUserRead={(user) => (accountId = user.id)} />
+  {/snippet}
+  {#snippet offer()}
+    {#if accountId !== null}
+      <DashboardTourOffer
+        {accountId}
+        teams={teamList.view.kind === "ready" ? teamList.view.teams : null}
+        listDashboard={(listedPlace) => serverStorage.listDashboard(listedPlace)}
+      />
+    {/if}
+  {/snippet}
   <div class="mb-4">
     <PlaceSwitcher
       place={dashboard.place}

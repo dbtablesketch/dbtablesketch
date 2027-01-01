@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 In the design preview (2027-01-01; CI on its commit still open)
 - [x] Part 2 A page that keeps nothing (2027-01-01; committed and not pushed, so CI has not run on it)
 - [x] Part 3 Every step at its control (2027-01-01; committed and not pushed, so CI has not run on it)
-- [ ] Part 4 The card, the keyboard, and ready
+- [x] Part 4 The card, the keyboard, and ready (2027-01-01; built, not ready: committed and not pushed, so CI has not run on it and the pull request is still a draft; what is left is in Handoff)
 
 ## Decisions
 
@@ -98,20 +98,34 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D19 (2027-01-01, part 3): the control is measured after a change of the document (a `MutationObserver`), a resize or a scroll, at most once per frame, in place of in each frame.
 - D20 (2027-01-01, part 3): `narrowStop` is `standInStop`, pointed at whenever the step's own control is not on the page or, for a line, outside of what the canvas shows. The relationship's is the canvas.
 - D21 (2027-01-01, part 3): every line of the canvas has the mark, and the canvas moves to the tables customers and orders, found by name. The step then points at the first line that is in view, which may be another one than theirs. Reason: the text is true of each, and the page knows a relationship only by its id.
+- D22 (2027-01-01, part 4): the playground (`/draw` on a server) has no card. Reason: NV-10.1 names a browser in static mode and somebody signed in, and `/tour` on a server would send a visitor to the sign-in page.
+- D23 (2027-01-01, part 4): on a server the card is for an account that can open no diagram at all. The dashboard knows only the place it shows, so the other places (Personal, Shared with me, each team) are asked for their lists, one after the other until one has a diagram, and only while the card is unanswered and the shown place is empty. Everybody else keeps the one list request of DM-01.1. When a place cannot be read there is no card on that visit.
+- D24 (2027-01-01, part 4): the account's id comes from the account menu, which asks who is signed in anyway (`onUserRead`), so the page sends no request of its own for it.
+- D25 (2027-01-01, part 4): the focus goes to the bubble itself and not to its title. Reason: a screen reader then says the title, "3 of 9" and the text as the dialog's name and description. At the end, which has more to choose from, it goes to the title.
+- D26 (2027-01-01, part 4): Tab and Shift+Tab stay among the bubble's buttons. The bubble is a region of the editor (`data-editor-region="tour"`), the last one, so F6 and Shift+F6 leave it and come back. Escape skips the tour from anywhere.
+- D27 (2027-01-01, part 4): the card's words are in a file of their own, `tour-card-messages.ts`, so the start page loads none of the tour's.
 
 ## Handoff
 
-- Done: part 3. `/tour` has all nine steps, and ten on a server, on the real editor; the texts were compared with `docs/wiki/` and the code again. Only the one about sharing changed: it says what Share does for a diagram of one's own, and that here it makes a link that holds the example (D16).
-- **Committed and not pushed**, as part 2. Before the end the checks of `5a75722e` were looked at again: 25 passed, 25 still pending, none failed, so there was nothing to fix. The adviser reads the rest, then pushes.
-- Run here and passing: eslint on the changed files, and the unit tests of `features/guided-tour/` (with the new `editor-tour-stage.svelte.test.ts`: each step at 360, 800 and 1440 px puts the panels, the selection and the canvas back) and of the viewport state.
-- Not run: svelte-check, every Playwright test and the builds, for parts 2 and 3. New here: `tests/e2e/guided-tour-steps.spec.ts` (every step at 360, 768 and 1440 px, the editor afterwards, a moved canvas, deleted tables, the end) and `tests/server/guided-tour-steps.spec.ts` (ten steps at 360 and 1440 px). Changed: `guided-tour-preview.spec.ts` takes `measureStep` and the lists of steps from `guided-tour-pages.ts`. Nobody has opened `/tour` in a browser yet.
-- Look first, if CI fails: at 360 px whether a whole line is above the bubble, and the test that deletes every table with Select all and Delete, which was written from the code alone.
-- Checked by the adviser on the Handoff, D17 to D21 and the way into the editor were read; nothing of this part has run in CI
-- Left: part 4, and the Done when of this part that every check passes, which waits for the push.
-- For part 4: each step's bubble takes the focus already, as a dialog labelled by its title and described by its number and text, and nothing of the bubble moves with an animation. The canvas goes to the relationship at once, and glides back when the step is left unless motion is reduced. While the bubble has the focus the editor's shortcuts rest, as in every dialog. The bubble is now inside the editor's element in the document, no longer after it. axe has run on no step yet, only on the end and the card. `app-prefetch.ts` does not load `/tour`, since `offline-app` changes that file: without a network the tour does not open.
-- What `/tour` keeps, and where: D13 to D15. View > Theme and the system clipboard are the two things that outlast it.
-- This branch merges after `feat/merge-changes` (merged in at `fba38952`). `offline-app` is not in it; the changes in `diagram-editor.svelte` are the property and the line that draws it.
-- The changelog has its line and the landing page's comparison its row, both from part 2.
-- Decisions: D1 to D21.
-- Files: `apps/web/src/lib/features/guided-tour/` (`tour-over-editor.svelte`, `editor-tour-stage.ts`, `layout-tour-stage.ts`, `watch-page-layout.ts`), `features/design-preview/preview-tour-stage.ts`, `features/shell/diagram-editor.svelte`, `apps/web/tests/e2e/guided-tour-pages.ts`.
+- Done: part 4 is built. The card is on both start pages between the list and the templates, the tour goes by keyboard (D25, D26), the end takes the focus at its title, and `scripts/bundle-size.ts` fails a static or a server build in which another page than `/tour` loads a part of the tour.
+- **Committed and not pushed**, as parts 2 and 3, and `gh pr ready` has not run. On `5a75722e` the checks were looked at again: 36 passed, 25 still queued, none failed, so there was nothing to fix.
+- Run here and passing: prettier and eslint on the changed files, the unit tests of `features/guided-tour/`, `features/dashboard/` and `storage-names.test.ts`, and `scripts/bundle-size.test.ts`.
+- Not run: svelte-check, every Playwright test and the builds, for parts 2 to 4. Nobody has opened the card or `/tour` in a browser yet.
+- Left for the last look:
+  1. Merge develop in once `merge-changes` and `offline-app` are there.
+  2. `/tour` into `app-prefetch.ts` (`preloadCode("/tour")`), if it is still wanted beside the worker of `offline-app`. The Known facts of part 4 say both that the idle prefetch does not load the tour and that this line is left to add. With it the test "the start page and the editor load no file with the tour's code" fails as it is written, since it waits for the prefetch.
+  3. Push, every check green, put `~/prefetch/dbtablesketch/guided-tour/body.md` into #1547, then `gh pr ready 1547`.
+- Look first, if CI fails: axe on the steps (the whole page is checked, the dimmed editor too; a finding of the editor's own is left out by its region and not by the rule), the count of canvas places with reduced motion, and `firstLoadGzipBytes` (182,224 of 190,000 on develop at `61d68c71`; the card's share is not measured).
+- Known gap: with reduced motion the end's dialog does not fade, but the page's dimming behind it does for 100 ms, as behind every dialog. It is the shared `dialog-overlay.svelte`, which this task left alone.
+- The tests by criterion, none of which has run in CI but those of part 1:
+  - NV-10.1: `e2e/guided-tour-card.spec.ts`, `server/guided-tour-card.spec.ts`
+  - NV-10.2: `e2e/guided-tour-from-help.spec.ts`, `server/guided-tour.spec.ts`
+  - NV-10.3: `e2e/guided-tour-keeps-nothing.spec.ts`, `e2e/guided-tour-no-agent-tools.spec.ts`, `server/guided-tour.spec.ts`
+  - NV-10.4 and NV-10.5: `e2e/guided-tour-steps.spec.ts`, `server/guided-tour-steps.spec.ts`, and `e2e/guided-tour-preview.spec.ts` for the preview
+  - NV-10.6: `e2e/guided-tour-keyboard.spec.ts`, `scripts/bundle-size.test.ts`
+- For `offline-app`: this part adds to `browser-diagram-list.svelte` two imports, one constant and the snippet `offer`, and to `start-page-frame.svelte` the snippet's place.
+- What `/tour` keeps, and where: D13 to D15. View > Theme and the system clipboard are the two things that outlast it. The card's answer is under `dbtablesketch.tour-offer`, on a server with the account's id behind it.
+- The changelog's line names the card now, `11-ui-architecture.md` has the card and the keyboard, and the comparison's row is from part 2.
+- Decisions: D1 to D27.
+- Files: `apps/web/src/lib/features/guided-tour/` (`tour-offer.svelte.ts`, `tour-offer-card.svelte`, `tour-step-bubble.svelte`, `tour-end.svelte`), `features/dashboard/` (`dashboard-tour-offer.svelte`, `has-any-diagram.ts`), `scripts/bundle-size.ts`.
 - Open questions: none.

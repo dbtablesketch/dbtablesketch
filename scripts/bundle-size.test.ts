@@ -8,6 +8,7 @@ import {
   bundleProblems,
   bundleSizes,
   discussionsPanel,
+  guidedTourProblems,
   liveCoreProblems,
   liveCoreSizeProblems,
   proposalsPanel,
@@ -279,6 +280,46 @@ describe("the Proposals panel", () => {
     expect(serverPanelTraces(writeBuild("no-proposals", fakeBuild), proposalsPanel)).toEqual([]);
     const withPanel = writeBuild("static-with-proposals", serverBuild);
     expect(serverPanelTraces(withPanel, proposalsPanel)).toHaveLength(3);
+  });
+});
+
+describe("the guided tour", () => {
+  const tourBuild = {
+    ...fakeBuild,
+    "_app/immutable/entry/app.page.js":
+      'import"../chunks/shared.js";const dictionary={"/":[1],"/d/[id]":[2],"/tour":[3,[4]]};',
+    "_app/immutable/nodes/3.page.js": 'import"../chunks/tour.js";export const page=1;',
+    "_app/immutable/nodes/4.layout.js": 'export const storage="There is no store ";',
+    "_app/immutable/chunks/tour.js":
+      'export const tour="data-tour-step",end="Ready for your own diagram?";',
+  };
+
+  test("NV-10.6 a build in which only its own page loads it is no problem", () => {
+    expect(guidedTourProblems(writeBuild("tour-apart", tourBuild))).toEqual([]);
+  });
+
+  test("NV-10.6 a part that another page loads is a problem", () => {
+    const withEditor = writeBuild("tour-with-editor", {
+      ...tourBuild,
+      "_app/immutable/chunks/lazy.js": 'import"./tour.js";export const lazy=1;',
+    });
+    expect(guidedTourProblems(withEditor)).toEqual(
+      ["steps", "words"].map(
+        (partName) =>
+          `_app/immutable/chunks/tour.js has the guided tour: ${partName}, and is loaded with another page than /tour (NV-10.6)`,
+      ),
+    );
+  });
+
+  test("NV-10.6 a build without the tour or a part of it fails loudly", () => {
+    expect(() => guidedTourProblems(writeBuild("no-tour", fakeBuild))).toThrow(
+      'no route for "/tour"',
+    );
+    const withoutWords = writeBuild("tour-without-words", {
+      ...tourBuild,
+      "_app/immutable/chunks/tour.js": 'export const tour="data-tour-step";',
+    });
+    expect(() => guidedTourProblems(withoutWords)).toThrow("the guided tour: words");
   });
 });
 

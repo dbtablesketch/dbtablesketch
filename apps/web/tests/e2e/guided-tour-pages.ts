@@ -1,5 +1,5 @@
 // Steps on the guided tour's page (NV-10), for the static build and for a server.
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import { tableCount } from "./canvas-behavior-pages";
 import { waitForCanvas } from "./canvas-diagrams";
@@ -12,6 +12,34 @@ export const tourEnd = (page: Page) =>
 export const tourLitArea = (page: Page) => page.locator("[data-tour-lit-area]");
 export const tourButton = (page: Page, name: string) =>
   tourBubble(page).getByRole("button", { name });
+
+/** The tour's offer on a start page (NV-10.1). */
+export const tourCard = (page: Page) =>
+  page.getByRole("region", { name: "New here? Take the tour" });
+
+/** Notes from the page's first moment on whether the card was ever on it, also for a moment only. */
+export async function watchForTourCard(page: Page): Promise<() => Promise<boolean>> {
+  await page.addInitScript(() => {
+    const noted = window as unknown as { hasShownTourCard: boolean };
+    noted.hasShownTourCard = false;
+    new MutationObserver(() => {
+      noted.hasShownTourCard ||= document.querySelector("[data-tour-card]") !== null;
+    }).observe(document, { subtree: true, childList: true });
+  });
+  return () =>
+    page.evaluate(() => (window as unknown as { hasShownTourCard: boolean }).hasShownTourCard);
+}
+
+/** The card stands between the list and the templates, over nothing, and nothing opened by itself. */
+export async function expectTourCardInItsPlace(page: Page, aboveIt: Locator): Promise<void> {
+  await expect(tourCard(page)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const above = (await aboveIt.boundingBox())!;
+  const card = (await tourCard(page).boundingBox())!;
+  const templates = (await page.getByRole("heading", { name: "Templates" }).boundingBox())!;
+  expect(card.y).toBeGreaterThanOrEqual(above.y + above.height);
+  expect(templates.y).toBeGreaterThanOrEqual(card.y + card.height);
+}
 
 /** The steps in their order; the last one is only on a server. */
 export const stepTitles = [

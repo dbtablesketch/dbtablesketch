@@ -1,12 +1,6 @@
 // The words of the guided tour (NV-10), apart from en.ts: nothing that loads without the tour has them.
 // They say what the user docs say (docs/wiki/).
 export const tourMessages = {
-  card: {
-    title: "New here? Take the tour",
-    text: "It shows the editor on an example, in a few minutes.",
-    start: "Start the tour",
-    decline: "No thanks",
-  },
   stepCount: (stepNumber: number, stepTotal: number) => `${stepNumber} of ${stepTotal}`,
   back: "Back",
   next: "Next",

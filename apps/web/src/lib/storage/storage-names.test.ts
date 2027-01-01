@@ -36,6 +36,8 @@ const todaysNames = [
   "dbtablesketch.sql-formatter",
   "dbtablesketch.storage-persistence",
   "dbtablesketch.tool-text",
+  "dbtablesketch.tour-offer",
+  "dbtablesketch.tour-offer.${accountId}",
   "dbtablesketch.unchanged-template-diagrams",
   "dbtablesketch.view-preferences",
   "dbtablesketch.viewport.${diagramId}",

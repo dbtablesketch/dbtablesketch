@@ -49,6 +49,8 @@
     cornerButton?: Snippet;
     /** Shown under the heading's buttons. */
     note?: Snippet;
+    /** Shown between the list and the templates: the guided tour, for somebody without a diagram. */
+    offer?: Snippet;
     /** The list. */
     children: Snippet;
   };
@@ -64,6 +66,7 @@
     barButton,
     cornerButton,
     note,
+    offer,
     children,
   }: Props = $props();
 
@@ -155,6 +158,8 @@
         <h2 id="saved-diagrams-heading" class="sr-only">{messages.yourDiagrams}</h2>
         {@render children()}
       </section>
+
+      {@render offer?.()}
 
       <TemplateSection onChoose={onTemplateChosen} />
 

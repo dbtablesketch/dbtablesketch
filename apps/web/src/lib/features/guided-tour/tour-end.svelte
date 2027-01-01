@@ -15,6 +15,7 @@
   };
 
   let { isOpen, startPagePath, onNewDiagram, onClose }: Props = $props();
+  let titleElement = $state<HTMLElement | null>(null);
 </script>
 
 <Dialog.Root
@@ -25,9 +26,18 @@
     }
   }}
 >
-  <Dialog.Content>
+  <!-- The title takes the focus, so the end is read out from its beginning as each step is. -->
+  <Dialog.Content
+    class="motion-reduce:animate-none!"
+    onOpenAutoFocus={(event) => {
+      event.preventDefault();
+      titleElement?.focus();
+    }}
+  >
     <Dialog.Header>
-      <Dialog.Title>{tourMessages.end.title}</Dialog.Title>
+      <Dialog.Title bind:ref={titleElement} tabindex={-1} class="outline-none"
+        >{tourMessages.end.title}</Dialog.Title
+      >
       <Dialog.Description class="text-sm text-muted-foreground">
         {tourMessages.end.text}
       </Dialog.Description>
