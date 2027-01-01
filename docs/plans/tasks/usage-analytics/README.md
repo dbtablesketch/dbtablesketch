@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/usage-analytics` | 2027-01-01 |
 | Branch | `feat/usage-analytics` from `origin/develop` at `218fb910`; each part pulls it first | 2027-01-01 |
 | Commits | `<type>:[#1568] summary` | 2027-01-01 |
-| Pull request | PULL_REQUEST (draft; part 4 marks it ready) | 2027-01-01 |
+| Pull request | #1575 (draft; part 4 marks it ready) | 2027-01-01 |
 | CI | every part | 2027-01-01 |
 | Issues | feature #1568; part sub-issues #1571 to #1574 (label `part`) | 2027-01-01 |
 | Criteria | WS-11.1 to WS-11.6 (written by part 1), and WS-02.2 as reworded (tests name them; the adviser ticks them at the fold) | 2027-01-01 |
