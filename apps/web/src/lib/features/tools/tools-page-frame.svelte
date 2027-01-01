@@ -9,7 +9,7 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
   import { isServerMode } from "#lib/app-info.ts";
-  import AppLogo from "#lib/components/app-logo.svelte";
+  import AppName from "#lib/components/app-name.svelte";
   import SourceCodeFooter from "#lib/features/source-code/source-code-footer.svelte";
   import { messages } from "#lib/i18n/en.ts";
 
@@ -34,8 +34,7 @@
 
 <div class="flex min-h-dvh flex-col">
   <header class="flex h-14 items-center gap-3 border-b bg-card px-4 sm:px-6">
-    <AppLogo />
-    <span class="font-semibold tracking-tight">{messages.appName}</span>
+    <AppName />
     <div class="ml-auto">
       <ThemeToggle label={messages.toggleTheme} />
     </div>

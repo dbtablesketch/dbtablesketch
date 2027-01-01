@@ -1,9 +1,11 @@
 // The landing page for the first beta (WS-02, docs/plans/07-site.md): every section says only
 // what the static mode editor does today. Each test opens its own page.
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 import { exportFormats, importFormats, supportedDatabases } from "../../lib/landing/product-facts";
 import { aiSteps } from "../../lib/landing/ai-steps";
+import { landingQuestions } from "../../lib/landing/questions";
 import { showcaseSlides } from "../../lib/landing/showcase-slides";
 import { basePath, siteOrigin } from "../../playwright.config";
 import { expectPathname } from "./app-deep-links";
@@ -52,6 +54,7 @@ test.describe("Landing page", () => {
       "works-with",
       "features",
       ...((await hasShownRelease(page)) ? ["work-together", "compare"] : []),
+      "questions",
       "open-source",
     ]);
 
@@ -480,6 +483,45 @@ test.describe("Landing page", () => {
     await expect(worksWith.locator("[data-dialect-sql]:visible")).toContainText(
       "[public_id] uniqueidentifier NOT NULL UNIQUE",
     );
+  });
+
+  test("WS-02.1 a question opens by keyboard and leads to its docs page", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`${basePath}/`);
+    const section = page.locator("section#questions");
+    const questions = landingQuestions(await hasShownRelease(page));
+    await expect(section.locator("details")).toHaveCount(questions.length);
+    await expect(section.locator("details[open]")).toHaveCount(0);
+
+    for (const { id, question, answer, docsPath, docsLabel } of questions) {
+      const entry = section.locator(`[data-question="${id}"]`);
+      const answerText = entry.getByText(answer, { exact: true });
+      await expect(entry.getByRole("heading", { level: 3 })).toHaveText(question);
+      await expect(answerText).toBeHidden();
+      await entry.locator("summary").press("Enter");
+      await expect(answerText).toBeVisible();
+      await expect(entry.getByRole("link", { name: docsLabel })).toHaveAttribute(
+        "href",
+        `${basePath}${docsPath}`,
+      );
+    }
+
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      const results = await new AxeBuilder({ page })
+        .include("section#questions")
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
+      expect(results.violations, colorScheme).toEqual([]);
+    }
+
+    // Open answers fit the narrowest phone too.
+    await page.setViewportSize({ width: 280, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(280);
+
+    const firstQuestion = section.locator("details").first();
+    await firstQuestion.locator("summary").press("Enter");
+    await expect(firstQuestion).not.toHaveAttribute("open");
   });
 
   test("WS-02.1 the features section shows six cards of working features", async ({ page }) => {

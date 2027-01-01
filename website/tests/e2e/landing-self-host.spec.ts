@@ -47,6 +47,11 @@ test.describe("Landing page self-hosting", () => {
         editions.locator('[data-edition-features="server"] li').filter(discussionsChip),
       ).toHaveCount(1);
 
+      await expect(
+        workTogether.getByRole("link", { name: "How to run it with Docker" }),
+      ).toHaveAttribute("href", `${basePath}/docs/self-hosting/docker/`);
+      await expect(page.locator('[data-question="own-server"]')).toHaveCount(1);
+
       const dockerCommand = await workTogether.locator("[data-self-host-command]").innerText();
       expect(dockerCommand).toContain("docker run");
       await expect(
@@ -210,6 +215,9 @@ test.describe("Landing page self-hosting", () => {
       await expect(page.locator("section#work-together")).toHaveCount(0);
       await expect(page.locator("section#compare")).toHaveCount(0);
       await expect(page.locator("section#editions")).toHaveCount(0);
+      await expect(page.locator("section#questions")).toHaveCount(1);
+      await expect(page.locator('[data-question="own-server"]')).toHaveCount(0);
+      await expect(page.locator("section#questions")).not.toContainText("server of your own");
       await expect(page.getByRole("button", { name: /^Self-Hosted/ })).toHaveCount(0);
 
       await expect(page.locator("[data-self-host-command]")).toHaveCount(0);

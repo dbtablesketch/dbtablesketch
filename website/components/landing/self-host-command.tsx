@@ -6,7 +6,7 @@ import {
   serverAddress,
 } from "@/lib/download/download-commands";
 import type { ShownRelease } from "@/lib/download/shown-release";
-import { downloadPageUrl } from "@/lib/layout.shared";
+import { basePath, downloadPageUrl } from "@/lib/layout.shared";
 
 import { ArrowLinkButton } from "./arrow-link-button";
 import { selfHostedTint } from "./table-tint";
@@ -30,9 +30,12 @@ export function SelfHostCommand({ shownRelease }: { shownRelease: ShownRelease }
           ),
         }}
       />
-      <div className="mt-5 flex">
+      <div className="mt-5 flex flex-wrap gap-3">
         <ArrowLinkButton href={downloadPageUrl} tint={selfHostedTint}>
           Run your own server
+        </ArrowLinkButton>
+        <ArrowLinkButton href={`${basePath}/docs/self-hosting/docker/`} tint={selfHostedTint}>
+          How to run it with Docker
         </ArrowLinkButton>
       </div>
     </div>

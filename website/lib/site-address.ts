@@ -1,7 +1,8 @@
 import { basePath } from "./base-path";
 
 /**
- * The domain the site is found at (#1567), the one place to change it: search engines,
+ * The domain the site is found at (#1567). The app's page has it too, for its tags of shared links
+ * (apps/web/src/lib/page-sharing-tags.ts), and a test there compares the two. Search engines,
  * link previews, the sitemap and the files for AI agents all build their addresses from it. The
  * path below it comes from the Website workflow (`basePath`), and is empty on a domain of its own.
  */

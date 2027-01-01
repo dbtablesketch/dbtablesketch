@@ -23,7 +23,7 @@ export const siteOrigin = siteUrl.origin;
 // The live site has no fixture builds, so with SITE_URL these projects are left out. The builds
 // with the descriptions of the API and the tools (WS-08) have spec files of their own.
 const releaseSpecs =
-  /(docs-one-version|download-page|install-with-ai|landing-self-host|reference-absent|usage-question-absent)\.spec\.ts$/;
+  /(docs-one-version|download-page|install-with-ai|landing-self-host|landing-support|reference-absent|usage-question-absent)\.spec\.ts$/;
 const referenceSpecs = /reference-pages\.spec\.ts$/;
 const oneReferenceSpecs = /reference-one-file\.spec\.ts$/;
 // The website with made-up IDs of the usage analytics (WS-11); Google is a stand-in there.
