@@ -316,8 +316,12 @@ How the container works:
 - All three tags wait for the consent to `analytics_storage`
 
 Tag Manager imported the file without an error (owner, 2027-01-01). Its form follows
-published exports of 2024 and the API's reference. Not tried yet (verify): what
-Google really receives. The steps below end with that check.
+published exports of 2024 and the API's reference. What Google receives was read on
+the live site the same day: our page views and actions come as they should, but
+Google's tag sent a `page_view` of its own before them, with the browser's own address
+and title (#1582). The container's `send_page_view` comes too late for it. So our page
+gives the home page's address and name as defaults, and turns that page view off, with
+a `set` before the container is loaded (`load-container.ts`).
 
 ### Steps for the owner
 

@@ -156,3 +156,4 @@ start.
 | [guided-tour](guided-tour/README.md) | #1547 | NV-10 (a tour of the editor) |
 | [browser-tools-162](browser-tools-162/README.md) | #1566 | Bug #1562: the browser's new names for a page's tools (MC-08) |
 | [stable-release](stable-release/README.md) | #1555 | DR-08.4 to DR-08.6 and WS-03.4 (what the first stable release needs, and the docs of every feature) |
+| [usage-analytics](usage-analytics/README.md) | #1575 | WS-11 (visits and use counted, once the visitor agrees) |

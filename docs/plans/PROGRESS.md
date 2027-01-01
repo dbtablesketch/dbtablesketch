@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | 1.0.0, the first stable one, after `stable-release`; the adviser publishes it (owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://dbtablesketch.com/ (`shibbir.me/dbtablesketch/` and `shibbirweb.github.io/dbtablesketch/` redirect there) |
-| **Feature acceptance** | 320 / 339 features accepted, 1453 / 1453 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 320 / 340 features accepted, 1459 / 1459 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -241,11 +241,13 @@ storage model (D7), memory panel (D12, details 2026-12-10), rendering (D11, 2026
 Only what is open or needed next. Finished work and older log lines are
 in [HISTORY.md](HISTORY.md).
 
-- **Two requests of the owner go in before 1.0.0** (2027-01-01): the domain `dbtablesketch.com`
-  (#1567, #1570; the DNS records are set and the owner said on 2027-01-01 to switch; the pull
-  request merges together with the domain's setting in GitHub Pages), and Google Analytics on the
-  website and the Browser edition (#1568; waits for the measurement ID). Reason: browser storage
-  belongs to an address, and the stable app is built from the release's tag.
+- The site is at `https://dbtablesketch.com` (#1570) and counts visits and use with Google Analytics
+  once the visitor agrees (#1575; plan in `archive/usage-analytics/`). The owner has published the
+  container and set both IDs (2027-01-01). **Switched off the same evening** (`GOOGLE_ANALYTICS_ID`
+  is `not-set`; its value is in the container's stream): the check of the live site found a page view
+  that Google sends by itself, with a diagram's id in its address (#1582). Once the fix is in
+  `develop`: set the ID again, run the Website workflow, then `bun run check:live-analytics`, as
+  `07-site.md`, Usage analytics, says, and off again if it finds anything.
 - Milestone 0.5.0 is out as `0.1.0-beta.4` (#1505, 2027-01-01). **Every feature of 1.0.0 is merged
   and every criterion ticked** (1453 / 1453); the plans are in `archive/`. Next, by The way of a stable
   release in `08-releases.md`: a last beta, its features Accepted, the dry run of `stable`, then
@@ -289,8 +291,8 @@ in [HISTORY.md](HISTORY.md).
 - The landing, download and changelog pages are new (#1383 for #280, 2026-12-30, the
   owner's own work with a session). In its comparison of Browser and Self-Hosted the
   Browser picture names nobody and the other one has User 1 to User 3 (owner,
-  2026-12-30: real names look too personal). **For the owner**: name the site's sitemap in the
-  `robots.txt` of shibbir.me and in Search Console.
+  2026-12-30: real names look too personal). **For the owner**: name the site's sitemap
+  (`https://dbtablesketch.com/sitemap.xml`) in Search Console; the site's own `robots.txt` has it.
 - **The files for Linux, macOS and Windows come last** (owner, 2026-12-29, #1349;
   D33): until 1.0.0 the server comes with Docker alone. No pull request and no
   push to `develop` tests on Windows, and no beta has server files.
@@ -318,7 +320,7 @@ in [HISTORY.md](HISTORY.md).
   part issues #1334 to #1338; plan in `archive/webmcp/`): the open page lets an
   agent open a schema, read the diagram and suggest changes that a person
   applies; a switch in Preferences and the admin's `api_open` turn it off. **For
-  the owner**, nothing waits for it: register `https://shibbir.me` for WebMCP at
+  the owner**, nothing waits for it: register `https://dbtablesketch.com` for WebMCP at
   Chrome's origin trials and put the token into the repository variable
   `ORIGIN_TRIAL_TOKEN`; until then the tools need WebMCP turned on in
   `chrome://flags`.
@@ -541,3 +543,7 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   ticked, 1453 / 1453; eight plans archived.
 - 2027-01-01: The checks of the new domain (#1570) found one test that still named the old
   address (EX-14.3); mended.
+- 2027-01-01: The site moved to its own domain (#1570), and usage analytics merged (#1575): 6 criteria
+  ticked, 1459 / 1459; archived.
+- 2027-01-01: The check of the live site found a page view that Google sends by itself, with a diagram's
+  id (#1582). The counting is off until the fix, which the real container passed, is in `develop`.
