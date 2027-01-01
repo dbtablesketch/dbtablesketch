@@ -83,6 +83,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - `matching/`: `keep_known_text` (`keep_relationships`) gives each line the relationship that says the same, then the next on its columns, and drops a later line that the diagram has none for.
   - `edits/relationships.rs`: `relationship_said` is the match. A line that says what none of them does goes with the first one and does not take the next free one: every relationship in a read text has a line that says the same, so a free one still has its line to come.
 - Tests: the 51 of `dbml::edits` passed on the laptop, the 8 new ones of `duplicate_relationship_tests.rs` among them. Not run yet: everything else, with the new `typing_keeps_two_relationships_on_the_same_columns` in `code_mode/relationship_choice_tests.rs`, clippy, the size of the wasm files and the speed checks. CI on part 1's commit is still open: part 2 reads it first.
+- Checked by the adviser on the match, its use in all three places and the tests of each form were read; CI on the commit was still queued
 - Left: parts 2 and 3.
 - For part 2:
   - `places.rs` still finds the first of two by its columns.

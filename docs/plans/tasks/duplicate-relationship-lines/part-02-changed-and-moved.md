@@ -16,6 +16,9 @@ Everything else that looks for the line of a relationship finds the right one of
 - `places.rs` finds the relationship of a place in the code by its columns, with `find`, so it always gives the first of two.
 - `follow_blocks.rs` compares `linked_ends` of known and new relationships.
 - Where relationships are written is a setting of the diagram (CM-13): as `Ref` lines or in the column.
+- The lock of a diagram (#1519) is in develop now (`f90ff476`). Merge develop in first (`git merge origin/develop -m "chore:[#1530] merge develop into fix/duplicate-relationship-lines"`); part 3 needs it.
+- Decide the notice `LinkedBefore` as your Handoff says: told only for a line that the diagram has no relationship for. Say in Handoff what a person reads in each case.
+- Begin with the check runs of `09c49ea7`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
