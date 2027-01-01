@@ -148,3 +148,11 @@ start.
 | [follow-and-draw-together](follow-and-draw-together/README.md) | #1482 | RT-08 and RT-09 (follow a person, and draw together while presenting; its Handoff has the measurements and the owner's looks) |
 | [own-ai-key](own-ai-key/README.md) | #1512 | AI-13 (a person's own AI key on a server) |
 | [diagram-lock](diagram-lock/README.md) | #1519 | DM-12 (lock a diagram, and read-only for one tab) |
+| [steady-speed](steady-speed/README.md) | #1503 | Bug #1485: speed tests that missed without a reason (AI-03.4, PR-03.7, PF-01.5), and drawing near the view's edge |
+| [duplicate-relationship-lines](duplicate-relationship-lines/README.md) | #1534 | Bug #1530: the code of a second relationship on the same columns |
+| [merge-changes](merge-changes/README.md) | #1528 | PG-19 (merge changes made elsewhere) |
+| [steady-zoom](steady-zoom/README.md) | #1561 | Bug #1557: a change of the zoom styles only what it changes (RT-08.7) |
+| [offline-app](offline-app/README.md) | #1542 | PG-18 (install the app and use it offline) |
+| [guided-tour](guided-tour/README.md) | #1547 | NV-10 (a tour of the editor) |
+| [browser-tools-162](browser-tools-162/README.md) | #1566 | Bug #1562: the browser's new names for a page's tools (MC-08) |
+| [stable-release](stable-release/README.md) | #1555 | DR-08.4 to DR-08.6 and WS-03.4 (what the first stable release needs, and the docs of every feature) |

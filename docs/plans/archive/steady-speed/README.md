@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue steady-speed part N from docs/plans/tasks/steady-speed/README.md.
+Continue steady-speed part N from docs/plans/archive/steady-speed/README.md.
 ```
 
 The session then:
@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 A miss names its cause (2027-01-01; CI on its last commit is still open)
 - [x] Part 2 A long answer keeps less (2027-01-01; the test passed in 72 of 72 repeats, its room is small, see Handoff)
 - [x] Part 3 A review that follows does less (2027-01-01; no task over 50 ms in 48 of 48 repeats, CI on its last code commit is still open)
-- [ ] Part 4 Presenting with room, and ready
+- [x] Part 4 Presenting, and ready (2027-01-01; PF-01.5 failed in none of 40 repeats but got no more room, D9; every check on `4aa95070` passed, the pull request is ready)
 
 ## Decisions
 
@@ -82,17 +82,19 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D6 (2027-01-01, part 3): a newer review is drawn on the canvas of the one before, in place of a new canvas for each, as the shared view does (`showReopenedDocument`). Reason: in CI's trace of a review that follows (`ec1809c4`, one run) making the canvas again were the tasks of 26 to 32 ms of each review, with 23 ms of styling after it, and its old elements are what the collector has to mark. What a person sees of it: what they selected in the review stays selected. No line in the changelog: the review of changes is under its Unreleased still, and its lines stay right.
 - D7 (2027-01-01, part 3): step 1 of part 3's Code, looking less often than once a second, is not taken. Reason: the trace names the work of each review, which the other steps take out, and the person would wait longer for what others change.
 - D8 (2027-01-01, part 3): while a review or compare mode covers the editor, its Issues list, Tables list, command palette and minimap keep what they had and are worked out once when it is uncovered (`heldWhile`). Reason: in the trace each change of somebody else cost a task of 5 to 8 ms and some 3 MB there, ten a second, for an editor that is invisible and inert then; that had become more garbage than the review itself. The index, the render cache and all that an action reads stay current.
-- D9 (2027-01-01, part 4): tables and lines are not put on the page ahead of a moving view. Reason: step 1's remedy, fewer of them in one frame, was built and measured against the app before it on the same runners: as many misses, and a longest task of 49 ms in place of 37 in profiled runs; in half of the profiled runs of the app before, the longest task brought in next to no tables. The commits `83ca6566` to `651b5027` have it.
+- D9 (2027-01-01, part 4): tables and lines are not put on the page ahead of a moving view. Reason: step 1's remedy, fewer of them in one frame, was built and measured against the app before it on the same runners: 2 of 40 repeats of PF-01.5 failed with it and none without, and its longest task was 53 ms in place of 42 in eight profiled runs; in half of the profiled runs of the app before, the longest task brought in next to no tables. The commits `83ca6566` to `651b5027` have it.
 
 ## Handoff
 
-- Part 4, under way. PF-01.5 while presenting was sampled and nothing in the app changed for it (D9): presenting 500 tables at 35% had one task over 50 ms in 31 attempts and failed in none of 30 repeats (Samples of part 4). The sampling job is gone (`speed-samples.yml`, and the count in `workflow-gates.test.ts` is back). Left: the numbers of the whole suite on 8 runners (run on `c7dd6f18`), the pull request ready.
+- Done: part 4, and with it the plan. All 68 check runs on `4aa95070` passed, `performance` at its second run (RT-09.11, below), and #1503 is ready. This text and the tick are not committed, for the fold. PF-01.5 while presenting was sampled and nothing in the app changed for it (D9): presenting 500 tables at 35% had a task over 50 ms in 2 of 42 attempts and failed in none of 40 repeats (Samples of part 4). The sampling job is gone (`speed-samples.yml`, and the count in `workflow-gates.test.ts` is back).
 - Drawing, erasing and moving a drawing near an edge of the view scroll it while presenting, as in the preview, and following somebody does not end by it (`trackDrawing` in `canvas-view.svelte`, `presentation-edge-scroll.spec.ts` on both pages, a step in `follow-presenting.spec.ts`). They passed on `4b79dcf8`. CV-01.4's text does not name drawings; the test bears its number.
-- RT-08.7 has another cause and was left: the leader's zoom changes a little with each step, each change styles the whole canvas again, and style and layout with no script are most of its long frames, often with some 10 ms of marking. The app without any change of this part failed in 7 of 32 repeats in one run (18 of 43 attempts over 50 ms, 73 at worst) and in 2 of 30 in another. So it turns the `performance` job red now and then; it asks for a task of its own.
+- RT-08.7 has another cause and was left: the leader's zoom changes a little with each step, each change styles the whole canvas again, and style and layout with no script are most of its long frames, often with some 10 ms of marking. The app without any change of this part failed in 7 of 32 repeats in one run (18 of 43 attempts over 50 ms, 73 at worst) and in 5 of 40 in another. So it turns the `performance` job red now and then; it asks for a task of its own.
+- RT-09.11 missed twice in 13 runs of this branch: 1.80 on `4aa95070` (EPYC 9V45, 0.78 ms and 1.40 ms a frame) and 1.65 in the whole suite; 1.5 is allowed, from one measurement of 2.5 seconds each. Nothing here can reach it, by reading the code: the page that is measured only watches, so `trackDrawing` never runs there, and no file that draws strokes or takes live messages is changed. Not proven: 15 runs of other branches had no miss, 1.19 on average and 1.38 at most, and the 13 here 1.31 on average, on different machines. At a quarter of the speed, where a real cost would show more, both are alike, 1.03 and 1.05. If it misses again, compare the two apps on the same runners.
 - Mended: the first test of `change-review-follows.spec.ts` (the new table stood 10 pixels right of the review's view, so it was rightly not drawn; the test fits the view now).
-- The assistant's panel was 45,060 bytes of 45,000 once CI built this branch with develop's own AI keys (44,937 there alone). The words that only an answer's cards have are loaded with the cards now (`answer-card-messages.ts`), 326 bytes less for that file, and `answer-section.svelte` is part of `answer-text.svelte`; the budget is as it was.
+- The assistant's panel was 45,060 bytes of 45,000 once CI built this branch with develop's own AI keys (44,937 there alone). The words that only an answer's cards have are loaded with the cards now (`answer-card-messages.ts`), 326 bytes less for that file, 44,717 on CI, and `answer-section.svelte` is part of `answer-text.svelte`; the budget is as it was.
 - Missed once and passed at the retry or not touched here, and not among the known flakes: CM-11.2 (`code-mode-files.spec.ts`, the code too large for a link, real) and EX-13.6 (`read-diagram-from-image.test.ts`, 1,059 ms of 1,000 by the clock).
 - `follow-speed.spec.ts` names the collections of its long tasks, as the other three do.
+- Decisions: D9. Open for the adviser: a task for RT-08.7, and whether CV-01.4 is to name the drawings of a presentation.
 
 - Done: part 3. With a review open while somebody else makes ten changes a second, no attempt of 48 had a task over 50 ms; the app before had them in 13 of 57 attempts and failed 4 of 48 repeats, on the same runners in the same run (Samples of part 3). No limit, number of attempts or size of a measurement changed.
 - How, in the order it was made: the review's session opens the file the core wrote while nothing is removed (`drawnFile`), the answer is parsed once, `putBackRemoved` copies only what it changes, and the canvas stays (D6, `caf92cac`); `DiagramIndex.load` keeps the entries that say the same (`aba4f39a`); the lists of the covered editor wait (D8, `9364b79c`). The first two alone did not show in the misses.
@@ -120,22 +122,32 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ### Samples of part 4
 
-`651b5027` (run 53090964606), the app before (`906a96e4`) and with tables put on the page ahead of the view, five repeats of each on the same runners, every other runner began with the other app. Six of its eight runners: EPYC 9V74 (two), EPYC 9V45, Xeon 6975P-C (two), Xeon 8573C.
+`651b5027` (run 53090964606), the app before (`906a96e4`) and with tables put on the page ahead of the view, five repeats of each on the same eight runners, every other runner began with the other app: EPYC 7763 (two), EPYC 9V74 (two), EPYC 9V45, Xeon 6975P-C (two), Xeon 8573C.
 
 | What | App | Attempts over 50 ms | At worst | Dropped frames, mean |
 |---|---|---|---|---|
-| Presenting 500 tables at 35% | before | 1 of 31 | 62 ms | 0.7% |
-| Presenting 500 tables at 35% | ahead | 1 of 31 | 72 ms | 0.9% |
-| Presenting 2,000 tables at 35% | before | 0 of 30 | 50 ms or less | 1.2% |
-| Presenting 2,000 tables at 35% | ahead | 0 of 30 | 50 ms or less | 2.1% |
-| Presenting 2,000 tables at 15% (110 ms allowed) | before | 4 of 31 | 128 ms | 2.2% |
-| Presenting 2,000 tables at 15% (110 ms allowed) | ahead | 9 of 30 | 76 ms | 3.0% |
-| Following somebody (RT-08.7) | before | 7 of 35 | 59 ms | 8.4% |
-| Following somebody (RT-08.7) | ahead | 8 of 36 | 58 ms | 8.3% |
+| Presenting 500 tables at 35% | before | 2 of 42 | 62 ms | 1.2% |
+| Presenting 500 tables at 35% | ahead | 1 of 41 | 72 ms | 1.6% |
+| Presenting 2,000 tables at 35% | before | 0 of 40 | 50 ms or less | 2.1% |
+| Presenting 2,000 tables at 35% | ahead | 2 of 40 | 55 ms | 3.5% |
+| Presenting 2,000 tables at 15% (110 ms allowed) | before | 11 of 41 | 128 ms | 3.2% |
+| Presenting 2,000 tables at 15% (110 ms allowed) | ahead | 20 of 43 | 147 ms | 5.0% |
+| Following somebody (RT-08.7) | before | 14 of 49 | 81 ms | 11.6% |
+| Following somebody (RT-08.7) | ahead | 18 of 52 | 83 ms | 13.2% |
 
-- PF-01.5 failed in no repeat with either app. The two misses at 500 tables had no collection in them; one was 69 ms of script in a `pointermove`.
-- Profiled, one run on each of the six: the longest task at 500 tables and 35% was 31 to 45 ms before (script 14, paint 8, layers 7 on average) and 40 to 60 ms ahead (script 21).
+- Repeats that failed, of 40: PF-01.5 none before and 2 ahead, RT-08.7 5 before and 6 ahead.
+- Profiled, one run on each of the eight: the longest task at 500 tables and 35% was 31 to 62 ms before, 42 on average, and 41 to 70 ms ahead, 53 on average. Half of those before styled next to nothing, so they did not bring tables in.
+- So the room that this part was to make is not there: an attempt in some twenty is still over, and the test holds since both of its attempts have to be.
 - The samples on `4b79dcf8` (run 53086045006) compare nothing for PF-01.5: it measures the site's build, which Playwright makes of the files, and not the binary. The same holds for the presenting tests in the earlier sets, which compared no two apps.
+
+### The whole suite on eight runners
+
+All of `test:performance`, once on each (`c7dd6f18`, run 53096606005; the final code but for the words of the cards): Xeon 6975P-C (four), EPYC 7763 (two), EPYC 9V74, Xeon 8573C.
+
+- 421 of 424 tests passed. AI-03.4 (both tests), PR-03.7 and PF-01.5 (all four) passed on all eight.
+- RT-08.7 failed on both EPYC 7763, 51 and 52 ms at each attempt: the cause named above.
+- RT-09.11 failed once, on a Xeon 6975P-C: a frame with a stroke of 3,000 points took 1.65 times one with 100 points, 1.5 allowed (see RT-09.11 in the bullets above).
+- The browser names only tasks over 50 ms, so which tests come near 40 ms is not known. Over 50 ms within a limit of their own or at one attempt: panning with others' outlines, the pictures of a diagram, and the default view at 15%.
 
 ### Samples
 

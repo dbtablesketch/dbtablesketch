@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 320 / 339 features, 1426 / 1453 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 320 / 339 features, 1453 / 1453 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release with threads pinned on the canvas, a person's own AI key, and following and drawing together (Phase 4b); later phases get theirs before they start.
 
@@ -230,7 +230,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [NV-07](01-canvas-editor.md#nv-07-search) | Search | Phase 1 | 2 | Accepted 2026-12-24 |
 | [NV-08](01-canvas-editor.md#nv-08-switch-between-diagrams) | Switch between diagrams | Phase 2 | 4 | Accepted 2026-12-26 |
 | [NV-09](01-canvas-editor.md#nv-09-shortcut-scopes) | Shortcut scopes | Phase 1 | 2 | Accepted 2026-12-24 |
-| [NV-10](01-canvas-editor.md#nv-10-guided-tour) | Guided tour | Phase 4b | 6 | Not started |
+| [NV-10](01-canvas-editor.md#nv-10-guided-tour) | Guided tour | Phase 4b | 6 | In progress |
 | [NV-11](01-canvas-editor.md#nv-11-keyboard-shortcuts-sheet) | Keyboard shortcuts sheet | Phase 1 | 1 | Accepted 2026-12-24 |
 | [NV-12](01-canvas-editor.md#nv-12-docs-in-the-command-palette) | Docs in the command palette | Phase 4b | 5 | In progress |
 | [DM-01](02-diagrams-and-storage.md#dm-01-dashboard-listing-diagrams) | Dashboard listing diagrams | Phase 1b | 8 | Accepted 2026-12-24 |
@@ -257,8 +257,8 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [PG-10](02-diagrams-and-storage.md#pg-10-static-mode-on-github-pages) | Static mode on GitHub Pages | Phase 1 | 3 | Accepted 2026-12-24 |
 | [PG-11](02-diagrams-and-storage.md#pg-11-save-as-dialog) | Save as dialog | Phase 1 | 4 | Accepted 2026-12-24 |
 | [PG-17](02-diagrams-and-storage.md#pg-17-autosave-for-browser-and-linked-files) | Autosave for browser and linked files | Phase 1 | 4 | Accepted 2026-12-24 |
-| [PG-18](02-diagrams-and-storage.md#pg-18-install-the-app-and-use-it-offline) | Install the app and use it offline | Phase 4b | 8 | Not started |
-| [PG-19](02-diagrams-and-storage.md#pg-19-merge-changes-made-elsewhere) | Merge changes made elsewhere | Phase 4b | 9 | Not started |
+| [PG-18](02-diagrams-and-storage.md#pg-18-install-the-app-and-use-it-offline) | Install the app and use it offline | Phase 4b | 8 | In progress |
+| [PG-19](02-diagrams-and-storage.md#pg-19-merge-changes-made-elsewhere) | Merge changes made elsewhere | Phase 4b | 9 | In progress |
 | [VH-01](02-diagrams-and-storage.md#vh-01-tag-a-version) | Tag a version | Phase 2 | 5 | Accepted 2026-12-24 |
 | [VH-02](02-diagrams-and-storage.md#vh-02-history-panel) | History panel | Phase 2 | 4 | Accepted 2026-12-26 |
 | [VH-03](02-diagrams-and-storage.md#vh-03-preview-a-version) | Preview a version | Phase 2 | 3 | Accepted 2026-12-26 |
