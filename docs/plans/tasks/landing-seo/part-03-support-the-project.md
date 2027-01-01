@@ -15,6 +15,7 @@ Somebody who wants to pay for the domain and the development finds how, and nobo
 - The owner has no account that takes money yet, and decides which one. So the address is empty for now and nothing shows.
 - Every feature stays free for everybody: no plans, limits or gating (AGENTS.md). Support buys nothing, and the block says so.
 - Nothing about it in the editor and in Self-Hosted (adviser, 2027-01-01; the owner may change it).
+Opening an account is the owner's and may take weeks: nothing in this part waits for it. The owner keeps the repository under the personal account for now.
 
 ## Code
 
