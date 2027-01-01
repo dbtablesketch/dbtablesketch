@@ -23,6 +23,7 @@ pub mod fake_openid_provider;
 pub mod fake_smtp_server;
 pub mod instance_requests;
 pub mod invitation_steps;
+pub mod inviting_server;
 pub mod keeping_sender;
 pub mod limit_steps;
 pub mod live_client;

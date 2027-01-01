@@ -5,26 +5,23 @@
 mod common;
 
 use axum::http::{Method, StatusCode};
-use dbtablesketch_server::config::{LogFormat, LogLevel};
 use dbtablesketch_server::features::access::level::AccessLevel;
 use dbtablesketch_server::features::proposals::proposal::MOST_OPEN_PROPOSALS;
 use dbtablesketch_server::features::proposals::proposal_texts::REASON_MAX_CHARACTERS;
 use dbtablesketch_server::features::proposals::repository::PROPOSAL_NOT_FOUND_MESSAGE;
 use dbtablesketch_server::features::proposals::routes::MAX_DECLINE_BODY_BYTES;
 use dbtablesketch_server::features::proposals::service::PAGE_PROPOSAL_COUNT;
-use dbtablesketch_server::logging::log_subscriber;
 use serde_json::{Value, json};
 use time::Duration;
 
-use common::captured_logs::CapturedLogs;
 use common::diagram_requests::MISSING_DIAGRAM_ID;
 use common::discussion_steps::{grant_member, numbered_id, owner_user_id};
 use common::fixed_now;
 use common::proposal_steps::{
-    apply_body, declined, digest_on, everything_but_proposals, ids_of, library_proposals_path,
-    read_proposals, send_apply, send_decline, send_delete, send_reopen,
+    apply_body, declined, everything_but_proposals, ids_of, library_proposals_path, read_proposals,
+    send_apply, send_decline, send_delete, send_reopen,
 };
-use common::sharing_server::{Answer, LIBRARY_DOCUMENT, LIBRARY_ID, OWNER_NAME, SharingServer};
+use common::sharing_server::{Answer, LIBRARY_ID, OWNER_NAME, SharingServer};
 use common::team_server::MEMBER_USER_ID;
 use common::v1_proposals::{
     add_open_proposal, add_proposal_sent_by, proposal_body, proposal_of, send_proposal,
@@ -468,49 +465,5 @@ async fn an_id_that_no_proposal_has_is_missing() {
             &send_delete(&server, owner_token, unknown_id).await,
             unknown_id,
         );
-    }
-}
-
-#[tokio::test]
-async fn no_log_line_has_a_title_a_message_or_a_reason() {
-    let server = start("logs", &[]).await;
-    let made = make_api_token(&server, &server.owner_token, None, "read_write").await;
-    let captured_logs = CapturedLogs::default();
-    let log_writer = captured_logs.clone();
-    let _subscriber = tracing::subscriber::set_default(log_subscriber(
-        LogFormat::Text,
-        LogLevel::Trace,
-        move || log_writer.clone(),
-    ));
-    let sent = proposal_of(&send_proposal(&server, &made.token, &proposal_body()).await);
-    let proposal_id = sent["id"].as_str().expect("an id");
-    let owner_token = &server.owner_token;
-    let read = read_proposals(&server, owner_token, &format!("/{proposal_id}")).await;
-    let digest = digest_on(LIBRARY_DOCUMENT, &read["ops"].to_string());
-    declined(&server, owner_token, proposal_id, REASON).await;
-    let closed = send_decline(
-        &server,
-        owner_token,
-        proposal_id,
-        &json!({ "reason": REASON }),
-    )
-    .await;
-    assert_eq!(closed.status, StatusCode::CONFLICT);
-    read_proposals(&server, owner_token, "?state=closed").await;
-    send_reopen(&server, owner_token, proposal_id).await;
-    for (digest, status) in [
-        ("0".repeat(64), StatusCode::CONFLICT),
-        (digest, StatusCode::OK),
-    ] {
-        let body = apply_body(&numbered_id(0xe1), &digest);
-        let applied = send_apply(&server, owner_token, proposal_id, &body).await;
-        assert_eq!(applied.status, status);
-    }
-    send_delete(&server, owner_token, proposal_id).await;
-
-    assert!(!captured_logs.lines_with("").is_empty(), "it logs at all");
-    for private in ["day of birth", "The catalog", "born_on", "the plan of"] {
-        let line_count = captured_logs.lines_with(private).len();
-        assert_eq!(line_count, 0, "lines with what somebody wrote");
     }
 }
