@@ -67,8 +67,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 Both names (2027-01-01; CI on its commit is still open)
-- [x] Part 2 In the browser (2027-01-01; its commit is not pushed and has not run in CI)
-- [ ] Part 3 Ready
+- [x] Part 2 In the browser (2027-01-01; first run in CI with part 3's push)
+- [x] Part 3 Ready (2027-01-01; the pull request is marked ready once every check on its head commit has passed)
 
 ## Decisions
 
@@ -80,14 +80,14 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 and 2. Part 2 wrote the browser's stand-in and the agent's steps (`new-tool-names.ts`), five tests with the new names alone (`agent-tools-new-names.spec.ts`: MC-08.1 twice, MC-08.2, MC-08.3, MC-08.8) and one with both names (`agent-tools-both-names.spec.ts`: MC-08.1). The app's code is as part 1 left it, and no existing test changed.
-- Not pushed: part 2's commit is only local, with the handover commit `84e5af29` before it, because the run on part 1's commit `ef995d82` had not ended. The adviser pushes.
-- CI: nothing has run yet. On `ef995d82` every check was still queued when part 2 ended, so nothing was known to have failed and nothing was fixed.
-- Checked on the laptop: eslint on the three new files, and the stand-in with the app's real `offerTool` in a script outside a browser (offering, reading, calling, each refusal, taking away). Not run yet: the six Playwright tests, svelte-check, the whole unit suite and the size budget of the first load.
-- Checked by the adviser on the stand-in was read against Chromium's definition files and fits them; none of its tests has run in CI
-- Left: part 3. It reads the check runs of the head commit first and fixes what failed there, of part 1 or part 2.
-- Found: a new `ToolSource` has no tools at first. They come in a later task, with a `change` event (the draft, constructor of `ToolSource`), so `new ToolSource(window).tools` read at once is always empty. The stand-in does the same, and the steps keep one `ToolSource` and ask again until the tools are there. The adapter is not touched by this.
-- For part 3: D4 goes into D35 beside the names. The stand-in goes once Playwright has Chromium 162: `--enable-blink-features=WebMCPv2` takes its place, and the steps in `new-tool-names.ts` stay.
-- Decisions: D1 to D5.
-- Files: `browser-tools.ts`, `load-agent-tools.ts` and `browser-tools.test.ts` in `apps/web/src/lib/features/agent-tools/`; `new-tool-names.ts`, `agent-tools-new-names.spec.ts` and `agent-tools-both-names.spec.ts` in `apps/web/tests/e2e/`.
+- Done: parts 1 to 3. Part 3 changed D35 alone (One adapter: both names, which one wins, the hints, when the old names go) and pushed the commits of part 2 with its own. The app's code is as part 1 left it.
+- CI: when this was written nothing of the task had run: on `ef995d82` every test job was still queued, and its runs were cancelled for the push of part 3. So the six Playwright tests, svelte-check, the whole unit suite and the size budget run for the first time on the head commit. #1566 is a draft until every check there has passed; a fix after this commit has a commit of its own.
+- Size: the first load and all JavaScript, before and after, are in the description of #1566, from the `js` job. They are not here, since the numbers come after this commit and another push would start every check again.
+- Left: nothing in the plan. The adviser checks the head commit's check runs, merges and folds.
+- When Chrome 162 is out: one line of the wiki changes, `docs/wiki/ai-and-programs/your-own-ai.md` line 126, "Chrome, with WebMCP turned on in `chrome://flags`;" (from 162 on it needs no flag). Not changed here, since it is still true and `stable-release` is changing the wiki.
+- When Playwright has Chromium 162: `--enable-blink-features=WebMCPv2` takes the place of the stand-in in `new-tool-names.ts`; the steps there stay.
+- When Chrome's trial has ended (166): the old names go from `browser-tools.ts`, the condition in `load-agent-tools.ts` and the tests.
+- Found: a new `ToolSource` has no tools at first. They come in a later task, with a `change` event, so the steps keep one `ToolSource` and ask again until the tools are there. The adapter is not touched by this.
+- Decisions: D1 to D5; D2 and D4 are in D35 too.
+- Files: `browser-tools.ts`, `load-agent-tools.ts` and `browser-tools.test.ts` in `apps/web/src/lib/features/agent-tools/`; `new-tool-names.ts`, `agent-tools-new-names.spec.ts` and `agent-tools-both-names.spec.ts` in `apps/web/tests/e2e/`; `docs/plans/04-decisions.md`.
 - Open questions: none.
