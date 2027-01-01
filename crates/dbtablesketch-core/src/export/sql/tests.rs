@@ -651,12 +651,12 @@ CREATE TABLE `customer_account_identifier_shipping_items` (
   `sizes` set('s', 'm') DEFAULT 's',
   PRIMARY KEY (`id`),
   CHECK (price >= 0),
-  KEY `customer_account_identifier_shipping_items_name_tags_st_465faed4` (`name`, `tags`, `status`, `created`),
   FULLTEXT KEY `ft` (`name`),
   UNIQUE KEY `by``code` (`code`(2) DESC, `c-gone`) USING HASH COMMENT 'Fast lookup',
-  KEY `customer_account_identifier_shipping_items_expression_index` ((lower(name)) DESC) USING BTREE,
-  KEY `other` (`tags`)
+  KEY `customer_account_identifier_shipping_items_expression_index` ((lower(name)) DESC) USING BTREE
 ) COMMENT='Items'' table';
+-- Index customer_account_identifier_shipping_items_name_tags_st_465faed4 on customer_account_identifier_shipping_items is on the column tags, kept as JSON, which has no index of its own, so it is not written
+-- Index other on customer_account_identifier_shipping_items is on the column tags, kept as JSON, which has no index of its own, so it is not written
 
 CREATE TABLE `orders` (
   `a` int NOT NULL,
@@ -697,12 +697,12 @@ CREATE TABLE `customer_account_identifier_shipping_items` (
   `sizes` set('s', 'm') DEFAULT 's',
   PRIMARY KEY (`id`),
   CHECK (price >= 0),
-  KEY `customer_account_identifier_shipping_items_name_tags_st_465faed4` (`name`, `tags`, `status`, `created`),
   FULLTEXT KEY `ft` (`name`),
   UNIQUE KEY `by``code` (`code`(2) DESC, `c-gone`) USING HASH COMMENT 'Fast lookup',
-  KEY `customer_account_identifier_shipping_items_expression_index` ((lower(name)) DESC) USING BTREE,
-  KEY `other` (`tags`)
+  KEY `customer_account_identifier_shipping_items_expression_index` ((lower(name)) DESC) USING BTREE
 );
+-- Index customer_account_identifier_shipping_items_name_tags_st_465faed4 on customer_account_identifier_shipping_items is on the column tags, kept as JSON, which has no index of its own, so it is not written
+-- Index other on customer_account_identifier_shipping_items is on the column tags, kept as JSON, which has no index of its own, so it is not written
 
 CREATE TABLE `orders` (
   `a` int NOT NULL,

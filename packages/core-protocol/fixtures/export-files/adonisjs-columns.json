@@ -1980,17 +1980,17 @@
     "name": "mysql: a timestamp(0) of a now without digits"
   },
   {
-    "call": "table.time('value').notNullable().defaultTo(this.raw('CURRENT_TIMESTAMP'))",
+    "call": "table.time('value').notNullable().defaultTo(this.raw('(CURRENT_TIMESTAMP)'))",
     "is_increments": false,
     "name": "mysql: a time of now"
   },
   {
-    "call": "table.specificType('value', 'time(3)').notNullable().defaultTo(this.raw('current_timestamp(3)'))",
+    "call": "table.specificType('value', 'time(3)').notNullable().defaultTo(this.raw('(current_timestamp(3))'))",
     "is_increments": false,
     "name": "mysql: a time(3) of now"
   },
   {
-    "call": "table.specificType('value', 'time(0)').notNullable().defaultTo(this.raw('current_timestamp'))",
+    "call": "table.specificType('value', 'time(0)').notNullable().defaultTo(this.raw('(current_timestamp)'))",
     "is_increments": false,
     "name": "mysql: a time(0) of a now without digits"
   },
