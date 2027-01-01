@@ -88,7 +88,7 @@ more than in words, for developers. In this order:
 | Design databases together, on your own server | A demo of two people on one diagram, and the Docker command or Compose file |
 | Every feature, side by side | All features of both editions, in groups that open and close, the basics open at first |
 | Questions about the ER diagram tool | Seven questions, and an eighth about a server, closed at first, each with a short answer and its docs page |
-| Free and open source, every feature | License, price and limits |
+| Free and open source, every feature | License, price and limits, and how to support the project once there is an address |
 
 - **Names:** Browser is the app on this site, Self-Hosted a server of one's
   own. Self-Hosted sections show only while a release has a Docker image
@@ -107,6 +107,10 @@ more than in words, for developers. In this order:
 - **Demos** are drawn by the page, with a small script. They play while they
   are in view, can be paused, and stand still under reduced motion. Cards do
   not move on hover. The page loads nothing from other sites.
+- **Support:** the block in the last section and the link in the footer come
+  from one address, the repository variable `SUPPORT_ADDRESS` (an `https:`
+  address, read by the next deploy). Without it the site says nothing about
+  support. Support buys nothing: every feature stays free.
 - **Left out:** a quick start and a section of numbers (owner, 2026-12-30), and
   logos of databases. A comparison with other tools, if added, uses accurate
   sourced facts and no logos or branding.

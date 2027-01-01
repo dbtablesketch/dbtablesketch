@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 The words (2027-01-01)
 - [x] Part 2 Questions and links (2027-01-01)
-- [ ] Part 3 Support the project
+- [x] Part 3 Support the project (2027-01-01)
 - [ ] Part 4 Checked, shown and ready
 
 ## Decisions
@@ -83,13 +83,15 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 and 2. Part 2: `QuestionsSection` between the comparison and open source, seven questions and with a shown release an eighth about one's own server (`website/lib/landing/questions.ts`; `isAboutServer` and `serverAnswer` hold what needs a release). `DocsLinks` (`website/components/landing/docs-links.tsx`) leads from import and export, code mode, AI and databases into the docs; the Docker link stands beside Run your own server. The structured data has `featureList` and two pictures as `screenshot`; no markup of questions.
-- Checked on the laptop: eslint on the changed files and `questions.test.ts`. Not run yet: the type check, the website build and every Playwright test, part 1's too.
-- CI: open on part 2's commit. On part 1's commit nothing had failed when part 2 was pushed, but its Website run was cancelled and its CI run was not finished, so part 2's run is the first whole one for both.
-- Checked by the adviser on the eight answers and the features of the structured data were compared with docs/wiki; the checks of its commit were still open
-- Left: parts 3 and 4.
-- For part 3: read the check runs of part 2's commit first and fix what failed. A new link's name on the landing page must not contain the name of one that a test looks for on the whole page (`Changelog`, `Privacy`, `Apache License 2.0`).
-- For part 4: the new h2 are longer than the old ones, so look at how they wrap on a phone. Show the owner the questions open and closed, and the docs buttons under five sections, which are new on the page.
+- Done: parts 1 to 3. Part 3: `SupportBlock` (`website/components/landing/support-block.tsx`) under the facts of the last section and `Support the project` under Community in the footer, both from `supportAddress` in `website/lib/community-links.ts`. It reads `NEXT_PUBLIC_SUPPORT_ADDRESS`, which `website.yml` fills from the repository variable `SUPPORT_ADDRESS`, in a deploy alone. The variable does not exist yet, so the page shows neither. The fixture build `with-release` has a made-up address and every other fixture build has none, also in a deploy.
+- Checked on the laptop: eslint on the changed files, `community-links.test.ts`, `website-workflow.test.ts` and `build-fixture-sites.test.ts`. Not run yet: the type check, the website build and every Playwright test, those of parts 1 and 2 too. Nobody has looked at the block in a browser yet.
+- CI: open on part 3's commit. On part 2's commit nothing had failed when part 3 was pushed, but its website build had not started, and the push replaces that run. So part 3's run is the first whole one for all three parts.
+- Left: part 4.
+- For part 4: read the check runs of part 3's commit first and fix what failed. `landing-support.spec.ts` is new and runs on `with-release` and `without-release`. To see the block, start the page with `NEXT_PUBLIC_SUPPORT_ADDRESS=https://example.com/support bun run dev`; show the owner the last section with and without it, and say that it stays hidden until there is an address. The new h2 are longer than the old ones, so look at how they wrap on a phone. Show the owner the questions open and closed, and the docs buttons under five sections, which are new on the page.
+- When the owner has an account (not in this plan):
+  1. Set the repository variable `SUPPORT_ADDRESS` to its `https:` address, then run the Website workflow on `develop`.
+  2. Write `.github/FUNDING.yml` with one line: `custom: ["<the address>"]`, or for an Open Collective account `open_collective: <its name>`. GitHub shows its Sponsor button from that file.
+  3. Add to `README.md`: `DBTableSketch is free, with every feature. If you want to help pay for the domain and the development, you can [support the project](<the address>).`
 - Decisions: D1 to D5.
-- Files: part 1's `website/lib/page-metadata.ts` and `website/lib/landing/search-phrases.ts`; part 2's `website/lib/landing/questions.ts`, `website/components/landing/questions-section.tsx`, `docs-links.tsx`, `website/lib/structured-data.ts`, tests in `website/tests/e2e/landing-page.spec.ts`, `landing-self-host.spec.ts` and `search-engines.spec.ts`; `docs/plans/07-site.md`.
+- Files: part 1's `website/lib/page-metadata.ts` and `website/lib/landing/search-phrases.ts`; part 2's `website/lib/landing/questions.ts`, `website/components/landing/questions-section.tsx`, `docs-links.tsx`, `website/lib/structured-data.ts`, tests in `website/tests/e2e/landing-page.spec.ts`, `landing-self-host.spec.ts` and `search-engines.spec.ts`; part 3's files above with `site-footer.tsx`, `open-source-section.tsx`, `website/scripts/build-fixture-sites.ts`, `website/scripts/fixtures/support-address.ts`, `website/tests/e2e/landing-support.spec.ts`; `docs/plans/07-site.md`.
 - Open questions: none.
