@@ -22,6 +22,9 @@ A stable release cannot be cut by mistake.
 - A push to `main` without a change of Rust would leave both jobs with nothing to do. The merge of `develop` for 1.0.0 has changes; for a later stable without any the refusal would hold for ever. So on `main` the two jobs always run their tests.
 - `binaryReleasePlan` and `releaseAssetProblems` in `release-assets.ts` decide what a release has: for the channel `stable` every target is needed, and `release verify` looks at what was published.
 - When no Mac is free the job waits up to a day and then fails: the release is started again by running the failed job once more, which has to work without a new commit.
+- In place of the line above that the runs come before this part's own work: do this part's work first, it needs none of them. Look at both runs right before you end. What has failed by then is mended here; what is still open stays in Handoff for the next part.
+- **Commit, and do not push** while run 53106711026 is open, since a push cancels it.
+- Do not wait or watch for CI.
 
 ## Code
 
