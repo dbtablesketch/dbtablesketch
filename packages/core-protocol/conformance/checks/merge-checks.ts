@@ -88,14 +88,15 @@ export const mergeChecks: ConformanceCheck[] = [
       other.schema.tables[0]!.name = "accounts";
       other.schema.tables[1]!.comment = "What people write";
       await session.call("open", { bytes: encodeDocument(mine) });
-      const files = { base: encodeDocument(blogDiagram()), other: encodeDocument(other) };
+      // A request takes its buffers along to the worker, so each gets its own.
+      const files = () => ({ base: encodeDocument(blogDiagram()), other: encodeDocument(other) });
       const label = "Merge changes from blog.dbts.json";
-      await session.refuse("merge.apply", { ...files, choices: {}, label }, "invalid_request");
+      await session.refuse("merge.apply", { ...files(), choices: {}, label }, "invalid_request");
       const untouched = await session.document();
       expect(untouched.schema.tables[1]?.comment === "", "a refused merge changed the document");
 
       const choices = { "table t-users name": "other" } as const;
-      await session.call("merge.apply", { ...files, choices, label });
+      await session.call("merge.apply", { ...files(), choices, label });
       const merged = await session.document();
       expect(merged.schema.tables[0]?.name === "accounts", "the chosen side was not taken");
       expect(
