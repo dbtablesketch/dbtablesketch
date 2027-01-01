@@ -1,8 +1,9 @@
 // The workflow that runs the app's browser tests on Windows and macOS, and its report (DR-08.8).
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { specsOfChromiumAlone } from "../../apps/web/tests/other-browsers";
 import { platformOfFolder, platformReportText, testsInReport } from "./platform-report";
 
 type Job = {
@@ -25,20 +26,42 @@ describe("platforms.yml", () => {
     expect(platformsWorkflow.on).not.toHaveProperty("pull_request");
   });
 
-  test("DR-08.8 every test of the app runs on Windows and macOS, and those of files in Edge", () => {
+  test("DR-08.8 every test of the app runs on Windows and macOS, in Firefox and WebKit, and those of files in Edge", () => {
     const { app } = platformsWorkflow.jobs;
     const matrix = app?.strategy?.matrix;
-    expect(app?.["runs-on"]).toBe("${{ matrix.system }}-latest");
+    expect(app?.["runs-on"]).toContain("format('{0}-latest', matrix.system)");
     expect(matrix?.system).toEqual(["windows", "macos"]);
     expect(matrix?.suite).toEqual(["app"]);
     expect(matrix?.include?.map(({ system, suite }) => `${system} ${suite}`)).toEqual([
       "windows edge",
       "windows installed-app",
       "macos installed-app",
+      ...Array<string>(3).fill("linux firefox"),
+      "linux installed-app-firefox",
+      ...Array<string>(4).fill("macos webkit"),
+      "macos installed-app-webkit",
     ]);
     const testStep = app?.steps?.find((step) => step.run?.includes("playwright test"));
     expect(testStep?.env?.E2E_IS_BUILT).toBe("true");
     expect(platformsWorkflow.jobs.passed?.name).toBe("platforms passed");
+  });
+});
+
+describe("the specs of Chromium alone", () => {
+  const specFolder = join(repositoryFolder, "apps", "web", "tests", "e2e");
+
+  test("DR-08.8 they are exactly those that start the browser with its tools for agents", () => {
+    const specsWithTools = readdirSync(specFolder)
+      .filter((fileName) => fileName.endsWith(".spec.ts"))
+      .filter((fileName) =>
+        readFileSync(join(specFolder, fileName), "utf8").includes(
+          "launchOptions: browserWithTools",
+        ),
+      )
+      .map((fileName) => fileName.replace(/\.spec\.ts$/, ""));
+    expect(specsOfChromiumAlone.flatMap(({ specNames }) => specNames).sort()).toEqual(
+      specsWithTools.sort(),
+    );
   });
 });
 

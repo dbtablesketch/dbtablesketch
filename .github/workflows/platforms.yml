@@ -1,9 +1,11 @@
-# The app's browser tests on Windows and macOS (docs/plans/08-releases.md, Before 1.0.0; DR-08.8).
+# The app's browser tests on Windows and macOS, and in Firefox and WebKit, the engine of Safari
+# (docs/plans/08-releases.md, Before 1.0.0; DR-08.8).
 # Every pull request runs them on Linux (ci.yml, e2e); this workflow runs the same tests, on one
 # build of the app, where the keys, files and fonts are those of another system. It is started by
 # hand and for a stable release, never on a pull request, since GitHub may be short of Macs (owner,
 # 2026-12-24). The pixel comparisons (the parity project) stay on Linux: they compare two pages in
-# one browser.
+# one browser. Firefox runs on Linux and WebKit on macOS, whose build is the closest to Safari; what only
+# Chromium has is named in apps/web/tests/other-browsers.ts and by the tests that skip themselves.
 #
 # Follows the gate rules (scripts/ci/workflow-gates.ts): no path filters, no job-level if but on the
 # gate, and a `passed` gate that waits for every other job.
@@ -84,7 +86,18 @@ jobs:
           - { system: windows, suite: edge, shard: 1/1 }
           - { system: windows, suite: installed-app, shard: 1/1 }
           - { system: macos, suite: installed-app, shard: 1/1 }
-    runs-on: ${{ matrix.system }}-latest
+          # Two browsers at a time on Linux, where each has a clipboard of its own.
+          - { system: linux, suite: firefox, shard: 1/3 }
+          - { system: linux, suite: firefox, shard: 2/3 }
+          - { system: linux, suite: firefox, shard: 3/3 }
+          - { system: linux, suite: installed-app-firefox, shard: 1/1 }
+          - { system: macos, suite: webkit, shard: 1/4 }
+          - { system: macos, suite: webkit, shard: 2/4 }
+          - { system: macos, suite: webkit, shard: 3/4 }
+          - { system: macos, suite: webkit, shard: 4/4 }
+          - { system: macos, suite: installed-app-webkit, shard: 1/1 }
+    # ubuntu-24.04 as in ci.yml, e2e: Playwright's fonts are missing on a newer one (#548).
+    runs-on: ${{ matrix.system == 'linux' && 'ubuntu-24.04' || format('{0}-latest', matrix.system) }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -103,14 +116,17 @@ jobs:
         with:
           name: built-app
           path: apps/web
-      # Windows has Edge already.
-      - name: Install Chromium for Playwright
+      # Windows has Edge already. Only Linux lacks libraries that a browser needs.
+      - name: Install the browser for Playwright
         working-directory: apps/web
-        run: bunx playwright install chromium
+        run: |
+          bunx playwright install ${{ matrix.system == 'linux' && '--with-deps' || '' }} "$BROWSER"
+        env:
+          BROWSER: ${{ endsWith(matrix.suite, 'firefox') && 'firefox' || endsWith(matrix.suite, 'webkit') && 'webkit' || 'chromium' }}
       - name: Playwright tests
         working-directory: apps/web
         run: |
-          if [ "$SUITE" = "installed-app" ]; then
+          if [[ "$SUITE" == installed-app* ]]; then
             bunx playwright test -c playwright.offline.config.ts
           else
             bunx playwright test --project="$SUITE" --shard="$SHARD"
@@ -119,6 +135,8 @@ jobs:
           SUITE: ${{ matrix.suite }}
           SHARD: ${{ matrix.shard }}
           E2E_IS_BUILT: "true"
+          # Empty for Chromium and Edge.
+          E2E_BROWSER: ${{ endsWith(matrix.suite, 'firefox') && 'firefox' || endsWith(matrix.suite, 'webkit') && 'webkit' || '' }}
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

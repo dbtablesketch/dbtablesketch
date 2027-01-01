@@ -115,7 +115,7 @@ bun scripts/version.ts notes 0.4.0
 | `docker.yml` | push to `develop`, pull requests, release | Builds and tests the image every time; publishes tags only from a release |
 | `docker-hub.yml` (Docker Hub) | Publish beta or Publish stable finished; by hand | Copies to Docker Hub each tag of the newest beta and the newest stable image that it lacks or has differently, without building; does nothing while `DOCKERHUB_USERNAME` or `DOCKERHUB_TOKEN` is not set. A failure holds no release back, and the next run makes up for it (D42) |
 | `website.yml` | see `07-site.md` | Builds every docs version (each with its `/app/`) and deploys GitHub Pages |
-| `platforms.yml` (Platforms) | by hand, and for a stable release | The app's browser tests on Windows and macOS, on one build made on Linux, and in Edge on Windows the tests of files and of the installed app (DR-08.8). Never on a pull request, since GitHub may be short of Macs |
+| `platforms.yml` (Platforms) | by hand, and for a stable release | The app's browser tests on Windows and macOS, on one build made on Linux, and in Edge on Windows the tests of files and of the installed app; the same tests in Firefox on Linux and in WebKit, the engine of Safari, on macOS (DR-08.8). Never on a pull request, since GitHub may be short of Macs |
 
 Repository settings: allow GitHub Actions to create and approve pull
 requests; Pages source GitHub Actions; container registry permissions.

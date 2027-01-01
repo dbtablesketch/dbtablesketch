@@ -20,6 +20,7 @@ import {
   expectReview,
   reviewCounts,
 } from "./change-review-pages";
+import { allowClipboard } from "./clipboard-steps";
 import { autosaveOffStorageState } from "./first-visit-answered";
 import {
   expectStep,
@@ -298,7 +299,7 @@ for (const level of ["view-only", "can-comment"]) {
     page,
     context,
   }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await allowClipboard(context);
     await page.goto(`${basePath}/d/online-shop?show=${level}`);
     await expectTablesInStatusBar(page, shopTableTotal);
     await openTakeToAi(page);

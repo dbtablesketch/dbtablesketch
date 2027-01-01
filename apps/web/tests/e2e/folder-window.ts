@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
 
+import { needsFilesOnDevice } from "./browser-abilities";
+
 // Save as > This device asks for a folder (D9 of the saving plan). Tests replace Chromium's folder
 // window with a fake that picks `folderName` holding `existingFileNames`, or one that is cancelled,
 // and count how often it opened. Shared by the saving specs that Save as to This device.
@@ -12,6 +14,7 @@ export type FakeFolder = {
 };
 
 export async function fakeFolderWindow(page: Page, folder: FakeFolder) {
+  needsFilesOnDevice(page);
   await page.addInitScript(
     ({ folderName, existingFileNames, isCancelled }) => {
       const testWindow = window as unknown as { folderWindowOpenCount: number };

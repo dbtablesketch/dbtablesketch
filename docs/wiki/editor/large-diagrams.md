@@ -65,7 +65,8 @@ the app's files as well as your diagrams.
 An installed app has its own icon and its own window, without the browser's bars.
 Choose **Help > Install app** in the editor, and the browser asks you to confirm.
 The entry is there only when the browser offers to install, as Chrome and Edge
-do, and not in the installed app itself.
+do, and not in the installed app itself. Firefox and Safari do not offer it here;
+the app works the same in a tab, also offline.
 
 It is the same app, and has the same diagrams as the browser you installed it
 from. To open a file in it, use **File > Open** or drop the file on its window.

@@ -69,7 +69,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2027-01-02.
 - [x] Part 1 The app on Windows and macOS (2027-01-02; the runs on f07fcc66 still open)
-- [ ] Part 2 Firefox and Safari
+- [ ] Part 2 Firefox and Safari (2027-01-02: written and committed, not pushed; no run in either browser yet)
 - [ ] Part 3 The server on each system
 - [ ] Part 4 Held for the release, and ready
 
@@ -81,8 +81,14 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 1, but for a run that has passed. `platforms.yml` runs the app's browser tests on Windows and macOS on one build made on Linux, and in Edge those of files and of the installed app; its report is `scripts/ci/platform-report.ts`. No test is skipped on a system.
-- **First in part 2:** read both runs on `f07fcc66` and mend what they find: Platforms 53209968032 and CI 53209972740 (`gh run view <id> -R dbtablesketch/dbtablesketch`). The commit with this Handoff is not pushed, since a push cancels them: push only once both have ended.
+- Done: part 1, but for a run that has passed; part 2 is written, committed and **not pushed**, and no test has run in Firefox or WebKit yet. `platforms.yml` runs the app's browser tests on Windows and macOS on one build made on Linux, in Edge those of files and of the installed app, and now all in Firefox (Linux, three jobs) and WebKit (macOS, four jobs), with the installed app in both.
+- **Next in part 2:** once Platforms 53209968032 and CI 53209972740 (both on `f07fcc66`) have ended, read them (`gh run view <id> -R dbtablesketch/dbtablesketch`), mend what they found, push everything together, then mend what the first runs in Firefox and WebKit find. A push before that cancels them.
+- Part 2, faults of the app found by reading, mended, each with a line in `CHANGELOG.md`:
+  - Safari: a trackpad pinch zoomed the page and not the canvas. The design preview took Safari's gesture events, the real canvas did not (CV-01.2, `canvas-view.svelte`, `canvas-safari-pinch.spec.ts` on both).
+  - Safari takes a copy only when the write begins within the key press or click. Copy on the canvas and Copy DBML link waited for the core first; they begin at once now and get the text later (`write-later-texts.ts`).
+- Part 2, what a browser cannot do: the specs of WebMCP are left out of both (`apps/web/tests/other-browsers.ts`); single tests skip themselves with the reason (`e2e/browser-abilities.ts`: linked files, files for the installed app, long tasks; the phone in Firefox; installing and the app's own window). Safari writes no WebP: the tests expect the app's message, and `export.md` says it. `large-diagrams.md` says that both offer no installing here.
+- Part 2, expected in the first runs: Safari on a Mac moves the focus with Tab to fields alone and gives a clicked button no focus, so tests of the keyboard may fail there; whether that is a fact of the browser or ours to mend is to be decided for each.
+- For the adviser: a server's diagram gets no thumbnail from Safari, since the server takes WebP alone (SV-06.13) and Safari writes none. To mend it the server has to take PNG or JPEG too, a change of its API and criterion, so it is not done here.
 - Not proven yet: no run has passed on both systems, and no CI run on Linux has come to its end for this part (they were cancelled or replaced). Best so far, run 53198436331: every job on Windows passed, Edge and the installed app too; on macOS the installed app and app 3/4 passed, app 1/4 failed for the redo alone, 2/4 and 4/4 were cancelled (in run 53190824446 4/4 passed, and 2/4 failed in three tests that wait now).
 - Faults of the app, mended, each with a line in `CHANGELOG.md`:
   - Windows: copied tables were not known again when pasted with Ctrl+V, since the clipboard there ends lines with `\r\n` (SE-03.3, `clipboard-actions.svelte.test.ts`).
@@ -91,8 +97,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Habits of the tests, mended: the clipboard's line ends (`clipboard-steps.ts`), no `unzip` on Windows (`zip-steps.ts`), a browser profile with a path over 260 characters, requests of Edge's own pages, `Shift+` where a Mac shows its sign, the key End, arrow keys on a closed selector, and steps too quick for a menu's focus, a drop or a moving view (`waitForMenuFocus`; `waitUntilStill` wants three equal readings).
 - Known: outside Linux the browser says its own system (`desktop-chrome.ts`) and CI runs one browser at a time, since all share the system's clipboard. Macs are slow and scarce: two to nine tests needed a second try in a whole run. `platforms.yml` also starts on a push to this branch; part 4 takes that out.
 - For the adviser: in the design preview, Export right after typing in the code misses what was typed (CM-10.1); the real editor does not, and the preview was not changed.
-- Checked by the adviser on Checked by the adviser 2027-01-02: committed, the runs on f07fcc66 still open
-- Left: parts 2 to 4.
+- Part 1 checked by the adviser 2027-01-02: committed, the runs on f07fcc66 still open
+- Checked on the laptop for part 2: eslint and prettier on the changed files, and the unit tests of `write-later-texts`, `clipboard-actions`, `code-actions` and `platforms-workflow`. Not run: svelte-check, every browser test.
+- Left: the runs of part 2, then parts 3 and 4.
 - Decisions: D1 to D3.
-- Files: `.github/workflows/platforms.yml`, `scripts/ci/platform-report.ts`, `scripts/ci/platforms-workflow.test.ts`, `apps/web/tests/desktop-chrome.ts`, `apps/web/tests/e2e/clipboard-steps.ts`, `apps/web/tests/e2e/zip-steps.ts`; DR-08.8 in the acceptance files, unticked.
+- Files: `.github/workflows/platforms.yml`, `scripts/ci/platform-report.ts`, `scripts/ci/platforms-workflow.test.ts`, `apps/web/tests/desktop-chrome.ts`, `apps/web/tests/e2e/clipboard-steps.ts`, `apps/web/tests/e2e/zip-steps.ts`; `apps/web/tests/other-browsers.ts`, `apps/web/tests/e2e/browser-abilities.ts`; DR-08.8 in the acceptance files, unticked, with Firefox and WebKit added to it.
 - Open questions: none.

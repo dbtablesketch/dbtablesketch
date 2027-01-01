@@ -3,7 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
-import { readClipboardText } from "./clipboard-steps";
+import { allowClipboard, readClipboardText } from "./clipboard-steps";
 import { downloadWithSaveAs, withoutFileSystemAccess } from "./diagram-files";
 import { readBrowserStorageText, watchRequestTexts } from "./diagram-links-pages";
 import { expectTablesInStatusBar } from "./import-dialog-pages";
@@ -70,7 +70,7 @@ test("AL-01.1 /tools lists the page, and Copy puts exactly the shown prompt on t
   page,
   context,
 }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(context);
   await page.goto(`${basePath}/tools`);
   await page.getByRole("link", { name: "AI prompts" }).click();
   await expect(page).toHaveURL(`${basePath}/tools/ai-prompts`);
@@ -101,7 +101,7 @@ test("AL-01.1 without a clipboard the prompt is selected to copy by hand", async
 });
 
 test("AL-01.1 choosing and copying send nothing and store nothing", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(context);
   await openPromptsPage(page);
   await whenPrefetched(page);
   const storedBefore = await readBrowserStorageText(page);
@@ -169,7 +169,7 @@ test("AL-01.5 a link of another kind, or with two parts, opens nothing", async (
 });
 
 test("AL-01.6 the page works by keyboard", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(context);
   await openPromptsPage(page);
   await promptKind(page, "SQL").focus();
   await page.keyboard.press("ArrowDown");

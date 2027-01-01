@@ -5,6 +5,7 @@
 import { defineConfig } from "@playwright/test";
 
 import { desktopChrome, desktopEdge, hasEdge } from "./tests/desktop-chrome";
+import { otherBrowsers } from "./tests/other-browsers";
 
 export default defineConfig({
   testDir: "tests/offline",
@@ -20,11 +21,15 @@ export default defineConfig({
     trace: "retain-on-failure",
     serviceWorkers: "allow",
   },
-  projects: [
-    {
-      name: "chromium",
-      use: desktopChrome,
-    },
-    ...(hasEdge ? [{ name: "edge", use: desktopEdge }] : []),
-  ],
+  // Another browser, named in E2E_BROWSER, runs alone (platforms.yml).
+  projects:
+    otherBrowsers.length > 0
+      ? otherBrowsers
+      : [
+          {
+            name: "chromium",
+            use: desktopChrome,
+          },
+          ...(hasEdge ? [{ name: "edge", use: desktopEdge }] : []),
+        ],
 });

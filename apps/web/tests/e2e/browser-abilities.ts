@@ -1,0 +1,29 @@
+// What not every browser has. A test that needs it skips itself through these, so the report of
+// platforms.yml names it with the reason.
+import { test, type BrowserContext, type Page } from "@playwright/test";
+
+export function browserNameOf(context: BrowserContext): string {
+  // A context with a profile of its own has no browser; only Chromium's tests open one.
+  return context.browser()?.browserType().name() ?? "chromium";
+}
+
+export const isChromium = (page: Page) => browserNameOf(page.context()) === "chromium";
+export const isWebKit = (page: Page) => browserNameOf(page.context()) === "webkit";
+
+/** For tests of linked files: the app offers This device only where the browser can write a file. */
+export function needsFilesOnDevice(page: Page): void {
+  test.skip(
+    !isChromium(page),
+    "Firefox and Safari have no File System Access API, so the app links no files there (PG-09.2).",
+  );
+}
+
+/** For tests of a file the system hands to the installed app. */
+export function needsLaunchQueue(page: Page): void {
+  test.skip(!isChromium(page), "Only Chromium hands files to an installed app (PG-18.7).");
+}
+
+/** For tests that read the browser's own measurements. */
+export function needsChromiumMeasurements(page: Page): void {
+  test.skip(!isChromium(page), "Only Chromium reports long tasks and what they were spent on.");
+}

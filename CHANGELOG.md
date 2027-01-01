@@ -274,6 +274,8 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 - On Windows, tables you copy with Ctrl+C are pasted with Ctrl+V again. Before, nothing happened, since Windows changes the line ends of copied text and the app did not know its own copy any more.
 - On a Mac, the editor's top bar fits a window 768 pixels wide, such as a tablet held upright. Before, its last button was cut off there.
+- In Safari, a pinch on the trackpad zooms the canvas around the pointer. Before, it zoomed the whole page.
+- In Safari, tables you copy are also on the clipboard as DBML, for a text editor or a chat, and Copy DBML link copies the link. Before, Safari could refuse both.
 - A redo pressed right after an undo is no longer lost when the undo has not finished yet.
 - The SQL of a PostgreSQL diagram that you switched to MySQL or MariaDB runs there. A default of `gen_random_uuid()` becomes `uuid()`, and the other way around. A foreign key over several columns names them in the order of the key it points to, and sample times with an offset are written in UTC. A check that names an `AUTO_INCREMENT` column, which neither database takes, is left out with a comment that says so.
 - In the browser app, the logo on Your diagrams and on the Tools pages leads back to the website, and Your diagrams has a Website link beside it.

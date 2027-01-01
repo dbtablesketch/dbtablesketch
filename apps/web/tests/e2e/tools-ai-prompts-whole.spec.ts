@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 import { encodeLinkText } from "../../../../packages/core-protocol/src/link-prompts/link-rules";
 import { basePath } from "../../playwright.config";
-import { readClipboardText } from "./clipboard-steps";
+import { allowClipboard, readClipboardText } from "./clipboard-steps";
 import { saveInBrowser } from "./diagram-files";
 import { readBrowserStorageText } from "./diagram-links-pages";
 import { expectRelationshipsInStatusBar, expectTablesInStatusBar } from "./import-dialog-pages";
@@ -62,7 +62,7 @@ for (const { kind, text } of [
     page,
     context,
   }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await allowClipboard(context);
     await page.goto(`${basePath}/tools/ai-prompts`);
     await choosePrompt(page, kind, "PostgreSQL");
     await copyPromptButton(page).click();

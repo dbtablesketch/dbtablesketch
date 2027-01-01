@@ -47,7 +47,12 @@ test("PG-18.1 the static build has a manifest within the app's path, with its ic
 
 test("PG-18.1 the browser finds nothing that keeps the app from being installed", async ({
   appServer,
+  browserName,
 }, testInfo) => {
+  test.skip(
+    browserName !== "chromium",
+    "Only Chromium says what keeps an app from being installed.",
+  );
   // A page of a usual test is a private window, where no app can be installed. This one has a folder
   // of its own, in the whole Chromium: the smaller one for tests cannot install apps.
   const context = await chromium.launchPersistentContext(testInfo.outputPath("browser-profile"), {

@@ -61,8 +61,13 @@ test("PG-18.2 AI prompts opens at its address without a network, and so does a l
 
 test("PG-18.2 the app starts without a network in a window of its own, after the browser was closed", async ({
   appServer,
+  browserName,
   channel,
 }) => {
+  test.skip(
+    browserName !== "chromium",
+    "Only Chromium opens an app's own window from a start argument.",
+  );
   test.slow();
   // Playwright cannot install an app. This window has what an installed one has: no address bar,
   // the manifest's start address, and a browser that begins anew with the same profile.

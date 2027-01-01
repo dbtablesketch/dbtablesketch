@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
-import { readClipboardText } from "./clipboard-steps";
+import { allowClipboard, readClipboardText } from "./clipboard-steps";
 import {
   linkMarker,
   linkSql,
@@ -159,7 +159,7 @@ test("TL-01.6 Copy puts exactly the output on the clipboard and says so", async 
   page,
   context,
 }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(context);
   await page.goto(`${basePath}/tools/sql-formatter`);
   await toolText(page).fill(sqlToFormat);
   await expect(sqlOutput(page)).toHaveValue(formattedSql);

@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { openSample, sides } from "./canvas-behavior-pages";
-import { readClipboardText } from "./clipboard-steps";
+import { allowClipboard, readClipboardText } from "./clipboard-steps";
 import {
   backButton,
   expectStep,
@@ -86,7 +86,7 @@ for (const side of sides) {
       page,
       context,
     }) => {
-      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await allowClipboard(context);
       await openSample(page, side);
       const dialog = await openImportDialog(page);
       await helpButton(dialog).click();

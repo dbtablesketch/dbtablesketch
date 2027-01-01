@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { openSample, sides } from "./canvas-behavior-pages";
+import { allowClipboard } from "./clipboard-steps";
 import { expectNoAxeViolations } from "./manage-access-pages";
 import {
   answerField,
@@ -34,7 +35,7 @@ for (const side of sides) {
     page,
     context,
   }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await allowClipboard(context);
     await openSample(page, side);
     await whenPrefetched(page);
     const requests: { method: string; url: string }[] = [];
@@ -69,7 +70,7 @@ for (const side of sides) {
   });
 
   test(`AI-10.7 it works by keyboard (${side})`, async ({ page, context }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await allowClipboard(context);
     await openSample(page, side);
     await page.keyboard.press("ControlOrMeta+a");
     await openTakeToAi(page);

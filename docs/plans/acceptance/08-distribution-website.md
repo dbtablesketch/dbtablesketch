@@ -67,7 +67,7 @@ Phase 4b. Plan: [08-releases.md](../08-releases.md#before-100) (Before 1.0.0), d
 - [x] DR-08.4 Prepare release refuses `stable` while a feature of Phase 0 to Phase 4b is neither Accepted nor Dropped, and names those features (a unit test, and a dry run). (#1555)
 - [x] DR-08.5 Publish stable refuses a commit on which the Rust tests did not run on macOS and on Windows and pass, and `release.yml` a stable without the macOS and Windows archives (DR-05.6); without a free Mac the release waits (workflow tests). (#1555)
 - [x] DR-08.6 No build of the Pages site and no released binary has the design preview any more: `/d/online-shop` is an unknown diagram in `/app/`, `/next/app/` and the server's app, none of its code is in the files, and no page of the docs names it. `bun run dev` keeps it. (#1555)
-- [ ] DR-08.8 Every browser test of the app passes on Windows and on macOS, where the browser says its own system and the tests press its own keys; on Windows the tests of files and of the installed app pass in Edge too. One workflow runs them all on one build of the app, started by hand and for a stable release, and lists what failed and what was skipped on each system.
+- [ ] DR-08.8 Every browser test of the app passes on Windows and on macOS, where the browser says its own system and the tests press its own keys; on Windows the tests of files and of the installed app pass in Edge too. They pass in Firefox and in WebKit, the engine of Safari, as well, but for those of what only Chromium has, each named with its reason. One workflow runs them all on one build of the app, started by hand and for a stable release, and lists what failed and what was skipped on each system.
 
 ## DR-06 Acceptance check
 

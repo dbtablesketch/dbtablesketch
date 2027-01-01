@@ -3,11 +3,20 @@
 // server still knows what was asked of it, which a stopped one could not say.
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 
+import { isChromium } from "../e2e/browser-abilities";
 import { withoutFileSystemAccess } from "../e2e/diagram-files";
 import { isInMemoryUrl } from "../e2e/offline-pages";
 import { appBasePath } from "./app-versions";
 import { waitForWorker } from "./offline-app-steps";
 import type { VersionedAppServer } from "./versioned-app-server";
+
+/** Forgets the files the browser itself keeps, apart from those of the worker. Chromium alone can. */
+export async function emptyBrowserCache(page: Page): Promise<void> {
+  if (isChromium(page)) {
+    const devTools = await page.context().newCDPSession(page);
+    await devTools.send("Network.clearBrowserCache");
+  }
+}
 
 /** Asked for at every start: whether there is a new version is nothing the worker can know. */
 const serviceWorkerPath = `${appBasePath}/service-worker.js`;
@@ -25,7 +34,8 @@ export type TimeOffline = {
 
 /**
  * Ends a visit once the app is idle and its worker has every file: the tab is closed and the network
- * gone. The browser's own cache is emptied too, or it could answer for a file the worker lacks.
+ * gone. Chromium's own cache is emptied too, or it could answer for a file the worker lacks; the other
+ * browsers let no test do that.
  */
 export async function endVisitAndGoOffline(
   page: Page,
@@ -34,8 +44,7 @@ export async function endVisitAndGoOffline(
   const context = page.context();
   await expect(page.locator("html")).toHaveAttribute("data-app-code-prefetched", "true");
   await waitForWorker(page);
-  const devTools = await context.newCDPSession(page);
-  await devTools.send("Network.clearBrowserCache");
+  await emptyBrowserCache(page);
   await page.close();
 
   appServer.failFile(/^/, "broken connection");

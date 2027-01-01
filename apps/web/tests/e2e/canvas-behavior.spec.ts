@@ -3121,6 +3121,10 @@ test("CV-17.1 Fit to view and zoom to selection leave the design preview's margi
 // opens from a long press's context menu event.
 for (const side of sides) {
   test.describe(`on a phone, the ${side} canvas`, () => {
+    test.skip(
+      ({ browserName }) => browserName === "firefox",
+      "Playwright has no phone for Firefox.",
+    );
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
     test(`SE-09.1 a tap selects a table with its corner marks, and a tap on empty canvas clears it (${side})`, async ({

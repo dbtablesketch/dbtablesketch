@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
 import { emptyCanvasPoint, openSample, sides, tableCount } from "./canvas-behavior-pages";
-import { readClipboardText } from "./clipboard-steps";
+import { allowClipboard, readClipboardText } from "./clipboard-steps";
 import {
   codeErrorCount,
   codeRegion,
@@ -27,8 +27,8 @@ import { snapshotDialog, snapshotLinkField } from "./snapshot-link-pages";
 
 test.use({
   viewport: { width: 2300, height: 1000 },
-  permissions: ["clipboard-read", "clipboard-write"],
 });
+test.beforeEach(({ context }) => allowClipboard(context));
 
 const comment = "// Gift cards: 100% & more, é 😀 #1\n";
 const giftCards = `${comment}Table gift_cards {\n  id int [pk]\n}\n`;

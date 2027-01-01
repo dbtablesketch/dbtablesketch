@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { appOrigin, basePath } from "../../playwright.config";
+import { needsChromiumMeasurements } from "./browser-abilities";
 import { card, clickHeader } from "./canvas-behavior-pages";
 import { generateDiagram, openDiagramFile } from "./canvas-diagrams";
 import {
@@ -171,6 +172,7 @@ test("VH-08.1 VH-08.3 the real editor lists the unsaved changes", async ({ page 
 test("VH-08.1 with 2,000 changed tables few rows are in the page, and showing the list is no long task", async ({
   page,
 }) => {
+  needsChromiumMeasurements(page);
   test.setTimeout(180_000);
   const diagram = generateDiagram(2000);
   await openDiagramFile(page, diagram);

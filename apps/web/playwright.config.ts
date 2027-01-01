@@ -4,6 +4,7 @@ import { defineConfig } from "@playwright/test";
 
 import { desktopChrome, desktopEdge, hasEdge } from "./tests/desktop-chrome";
 import { answeredStorageState } from "./tests/e2e/first-visit-answered";
+import { filesOfChromiumAlone, otherBrowsers } from "./tests/other-browsers";
 
 export const basePath = "/dbtablesketch/app";
 // Parallel worktrees each pass their own E2E_PORT, so no run tests another worktree's build.
@@ -13,6 +14,7 @@ export const appOrigin = `http://localhost:${port}`;
 
 /** The specs that open, save, link and merge files. */
 const specsOfFiles = /[\\/](code-mode-files|(merge|open|saving)-[\w-]+)\.spec\.ts$/;
+const specsOfParity = /design-parity[\w-]*\.spec\.ts$/;
 const previewCommand = `bun run preview -- --port ${port} --strictPort`;
 
 export default defineConfig({
@@ -38,19 +40,24 @@ export default defineConfig({
     storageState: answeredStorageState(appOrigin),
   },
   // Two projects so CI can shard the slow pixel comparisons apart from the rest (ci.yml, e2e);
-  // a run without --project runs both. On Windows the specs of files run in Edge too (platforms.yml).
+  // a run without --project runs both. On Windows the specs of files run in Edge too (platforms.yml),
+  // which also names another browser in E2E_BROWSER for the specs of the project app.
   projects: [
     {
       name: "app",
-      testIgnore: /design-parity[\w-]*\.spec\.ts$/,
+      testIgnore: specsOfParity,
       use: desktopChrome,
     },
     {
       name: "parity",
-      testMatch: /design-parity[\w-]*\.spec\.ts$/,
+      testMatch: specsOfParity,
       use: desktopChrome,
     },
     ...(hasEdge ? [{ name: "edge", testMatch: specsOfFiles, use: desktopEdge }] : []),
+    ...otherBrowsers.map((project) => ({
+      ...project,
+      testIgnore: [specsOfParity, ...filesOfChromiumAlone],
+    })),
   ],
   webServer: {
     // platforms.yml builds the app once, on Linux, and hands it to every system.
