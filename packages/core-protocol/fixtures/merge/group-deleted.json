@@ -7,7 +7,7 @@
     ["remove", "/layout/groups/g-content"]
   ],
   "answer": {
-    "merged": 1,
+    "merged": 0,
     "conflicts": [
       {
         "key": "group g-content deleted",
@@ -21,9 +21,19 @@
         "mine": null,
         "other": null,
         "deleted_by": "other",
+        "rule": "missing_reference",
         "also": [
           {
             "change": "changed",
+            "by": "other",
+            "kind": "table",
+            "id": "t-posts",
+            "name": "posts",
+            "fields": ["group_id"]
+          },
+          {
+            "change": "changed",
+            "by": "mine",
             "kind": "group",
             "id": "g-content",
             "name": "Texts",

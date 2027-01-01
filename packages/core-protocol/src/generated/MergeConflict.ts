@@ -4,8 +4,9 @@ import type { MergeObjectKind } from "./MergeObjectKind";
 import type { MergeSide } from "./MergeSide";
 
 /**
- * What a merge has to ask: one field with two new values, or an object that one side deleted and the
- * other changed.
+ * What a merge has to ask: one field with two new values, an object that one side deleted and the
+ * other changed, or changes that break a rule together. The choice takes one side's version of
+ * everything in it.
  */
 export type MergeConflict = { 
 /**
@@ -31,7 +32,7 @@ name: string | null,
 table_name: string | null, 
 /**
  * The field's name in the file format, with `settings.` before one of the settings, and
- * `records` for sample data. Null for a deleted object.
+ * `records` for sample data. Null for a deleted object, and for a table with two primary keys.
  */
 field: string | null, 
 /**
@@ -55,7 +56,13 @@ other: unknown,
  */
 deleted_by: MergeSide | null, 
 /**
- * What the side that kept a deleted object did in it, and the relationships it added to a deleted
- * table or changed.
+ * The code of the rule that the changes would break together, as Issues names it
+ * (`missing_reference`, `multiple_primary_keys` or `relationship_column_count`). Null when they
+ * contradict each other without one.
+ */
+rule: string | null, 
+/**
+ * What else goes with the choice, of both sides: what was done in a deleted object, what names it,
+ * and the changes that made two primary keys.
  */
 also: Array<MergeChange>, };

@@ -11,6 +11,8 @@
 //! `diff`) are `ArrayBuffer`s in TypeScript and the `{ "$bytes": [...] }` marker in the core's
 //! JSON (`Bytes`).
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
@@ -1141,6 +1143,24 @@ pub struct MergeReviewPayload {
     pub other: Bytes,
 }
 
+/// `merge.apply`: the merge that `merge.review` shows, as one undo step that goes back whole. It answers
+/// as `apply` does.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct MergeApplyPayload {
+    /// The file that the open diagram and the other one both began with.
+    #[cfg_attr(feature = "typescript", ts(type = "ArrayBuffer"))]
+    pub base: Bytes,
+    /// The file with the changes made elsewhere.
+    #[cfg_attr(feature = "typescript", ts(type = "ArrayBuffer"))]
+    pub other: Bytes,
+    /// The side taken for each conflict, by its key: every conflict of the review and nothing else.
+    pub choices: BTreeMap<String, MergeSide>,
+    /// The undo step's name.
+    pub label: String,
+}
+
 /// One side of a merge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
@@ -1199,6 +1219,8 @@ pub enum MergeChangeKind {
 pub struct MergeChange {
     /// What happened to the object.
     pub change: MergeChangeKind,
+    /// The side that did it.
+    pub by: MergeSide,
     /// What the object is.
     pub kind: MergeObjectKind,
     /// Its id.
@@ -1210,8 +1232,9 @@ pub struct MergeChange {
     pub fields: Vec<String>,
 }
 
-/// What a merge has to ask: one field with two new values, or an object that one side deleted and the
-/// other changed.
+/// What a merge has to ask: one field with two new values, an object that one side deleted and the
+/// other changed, or changes that break a rule together. The choice takes one side's version of
+/// everything in it.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
 #[serde(deny_unknown_fields)]
@@ -1230,7 +1253,7 @@ pub struct MergeConflict {
     #[serde(deserialize_with = "required_nullable")]
     pub table_name: Option<String>,
     /// The field's name in the file format, with `settings.` before one of the settings, and
-    /// `records` for sample data. Null for a deleted object.
+    /// `records` for sample data. Null for a deleted object, and for a table with two primary keys.
     #[serde(deserialize_with = "required_nullable")]
     pub field: Option<String>,
     /// The row of a cell of the sample data, from 0; the object is its column. Null for all else.
@@ -1248,8 +1271,13 @@ pub struct MergeConflict {
     /// The side that deleted the object, null when both have it.
     #[serde(deserialize_with = "required_nullable")]
     pub deleted_by: Option<MergeSide>,
-    /// What the side that kept a deleted object did in it, and the relationships it added to a deleted
-    /// table or changed.
+    /// The code of the rule that the changes would break together, as Issues names it
+    /// (`missing_reference`, `multiple_primary_keys` or `relationship_column_count`). Null when they
+    /// contradict each other without one.
+    #[serde(deserialize_with = "required_nullable")]
+    pub rule: Option<String>,
+    /// What else goes with the choice, of both sides: what was done in a deleted object, what names it,
+    /// and the changes that made two primary keys.
     pub also: Vec<MergeChange>,
 }
 

@@ -47,6 +47,7 @@
         "mine": "Finds drafts",
         "other": "For the feed",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -61,6 +62,7 @@
         "mine": "index",
         "other": "primary",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -75,6 +77,7 @@
         "mine": "btree",
         "other": "hash",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -89,6 +92,7 @@
         "mine": "posts_first",
         "other": "posts_second",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -122,6 +126,7 @@
           }
         ],
         "deleted_by": null,
+        "rule": null,
         "also": []
       }
     ],

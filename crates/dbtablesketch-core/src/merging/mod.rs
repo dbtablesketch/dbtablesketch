@@ -2,13 +2,17 @@
 //! document and `other` what is in its place now. All three are compared as JSON, object by object
 //! (by id) and field by field, so a field added to the model is merged without a change here.
 
+mod apply_merge;
+mod broken_rules;
 mod conflicts;
 mod differences;
 mod merge_documents;
 mod merge_requests;
 mod merged_places;
+mod pieces;
 mod three_documents;
 
+pub(crate) use apply_merge::merge_apply_request;
 pub(crate) use merge_requests::merge_review_request;
 
 #[cfg(test)]

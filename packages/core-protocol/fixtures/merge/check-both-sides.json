@@ -23,6 +23,7 @@
         "mine": "email <> ''",
         "other": "length(email) > 3",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -37,6 +38,7 @@
         "mine": "email_there",
         "other": "email_long",
         "deleted_by": null,
+        "rule": null,
         "also": []
       }
     ],

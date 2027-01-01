@@ -6,7 +6,7 @@
     ["remove", "/schema/schemas/0"]
   ],
   "answer": {
-    "merged": 1,
+    "merged": 0,
     "conflicts": [
       {
         "key": "schema s-auth deleted",
@@ -20,13 +20,23 @@
         "mine": null,
         "other": null,
         "deleted_by": "other",
+        "rule": "missing_reference",
         "also": [
           {
             "change": "changed",
+            "by": "mine",
             "kind": "schema",
             "id": "s-auth",
             "name": "auth",
             "fields": ["comment"]
+          },
+          {
+            "change": "changed",
+            "by": "other",
+            "kind": "table",
+            "id": "t-users",
+            "name": "users",
+            "fields": ["schema_id"]
           }
         ]
       }

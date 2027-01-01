@@ -36,6 +36,7 @@ export const mergeChecks: ConformanceCheck[] = [
             mine: "people",
             other: "accounts",
             deleted_by: null,
+            rule: null,
             also: [],
           },
         ],
@@ -75,6 +76,35 @@ export const mergeChecks: ConformanceCheck[] = [
         );
         expect(failure.details?.reason === reason, `${reason} is told as ${failure.message}`);
       }
+    },
+  },
+  {
+    name: "PG-19.5 merge.apply takes the chosen sides as one step, and its undo gives my diagram back",
+    requires: ["open", "open:dbtablesketch", "merge.review", "merge.apply", "undo"],
+    covers: { requests: ["merge.apply"] },
+    async run(session) {
+      const [mine, other] = [blogDiagram(), blogDiagram()];
+      mine.schema.tables[0]!.name = "people";
+      other.schema.tables[0]!.name = "accounts";
+      other.schema.tables[1]!.comment = "What people write";
+      await session.call("open", { bytes: encodeDocument(mine) });
+      const files = { base: encodeDocument(blogDiagram()), other: encodeDocument(other) };
+      const label = "Merge changes from blog.dbts.json";
+      await session.refuse("merge.apply", { ...files, choices: {}, label }, "invalid_request");
+      const untouched = await session.document();
+      expect(untouched.schema.tables[1]?.comment === "", "a refused merge changed the document");
+
+      const choices = { "table t-users name": "other" } as const;
+      await session.call("merge.apply", { ...files, choices, label });
+      const merged = await session.document();
+      expect(merged.schema.tables[0]?.name === "accounts", "the chosen side was not taken");
+      expect(
+        merged.schema.tables[1]?.comment === "What people write",
+        "a change without a question was not taken",
+      );
+      await session.call("undo", {});
+      const undone = await session.document();
+      expect(sameJson(undone.schema, mine.schema), "the undo did not give my diagram back");
     },
   },
 ];

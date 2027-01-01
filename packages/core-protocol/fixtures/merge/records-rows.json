@@ -16,26 +16,27 @@
         "before": {
           "columns": ["c-users-id", "c-users-email"],
           "rows": [
-            [1, "ada@example.com"],
-            [2, "grace@example.com"]
+            [1.0, "ada@example.com"],
+            [2.0, "grace@example.com"]
           ]
         },
         "mine": {
           "columns": ["c-users-id", "c-users-email"],
           "rows": [
-            [1, "ada@example.org"],
-            [2, "grace@example.com"]
+            [1.0, "ada@example.org"],
+            [2.0, "grace@example.com"]
           ]
         },
         "other": {
           "columns": ["c-users-id", "c-users-email"],
           "rows": [
-            [1, "ada@example.com"],
-            [2, "grace@example.com"],
-            [3, "shibbir@example.com"]
+            [1.0, "ada@example.com"],
+            [2.0, "grace@example.com"],
+            [3.0, "shibbir@example.com"]
           ]
         },
         "deleted_by": null,
+        "rule": null,
         "also": []
       }
     ],

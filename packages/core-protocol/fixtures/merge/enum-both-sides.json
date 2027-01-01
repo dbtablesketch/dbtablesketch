@@ -49,6 +49,7 @@
         "mine": "Of a post",
         "other": "Of posts",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -63,6 +64,7 @@
         "mine": "status",
         "other": "publishing",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -100,6 +102,7 @@
           }
         ],
         "deleted_by": null,
+        "rule": null,
         "also": []
       }
     ],

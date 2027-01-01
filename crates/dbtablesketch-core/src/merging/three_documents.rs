@@ -9,6 +9,13 @@ use crate::protocol::{CoreFailure, ErrorCode, require_bytes};
 /// A value of the base, of mine and of the other document, in this order.
 pub(super) type Sides<'document> = [&'document Value; 3];
 
+/// Where the values of `mine` and of the other are in [`Sides`].
+pub(super) const MINE: usize = 1;
+pub(super) const OTHER: usize = 2;
+
+/// What an answer and a choice call each side.
+pub(super) const SIDE_NAMES: [&str; 3] = ["before", "mine", "other"];
+
 /// What a field is that a document does not have.
 pub(super) static NO_VALUE: Value = Value::Null;
 

@@ -756,6 +756,7 @@ from the canvas, which only holds what is on screen
 | `diff` | `{ base: bytes, other: bytes }` | `{ added, changed, removed }`: what differs from the older file `base` to the newer file `other` (version compare, VH-05; settled below) |
 | `patch.review` | `{ ops, gives_ids?, first_changes?, snap_step? }` | `{ bytes, added, changed, removed, schemas, layout_changes, edited_since, digest, new_issues, solved_issues, ops }`: what a patch would do to the open document, which stays as it is (D30, AI-08; settled below) |
 | `merge.review` | `{ base: bytes, other: bytes }` | `{ merged, conflicts, other_text_changed }`: how many changes of `other` the open document would take, and what needs a choice (PG-19, D33; settled below). Changes nothing |
+| `merge.apply` | `{ base: bytes, other: bytes, choices, label }` | as `apply`: the merge that `merge.review` shows as one undo step, `choices` naming `mine` or `other` for the `key` of each conflict (PG-19.5; settled below) |
 | `sql.format` | `{ text, dialect, options? }` | `{ text }`: the SQL laid out anew (SQL formatter, TL-01; settled below). Needs no document |
 | `patch.apply` | `{ ops, label, digest?, snap_step? }` | as `apply`: a link's operations on a new diagram, with new ids for the link's own (PG-04.3; settled in Editing), or with `digest` those of a review on any diagram (AI-08.3; settled below) |
 
@@ -825,14 +826,31 @@ goes out.
   one side added is in the result behind the object it stands behind there, and
   what only one side deleted is gone
 - `conflicts` lists the rest, each `{ key, kind, id, name, table_name, field, row,
-  before, mine, other, deleted_by, also }`, all of them there and null (`also`
+  before, mine, other, deleted_by, rule, also }`, all of them there and null (`also`
   empty) where they say nothing. `key` is the same for the same three documents.
   Kinds are those of `diff`, `schema` and `diagram`, whose settings are fields as
   `settings.autosave_seconds`
-- An object that one side deleted and the other changed is one conflict:
-  `deleted_by` is `mine` or `other`, `field` is null, and `also` lists what the
-  other side did in it as `{ change, kind, id, name, fields }` (`added`, `changed`,
-  `removed`). A relationship added to a deleted table, or changed, is in it too
+- A conflict is everything that stands and falls together, and its choice takes one
+  side's version of all of it. So each combination of choices gives a diagram that
+  fits together, and none leads to another question
+- An object that one side deleted and the other changed, or named anew, is one
+  conflict: `deleted_by` is `mine` or `other`, and `field` is null. What went only
+  because the object did comes back with it: a column's indexes, a table's
+  relationships, the columns with the type of an enum, the tables of a group. Two
+  deleted objects that need each other are one conflict, which is about the table,
+  or else about the one that was changed
+- `also` lists what else goes with the choice, of both sides, as `{ change, by, kind,
+  id, name, fields }` (`added`, `changed`, `removed`; `by` is `mine` or `other`). That
+  a relationship went with its table or column is not listed
+- `rule` is the code of the rule that the changes would break together, as Issues has
+  it, else null: `missing_reference`, `multiple_primary_keys` (without a deleted
+  object the conflict is then about the table, with `field` and `deleted_by` null and
+  every change in `also`) or `relationship_column_count` (one side gave both ends
+  other columns, the other changed one end). Two objects with one name both stay and
+  are listed in Issues, as in RT-01.6
+- A new table or note whose group was deleted stays without the group when that side
+  is taken, and so does a new table or enum without its schema. A new table with the
+  type of a deleted enum goes with that choice
 - Sample data is merged cell by cell where all three have the same columns and as
   many rows: `field` is `records`, `row` counts from 0 and the object is the
   column. Otherwise it is one field of its table
@@ -847,6 +865,18 @@ goes out.
 - A file that cannot be merged fails with `merge_refused` and `details.reason`:
   `other_diagram` (another `id`), `newer_format`, `unreadable`, or
   `other_is_locked` when `other` is locked and the document is not
+
+`merge.apply` (2027-01-01, PG-19.5) makes the same merge again from the same three.
+
+- `choices` has to name every conflict of the review and nothing else, else it fails
+  with `invalid_request`. It is refused as the review is, with `locked` on a locked
+  diagram and with `unsupported` on one that is edited live. A merge that fails
+  changes nothing and announces nothing
+- It is one undo step with `label`, which goes back whole: an undo gives the document
+  from before, a redo the merged one
+- `changed` names only what differs: each changed object with what is in it and what
+  it names, moved objects, and the tables that show a changed enum or schema
+- `meta` is set as by every change
 
 The answer of `patch.review` (2026-12-29, D30, PR-01.3, AI-08). The operations
 run on a copy of the open document, waiting batches included; the document, its
@@ -1860,7 +1890,6 @@ of these moves its row to the table it belongs to, Tools.
 
 | Request | Payload | Result |
 | --- | --- | --- |
-| `merge.apply` | `{ base: bytes, other: bytes, choices, label }` | as `apply`: the merge as one undo step, `choices` naming mine or theirs for each conflict; one left out fails with `invalid_request` (PG-19, Phase 4b) |
 | `naming.count` | | the naming styles of tables, columns and foreign keys with how many follow each, for the assistant's review (AI-04.1, Phase 4) |
 
 `patch.review` and `patch.apply` with `digest` (D30, D32) are built, in Tools.

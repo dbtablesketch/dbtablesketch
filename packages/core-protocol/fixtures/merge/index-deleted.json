@@ -17,9 +17,11 @@
         "mine": null,
         "other": null,
         "deleted_by": "other",
+        "rule": null,
         "also": [
           {
             "change": "changed",
+            "by": "mine",
             "kind": "index",
             "id": "i-posts-pair",
             "name": "posts_pair",

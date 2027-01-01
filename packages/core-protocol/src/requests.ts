@@ -40,6 +40,7 @@ import type { IndexGetResult } from "./generated/IndexGetResult";
 import type { InputFormat } from "./generated/InputFormat";
 import type { LayoutAutoPayload } from "./generated/LayoutAutoPayload";
 import type { LayoutAutoResult } from "./generated/LayoutAutoResult";
+import type { MergeApplyPayload } from "./generated/MergeApplyPayload";
 import type { MergeChange } from "./generated/MergeChange";
 import type { MergeConflict } from "./generated/MergeConflict";
 import type { MergeReviewPayload } from "./generated/MergeReviewPayload";
@@ -152,6 +153,7 @@ export type RequestMap = {
   diff: { payload: DiffPayload; result: DiffResult };
   "patch.review": { payload: PatchReviewPayload; result: PatchReviewResult };
   "merge.review": { payload: MergeReviewPayload; result: MergeReviewResult };
+  "merge.apply": { payload: MergeApplyPayload; result: ApplyResult };
   "sql.format": { payload: SqlFormatPayload; result: SqlFormatResult };
 
   // Code mode (Phase 2)
@@ -207,6 +209,7 @@ export const requestTypes = [
   "diff",
   "patch.review",
   "merge.review",
+  "merge.apply",
   "sql.format",
   "dbml.get",
   "dbml.edit",

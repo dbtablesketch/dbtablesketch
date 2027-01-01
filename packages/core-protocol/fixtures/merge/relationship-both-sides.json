@@ -65,6 +65,7 @@
         "mine": "Who wrote it",
         "other": "The author",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -88,6 +89,7 @@
           "column_ids": ["c-posts-status"]
         },
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -102,6 +104,7 @@
         "mine": "one_to_one",
         "other": "many_to_many",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -116,6 +119,7 @@
         "mine": "writes",
         "other": "wrote",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -130,6 +134,7 @@
         "mine": "restrict",
         "other": "set_null",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -144,6 +149,7 @@
         "mine": "cascade",
         "other": "no_action",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -167,6 +173,7 @@
           "column_ids": ["c-posts-id"]
         },
         "deleted_by": null,
+        "rule": null,
         "also": []
       }
     ],

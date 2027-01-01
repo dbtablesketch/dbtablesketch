@@ -38,6 +38,7 @@
         "mine": "U",
         "other": "person",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -52,6 +53,7 @@
         "mine": "People",
         "other": "Accounts",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -66,6 +68,7 @@
         "mine": "people",
         "other": "accounts",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -79,16 +82,17 @@
         "before": {
           "columns": ["c-users-id", "c-users-email"],
           "rows": [
-            [1, "ada@example.com"],
-            [2, "grace@example.com"]
+            [1.0, "ada@example.com"],
+            [2.0, "grace@example.com"]
           ]
         },
         "mine": null,
         "other": {
           "columns": ["c-users-id"],
-          "rows": [[7]]
+          "rows": [[7.0]]
         },
         "deleted_by": null,
+        "rule": null,
         "also": []
       }
     ],

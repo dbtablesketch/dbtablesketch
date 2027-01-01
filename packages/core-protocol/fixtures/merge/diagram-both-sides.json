@@ -25,6 +25,7 @@
         "mine": "A blog",
         "other": "For writers",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -39,6 +40,7 @@
         "mine": "mysql",
         "other": "sqlite",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -53,6 +55,7 @@
         "mine": "My blog",
         "other": "Weblog",
         "deleted_by": null,
+        "rule": null,
         "also": []
       }
     ],

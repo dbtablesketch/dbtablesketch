@@ -23,7 +23,7 @@
     ["remove", "/schema/enums/0"]
   ],
   "answer": {
-    "merged": 1,
+    "merged": 0,
     "conflicts": [
       {
         "key": "enum e-status deleted",
@@ -37,13 +37,23 @@
         "mine": null,
         "other": null,
         "deleted_by": "other",
+        "rule": "missing_reference",
         "also": [
           {
             "change": "changed",
+            "by": "mine",
             "kind": "enum",
             "id": "e-status",
             "name": "post_status",
             "fields": ["values"]
+          },
+          {
+            "change": "changed",
+            "by": "other",
+            "kind": "column",
+            "id": "c-posts-status",
+            "name": "status",
+            "fields": ["type"]
           }
         ]
       }

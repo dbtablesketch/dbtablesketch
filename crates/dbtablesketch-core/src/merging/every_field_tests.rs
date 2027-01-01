@@ -6,7 +6,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use super::merge_documents::merge_documents;
+use super::merge_tests::merge_documents;
 
 /// The fields that no merge changes: both files are of one diagram and one format.
 const NEVER_MERGED: [&str; 3] = ["/format", "/format_version", "/id"];

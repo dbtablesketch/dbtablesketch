@@ -5,8 +5,29 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use super::merge_documents::{Merged, merge_documents};
+use super::merge_documents::Merge;
+use super::three_documents::Sides;
 use crate::model::Diagram;
+
+/// Both sides in one document, with `mine` for every conflict.
+pub(super) struct Merged {
+    pub(super) document: Value,
+    pub(super) conflicts: Vec<Value>,
+    pub(super) other_text_changed: bool,
+}
+
+pub(super) fn merge_documents(sides: Sides<'_>) -> Merged {
+    let mut merge = Merge::new(sides);
+    Merged {
+        document: merge.document(),
+        other_text_changed: merge.is_other_text_left_out(),
+        conflicts: merge
+            .conflicts
+            .into_iter()
+            .map(|conflict| conflict.answer)
+            .collect(),
+    }
+}
 
 /// The blog with a third column in `users`, so that there is an order to change.
 fn blog() -> Value {

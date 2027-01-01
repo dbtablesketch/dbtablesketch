@@ -1,6 +1,6 @@
 # Merges of three documents
 
-Cases for `merge.review` (PG-19, `docs/plans/09-core-interface.md`, Tools).
+Cases for `merge.review` and `merge.apply` (PG-19, `docs/plans/09-core-interface.md`, Tools).
 Every case begins with `base.dbts.json`, the blog of `document-diff/`, and
 `<case>.json` says what each side did to it:
 
@@ -9,9 +9,13 @@ Every case begins with `base.dbts.json`, the blog of `document-diff/`, and
   `["remove", pointer]`, with JSON pointers and in this order
 - `answer`: exactly what `merge.review` answers, or `refused`: the `reason` of
   its `merge_refused`
+- `results`, for the cases of a broken rule: the steps from the base to the
+  diagram that `merge.apply` gives with `mine` and with `other` for every conflict
 
 `crates/dbtablesketch-core/tests/merge_review.rs` runs them all, and once more
 with the sides swapped, which gives the same conflicts from the other side.
+`tests/merge_rules.rs` applies the ones with `results`, and every pair of cases
+with a delete or a broken rule with every choice.
 
 | Cases | What they cover |
 | --- | --- |
@@ -21,4 +25,5 @@ with the sides swapped, which gives the same conflicts from the other side.
 | `table-deleted-*` | A table that nobody changed, one with another color and place only, and one that got a new line |
 | `records-*` | Sample data cell by cell, and as a whole with another number of rows |
 | `added-on-both-sides`, `same-change`, `two-fields-of-a-column`, `looks-and-places` | What asks nothing |
+| `rule-*` | Two changes that break a rule of the core together: something that names a deleted object, a second primary key, a relationship with uneven ends |
 | `refused-*` | The four reasons why two files cannot be merged |

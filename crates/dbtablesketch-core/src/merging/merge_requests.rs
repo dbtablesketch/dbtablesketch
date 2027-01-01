@@ -4,8 +4,8 @@
 use serde_json::{Map, Value};
 
 use super::differences::count_changes;
-use super::merge_documents::merge_documents;
-use super::three_documents::ThreeDocuments;
+use super::merge_documents::Merge;
+use super::three_documents::{MINE, ThreeDocuments};
 use crate::core::CoreEnvironment;
 use crate::protocol::CoreFailure;
 use crate::session::CoreState;
@@ -19,11 +19,14 @@ pub(crate) fn merge_review_request(
     let mine = state.require_editable_document("merge.review")?;
     let documents = ThreeDocuments::read(payload, mine)?;
     let sides = documents.sides();
-    let merged = merge_documents(sides);
-    let change_count = count_changes(&sides[1]["schema"], &merged.document["schema"]);
+    let mut merge = Merge::new(sides);
+    let change_count = count_changes(&sides[MINE]["schema"], &merge.document()["schema"]);
+    let is_other_text_left_out = merge.is_other_text_left_out();
+    let conflicts = merge.conflicts.into_iter();
+    let conflicts = conflicts.map(|conflict| conflict.answer).collect();
     Ok(json_object(&[
         ("merged", &change_count.into()),
-        ("conflicts", &Value::Array(merged.conflicts)),
-        ("other_text_changed", &merged.other_text_changed.into()),
+        ("conflicts", &Value::Array(conflicts)),
+        ("other_text_changed", &is_other_text_left_out.into()),
     ]))
 }

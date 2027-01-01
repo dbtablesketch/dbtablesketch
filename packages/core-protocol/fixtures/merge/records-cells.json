@@ -20,6 +20,7 @@
         "mine": "ada@example.org",
         "other": "ada@example.net",
         "deleted_by": null,
+        "rule": null,
         "also": []
       }
     ],

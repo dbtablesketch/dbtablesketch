@@ -45,9 +45,11 @@
         "mine": null,
         "other": null,
         "deleted_by": "other",
+        "rule": "missing_reference",
         "also": [
           {
             "change": "added",
+            "by": "mine",
             "kind": "relationship",
             "id": "r-editor",
             "name": null,

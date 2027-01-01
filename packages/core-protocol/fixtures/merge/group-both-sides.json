@@ -23,6 +23,7 @@
         "mine": "What is read",
         "other": "Texts",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -37,6 +38,7 @@
         "mine": "Texts",
         "other": "Writing",
         "deleted_by": null,
+        "rule": null,
         "also": []
       }
     ],

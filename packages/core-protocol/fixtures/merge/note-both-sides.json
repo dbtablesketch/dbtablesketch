@@ -25,6 +25,7 @@
         "mine": "Tags are there",
         "other": "Forget the tags",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -39,6 +40,7 @@
         "mine": "To do",
         "other": "Later",
         "deleted_by": null,
+        "rule": null,
         "also": []
       }
     ],

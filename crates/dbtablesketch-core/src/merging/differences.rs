@@ -59,14 +59,17 @@ pub(super) fn find_object<'document>(
 pub(super) struct Differences {
     /// Whether the order of a table's columns is a change.
     pub(super) has_column_order: bool,
-    /// The changes found, each `{ change, kind, id, name, fields }`.
+    /// The side that made the changes that are found next.
+    pub(super) by: &'static str,
+    /// The changes found, each `{ change, by, kind, id, name, fields }`.
     pub(super) found: Vec<Value>,
 }
 
 impl Differences {
-    fn add(&mut self, change: &str, kind: &str, object: &Value, fields: Vec<Value>) {
+    pub(super) fn add(&mut self, change: &str, kind: &str, object: &Value, fields: Vec<Value>) {
         self.found.push(json_object(&[
             ("change", &change.into()),
+            ("by", &self.by.into()),
             ("kind", &kind.into()),
             ("id", &object["id"]),
             ("name", &object["name"]),

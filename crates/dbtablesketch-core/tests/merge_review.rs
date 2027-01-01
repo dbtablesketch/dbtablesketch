@@ -1,103 +1,13 @@
 //! `merge.review` (PG-19, D33) on the shared cases (`packages/core-protocol/fixtures/merge/`): what a
 //! merge takes from the other file, what it asks, when it is refused, and that it changes nothing.
 
-use std::fs;
-use std::path::{Path, PathBuf};
-
+use dbtablesketch_core::Core;
 use dbtablesketch_core::file_format::write_compact_json;
-use dbtablesketch_core::protocol::Bytes;
-use dbtablesketch_core::{Core, CoreEnvironment};
 use serde_json::{Value, json};
 
-/// A fixed clock and zero random bytes: a review needs neither.
-struct FixedEnvironment;
+mod merge_cases;
 
-impl CoreEnvironment for FixedEnvironment {
-    fn now_milliseconds(&mut self) -> u64 {
-        1_798_761_600_000
-    }
-
-    fn fill_random_bytes(&mut self, bytes: &mut [u8]) {
-        bytes.fill(0);
-    }
-}
-
-fn fixtures_folder() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/core-protocol/fixtures/merge")
-}
-
-fn read_fixture(file_name: &str) -> Value {
-    let path = fixtures_folder().join(file_name);
-    let text = fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("{} can be read: {error}", path.display()));
-    serde_json::from_str(&text).expect("a fixture is JSON")
-}
-
-/// Every case with its name, sorted.
-fn cases() -> Vec<(String, Value)> {
-    let mut names: Vec<String> = fs::read_dir(fixtures_folder())
-        .expect("the cases can be listed")
-        .filter_map(|entry| {
-            let file_name = entry.expect("a fixture entry").file_name();
-            let name = file_name.to_string_lossy().into_owned();
-            (name.ends_with(".json") && name != "base.dbts.json").then_some(name)
-        })
-        .collect();
-    names.sort();
-    let named = names.into_iter().map(|name| {
-        let case = read_fixture(&name);
-        (name, case)
-    });
-    named.collect()
-}
-
-/// The document after the steps of one side.
-fn after_steps(base: &Value, steps: &Value) -> Value {
-    let mut document = base.clone();
-    for step in steps.as_array().expect("a list of steps") {
-        let pointer = step[1].as_str().expect("a pointer");
-        let (parent, key) = pointer.rsplit_once('/').expect("a place in the document");
-        let parent = document
-            .pointer_mut(parent)
-            .unwrap_or_else(|| panic!("{pointer} is in the document"));
-        match (step[0].as_str(), parent) {
-            (Some("set"), parent) if parent.is_object() => parent[key] = step[2].clone(),
-            (Some("set"), Value::Array(items)) => {
-                items[key.parse::<usize>().expect("a position")] = step[2].clone();
-            }
-            (Some("add"), Value::Array(items)) => {
-                items.insert(key.parse().expect("a position"), step[2].clone());
-            }
-            (Some("remove"), Value::Array(items)) => {
-                items.remove(key.parse().expect("a position"));
-            }
-            (Some("remove"), Value::Object(fields)) => {
-                fields.remove(key).expect("a field to remove");
-            }
-            _ => panic!("no such step: {step}"),
-        }
-    }
-    document
-}
-
-fn marker_of(document: &Value) -> Value {
-    Bytes::marker_of(document.to_string().as_bytes())
-}
-
-/// Sends one request and returns every message it caused, the response last.
-fn send(core: &mut Core, request_type: &str, payload: Value) -> Vec<Value> {
-    let request = json!({ "v": 1, "id": 1, "type": request_type, "payload": payload });
-    core.handle_message(&request, &mut FixedEnvironment)
-}
-
-/// A core with `mine` open.
-fn core_with(mine: &Value) -> Core {
-    let mut core = Core::new("0.0.0");
-    let messages = send(&mut core, "open", json!({ "bytes": marker_of(mine) }));
-    let response = messages.last().expect("a response");
-    assert_eq!(response["ok"], json!(true), "{}", response["error"]);
-    core
-}
+use merge_cases::{after_steps, cases, core_with, marker_of, read_fixture, send};
 
 /// The response to a review of the three documents.
 fn review(base: &Value, mine: &Value, other: &Value) -> Value {
@@ -145,18 +55,30 @@ fn the_other_side_sees_the_same_conflicts() {
         let swapped = review(&base, &other, &mine);
         // Names are those of the side that asks, so they are not compared.
         let seen = |conflict: &Value, mine: &str, other: &str| {
-            let deleted_by = match conflict["deleted_by"].as_str() {
-                Some("mine") => mine,
-                Some(_) => other,
-                None => "",
+            let seen_side = |side: &Value| match side.as_str() {
+                Some("mine") => mine.to_string(),
+                Some(_) => other.to_string(),
+                None => String::new(),
             };
+            let deleted_by = seen_side(&conflict["deleted_by"]);
+            // What each side did is listed in the order of the one that asks.
+            let changes = conflict["also"].as_array().expect("changes").iter();
+            let mut also: Vec<String> = changes
+                .map(|change| {
+                    let mut change = change.clone();
+                    change["by"] = seen_side(&change["by"]).into();
+                    write_compact_json(&change)
+                })
+                .collect();
+            also.sort();
             write_compact_json(&json!([
                 conflict["key"],
                 conflict["before"],
                 conflict[mine],
                 conflict[other],
                 deleted_by,
-                conflict["also"],
+                conflict["rule"],
+                also,
             ]))
         };
         let conflicts = |answer: &Value, mine: &str, other: &str| -> Vec<String> {

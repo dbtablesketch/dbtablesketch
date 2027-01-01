@@ -82,6 +82,7 @@
         "mine": "To write to",
         "other": "Login",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -101,6 +102,7 @@
           "kind": "null"
         },
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -113,14 +115,15 @@
         "row": null,
         "before": null,
         "mine": {
-          "seed": 1,
-          "increment": 1
+          "increment": 1.0,
+          "seed": 1.0
         },
         "other": {
-          "seed": 10,
-          "increment": 5
+          "increment": 5.0,
+          "seed": 10.0
         },
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -135,6 +138,7 @@
         "mine": "mail",
         "other": "address",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -147,7 +151,7 @@
         "row": null,
         "before": {
           "name": "varchar",
-          "params": [255],
+          "params": [255.0],
           "array_dims": 0
         },
         "mine": {
@@ -157,10 +161,11 @@
         },
         "other": {
           "name": "varchar",
-          "params": [320],
+          "params": [320.0],
           "array_dims": 0
         },
         "deleted_by": null,
+        "rule": null,
         "also": []
       }
     ],

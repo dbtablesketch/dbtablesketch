@@ -44,9 +44,10 @@
         "field": "settings.autosave_seconds",
         "row": null,
         "before": null,
-        "mine": 30,
-        "other": 60,
+        "mine": 30.0,
+        "other": 60.0,
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -73,6 +74,7 @@
           "array_dims": 0
         },
         "deleted_by": null,
+        "rule": null,
         "also": []
       }
     ],

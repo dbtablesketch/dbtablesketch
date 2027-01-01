@@ -23,6 +23,7 @@
         "mine": "Who signs in",
         "other": "Sign-in",
         "deleted_by": null,
+        "rule": null,
         "also": []
       },
       {
@@ -37,6 +38,7 @@
         "mine": "accounts",
         "other": "identity",
         "deleted_by": null,
+        "rule": null,
         "also": []
       }
     ],
