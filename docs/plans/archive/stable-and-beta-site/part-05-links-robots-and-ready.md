@@ -8,7 +8,7 @@ The first stable release needs no change by hand.
 
 1. This plan's README and part 4's Handoff.
 2. WS-04.4, WS-01.3 and WS-10.1 in `docs/plans/acceptance/08-distribution-website.md` (`grep -n`).
-3. The Handoffs of parts 1 to 4 (`git log -p docs/plans/tasks/stable-and-beta-site/README.md`).
+3. The Handoffs of parts 1 to 4 (`git log -p docs/plans/archive/stable-and-beta-site/README.md`).
 4. The files the Code section names.
 
 ## Known facts

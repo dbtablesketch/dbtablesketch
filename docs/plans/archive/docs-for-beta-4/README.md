@@ -76,7 +76,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 API tokens, the REST API and agents (2026-12-31; committed, not pushed, so no test has run)
 - [x] Part 2 Proposals, your own AI, and an agent in the browser (2026-12-31; committed, not pushed, so no test has run)
 - [x] Part 3 The assistant, for people and for the admin (2026-12-31; committed, not pushed, so no test has run)
-- [x] Part 4 The rest, and one reading of the whole (2026-12-31, #1498 merged with every check passed)
+- [x] Part 4 The rest, and one reading of the whole (2026-12-31; every check passed on `3307a9f4`)
 
 ## Decisions
 
@@ -92,7 +92,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- **#1490 merges before #1498.** On the adviser's word (2026-12-31) `feat/assistant-findings` at `0f157c5d` was merged into this branch, so that both runs of CI go side by side. Its code is that of `929161826f94`, with which the pages were compared; only a list of CI is new.
+- **#1498 is ready to merge.** Every check passed on its head commit `3307a9f4`, and #1490, which it holds, is in `develop`. The texts of this Handoff and Status are not committed, so that no push starts CI again.
 - Done: part 4. Every page of `docs/wiki/` was read once, and these corrected:
   - `self-hosting/binaries.md` is gone, with its links and its line in `meta.json`. `backup-and-upgrade.md` has From a file to Docker (D9) and how far back a backup goes; after the adviser read it, it says first that the volume has to be new, and how to see that. The examples of an older version are `0.1.0-beta.3`. `configuration.md` starts with a settings file in Docker;
   - `index.md` names Browser and Self-Hosted, and it and `getting-started.md` lead to `ai-and-programs/` and to setting up the assistant;
@@ -101,10 +101,11 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - `editor/canvas.md`: the tools of presenting, the tabs Proposals and AI, Arrange tables. `editor/indexes.md`: Expressions. `editor/saving.md`: the app starts with the list;
   - the other pages needed no change.
 - How it was checked: a script searched every bold phrase and quoted message of the pages in the app's texts at `origin/feat/assistant-findings` (`929161826f94`); what it did not find are the pages' own words and messages filled in at run time. The new sentences were read in the code (`presentation-drawing.svelte.ts`, `index-section.ts`, `small-photo.ts`, `audit/kind.rs`, `mail_text.rs`, `Dockerfile`).
-- Not run: any test, lint or type check (rules), and the commands of From a file to Docker and of the settings file in Docker. Ran: `bun scripts/ci/links.ts`, which passes. For the first time in CI: `website/lib/docs/connect-an-agent-page.test.ts` (part 1), the changed `website/lib/docs/configuration-page.test.ts` (part 3) and the tests of the fixes.
+- No test, lint or type check ran on the laptop (rules); CI ran them all, those of parts 1 to 3 for the first time. Nobody has run the commands of From a file to Docker or of the settings file in Docker.
 - Fixes of the app, in a commit of their own: what a token can read (`api-token-messages.ts`, `apiOpenHint` in `en.ts`), what a review sends besides (`consent.sent`, the description of the Assistant section), and the address of the assistant's provider in `config.rs` and `config.example.toml`. Tests: `api-token-messages.test.ts` (new), `assistant-messages.test.ts`, `assistant-panel.spec.ts`. The changelog's line about the assistant names what a review sends; the token texts are in no release yet, and their lines already say that a schema is read.
 - CI on `19394346` failed in `js`: `scripts/ci/backup-page.test.ts` (DR-08.2) wants every `sh` block of the backup page to be one that the Docker workflow follows. From a file to Docker starts from the file of an old beta, which that workflow does not have, so the test now names this section as the one exception. No CI job runs its two commands, and nobody has run them by hand.
-- Left: every check of #1498 on its head commit, then `gh pr ready 1498`.
+- `performance` failed once on `3307a9f4` and passed when re-run on the same commit: PR-03.7 (`review-speed.spec.ts`) had a longest task of 56 ms, with a limit of 50. The same code but for texts passed on #1490. It is a flake on a slow runner that the list in Rules does not name yet.
+- Left: nothing in this plan. #1498 is merged.
 - WebMCP: `ORIGIN_TRIAL_TOKEN` is still not set as a repository variable (2026-12-31), so `your-own-ai.md` rightly says that Chrome needs it turned on in `chrome://flags`. Once the owner has set it, the page has to say so.
 - Which test shows what `proposals.md`, `your-own-ai.md` and `api-tokens.md` say is in this file at the commit `9e98aaf8`; what part 3 checked is in it at `082a089c`.
 - Decisions: D1 to D9, D9 new.
