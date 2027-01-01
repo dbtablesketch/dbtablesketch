@@ -1060,5 +1060,220 @@
     "feature": "CM-14",
     "page": "editor/code-mode.md",
     "heading": "The syntax on top"
+  },
+  {
+    "feature": "SH-01",
+    "page": "sharing/public-link.md",
+    "heading": "Make a diagram public"
+  },
+  {
+    "feature": "SH-02",
+    "page": "sharing/public-link.md",
+    "heading": "Make a diagram public"
+  },
+  {
+    "feature": "SH-03",
+    "page": "sharing/embeds.md",
+    "heading": "A public diagram"
+  },
+  {
+    "feature": "SH-04",
+    "page": "sharing/public-link.md",
+    "heading": "Put it in a README or a pull request"
+  },
+  {
+    "feature": "SH-05",
+    "page": "sharing/embeds.md",
+    "heading": "A private diagram"
+  },
+  {
+    "feature": "TM-01",
+    "page": "working-together/teams.md",
+    "heading": "Invite people"
+  },
+  {
+    "feature": "TM-02",
+    "page": "working-together/teams.md",
+    "heading": "Roles"
+  },
+  {
+    "feature": "TM-03",
+    "page": "working-together/access.md",
+    "heading": "What each level allows"
+  },
+  {
+    "feature": "TM-04",
+    "page": "working-together/access.md",
+    "heading": "Manage access"
+  },
+  {
+    "feature": "TM-05",
+    "page": "working-together/teams.md",
+    "heading": "Groups"
+  },
+  {
+    "feature": "TM-06",
+    "page": "working-together/access.md",
+    "heading": "Guests"
+  },
+  {
+    "feature": "TM-07",
+    "page": "working-together/access.md",
+    "heading": "What each level allows"
+  },
+  {
+    "feature": "TM-08",
+    "page": "self-hosting/single-sign-on.md",
+    "heading": "Set it up"
+  },
+  {
+    "feature": "TM-09",
+    "page": "self-hosting/email.md",
+    "heading": "When an invitation did not arrive"
+  },
+  {
+    "feature": "TM-10",
+    "page": "self-hosting/single-sign-on.md",
+    "heading": "Fill teams from groups"
+  },
+  {
+    "feature": "RT-01",
+    "page": "working-together/live-editing.md",
+    "heading": "Two changes at the same moment"
+  },
+  {
+    "feature": "RT-02",
+    "page": "working-together/live-editing.md",
+    "heading": "Pointers and selections"
+  },
+  {
+    "feature": "RT-03",
+    "page": "working-together/discussions.md",
+    "heading": "New messages"
+  },
+  {
+    "feature": "RT-04",
+    "page": "working-together/live-editing.md",
+    "heading": "Without a network"
+  },
+  {
+    "feature": "RT-05",
+    "page": "working-together/live-editing.md",
+    "heading": "Undo"
+  },
+  {
+    "feature": "RT-06",
+    "page": "working-together/live-editing.md",
+    "heading": "Write code together"
+  },
+  {
+    "feature": "RT-07",
+    "page": "editor/saving.md",
+    "heading": "Saving on a server"
+  },
+  {
+    "feature": "RT-08",
+    "missing": "working-together/live-editing.md, Who else is here: a click on an avatar follows the person until you stop (the page says that it moves the canvas once and does not follow)"
+  },
+  {
+    "feature": "RT-09",
+    "missing": "editor/canvas.md, Present, and working-together/live-editing.md: Share my drawings, who sees them and when they are gone"
+  },
+  {
+    "feature": "DS-01",
+    "page": "working-together/discussions.md",
+    "heading": "Start a discussion"
+  },
+  {
+    "feature": "DS-02",
+    "page": "working-together/discussions.md",
+    "heading": "Find discussions"
+  },
+  {
+    "feature": "DS-03",
+    "page": "working-together/discussions.md",
+    "heading": "What is unread"
+  },
+  {
+    "feature": "DS-04",
+    "page": "working-together/discussions.md",
+    "heading": "Resolve"
+  },
+  {
+    "feature": "DS-05",
+    "page": "working-together/discussions.md",
+    "heading": "When the object is deleted"
+  },
+  {
+    "feature": "DS-06",
+    "page": "working-together/discussions.md",
+    "heading": "Discussions"
+  },
+  {
+    "feature": "DS-07",
+    "page": "working-together/discussions.md",
+    "heading": "Where discussions do not show"
+  },
+  {
+    "feature": "DS-08",
+    "page": "working-together/discussions.md",
+    "heading": "Find discussions"
+  },
+  {
+    "feature": "DS-09",
+    "page": "working-together/discussions.md",
+    "heading": "Mention somebody"
+  },
+  {
+    "feature": "DS-10",
+    "page": "working-together/discussions.md",
+    "heading": "Write a message"
+  },
+  {
+    "feature": "DS-11",
+    "missing": "working-together/discussions.md or a page of its own: put a thread on the canvas with Thread or C, and who may"
+  },
+  {
+    "feature": "DS-12",
+    "missing": "working-together/discussions.md or a page of its own: read and answer a thread in its bubble, and the Threads tab"
+  },
+  {
+    "feature": "DS-13",
+    "missing": "working-together/discussions.md or a page of its own: move, connect and disconnect a pin, resolved pins, and Show threads"
+  },
+  {
+    "feature": "PR-01",
+    "page": "ai-and-programs/proposals.md",
+    "heading": "Proposals"
+  },
+  {
+    "feature": "PR-02",
+    "page": "ai-and-programs/proposals.md",
+    "heading": "Find a proposal"
+  },
+  {
+    "feature": "PR-03",
+    "page": "ai-and-programs/proposals.md",
+    "heading": "Look at it"
+  },
+  {
+    "feature": "PR-04",
+    "page": "ai-and-programs/proposals.md",
+    "heading": "Apply"
+  },
+  {
+    "feature": "PR-05",
+    "page": "ai-and-programs/proposals.md",
+    "heading": "Look at it"
+  },
+  {
+    "feature": "PR-06",
+    "page": "ai-and-programs/proposals.md",
+    "heading": "How long a proposal stays"
+  },
+  {
+    "feature": "PR-07",
+    "page": "ai-and-programs/proposals.md",
+    "heading": "Proposals"
   }
 ]
