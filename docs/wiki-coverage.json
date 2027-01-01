@@ -733,7 +733,7 @@
   },
   {
     "feature": "PG-18",
-    "missing": "editor/large-diagrams.md, Work offline: install the app, open it without a network, a new version's Reload, double-click a file (Work offline says that opening needs a connection)"
+    "missing": "editor/large-diagrams.md, Work offline: install the app, open it without a network, and Reload for a new version (the page says that opening needs a connection). Leave out a double click on a .dbts.json file, which opens nothing in the installed app with Chromium as it is"
   },
   {
     "feature": "PG-19",
@@ -1444,5 +1444,123 @@
   {
     "feature": "AI-13",
     "missing": "ai-and-programs/assistant.md and self-hosting/accounts-and-settings.md, Your account: Your own AI key; self-hosting/assistant.md: People's own keys (only configuration.md names the two settings)"
+  },
+  {
+    "feature": "CR-01",
+    "noDocs": "It is about how the app is built and tested, not about using it."
+  },
+  {
+    "feature": "CR-02",
+    "noDocs": "It is about how the app is built and tested, not about using it."
+  },
+  {
+    "feature": "CR-03",
+    "noDocs": "It is about how the app is built and tested, not about using it."
+  },
+  {
+    "feature": "CR-04",
+    "noDocs": "It is about how the app is built and tested, not about using it."
+  },
+  {
+    "feature": "CR-05",
+    "noDocs": "It is about how the app is built and tested, not about using it."
+  },
+  {
+    "feature": "CR-06",
+    "page": "reference/file-format.md",
+    "heading": "Diagram file format"
+  },
+  {
+    "feature": "PF-01",
+    "page": "editor/large-diagrams.md",
+    "heading": "Optimized view"
+  },
+  {
+    "feature": "PF-02",
+    "page": "editor/large-diagrams.md",
+    "heading": "Memory and performance"
+  },
+  {
+    "feature": "PF-03",
+    "noDocs": "It is about how the app is built and tested, not about using it."
+  },
+  {
+    "feature": "PF-04",
+    "noDocs": "It is about how the app is built and tested, not about using it."
+  },
+  {
+    "feature": "TH-01",
+    "page": "getting-started.md",
+    "heading": "Pick a light or dark theme"
+  },
+  {
+    "feature": "TH-04",
+    "page": "editor/keyboard-shortcuts.md",
+    "heading": "Without a mouse"
+  },
+  {
+    "feature": "SV-01",
+    "page": "self-hosting/configuration.md",
+    "heading": "Three ways to set a value"
+  },
+  {
+    "feature": "SV-02",
+    "page": "self-hosting/docker.md",
+    "heading": "Start it"
+  },
+  {
+    "feature": "SV-03",
+    "page": "self-hosting/docker.md",
+    "heading": "Create the admin account"
+  },
+  {
+    "feature": "SV-04",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "Signing in"
+  },
+  {
+    "feature": "SV-05",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "Instance settings"
+  },
+  {
+    "feature": "SV-06",
+    "page": "editor/saving.md",
+    "heading": "Saving on a server"
+  },
+  {
+    "feature": "SV-07",
+    "page": "self-hosting/database.md",
+    "heading": "Database"
+  },
+  {
+    "feature": "SV-08",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "Updates"
+  },
+  {
+    "feature": "SV-09",
+    "page": "self-hosting/configuration.md",
+    "heading": "If you change the code"
+  },
+  {
+    "feature": "SV-10",
+    "page": "self-hosting/users.md",
+    "heading": "Users"
+  },
+  {
+    "feature": "SV-11",
+    "page": "self-hosting/email.md",
+    "heading": "Set it up in the app"
+  },
+  {
+    "feature": "SV-12",
+    "page": "self-hosting/audit-log.md",
+    "heading": "Audit log"
+  },
+  {
+    "feature": "TP-01",
+    "page": "editor/saving.md",
+    "heading": "Start from a template"
   }
 ]
