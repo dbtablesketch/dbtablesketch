@@ -124,7 +124,7 @@ class HandleKeepingFileLinks extends FileLinks {
     return link && handles ? { ...link, ...handles } : link;
   }
 
-  override async write(link: FileLink): Promise<void> {
+  override async write(link: FileLink, baseBytes: ArrayBuffer | null = null): Promise<void> {
     this.#handles.set(link.diagramId, {
       fileHandle: link.fileHandle,
       folderHandle: link.folderHandle,
@@ -133,11 +133,12 @@ class HandleKeepingFileLinks extends FileLinks {
     const storedFolderHandle = link.folderHandle
       ? { kind: "directory", name: link.folderHandle.name }
       : null;
-    await super.write({
+    const storedLink = {
       ...link,
       fileHandle: storedFileHandle as unknown as FileSystemFileHandle,
       folderHandle: storedFolderHandle as unknown as FileSystemDirectoryHandle | null,
-    });
+    };
+    await super.write(storedLink, baseBytes);
   }
 }
 
@@ -477,6 +478,18 @@ async function openLinkedFile(
 ): Promise<void> {
   linked.changeOnDisk(text);
   await controller.openFile(await openedFileFromFile(await linked.handle.getFile(), linked.handle));
+}
+
+/** What the browser keeps of the blog's linked file for a merge (PG-19.1). */
+async function keptBaseText({ fileLinks }: ReturnType<typeof browser>): Promise<string | null> {
+  const link = await fileLinks.read(blogId);
+  const bytes = link && (await fileLinks.readBase(link));
+  return bytes && textOf(bytes);
+}
+
+/** The saved diagram that the open one started from (PG-19.1). */
+function browserBaseOf({ baseOfBrowserCopy: base }: DiagramStorageController) {
+  return base && { savedAt: base.savedAt, text: textOf(base.bytes) };
 }
 
 /** Save as > Browser: the first Save of a diagram opened from elsewhere (PG-11.3). */
@@ -1263,6 +1276,197 @@ describe("DiagramStorageController", () => {
     const moved = folder.files.get("orders.dbts.json");
     expect(moved?.writes).toHaveLength(2);
     expect(moved?.writes[1]).toContain('"name": "Company blog"');
+  });
+
+  test("PG-19.1 a linked file's bytes are kept when it is opened and saved, also after a reload", async () => {
+    const thisBrowser = browser({ canWriteFiles: true });
+    const firstPage = await thisBrowser.openPage();
+    const linked = fakeFileHandle("blog.dbts.json");
+    // Not as the app writes it: the bytes stay as they were read.
+    const openedText = `${blogFileText}\n\n`;
+    await openLinkedFile(firstPage.controller, linked, openedText);
+    expect(textOf(firstPage.controller.baseOfLinkedFile!)).toBe(openedText);
+    expect(await keptBaseText(thisBrowser)).toBe(openedText);
+
+    await firstPage.controller.rename("Company blog");
+    expect(textOf(firstPage.controller.baseOfLinkedFile!)).toBe(openedText);
+    expect(await firstPage.controller.save()).toEqual({ ok: true, fileProblem: null });
+    expect(linked.writes).toHaveLength(1);
+    expect(textOf(firstPage.controller.baseOfLinkedFile!)).toBe(linked.writes[0]);
+
+    const nextPage = await thisBrowser.openPage();
+    await nextPage.controller.openSaved(blogId);
+    expect(textOf(nextPage.controller.baseOfLinkedFile!)).toBe(linked.writes[0]);
+  });
+
+  test("PG-19.1 autosave that leaves a changed file alone keeps what the file had before", async () => {
+    const thisBrowser = browser({ canWriteFiles: true, isAutosaveOn: () => true });
+    const { controller } = await thisBrowser.openPage();
+    const linked = fakeFileHandle("blog.dbts.json");
+    await openLinkedFile(controller, linked, blogFileText);
+    expect(await controller.save()).toEqual({ ok: true, fileProblem: null });
+    linked.changeOnDisk(blogFileText.replace('"Blog"', '"Blog from elsewhere"'));
+    thisBrowser.clock.time = "2026-11-30T12:05:00.000Z";
+    await controller.rename("Company blog");
+    controller.noteChange();
+    await vi.waitFor(() => {
+      expect(controller.savedAt).toBe("2026-11-30T12:05:00.000Z");
+      expect(controller.isSaving).toBe(false);
+    });
+
+    const nextPage = await thisBrowser.openPage();
+    await nextPage.controller.openSaved(blogId);
+    expect(nextPage.controller.diagramName).toBe("Company blog");
+    for (const page of [controller, nextPage.controller]) {
+      expect(textOf(page.baseOfLinkedFile!)).toBe(blogFileText);
+      expect(textOf(page.baseOfBrowserCopy!.bytes)).toContain('"name": "Company blog"');
+    }
+  });
+
+  test("PG-19.1 opening the file's version and Overwrite keep what the file has then", async () => {
+    const thisBrowser = browser({ canWriteFiles: true });
+    const { controller } = await thisBrowser.openPage();
+    const linked = fakeFileHandle("blog.dbts.json");
+    await openLinkedFile(controller, linked, blogFileText);
+    await controller.rename("Company blog");
+    const fileVersionText = blogFileText.replace('"name": "Blog"', '"name": "Blog from elsewhere"');
+    linked.changeOnDisk(fileVersionText);
+    expect(await controller.save()).toMatchObject({ ok: false, reason: "file_changed" });
+    // The question alone changes nothing.
+    expect(await keptBaseText(thisBrowser)).toBe(blogFileText);
+
+    await controller.openFileVersion();
+    expect(textOf(controller.baseOfLinkedFile!)).toBe(fileVersionText);
+    expect(await keptBaseText(thisBrowser)).toBe(fileVersionText);
+    expect(textOf(controller.baseOfBrowserCopy!.bytes)).toBe(fileVersionText);
+
+    await controller.rename("Team blog");
+    linked.changeOnDisk(blogFileText);
+    expect(await controller.save()).toMatchObject({ ok: false, reason: "file_changed" });
+    expect(await controller.overwriteChangedFile()).toEqual({ ok: true, fileProblem: null });
+    expect(await keptBaseText(thisBrowser)).toBe(linked.writes.at(-1));
+  });
+
+  test("PG-19.1 Save as to a folder keeps what was written, and Unlink file and Browser drop it", async () => {
+    const thisBrowser = browser({ canWriteFiles: true });
+    const { controller } = await thisBrowser.openPage();
+    const folder = fakeFolder("Projects");
+    thisBrowser.files.folderWindow.folder = folder;
+    await controller.openFile(openedFile("blog.dbts.json", blogFileText));
+    expect(controller.baseOfLinkedFile).toBeNull();
+
+    const saveInFolder = () => controller.saveAs({ place: "device", fileName: "orders" });
+    expect(await saveInFolder()).toEqual(savedWithoutProblems);
+    const link = (await thisBrowser.fileLinks.read(blogId))!;
+    expect(await keptBaseText(thisBrowser)).toBe(
+      folder.files.get("orders.dbts.json")?.writes.at(-1),
+    );
+    await controller.unlinkFile();
+    expect(controller.baseOfLinkedFile).toBeNull();
+    expect(await thisBrowser.fileLinks.readBase(link)).toBeNull();
+
+    expect(await saveInFolder()).toEqual({ outcome: "asking" });
+    expect(await controller.replaceFile()).toEqual(savedWithoutProblems);
+    const replacedLink = (await thisBrowser.fileLinks.read(blogId))!;
+    expect(await keptBaseText(thisBrowser)).not.toBeNull();
+    await saveInBrowser(controller);
+    expect(controller.baseOfLinkedFile).toBeNull();
+    expect(await thisBrowser.fileLinks.readBase(replacedLink)).toBeNull();
+  });
+
+  test("PG-19.1 a file that could not be written keeps what it had", async () => {
+    const thisBrowser = browser({ canWriteFiles: true });
+    const { controller } = await thisBrowser.openPage();
+    const linked = fakeFileHandle("blog.dbts.json");
+    await openLinkedFile(controller, linked, blogFileText);
+    await controller.rename("Company blog");
+    linked.options.isMissing = true;
+    expect(await controller.save()).toEqual({ ok: true, fileProblem: "file_missing" });
+    expect(textOf(controller.baseOfLinkedFile!)).toBe(blogFileText);
+    expect(await keptBaseText(thisBrowser)).toBe(blogFileText);
+  });
+
+  test("PG-19.1 a link from before has no base, and a changed file asks as before, until a save", async () => {
+    const thisBrowser = browser({ canWriteFiles: true });
+    const firstPage = await thisBrowser.openPage();
+    const linked = fakeFileHandle("blog.dbts.json");
+    await openLinkedFile(firstPage.controller, linked, blogFileText);
+    expect(await firstPage.controller.save()).toEqual({ ok: true, fileProblem: null });
+    // As the app wrote it before there were bases.
+    await thisBrowser.fileLinks.write((await thisBrowser.fileLinks.read(blogId))!);
+
+    const { controller } = await thisBrowser.openPage();
+    await controller.openSaved(blogId);
+    expect(controller.linkedFile).not.toBeNull();
+    expect(controller.baseOfLinkedFile).toBeNull();
+    await controller.rename("Company blog");
+    linked.changeOnDisk(blogFileText.replace('"Blog"', '"Blog from elsewhere"'));
+    expect(await controller.save()).toMatchObject({ ok: false, reason: "file_changed" });
+
+    expect(await controller.overwriteChangedFile()).toEqual({ ok: true, fileProblem: null });
+    expect(textOf(controller.baseOfLinkedFile!)).toBe(linked.writes.at(-1));
+    expect(await keptBaseText(thisBrowser)).toBe(linked.writes.at(-1));
+  });
+
+  test("PG-19.1 a tab keeps the saved diagram it started from while another tab saves", async () => {
+    const thisBrowser = browser();
+    const firstTab = await thisBrowser.openPage();
+    await firstTab.controller.openFile(openedFile("blog.dbts.json", blogFileText));
+    expect(firstTab.controller.baseOfBrowserCopy).toMatchObject({ savedAt: null });
+    await saveInBrowser(firstTab.controller);
+    const firstBase = { savedAt: "2026-11-30T12:00:00.000Z", text: blogFileText };
+    expect(browserBaseOf(firstTab.controller)).toEqual(firstBase);
+
+    const otherTab = await thisBrowser.openPage();
+    await otherTab.controller.openSaved(blogId);
+    expect(browserBaseOf(otherTab.controller)).toEqual(firstBase);
+    thisBrowser.clock.time = "2026-11-30T12:05:00.000Z";
+    await otherTab.controller.rename("Company blog");
+    expect(browserBaseOf(otherTab.controller)).toEqual(firstBase);
+    await otherTab.controller.save();
+    const otherBase = browserBaseOf(otherTab.controller);
+    expect(otherBase?.savedAt).toBe("2026-11-30T12:05:00.000Z");
+    expect(otherBase?.text).toContain('"name": "Company blog"');
+    expect(browserBaseOf(firstTab.controller)).toEqual(firstBase);
+
+    // The first tab's draft is restored on a page that opened what the other tab saved.
+    thisBrowser.clock.time = "2026-11-30T12:06:00.000Z";
+    await firstTab.controller.rename("Team blog");
+    firstTab.controller.noteChange();
+    await firstTab.controller.flushDraft();
+    const nextPage = await thisBrowser.openPage();
+    await nextPage.controller.openSaved(blogId);
+    expect(browserBaseOf(nextPage.controller)).toEqual(otherBase);
+    await nextPage.controller.restoreRecoveryDraft();
+    expect(nextPage.controller.diagramName).toBe("Team blog");
+    expect(browserBaseOf(nextPage.controller)).toEqual(firstBase);
+  });
+
+  test("PG-19.1 after a crash the tab still knows the saved diagram it started from", async () => {
+    const thisBrowser = browser();
+    const page = await thisBrowser.openPage();
+    await page.controller.openFile(openedFile("blog.dbts.json", blogFileText));
+    await saveInBrowser(page.controller);
+    const base = browserBaseOf(page.controller);
+    thisBrowser.clock.time = "2026-11-30T12:05:00.000Z";
+    await page.controller.rename("Company blog");
+    page.controller.noteChange();
+    await page.controller.flushDraft();
+
+    await crashAndRestartCore(page);
+    expect(page.controller.diagramName).toBe("Company blog");
+    expect(browserBaseOf(page.controller)).toEqual(base);
+  });
+
+  test("PG-19.1 a diagram on a server has no base in the browser", async () => {
+    const thisBrowser = browser({ server: fakeDiagramServer(blogWithAutosaveOffText) });
+    const { controller } = await thisBrowser.openPage();
+    await controller.openSaved(blogId);
+    await controller.rename("Company blog");
+    controller.noteChange();
+    await controller.flushDraft();
+    expect(controller.baseOfBrowserCopy).toBeNull();
+    expect(await thisBrowser.recoveryDrafts.read(blogId)).not.toHaveProperty("base");
   });
 
   test("an SQL file opened from the computer is never linked", async () => {

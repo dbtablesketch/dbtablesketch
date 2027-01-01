@@ -274,6 +274,9 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
       differs("Every change saved at once, for everybody", false, true),
       differs("Diagrams on all your devices", "With a synced file", true),
       differs("Linked to a file on your computer", "Chrome and Edge", "Playground"),
+      ...mergedAfter("0.1.0-beta.4", [
+        differs("Merge a file that somebody else changed", "Chrome and Edge", "Playground"),
+      ]),
       differs("See who tagged a version", false, true),
     ],
   },

@@ -1,0 +1,28 @@
+{
+  "about": "Every field of the enum changed in the other file alone",
+  "mine": [],
+  "other": [
+    ["set", "/schema/enums/0/comment", "Of posts"],
+    ["set", "/schema/enums/0/name", "publishing"],
+    ["set", "/schema/enums/0/schema_id", "s-auth"],
+    [
+      "set",
+      "/schema/enums/0/values",
+      [
+        {
+          "name": "draft",
+          "comment": ""
+        },
+        {
+          "name": "gone",
+          "comment": ""
+        }
+      ]
+    ]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [],
+    "other_text_changed": false
+  }
+}

@@ -29,6 +29,7 @@ import {
   loadPreviewEditor,
   loadPreviewVersionPages,
 } from "#lib/features/diagrams/sample-diagrams.ts";
+import { loadFileMerge } from "#lib/features/diagrams/load-file-merge.ts";
 import { loadSaveToAccount } from "#lib/features/diagrams/load-save-to-account.ts";
 import {
   loadManageAccessDialog,
@@ -98,6 +99,8 @@ export async function prefetchAppCode(): Promise<void> {
     loadSchemaFieldEditor(),
     // Compare mode (VH-05).
     loadCompareMode(),
+    // Merging a linked file that changed elsewhere (PG-19).
+    loadFileMerge(),
     // The review of changes before they are applied (AI-08).
     loadChangeReview(),
     // The playground on a server keeps its versions in the browser too (PG-01).

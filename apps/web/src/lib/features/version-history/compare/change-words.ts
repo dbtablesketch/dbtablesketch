@@ -86,7 +86,7 @@ const longestValue = 160;
 const charactersBeforeDifference = 24;
 
 /** The objects of one side by id, and what their ids are called. */
-class SideNames {
+export class SideNames {
   readonly #tables: ReadonlyMap<string, Table>;
   readonly #relationships: ReadonlyMap<string, Relationship>;
   readonly #enums: ReadonlyMap<string, Enum>;
@@ -184,7 +184,7 @@ class SideNames {
 }
 
 /** Both texts from just before their first difference, when one is too long to show whole. */
-function excerptsOf(before: string, after: string): [before: string, after: string] {
+export function excerptsOf(before: string, after: string): [before: string, after: string] {
   if (before.length <= longestValue && after.length <= longestValue) {
     return [before, after];
   }
@@ -258,7 +258,7 @@ const actionWords =
   };
 
 /** A default as SQL writes it, so an empty text and a word such as NULL are told apart. */
-function defaultText(value: Default | null): string {
+export function defaultText(value: Default | null): string {
   if (value === null) {
     return words.none;
   }
@@ -386,7 +386,7 @@ const fieldWords: FieldWords = {
 };
 
 /** Any value without JSON's signs, for a field this version has no words for. */
-function unknownValueText(value: unknown): string {
+export function unknownValueText(value: unknown): string {
   if (value === null || value === undefined || value === "") {
     return words.none;
   }
@@ -403,7 +403,7 @@ function unknownValueText(value: unknown): string {
         .join(", ");
 }
 
-const fieldLabel = (field: string) => field.replaceAll("_", " ");
+export const fieldLabel = (field: string) => field.replaceAll("_", " ");
 
 export type ChangeWords = {
   /** What an object is on a side; null when the side does not have it. */
@@ -487,7 +487,8 @@ const fieldsWithIds: ReadonlySet<string> = new Set([
   "schema_id",
 ]);
 
-function wholeSideText(object: ListedObject, names: SideNames): SideText | null {
+/** What an object is called on a side, and what it is there; null when the side does not have it. */
+export function wholeSideText(object: ListedObject, names: SideNames): SideText | null {
   const { unnamed, ends } = editorMessages.versionHistory.compare;
   const { kind, table_id: tableId = "" } = object;
   switch (kind) {

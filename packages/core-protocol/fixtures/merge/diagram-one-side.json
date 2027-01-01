@@ -1,0 +1,14 @@
+{
+  "about": "Every field of the diagram changed in the other file alone",
+  "mine": [],
+  "other": [
+    ["set", "/description", "For writers"],
+    ["set", "/dialect", "sqlite"],
+    ["set", "/name", "Weblog"]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [],
+    "other_text_changed": false
+  }
+}

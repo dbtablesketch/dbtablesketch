@@ -276,6 +276,7 @@ fn take_in_reading(
             created_ids: _,
     } = reading;
     state.code.know_reading(started.reading_id);
+    state.code.was_readable |= is_good;
     // The reader can know an older name than the one an undo brought back.
     let diagram = state.open.as_ref().map(|open| &open.diagram);
     let name = name.filter(|name| diagram.is_none_or(|diagram| diagram.name != *name));
