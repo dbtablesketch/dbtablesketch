@@ -26,6 +26,7 @@ const todaysNames = [
   "dbtablesketch.agent-tools",
   "dbtablesketch.api-token-draft",
   "dbtablesketch.assistant-consent.${accountId}.${host}",
+  "dbtablesketch.assistant-own-key-consent.${accountId}.${host}",
   "dbtablesketch.clipboard",
   "dbtablesketch.editor-layout",
   "dbtablesketch.email-confirmation-token",

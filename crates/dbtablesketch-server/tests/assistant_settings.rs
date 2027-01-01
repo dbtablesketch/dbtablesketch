@@ -34,6 +34,8 @@ fn new_instance_settings() -> Value {
         "max_answer_tokens": 16000,
         "reasoning_effort": "",
         "messages_per_day": null,
+        "own_keys_allowed": true,
+        "own_key_addresses": [],
         "set_by_environment": [],
         "last_failure": null,
         "last_30_days": { "messages": 0, "input_tokens": 0, "output_tokens": 0 },
@@ -52,6 +54,8 @@ fn working_answer() -> Value {
         "max_answer_tokens": 16000,
         "reasoning_effort": "",
         "messages_per_day": null,
+        "own_keys_allowed": true,
+        "own_key_addresses": [],
         "set_by_environment": [],
         "last_failure": null,
         "last_30_days": { "messages": 0, "input_tokens": 0, "output_tokens": 0 },
@@ -185,7 +189,8 @@ async fn ai_01_4_a_person_learns_the_host_and_the_model_and_only_while_the_assis
     });
     server.save_accepted(settings).await;
     let shown = json!({
-        "host": "models.example.com:8443", "model": "example-model", "messages_left": 200,
+        "host": "models.example.com:8443", "model": "example-model", "key_owner": "instance",
+        "messages_left": 200,
     });
     for session_token in [owner_token, member_token] {
         assert_eq!(what_is_told(session_token).await, Some(shown.clone()));
@@ -390,6 +395,8 @@ async fn ai_01_3_the_environment_wins_over_the_page_and_cannot_be_changed_there(
             "max_answer_tokens": 32000,
             "reasoning_effort": "",
             "messages_per_day": 50,
+            "own_keys_allowed": true,
+            "own_key_addresses": [],
             "set_by_environment": [
                 "enabled", "kind", "address", "key", "max_answer_tokens", "messages_per_day"
             ],

@@ -7,6 +7,7 @@ use async_trait::async_trait;
 use axum::extract::FromRef;
 use time::{Date, Duration, OffsetDateTime};
 
+use super::own_keys::key_choice::KeyOwner;
 use super::provider::TokenUsage;
 use crate::error::AppError;
 use crate::features::auth::clock::Clock;
@@ -92,6 +93,7 @@ impl UsageService {
             service: self.clone(),
             user_id: user_id.to_owned(),
             day,
+            key_owner: KeyOwner::Instance,
             messages_per_day,
             count_of_day,
             is_counted: false,
@@ -100,6 +102,20 @@ impl UsageService {
             return Err(self.limit_reached());
         }
         Ok(message)
+    }
+
+    /// A message the person pays for with their own key: it has no limit, and nothing of it is in the
+    /// instance's numbers (AI-13.7).
+    pub fn begin_message_with_own_key(&self, user_id: &str) -> AskedMessage {
+        AskedMessage {
+            service: self.clone(),
+            user_id: user_id.to_owned(),
+            day: self.clock.now().date(),
+            key_owner: KeyOwner::Own,
+            messages_per_day: None,
+            count_of_day: 0,
+            is_counted: false,
+        }
     }
 
     /// How many messages the person has left today, `None` without a limit.
@@ -142,6 +158,7 @@ pub struct AskedMessage {
     service: UsageService,
     user_id: String,
     day: Date,
+    key_owner: KeyOwner,
     messages_per_day: Option<u32>,
     /// The messages of the day so far, only known when there is a limit.
     count_of_day: u32,
@@ -153,6 +170,10 @@ impl AskedMessage {
     /// person's last message went to another server meanwhile.
     pub async fn count(&mut self) -> Result<(), AppError> {
         if self.is_counted {
+            return Ok(());
+        }
+        if self.key_owner == KeyOwner::Own {
+            self.is_counted = true;
             return Ok(());
         }
         let counted = self
@@ -169,13 +190,16 @@ impl AskedMessage {
         Ok(())
     }
 
-    /// Whether the message counts, since something of the answer was there.
+    /// Whether something of the answer was there, from when on the message counts where it does.
     pub fn is_counted(&self) -> bool {
         self.is_counted
     }
 
     /// Adds what a request of this message used.
     pub async fn add_tokens(&self, tokens: TokenUsage) -> Result<(), AppError> {
+        if self.key_owner == KeyOwner::Own {
+            return Ok(());
+        }
         self.service
             .usage
             .add_tokens(&self.user_id, self.day, tokens)

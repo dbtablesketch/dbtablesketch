@@ -9,6 +9,7 @@
 
 use time::OffsetDateTime;
 
+use super::own_keys::key_choice::KeyOwner;
 use super::provider::{FailureKind, ProviderFailure};
 
 /// Codes that say there is no credit, or that a limit on spending or on a month's use is reached, which
@@ -133,7 +134,38 @@ impl AssistantFailure {
         Self::ALL.into_iter().find(|failure| failure.code() == code)
     }
 
-    /// The sentence for the person who asked. It names no address, no model and no key.
+    /// The sentence for the person who asked, which says whose key it was where that matters. It names
+    /// no address, no model and no key.
+    pub fn message_for(self, key_owner: KeyOwner) -> &'static str {
+        match key_owner {
+            KeyOwner::Own => self.message_with_own_key(),
+            KeyOwner::Instance => self.message(),
+        }
+    }
+
+    /// The sentence for somebody who asked with their own key, which no admin can help with (AI-13.4).
+    fn message_with_own_key(self) -> &'static str {
+        match self {
+            Self::KeyRefused => {
+                "The provider refused your own key. Check it, or enter a new one, in your settings."
+            }
+            Self::OutOfCredit => {
+                "Your account at the provider is out of credit or at its limit. Add credit there, or \
+                 change what is used in your settings."
+            }
+            Self::ModelMissing => {
+                "The provider does not have the model you chose, or not for your key. Change it in your \
+                 settings."
+            }
+            Self::RequestRefused => {
+                "The provider did not take this request. Start a new chat and ask for less at once. If \
+                 that does not help, choose another model in your settings."
+            }
+            Self::Busy | Self::Declined | Self::Timeout | Self::Unreachable => self.message(),
+        }
+    }
+
+    /// The sentence for somebody who asked with the instance's key.
     pub fn message(self) -> &'static str {
         match self {
             Self::KeyRefused => {

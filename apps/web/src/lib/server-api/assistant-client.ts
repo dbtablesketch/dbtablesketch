@@ -16,6 +16,8 @@ export const answerBrokeOffCode = "answer_broke_off";
 export type AssistantQuestion = {
   /** The host the person agreed to (AI-01.6). */
   providerHost: string;
+  /** Whose key they agreed to (AI-13.4). */
+  keyOwner: "own" | "instance";
   /** The last revision the editor has confirmed. */
   revision: number;
   /** The chat, oldest first. The last message is the question. */
@@ -77,6 +79,7 @@ export class AssistantClient {
       this.#answersPath,
       {
         provider_host: question.providerHost,
+        key_owner: question.keyOwner,
         revision: question.revision,
         messages: question.messages,
         selected_table_ids: question.selectedTableIds,

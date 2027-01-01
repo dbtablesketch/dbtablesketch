@@ -92,6 +92,7 @@ export type CommandId =
   | "assistant.reviewSchema"
   | "assistant.explainSchema"
   | "assistant.addTables"
+  | "assistant.useOwnKey"
   | "view.nextRegion"
   | "view.previousRegion"
   | "view.present"

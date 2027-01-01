@@ -116,4 +116,13 @@ pub struct SessionBody {
     /// off, so that nothing says that there is one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub assistant: Option<ShownProviderBody>,
+    /// Whether the person could ask with a key of their own and does not: there is no assistant for them
+    /// (AI-13.6), or it asks with the instance's key (AI-13.4). Left out otherwise.
+    #[serde(skip_serializing_if = "is_false")]
+    pub can_use_own_ai_key: bool,
+}
+
+/// Serde asks for a reference here.
+fn is_false(value: &bool) -> bool {
+    !*value
 }

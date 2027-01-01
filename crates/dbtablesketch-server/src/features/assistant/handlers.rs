@@ -9,7 +9,7 @@ use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
 use axum::response::{IntoResponse, Response};
 
 use super::answer_events::EVENT_STREAM;
-use super::answering::AnsweringService;
+use super::answering::{AnsweringService, AssistantNow};
 use super::dto::{
     AssistantSettingsBody, AssistantSettingsRequest, QuestionRequest, TestRequestBody,
 };
@@ -68,7 +68,7 @@ pub async fn send_test_request(
 
 /// `POST /api/diagrams/{diagram_id}/assistant/answers` (AI-01.4 to AI-01.6): 200 with a stream of events,
 /// a failure of the provider among them. Before it, in this order: 401 without a session; 404
-/// `not_found` while the assistant is off, as for a path nobody has; 404 without a level and 403
+/// `not_found` while there is no assistant for this person, as for a path nobody has; 404 without a level and 403
 /// `forbidden` below edit; 413 `body_too_large` and 400 `invalid_json`; and what
 /// [`AnsweringService::begin_answer`] refuses. None of these sends the provider anything.
 pub async fn answer_question(
@@ -78,10 +78,12 @@ pub async fn answer_question(
     OriginalUri(original_uri): OriginalUri,
     request: Result<Json<QuestionRequest>, JsonRejection>,
 ) -> Result<Response, AppError> {
-    let provider_now = answering_service
-        .provider_now()
-        .await?
-        .ok_or_else(|| no_endpoint(&original_uri))?;
+    let assistant_now = answering_service
+        .assistant_now(&current_user.user.id)
+        .await?;
+    let AssistantNow::Asks(provider_now) = assistant_now else {
+        return Err(no_endpoint(&original_uri));
+    };
     answering_service
         .require_edit(&current_user, &diagram_id)
         .await?;

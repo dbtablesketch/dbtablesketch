@@ -120,6 +120,7 @@ mod group_sql;
 mod idempotency_key_sql;
 mod invitation_sql;
 mod notification_sql;
+mod own_key_sql;
 mod password_reset_sql;
 mod postgres;
 mod proposal_sql;
@@ -151,6 +152,7 @@ use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::{User, UserRepository, UserWithPasswordHash};
 use crate::features::api::idempotency::IdempotencyKeyRepository;
 use crate::features::api_tokens::repository::ApiTokenRepository;
+use crate::features::assistant::own_keys::repository::OwnKeyRepository;
 use crate::features::assistant::repository::AssistantSettingsRepository;
 use crate::features::assistant::usage::AssistantUsageRepository;
 use crate::features::audit::repository::AuditRepository;
@@ -242,6 +244,8 @@ pub struct AppDatabase {
     pub assistant_settings: Arc<dyn AssistantSettingsRepository>,
     /// Where the numbers of the assistant's use are stored.
     pub assistant_usage: Arc<dyn AssistantUsageRepository>,
+    /// Where people's own AI keys are stored.
+    pub own_keys: Arc<dyn OwnKeyRepository>,
     /// Where the audit log is read, and old events are deleted.
     pub audit: Arc<dyn AuditRepository>,
     connections: DatabaseConnections,
@@ -297,6 +301,7 @@ impl From<SqliteDatabase> for AppDatabase {
             instance_settings: ports.clone(),
             assistant_settings: ports.clone(),
             assistant_usage: ports.clone(),
+            own_keys: ports.clone(),
             audit: ports,
             connections: DatabaseConnections::Sqlite(database),
         }
@@ -336,6 +341,7 @@ impl From<PostgresDatabase> for AppDatabase {
             instance_settings: ports.clone(),
             assistant_settings: ports.clone(),
             assistant_usage: ports.clone(),
+            own_keys: ports.clone(),
             audit: ports,
             connections: DatabaseConnections::Postgres(database),
         }

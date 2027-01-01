@@ -13,7 +13,7 @@
   // enter theirs (TM-08.9): what was typed is kept over the way there and back. The app at
   // /settings/account and the design preview both show it.
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, type Snippet } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
@@ -59,6 +59,8 @@
     fetchFunction?: typeof fetch;
     /** Where the photo with an id is; the design preview has its own. */
     addressOfPhoto?: (avatarId: string | null | undefined) => string | null;
+    /** What a server has besides, above the session: the person's own AI key (AI-13.1). */
+    ownKeySection?: Snippet;
   };
 
   let {
@@ -69,6 +71,7 @@
     onSessionEnded,
     fetchFunction,
     addressOfPhoto = (avatarId) => photoOf(avatarId).photoAddress ?? null,
+    ownKeySection,
   }: Props = $props();
 
   const labels = messages.settingsPages;
@@ -608,6 +611,8 @@
     onStart={() => (isRefusalShown = false)}
     onLeave={() => keepDraft("connect")}
   />
+
+  {@render ownKeySection?.()}
 
   <section class="rounded-lg border bg-card p-5 shadow-xs sm:p-6" aria-labelledby="session-heading">
     <h2 id="session-heading" class="text-lg font-semibold tracking-tight">{labels.session}</h2>

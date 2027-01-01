@@ -11,6 +11,7 @@ import {
   type AssistantAnswer,
   type AssistantChat,
   type AssistantFinding,
+  type AssistantProvider,
   type ChatMessage,
   type FindingCheck,
   type FindingPlace,
@@ -54,7 +55,7 @@ export type PreviewAssistantPorts = {
 };
 
 export class PreviewAssistantChat implements AssistantChat {
-  readonly provider = fakeProvider;
+  readonly provider: AssistantProvider;
   readonly closedReason: string | null;
   readonly limitEndsAt: Date | null;
   readonly isNotKept: boolean;
@@ -113,6 +114,7 @@ export class PreviewAssistantChat implements AssistantChat {
         }),
     });
     const chat = fakeChat(viewName) ?? { messages: [] };
+    this.provider = chat.provider ?? fakeProvider;
     this.#messages = chat.messages;
     this.draft = chat.draft ?? "";
     this.consent = chat.consent ?? "given";

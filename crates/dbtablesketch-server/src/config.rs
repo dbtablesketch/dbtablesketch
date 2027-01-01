@@ -16,6 +16,9 @@ use std::time::Duration;
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use serde::Deserialize;
 
+use crate::features::assistant::own_keys::provider_list::{
+    ListedProvider, addresses_of_environment,
+};
 use crate::features::assistant::settings::{
     GivenAssistantSettings, ProviderKind, is_model, is_provider_key, is_reasoning_effort,
     max_answer_tokens_of, messages_per_day_of, provider_address_of,
@@ -341,6 +344,20 @@ pub const ASSISTANT_MESSAGES_PER_DAY_SETTING: SettingDefinition = SettingDefinit
     default: SettingDefault::Described("not set, so nobody is limited"),
 };
 
+/// Whether people can use an AI key of their own (AI-13.5).
+pub const ASSISTANT_OWN_KEYS_ALLOWED_SETTING: SettingDefinition = SettingDefinition {
+    key: "assistant_own_keys_allowed",
+    variable: "DBTABLESKETCH_ASSISTANT_OWN_KEYS_ALLOWED",
+    default: SettingDefault::Described("true"),
+};
+
+/// The addresses people can choose for their own key beside the public providers (AI-13.5).
+pub const ASSISTANT_OWN_KEY_ADDRESSES_SETTING: SettingDefinition = SettingDefinition {
+    key: "assistant_own_key_addresses",
+    variable: "DBTABLESKETCH_ASSISTANT_OWN_KEY_ADDRESSES",
+    default: SettingDefault::Described("not set, so the list is on the instance settings page"),
+};
+
 /// How log lines are written.
 pub const LOG_FORMAT_SETTING: SettingDefinition = SettingDefinition {
     key: "log_format",
@@ -356,7 +373,7 @@ pub const LOG_LEVEL_SETTING: SettingDefinition = SettingDefinition {
 };
 
 /// Every setting the file can hold, in the order `--help` lists them.
-pub const SETTING_DEFINITIONS: [SettingDefinition; 37] = [
+pub const SETTING_DEFINITIONS: [SettingDefinition; 39] = [
     HOST_SETTING,
     PORT_SETTING,
     PUBLIC_URL_SETTING,
@@ -392,6 +409,8 @@ pub const SETTING_DEFINITIONS: [SettingDefinition; 37] = [
     ASSISTANT_MAX_ANSWER_TOKENS_SETTING,
     ASSISTANT_REASONING_EFFORT_SETTING,
     ASSISTANT_MESSAGES_PER_DAY_SETTING,
+    ASSISTANT_OWN_KEYS_ALLOWED_SETTING,
+    ASSISTANT_OWN_KEY_ADDRESSES_SETTING,
     LOG_FORMAT_SETTING,
     LOG_LEVEL_SETTING,
 ];
@@ -678,6 +697,12 @@ struct CommandLine {
     /// How many messages each person can send to the assistant in a day (1 to 10000).
     #[arg(long, global = true, value_name = "COUNT")]
     assistant_messages_per_day: Option<String>,
+    /// Whether people can use an AI key of their own: true or false.
+    #[arg(long, global = true, value_name = "BOOLEAN")]
+    assistant_own_keys_allowed: Option<String>,
+    /// The addresses people can choose for their own AI key beside the public providers, each as name | kind | address, with a ; between two.
+    #[arg(long, global = true, value_name = "LIST")]
+    assistant_own_key_addresses: Option<String>,
     /// How log lines are written: text or json (one JSON object per line).
     #[arg(long, global = true, value_name = "FORMAT")]
     log_format: Option<String>,
@@ -747,6 +772,8 @@ struct SettingsFile {
     assistant_max_answer_tokens: Option<i64>,
     assistant_reasoning_effort: Option<String>,
     assistant_messages_per_day: Option<i64>,
+    assistant_own_keys_allowed: Option<bool>,
+    assistant_own_key_addresses: Option<String>,
     log_format: Option<String>,
     log_level: Option<String>,
 }
@@ -1065,6 +1092,20 @@ fn merge_settings(
                 )
                 .map(parse_messages_per_day)
                 .transpose()?,
+            own_keys_allowed: sources
+                .pick_not_empty(
+                    ASSISTANT_OWN_KEYS_ALLOWED_SETTING,
+                    command_line.assistant_own_keys_allowed,
+                )
+                .map(parse_boolean)
+                .transpose()?,
+            own_key_addresses: sources
+                .pick_not_empty(
+                    ASSISTANT_OWN_KEY_ADDRESSES_SETTING,
+                    command_line.assistant_own_key_addresses,
+                )
+                .map(parse_own_key_addresses)
+                .transpose()?,
         },
         log_format: parse_log_format(
             sources.pick_required(LOG_FORMAT_SETTING, command_line.log_format),
@@ -1237,6 +1278,15 @@ fn read_settings_file(path: PathBuf) -> Result<FileValues, SettingsError> {
             file.assistant_messages_per_day
                 .map(|value| value.to_string()),
         ),
+        (
+            ASSISTANT_OWN_KEYS_ALLOWED_SETTING.key,
+            file.assistant_own_keys_allowed
+                .map(|value| value.to_string()),
+        ),
+        (
+            ASSISTANT_OWN_KEY_ADDRESSES_SETTING.key,
+            file.assistant_own_key_addresses,
+        ),
         (LOG_FORMAT_SETTING.key, file.log_format),
         (LOG_LEVEL_SETTING.key, file.log_level),
     ];
@@ -1387,6 +1437,16 @@ fn parse_max_answer_tokens(value: SettingValue<'_>) -> Result<u32, SettingsError
 fn parse_messages_per_day(value: SettingValue<'_>) -> Result<u32, SettingsError> {
     let messages_per_day = value.text.parse().ok().and_then(messages_per_day_of);
     messages_per_day.ok_or_else(|| value.invalid("a whole number of messages (1 to 10000)"))
+}
+
+/// The addresses for people's own keys. An invalid list is named without its text, as one address is.
+fn parse_own_key_addresses(value: SettingValue<'_>) -> Result<Vec<ListedProvider>, SettingsError> {
+    addresses_of_environment(&value.text).ok_or_else(|| {
+        value.invalid_secret(
+            "a list like Name | openai_compatible | https://models.example.com/v1, with a ; between \
+             two and each name once",
+        )
+    })
 }
 
 fn parse_smtp_security(value: SettingValue<'_>) -> Result<SmtpSecurity, SettingsError> {

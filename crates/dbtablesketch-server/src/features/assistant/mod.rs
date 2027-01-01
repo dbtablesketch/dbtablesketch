@@ -10,6 +10,7 @@ pub mod findings;
 pub mod handlers;
 pub mod instructions;
 pub mod open_answers;
+pub mod own_keys;
 pub mod provider;
 pub mod question;
 pub mod repository;

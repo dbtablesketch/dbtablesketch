@@ -73,7 +73,7 @@ export type AssistantSettingsChanges = {
   messagesPerDay?: number | null;
 };
 
-const assistantSettingsPath = "/api/instance/assistant";
+export const assistantSettingsPath = "/api/instance/assistant";
 
 /** The assistant's settings endpoints, on a `fetch` that tests can replace. */
 export class AssistantSettingsClient {
@@ -109,7 +109,8 @@ export class AssistantSettingsClient {
   }
 }
 
-function textOf(value: unknown): string {
+/** The text, empty for anything else. */
+export function textOf(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
@@ -132,7 +133,7 @@ function assistantSettingsOf(answer: Record<string, unknown>): AssistantSettings
     fieldsSetByEnvironment: (Object.keys(assistantFieldWireKeys) as AssistantField[]).filter(
       (field) => wireKeysSetByEnvironment.includes(assistantFieldWireKeys[field]),
     ),
-    lastFailure: lastFailureOf(answer.last_failure),
+    lastFailure: failureOf(answer.last_failure),
     recentUsage: usageOf(answer.last_30_days),
   };
 }
@@ -150,7 +151,8 @@ function usageOf(value: unknown): AssistantUsage {
   };
 }
 
-function lastFailureOf(value: unknown): AssistantFailure | null {
+/** A failure from the server's answer, null for none. */
+export function failureOf(value: unknown): AssistantFailure | null {
   if (typeof value !== "object" || value === null) {
     return null;
   }

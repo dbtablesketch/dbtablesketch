@@ -46,6 +46,7 @@ export const auditMessages = {
   visibilities: { private: "private", public: "public" },
   tokenScopes: { read: "read only", read_write: "read and write" },
   unnamedToken: "without a name",
+  unnamedProvider: "an unknown provider",
   on: "On",
   off: "Off",
   emptyValue: "nothing",
@@ -95,6 +96,9 @@ export const auditMessages = {
     account_invitation_revoked: "Server invitation revoked",
     account_api_token_created: "Personal API token made",
     account_api_token_revoked: "Personal API token revoked",
+    account_ai_key_set: "Own AI key added",
+    account_ai_key_changed: "Own AI key changed",
+    account_ai_key_deleted: "Own AI key deleted",
     signed_in: "Signed in",
     sign_in_failed: "Sign-in failed",
     signed_out_everywhere: "Signed out everywhere",
@@ -157,6 +161,12 @@ export const auditMessages = {
       `${person} made the API token ${token} for their own diagrams: ${scope}`,
     personalTokenRevoked: (person: string, token: string) =>
       `${person} revoked the API token ${token} for their own diagrams`,
+    ownAiKeySet: (person: string, provider: string) =>
+      `${person} added an AI key of their own for ${provider}`,
+    ownAiKeyChanged: (person: string, provider: string) =>
+      `${person} changed their own AI key for ${provider}`,
+    ownAiKeyDeleted: (person: string, provider: string) =>
+      `${person} deleted their own AI key for ${provider}`,
     accessGiven: (actor: string, who: string, diagram: string, level: string) =>
       `${actor} gave ${who} access to ${diagram}: ${level}`,
     ownAccessGiven: (person: string, diagram: string, level: string) =>

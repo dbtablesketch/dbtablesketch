@@ -86,6 +86,10 @@ fn can_change_access(kind: AuditKind) -> bool {
         | AuditKind::ApiTokenRevoked
         | AuditKind::AccountApiTokenCreated
         | AuditKind::AccountApiTokenRevoked
+        // Neither does an AI key of one's own.
+        | AuditKind::AccountAiKeySet
+        | AuditKind::AccountAiKeyChanged
+        | AuditKind::AccountAiKeyDeleted
         | AuditKind::TeamLogExported
         | AuditKind::InstanceLogExported => false,
     }

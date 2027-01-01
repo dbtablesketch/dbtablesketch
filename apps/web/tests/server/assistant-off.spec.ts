@@ -1,5 +1,6 @@
 // While the assistant is off nothing shows that it exists (AI-01.4), against the real binary, and an
-// editor that was open before learns it from the answer to its next question.
+// editor that was open before learns it from the answer to its next question. People's own AI keys are off
+// too: with them on there is a way to an assistant (AI-13.6, `own-ai-key-off.spec.ts`).
 import { playgroundDiagrams } from "../e2e/browser-diagrams";
 import { openBlogFromTheList, withoutFileSystemAccess } from "../e2e/diagram-files";
 import {
@@ -16,7 +17,10 @@ import { onlineShopId, openOnlineShop, openOnlineShopFromServer } from "./diagra
 import { startFakeAssistantProvider } from "./fake-assistant-provider";
 import { expect, test } from "./server-fixture";
 
-test.use({ viewport: { width: 1600, height: 1000 } });
+test.use({
+  viewport: { width: 1600, height: 1000 },
+  serverSettings: { DBTABLESKETCH_ASSISTANT_OWN_KEYS_ALLOWED: "false" },
+});
 
 test("AI-01.4 off, no tab, menu entry or command is there, no code is asked for and the route is not found", async ({
   page,

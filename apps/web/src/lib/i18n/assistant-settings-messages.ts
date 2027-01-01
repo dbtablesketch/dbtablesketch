@@ -97,4 +97,41 @@ export const assistantSettingsMessages = {
   providerStatusAndCode: (status: number, code: string) =>
     `The provider answered with status ${status} and the code ${code}.`,
   providerCode: (code: string) => `The provider answered with the code ${code}.`,
+  /** What the admin decides about people's own keys (AI-13.5). */
+  ownKeys: {
+    heading: "People's own keys",
+    description:
+      "Everybody here can enter a key that they pay for themselves, also while the assistant above is off. Their keys are never shown to you, and their messages do not count for the limits and numbers above.",
+    loadFailed: "The settings for people's own keys could not be loaded.",
+    allowedLabel: "People can use their own key",
+    allowedHint:
+      "Turned off, the keys that people saved are kept but not used. Each of them sees why and can delete theirs.",
+    turnedOn: "People can use their own key now.",
+    turnedOff: "People's own keys are not used any more.",
+    addressesHeading: "More addresses to choose from",
+    addressesHint:
+      "People choose a public provider or one of these. They cannot enter an address themselves, since this server connects to it.",
+    noAddresses: "None yet. People can choose the public providers.",
+    addHeading: "Add an address",
+    nameLabel: "Name",
+    nameHint: "What people see in the list.",
+    nameRequired: "Enter a name.",
+    addressInvalid: "Enter an address that begins with https:// or http://.",
+    unencrypted:
+      "This address begins with http, so people's keys and diagrams travel unencrypted. Use https unless the provider runs on this machine or in a network you trust.",
+    add: "Add address",
+    added: (name: string) => `${name} is in the list.`,
+    remove: "Remove",
+    removeNamed: (name: string) => `Remove ${name}`,
+    removed: (name: string) => `${name} is not in the list any more.`,
+    removeTitle: (name: string) => `Remove ${name}?`,
+    removeDescription: (peopleCount: number) =>
+      peopleCount === 1
+        ? "1 person has a key for it. The key is kept but not used any more, and they see why."
+        : `${peopleCount} people have a key for it. Their keys are kept but not used any more, and they see why.`,
+    removeConfirm: "Remove address",
+    removing: "Removing...",
+    cancel: "Cancel",
+    busy: "Another change is being saved. Try again in a moment.",
+  },
 };

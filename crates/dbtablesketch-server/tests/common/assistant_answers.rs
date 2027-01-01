@@ -80,13 +80,30 @@ impl AskingServer {
         provider: FakeAssistantProvider,
         http_client: ProviderHttpClient,
     ) -> Self {
-        let timer = ClockTimer::new();
         let given = GivenAssistantSettings {
             kind: Some(kind),
             address: Some(format!("{}/v1", provider.address)),
             model: Some("example-model".to_owned()),
             ..GivenAssistantSettings::default()
         };
+        Self::with_settings(server, given, provider, http_client).await
+    }
+
+    /// A server whose admin has set no provider up. The one here runs and nobody is told of it.
+    pub async fn without_instance_provider(test_name: &str) -> Self {
+        let provider = FakeAssistantProvider::start([]).await;
+        let server = SharingServer::start(&format!("live-asking-{test_name}")).await;
+        let given = GivenAssistantSettings::default();
+        Self::with_settings(server, given, provider, http_client()).await
+    }
+
+    async fn with_settings(
+        server: SharingServer,
+        given: GivenAssistantSettings,
+        provider: FakeAssistantProvider,
+        http_client: ProviderHttpClient,
+    ) -> Self {
+        let timer = ClockTimer::new();
         let state_timer = timer.clone();
         let live = LiveServer::over(server, |state| {
             AppState {

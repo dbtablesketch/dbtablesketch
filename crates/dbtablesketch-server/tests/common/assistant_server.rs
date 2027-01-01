@@ -119,10 +119,11 @@ impl AssistantServer {
 
     /// The settings a question would be sent with, `None` while the assistant counts as off.
     pub async fn working_settings(&self) -> Option<AssistantSettings> {
-        AssistantSettingsService::from_ref(&self.state())
-            .working_settings()
+        let settings = AssistantSettingsService::from_ref(&self.state())
+            .settings_now()
             .await
-            .expect("the settings are read")
+            .expect("the settings are read");
+        settings.is_working().then_some(settings)
     }
 
     /// Keeps the failure of a question, as the server does by itself.

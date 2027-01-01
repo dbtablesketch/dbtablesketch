@@ -220,6 +220,9 @@ pub struct AuditDetails {
     /// Why a sign-in failed, when it was not for a wrong password.
     #[serde(skip_serializing_if = "Option::is_none")]
     failure: Option<SignInFailure>,
+    /// The name of the provider of a person's own AI key. Never the key, the model or the address.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ai_provider: Option<String>,
     /// The kind of file the log was exported as.
     #[serde(skip_serializing_if = "Option::is_none")]
     format: Option<ExportFormat>,
@@ -405,6 +408,14 @@ impl AuditDetails {
                 scope: scope.as_str(),
                 expires_at,
             }),
+            ..Self::default()
+        }
+    }
+
+    /// The provider of a person's own AI key, by its name in the list.
+    pub fn ai_provider(provider_name: &str) -> Self {
+        Self {
+            ai_provider: Some(provider_name.to_owned()),
             ..Self::default()
         }
     }

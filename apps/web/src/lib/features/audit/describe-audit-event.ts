@@ -219,6 +219,15 @@ const kinds: Record<AuditKind, AuditKindEntry> = {
   account_api_token_revoked: ofInstance((event) =>
     sentences.personalTokenRevoked(actorOf(event), tokenNameOf(event)),
   ),
+  account_ai_key_set: ofInstance((event) =>
+    sentences.ownAiKeySet(actorOf(event), aiProviderOf(event)),
+  ),
+  account_ai_key_changed: ofInstance((event) =>
+    sentences.ownAiKeyChanged(actorOf(event), aiProviderOf(event)),
+  ),
+  account_ai_key_deleted: ofInstance((event) =>
+    sentences.ownAiKeyDeleted(actorOf(event), aiProviderOf(event)),
+  ),
   team_deleted: ofInstance((event) => sentences.teamDeleted(actorOf(event))),
   setting_changed: ofInstance((event) => {
     const { value } = event.details;
@@ -307,6 +316,8 @@ function groupNameOf(event: AuditEvent): string {
 
 const tokenNameOf = ({ details }: AuditEvent) =>
   details.api_token?.name ?? auditMessages.unnamedToken;
+const aiProviderOf = ({ details }: AuditEvent) =>
+  details.ai_provider ?? auditMessages.unnamedProvider;
 const tokenScopeOf = ({ details }: AuditEvent) =>
   nameIn(auditMessages.tokenScopes, details.api_token?.scope);
 
@@ -381,6 +392,8 @@ const settingNames: Record<string, string> = {
       max_answer_tokens: assistantSettingsMessages.maxAnswerTokensLabel,
       reasoning_effort: assistantSettingsMessages.reasoningEffortLabel,
       messages_per_day: assistantSettingsMessages.messagesPerDayLabel,
+      own_keys_allowed: assistantSettingsMessages.ownKeys.allowedLabel,
+      own_key_addresses: assistantSettingsMessages.ownKeys.addressesHeading,
     }).map(([field, label]) => [`assistant.${field}`, auditMessages.assistantSetting(label)]),
   ),
 };

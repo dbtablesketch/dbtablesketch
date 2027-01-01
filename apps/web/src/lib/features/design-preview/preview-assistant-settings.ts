@@ -1,6 +1,10 @@
 // The sample provider of the design preview's Assistant section (AI-01, AI-11), kept in the page:
 // nothing is asked of a server or a provider and nothing outlives a reload.
 import type { AssistantSettingsPorts } from "#lib/features/assistant-settings/assistant-settings-state.svelte.ts";
+import type {
+  OwnKeyRules,
+  OwnKeyRulesPorts,
+} from "#lib/features/assistant-settings/own-key-rules-state.svelte.ts";
 import type { AssistantSettings } from "#lib/server-api/assistant-settings-client.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
@@ -51,7 +55,7 @@ type TestFailure = {
 };
 
 /** The failed test of each step, as the server answers it. */
-const testFailures: Record<string, TestFailure> = {
+export const previewTestFailures: Record<string, TestFailure> = {
   "test-failed-connect": {
     step: "connect",
     message:
@@ -110,7 +114,7 @@ export function previewAssistantPorts(viewName: string): AssistantSettingsPorts 
       return settings;
     },
     sendTestRequest: async () => {
-      const failure = testFailures[viewName];
+      const failure = previewTestFailures[viewName];
       if (failure !== undefined) {
         throw new AuthRequestError({
           code: "assistant_failed",
@@ -122,5 +126,65 @@ export function previewAssistantPorts(viewName: string): AssistantSettingsPorts 
       return settings.model;
     },
     onForbidden: () => {},
+  };
+}
+
+const sampleRules: OwnKeyRules = {
+  areAllowed: true,
+  addresses: [
+    {
+      id: "company-models",
+      name: "Company models",
+      kind: "openai_compatible",
+      address: "https://models.example.com/v1",
+      peopleCount: 3,
+    },
+    {
+      id: "test-models",
+      name: "Models to try out",
+      kind: "anthropic",
+      address: "https://try.example.com/v1",
+      peopleCount: 0,
+    },
+  ],
+  isAllowedSetByEnvironment: false,
+  areAddressesSetByEnvironment: false,
+};
+
+/** What the admin decided about people's own keys (AI-13.5), in the states that show it. */
+const rulesByView: Record<string, OwnKeyRules> = {
+  "own-keys": sampleRules,
+  "own-keys-off": { ...sampleRules, areAllowed: false },
+  "own-keys-no-addresses": { ...sampleRules, addresses: [] },
+  "own-keys-environment": {
+    ...sampleRules,
+    isAllowedSetByEnvironment: true,
+    areAddressesSetByEnvironment: true,
+  },
+};
+
+/** The requests about people's own keys on the sample rules; undefined in the other states. */
+export function previewOwnKeyRulesPorts(viewName: string): OwnKeyRulesPorts | undefined {
+  const firstRules = rulesByView[viewName];
+  if (firstRules === undefined) {
+    return undefined;
+  }
+  let rules = firstRules;
+  return {
+    readRules: async () => rules,
+    saveRules: async ({ areAllowed = rules.areAllowed, addresses }) => {
+      const before = rules.addresses;
+      rules = {
+        ...rules,
+        areAllowed,
+        addresses:
+          addresses?.map((address, position) => ({
+            ...address,
+            id: address.id ?? `added-${position}-${address.name}`,
+            peopleCount: before.find(({ id }) => id === address.id)?.peopleCount ?? 0,
+          })) ?? before,
+      };
+      return rules;
+    },
   };
 }
