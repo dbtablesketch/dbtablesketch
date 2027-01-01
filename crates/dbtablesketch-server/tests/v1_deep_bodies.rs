@@ -4,7 +4,7 @@
 
 mod common;
 
-use std::io::{Read, Write};
+use std::io::{self, ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
 
@@ -39,13 +39,41 @@ impl HttpAnswer {
     }
 }
 
-/// Sends a request with this header line, and with a JSON body when one is given.
+/// How often a request is sent whose answer got lost.
+const SEND_ATTEMPTS: usize = 10;
+
+/// Sends a request with this header line, and with a JSON body when one is given. A body that is too
+/// large is refused before all of it is read, and the connection then ends. macOS can throw the answer
+/// away with what was not read, so the request is sent again. A process that has ended accepts none.
 fn send(
     address: SocketAddr,
     method_and_path: &str,
     header_line: &str,
     body: Option<&str>,
 ) -> HttpAnswer {
+    for _ in 0..SEND_ATTEMPTS {
+        match try_to_send(address, method_and_path, header_line, body) {
+            Err(error) if was_cut_off(&error) => {}
+            answer => return answer.expect("the answer is read"),
+        }
+    }
+    panic!("{method_and_path} was cut off {SEND_ATTEMPTS} times");
+}
+
+/// Whether the other end closed the connection while something was still on its way.
+fn was_cut_off(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted | ErrorKind::BrokenPipe
+    )
+}
+
+fn try_to_send(
+    address: SocketAddr,
+    method_and_path: &str,
+    header_line: &str,
+    body: Option<&str>,
+) -> io::Result<HttpAnswer> {
     let body = body.unwrap_or_default();
     let mut stream = TcpStream::connect(address).expect("the server accepts the connection");
     stream
@@ -56,22 +84,19 @@ fn send(
         "{method_and_path} HTTP/1.1\r\nHost: {address}\r\n{header_line}\r\n\
          Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
-    )
-    .expect("the request is sent");
+    )?;
     let mut answer = String::new();
-    stream
-        .read_to_string(&mut answer)
-        .expect("the answer is read");
+    stream.read_to_string(&mut answer)?;
     let (head, body) = answer.split_once("\r\n\r\n").expect("a head and a body");
     let status = head
         .split(' ')
         .nth(1)
         .and_then(|status| status.parse().ok());
-    HttpAnswer {
+    Ok(HttpAnswer {
         status: status.expect("a status"),
         head: head.to_owned(),
         body: body.to_owned(),
-    }
+    })
 }
 
 /// Makes the first account and answers its session token.
