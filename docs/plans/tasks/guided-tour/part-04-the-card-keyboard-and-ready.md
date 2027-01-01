@@ -22,6 +22,8 @@ Somebody new finds the tour, and everybody can take it.
 - The focus goes to the bubble's title with each step, which is read out as "3 of 9" with its title and text. After the end it goes to the end's title. The editor behind stays reachable by F6, and Tab does not leave the bubble by surprise: decide how, and write it down as a decision.
 - Axe runs on each step in both themes; the dimmed editor behind may have contrast findings of its own, which are left out only by the region, never by the rule.
 - The idle prefetch (`app-prefetch.ts`) does not load the tour. The service worker of the installed app has its files anyway, so it works without a network there.
+- **Commit, and do not push**, in place of every other line about pushing: the run on `5a75722e` is still open, and this branch merges after `merge-changes` and `offline-app`. So do not run `gh pr ready` and do not wait for CI: write the pull request's description to `~/prefetch/dbtablesketch/guided-tour/body.md`, tick the part as "built, not ready", and say in Handoff what is left for the last look: develop merged in, `/tour` in `app-prefetch.ts` (the worker of `offline-app` keeps its files anyway), every check green, `gh pr ready`.
+- `offline-app` part 5 runs beside this part and adds Help > Install app to the menu and the palette, and opens launched files on the start page. Keep your changes in `browser-diagram-list.svelte` small and in a place of their own.
 
 ## Code
 
