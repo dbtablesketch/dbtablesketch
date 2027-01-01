@@ -69,7 +69,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 A miss names its cause (2027-01-01; CI on its last commit is still open)
 - [x] Part 2 A long answer keeps less (2027-01-01; the test passed in 72 of 72 repeats, its room is small, see Handoff)
-- [ ] Part 3 A review that follows does less
+- [x] Part 3 A review that follows does less (2027-01-01; no task over 50 ms in 48 of 48 repeats, CI on its last code commit is still open)
 - [ ] Part 4 Presenting with room, and ready
 
 ## Decisions
@@ -85,7 +85,14 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Under way: part 3. The cures are in, and the samples compare them with the app before (`speed-samples.yml`, APPS, PR-03.7 alone). While nothing is removed the review's session opens the file the core wrote (no writing and encoding, which took 223 ms of script in the 8 s of the trace), the answer is parsed once and not twice, `putBackRemoved` copies only what it changes, and the canvas stays (D6). New tests: `change-review-follows.spec.ts`, `change-marks.test.ts`, and some in `both-sides`, `reviewed-changes`, `change-review-state` and `flow-elements`. First samples (`caf92cac`, run 53061013662, 24 repeats of each app on the same 8 runners): PR-03.7 passed in all 48; a review that follows was over 50 ms in 2 of 26 attempts after (53 and 58 ms) and none of 24 before, so they show no cure of the misses; young collections fell from 31 to 19 in an attempt. In CI's trace (one run each) collecting fell from 548 to 183 ms of 8 s and the page's longest task from 46 to 31.5 ms. What was left there was one message's own work: every review made the 2,000 entries of the index again, and with them the minimap, the rectangles and the groups. `DiagramIndex.load` keeps what says the same now, and the next samples repeat 6 times on each runner. Second samples (`aba4f39a`, run 53071873240, 48 repeats of each app on the same 8 runners): PR-03.7 failed in 1 after and 2 before; a review that follows was over 50 ms in 4 of 52 attempts after (105 ms at worst) and 5 of 53 before (98 ms). The long tasks left are 36 to 52 ms of marking in steps in one message with 9 to 24 ms of other work, so what counts is how much garbage starts the collector. The third cure is D8, and its samples are next.
+- Done: part 3. With a review open while somebody else makes ten changes a second, no attempt of 48 had a task over 50 ms; the app before had them in 13 of 57 attempts and failed 4 of 48 repeats, on the same runners in the same run (Samples of part 3). No limit, number of attempts or size of a measurement changed.
+- How, in the order it was made: the review's session opens the file the core wrote while nothing is removed (`drawnFile`), the answer is parsed once, `putBackRemoved` copies only what it changes, and the canvas stays (D6, `caf92cac`); `DiagramIndex.load` keeps the entries that say the same (`aba4f39a`); the lists of the covered editor wait (D8, `9364b79c`). The first two alone did not show in the misses.
+- Left: part 4. CI on `9364b79c` was still running when this was written, with nothing failed; the commit with this text changes only the docs and is only local, so that the run goes on. Part 4 reads that run first. Not run by anything yet then: the end of the first test in `change-review-follows.spec.ts` (the editor's lists after the review is closed). On `caf92cac` no check had failed when the next push came, the server tests among them.
+- For part 4: `speed-samples.yml` measures PR-03.7 alone now, 6 times with each of two apps (`before` is `20c299ef`). For PF-01.5 change the `-g` and APP_BEFORE. `heldWhile` and the kept index entries touch the editor's canvas too, so PF-01.5 may have changed with them; nothing here measured it.
+- New tests: `change-review-follows.spec.ts` (the last of several changes is in the review that stays, its canvas and selection go on, a mark goes), `change-marks.test.ts`, `held-while.svelte.test.ts`, and some in `both-sides`, `reviewed-changes`, `change-review-state`, `flow-elements` and `diagram-index`.
+- AC-06.1 in `confirm-email.spec.ts` failed once on `caf92cac` too and passed at its retry. It is not in the plan's list of known flakes.
+- Decisions: D6, D7, D8. Open questions: none.
+
 
 - Done: part 2. A finished text of 128,000 tokens adds 4 MB of the scripts and 92,000 nodes to the page, where it added 159 MB and 301,000 (Samples of part 2). AI-03.4 passed in 72 of 72 repeats over three sets, each at its first attempt; the app before it failed 2 of 24 on the same runners as the first of them. No limit changed.
 - The room that is left is small: one of the 72 had a task of 50 ms, the limit itself (18.5 ms of marking in steps, 28.4 ms of other work), and two had one full collection of 53 and 59 ms outside any long task, which the test does not count. What is left to mark is mostly the page's elements. If AI-03.4 ever misses again, step 3 of the part's Code (sections far out of view not in the page) is what is next; the samples did not ask for it now.
@@ -99,7 +106,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - Done: part 1. The log of each counted attempt of AI-03.4 (the text), PR-03.7 and PF-01.5 names the collections in its long tasks and the longest one outside them (`apps/web/tests/performance/garbage-collections.ts`), and a fixed piece of work is timed before and after each test. No limit, number of attempts or size of a measurement changed.
 - Checked by the adviser on the commits, the check runs of `ec1809c4` (all passed) and the samples in Handoff; no limit changed.
-- Left: parts 3 and 4. Part 3 begins with the check runs of the commit it starts from.
 - Decisions: D1 to D5.
 - Files: `garbage-collections.ts` and its test (`.test.ts`, since a `.spec.ts` there must hold a budget), the three speed specs, `canvas-speed-pages.ts`, `long-task-steps.ts`. Temporary (D4): `speed-samples.yml` and the count in `workflow-gates.test.ts`.
 - Open questions: none.
@@ -166,3 +172,20 @@ Causes of the failed tests: AI-03.4 on 1.5 was not traced (105 and 52 ms, 77 ms 
 All three tests on `f42daa06` (run 53039207790), 24 repeats, traced, attempts over 50 ms: AI-03.4 none of 24 again, each at its first attempt; opening a review 2 of 60 (51 ms at worst); a review that follows 6 of 30 (102 ms); presenting 500 tables at 35% 2 of 26 (52 ms). Those at 2,000 tables have limits of their own.
 
 All three tests on `ec1809c4` (run 53048991342), the same way: AI-03.4 none over 50 of 24, one at 50, each at its first attempt; opening a review 3 of 56 (64 ms); a review that follows 3 of 28 (108 ms), and PR-03.7 failed once of 24; presenting and a lasso on 500 tables none. The longest full collections of AI-03.4 were 53 and 49 ms on `f42daa06` and 59 and 11 here.
+
+### Samples of part 3
+
+PR-03.7 alone, traced, the app before (`20c299ef`) and after on the same 8 runners in each run; every other runner began with the app after. "Over" counts attempts with a task over 50 ms. The browser names only tasks over 50 ms, so the longest task of an attempt without one is known to be at most that.
+
+| Commit, run | App | Repeats failed | Opening, first time | Opening, second time | Following |
+|---|---|---|---|---|---|
+| `caf92cac`, 53061013662 | before | 0 of 24 | 0 of 24 over | 0 of 24 over | 0 of 24 over, 50 ms at worst |
+| `caf92cac`, 53061013662 | after | 0 of 24 | 0 of 26 over | 0 of 26 over | 2 of 26 over, 58 ms at worst |
+| `aba4f39a`, 53071873240 | before | 2 of 48 | 1 of 53 over, 75 ms | 2 of 53 over, 54 ms | 5 of 53 over, 98 ms at worst |
+| `aba4f39a`, 53071873240 | after | 1 of 48 | 1 of 52 over, 51 ms | 0 of 52 over | 4 of 52 over, 105 ms at worst |
+| `9364b79c`, 53078203911 | before | 4 of 48 | 0 of 57 over | 0 of 57 over | 13 of 57 over, 111 ms at worst |
+| `9364b79c`, 53078203911 | after | 0 of 48 | 0 of 48 over | 0 of 48 over | 0 of 48 over |
+
+- The last run had EPYC 7763 (two runners), EPYC 9V74 (two), EPYC 9V45, Xeon 6975P-C and Xeon 8573C (two). On the two EPYC 7763 the app before was over in 8 of 17 attempts.
+- In an attempt of the last run, the middle one: 12 young collections after and 31 before, 0.3% and 3.0% of the frames dropped while following. The longest full collection was 51 ms at worst after and 91 before, outside any task the test counts, so a collection as a task of its own can still hold the page.
+- What is left of each review: two documents are parsed (about 9 ms each in one trace) and the index is read whole.
