@@ -11,8 +11,8 @@ Version 1.0.0 and every stable release after it have these files. Betas come as 
 
 ## Download
 
-The [Download page](https://shibbir.me/dbtablesketch/download/) has the files of the
-newest release. They are also on the
+**Self-host** on this site's home page opens the Download page, which has the files of
+the newest release. They are also on the
 [releases page](https://github.com/shibbirweb/dbtablesketch/releases), under **Assets**.
 Take the one for your system, and `SHA256SUMS`:
 
