@@ -232,8 +232,8 @@ export async function waitUntilStill(locator: Locator): Promise<void> {
 }
 
 /**
- * A right-click menu takes the focus a frame after it opens. An Escape before that also reaches the
- * design preview's canvas, which clears the selection, so a test waits for it before it presses one.
+ * A menu takes the focus a frame after it opens. An Escape before that can also reach the canvas,
+ * which clears the selection, so a test waits for it before it presses one.
  */
 export async function waitForMenuFocus(menu: Locator): Promise<void> {
   await expect

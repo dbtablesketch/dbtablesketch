@@ -84,6 +84,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Done: part 1 is under way. `platforms.yml` runs the app's browser tests on Windows and macOS on one build; its report is `scripts/ci/platform-report.ts`. First run (53183046566): of about 2200 tests on each system 11 failed on Windows and 9 on macOS, all looked at.
 - Faults of the app, mended: on Windows a copy of tables was not known again when pasted with Ctrl+V, since the clipboard there ends lines with `\r\n` (SE-03.3, `clipboard-actions.svelte.test.ts`); on a Mac the top bar was 6 px too wide at 768 px, since the system's font is wider (AI-10.8, `menu-bar.svelte`, both canvases share it).
 - Habits of the tests, mended: the clipboard's line ends (`clipboard-steps.ts`), no `unzip` on Windows (`zip-steps.ts`), a browser profile with a path over 260 characters, requests of Edge's own pages, `Shift+` where a Mac shows its sign, the key End, arrow keys on a closed selector, and three that did not wait for a menu's focus or a settled view.
+- Second run (53190824446): everything passed but three tests on macOS and one in Edge, all of them too quick for a menu, a drop or the preview; they wait now. Seven tests needed their second try on a Mac (nine in the first run), which is slow; only SE-04.1 Arrange did in both runs.
+- For the adviser: in the design preview, Export right after typing in the code misses what was typed (CM-10.1); the real editor does not, and the preview was not changed.
 - Left: a run that passes, then parts 2 to 4.
 - Known: on Windows and macOS one browser at a time, since all share the system's clipboard.
 - Decisions: D1 to D3.

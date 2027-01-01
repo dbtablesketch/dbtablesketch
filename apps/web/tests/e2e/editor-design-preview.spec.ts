@@ -749,8 +749,9 @@ test.describe("editor design preview", () => {
     await page.mouse.down();
     await page.mouse.move(usersBefore.x + 60, usersBefore.y + 92, { steps: 8 });
     await page.mouse.up();
-    const reviewsAfter = await reviews.boundingBox();
-    expect(Math.abs((reviewsAfter?.y ?? 0) - reviewsBefore.y - 80)).toBeLessThan(12);
+    await expect
+      .poll(async () => Math.abs(((await reviews.boundingBox())?.y ?? 0) - reviewsBefore.y - 80))
+      .toBeLessThan(12);
     await expect(settings.getByRole("heading", { name: "17 tables selected" })).toBeVisible();
     await page.keyboard.press("ControlOrMeta+z");
     await expect

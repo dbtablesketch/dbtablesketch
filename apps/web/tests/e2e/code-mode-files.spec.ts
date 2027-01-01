@@ -116,7 +116,11 @@ for (const side of sides) {
       await putCursorBehind(page, null);
       await pasteCode(page, giftCards);
       const typed = await wholeCode(page);
-      // At once: what was typed is sent first.
+      // At once: what was typed is sent first. The design preview's own export does not wait for
+      // that, and a quick browser asks before the pause in typing is over.
+      if (side === "preview") {
+        await expect(tableCount(page)).toContainText("18 tables");
+      }
       expect((await exportDbml(page)).text).toBe(typed);
       await expect(tableCount(page)).toContainText("18 tables");
       await showView(page, "Canvas");

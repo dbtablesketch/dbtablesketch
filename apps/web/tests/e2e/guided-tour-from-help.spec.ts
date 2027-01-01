@@ -6,7 +6,13 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
-import { clickHeader, openSample, selectedTables, sides } from "./canvas-behavior-pages";
+import {
+  clickHeader,
+  openSample,
+  selectedTables,
+  sides,
+  waitForMenuFocus,
+} from "./canvas-behavior-pages";
 import { expectTourPage } from "./guided-tour-pages";
 import { chooseMenuItem, fileMenuButton, saveStatus } from "./saving-editor-pages";
 
@@ -36,6 +42,7 @@ async function editorNow(page: Page) {
   await editMenu.click();
   const undoLabel = await page.getByRole("menuitem", { name: /^Undo/ }).textContent();
   const redoLabel = await page.getByRole("menuitem", { name: /^Redo/ }).textContent();
+  await waitForMenuFocus(page.getByRole("menu"));
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
   return {
@@ -55,6 +62,8 @@ async function expectTourInNewTab(page: Page, open: () => Promise<void>): Promis
   await expectTourPage(tourPage);
   expect(await tourPage.evaluate(() => window.opener === null)).toBe(true);
   await tourPage.close();
+  // The editor's tab is the one in front again, which a Mac takes a moment for.
+  await page.bringToFront();
 }
 
 for (const side of sides) {

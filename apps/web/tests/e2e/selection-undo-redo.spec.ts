@@ -16,6 +16,7 @@ import {
   tableCount,
   tableNames,
   uncoverLowerRightTables,
+  waitUntilStill,
 } from "./canvas-behavior-pages";
 import { importReading, pasteAndGoNext } from "./import-dialog-pages";
 
@@ -235,6 +236,7 @@ test.describe("undo and redo every change", () => {
     }) => {
       await openSample(page, side);
       await uncoverLowerRightTables(page);
+      await waitUntilStill(card(page, "users"));
       const arrangedTableIds = ["users", "products", "reviews"];
       const tops = async () =>
         JSON.stringify(
