@@ -22,6 +22,9 @@ After one visit the start page opens with the server gone.
 - The site stands behind Cloudflare, which writes its analytics script into the page: the kept page has it too. Requests to another host are never answered or kept by the worker; without a network that script fails in silence. D5's check looks at files below `_app/immutable/` alone.
 - `docs/plans/06-data-model.md` describes what the browser stores. `storage-names.test.ts` lists each name.
 - Files in the browser's storage count together with the diagrams, and all go together when the browser clears them: PG-08.8's `persist()` helps both.
+- `merge-changes` (#1528) is not in develop yet, so the README's rule on which folders to leave alone holds for this part. In `app-prefetch.ts` add lines only.
+- CI has a long queue: while it is open, build the worker. Read the results of part 1's commit once more right before your one push.
+- Begin with the check runs of `eb7e428e`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

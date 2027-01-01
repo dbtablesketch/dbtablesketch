@@ -96,6 +96,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - Done: part 1. The static build gets `manifest.webmanifest`, `web-app-icons/` and the page's link from `staticFilesAdapter` in `apps/web/vite.config.ts` (functions in `apps/web/src/lib/web-app-manifest.ts`); a server's build gets none. `version.name` is the release tag and the commit, or the version without git (D6). The CI job `offline app` builds two versions and runs `playwright.offline.config.ts`; every other Playwright run blocks service workers.
 - Run on the laptop, all passing: eslint and prettier on the changed files, the unit tests of the manifest, the icon script and the CI workflows, and the test server by hand with made-up builds. The two builds and every Playwright test have not run yet: CI on part 1's commit is open.
+- Checked by the adviser on the Handoff, the commit and the changed files were read; CI on the commit was still queued
 - Left: parts 2 to 6. Part 2 first reads the check runs of part 1's commit and fixes what failed. Most likely to need it, since nothing could try them here: `Page.getInstallabilityErrors` in the persistent context with `channel: "chromium"` (`manifest.spec.ts`), and the name of the PDF worker's file, which `build-two-versions.ts` looks for.
 - For the adviser: the job `offline app` is new, so `bun scripts/ci/sync-required-checks.ts 1542 --apply` has to run once its checks have passed.
 - For the next parts:
