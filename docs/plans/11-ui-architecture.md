@@ -992,7 +992,8 @@ images are not taken from it (EX-07, EX-08):
   Read-only show an icon beside the save status (DM-12); the static build
   registers a service worker once the page is idle (PG-18)
 - A new version of the static build is offered in a message that stays until it
-  is answered (PG-18.4, preview `?show=new-version`), not while presenting.
+  is answered (PG-18.4, preview `?show=new-version`), not while presenting and
+  not on `/tour`, where it waits for the next page.
   Reload lets the new worker take over, writes the recovery draft and loads the
   page without the browser's question; the other tabs keep their own code
 - A recovery draft of 1 MB or more is stored by a worker

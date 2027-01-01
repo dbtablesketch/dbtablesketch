@@ -27,8 +27,8 @@ export type DiagramPlace = {
   rememberedName(name: string): string;
   /**
    * Nothing here outlasts the page (NV-10.3). So leaving asks nothing, no other page can show the
-   * diagram (its docs, a version of it, a copy), none can be opened beside it, and no agent gets tools
-   * for it.
+   * diagram (its docs, a version of it, a copy), none can be opened beside it, no agent gets tools
+   * for it, and no reload for a new version is offered.
    */
   readonly isKeptNowhere?: true;
   /**

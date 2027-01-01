@@ -2366,9 +2366,10 @@
     toast.error(labels.notKept, { description: labels.notKeptHint });
   }
 
-  // Reload in the message about a new version (PG-18.4), which the installed app brings.
+  // Reload in the message about a new version (PG-18.4), which the installed app brings. Where nothing
+  // outlasts the page a reload would take all of it, so the message waits for the next page.
   $effect(() => {
-    openPage.isMessageHeld = layout.isPresenting;
+    openPage.isMessageHeld = layout.isPresenting || isKeptNowhere;
   });
   onMount(() => {
     openPage.prepareForReload = async () => {
