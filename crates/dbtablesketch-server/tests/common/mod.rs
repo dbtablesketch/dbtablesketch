@@ -1854,7 +1854,7 @@ impl DiagramRepository for NoDiagramRepository {
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _base_revision: i64,
-        _change: DiagramChange,
+        _change: &DiagramChange,
     ) -> Result<SaveOutcome, AppError> {
         Err(diagram_not_found())
     }

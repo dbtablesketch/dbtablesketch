@@ -358,7 +358,7 @@ describe("preview schemas", () => {
 describe("a preview diagram that is only looked at", () => {
   test("TM-03.4 no change, move or nudge does anything", () => {
     const diagram = blogDiagram();
-    diagram.isReadOnly = true;
+    diagram.isLevelBelowEdit = true;
     const before = JSON.stringify(diagram.copyDiagram());
     diagram.renameTable("users", "people");
     diagram.deleteTables(["users"]);
@@ -369,5 +369,37 @@ describe("a preview diagram that is only looked at", () => {
     expect(diagram.isSchemaEditable).toBe(false);
     expect(diagram.canUndo).toBe(false);
     expect(JSON.stringify(diagram.copyDiagram())).toBe(before);
+  });
+
+  for (const reason of ["isDiagramLocked", "isTabReadOnly"] as const) {
+    test(`DM-12.2 DM-12.9 with ${reason} nothing changes, and undo works again after it`, () => {
+      const diagram = blogDiagram();
+      const atFirst = JSON.stringify(diagram.copyDiagram());
+      diagram.renameTable("users", "people");
+      const renamed = JSON.stringify(diagram.copyDiagram());
+      diagram[reason] = true;
+      diagram.undo();
+      diagram.renameTable("users", "persons");
+      expect(diagram.canUndo).toBe(false);
+      expect(JSON.stringify(diagram.copyDiagram())).toBe(renamed);
+      diagram[reason] = false;
+      expect(diagram.canUndo).toBe(true);
+      diagram.undo();
+      expect(JSON.stringify(diagram.copyDiagram())).toBe(atFirst);
+      diagram[reason] = true;
+      diagram.redo();
+      expect(diagram.canRedo).toBe(false);
+      expect(JSON.stringify(diagram.copyDiagram())).toBe(atFirst);
+    });
+  }
+
+  test("DM-12.9 the reasons are apart: ending one leaves the other", () => {
+    const diagram = blogDiagram();
+    diagram.isDiagramLocked = true;
+    diagram.isTabReadOnly = true;
+    diagram.isDiagramLocked = false;
+    expect(diagram.isReadOnly).toBe(true);
+    diagram.isTabReadOnly = false;
+    expect(diagram.isReadOnly).toBe(false);
   });
 });

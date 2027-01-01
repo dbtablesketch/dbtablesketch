@@ -92,6 +92,8 @@ export type LiveSessionOptions = {
   appVersion: string;
   /** Why a change that is too large for the server is not applied, one sentence for people. */
   changeTooLargeText: string;
+  /** Called for each batch and refusal just before the core reads it, which waits for the answer. */
+  beforeReceiving?: (message: LiveBatchMessage | LiveRefusedMessage) => Promise<void>;
   /** Called for each batch and refusal, once the document has it. */
   onReceived?: (received: LiveReceived) => void;
   /**
@@ -544,6 +546,7 @@ export class LiveSession {
             return;
           }
         }
+        await this.#options.beforeReceiving?.(answer);
         const received = await this.#tryCore(() =>
           this.#core.request("live.receive", { message: answer }),
         );

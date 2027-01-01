@@ -84,6 +84,7 @@ fn value_bytes(value: &DiagramValue, document: &Diagram) -> i64 {
         DiagramValue::Name(text) | DiagramValue::Description(text) => json_bytes(text),
         DiagramValue::Dialect(dialect) => json_bytes(dialect),
         DiagramValue::Settings(settings) => json_bytes(settings),
+        DiagramValue::IsLocked(is_locked) => json_bytes(is_locked),
         DiagramValue::Whole(Some(diagram)) => json_bytes(diagram),
         // The value after such a change is not kept: it is the document.
         DiagramValue::Whole(None) => json_bytes(document),

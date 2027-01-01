@@ -47,6 +47,8 @@ pub enum OperationPayload {
     DiagramUpdate(DiagramUpdateOperation),
     #[serde(rename = "settings.update")]
     SettingsUpdate(SettingsUpdateOperation),
+    #[serde(rename = "diagram.lock")]
+    DiagramLock(DiagramLockOperation),
     #[serde(rename = "dialect.change")]
     DialectChange(DialectChangeOperation),
     #[serde(rename = "document.replace")]
@@ -229,6 +231,16 @@ pub struct SettingsChanges {
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub code_relationships: Option<CodeRelationships>,
+}
+
+/// Locks the diagram against changes (DM-12), or unlocks it with false.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct DiagramLockOperation {
+    /// Whether it is locked.
+    pub locked: bool,
 }
 
 /// Changes the diagram's dialect.

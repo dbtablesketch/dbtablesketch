@@ -69,6 +69,8 @@ pub struct DiagramListItemBody {
     pub revision: i64,
     /// How many tables the diagram has.
     pub table_count: i64,
+    /// Whether the diagram is locked against changes (DM-12.8).
+    pub is_locked: bool,
     /// When the diagram was created, as RFC 3339 text.
     pub created_at: String,
     /// When the diagram was last saved, as RFC 3339 text.
@@ -99,6 +101,7 @@ impl DiagramListItemBody {
             dialect: entry.list_fields.dialect,
             revision: entry.revision,
             table_count: entry.list_fields.table_count,
+            is_locked: entry.list_fields.is_locked,
             created_at: wire_time(entry.created_at)?,
             updated_at: wire_time(entry.updated_at)?,
             thumbnail_revision: entry.thumbnail_revision,

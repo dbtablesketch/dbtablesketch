@@ -2,14 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/shibbirweb/dbtablesketch/develop/packages/file-format/schema/dbtablesketch.schema.json",
   "title": "DBTableSketch diagram file (.dbts.json)",
-  "description": "One database diagram, format_version 8 (docs/plans/06-data-model.md). Property order is the key order of saved files.",
+  "description": "One database diagram, format_version 9 (docs/plans/06-data-model.md). Property order is the key order of saved files.",
   "type": "object",
   "properties": {
     "format": {
       "const": "dbtablesketch"
     },
     "format_version": {
-      "const": 8
+      "const": 9
     },
     "id": {
       "$ref": "#/$defs/id"
@@ -106,6 +106,10 @@
         "code_relationships": {
           "description": "Where code mode writes a relationship: a Ref of its own, or a ref setting of its column when that can say it (from format_version 8).",
           "enum": ["separate", "in_column"]
+        },
+        "locked": {
+          "description": "Whether the diagram is locked against changes until it is unlocked (from format_version 9).",
+          "type": "boolean"
         }
       },
       "required": [
@@ -114,7 +118,8 @@
         "comments_collapsed",
         "autosave_seconds",
         "relationship_style",
-        "code_relationships"
+        "code_relationships",
+        "locked"
       ],
       "additionalProperties": false
     },

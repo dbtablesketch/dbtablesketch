@@ -8,7 +8,7 @@ import {
 
 import { undoAll } from "../change-recorder";
 import { CoreFailure } from "../core-failure";
-import type { CoreState } from "../core-state";
+import { requireUnlocked, type CoreState } from "../core-state";
 import { isRecord } from "../field-checks";
 import { runOperations } from "../run-operations";
 import type { RequestHandlers } from "./request-handler";
@@ -34,6 +34,17 @@ function requireOperations(value: unknown): Operation[] {
 }
 
 /**
+ * Locks or unlocks the diagram with a batch that does nothing else, which is no undo step
+ * (DM-12.4). Nothing is announced when it is so already.
+ */
+function applyLockAlone(state: CoreState, document: Diagram, operations: Operation[]): void {
+  const { undoSteps, change } = runOperations(document, operations, state.makeId);
+  if (undoSteps.length > 0) {
+    state.commitChange(change.touched, false);
+  }
+}
+
+/**
  * Runs the operations as one undo step and announces the change; returns whether the issues
  * changed and the report of a `dialect.change` in the batch. `apply` and the requests that edit
  * through operations (`layout.auto`) share it.
@@ -49,7 +60,8 @@ export function applyAsOneStep(
   state.history.record({
     label,
     mergeKey,
-    operations: structuredClone(operations),
+    // A redo neither locks nor unlocks; an undo runs on an unlocked diagram and leaves it so.
+    operations: structuredClone(operations.filter(({ op }) => op !== "diagram.lock")),
     undoSteps,
     createdIds,
     touched: [...change.touched],
@@ -69,6 +81,11 @@ export const editingRequests: RequestHandlers = {
       throw new CoreFailure("invalid_request", "merge_key must be a string or null");
     }
     const operations = requireOperations(payload.ops);
+    if (operations.length === 1 && operations[0]?.op === "diagram.lock") {
+      applyLockAlone(state, document, operations);
+      return { revision: state.revision, issues_changed: false };
+    }
+    requireUnlocked(document);
     const { issuesChanged, dialectChange } = applyAsOneStep(
       state,
       document,
@@ -83,7 +100,7 @@ export const editingRequests: RequestHandlers = {
     };
   },
   undo: (_payload, state) => {
-    state.requireEditableDocument("undo");
+    state.requireChangeableDocument("undo");
     const entry = state.history.nextUndo();
     if (!entry) {
       throw new CoreFailure("invalid_request", "Nothing to undo");
@@ -94,7 +111,7 @@ export const editingRequests: RequestHandlers = {
     return { revision: state.revision };
   },
   redo: (_payload, state) => {
-    const document = state.requireEditableDocument("redo");
+    const document = state.requireChangeableDocument("redo");
     const entry = state.history.nextRedo();
     if (!entry) {
       throw new CoreFailure("invalid_request", "Nothing to redo");

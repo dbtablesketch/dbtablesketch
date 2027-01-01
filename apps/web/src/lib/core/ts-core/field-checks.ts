@@ -142,7 +142,8 @@ export const diagramFieldChecks: FieldChecks = {
   description: isText,
 };
 
-export const settingsFieldChecks: Record<keyof Settings, FieldCheck> = {
+/** What `settings.update` and `new` take: the lock is `diagram.lock`'s alone (DM-12). */
+export const settingsFieldChecks: Record<Exclude<keyof Settings, "locked">, FieldCheck> = {
   default_table_color: (value) => value === "auto" || isColor(value),
   default_column_type: isColumnType,
   comments_collapsed: isBoolean,

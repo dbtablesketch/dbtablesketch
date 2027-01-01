@@ -127,6 +127,23 @@ describe("BrowserStorage", () => {
     expect(document.ok && document.diagram.name).toBe("Company blog");
   });
 
+  test("DM-12.8 a locked diagram is not renamed, neither in the list nor in the document", async () => {
+    const browser = browserWithStorage();
+    const lockedText = blogFileText.replace('"locked": false', '"locked": true');
+    const saved = {
+      ...summary("blog", "Blog", "2026-11-30T10:00:00.000Z"),
+      isLocked: true as const,
+    };
+    await browser.diagrams.save("blog", bytesOf(lockedText), saved);
+
+    await expect(browser.diagrams.rename("blog", "Company blog")).rejects.toMatchObject({
+      problem: "locked",
+      message: "This diagram is locked.",
+    });
+    expect(await browser.diagrams.list()).toEqual([saved]);
+    expect(textOf(await browser.diagrams.load("blog"))).toBe(lockedText);
+  });
+
   test("PG-08.2 deleting removes the diagram and its recovery draft", async () => {
     const browser = browserWithStorage();
     await browser.diagrams.save(
@@ -231,11 +248,11 @@ describe("renameDiagramDocument", () => {
   });
 
   test("keeps fields it does not know, so a newer file loses nothing", () => {
-    const newerDocument = `{\n  "format": "dbtablesketch",\n  "format_version": 9,\n  "name": "Old",\n  "future_field": [1, 2]\n}\n`;
+    const newerDocument = `{\n  "format": "dbtablesketch",\n  "format_version": 10,\n  "name": "Old",\n  "future_field": [1, 2]\n}\n`;
     const renamed = JSON.parse(textOf(renameDiagramDocument(bytesOf(newerDocument), "New")));
     expect(renamed).toEqual({
       format: "dbtablesketch",
-      format_version: 9,
+      format_version: 10,
       name: "New",
       future_field: [1, 2],
     });

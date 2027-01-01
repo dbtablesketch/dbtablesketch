@@ -4,6 +4,7 @@
 use serde_json::Value;
 
 use super::apply::{apart_from_text, run_operations};
+use super::diagram_lock::{is_lock_alone, require_runnable, run_lock_alone};
 use crate::code_mode::{ChangeSource, StepDirection};
 use crate::core::CoreEnvironment;
 use crate::model::Id;
@@ -19,7 +20,12 @@ pub(crate) fn apply_other_batch(
     operations: &[Value],
     created_ids: &[Id],
 ) -> Result<(), CoreFailure> {
-    state.require_editable_document("apply")?;
+    require_runnable(state.require_editable_document("apply")?, operations)?;
+    if is_lock_alone(operations) {
+        // No step of one's own is about the lock, so none has to know whose it was.
+        run_lock_alone(state, environment, operations, created_ids)?;
+        return Ok(());
+    }
     state.prepare_text_for_change();
     let document = state.require_editable_document_mut("apply")?;
     let (batch, _) = apart_from_text(document, |document| {

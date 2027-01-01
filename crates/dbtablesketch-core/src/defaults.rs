@@ -43,6 +43,7 @@ pub fn default_settings(dialect: Dialect) -> Settings {
         // Crow's foot, as the design preview draws every line (owner, 2026-12-02).
         relationship_style: RelationshipStyle::CrowsFoot,
         code_relationships: CodeRelationships::Separate,
+        locked: false,
     }
 }
 

@@ -1,11 +1,11 @@
 // A snapshot's document, or one that was in an image (EX-13.4), as a new diagram for the editor to
 // open unsaved (PG-07.1, PG-07.5): with an id of its own, so it never takes the place of the diagram
-// it was made from.
+// it was made from. It is not locked, whatever it was made from (DM-12.3).
 import { newObjectId } from "#lib/core";
 import type { LinkedDiagramFile } from "#lib/features/diagrams/opened-files.ts";
 import { diagramFileName } from "#lib/features/diagrams/save-places.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
-import { giveDocumentNewId } from "#lib/storage/diagram-document.ts";
+import { giveDocumentNewId, unlockDocument } from "#lib/storage/diagram-document.ts";
 
 export type DocumentCopy = { diagramId: string; file: LinkedDiagramFile };
 
@@ -18,7 +18,7 @@ export async function copyDocument(
   document: ArrayBuffer,
 ): Promise<DocumentCopy> {
   const diagramId = newObjectId();
-  const bytes = giveDocumentNewId(document, diagramId);
+  const bytes = unlockDocument(giveDocumentNewId(document, diagramId));
   await session.open(bytes, "dbtablesketch");
   await session.requireTableCap();
   const { name: diagramName } = await session.summary();

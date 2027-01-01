@@ -144,8 +144,14 @@ export class PreviewDiagram {
 
   /** Why the schema waits though tables can be moved (the code has errors, CM-04.7), else null. */
   schemaPauseReason = $state<string | null>(null);
-  /** Whether the person's level lets them only look (TM-03.4): every change does nothing. */
-  isReadOnly = $state(false);
+  /** Whether the person's level lets them only look (TM-03.4). */
+  isLevelBelowEdit = $state(false);
+  /** Whether the diagram is locked for everybody (DM-12.1); a table's own `isLocked` is another thing. */
+  isDiagramLocked = $state(false);
+  /** Whether only this tab is read-only (DM-12.9). */
+  isTabReadOnly = $state(false);
+  /** For any of these reasons every change does nothing, undo and redo too. */
+  isReadOnly = $derived(this.isLevelBelowEdit || this.isDiagramLocked || this.isTabReadOnly);
 
   /** Opens a sample diagram (feature 13): the online shop or the blog, under its name. */
   constructor(sample: SampleDiagramData, diagramName = "") {
@@ -174,8 +180,8 @@ export class PreviewDiagram {
 
   /** Columns that hold a foreign key: the many end of a relationship. */
   foreignKeyColumnIds: ReadonlySet<string> = $derived(foreignKeyColumnIdsOf(this.relationships));
-  canUndo = $derived(this.undoStack.length > 0);
-  canRedo = $derived(this.redoStack.length > 0);
+  canUndo = $derived(this.undoStack.length > 0 && !this.isReadOnly);
+  canRedo = $derived(this.redoStack.length > 0 && !this.isReadOnly);
 
   get isSchemaEditable(): boolean {
     return !this.isReadOnly && this.schemaPauseReason === null;
@@ -193,7 +199,7 @@ export class PreviewDiagram {
 
   undo() {
     const step = this.undoStack.at(-1);
-    if (!step) {
+    if (!step || this.isReadOnly) {
       return;
     }
     this.undoStack = this.undoStack.slice(0, -1);
@@ -206,7 +212,7 @@ export class PreviewDiagram {
 
   redo() {
     const step = this.redoStack.at(-1);
-    if (!step) {
+    if (!step || this.isReadOnly) {
       return;
     }
     this.redoStack = this.redoStack.slice(0, -1);

@@ -13,6 +13,7 @@
   import type { DiagramSummary } from "#lib/storage/storage-adapter.ts";
   import { useDiagramPlace } from "#lib/storage/storage-context.ts";
 
+  import LockedMenuItem from "./locked-menu-item.svelte";
   import { linkedFilePath, type LinkedFile } from "./save-places.ts";
   import { describeSavedTime } from "./saved-time.ts";
 
@@ -83,9 +84,13 @@
       <EllipsisIcon aria-hidden="true" class="size-4" />
     </DropdownMenu.Trigger>
     <DropdownMenu.Content align="end" class="w-40">
-      <DropdownMenu.Item onSelect={() => onRename(diagram)}>
-        {messages.renameDiagram}
-      </DropdownMenu.Item>
+      {#if diagram.isLocked}
+        <LockedMenuItem label={messages.renameDiagram} />
+      {:else}
+        <DropdownMenu.Item onSelect={() => onRename(diagram)}>
+          {messages.renameDiagram}
+        </DropdownMenu.Item>
+      {/if}
       <DropdownMenu.Item variant="destructive" onSelect={() => onDelete(diagram)}>
         {messages.deleteDiagram}
       </DropdownMenu.Item>

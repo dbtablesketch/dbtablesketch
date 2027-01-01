@@ -9,9 +9,18 @@ export const liveMessages = {
   refusedChanges: {
     title: "Some of your changes met somebody else's",
     description: "Everything else you changed while you were away is in the diagram.",
+    /** In its place when the diagram was locked at that moment (DM-12.6). */
+    descriptionWhenLocked:
+      "The diagram was locked before your last changes reached it. Save as a copy keeps them in a new diagram, which is not locked.",
+    saveAsCopy: "Save as a copy",
     copyWritten: "Copy text",
     copyAllWritten: "Copy all your texts",
     close: "Close",
+  },
+  /** Somebody else locked or unlocked the diagram (DM-12.5). */
+  lock: {
+    locked: (person: string) => `${person} locked this diagram.`,
+    unlocked: (person: string) => `${person} unlocked this diagram.`,
   },
   /** More than a day away with changes that wait (RT-04.6). */
   changedWhileAway: {

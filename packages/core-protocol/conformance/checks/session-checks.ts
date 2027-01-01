@@ -58,7 +58,7 @@ export const sessionChecks: ConformanceCheck[] = [
       });
       const document = await session.document();
       expect(document.format === "dbtablesketch", `format is ${document.format}`);
-      expect(document.format_version === 8, `format_version is ${document.format_version}`);
+      expect(document.format_version === 9, `format_version is ${document.format_version}`);
       expect(document.id === documentId, "the document id is not the one new returned");
       expect(document.name === "Shop" && document.dialect === "mysql", "name or dialect is wrong");
       expect(
@@ -216,6 +216,7 @@ export const sessionChecks: ConformanceCheck[] = [
           relationship_style: "labels",
           autosave_seconds: null,
           comments_collapsed: false,
+          locked: false,
           read_only: false,
           tables: 2,
           columns: 4,

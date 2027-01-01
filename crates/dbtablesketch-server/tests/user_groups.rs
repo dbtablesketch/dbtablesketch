@@ -89,6 +89,7 @@ async fn create_in_team(
             description: String::new(),
             dialect: "postgresql".to_owned(),
             table_count: 7,
+            is_locked: false,
         },
         created_at: fixed_now(),
     };

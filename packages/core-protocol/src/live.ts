@@ -231,7 +231,8 @@ export type LiveBatchMessage = LiveConfirmedBatch &
   );
 
 /** Why a batch was refused: a code of the core's, or one of the server's. */
-export type LiveRefusalCode = ErrorCode | "forbidden" | "code_conflict" | "diagram_too_large";
+export type LiveRefusalCode =
+  ErrorCode | "forbidden" | "code_conflict" | "diagram_too_large" | "diagram_locked";
 
 /** A change that was not taken. Only its sender is told. */
 export type LiveRefusedMessage = {

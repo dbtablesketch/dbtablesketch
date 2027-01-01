@@ -6,7 +6,7 @@ use dbtablesketch_core::live::{
     BatchFailure, CodeConflict, CreatedObject, EarlierBatch, EarlierCode, LiveBatch, LiveDocument,
     OwnWaiting, RunBatch, TypedBatch, find_reason, find_replaced,
 };
-use dbtablesketch_core::model::Id;
+use dbtablesketch_core::model::{Diagram, Id};
 use dbtablesketch_core::protocol::{CoreFailure, ErrorCode, TextChange};
 use dbtablesketch_core::timestamps::iso_timestamp;
 use serde::Serialize;
@@ -17,9 +17,10 @@ use time::OffsetDateTime;
 use super::code_readings::CodeReading;
 use super::recent_batches::code_bytes;
 use super::repository::{BatchContent, NewBatch, StoredBatch};
-use crate::error::AppError;
+use crate::error::{AppError, DIAGRAM_LOCKED_CODE};
 use crate::features::access::level::LEVEL_TOO_LOW_MESSAGE;
 use crate::features::auth::clock::uuid_v7_at;
+use crate::features::diagrams::diagram_lock::is_same_but_for_lock;
 use crate::features::diagrams::service::list_fields_of;
 use crate::features::discussions::anchor::{named_objects, names_of_removed, objects_of};
 
@@ -111,13 +112,28 @@ impl SentChange {
 
 impl SentBatch {
     /// The batch that puts this document in the place of the diagram's at `base_revision`, for one
-    /// that was saved as a whole (RT-07.4).
+    /// that was saved as a whole (RT-07.4). `saved` is the document as the core read it, and `before` the
+    /// diagram at that revision.
+    ///
+    /// When only the lock differs the batch does nothing else, which is all that a locked diagram takes
+    /// (DM-12.6). Else a document that is locked locks the diagram after it took its place.
     pub(super) fn of_saved_document(
         base_revision: i64,
         document: &str,
+        saved: &Diagram,
+        before: &Diagram,
         now: OffsetDateTime,
     ) -> Result<Self, AppError> {
-        let operations = json!([{ "op": "document.replace", "json": document }]);
+        let is_locked = saved.settings.locked;
+        let lock = json!({ "op": "diagram.lock", "locked": is_locked });
+        let is_about_lock = is_locked || before.settings.locked;
+        let operations = if is_about_lock && is_same_but_for_lock(before, saved) {
+            vec![lock]
+        } else {
+            let replacing = json!({ "op": "document.replace", "json": document });
+            let locking = is_locked.then_some(lock);
+            [replacing].into_iter().chain(locking).collect()
+        };
         Ok(Self {
             batch_id: uuid_v7_at(now),
             connection_id: None,
@@ -158,6 +174,16 @@ impl RefusedBatch {
     /// Whether the person's level is the reason, and nothing about the batch.
     pub(super) fn is_for_the_level(&self) -> bool {
         matches!(self.code, RefusalCode::Server("forbidden"))
+    }
+
+    /// What a request answers whose batch was refused for the diagram's sake; `None` when the batch itself
+    /// is the reason.
+    pub(super) fn request_answer(&self) -> Option<AppError> {
+        match self.code {
+            RefusalCode::Server(DIAGRAM_LOCKED_CODE) => Some(AppError::DiagramLocked),
+            RefusalCode::Server("diagram_too_large") => Some(AppError::DiagramTooLarge),
+            _ => None,
+        }
     }
 
     /// The sender may not change the diagram.
@@ -206,9 +232,13 @@ impl RefusedBatch {
                 .get_or_insert_default()
                 .insert("user_id".to_owned(), json!(user_id));
         }
+        let code = match failure.code {
+            ErrorCode::Locked => RefusalCode::Server(DIAGRAM_LOCKED_CODE),
+            code => RefusalCode::Core(code),
+        };
         Self {
             batch_id: batch_id.to_owned(),
-            code: RefusalCode::Core(failure.code),
+            code,
             message: failure.message,
             details,
         }

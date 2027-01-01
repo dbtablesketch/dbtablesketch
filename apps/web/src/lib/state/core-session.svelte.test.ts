@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 
 import blogFileText from "../../../../../packages/file-format/fixtures/valid/blog.dbts.json?raw";
-import newerBlogFileText from "../../../../../packages/file-format/fixtures/newer/blog-version-9.dbts.json?raw";
+import newerBlogFileText from "../../../../../packages/file-format/fixtures/newer/blog-version-10.dbts.json?raw";
 import { CoreRequestError, newObjectId, startCoreWorker } from "#lib/core";
 
 import { Announcer } from "./announcer.svelte.ts";
@@ -80,6 +80,48 @@ describe("CoreSession", () => {
     await client.request("apply", { label: "Not this session's", merge_key: null, ops });
     await expect.poll(() => session.diagramName).toBe("Corner shop");
     expect(session.areCommentsCollapsed).toBe(true);
+  });
+
+  test("DM-12.1 DM-12.3 the session knows the lock on opening, after locking and when it comes from outside", async () => {
+    const client = startCoreWorker();
+    const session = new CoreSession(client);
+    sessions.push(session);
+    await session.start("test");
+    await session.open(bytesOf(blogFileText));
+    expect(session.isDiagramLocked).toBe(false);
+
+    await session.apply("Diagram locked", [{ op: "diagram.lock", locked: true }]);
+    expect(session.isDiagramLocked).toBe(true);
+    // The announcer clears its message and sets the new one on the next turn.
+    await expect.poll(() => session.announcer.message).toBe("Diagram locked");
+    const lockedBytes = await session.serialize();
+
+    const ops = [{ op: "diagram.lock" as const, locked: false }];
+    await client.request("apply", { label: "Not this session's", merge_key: null, ops });
+    await expect.poll(() => session.isDiagramLocked).toBe(false);
+
+    await session.open(lockedBytes);
+    expect(session.isDiagramLocked).toBe(true);
+    expect(session.isReadOnly).toBe(false);
+  });
+
+  test("DM-12.6 a change that is on its way when somebody else locks is told, and the lock is known", async () => {
+    const client = startCoreWorker();
+    const session = new CoreSession(client);
+    sessions.push(session);
+    await session.start("test");
+    await session.open(bytesOf(blogFileText));
+    const lockedOut: unknown[] = [];
+    session.onLockedOut = (label, operations) => void lockedOut.push([label, operations]);
+
+    const ops = [{ op: "diagram.lock" as const, locked: true }];
+    const locking = client.request("apply", { label: "Theirs", merge_key: null, ops });
+    const rename = [{ op: "diagram.update" as const, set: { name: "Corner shop" } }];
+    await expect(session.apply("Rename diagram", rename)).rejects.toMatchObject({ code: "locked" });
+    await locking;
+    expect(lockedOut).toEqual([["Rename diagram", rename]]);
+    await expect.poll(() => session.isDiagramLocked).toBe(true);
+    expect(session.diagramName).toBe("Blog");
   });
 
   test("CM-03.6 the joined columns are read once, and again when a relationship changes", async () => {

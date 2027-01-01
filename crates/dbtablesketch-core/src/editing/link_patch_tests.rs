@@ -240,10 +240,11 @@ fn an_id_no_operation_refuses_itself_fails_too() {
 }
 
 // AC: PG-04.3
+// AC: DM-12.7
 #[test]
 fn whole_documents_an_empty_list_and_a_diagram_with_objects_are_refused() {
     let mut session = LinkSession::new("mysql");
-    for name in ["document.replace", "objects.paste", "changes.revert"] {
+    for name in super::REFUSED_OPERATIONS {
         let error = session.refused(json!([table("users"), { "op": name, "json": "{}" }]));
         assert_eq!(error["code"], json!("invalid_request"));
         assert_eq!(error["details"], json!({ "op": name, "op_index": 1 }));

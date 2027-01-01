@@ -178,6 +178,26 @@ export class FakeCore {
     if (message.type === "batch") {
       const replaced = this.nextReplaced;
       this.nextReplaced = [];
+      const isLocking = message.operations?.some(
+        (operation) => operation.op === "diagram.lock" && operation.locked,
+      );
+      if (isLocking && own === undefined) {
+        // Nothing that waits can be in a locked diagram.
+        const lockedOut = this.waiting;
+        this.waiting = [];
+        this.#tellWaiting();
+        return {
+          revision: message.revision,
+          not_applied: lockedOut.map(({ batch_id }) => ({
+            batch_id,
+            label: "Rename diagram",
+            code: "locked",
+            message: "This diagram is locked.",
+            details: { user_id: message.user_id },
+            written_text: batch_id,
+          })),
+        };
+      }
       return {
         revision: message.revision,
         not_applied: [],
@@ -232,6 +252,15 @@ export function batchAt(
     updated_at: "2026-12-28T09:30:00.000Z",
     replaced: [],
     ...changes,
+  };
+}
+
+/** Omar locks the diagram, or unlocks it. */
+export function lockAt(revision: number, isLocked: boolean): LiveBatchMessage {
+  return {
+    ...batchAt(revision, `lock ${revision}`, { user_id: "omar", user_name: "Omar" }),
+    operations: [{ op: "diagram.lock", locked: isLocked }],
+    schema_change: undefined,
   };
 }
 

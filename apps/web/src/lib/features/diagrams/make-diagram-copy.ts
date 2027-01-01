@@ -8,9 +8,11 @@
 // diagram opened in a second core session, with name clashes handled as import does (IM-03: keep
 // both or override), and the saved diagram is written back to browser storage. A linked file of
 // that diagram catches up on its next Save there.
+import type { Diagram } from "@dbtablesketch/core-protocol";
 import { readDiagramFile } from "@dbtablesketch/file-format";
 
 import type { ImportConflictChoice } from "#lib/features/canvas-ui/import-dialog/import-source.ts";
+import { editorMessages } from "#lib/i18n/editor-messages.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 import { giveDocumentDbmlText } from "#lib/storage/diagram-document.ts";
 import type { DiagramSummary, StorageAdapter } from "#lib/storage/storage-adapter.ts";
@@ -40,12 +42,15 @@ export async function makeDiagramCopy(options: CopyOptions): Promise<string> {
   const clipboardJson =
     objects.length > 0 ? await source.copyObjects(objects.map((object) => object.id)) : null;
 
+  // The copy is not locked, and no settings.update takes the lock (DM-12.3).
+  const settings: Partial<Diagram["settings"]> = { ...sourceDiagram.settings };
+  delete settings.locked;
   const copy = await startSession();
   try {
     const copyId = await copy.create(copyName(sourceDiagram.name), sourceDiagram.dialect);
     await copy.apply("Make a copy", [
       { op: "diagram.update", set: { description: sourceDiagram.description } },
-      { op: "settings.update", set: sourceDiagram.settings },
+      { op: "settings.update", set: settings },
       ...(clipboardJson
         ? [
             {
@@ -106,6 +111,9 @@ export async function copyIntoDiagram(options: CopyIntoOptions): Promise<Diagram
   const target = await startSession();
   try {
     await target.open(targetBytes);
+    if (target.isDiagramLocked) {
+      throw new Error(editorMessages.diagramLock.otherDiagramIsLocked(target.diagramName));
+    }
     const reading = await target.parseImport(sourceBytes, "dbtablesketch");
     await target.applyImport(reading.import_id, onConflict, gridStep);
     const summary = await target.summary();

@@ -13,6 +13,7 @@ use dbtablesketch_core::file_format::read_document;
 use dbtablesketch_core::model::{Diagram, Dialect};
 use time::OffsetDateTime;
 
+use super::diagram_lock::is_same_but_for_lock;
 use super::place::{MoveCheck, MoveOutlook};
 use super::repository::{
     CreateOutcome, DiagramChange, DiagramListEntry, DiagramListFields, DiagramPlace,
@@ -99,6 +100,8 @@ pub(crate) struct CheckedDocument {
     pub(crate) list_fields: DiagramListFields,
     /// The tables, groups and notes it has.
     pub(crate) objects: HashSet<Anchor>,
+    /// The diagram as the core read it.
+    pub(crate) diagram: Diagram,
 }
 
 /// Creates, reads, saves, deletes, lists and stars diagrams for the signed-in user, with the ports
@@ -201,7 +204,8 @@ impl DiagramService {
     /// Saves a new version from `base_revision` (SV-06.3), which needs edit; an older base revision
     /// answers `revision_conflict` with the stored one and changes nothing (SV-06.4, decision D5).
     /// A document whose `id` is not `diagram_id` is not this diagram's document (decision D7). While
-    /// people edit the diagram live it reaches them as one change (RT-07.4).
+    /// people edit the diagram live it reaches them as one change (RT-07.4). A locked diagram takes only a
+    /// document that is the same but for the lock, else it answers `diagram_locked` (DM-12.6).
     pub async fn save(
         &self,
         user: &User,
@@ -216,23 +220,46 @@ impl DiagramService {
         if self.live.has_receivers(diagram_id).await {
             return self
                 .live
-                .save_document(&user.id, diagram_id, base_revision, checked_document.text)
+                .save_document(
+                    &user.id,
+                    diagram_id,
+                    base_revision,
+                    checked_document.text,
+                    checked_document.diagram,
+                )
                 .await;
         }
-        let outcome = self
+        let level_check = LevelCheck::new(&user.id, AccessLevel::Edit);
+        let mut change = DiagramChange {
+            document: checked_document.text,
+            list_fields: checked_document.list_fields,
+            objects: checked_document.objects,
+            is_same_but_for_lock: false,
+            updated_at: self.clock.now(),
+        };
+        let mut outcome = self
             .diagrams
-            .save(
-                LevelCheck::new(&user.id, AccessLevel::Edit),
-                diagram_id,
-                base_revision,
-                DiagramChange {
-                    document: checked_document.text,
-                    list_fields: checked_document.list_fields,
-                    objects: checked_document.objects,
-                    updated_at: self.clock.now(),
-                },
-            )
+            .save(level_check, diagram_id, base_revision, &change)
             .await?;
+        if outcome == SaveOutcome::Locked {
+            // Only now, so that no other save reads the stored document.
+            let stored = self.find_stored(diagram_id).await?;
+            if stored.revision != base_revision {
+                return Err(AppError::RevisionConflict {
+                    stored_revision: stored.revision,
+                });
+            }
+            let locked = read_document(stored.document.as_bytes())
+                .map_err(|_| AppError::internal("a stored document is not readable"))?;
+            change.is_same_but_for_lock =
+                is_same_but_for_lock(&locked.diagram, &checked_document.diagram);
+            if change.is_same_but_for_lock {
+                outcome = self
+                    .diagrams
+                    .save(level_check, diagram_id, base_revision, &change)
+                    .await?;
+            }
+        }
         match outcome {
             SaveOutcome::Saved {
                 revision,
@@ -249,6 +276,7 @@ impl DiagramService {
             SaveOutcome::RevisionConflict { stored_revision } => {
                 Err(AppError::RevisionConflict { stored_revision })
             }
+            SaveOutcome::Locked => Err(AppError::DiagramLocked),
         }
     }
 
@@ -484,7 +512,8 @@ pub(crate) fn read_diagram_document(document: &[u8]) -> Result<CheckedDocument, 
             .to_owned(),
         list_fields: list_fields_of(&diagram)?,
         objects: objects_of(&diagram),
-        id: diagram.id,
+        id: diagram.id.clone(),
+        diagram,
     })
 }
 
@@ -495,6 +524,7 @@ pub fn list_fields_of(diagram: &Diagram) -> Result<DiagramListFields, AppError> 
         description: diagram.description.clone(),
         dialect: dialect_wire_name(diagram.dialect)?,
         table_count: i64::try_from(diagram.schema.tables.len()).map_err(AppError::internal)?,
+        is_locked: diagram.settings.locked,
     })
 }
 

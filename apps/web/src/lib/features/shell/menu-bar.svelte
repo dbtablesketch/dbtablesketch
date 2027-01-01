@@ -77,6 +77,7 @@
       "file.versionHistory",
       "|",
       "file.settings",
+      "file.lockDiagram",
       "file.preferences",
       "file.close",
     ],
@@ -125,6 +126,8 @@
       "view.minimap",
       "view.fullscreen",
       "view.memoryPanel",
+      "|",
+      "view.readOnly",
       "|",
       "view.leftPanel",
       "view.rightPanel",
@@ -238,7 +241,7 @@
   {#each menus as menu (menu.label)}
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
-        class="rounded px-2 py-1 text-sm text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none data-[state=open]:bg-accent data-[state=open]:text-foreground"
+        class="rounded px-1 py-1 text-sm sm:px-2 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none data-[state=open]:bg-accent data-[state=open]:text-foreground"
       >
         {menu.label}
       </DropdownMenu.Trigger>

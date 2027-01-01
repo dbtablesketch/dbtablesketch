@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-/// The ten error codes (`errorCodes` in `envelope.ts`).
+/// The eleven error codes (`errorCodes` in `envelope.ts`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
@@ -27,6 +27,8 @@ pub enum ErrorCode {
     Cancelled,
     /// The request needs an open document and none is open.
     NoDocument,
+    /// The diagram is locked against changes (DM-12).
+    Locked,
     /// A failure in the core itself.
     Internal,
 }

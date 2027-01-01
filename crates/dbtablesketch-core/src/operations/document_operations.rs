@@ -39,6 +39,8 @@ impl Operation for DocumentReplace {
         }
         let mut replacement = read.diagram;
         replacement.id.clone_from(&context.document.id);
+        // A version that was tagged while the diagram was locked can be changed again (DM-12.4).
+        replacement.settings.locked = false;
         for document in [&*context.document, &replacement] {
             context
                 .change

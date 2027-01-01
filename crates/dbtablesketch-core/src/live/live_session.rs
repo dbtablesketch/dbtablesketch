@@ -31,7 +31,8 @@ use crate::code_mode::{
 use crate::core::CoreEnvironment;
 use crate::editing::{
     AppliedStep, BatchResult, Change, DocumentObject, HistoryEntry, ObjectChange, OwnPart, OwnTurn,
-    RevertMode, pass_over, require_operations, revert_changes, turn_back, undo_all, write_changes,
+    RevertMode, is_lock_alone, pass_over, require_operations, require_runnable, require_unlocked,
+    revert_changes, turn_back, undo_all, without_lock, write_changes,
 };
 use crate::file_format::write_compact_json;
 use crate::model::{Diagram, Id};
@@ -160,10 +161,9 @@ impl From<BatchResult> for LastRun {
 }
 
 impl LastRun {
-    /// Whether it changed nothing but places, of which no text says anything.
-    pub(super) fn is_only_layout(&self) -> bool {
-        let mut changes = self.changes.iter();
-        changes.all(|change| matches!(change, Change::Place(_)))
+    /// Whether no text says anything of what it changed.
+    pub(super) fn is_beside_text(&self) -> bool {
+        self.changes.iter().all(Change::is_beside_text)
     }
 
     fn add_to(&self, change: &mut ChangeTracker) {
@@ -219,6 +219,14 @@ pub(super) struct ReceivedBatch {
     updated_at: String,
     #[serde(default)]
     replaced: Vec<ReplacedValue>,
+}
+
+impl ReceivedBatch {
+    /// Whether it does nothing but lock or unlock the diagram, which no undo step is about.
+    fn is_lock_alone(&self) -> bool {
+        let operations = self.operations.as_ref().and_then(Value::as_array);
+        operations.is_some_and(|operations| is_lock_alone(operations))
+    }
 }
 
 /// The server's `refused` message.
@@ -298,6 +306,19 @@ impl WaitingBatch {
                 if replaces_document(operations))
     }
 
+    /// Whether it does nothing but lock or unlock the diagram.
+    fn is_lock_alone(&self) -> bool {
+        matches!(&self.content, BatchContent::Operations { operations, .. } if is_lock_alone(operations))
+    }
+
+    /// Whether it only lets the server write the text again.
+    fn is_rewriting(&self) -> bool {
+        matches!(
+            (&self.step, &self.content),
+            (OwnStep::Nothing, BatchContent::Operations { .. })
+        ) && !self.is_lock_alone()
+    }
+
     /// The batch as one that is not in the document, for this reason.
     fn not_applied(
         self,
@@ -372,7 +393,7 @@ pub(super) fn new_entry(
     HistoryEntry {
         label: label.to_string(),
         merge_key,
-        changes: run.changes.clone(),
+        changes: without_lock(run.changes.clone()),
         mode,
         touched: run.touched.clone(),
         schema_changed: run.is_schema_changed,
@@ -582,10 +603,7 @@ fn run_own_with_text(
             removed_text,
         }
     } else {
-        let changes = result.undo_steps.iter();
-        let is_only_layout = changes
-            .clone()
-            .all(|change| matches!(change, Change::Place(_)));
+        let is_beside_text = result.undo_steps.iter().all(Change::is_beside_text);
         show_text(
             state,
             before,
@@ -594,7 +612,7 @@ fn run_own_with_text(
         );
         TextLayer {
             keeps_text,
-            is_settled: !keeps_text || is_only_layout,
+            is_settled: !keeps_text || is_beside_text,
             ..TextLayer::default()
         }
     };
@@ -614,6 +632,7 @@ fn run_own(
     created_ids: &[Id],
 ) -> Result<BatchResult, CoreFailure> {
     let document = state.require_editable_document_mut("apply")?;
+    require_runnable(document, operations)?;
     run_batch(
         document,
         operations,
@@ -644,12 +663,16 @@ pub(crate) fn apply_own_step(
     } else {
         RevertMode::Fields
     };
-    let entry = new_entry(label, merge_key.clone(), mode, &run);
-    let step = OwnStep::Applied {
-        part: state.history.record_own(entry),
-        merge_key,
-        mode,
-        is_code: false,
+    let step = if is_lock_alone(operations) {
+        OwnStep::Nothing
+    } else {
+        let entry = new_entry(label, merge_key.clone(), mode, &run);
+        OwnStep::Applied {
+            part: state.history.record_own(entry),
+            merge_key,
+            mode,
+            is_code: false,
+        }
     };
     let own = OwnBatch {
         label: label.to_string(),
@@ -875,12 +898,15 @@ fn announce(state: &mut CoreState, change: &ChangeTracker) {
 /// Tells how much waits, when that is something else than before. While typed code was not read, nobody
 /// knows whether it stays here.
 pub(crate) fn tell_waiting(state: &mut CoreState) {
+    let open = state.open.as_ref();
+    let is_locked = open.is_some_and(|open| open.diagram.settings.locked);
     let Some(live) = &mut state.live else {
         return;
     };
     let code = &state.code;
     let has_unsent_code = !code.unsent_code().is_empty()
         && (code.is_code_held
+            || is_locked
             || code.has_errors()
             || (!code.is_read() && live.told.has_unsent_code));
     let waiting = LiveWaiting {
@@ -933,6 +959,7 @@ fn run_taken(
         } => run_own(state, environment, operations, created_ids).map(LastRun::from),
         BatchContent::Code(code) => {
             let document = state.require_editable_document_mut("dbml.edit")?;
+            require_unlocked(document)?;
             // Only the server knows what the code says beside the changes of others. Until it tells,
             // what still fits is there.
             let made = revert_changes(document, &code.taken_back, RevertMode::Fields);
@@ -1001,7 +1028,10 @@ fn run_again(
                     batch.run.add_to(change);
                     batch.forget_step(state);
                     difference = difference_without(difference, &batch.text);
-                    not_applied.push(explain(state, batch, failure));
+                    // Nobody made the change that only lets the server write a text again.
+                    if !batch.is_rewriting() {
+                        not_applied.push(explain(state, batch, failure));
+                    }
                     continue;
                 }
             };
@@ -1059,6 +1089,11 @@ fn explain(state: &CoreState, batch: WaitingBatch, failure: CoreFailure) -> NotA
     let earlier = live.map_or(&[][..], |live| &live.earlier);
     let reason = find_reason(&failure, "", batch.base_revision, earlier);
     let is_missing = failure.code == ErrorCode::NotFound;
+    // Code that a lock came before is not in the text any more, so what was typed is told.
+    let typed_text = match &batch.content {
+        BatchContent::Code(code) if failure.code == ErrorCode::Locked => code.typed_text(),
+        _ => batch.written_text(),
+    };
     let missing_id = failure
         .details
         .as_ref()
@@ -1075,13 +1110,15 @@ fn explain(state: &CoreState, batch: WaitingBatch, failure: CoreFailure) -> NotA
         let details = details.get_or_insert_with(Map::new);
         details.insert("user_id".to_string(), json!(user_id));
     }
-    let message = if is_missing {
+    // "This diagram is locked." names nothing, and a diagram's id can be the word "diagram".
+    let message = if is_missing || failure.code == ErrorCode::Locked {
         failure.message
     } else {
         with_names(state, failure.message)
     };
     NotApplied {
         deleted,
+        written_text: typed_text,
         ..batch.not_applied(json!(failure.code), message, details)
     }
 }
@@ -1329,7 +1366,7 @@ fn run_received(
             // Somebody reviewed all of it, so no part of it goes back alone.
             let entry = new_entry(&label, None, RevertMode::Whole, &run);
             own_step = Some(state.history.record_own(entry).number);
-        } else {
+        } else if !received.is_lock_alone() {
             let user_id = received.user_id.as_ref();
             state.history.note_received(user_id, &run.touched);
         }
@@ -1432,8 +1469,8 @@ pub(super) fn receive_refusal(
     batch.run.add_to(&mut change);
     batch.forget_step(state);
     let is_code_kept = matches!(&batch.content, BatchContent::Code(code) if code.reverts.is_none());
-    let is_rewriting = matches!(batch.step, OwnStep::Nothing);
-    if is_code_kept || is_rewriting {
+    let is_sent_by_nobody = matches!(batch.step, OwnStep::Nothing) && !batch.is_lock_alone();
+    if is_code_kept || is_sent_by_nobody {
         state.code.is_code_held = true;
     }
     let mut details = refused.details;

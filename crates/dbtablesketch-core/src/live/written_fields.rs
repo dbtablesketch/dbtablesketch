@@ -16,6 +16,8 @@ const LAYOUT: &str = "layout";
 const RECORDS: &str = "records";
 /// The field of one cell of it.
 const CELL: &str = "cell";
+/// The field of the diagram's lock.
+const LOCK_FIELD: &str = "settings.locked";
 
 /// The cell of a table's sample data that a field is about.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -249,6 +251,11 @@ impl WrittenFields {
             && self.came.is_empty()
             && self.went.is_empty()
             && self.fields.iter().all(WrittenField::is_layout)
+    }
+
+    /// Whether the batch locked or unlocked the diagram.
+    pub(super) fn is_about_lock(&self) -> bool {
+        self.fields.iter().any(|field| field.field == LOCK_FIELD)
     }
 
     /// Whether the batch set nothing that anybody is told of.

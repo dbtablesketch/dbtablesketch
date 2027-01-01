@@ -18,8 +18,8 @@ use crate::document_lookup::ids_in_table;
 #[cfg(feature = "dbml-import")]
 use crate::document_lookup::{collect_object_ids, require_unused_ids};
 use crate::editing::{
-    AfterOperation, BatchResult, Change, growth_of, json_bytes, require_operations,
-    run_live_operations, undo_all,
+    AfterOperation, BatchResult, Change, growth_of, is_lock, json_bytes, require_operations,
+    require_runnable, require_unlocked, run_live_operations, undo_all,
 };
 use crate::file_format::write_compact_json;
 use crate::model::{Diagram, Id};
@@ -212,6 +212,7 @@ impl LiveDocument {
         batch: LiveBatch<'_>,
         make_id: &mut dyn FnMut() -> Id,
     ) -> Result<RunBatch, CoreFailure> {
+        self.require_unlocked_for(batch)?;
         // A batch without a limit is not measured.
         self.size = None;
         self.run_checked(batch, make_id, &mut Growth::unlimited())
@@ -229,9 +230,16 @@ impl LiveDocument {
         make_id: &mut dyn FnMut() -> Id,
         most_bytes: usize,
     ) -> Result<RunBatch, BatchFailure> {
+        self.require_unlocked_for(batch)?;
         self.grow_within(batch.updated_at, most_bytes, |document, growth| {
             Ok(document.run_checked(batch, make_id, growth)?)
         })
+    }
+
+    /// Refuses a batch that a locked diagram does not take (DM-12.6), before anything is made ready.
+    fn require_unlocked_for(&self, batch: LiveBatch<'_>) -> Result<(), CoreFailure> {
+        let operations = require_operations(Some(batch.operations), "batch")?;
+        require_runnable(&self.diagram, operations)
     }
 
     /// Runs a batch that counts what it adds, again when the size was not known well enough.
@@ -280,6 +288,7 @@ impl LiveDocument {
         make_id: &mut dyn FnMut() -> Id,
         most_bytes: usize,
     ) -> Result<RunBatch, BatchFailure> {
+        require_unlocked(&self.diagram)?;
         self.grow_within(batch.updated_at, most_bytes, |document, growth| {
             document.run_typed_checked(batch, make_id, growth)
         })
@@ -410,6 +419,7 @@ impl LiveDocument {
     /// Runs typed code that the server took: the change it made of it, and the edits of the text.
     /// After a failure the document is byte for byte what it was.
     pub fn run_code(&mut self, batch: CodeBatch<'_>) -> Result<RunBatch, CoreFailure> {
+        require_unlocked(&self.diagram)?;
         self.size = None;
         let (text, edit) = self.edit_of_code(batch.code_changes, batch.first_text)?;
         let text = edit.apply(&text);
@@ -627,7 +637,13 @@ fn replaces_document(operation: &Value) -> bool {
     operation["op"] == "document.replace"
 }
 
+/// Whether another document takes the place of this one and nothing else happens, but that it may be
+/// locked with it.
 fn is_replace_alone(operations: &[Value]) -> bool {
+    let operations = match operations {
+        [replacing, lock] if is_lock(lock) => std::slice::from_ref(replacing),
+        operations => operations,
+    };
     matches!(operations, [operation] if replaces_document(operation))
 }
 

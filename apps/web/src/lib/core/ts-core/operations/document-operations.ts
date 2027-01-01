@@ -31,7 +31,12 @@ export const documentOperations: OperationHandlers = {
     if (read.readOnly) {
       throw new CoreFailure("unsupported", "This version was tagged by a newer app.");
     }
-    const replacement: Diagram = { ...read.diagram, id: document.id };
+    const replacement: Diagram = {
+      ...read.diagram,
+      id: document.id,
+      // A version that was tagged while the diagram was locked can be changed again (DM-12.4).
+      settings: { ...read.diagram.settings, locked: false },
+    };
     for (const id of collectObjectIds(document).keys()) {
       change.touch(id);
     }

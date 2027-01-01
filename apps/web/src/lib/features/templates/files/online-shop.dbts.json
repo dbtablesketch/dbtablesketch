@@ -1,6 +1,6 @@
 {
   "format": "dbtablesketch",
-  "format_version": 8,
+  "format_version": 9,
   "id": "019b5f02-0000-7000-8000-000000000001",
   "name": "Online shop",
   "description": "A shop with a catalog, customers, orders and payments, and the warehouses that send the parcels. It shows every kind of object a diagram can have.",
@@ -15,7 +15,8 @@
     "comments_collapsed": false,
     "autosave_seconds": 20,
     "relationship_style": "crows_foot",
-    "code_relationships": "separate"
+    "code_relationships": "separate",
+    "locked": false
   },
   "schema": {
     "schemas": [

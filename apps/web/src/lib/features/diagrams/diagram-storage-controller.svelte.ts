@@ -1573,6 +1573,7 @@ export class DiagramStorageController {
       savedAt,
       // Only while Download is the save place, so other summaries keep their shape.
       ...(this.downloadFileName !== null ? { downloadFileName: this.downloadFileName } : {}),
+      ...(summary.locked ? { isLocked: true as const } : {}),
     };
   }
 

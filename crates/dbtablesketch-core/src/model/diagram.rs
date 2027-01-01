@@ -129,6 +129,9 @@ pub struct Settings {
     pub relationship_style: RelationshipStyle,
     /// Where code mode writes a relationship.
     pub code_relationships: CodeRelationships,
+    /// Whether the diagram is locked against changes (DM-12); only `diagram.lock` sets it. A
+    /// table's own lock is in its layout.
+    pub locked: bool,
 }
 
 /// When the file was created and saved, and by which app version.

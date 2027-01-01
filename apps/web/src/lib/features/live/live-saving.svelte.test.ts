@@ -9,6 +9,7 @@ import type { RecoveryDraft } from "#lib/storage/recovery-drafts.ts";
 
 import type { Conflict } from "./conflict-notice.ts";
 import { FakeLiveConnection } from "./fake-live-connection.ts";
+import { keptDraftId } from "./kept-changes.ts";
 import { closeCodes } from "./live-connection.ts";
 import { LiveSaving } from "./live-saving.svelte.ts";
 import { mostRefusedTries } from "./live-session.svelte.ts";
@@ -19,11 +20,14 @@ import {
   fakeTimer,
   joinedAt,
   keptFrom,
+  lockAt,
   settle,
   unfinishedCode,
 } from "./live-session-steps.ts";
 import { longestWaitMilliseconds, quietMilliseconds } from "./picture-turn.ts";
 import { longestDelayMilliseconds } from "./reconnect-timer.ts";
+
+const bytesOf = (text: string) => new TextEncoder().encode(text).buffer as ArrayBuffer;
 
 /** Saving with everything around it played by the test; the diagram is at revision 4. */
 function liveSavingWith({
@@ -39,6 +43,9 @@ function liveSavingWith({
   const liveDiagrams = new Set<string>();
   const told: string[] = [];
   const notices: string[][] = [];
+  const lockNotices: string[] = [];
+  /** Changes made while the document is written, one each time. */
+  const changesWhileWriting: string[] = [];
   const counts = { pictures: 0, unavailableNotices: 0 };
   /** Whether the editor lets the person change the diagram. */
   let mayChange = true;
@@ -53,6 +60,15 @@ function liveSavingWith({
         whenEditsSettle: async () => {},
         isOwnChangePending: false,
         isReadOnly,
+        // The document is the changes that wait.
+        serialize: async () => {
+          const document = bytesOf(core.waiting.map(({ batch_id }) => batch_id).join(" "));
+          const [late] = changesWhileWriting.splice(0, 1);
+          if (late !== undefined) {
+            core.change(late);
+          }
+          return document;
+        },
       },
       storage: {
         load: async (diagramId) => {
@@ -84,6 +100,8 @@ function liveSavingWith({
       onAdopted: () => told.push("adopted"),
       showConflicts: (conflicts: readonly Conflict[]) =>
         notices.push(conflicts.map(({ text }) => text)),
+      showLock: (person, isLocked) =>
+        void lockNotices.push(`${person} ${isLocked ? "locked" : "unlocked"}`),
       showUnavailable: () => void (counts.unavailableNotices += 1),
       access: {
         mayChange: () => mayChange,
@@ -123,6 +141,8 @@ function liveSavingWith({
     liveDiagrams,
     told,
     notices,
+    lockNotices,
+    changesWhileWriting,
     counts,
     timer,
     loadCount: () => loadCount,
@@ -751,4 +771,179 @@ test("PR-04.4 a change that the server did not make is not expected any more", a
 
   core.failingRequest = "live.expect_own";
   expect(await live.expectOwn("second", "Apply proposal Add tags", onCome)).toBe(false);
+});
+
+/** The list of refused changes, and what each copy would be made of. */
+function listOf({ live }: ReturnType<typeof liveSavingWith>) {
+  return {
+    texts: live.refusedChanges.map(({ text }) => text),
+    copies: live.lockedOut.map(({ bytes, lateChanges }) => ({
+      document: bytes === null ? null : new TextDecoder().decode(bytes),
+      lateLabels: lateChanges.map(({ label }) => label),
+    })),
+  };
+}
+const refusedByOmar = '"Rename diagram" was not applied: Omar locked this diagram.';
+
+test("DM-12.5 who locked and unlocked the diagram is told, but not in the tab that did it", async () => {
+  const { live, connection, lockNotices } = liveSavingWith();
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  const ownConnection = "0193b8a0-0000-7000-8000-0000000000c1";
+  connection.tell({ ...lockAt(5, true), connection_id: ownConnection });
+  await settle();
+  expect(lockNotices).toEqual([]);
+  connection.tell(lockAt(6, false));
+  connection.tell(lockAt(7, true));
+  await settle();
+  expect(lockNotices).toEqual(["Omar unlocked", "Omar locked"]);
+  expect(live.refusedChanges).toEqual([]);
+  expect(live.lockedOut).toEqual([]);
+});
+
+test("DM-12.6 changes that the lock came before are in the list, with a copy from before the lock", async () => {
+  const saving = liveSavingWith();
+  const { live, core, connection, notices } = saving;
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  core.change("first");
+  core.change("second");
+  connection.tell(lockAt(5, true));
+  await settle();
+  expect(listOf(saving)).toEqual({
+    texts: [refusedByOmar],
+    copies: [{ document: "first second", lateLabels: [] }],
+  });
+  expect(live.refusedChanges[0]?.lostText).toBe("first\n\nsecond");
+  expect(notices).toEqual([]);
+
+  // One that reached the core after the lock is in the same list and the same copy.
+  live.noteLockedOut("Move users", []);
+  live.noteLockedOut("Move users", []);
+  expect(listOf(saving)).toEqual({
+    texts: [refusedByOmar, '"Move users" was not applied: Omar locked this diagram.'],
+    copies: [{ document: "first second", lateLabels: ["Move users", "Move users"] }],
+  });
+  live.closeRefusedChanges();
+  expect(listOf(saving)).toEqual({ texts: [], copies: [] });
+
+  // The next lock has a document of its own.
+  connection.tell(lockAt(6, false));
+  await settle();
+  core.change("third");
+  connection.tell(lockAt(7, true));
+  await settle();
+  expect(listOf(saving).copies).toEqual([{ document: "third", lateLabels: [] }]);
+});
+
+test("DM-12.6 a change made while the document is written before the lock is in the copy too", async () => {
+  const saving = liveSavingWith();
+  await saving.live.open("shop");
+  await settle();
+  await join(saving.connection);
+  saving.core.change("first");
+  saving.changesWhileWriting.push("meanwhile");
+  saving.connection.tell(lockAt(5, true));
+  await settle();
+  expect(saving.live.refusedChanges[0]?.lostText).toBe("first\n\nmeanwhile");
+  expect(listOf(saving).copies).toEqual([{ document: "first meanwhile", lateLabels: [] }]);
+});
+
+test("DM-12.6 a refusal that comes before the lock itself is in the list too", async () => {
+  const saving = liveSavingWith();
+  const { live, core, connection } = saving;
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  const refuse = (batchId: string) =>
+    connection.tell({
+      type: "refused",
+      batch_id: batchId,
+      code: "diagram_locked",
+      message: "This diagram is locked.",
+    });
+  core.change("mine");
+  refuse("mine");
+  await settle();
+  connection.tell(lockAt(5, true));
+  await settle();
+  expect(listOf(saving)).toEqual({
+    texts: ['"Rename diagram" was not applied: This diagram is locked.'],
+    copies: [{ document: "mine", lateLabels: [] }],
+  });
+  live.closeRefusedChanges();
+
+  // The refusal of a change that the lock took away already leaves no old document behind.
+  connection.tell(lockAt(6, false));
+  refuse("gone already");
+  await settle();
+  core.change("later");
+  connection.tell(lockAt(7, true));
+  await settle();
+  expect(listOf(saving).copies).toEqual([{ document: "later", lateLabels: [] }]);
+});
+
+test("DM-12.6 changes made without a network before the lock was known are in the one list", async () => {
+  const saving = liveSavingWith();
+  const { live, core, connection, goOnline } = saving;
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  connection.end();
+  await settle();
+  core.change("away");
+  await goOnline();
+  await join(connection, 5);
+  connection.tell(lockAt(5, true));
+  await settle();
+  expect(listOf(saving)).toEqual({
+    texts: [refusedByOmar],
+    copies: [{ document: "away", lateLabels: [] }],
+  });
+});
+
+test("DM-12.6 changes of an earlier page that the lock refuses are copied from their draft", async () => {
+  const draftId = keptDraftId("shop", "sara");
+  const draft: RecoveryDraft = {
+    diagramId: draftId,
+    bytes: bytesOf("the draft"),
+    writtenAt: "2026-12-28T09:30:00.000Z",
+    kept: keptFrom({ earlier: 4 }, { isSentByItself: true }),
+  };
+  const saving = liveSavingWith({ drafts: new Map([[draftId, draft]]) });
+  await saving.live.open("shop");
+  await settle();
+  await join(saving.connection);
+  saving.connection.tell({
+    type: "refused",
+    batch_id: "earlier",
+    code: "diagram_locked",
+    message: "This diagram is locked.",
+  });
+  await settle();
+  expect(listOf(saving)).toEqual({
+    texts: ['"Rename to earlier" was not applied: This diagram is locked.'],
+    copies: [{ document: "the draft", lateLabels: [] }],
+  });
+});
+
+test("DM-12.6 typed code that was not sent is in the list, and stays in the editor", async () => {
+  const { live, core, connection } = liveSavingWith();
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  core.typeUnfinishedCode();
+  connection.tell(lockAt(5, true));
+  await settle();
+  expect(live.refusedChanges).toEqual([
+    {
+      text: "Your code was not applied and stays in the editor: Omar locked this diagram.",
+      lostText: "  email varchar(\n",
+      isLostTextUnsaid: true,
+    },
+  ]);
+  expect(live.lockedOut).toHaveLength(1);
+  expect(live.hasUnsentCode).toBe(true);
 });

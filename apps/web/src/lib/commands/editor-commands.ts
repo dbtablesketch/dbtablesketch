@@ -57,6 +57,10 @@ type Dependencies = CanvasViewDependencies & {
   takeToAi: () => void;
   /** File > Tag a version (VH-01.1): opens its dialog. */
   tagVersion: () => void;
+  /** File > Lock diagram (DM-12.1): what it says, and whether the person may lock at all (DM-12.5). */
+  diagramLock: { isLocked: () => boolean; isOffered: () => boolean };
+  /** View > Read-only (DM-12.9): whether only this tab is read-only, and whether the person could edit. */
+  tabReadOnly: { isOn: () => boolean; toggle: () => void; isOffered: () => boolean };
   /** File > Autosave (PG-17.2): whether it is on, and switching it, remembered in this browser. */
   autosave: { isOn: () => boolean; toggle: () => void };
   /** File > Save to account (PG-03.1), only in the playground: moves the diagram to an account. */
@@ -115,6 +119,8 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
     openFromBrowser,
     takeToAi,
     tagVersion,
+    diagramLock,
+    tabReadOnly,
     autosave,
     saveToAccount,
     closeDiagram,
@@ -208,7 +214,7 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
       label: labels.saveAs,
       shortcut: "Mod+Shift+S",
       worksWhileTyping: true,
-      isAvailable: () => diagramCommands.canSave(),
+      isAvailable: () => diagramCommands.canKeep(),
       run: () => diagramCommands.openSaveAs(),
     },
     ...(saveToAccount
@@ -216,7 +222,7 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
           {
             id: "file.saveToAccount",
             label: editorMessages.saveToAccount.save,
-            isAvailable: () => diagramCommands.canSave(),
+            isAvailable: () => diagramCommands.canKeep(),
             run: saveToAccount,
           } satisfies EditorCommand,
         ]
@@ -230,7 +236,7 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
     {
       id: "file.unlinkFile",
       label: labels.unlinkFile,
-      isAvailable: () => diagramCommands.isLinked() && diagramCommands.canSave(),
+      isAvailable: () => diagramCommands.isLinked() && diagramCommands.canKeep(),
       run: () => void diagramCommands.unlinkFile(),
     },
     {
@@ -242,7 +248,7 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
     {
       id: "file.tagVersion",
       label: editorMessages.versionHistory.tagVersion,
-      isAvailable: () => diagramCommands.canSave(),
+      isAvailable: () => diagramCommands.canKeep(),
       run: tagVersion,
     },
     {
@@ -256,8 +262,18 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
       label: labels.diagramSettings,
       shortcut: "Mod+,",
       worksWhileTyping: true,
-      isAvailable: () => diagramCommands.canSave(),
+      isAvailable: () => isEditable() && diagramCommands.canSave(),
       run: () => diagramCommands.openSettings(),
+    },
+    {
+      id: "file.lockDiagram",
+      get label() {
+        const { lock, unlock } = editorMessages.diagramLock;
+        return diagramLock.isLocked() ? unlock : lock;
+      },
+      isOffered: diagramLock.isOffered,
+      isAvailable: () => diagramCommands.canKeep(),
+      run: () => void diagramCommands.setDiagramLocked(!diagramLock.isLocked()),
     },
     {
       id: "file.preferences",
@@ -486,6 +502,13 @@ export function createEditorCommands(dependencies: Dependencies): EditorCommand[
       run: () => void actions.setAllTablesCollapsed(false),
     },
     canvasViewCommand("view.minimap"),
+    {
+      id: "view.readOnly",
+      label: editorMessages.diagramLock.readOnly,
+      isOffered: tabReadOnly.isOffered,
+      isChecked: tabReadOnly.isOn,
+      run: tabReadOnly.toggle,
+    },
     {
       id: "view.leftPanel",
       label: messages.toggleLeftPanel,

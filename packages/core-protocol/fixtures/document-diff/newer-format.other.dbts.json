@@ -1,6 +1,6 @@
 {
   "format": "dbtablesketch",
-  "format_version": 9,
+  "format_version": 10,
   "id": "d-blog",
   "name": "Blog",
   "description": "",
@@ -16,7 +16,8 @@
     "comments_collapsed": false,
     "autosave_seconds": null,
     "relationship_style": "labels",
-    "code_relationships": "separate"
+    "code_relationships": "separate",
+    "locked": false
   },
   "schema": {
     "schemas": [

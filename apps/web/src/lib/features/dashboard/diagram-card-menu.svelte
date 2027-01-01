@@ -8,6 +8,7 @@
   // without Edit and Delete where the person's level does not allow them (TM-03.6), and Leave where
   // the person is a guest (TM-06.4). Move to folder lists the place's folders (DM-02.3), and Move to
   // asks for another place (DM-06.4), each only where there is somewhere to go.
+  // On a locked diagram Edit says why it is off (DM-12.8).
   // The card opens the same menu at the pointer on a right-click by setting `anchor` and `open`;
   // with no anchor it opens below its own button. Edit and Make a copy stay disabled until the
   // card is given their handlers.
@@ -19,6 +20,7 @@
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
 
   import { allowedActionsOf } from "#lib/features/diagrams/access-level-rules.ts";
+  import LockedMenuItem from "#lib/features/diagrams/locked-menu-item.svelte";
   import { messages } from "#lib/i18n/en.ts";
   import { folderMessages } from "#lib/i18n/folder-messages.ts";
   import { moveDiagramMessages } from "#lib/i18n/move-diagram-messages.ts";
@@ -123,7 +125,9 @@
     <DropdownMenu.Item onSelect={() => window.open(diagramPath, "_blank", "noopener")}>
       {messages.dashboard.openInNewTab}
     </DropdownMenu.Item>
-    {#if allowed.change}
+    {#if allowed.change && diagram.isLocked}
+      <LockedMenuItem label={messages.dashboard.edit} />
+    {:else if allowed.change}
       <DropdownMenu.Item disabled={!onEdit} onSelect={() => onEdit?.(diagram)}>
         {messages.dashboard.edit}
       </DropdownMenu.Item>

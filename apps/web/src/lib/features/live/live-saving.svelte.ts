@@ -6,7 +6,9 @@ import type {
   LiveBatchMessage,
   LiveDrawingMessage,
   LivePosition,
+  LiveRefusedMessage,
   LiveUnsentCode,
+  Operation,
 } from "@dbtablesketch/core-protocol";
 
 import { SvelteMap } from "svelte/reactivity";
@@ -22,7 +24,7 @@ import type {
 import type { ServerStorage } from "#lib/storage/server-storage.ts";
 
 import { showConflictNotice, type Conflict } from "./conflict-notice.ts";
-import { conflictsOf, restoredVersionOf } from "./conflict-sentences.ts";
+import { conflictsOf, personName, restoredVersionOf } from "./conflict-sentences.ts";
 import { editorOpenObjects, type EditorStates } from "./editor-open-objects.ts";
 import { keptDraftId, keptDraftsStart } from "./kept-changes.ts";
 import {
@@ -40,13 +42,25 @@ import {
   type LiveReceived,
   type LiveSessionOptions,
 } from "./live-session.svelte.ts";
+import { showLockNotice } from "./lock-notice.ts";
+import {
+  isLockCode,
+  lockReason,
+  lockSetBy,
+  typedTextOf,
+  type BeforeLock,
+  type LockedOutDocument,
+} from "./locked-out-changes.ts";
 import { PictureTurn, type PictureMoment } from "./picture-turn.ts";
 import { RemovedObjects } from "./removed-objects.ts";
 import { showUnavailableNotice } from "./unavailable-notice.ts";
 import { WebSocketConnection } from "./web-socket-connection.ts";
 
 export type LiveSavingOptions = {
-  session: Pick<CoreSession, "liveCore" | "whenEditsSettle" | "isOwnChangePending" | "isReadOnly">;
+  session: Pick<
+    CoreSession,
+    "liveCore" | "whenEditsSettle" | "isOwnChangePending" | "isReadOnly" | "serialize"
+  >;
   storage: Pick<
     ServerStorage,
     "load" | "revisionOf" | "levelOf" | "setLevel" | "readLevel" | "followLive" | "setLive"
@@ -71,12 +85,18 @@ export type LiveSavingOptions = {
   onProposals?: LiveSessionOptions["onProposals"];
   /** Hears of each change that the document has now, whether it is of this tab (RT-02.4). */
   onBatch?: (message: LiveBatchMessage, isOwn: boolean) => void;
+  /** Leaves the field that the person types in, so that its text is a change like any other. */
+  leaveTypedField?: () => void;
   /** Replaced in tests. */
+  showLock?: (person: string, isLocked: boolean) => void;
   showConflicts?: (conflicts: readonly Conflict[]) => void;
   showUnavailable?: () => void;
   connection?: LiveConnection;
   timer?: LiveSessionOptions["timer"];
 };
+
+/** How often the document is written before a lock, when somebody changes it all the time. */
+const mostTimesWritten = 3;
 
 export class LiveSaving implements LiveSavingPort {
   readonly #options: LiveSavingOptions;
@@ -116,6 +136,12 @@ export class LiveSaving implements LiveSavingPort {
   readonly #expected = new SvelteMap<Id, (undoStep: number) => void>();
   /** What the list of refused changes says; empty while it is closed. */
   refusedChanges = $state.raw<readonly Conflict[]>([]);
+  /** What Save as a copy in that list makes copies of; empty when no lock was the reason (DM-12.6). */
+  lockedOut = $state.raw<readonly LockedOutDocument[]>([]);
+  /** From the first sign of somebody else's lock until the diagram is unlocked; else null. */
+  #beforeLock: BeforeLock | null = null;
+  /** Who locked the diagram while it was open here; null when nobody else did. */
+  #lockedBy: string | null = null;
 
   constructor(options: LiveSavingOptions, events: LiveSavingEvents) {
     this.#options = options;
@@ -231,6 +257,48 @@ export class LiveSaving implements LiveSavingPort {
 
   closeRefusedChanges(): void {
     this.refusedChanges = [];
+    this.lockedOut = [];
+  }
+
+  /**
+   * The core refused a change of the person's own since the diagram is locked. It came after the lock and
+   * before the editor showed that, so it is in the list as those that waited are.
+   */
+  noteLockedOut(label: string, operations: Operation[]): void {
+    const text = liveMessages.conflicts.notApplied(
+      liveMessages.conflicts.step(label),
+      lockReason(this.#lockedBy),
+    );
+    this.#keepForCopy(this.#beforeLock?.bytes ?? null, { label, operations });
+    const told = this.#collected?.conflicts ?? this.refusedChanges;
+    // A field that sends while it is moved is refused again and again.
+    if (told.at(-1)?.text !== text) {
+      this.#tellInList([{ text, lostText: null }]);
+    }
+  }
+
+  /** Adds to the list, or to what it will say once everything that waited has its answer. */
+  #tellInList(conflicts: readonly Conflict[]): void {
+    if (this.#collected !== null) {
+      this.#collected.conflicts.push(...conflicts);
+      this.#collected.isAnyRefused = true;
+    } else {
+      this.refusedChanges = [...this.refusedChanges, ...conflicts];
+    }
+  }
+
+  /** Keeps a document, once, with a change that came after it. */
+  #keepForCopy(
+    bytes: ArrayBuffer | null,
+    lateChange?: LockedOutDocument["lateChanges"][number],
+  ): void {
+    const known = this.lockedOut.find((document) => document.bytes === bytes);
+    const lateChanges = [
+      ...(known?.lateChanges ?? []),
+      ...(lateChange === undefined ? [] : [lateChange]),
+    ];
+    const others = this.lockedOut.filter((document) => document !== known);
+    this.lockedOut = [...others, { bytes, lateChanges }];
   }
 
   async open(diagramId: string, keptDraft?: RecoveryDraft | null): Promise<void> {
@@ -418,6 +486,8 @@ export class LiveSaving implements LiveSavingPort {
     this.#isKeptWanted = false;
     this.#isKeptTooOld = false;
     this.keptCode = null;
+    this.#beforeLock = null;
+    this.#lockedBy = null;
     this.#expected.clear();
     this.#showCollected();
     live.close();
@@ -456,6 +526,11 @@ export class LiveSaving implements LiveSavingPort {
       },
       appVersion,
       changeTooLargeText: liveMessages.changeTooLarge,
+      beforeReceiving: async (message) => {
+        if (this.#live === live) {
+          await this.#keepBeforeLock(live, message);
+        }
+      },
       onReceived: (received) => {
         if (this.#live === live) {
           this.#received(received);
@@ -500,6 +575,80 @@ export class LiveSaving implements LiveSavingPort {
     return live;
   }
 
+  /**
+   * Keeps the document as it is when somebody else's lock is about to take the person's changes out of
+   * it. A change that is made while the core writes it has the document written once more.
+   */
+  async #keepBeforeLock(
+    live: LiveSession,
+    message: LiveBatchMessage | LiveRefusedMessage,
+  ): Promise<void> {
+    const isLocking =
+      message.type === "batch"
+        ? lockSetBy(message) === true && message.connection_id !== live.connectionId
+        : isLockCode(message.code);
+    const mayHaveChanges = live.access !== null && canChange(live.access);
+    if (!isLocking || !mayHaveChanges || this.#beforeLock !== null) {
+      return;
+    }
+    const { session, leaveTypedField } = this.#options;
+    leaveTypedField?.();
+    let document: BeforeLock | null = null;
+    let writtenCount = -1;
+    for (
+      let times = 0;
+      times < mostTimesWritten && writtenCount !== live.waitingCount;
+      times += 1
+    ) {
+      await session.whenEditsSettle();
+      writtenCount = live.waitingCount;
+      const [waiting, bytes] = await Promise.all([
+        session
+          .liveCore()
+          .request("live.read_waiting", {})
+          .catch(() => null),
+        session.serialize({ markSaved: false, waitsForCode: false }).catch(() => null),
+      ]);
+      document = { bytes, unsentCode: waiting?.unsent_code ?? null };
+    }
+    if (this.#live === live) {
+      this.#beforeLock = document;
+    }
+  }
+
+  /** Tells who locked or unlocked the diagram, unless this tab did (DM-12.5). */
+  #followLock(message: LiveBatchMessage, isOwn: boolean): void {
+    const isLocked = lockSetBy(message);
+    if (isLocked === null) {
+      return;
+    }
+    const person = isOwn ? null : personName(message.user_id, message.user_name);
+    this.#lockedBy = isLocked ? person : null;
+    if (person !== null) {
+      (this.#options.showLock ?? showLockNotice)(person, isLocked);
+    }
+    const unsentCode = isLocked ? (this.#beforeLock?.unsentCode ?? null) : null;
+    if (unsentCode !== null) {
+      // It stays in the code editor, and is sent after unlocking.
+      const text = liveMessages.conflicts.codeNotApplied(lockReason(person));
+      this.#keepForCopy(this.#beforeLock?.bytes ?? null);
+      this.#tellInList([{ text, lostText: typedTextOf(unsentCode), isLostTextUnsaid: true }]);
+    }
+    if (!isLocked) {
+      this.#beforeLock = null;
+    }
+  }
+
+  /** The document that has the changes which the lock refused with this message. */
+  #documentLockedOut({ message }: LiveReceived): ArrayBuffer | null {
+    const draft = this.#keptDraft;
+    const isKept =
+      message.type === "refused" &&
+      (draft?.kept?.changes.some((change) => change.message.batch_id === message.batch_id) ??
+        false);
+    return (isKept ? draft?.bytes : this.#beforeLock?.bytes) ?? null;
+  }
+
   #received(received: LiveReceived): void {
     const { message } = received;
     let typedTexts: string[] = [];
@@ -522,6 +671,10 @@ export class LiveSaving implements LiveSavingPort {
       this.#options.storage.followLive(this.#diagramId, revision, savedAt);
       this.#events.stored(savedAt);
       this.#options.onBatch?.(message, isOwn || received.isOwn);
+      this.#followLock(message, isOwn || received.isOwn);
+    } else if (this.#lockedBy === null && received.notApplied.length === 0) {
+      // The refusal of a change that was gone already is no sign of a lock to come.
+      this.#beforeLock = null;
     }
     this.#tellConflicts(received, typedTexts);
     this.#tellExpectedCame(received);
@@ -601,7 +754,11 @@ export class LiveSaving implements LiveSavingPort {
       const lostTexts = first.lostText === null ? typedTexts : [first.lostText, ...typedTexts];
       conflicts[0] = { ...first, lostText: lostTexts.join("\n\n") };
     }
-    if (this.#collected !== null) {
+    const isLockedOut = received.notApplied.some(({ code }) => isLockCode(code));
+    if (isLockedOut) {
+      this.#keepForCopy(this.#documentLockedOut(received));
+      this.#tellInList(conflicts);
+    } else if (this.#collected !== null) {
       this.#collected.conflicts.push(...conflicts);
       this.#collected.isAnyRefused ||= received.notApplied.length > 0;
     } else if (conflicts.length > 0) {
