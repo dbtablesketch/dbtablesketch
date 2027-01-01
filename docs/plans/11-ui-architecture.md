@@ -646,6 +646,24 @@ core, except the live position of a node during and right after a gesture
 - `other-people-layer.svelte` draws on the canvas, in Svelte Flow's zoomed
   layer. Outlines get their places from the nodes and lines that are drawn,
   again only when these or the selections change
+- `FollowedPerson` keeps the canvas with somebody's view (RT-08), and begins
+  and ends presenting with them. Who follows whom is pure
+  (`who-follows-whom.ts`), so in a circle every editor names the same person,
+  who stops. The followed view is not remembered as one's own
+- `DrawingTogether` (`canvas-ui/presentation/`) shares what is drawn while
+  presenting (RT-09): `DrawingSender` tells at most every 100 ms what is new,
+  and `SharedDrawings` keeps what the others share, by connection and apart
+  from one's own drawings, so undo, Clear all and the eraser cannot reach it.
+  With a new connection all is told anew
+- What the others draw is played a little later than it was drawn
+  (`drawing-glide.ts`): each message has its time on the clock of whoever
+  draws, so strokes and lasers go on without a stop when one comes late
+- A stroke and its points are never changed, only replaced. A stroke by hand
+  is drawn in pieces of 64 lines (`stroke-pieces.ts`), of which only the last
+  changes while it grows, so a frame costs the same however long it is. The
+  laser's trail fades in steps by an inline `opacity`: `stroke-opacity` made
+  the browser work out four times as much style. Its glow is a gradient and
+  no blur
 - The code editor knows only a `CodeEditorFollower`. `CodePresence` asks the
   core how the editor's text differs from the server's
   (`live.read_code_edits`), once for each pair of revisions, and moves places
@@ -1110,6 +1128,9 @@ it differs from the system.
   people who move all the time on 500 tables, and somebody else in the code of
   2,000 tables, make no main-thread task over 50 ms either. They are
   connections made outside the browser, against the optimized server binary
+- Following somebody who pans the 500 tables (RT-08.7, `follow-speed.spec.ts`)
+  and drawing with four others who draw too (RT-09.8,
+  `draw-together-speed.spec.ts`), in the same job, have the same limit
 - Long answers of the assistant (AI-03.4, AI-09.1, `assistant-speed.spec.ts` in
   the same job): 200 tables in ten parts, two Continues, a text of 128,000
   tokens and a kept chat of 200 long messages make no main-thread task over

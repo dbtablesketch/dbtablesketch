@@ -85,6 +85,10 @@ const groupSources: readonly { name: string; features: FeatureSource[] }[] = [
         "Move a diagram between you and your teams",
       ),
       ...mergedAfter("0.1.0-beta.3", onServer("Your own photo in place of initials")),
+      ...mergedAfter(
+        "0.1.0-beta.4",
+        onServer("Follow a person through the diagram", "Draw for each other while presenting"),
+      ),
     ],
   },
   {

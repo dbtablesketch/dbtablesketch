@@ -26,6 +26,7 @@ use super::repository::{
     StoredBatch,
 };
 use super::sent_batch::{RefusalCode, RefusedBatch, SentBatch, SentChange, run_sent_batch};
+use super::shared_drawings::SharedDrawings;
 use super::stored_document::{run_stored_batch, run_stored_batches};
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
@@ -210,6 +211,8 @@ pub struct LiveDiagram {
     /// Beside the state, whose lock a batch holds while the database writes.
     pub(super) present_people: Arc<PresentPeople>,
     /// Beside it for the same reason.
+    pub(super) shared_drawings: Arc<SharedDrawings>,
+    /// Beside it for the same reason.
     pub(super) discussion_listeners: DiscussionListeners,
     /// Held from counting the open proposals until everybody was told the number.
     proposal_order: Mutex<()>,
@@ -221,6 +224,7 @@ impl LiveDiagram {
             diagram_id: diagram_id.to_owned(),
             state: Mutex::default(),
             present_people: Arc::default(),
+            shared_drawings: Arc::default(),
             discussion_listeners: DiscussionListeners::default(),
             proposal_order: Mutex::default(),
         }

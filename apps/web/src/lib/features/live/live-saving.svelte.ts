@@ -4,6 +4,7 @@ import type {
   EventPayload,
   Id,
   LiveBatchMessage,
+  LiveDrawingMessage,
   LivePosition,
   LiveUnsentCode,
 } from "@dbtablesketch/core-protocol";
@@ -62,6 +63,8 @@ export type LiveSavingOptions = {
   access?: LiveAccessPorts;
   /** Hears who else is here (RT-02). */
   onPeople?: LiveSessionOptions["onPeople"];
+  /** Hears what the others draw while presenting (RT-09). */
+  onDrawings?: LiveSessionOptions["onDrawings"];
   /** Hears what happens in the discussions (RT-03). */
   onDiscussions?: LiveSessionOptions["onDiscussions"];
   /** Hears what happens to the diagram's proposals (PR-02.2). */
@@ -172,6 +175,11 @@ export class LiveSaving implements LiveSavingPort {
   /** Tells the others where the person is (RT-02). */
   sendPosition(position: LivePosition): void {
     this.#live?.sendPosition(position);
+  }
+
+  /** Tells the others what the person draws (RT-09). False when it was not sent. */
+  sendDrawing(drawn: Omit<LiveDrawingMessage, "type">): boolean {
+    return this.#live?.sendDrawing(drawn) ?? false;
   }
 
   get isInUse(): boolean {
@@ -467,6 +475,11 @@ export class LiveSaving implements LiveSavingPort {
           this.#pictures.meetOthers();
         }
         this.#options.onPeople?.(message);
+      },
+      onDrawings: (message) => {
+        if (this.#live === live) {
+          this.#options.onDrawings?.(message);
+        }
       },
       onDiscussions: (message) => this.#options.onDiscussions?.(message),
       onProposals: (message) => this.#options.onProposals?.(message),

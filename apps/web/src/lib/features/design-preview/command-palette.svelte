@@ -16,9 +16,14 @@
   import { usePreviewDiagram } from "./preview-diagram.svelte.ts";
   import { searchedNameOf } from "./searched-name.ts";
 
-  type Props = { commands: EditorCommand[]; diagramSwitch: DiagramSwitch };
+  type Props = {
+    commands: EditorCommand[];
+    diagramSwitch: DiagramSwitch;
+    /** "Follow <name>" for each person who is here (RT-08.1). */
+    followActions?: readonly PaletteAction[];
+  };
 
-  let { commands, diagramSwitch }: Props = $props();
+  let { commands, diagramSwitch, followActions = [] }: Props = $props();
   const editor = useEditorPreviewState();
   const diagram = usePreviewDiagram();
   const labels = messages.commandPalette;
@@ -92,6 +97,7 @@
       label: labels.actions.labelsName,
       run: () => (editor.lineLabels = "name"),
     },
+    ...followActions,
     {
       key: "zoom-selection",
       label: messages.zoomToSelection,

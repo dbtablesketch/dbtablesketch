@@ -61,6 +61,10 @@
     layerOverObjects?: Snippet<[CanvasLayerView]> | undefined;
     /** A line at the top of the canvas, before its objects in the order of Tab (DS-05.3). */
     lineOverCanvas?: Snippet | undefined;
+    /** Around the canvas, over everything on it (RT-08.3). */
+    frameAroundCanvas?: Snippet | undefined;
+    /** In the presentation bar: how many follow this person (RT-08.5). */
+    followersInBar?: Snippet | undefined;
     /** The Thread tool (DS-11.1), where the editor has canvas threads and the person may start one. */
     threadTool?:
       | {
@@ -88,6 +92,8 @@
     presence = null,
     layerOverObjects,
     lineOverCanvas,
+    frameAroundCanvas,
+    followersInBar,
     threadTool,
     threadsSwitch,
     bubbleOverCanvas,
@@ -208,6 +214,11 @@
       commands.run("view.fitToView");
     }
   }
+  /** As Escape does: following somebody ends with it (RT-08.4). */
+  function stopPresenting() {
+    presence?.stopFollowing();
+    layout.stopPresenting();
+  }
   /** Of its own on each canvas: the editor's stays on the page behind compare mode's (VH-05). */
   const canvasId = $props.id();
   const helpId = `canvas-help-${canvasId}`;
@@ -249,7 +260,12 @@
   </svelte:boundary>
 
   {#if layout.isPresenting}
-    <PresentationBar drawing={layout.presentation} onStop={() => layout.stopPresenting()} />
+    <PresentationBar
+      drawing={layout.presentation}
+      onStop={stopPresenting}
+      sharing={presence?.sharing}
+      followersCount={followersInBar}
+    />
   {:else}
     {#if !canvas.isViewOnly}
       <div
@@ -331,6 +347,7 @@
       </div>
     </div>
   {/if}
+  {@render frameAroundCanvas?.()}
 </section>
 
 {#if !canvas.isViewOnly}
