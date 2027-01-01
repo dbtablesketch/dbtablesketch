@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/search-pages` | 2027-01-01 |
 | Branch | `feat/search-pages` from `feat/landing-seo` at `1f06f57a`; each part pulls it first | 2027-01-01 |
 | Commits | `<type>:[#1586] summary` | 2027-01-01 |
-| Pull request | PULL_REQUEST (draft; part 5 marks it ready) | 2027-01-01 |
+| Pull request | #1592 (draft; part 5 marks it ready) | 2027-01-01 |
 | CI | every part | 2027-01-01 |
 | Issues | #1586; part sub-issues #1587 to #1591 (label `part`) | 2027-01-01 |
 | Criteria | WS-02 and WS-10 stay true; no new ones, since WS-02 is Accepted (tests name them; the adviser ticks them at the fold) | 2027-01-01 |
