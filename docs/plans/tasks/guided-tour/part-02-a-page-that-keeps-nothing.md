@@ -23,6 +23,10 @@ A person can do anything on `/tour`, and afterwards nothing is there.
 - On a server the page is for people who are signed in, as the start page is; look how a page asks for that. The editor asks the server for the assistant, discussions, presence and notices when its place is a server's: with the kind `browser` it should ask nothing, and the test counts every request.
 - The tools for an agent in the browser (`features/agent-tools/`) are not on `/tour`.
 - Commands: `apps/web/src/lib/commands/command-registry.ts`, `editor-commands.ts` and `apps/web/src/lib/features/shell/menu-bar.svelte` (`help: [...]`); `help.docs` opens a new tab in the same way. The design preview gets the same entry.
+- This part does not wait for `merge-changes` and `offline-app` to be in develop any more, in place of what the README says (owner, 2027-01-01: the time of waiting for CI is used for building). Merge the first one's branch in, its code is written: `git merge feat/merge-changes -m "chore:[#345] merge feat/merge-changes into feat/guided-tour"`. One small conflict, in `preview-editor.svelte`: keep both sides. This branch merges after that one; change nothing that it brought.
+- **Commit, and do not push**, in place of every other line about pushing: a push cancels the run on `5a75722e`. Say in Handoff what has not run. The adviser pushes once that run is read.
+- `offline-app` part 3 runs beside this part: it changes `diagram-editor.svelte` (the draft before a reload), the list of diagrams and `app-prefetch.ts`. Keep what you change in the editor small, and leave the other two alone.
+- Begin with the check runs of `5a75722e`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
