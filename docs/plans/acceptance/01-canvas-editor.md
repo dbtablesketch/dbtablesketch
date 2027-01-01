@@ -980,10 +980,10 @@ Phase 4b, static and server mode. Plan: [02-feature-inventory.md](../02-feature-
 
 Phase 4b, static and server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#10-panels-and-navigation), decision: [D33](../04-decisions.md#d33-before-the-stable-release) (Docs in the palette). What NV-08 left open: finding a page of the user docs (`docs/wiki/`) from the editor.
 
-- [ ] NV-12.1 The app's build writes one file from `docs/wiki/` with each page's title, headings, text and address, in both modes; a test compares its pages with the folder's `meta.json` files, so a new page cannot be missing.
-- [ ] NV-12.2 In the command palette a text of three or more characters also lists up to five docs pages or headings in a Help group below actions, tables, columns and diagrams: titles first, then headings, then text, with the piece of text that matched; upper and lower case are the same (Vitest on the real docs, with ten questions and the page each has to find first).
-- [ ] NV-12.3 Enter opens the page at its heading in a new tab, on the site of the app's own version (WS-04.3); every address in the file is one the site's build makes (a test compares both).
-- [ ] NV-12.4 What is typed leaves the browser with no request: the file comes from the app's own address, once, when the palette is first typed into, and the search works offline after that (Playwright on both builds). The start page's first load stays within `firstLoadGzipBytes`.
-- [ ] NV-12.5 Text of the docs shows as text: a fixture page with HTML and a script in its title and text leaves no element of its own.
+- [x] NV-12.1 The app's build writes one file from `docs/wiki/` with each page's title, headings, text and address, in both modes; a test compares its pages with the folder's `meta.json` files, so a new page cannot be missing. (#1442)
+- [x] NV-12.2 In the command palette a text of three or more characters also lists up to five docs pages or headings in a Help group below actions, tables, columns and diagrams: titles first, then headings, then text, with the piece of text that matched; upper and lower case are the same (Vitest on the real docs, with ten questions and the page each has to find first). (#1442)
+- [x] NV-12.3 Enter opens the page at its heading in a new tab, on the site of the app's own version (WS-04.3); every address in the file is one the site's build makes (a test compares both). (#1442)
+- [x] NV-12.4 What is typed leaves the browser with no request: the file comes from the app's own address, once, when the palette is first typed into, and the search works offline after that (Playwright on both builds). The start page's first load stays within `firstLoadGzipBytes`. (#1442)
+- [x] NV-12.5 Text of the docs shows as text: a fixture page with HTML and a script in its title and text leaves no element of its own. (#1442)
 
 Later: reading the docs inside the app (after 1.0.0, NV-12).
