@@ -17,6 +17,7 @@ The questions people type have an answer on the page, and the page leads to the 
 - Visitors look at pictures and not at text (owner, 2026-12-30): the questions are closed at first and the answers short.
 - A search engine reads a closed `details` too, since its text is in the HTML.
 - Google shows questions as a rich result only for a few sites, so the markup of questions is no goal (verify before adding any).
+No change to the plan. Questions agree with what part 1 says of the tool, in the same plain words.
 
 ## Code
 

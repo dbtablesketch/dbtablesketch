@@ -85,6 +85,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - Done: part 1. New title (49 characters) and description (147), ten new h2, the hero's first sentence, and the description of every section except the comparison and presenting, which stay. `searchPhrases` in `website/lib/landing/search-phrases.ts` lists 20 phrases; the new test in `website/tests/e2e/search-engines.spec.ts` finds each in the built HTML without its scripts, in the title, the headings or the rest of the text. `07-site.md` has the new headings.
 - Checked on the laptop: eslint on the changed files, and the unit tests of the metadata and the design demo. Not run yet: the type check, the website build and every Playwright test, the new one too. CI on the commit of part 1 is still open.
+- Checked by the adviser on the headings, title, description and the list of phrases were read in the diff; CI on the commit was still open
 - Left: parts 2 to 4.
 - For part 2: read the check runs of part 1's commit first and fix what failed. A phrase that stands only in a section shown with a release (editions, working together, comparison) does not go into `searchPhrases`, since a build without a release has no such section. The heading of a new section also goes into the table of `07-site.md`.
 - For part 4: the new h2 are longer than the old ones, so look at how they wrap on a phone.
