@@ -84,13 +84,13 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - State of CI when this was written: on `7eb8bdae` only the three CodeQL runs existed, queued; CI, Website, Docker and Release were pending without a job. So nothing has failed there and nothing has been read.
 - Part 2 changed: the see-through dots take their zoom from a style rule that only they match (D4), so no change of the zoom should style the whole canvas any more. `zoom-styles.spec.ts` now also counts one step together with the 500 ms after it, and expects less than half of the same with everything styled once more.
 - Checked on the laptop: ESLint on the changed files of the app and `workflow-gates.test.ts` (31 pass). Not run yet, only CI can: svelte-check, the other unit tests and every Playwright test, among them `zoom-styles.spec.ts` and `canvas-dot-size.spec.ts` (which covers the size of the see-through dots at 50%, 100% and 200%).
-- Left for part 2, in this order:
+- Left: for part 2, in this order (then part 3):
   1. Read the check runs of `7eb8bdae`. Its `performance` job owes the counts of part 1: `A step of the zoom from 50% styles N elements, and M when everything inherits a number that changes with it` (and from 100%). N is after, M stands for before. Write both here, and look at the quarter in the test against them; it was chosen without a run.
   2. Mend what failed there, then push once. That starts `.github/workflows/speed-samples.yml`. A push that changes only `docs/` measures nothing, but it runs the workflow too.
   3. The samples: four runners, six repeats of RT-08.7 and of the two pans of PF-01.5 with 500 tables for each app, so 24 of each. `before` is the app's code of `fa1eb57d`. On each runner both the server binary (RT-08.7) and the files that Playwright builds the site from (PF-01.5) are those of the app that is measured. Each log begins its app in the job's output with `<app> has --canvas-zoom in N files`: 1 for before, 0 for after; with anything else the comparison is void.
   4. Get the logs with `gh run download <run> --dir ~/prefetch/dbtablesketch/steady-zoom/samples` and write the table here: attempts over 50 ms, the longest task, dropped frames and repeats that failed, for each app and processor (the processor is in the job's output, not in the logs).
   5. If RT-08.7 still fails after the change, say what its long frames are made of.
-- Left after it: part 3, which takes `speed-samples.yml` out and sets the number of Chromium jobs in `scripts/ci/workflow-gates.test.ts` back from 7 to 6.
+- Part 3 takes `speed-samples.yml` out and sets the number of Chromium jobs in `scripts/ci/workflow-gates.test.ts` back from 7 to 6.
 - Decisions: D1 to D4.
-- Files of part 2: `apps/web/src/lib/features/canvas/resting-dot-rule.ts`, `canvas-view.svelte`, `canvas-geometry.ts`, `apps/web/tests/performance/zoom-styles.spec.ts`, `.github/workflows/speed-samples.yml`, `scripts/ci/workflow-gates.test.ts`, `docs/plans/11-ui-architecture.md`.
+- Files: `apps/web/src/lib/features/canvas/resting-dot-rule.ts`, `canvas-view.svelte`, `canvas-geometry.ts`, `apps/web/tests/performance/zoom-styles.spec.ts`, `.github/workflows/speed-samples.yml`, `scripts/ci/workflow-gates.test.ts`, `docs/plans/11-ui-architecture.md`.
 - Open questions: none.
