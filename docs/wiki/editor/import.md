@@ -180,7 +180,7 @@ its own way, so these look different:
 | Database | What comes back |
 | --- | --- |
 | PostgreSQL | A `serial` column as an `integer` that counts. `BETWEEN` and `LIKE` in a check in other words that mean the same. Indexes without their comments. |
-| MySQL, MariaDB | An index for each foreign key that had none. An array as `json`. Keys that had no name with one from the database. |
+| MySQL, MariaDB | An index for each foreign key that had none. An array as `json`. A `boolean` as `tinyint(1)`, which is the same. Keys that had no name with one from the database. |
 | MySQL | A hash index as a plain one. |
 | MariaDB | `json` as `longtext` with a check. A foreign key with `RESTRICT` without an action, which does the same. |
 | SQL Server | An enum as text with a check. `RESTRICT` as no action, which does the same. |

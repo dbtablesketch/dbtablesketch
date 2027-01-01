@@ -21,6 +21,7 @@ import { laravelDialectFor } from "./laravel/laravel-column-types";
 import { schemaOutline, type SchemaOutline } from "./laravel/schema-outline";
 import { documentWithoutRefused } from "./refused-by-database";
 import { arrayAsJson } from "./sql/sample-values";
+import { isBooleanType } from "./sql/sql-dialect";
 import { SqlWriter } from "./sql/write-sql";
 
 /** The SQL export as it differs from Laravel's migrations; the names it leaves open come below. */
@@ -50,6 +51,9 @@ function writtenColumn(column: Column, diagram: Diagram): Column {
       type: json,
       default: value?.kind === "string" ? { ...value, value: arrayAsJson(value.value) } : value,
     };
+  }
+  if (hasUnsigned && isBooleanType(type)) {
+    return { ...written, type: { name: "tinyint", params: [1], array_dims: 0 } };
   }
   const countedType =
     diagram.dialect === "postgresql" && "name" in type && type.array_dims === 0
@@ -134,8 +138,12 @@ export function withoutGivenNames(diagram: Diagram, firstDiagram: Diagram): Diag
 /** SQL Server's types whose digits of a second are 7 when none are given. */
 const sqlserverMoments = new Set(["time", "datetime2", "datetimeoffset"]);
 
-/** The other names MySQL and MariaDB have for the current time, which they print as one. */
+/**
+ * The other names MySQL and MariaDB have for the current time, which they print as one. MariaDB 12
+ * prints `localtime` as `curtime()`, which is the same moment in a `datetime`.
+ */
 const mysqlNow = /^(now|current_timestamp|localtime|localtimestamp)(\(\))?$/i;
+const mariadbNow = /^(now|current_timestamp|localtime|localtimestamp|curtime)(\(\))?$/i;
 
 /** One way to write what a database prints in another: `BETWEEN`, `LIKE` and texts in `"`. */
 function checkInOneSpelling(check: Check, { dialect }: Diagram): Check {
@@ -148,13 +156,21 @@ function checkInOneSpelling(check: Check, { dialect }: Diagram): Check {
     ...own,
     expression: withTexts
       .replace(/([^\s(]+)\s+between\s+([^\s)]+)\s+and\s+([^\s)]+)/gi, "$1 >= $2 and $1 <= $3")
-      .replace(/ ~~ /g, " like "),
+      .replace(/ ~~ /g, " like ")
+      // MariaDB's name of `length`
+      .replace(/\boctet_length\b/gi, "length"),
   };
 }
 
-function defaultInOneSpelling(value: Default | null, { dialect }: Diagram): Default | null {
+function defaultInOneSpelling(
+  { default: value, type }: Column,
+  { dialect }: Diagram,
+): Default | null {
   if (value?.kind === "expression") {
-    const isNow = (dialect === "mysql" || dialect === "mariadb") && mysqlNow.test(value.value);
+    const isDatetime = "name" in type && type.name.toLowerCase() === "datetime";
+    const isNow =
+      (dialect === "mysql" && mysqlNow.test(value.value)) ||
+      (dialect === "mariadb" && (isDatetime ? mariadbNow : mysqlNow).test(value.value));
     return isNow ? { ...value, value: "current_timestamp" } : value;
   }
   // The databases add the seconds of a time.
@@ -164,6 +180,9 @@ function defaultInOneSpelling(value: Default | null, { dialect }: Diagram): Defa
 }
 
 function typeInOneSpelling(type: ColumnType, { dialect }: Diagram): ColumnType {
+  if (dialect === "mariadb" && "name" in type && type.name.toLowerCase() === "year") {
+    return { ...type, params: [] };
+  }
   return dialect === "sqlserver" &&
     "name" in type &&
     type.params.length === 0 &&
@@ -180,7 +199,7 @@ export function outlineInOneSpelling(diagram: Diagram): SchemaOutline {
     columns: table.columns.map((column) => ({
       ...column,
       type: typeInOneSpelling(column.type, diagram),
-      default: defaultInOneSpelling(column.default, diagram),
+      default: defaultInOneSpelling(column, diagram),
       checks: column.checks.map((check) => checkInOneSpelling(check, diagram)),
     })),
   }));

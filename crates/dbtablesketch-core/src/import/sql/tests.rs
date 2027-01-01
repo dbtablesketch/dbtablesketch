@@ -297,6 +297,19 @@ fn column<'value>(imported: &'value serde_json::Value, name: &str) -> &'value se
         .unwrap_or_else(|| panic!("a column {name} in {imported}"))
 }
 
+// AC: DR-08.7
+#[test]
+fn the_owner_of_a_sequence_is_passed_over_without_a_log_entry() {
+    let imported = import_json(
+        "CREATE TABLE public.a (id integer);
+CREATE SEQUENCE public.a_id_seq AS integer;
+ALTER TABLE public.a_id_seq OWNER TO postgres;
+ALTER TABLE public.a OWNER TO postgres;",
+        Dialect::Postgresql,
+    );
+    assert_eq!(imported["warnings"], json!([]));
+}
+
 #[test]
 fn mysql_column_options_are_read_into_the_column() {
     let imported = import_json(

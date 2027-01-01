@@ -630,6 +630,18 @@ CREATE INDEX returned_loans ON loans (member_id) WHERE returned_at IS NOT NULL;`
     ]);
   });
 
+  test("DR-08.7 the owner of a sequence, as pg_dump 15 writes it, is passed over without a log entry", async () => {
+    const client = startCore();
+    await client.request("new", { name: "Shop", dialect: "postgresql" });
+    const parsed = await client.request("import.parse", {
+      bytes: bytesOf(
+        "CREATE TABLE public.a (id integer);\nCREATE SEQUENCE public.a_id_seq AS integer;\nALTER TABLE public.a_id_seq OWNER TO postgres;\nALTER TABLE public.a OWNER TO postgres;",
+      ),
+    });
+    expect([parsed.warnings, parsed.skipped]).toEqual([[], []]);
+    client.close();
+  });
+
   test("IM-05.5 pg_dump's ALTER INDEX ... ATTACH PARTITION is passed over without a log entry", async () => {
     const sql = [
       "CREATE TABLE public.payment (payment_id integer NOT NULL, paid_on date NOT NULL)",

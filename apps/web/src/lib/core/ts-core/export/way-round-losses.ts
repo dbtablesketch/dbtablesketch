@@ -20,12 +20,14 @@ export const wayRoundLosses: Record<TestedDialect, readonly WayRoundLoss[]> = {
   mysql: [
     { row: "MySQL, MariaDB", words: "An index for each foreign key that had none." },
     { row: "MySQL, MariaDB", words: "An array as `json`." },
+    { row: "MySQL, MariaDB", words: "A `boolean` as `tinyint(1)`, which is the same." },
     { row: "MySQL, MariaDB", words: "Keys that had no name with one from the database." },
     { row: "MySQL", words: "A hash index as a plain one." },
   ],
   mariadb: [
     { row: "MySQL, MariaDB", words: "An index for each foreign key that had none." },
     { row: "MySQL, MariaDB", words: "An array as `json`." },
+    { row: "MySQL, MariaDB", words: "A `boolean` as `tinyint(1)`, which is the same." },
     { row: "MySQL, MariaDB", words: "Keys that had no name with one from the database." },
     { row: "MariaDB", words: "`json` as `longtext` with a check." },
     { row: "MariaDB", words: "A foreign key with `RESTRICT` without an action" },

@@ -265,6 +265,10 @@ const alterTable: StatementKind = {
       builder.skip(statement.line, statementSummary(reader));
       return;
     }
+    if (name && reader.isWord("OWNER", "TO") && !builder.findTable(name)) {
+      // `pg_dump` names the owner of a sequence so up to PostgreSQL 15.
+      return;
+    }
     if (
       reader.flavor === "sqlserver" &&
       name &&
