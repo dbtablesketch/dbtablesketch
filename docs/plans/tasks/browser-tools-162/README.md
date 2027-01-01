@@ -49,6 +49,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - The four tools, their names, texts, inputs and answers stay as they are, and so does everything for a browser with `document.modelContext` alone.
 - `merge-changes`, `offline-app`, `guided-tour` and `stable-release` are open beside this one and change `apps/web/tests/server/agent-tools-switch.spec.ts`; `guided-tour` and `stable-release` also change `preferences-dialog.svelte`, and `stable-release` writes `docs/wiki/`. Change none of these.
 - CI has a long queue: a part commits as it goes and pushes once, at its end.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
