@@ -15,6 +15,9 @@ The random runs that found the bug pass, the size holds, and the pull request ca
 
 - The seeds 379 and 622 met the bug when `Operations::any` could choose `diagram.lock` as well (answered with `None`). Without the lock among the choices the same seeds make other runs.
 - The lock (#1519) changes `every_operation_tests.rs`. When it is in develop, merge develop in first; when it is not, say so and end blocked.
+- The lock is in develop and merged in here, so nothing holds this part back.
+- **Commit, and do not push while the run on `ce2c2a61` is open**: a push cancels it, and its `js` job measures `core.wasm`. Build the whole part first, with the small cargo tests through the shared lock. Then read that run: when `js` has its result, fix what it shows and push everything once. Only this last push has to be green before `gh pr ready`.
+- Before the ready: `gh pr view 1534 --json mergeable`, and merge develop in when it conflicts.
 
 ## Code
 

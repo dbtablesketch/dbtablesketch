@@ -89,6 +89,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - CI of part 1 (`09c49ea7`): what had run passed (the changes jobs and `wasm`), nothing had failed; the rest was still queued and is cancelled by this push.
 - Develop is merged in (`f90ff476`, with the lock), so part 3 can start from it.
 - Size: the first commit of this part (`a6e56755`) was too large (gzip: `core.wasm` 491,073 of 491,000, `dbml.wasm` 407,543 of 406,600; after part 1 they were 489,815 and 403,642), so the next one says the same with less code.
+- Checked by the adviser on the Handoff and the changed files were read; the size of core.wasm and CI on ce2c2a61 were still open
 - Left: the size of `core.wasm` on `ce2c2a61` is still open. Part 3 reads it from the `js` job of that commit first, with `dbml.wasm` beside it, before it pushes anything (a push cancels the run), and writes both here. When one is over its budget, the code has to get smaller still; the budget is not raised. Then part 3 itself, which also writes the changelog line (D3).
 - This commit is only local, so that the run goes on; part 3's first push takes it along.
 - Decisions: D1 to D6.
