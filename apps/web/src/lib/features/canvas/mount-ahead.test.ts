@@ -22,20 +22,20 @@ const margins = {
   top: marginPixels,
   bottom: marginPixels,
 };
-/** This many that wait, the last of them nearest, a pixel apart. */
+/** This many that wait some 100 pixels off, the last of them nearest, a pixel apart. */
 const waitingOnes = (count: number) =>
   Array.from({ length: count }, (_, number) => ({
     id: `${number}`,
     isInView: false,
     side: "right" as const,
-    distance: count - number,
+    distance: 90 + count - number,
   }));
 
-function startedPan(zoom = 1) {
+function startedPan(zoom = 1, pixels = 20) {
   const start = { ...view, zoom };
   const mountAhead = new MountAhead();
   mountAhead.begin(start);
-  return { mountAhead, step: mountAhead.begin(movedBy(20, 0, start))! };
+  return { mountAhead, step: mountAhead.begin(movedBy(pixels, 0, start))! };
 }
 
 describe("PF-01.5 tables and lines come in a few at a time", () => {
@@ -51,7 +51,9 @@ describe("PF-01.5 tables and lines come in a few at a time", () => {
   });
 
   test("PF-01.5 a step puts the nearest table on the page at 100%, and more of them further out", () => {
-    const addedAt = (zoom: number) => [...startedPan(zoom).step.choose(waitingOnes(30), []).added];
+    const addedAt = (zoom: number) => [
+      ...startedPan(zoom, 3).step.choose(waitingOnes(30), []).added,
+    ];
     expect(addedAt(1)).toEqual(["29"]);
     expect(addedAt(0.35)).toEqual(["29", "28", "27"]);
     expect(addedAt(0.15)).toHaveLength(8);
@@ -139,7 +141,7 @@ describe("PF-01.5 tables and lines come in a few at a time", () => {
     }
     expect(mostInColumn).toBeGreaterThanOrEqual(13);
     // The first column was 38 pixels away at rest, three steps.
-    expect(Math.max(...addedCounts.slice(0, 5))).toBeLessThanOrEqual(6);
+    expect(Math.max(...addedCounts.slice(0, 5))).toBeLessThanOrEqual(8);
     expect(Math.max(...addedCounts.slice(5))).toBe(3);
   });
 
@@ -186,11 +188,16 @@ describe("PF-01.5 tables and lines come in a few at a time", () => {
     }
   });
 
-  test("PF-01.5 a pan that zooms a little with each step, as of somebody who is followed, is a pan", () => {
+  test("RT-08.7 a pan that zooms a little with each step has exactly what is in view", () => {
+    const { mountAhead } = startedPan();
+    expect(mountAhead.begin({ ...movedBy(40), zoom: 1.0005 })).toBeNull();
+  });
+
+  test("PF-01.5 with large steps more come with each, so that none are left for the last one", () => {
     const mountAhead = new MountAhead();
-    mountAhead.begin(view);
-    const middle = (view.width / 2 + 20) * 1.005;
-    const step = mountAhead.begin({ ...view, zoom: 1.005, x: view.width / 2 - middle });
-    expect(step!.reach).toEqual({ ...margins, right: reachPixels });
+    mountAhead.begin({ ...view, zoom: 0.35 });
+    const step = mountAhead.begin(movedBy(25, 0, { ...view, zoom: 0.35 }))!;
+    const column = waitingOnes(13).map((one) => ({ ...one, distance: 75 }));
+    expect(step.choose(column, []).added.size).toBe(5);
   });
 });

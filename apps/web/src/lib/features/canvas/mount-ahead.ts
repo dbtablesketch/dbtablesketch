@@ -37,8 +37,6 @@ const restSteps = 12;
 export const turnPixels = 16;
 /** From rest the first few pixels say where it goes, so that little of the first column comes at once. */
 const startPixels = 3;
-/** A change of the zoom by more than this share in one step is a zoom, and not a pan. */
-const mostZoomShare = 0.02;
 /** A step of more than this share of the view is a jump. */
 const mostMovedShare = 0.25;
 
@@ -72,20 +70,29 @@ const mostPerStep = (zoom: number) => Math.max(1, Math.round(1.2 / zoom));
 
 /**
  * All that is in view, then up to the count of a step those on the sides the view moves to and the others,
- * the nearest first. What was left goes by that count too, but all that is far off at once: a quick pan
- * leaves more than the steps could take away.
+ * the nearest first. More of them when they would be late otherwise. What was left goes by that count too,
+ * but all that is far off at once: a quick pan leaves more than the steps could take away.
  */
 const chooseUpTo =
-  (most: number, isAhead: Readonly<Record<keyof Reach, boolean>>): ChooseMounts =>
+  (
+    mostAtRest: number,
+    isAhead: Readonly<Record<keyof Reach, boolean>>,
+    pixelsPerStep: Readonly<Reach>,
+  ): ChooseMounts =>
   (waiting, left) => {
     const inView = waiting.filter((element) => element.isInView);
-    const ahead = waiting
+    const sorted = waiting
       .filter((element) => !element.isInView)
       .toSorted(
         (one, other) =>
           Number(isAhead[other.side]) - Number(isAhead[one.side]) || one.distance - other.distance,
-      )
-      .slice(0, Math.max(0, most - inView.length));
+      );
+    // Large steps, as of a slow computer, leave few of them until a column is in view: so many more each.
+    const most = sorted.reduce((count, { side, distance }, position) => {
+      const stepsLeft = Math.max(1, Math.floor(distance / Math.max(1, pixelsPerStep[side])));
+      return isAhead[side] ? Math.max(count, Math.ceil((position + 1) / stepsLeft)) : count;
+    }, mostAtRest);
+    const ahead = sorted.slice(0, Math.max(0, most - inView.length));
     const farOff = left.filter(({ distance }) => distance > farPixels);
     const closeBy = left.filter(({ distance }) => distance <= farPixels);
     return {
@@ -111,8 +118,10 @@ export class MountAhead {
       this.#hasMoved = false;
       return null;
     }
-    this.#horizontal.move(movedPixels(last, view, "x", "width"));
-    this.#vertical.move(movedPixels(last, view, "y", "height"));
+    const movedRight = last.x - view.x;
+    const movedDown = last.y - view.y;
+    this.#horizontal.move(movedRight);
+    this.#vertical.move(movedDown);
     const horizontal = this.#horizontal.side;
     const vertical = this.#vertical.side;
     this.#hasMoved ||= horizontal !== 0 || vertical !== 0;
@@ -133,7 +142,12 @@ export class MountAhead {
         top: reachOf("top"),
         bottom: reachOf("bottom"),
       },
-      choose: chooseUpTo(mostPerStep(view.zoom), isAhead),
+      choose: chooseUpTo(mostPerStep(view.zoom), isAhead, {
+        left: Math.abs(movedRight),
+        right: Math.abs(movedRight),
+        top: Math.abs(movedDown),
+        bottom: Math.abs(movedDown),
+      }),
     };
   }
 
@@ -141,20 +155,10 @@ export class MountAhead {
     return (
       last.width === view.width &&
       last.height === view.height &&
-      Math.abs(view.zoom / last.zoom - 1) <= mostZoomShare &&
-      Math.abs(movedPixels(last, view, "x", "width")) <= view.width * mostMovedShare &&
-      Math.abs(movedPixels(last, view, "y", "height")) <= view.height * mostMovedShare
+      // Each change of the zoom styles all that is on the page again, so nothing more is on it then.
+      last.zoom === view.zoom &&
+      Math.abs(view.x - last.x) <= view.width * mostMovedShare &&
+      Math.abs(view.y - last.y) <= view.height * mostMovedShare
     );
   }
-}
-
-/** How far the middle of the view went along an axis, in screen pixels, positive to the right and down. */
-function movedPixels(
-  last: MovingView,
-  view: MovingView,
-  axis: "x" | "y",
-  size: "width" | "height",
-): number {
-  const middleOf = (one: MovingView) => (one[size] / 2 - one[axis]) / one.zoom;
-  return (middleOf(view) - middleOf(last)) * view.zoom;
 }

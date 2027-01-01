@@ -103,6 +103,8 @@ jobs:
         run: echo "Only docs changed, nothing to measure."
       - if: needs.build.outputs.measures == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - if: needs.build.outputs.measures == 'true'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -137,22 +139,31 @@ jobs:
       # The trace of the collections lengthened no task (README of the plan, Handoff), so it stays on.
       # Every other runner begins with the other app, so that neither always has the warmer machine.
       - if: needs.build.outputs.measures == 'true'
-        name: Presenting, the lasso and following, four times with each app, then what the longest tasks do
+        name: Presenting and following, five times with each app, then what the longest tasks do
         working-directory: apps/web
+        # PF-01.5 measures the site's own build, which Playwright makes of the files here, and RT-08.7 the
+        # server's binary: so both the files and the binary are those of the app that is measured.
         run: |
           apps="$APPS"
           if [ $((RUNNER_NUMBER % 2)) -eq 0 ]; then
             apps="$(echo "$APPS" | tr ' ' '\n' | tac | tr '\n' ' ')"
           fi
           for app in $apps; do
+            commit="$GITHUB_SHA"
+            if [ "$app" = before ]; then
+              commit="$APP_BEFORE"
+            fi
+            (cd "$GITHUB_WORKSPACE" && git checkout "$commit" -- apps/web/src patches && bun install)
+            echo "$app brings tables in ahead: $(grep --count "mountAhead}" src/lib/features/canvas/canvas-view.svelte || true)"
             export DBTABLESKETCH_BINARY="$GITHUB_WORKSPACE/target/release/dbtablesketch-$app"
-            bunx playwright test -c playwright.performance.config.ts --repeat-each=4 \
-              -g "PF-01.5|RT-08.7" 2>&1 | tee "$RUNNER_TEMP/samples-$app.log" || true
+            bunx playwright test -c playwright.performance.config.ts --repeat-each=5 \
+              -g "PF-01.5 presenting|RT-08.7" 2>&1 | tee "$RUNNER_TEMP/samples-$app.log" || true
             CANVAS_PROFILE=1 bunx playwright test -c playwright.performance.config.ts \
               -g "PF-01.5 presenting" 2>&1 | tee "$RUNNER_TEMP/samples-profiled-$app.log" || true
           done
         env:
           RUNNER_NUMBER: ${{ matrix.runner }}
+          APP_BEFORE: 906a96e4c7d8aa415e787ed2da87e2ae80b07d60
       - if: always() && needs.build.outputs.measures == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
