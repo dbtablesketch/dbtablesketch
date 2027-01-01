@@ -100,6 +100,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Not run yet: svelte-check, every build, and all Playwright, so `apps/web/tests/offline/usage-analytics.spec.ts` and the website's new pictures have never run. Read `js`, `offline app` and `website build` first.
 - First load: no numbers yet, since no build ran. The `js` job's size step has them for a build without the IDs (before: 186,104 first load, 1,196,913 in all). The `offline app` job, step "Two versions of the app", prints both for a build with the IDs and fails when the first load grows by more than 600 bytes (`scripts/usage-analytics-size.ts`). Write the numbers here.
 - Pictures of the question, in light and dark, at 360 px and on a desktop, kept three days whether the tests pass or not: artifact `usage-question-pictures-app` (CI, job `offline app`; start page and editor) and `usage-question-pictures-website` (Website, job `website build`). Nobody has looked at them yet.
+- Checked by the adviser on 2027-01-01: the report and the handoff were read; nothing of it has run in CI, and the pictures are not there yet
 - Left: part 4.
 - For part 4:
   - What is handed over is `measurement_id`, then `page_counted` with `page_name`, `page_address`, `page_referrer`, `site_version`, and `action_counted` with `action_name`, `action_kind`, `site_version`. There is no title, so the tag's page title should be `page_name`.
