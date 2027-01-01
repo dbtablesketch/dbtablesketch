@@ -1,6 +1,6 @@
 ---
 title: Large diagrams and working offline
-description: Keep a diagram with hundreds of tables fast and readable, see how much memory it uses, and work without a connection.
+description: Keep a diagram with hundreds of tables fast and readable, see how much memory it uses, install the app and work without a connection.
 ---
 
 DBTableSketch does not limit the number of tables. Only the admin of a
@@ -49,15 +49,37 @@ the canvas, and **Save to file** keeps the diagram outside the browser.
 
 ## Work offline
 
-On this site, the app keeps working when the connection drops. Give it a
-moment after it opens, since it loads the rest of its code in the background.
-You can then draw, import, export and save as usual. Importing from GitHub
-needs a connection.
+On this site, the app also works without a connection. Open it once while you are
+online and leave it open for a moment: it keeps all of its files in your browser
+in the background. From then on it opens offline too, in a tab or as an
+[installed app](#install-the-app), and you can draw, import, export and save as
+usual.
 
-Do not reload or close the tab while you are offline: opening the app needs a
-connection. If the tab does close, your work is still in the browser, and is
-there when you open the app online again.
+Only what comes from the internet needs a connection, such as an import from
+GitHub or a page of these docs. Clearing the browser's data for this site removes
+the app's files as well as your diagrams.
 
-On a self-hosted server, you can keep editing when the server cannot be
-reached. [Your changes wait](./saving.md#the-server-did-not-save) and are sent
-once the connection is back. Keep the tab open until then.
+### Install the app
+
+An installed app has its own icon and its own window, without the browser's bars.
+Choose **Help > Install app** in the editor, and the browser asks you to confirm.
+The entry is there only when the browser offers to install, as Chrome and Edge
+do, and not in the installed app itself.
+
+It is the same app, and has the same diagrams as the browser you installed it
+from. To open a file in it, use **File > Open** or drop the file on its window.
+
+### A new version
+
+The app gets new versions in the background. When one is ready, a message says **A
+new version is ready.** Click **Reload** to change to it. Nothing reloads by
+itself. Changes you had not saved are
+[offered to you again](./saving.md#get-your-work-back) after the reload, and other
+open tabs go on with the version they have.
+
+### On a self-hosted server
+
+A server's app cannot be installed, and opening it needs the server. Once a
+diagram is open, you can keep editing when the server cannot be reached.
+[Your changes wait](./saving.md#the-server-did-not-save) and are sent once the
+connection is back. Keep the tab open until then.

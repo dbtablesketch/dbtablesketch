@@ -601,7 +601,8 @@
   },
   {
     "feature": "NV-10",
-    "missing": "getting-started.md: the guided tour, from the start page's card, Help > Take the tour or the command palette, on a copy that is not kept"
+    "page": "getting-started.md",
+    "heading": "Take the tour"
   },
   {
     "feature": "NV-11",
@@ -610,7 +611,8 @@
   },
   {
     "feature": "NV-12",
-    "missing": "editor/canvas.md: the command palette also finds pages and headings of these docs, and opens them in a new tab"
+    "page": "editor/canvas.md",
+    "heading": "Search these docs"
   },
   {
     "feature": "DM-01",
@@ -669,7 +671,7 @@
   },
   {
     "feature": "DM-12",
-    "missing": "editor/saving.md: File > Lock diagram for everybody, and View > Read-only for one tab; on a server also in access.md, proposals.md and live-editing.md"
+    "missing": "working-together/access.md, working-together/live-editing.md and ai-and-programs/proposals.md: a locked diagram on a server, who may lock and unlock it, and what its proposals can do (editor/saving.md, Lock a diagram, has the rest)"
   },
   {
     "feature": "PG-01",
@@ -733,11 +735,13 @@
   },
   {
     "feature": "PG-18",
-    "missing": "editor/large-diagrams.md, Work offline: install the app, open it without a network, and Reload for a new version (the page says that opening needs a connection). Leave out a double click on a .dbts.json file, which opens nothing in the installed app with Chromium as it is"
+    "page": "editor/large-diagrams.md",
+    "heading": "Work offline"
   },
   {
     "feature": "PG-19",
-    "missing": "editor/saving.md, When the file changed on disk: Save merges both sides and asks about conflicts only, also after Edit here (the page has the old question alone)"
+    "page": "editor/saving.md",
+    "heading": "When the file changed on disk"
   },
   {
     "feature": "VH-01",
@@ -946,11 +950,13 @@
   },
   {
     "feature": "EX-13",
-    "missing": "editor/export.md, Images: Include the diagram for PNG and SVG, and what whoever has the image can read; editor/saving.md, Open a diagram: open such an image"
+    "page": "editor/export.md",
+    "heading": "The diagram in an image"
   },
   {
     "feature": "EX-14",
-    "missing": "editor/export.md: HTML file, what it shows and where it opens; editor/saving.md, Open a diagram: open such a file"
+    "page": "editor/export.md",
+    "heading": "HTML file"
   },
   {
     "feature": "DC-01",
@@ -1034,7 +1040,8 @@
   },
   {
     "feature": "CM-09",
-    "missing": "editor/code-mode.md: an import adds its tables to the code too, and a .dbml file opened as a new diagram keeps its text with its comments"
+    "page": "editor/code-mode.md",
+    "heading": "Import and DBML files"
   },
   {
     "feature": "CM-10",
@@ -1177,7 +1184,7 @@
   },
   {
     "feature": "RT-09",
-    "missing": "editor/canvas.md, Present, and working-together/live-editing.md: Share my drawings, who sees them and when they are gone"
+    "missing": "working-together/live-editing.md: Share my drawings, with a link to editor/canvas.md, Draw together, which describes it"
   },
   {
     "feature": "DS-01",

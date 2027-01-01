@@ -8,7 +8,8 @@ Import adds tables to a diagram from a schema you already have. It reads:
 - **SQL** of MySQL, MariaDB, PostgreSQL, SQL Server and SQLite
 - **DBML**
 - the **`schema.rb`** of a Rails application
-- **diagram files** of DBTableSketch (`.dbts.json`)
+- **diagram files** of DBTableSketch (`.dbts.json`), and images and HTML files
+  that [hold a diagram](#a-diagram-file)
 - a [list of changes](#a-list-of-changes) as JSON, such as an AI chat writes
 
 The text is read in your browser, on a self-hosted server too. A file can be
@@ -27,6 +28,7 @@ Replace `shop` with the name of your database.
 | PostgreSQL | `pg_dump --schema-only shop > shop.sql` |
 | SQLite | `sqlite3 shop.db .schema > shop.sql` |
 | Laravel | `php artisan schema:dump` |
+| Prisma 7 | `npx prisma@7 migrate diff --from-empty --to-schema prisma/schema.prisma --script` |
 | Rails | `bin/rails db:schema:dump` |
 
 - **MySQL, MariaDB and PostgreSQL**: add the options you normally connect
@@ -37,6 +39,10 @@ Replace `shop` with the name of your database.
 - **Laravel** writes the file in `database/schema`. It needs the command-line
   client of your database, and does not work with SQL Server. Do not add
   `--prune`: that deletes your migrations.
+- **Prisma** prints the SQL for MySQL, MariaDB or PostgreSQL. It prints nothing
+  when `prisma.config.ts` does not set `datasource.url`. Any address will do,
+  since the command connects to none. In Prisma 6 and older, write `npx prisma`
+  and `--to-schema-datamodel` instead.
 - **Rails** writes `db/schema.rb`, or `db/structure.sql` when
   `schema_format` is `:sql`. The application most likely has the file
   already.
@@ -64,7 +70,8 @@ you chose.
 - **Paste text**: SQL, DBML, the content of `schema.rb` or of a diagram file, or a
   list of changes. A text copied from a chat may keep the code fences (three
   backticks) around it.
-- **Upload a file**: `.sql`, `.dbml`, `.rb` or `.json`.
+- **Upload a file**: `.sql`, `.dbml`, `.rb` or `.json`, or a `.png`, `.svg` or
+  `.html` file that holds a diagram.
 - **GitHub**: a public repository or a file in one. See
   [From GitHub](#from-github).
 
@@ -199,6 +206,9 @@ A `.dbts.json` file brings its tables, relationships, enums, groups and
 notes, and they keep their places relative to each other. The name and the
 settings of the file are not used. To open the file as it is, use **File >
 Open** instead.
+
+An [image](./export.md#images) or an [HTML file](./export.md#html-file) that was
+exported with its diagram is read in the same way.
 
 A file from a newer version of DBTableSketch cannot be imported.
 

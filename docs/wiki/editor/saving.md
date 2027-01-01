@@ -1,6 +1,6 @@
 ---
 title: Your diagrams and saving
-description: Where your diagrams are kept, how they save themselves, how to keep one in a file, and how to get work back after a crash, a conflict or a full browser.
+description: Where your diagrams are kept, how they save themselves, how to keep one in a file, merge changes made elsewhere or lock it, and how to get work back after a crash or a full browser.
 ---
 
 Where a diagram is kept depends on where you use DBTableSketch.
@@ -84,17 +84,37 @@ diagram's name, on its card in the list and at the top of the **File** menu.
 ### When the file changed on disk
 
 If something else changed the file, such as Git, a text editor or another
-computer, **Save** does not write over it. It asks:
+computer, **Save** puts both versions together. What only one side added, changed
+or deleted goes in without a question. A message then says how many changes came
+in, with **View** to see them on the canvas and **Undo** to take them back.
 
-- **Open the file's version** shows what is in the file. The changes you
-  made here since are dropped.
-- **Overwrite** replaces the file with the diagram you see.
-- **Cancel** writes nothing.
+If both sides changed the same thing, **Merge changes** opens before anything is
+saved. It lists each such change with the value **Before**, **Mine** and
+**Theirs**:
 
-Autosave never asks. It leaves the changed file alone and saves in the browser
-only. A message says so once for each change of the file, and its **Decide...**
-button asks the question above. Until you answer it, the top bar keeps saying
-`unsaved changes`.
+1. Choose **Mine** or **Theirs** for each. **Mine** is chosen at first. **Mine for
+   all** and **Theirs for all** answer them at once.
+2. Click **Merge**. **Cancel** leaves the diagram and the file as they were.
+
+To keep only one of the two versions, use the buttons at the bottom: **Overwrite**
+replaces the file with your diagram, and **Open the file's version** drops the
+changes you made here.
+
+- **Positions, sizes and colors** that both sides changed are not asked about.
+  Yours stay.
+- **The [code](./code-mode.md)** stays as you wrote it, with the merged changes
+  written into it. If both sides changed it, comments that are only in the file's
+  code are not taken over. The app says so.
+- **Autosave never merges.** It leaves the changed file alone and saves in the
+  browser only. The top bar says `The file changed elsewhere.`: click that, or
+  press **Save**, to merge. A narrow window does not show it.
+
+Some files cannot be merged: one that holds another diagram by now, one from a
+newer version of the app, or one that cannot be read. Errors in the code of either
+side can prevent it too. **The file changed on disk** then gives the reason and
+asks for **Overwrite**, **Open the file's version** or **Cancel**. If the diagram
+in the file is [locked](#lock-a-diagram), it offers **Save as a copy** in place of
+**Overwrite**.
 
 ### Use a folder that syncs
 
@@ -105,9 +125,12 @@ program does the rest.
 On the other computer, open the file with **File > Open > This device**. A
 diagram opened from the list shows that browser's own copy, which can be
 older than the file. When the browser may read the file without asking you, a
-message says that the file changed, with **Open the file's version**. Let the
-program finish syncing before you switch computers, and do not edit the diagram
-on both at the same time.
+message says that the file changed. Its button is **Open the file's version**, or
+**Merge** if this browser has changes that the file does not.
+
+Let the program finish syncing before you switch computers. If you did change the
+diagram on both, the next **Save** [merges](#when-the-file-changed-on-disk) the
+file with what you have.
 
 ## Open a diagram
 
@@ -120,6 +143,12 @@ on both at the same time.
 Opening an `.sql`, `.dbml` or Rails `schema.rb` file makes a new diagram
 from it. Saving never writes over that file. [Import](./import.md) has what is
 read and what is left out.
+
+A PNG or SVG image that was exported with
+[**Include the diagram**](./export.md#the-diagram-in-an-image), and an
+[HTML file](./export.md#html-file) from the export, open as a new diagram too. The
+diagram is not linked to that file. On a self-hosted server, choose **New diagram**
+and then **Open a file**, or drop the file on the list.
 
 If the open diagram has unsaved changes, the app asks first: **Save and
 open**, **Don't save**, or **New window** to keep both open. Hold Shift while
@@ -172,6 +201,24 @@ button returns to the diagram you came from.
   unsaved changes and its [versions](./versions.md), and cannot be undone.
   Files on your computer are not touched.
 
+## Lock a diagram
+
+**File > Lock diagram** protects a finished diagram from changes made by mistake.
+It saves the diagram, and from then on it opens read-only wherever it is opened,
+also from its file on another computer. The top bar shows a lock.
+
+You can still look around, search, compare, export, tag a version and make a copy.
+The copy is not locked. The name cannot be changed either.
+
+To change the diagram again, click the lock in the top bar or choose **File >
+Unlock diagram**. Your undo steps from before are still there if you have not
+closed the tab. The lock does not keep anybody out: whoever can edit the diagram
+can unlock it.
+
+**View > Read-only** is for your own tab alone. Nothing is saved in the diagram,
+and other tabs and people can go on editing it. Click the eye in the top bar to
+end it. A reload ends it too.
+
 ## Get your work back
 
 ### You closed the tab, or the browser stopped
@@ -191,6 +238,11 @@ you close or reload the tab, the browser asks its own question.
 Only one tab can edit a diagram. The other one is read-only and says **This
 diagram is open in another tab, so it is read-only here.** Click **Edit
 here** to edit in this tab; the other then turns read-only.
+
+On this site, changes that a tab had not saved stay in it. Click **Edit here**
+there to go on with them. The next **Save** merges them with what the other tab
+saved, as for [a file that changed](#when-the-file-changed-on-disk). Until then
+the top bar says `Another tab changed this diagram.`
 
 ### The editor stopped and restarted
 

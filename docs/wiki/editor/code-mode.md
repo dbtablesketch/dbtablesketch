@@ -96,6 +96,15 @@ came from. When others edit the diagram too, both take back only what you did.
 
 The code is [saved](./saving.md) with the diagram, as you wrote it.
 
+## Import and DBML files
+
+- **An import into the diagram** adds its tables to the code too, whatever format
+  they came in. The code that was there stays as you wrote it, and one undo takes
+  the import out of both. [Import](./import.md) has the steps.
+- **A `.dbml` file that you open as a new diagram** keeps its text as its code,
+  with its comments and spacing. So does a
+  [link that holds DBML](./links-and-tools.md#links-that-open-a-diagram).
+
 ## Where relationships are written
 
 DBML can say a relationship in two ways, and you can type either one at any
@@ -166,5 +175,6 @@ At the top of the code editor:
 
 ## Read-only code
 
-In a [version](./versions.md) of the diagram, and in a diagram that you cannot
+In a [version](./versions.md) of the diagram, in a
+[locked diagram](./saving.md#lock-a-diagram) and in any other that you cannot
 change here, the code shows **Read only**. You can still select and copy it.

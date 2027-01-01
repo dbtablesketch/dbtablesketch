@@ -7,7 +7,10 @@ The canvas in the middle of the editor shows your tables and the lines
 between them. It has no edges: you can move as far as you like in any
 direction.
 
-Above the canvas are **Table**, **Note** and **Group**. The bar at the
+Above the canvas are **Table**, **Note** and **Group**, and on a self-hosted
+server also **Thread**, for a
+[conversation](../working-together/discussions.md) at a place on the canvas. The
+bar at the
 bottom right has the tools, undo and redo, zoom and a `...` menu with more
 options.
 
@@ -56,6 +59,15 @@ a few letters, choose with the arrow keys and press Enter: an action runs,
 and a table or column opens in the Tables list and moves to the middle of
 the view. It also finds
 [your other diagrams](./saving.md#go-to-another-diagram) by name.
+
+### Search these docs
+
+The command palette finds pages of these docs too. Type at least three letters,
+such as `foreign key` or `how do I undo`, and look under **Help**, below the
+diagrams. It lists up to five places, each with the text that was found. Enter
+opens the page in a new tab.
+
+The search runs in your browser. What you type is sent nowhere.
 
 ## Choose what tables show
 
@@ -123,13 +135,27 @@ screen button. The pointer looks like the tool you chose:
 Drawings are never saved: they are gone when you stop. Press Escape or click
 **Stop presenting** to return to the editor.
 
+### Draw together
+
+On a self-hosted server, several people can present the same diagram and see what
+the others draw. Turn on **Share my drawings** in the bar. Everyone who presents
+the diagram then sees your drawings while you draw them, and your laser pointer
+with your name.
+
+- It is off each time you start presenting, and each person turns it on for their
+  own drawings. The bar says who shares theirs.
+- People who do not present see none of it.
+- Undo, the eraser and **Clear all drawings** change only your own drawings.
+- Your drawings go away for the others when you turn it off, stop presenting or
+  close the tab.
+
 ## Panels and fullscreen
 
 - The panel on the left has **Tables** and **Inspector**. Drag its edge to
   resize it. Ctrl+Shift+`\` (Cmd+Shift+`\`) shows or hides it.
 - The panel on the right has [Issues](./issues.md) and
   [History](./versions.md#the-history-tab). On a self-hosted server it also has
-  [Discussions](../working-together/discussions.md) and
+  [Discussions and Threads](../working-together/discussions.md) and
   [Proposals](../ai-and-programs/proposals.md), and **AI** once an admin has set
   up [the assistant](../ai-and-programs/assistant.md). **View > Toggle the right
   panel** shows or hides it.

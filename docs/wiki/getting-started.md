@@ -8,6 +8,18 @@ The first sections use
 to install. The last ones are about a server of your own, where people can work
 together.
 
+## Take the tour
+
+The tour points at the parts of the editor, one after the other, and takes a few
+minutes. Start it with **Start the tour** on the start page, which shows the
+offer until you have a diagram or click **No thanks**. Later, choose **Help >
+Take the tour** in the editor: it opens in a new tab, so the diagram you have
+open stays as it is.
+
+It runs on a copy of the **Online shop** template. Try out whatever you like:
+nothing you change there is kept. **Next** and **Back** go from step to step, and
+**Skip tour** or Escape ends it.
+
 ## Create a diagram
 
 1. Open [the app](https://shibbir.me/dbtablesketch/app/).
