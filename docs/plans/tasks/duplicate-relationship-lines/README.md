@@ -1,0 +1,84 @@
+# duplicate-relationship-lines Two relationships on the same columns keep their own lines (#1530)
+
+When two relationships link the same columns and one of them is deleted, the DBML text of a live diagram can lose the lines of both, while the diagram still has the other one. `relationships_by_columns` in `crates/dbtablesketch-core/src/dbml/edits/relationships.rs` keeps one relationship for each pair of linked columns, so both lines are taken for the same relationship. This task gives each line the relationship it was written for.
+
+The work is three parts. Run each one in its own new session so the context stays small.
+
+## How to start a part
+
+The advisor (the adviser session in the main folder) starts each part in a new session by itself, checks it from these files and moves on until the plan is done.
+
+To start a part by hand, start a new session with one line:
+
+```
+Continue duplicate-relationship-lines part N from docs/plans/tasks/duplicate-relationship-lines/README.md.
+```
+
+The session then:
+
+1. Reads this README (rules, formats, Status, Handoff).
+2. Reads `part-NN-*.md` and only the files that part lists under "Read first".
+3. Does the steps in order, writes results into the shared files, ticks the part in Status and rewrites Handoff.
+4. Stops. It does not start the next part. Its last message starts with `Part N done: <one fact>` or `Part N blocked: <reason>`.
+
+From split-plan-skill a part session needs only its runner checklist, `.claude/skills/split-plan-skill/references/running-a-part.md`.
+
+This plan runs in delivery mode: every session also follows `.claude/skills/split-plan-skill/references/delivery-mode.md`, the section for its role.
+
+## Base
+
+| What | Value | Checked |
+|---|---|---|
+| Worktree | `worktrees/duplicate-relationship-lines` | 2027-01-01 |
+| Branch | `fix/duplicate-relationship-lines` from `origin/develop` at `2faa5643`; each part pulls it first | 2027-01-01 |
+| Commits | `<type>:[#1530] summary` | 2027-01-01 |
+| Pull request | PULL_REQUEST (draft; part 3 marks it ready) | 2027-01-01 |
+| CI | every part | 2027-01-01 |
+| Issues | bug #1530; part sub-issues #1531 to #1533 (label `part`) | 2027-01-01 |
+| Criteria | none new; the tests name #1530 and the criteria of code mode that they hold (tests name them; the adviser ticks them at the fold) | 2027-01-01 |
+
+## Rules for every part
+
+- Follow `docs/plans/tasks/README.md`, Every part session (tests, commits, CI, end report line).
+- Commit only to `fix/duplicate-relationship-lines`, push only to it, after every commit. Never merge into another branch, never rewrite history. After each push wait for CI on that commit and read its own check runs (`gh api "repos/shibbirweb/dbtablesketch/commits/<sha>/check-runs?per_page=100&filter=latest"`) before writing that CI is green. When a push gets only a few checks, look at `gh pr view <n> --json mergeable`: on a conflict merge develop in yourself (`git merge origin/develop -m "chore:[#1530] merge develop into fix/duplicate-relationship-lines"`), keeping both sides. Known flakes, re-run once (`gh run rerun <run> --failed`, newest commit only): SE-04.1, CV-25.4, PF-01.5 on a slow runner, an apt 403 while installing Playwright.
+- Never close or edit the part issues; the adviser closes each once it has checked the part.
+- The laptop has 8 GB of memory: run no test, no lint, no type check and no build on it (owner, 2026-12-31): no `bun run check`, `eslint`, `svelte-check`, `cargo check`, `clippy`, `cargo fmt --check`, `cargo test`, `vitest`, `bun test` or Playwright. Write the tests, commit, push, and CI runs all of these; `prettier --write` on the changed files is fine. This goes before every line of this plan that asks for local checks. Human-readable names, no em-dash characters, temp files in `~/prefetch/dbtablesketch/duplicate-relationship-lines/`.
+- A size budget may be raised only when the feature needs it, after making it small, with the numbers in Handoff (owner, 2026-12-24). Speed budgets stay.
+- Change the Rust under `crates/dbtablesketch-core/src/dbml/` only, with its tests, and `CHANGELOG.md`. `feat/merge-changes` and `feat/diagram-lock` are open beside this one and both change `every_operation_tests.rs`: leave that file alone until the lock is in develop (part 3).
+- `core.wasm` is close to its budget and `feat/merge-changes` counts on the same bytes: keep the change small, without a new dependency or a second copy of a generic map. Never raise the budget here; when it does not fit, say so in Handoff and end blocked.
+- CI is busy: push once at the end of a part, not after every commit. This goes before the rule above about pushing after every commit.
+- Small Rust tests are allowed on the laptop for now (owner, 2027-01-01), one command at a time and only the tests of `dbml::edits`; then `cargo clean`. Everything else runs in CI. This goes before the rule above that no test runs on the laptop, for these tests alone.
+
+## Shared result files
+
+None: the output is the code and its tests. Handoff carries what the next part needs.
+
+## Parts
+
+| Part | File | Model | Issue | Output |
+|---|---|---|---|---|
+| 1 | `part-01-each-line-its-own.md` | opus | #1531 | Deleting either of two relationships on the same columns takes out its own line alone |
+| 2 | `part-02-changed-and-moved.md` | opus | #1532 | Changing, moving and finding one of the two touches its own line |
+| 3 | `part-03-simulation-and-ready.md` | opus | #1533 | The random runs pass with the two seeds, and the pull request is ready |
+
+## Status
+
+- [x] Plan drafted 2027-01-01.
+- [ ] Part 1 Each line its own relationship
+- [ ] Part 2 Changed, moved and found
+- [ ] Part 3 The simulation, and ready
+
+## Decisions
+
+- D1 (2027-01-01, adviser): standing approvals apply (owner, 2026-12-03, 2026-12-05): parts commit and push to `fix/duplicate-relationship-lines`, CI on every part, a draft pull request and part issues; the adviser merges on green. Reason: delivery mode.
+- D2 (2027-01-01, adviser): the text keeps both lines, also when they say the very same thing. Reason: the diagram has two relationships, and the code has to say what the diagram says.
+- D3 (2027-01-01, adviser): the changelog gets one line under Fixed. Reason: people can lose a line of their code by it today.
+
+## Handoff
+
+- Done: nothing yet; the plan is written.
+- Left: parts 1 to 3.
+- For part 1: start from this README and the part's Code section.
+- Decisions: D1 to D3.
+- Files: none yet.
+- Open questions: none.
