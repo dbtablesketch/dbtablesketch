@@ -39,7 +39,7 @@ export function SectionHeading({
       <p className="font-mono text-sm text-fd-muted-foreground">
         <QueryLine query={query} />
       </p>
-      <h2 id={headingId} className="max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl">
+      <h2 id={headingId} className="max-w-3xl text-3xl font-bold tracking-tight text-balance sm:text-4xl">
         {title}
       </h2>
       <p className="max-w-2xl text-fd-muted-foreground sm:text-lg">{description}</p>

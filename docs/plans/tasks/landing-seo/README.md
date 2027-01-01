@@ -71,7 +71,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 The words (2027-01-01)
 - [x] Part 2 Questions and links (2027-01-01)
 - [x] Part 3 Support the project (2027-01-01)
-- [ ] Part 4 Checked, shown and ready
+- [x] Part 4 Checked, shown and ready (2027-01-01)
 
 ## Decisions
 
@@ -84,16 +84,41 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 to 3. Part 3: `SupportBlock` (`website/components/landing/support-block.tsx`) under the facts of the last section and `Support the project` under Community in the footer, both from `supportAddress` in `website/lib/community-links.ts`. It reads `NEXT_PUBLIC_SUPPORT_ADDRESS`, which `website.yml` fills from the repository variable `SUPPORT_ADDRESS`, in a deploy alone. The variable does not exist yet, so the page shows neither. The fixture build `with-release` has a made-up address and every other fixture build has none, also in a deploy.
-- Checked on the laptop: eslint on the changed files, `community-links.test.ts`, `website-workflow.test.ts` and `build-fixture-sites.test.ts`. Not run yet: the type check, the website build and every Playwright test, those of parts 1 and 2 too. Nobody has looked at the block in a browser yet.
-- CI: open on part 3's commit. On part 2's commit nothing had failed when part 3 was pushed, but its website build had not started, and the push replaces that run. So part 3's run is the first whole one for all three parts.
-- Checked by the adviser on the block, the address's check and the workflow's line were read in the diff; its first whole CI run was still open
-- Left: part 4.
-- For part 4: read the check runs of part 3's commit first and fix what failed. `landing-support.spec.ts` is new and runs on `with-release` and `without-release`. To see the block, start the page with `NEXT_PUBLIC_SUPPORT_ADDRESS=https://example.com/support bun run dev`; show the owner the last section with and without it, and say that it stays hidden until there is an address. The new h2 are longer than the old ones, so look at how they wrap on a phone. Show the owner the questions open and closed, and the docs buttons under five sections, which are new on the page.
+- Done: parts 1 to 4. Part 4 looked at the page at 320, 390, 768, 1024, 1256 and 1440, light and dark. Nothing is cut off and nothing scrolls sideways. Three headings took three lines at 390, so they are shorter now: "PostgreSQL and MySQL ER diagrams", "A free database design tool" and "Design databases together, self-hosted". Section headings balance their lines (`text-balance` in `section-heading.tsx`), so none leaves one word alone on a phone. The features' text says "with no account" again, which its heading no longer does.
+- Pictures for the owner: `~/prefetch/dbtablesketch/landing-seo/pictures/for-the-owner/`. `page-light.png` and `page-dark.png` show the page as it goes live, without the support block; `support.png` shows the last section with a made-up address; `questions.png` has one question open; `phone.png` is the hero and three sections at 390. Every section at 390 and 1256 is one folder up.
+- CI: the pull request is marked ready only after every check on its head commit passed; its description has the Lighthouse scores of that run. The newest run on `develop` (53169049338) had 100 in performance, accessibility, best practices and SEO.
+- Left: no part. The owner looks at the pictures before the merge (D5). The support block stays hidden until there is an address (D4).
+
+For the owner, the headings:
+
+| Before | After |
+|---|---|
+| Title: DBTableSketch: open source ER diagram tool for databases | Free, Open Source ER Diagram Tool \| DBTableSketch |
+| Design your database on a canvas or in code | The same (D3) |
+| See it at work | An ER diagram editor for the whole schema |
+| In the browser, or on your own server | Use it online, or self-host it |
+| From a dump to a diagram and back | SQL to ER diagram, and back to SQL |
+| Draw it or write it | Draw the diagram, or write it in DBML |
+| Bring your own AI, keep control | Design your database schema with AI |
+| Explain your schema, live | Present your ER diagram, live |
+| Works with your database | PostgreSQL and MySQL ER diagrams |
+| What you can do today | A free database design tool |
+| Self-host it, design together | Design databases together, self-hosted |
+| Every feature, side by side | The same |
+| None | Questions about the ER diagram tool |
+| Free for everyone, every feature | Free and open source, every feature |
+
+The questions: Is DBTableSketch free? How do I make an ER diagram from SQL? Which databases does it work with? What is DBML, and can I edit it here? Can AI design my database schema? Where are my diagrams kept? Can I host it myself? Can I export migrations?
+
+What would help next, outside of this page:
+
+1. Give the sitemap to Search Console once the new domain is live. After some weeks it shows what people really typed (D2).
+2. A page of its own for SQL to ER diagram, and one for each database, each with its own example.
+
 - When the owner has an account (not in this plan):
   1. Set the repository variable `SUPPORT_ADDRESS` to its `https:` address, then run the Website workflow on `develop`.
   2. Write `.github/FUNDING.yml` with one line: `custom: ["<the address>"]`, or for an Open Collective account `open_collective: <its name>`. GitHub shows its Sponsor button from that file.
   3. Add to `README.md`: `DBTableSketch is free, with every feature. If you want to help pay for the domain, the tools and services behind the development, and the time that goes into it, you can [support the project](<the address>).`
 - Decisions: D1 to D6.
-- Files: part 1's `website/lib/page-metadata.ts` and `website/lib/landing/search-phrases.ts`; part 2's `website/lib/landing/questions.ts`, `website/components/landing/questions-section.tsx`, `docs-links.tsx`, `website/lib/structured-data.ts`, tests in `website/tests/e2e/landing-page.spec.ts`, `landing-self-host.spec.ts` and `search-engines.spec.ts`; part 3's files above with `site-footer.tsx`, `open-source-section.tsx`, `website/scripts/build-fixture-sites.ts`, `website/scripts/fixtures/support-address.ts`, `website/tests/e2e/landing-support.spec.ts`; `docs/plans/07-site.md`.
+- Files: part 4 changed `website/components/landing/section-heading.tsx`, `features-section.tsx`, `work-together-section.tsx`, `works-with-section.tsx`, `website/lib/landing/search-phrases.ts`, `docs/plans/07-site.md`.
 - Open questions: none.

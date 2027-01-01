@@ -22,7 +22,7 @@ export function WorksWithSection() {
       <SectionHeading
         headingId="works-with-heading"
         query="SELECT name FROM databases;"
-        title="ER diagrams for PostgreSQL, MySQL and more"
+        title="PostgreSQL and MySQL ER diagrams"
         description={`Import a dump, draw, and export the SQL for ${namesInSentence(supportedDatabases)}. Switch the database, and the types and the SQL follow.`}
       />
       <DialectSwitch databases={supportedDatabases} examples={dialectExamples}>

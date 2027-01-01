@@ -77,7 +77,7 @@ export function WorkTogetherSection({ shownRelease }: { shownRelease: ShownRelea
         <SectionHeading
           headingId="work-together-heading"
           query="SELECT * FROM team JOIN diagrams;"
-          title="Design databases together, on your own server"
+          title="Design databases together, self-hosted"
           description="Everyone works on the same diagrams, at the same time. Self-Hosted runs with Docker, and the data stays on your infrastructure."
         />
         <div className="mt-8 sm:mt-10 grid gap-8 lg:grid-cols-[2fr_3fr]">

@@ -14,7 +14,7 @@ export const searchPhrases: readonly SearchPhrase[] = [
   { phrase: "SQL to ER diagram", where: "heading" },
   { phrase: "write it in DBML", where: "heading" },
   { phrase: "database schema with AI", where: "heading" },
-  { phrase: "ER diagrams for PostgreSQL, MySQL", where: "heading" },
+  { phrase: "PostgreSQL and MySQL ER diagrams", where: "heading" },
   { phrase: "database design tool", where: "heading" },
   { phrase: "free, open source ER diagram tool", where: "text" },
   { phrase: "database schema designer", where: "text" },

@@ -276,8 +276,8 @@ export function FeaturesSection() {
         <SectionHeading
           headingId="features-heading"
           query="SELECT feature FROM editor WHERE works_today;"
-          title="A database design tool, free and without an account"
-          description="Keep versions, share a diagram as a link and format SQL. Everything here works in the app now, for everyone."
+          title="A free database design tool"
+          description="Keep versions, share a diagram as a link and format SQL. Everything here works in the app now, for everyone, with no account."
         />
         <ul
           data-feature-list

@@ -83,9 +83,9 @@ more than in words, for developers. In this order:
 | Draw the diagram, or write it in DBML | A demo of canvas and DBML following each other. It loops without a visible end: the table is deleted, and drawn again |
 | Design your database schema with AI | Ask, paste, review and apply, step by step |
 | Present your ER diagram, live | A demo of presentation mode |
-| ER diagrams for PostgreSQL, MySQL and more | One table as each of the five databases has it, with the SQL the app exports |
-| A database design tool, free and without an account | Six cards with a small picture each |
-| Design databases together, on your own server | A demo of two people on one diagram, and the Docker command or Compose file |
+| PostgreSQL and MySQL ER diagrams | One table as each of the five databases has it, with the SQL the app exports |
+| A free database design tool | Six cards with a small picture each |
+| Design databases together, self-hosted | A demo of two people on one diagram, and the Docker command or Compose file |
 | Every feature, side by side | All features of both editions, in groups that open and close, the basics open at first |
 | Questions about the ER diagram tool | Seven questions, and an eighth about a server, closed at first, each with a short answer and its docs page |
 | Free and open source, every feature | License, price and limits, and how to support the project once there is an address |
