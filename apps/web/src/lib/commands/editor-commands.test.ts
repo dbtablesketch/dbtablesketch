@@ -6,7 +6,7 @@ import { describe, expect, test, vi } from "vitest";
 
 import { messages } from "#lib/i18n/en.ts";
 
-import { CommandRegistry, type CommandId } from "./command-registry.ts";
+import { CommandRegistry, type CommandId, type EditorCommand } from "./command-registry.ts";
 import { createEditorCommands, staticModeOnlyCommandIds } from "./editor-commands.ts";
 
 // app-info.ts reads the build's globals, which Vitest does not define; the commands need only docsUrl.
@@ -27,6 +27,9 @@ type DiagramNow = {
   setDiagramLocked?: (isDiagramLocked: boolean) => Promise<void>;
   isTabReadOnly?: boolean;
   toggleTabReadOnly?: () => void;
+  hasOtherDiagrams?: boolean;
+  openTour?: () => void;
+  installAppCommand?: EditorCommand;
 };
 
 function editorCommands(
@@ -35,54 +38,64 @@ function editorCommands(
   diagramNow: DiagramNow = {},
 ) {
   const registry = new CommandRegistry();
-  registry.register(
-    ...createEditorCommands({
-      diagramCommands: {
-        ...unusedDependency(),
-        history: null,
-        canSave: () => diagramNow.canSave ?? true,
-        canKeep: () => diagramNow.canKeep ?? true,
-        setDiagramLocked: diagramNow.setDiagramLocked ?? (async () => undefined),
-      },
-      actions: unusedDependency(),
-      columnActions: unusedDependency(),
-      relationshipActions: unusedDependency(),
-      indexActions: unusedDependency(),
-      clipboard: unusedDependency(),
-      notesAndGroups: unusedDependency(),
-      addNoteForWriting: () => undefined,
-      lineTableIds: () => [],
-      closeDiagram: () => undefined,
-      startNewDiagram: () => undefined,
-      openShortcutsSheet: () => undefined,
-      openAboutDialog: () => undefined,
-      openPreferences: () => undefined,
-      openFromDevice: () => undefined,
-      openFromBrowser: () => undefined,
-      takeToAi: () => undefined,
-      tagVersion: () => undefined,
-      diagramLock: {
-        isLocked: () => diagramNow.isLocked ?? false,
-        isOffered: () => diagramNow.mayLock ?? true,
-      },
-      tabReadOnly: {
-        isOn: () => diagramNow.isTabReadOnly ?? false,
-        toggle: diagramNow.toggleTabReadOnly ?? (() => undefined),
-        isOffered: () => diagramNow.mayLock ?? true,
-      },
-      autosave: { isOn: () => true, toggle: () => undefined },
-      setCommentsShown: () => undefined,
-      canvas: unusedDependency(),
-      index: unusedDependency(),
-      layout: unusedDependency(),
-      selection: unusedDependency(),
-      viewport: unusedDependency(),
-      isEditable: () => diagramNow.isEditable ?? true,
-      saveToAccount,
-      isOnServer,
-    }),
-  );
+  registry.register(...editorCommandList(isOnServer, saveToAccount, diagramNow));
   return registry;
+}
+
+/** In the order in which the command palette lists them. */
+function editorCommandList(
+  isOnServer: boolean,
+  saveToAccount?: () => void,
+  diagramNow: DiagramNow = {},
+) {
+  return createEditorCommands({
+    diagramCommands: {
+      ...unusedDependency(),
+      history: null,
+      canSave: () => diagramNow.canSave ?? true,
+      canKeep: () => diagramNow.canKeep ?? true,
+      setDiagramLocked: diagramNow.setDiagramLocked ?? (async () => undefined),
+    },
+    actions: unusedDependency(),
+    columnActions: unusedDependency(),
+    relationshipActions: unusedDependency(),
+    indexActions: unusedDependency(),
+    clipboard: unusedDependency(),
+    notesAndGroups: unusedDependency(),
+    addNoteForWriting: () => undefined,
+    lineTableIds: () => [],
+    closeDiagram: () => undefined,
+    startNewDiagram: () => undefined,
+    openShortcutsSheet: () => undefined,
+    openTour: diagramNow.openTour ?? (() => undefined),
+    installAppCommand: diagramNow.installAppCommand,
+    hasOtherDiagrams: diagramNow.hasOtherDiagrams,
+    openAboutDialog: () => undefined,
+    openPreferences: () => undefined,
+    openFromDevice: () => undefined,
+    openFromBrowser: () => undefined,
+    takeToAi: () => undefined,
+    tagVersion: () => undefined,
+    diagramLock: {
+      isLocked: () => diagramNow.isLocked ?? false,
+      isOffered: () => diagramNow.mayLock ?? true,
+    },
+    tabReadOnly: {
+      isOn: () => diagramNow.isTabReadOnly ?? false,
+      toggle: diagramNow.toggleTabReadOnly ?? (() => undefined),
+      isOffered: () => diagramNow.mayLock ?? true,
+    },
+    autosave: { isOn: () => true, toggle: () => undefined },
+    setCommentsShown: () => undefined,
+    canvas: unusedDependency(),
+    index: unusedDependency(),
+    layout: unusedDependency(),
+    selection: unusedDependency(),
+    viewport: unusedDependency(),
+    isEditable: () => diagramNow.isEditable ?? true,
+    saveToAccount,
+    isOnServer,
+  });
 }
 
 const hiddenInServerMode: CommandId[] = [
@@ -129,6 +142,37 @@ describe("editor commands by mode", () => {
     expect(saveToAccount).toHaveBeenCalledOnce();
     expect(editorCommands(false).find("file.saveToAccount")).toBeUndefined();
     expect(editorCommands(true).find("file.saveToAccount")).toBeUndefined();
+  });
+
+  test("NV-10.2 both modes register Take the tour", () => {
+    for (const isOnServer of [true, false]) {
+      const openTour = vi.fn();
+      const command = editorCommands(isOnServer, undefined, { openTour }).find("help.tour");
+      expect(command?.label).toBe("Take the tour");
+      command?.run?.();
+      expect(openTour).toHaveBeenCalledOnce();
+    }
+  });
+
+  test("NV-10.2 PG-18.6 Install app comes after Take the tour and before About, and only where it is given", () => {
+    const helpCommandIds = (installAppCommand?: EditorCommand) =>
+      editorCommandList(false, undefined, { installAppCommand })
+        .map(({ id }) => id)
+        .filter((id) => id.startsWith("help."));
+    const withoutIt = ["help.keyboardShortcuts", "help.docs", "help.tour", "help.about"];
+    expect(helpCommandIds()).toEqual(withoutIt);
+    expect(helpCommandIds({ id: "help.installApp", label: "Install app" })).toEqual(
+      withoutIt.toSpliced(3, 0, "help.installApp"),
+    );
+  });
+
+  test("NV-10.3 where no other diagram can be opened, Open and Make a copy are left out", () => {
+    const registry = editorCommands(false, undefined, { hasOtherDiagrams: false });
+    for (const commandId of ["file.open", "file.openFromBrowser", "file.makeCopy"] as const) {
+      expect(registry.find(commandId), commandId).toBeUndefined();
+      expect(editorCommands(false).find(commandId), commandId).toBeDefined();
+    }
+    expect(registry.find("file.save")).toBeDefined();
   });
 
   test("VH-01.1 both modes register Tag a version", () => {

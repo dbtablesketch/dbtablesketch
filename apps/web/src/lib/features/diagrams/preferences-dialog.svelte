@@ -29,7 +29,8 @@
     preferences: SavingPreferences;
     canWriteFiles: boolean;
     viewPreferences: ViewPreferences;
-    agentToolsPreference: AgentToolsPreference;
+    /** Left out where no agent gets tools. */
+    agentToolsPreference?: AgentToolsPreference;
     /** False in the server build: the Saving section is left out. */
     isSavingShown?: boolean;
   };
@@ -160,28 +161,30 @@
         </div>
       </section>
 
-      <section aria-labelledby="preferences-agents-heading" class="flex flex-col gap-4">
-        <h3 id="preferences-agents-heading" class="text-sm font-semibold">
-          {agentToolsSwitchMessages.heading}
-        </h3>
-        <label class="flex cursor-pointer items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            role="switch"
-            aria-labelledby="preferences-agent-tools-label"
-            aria-describedby="preferences-agent-tools-help"
-            class="mt-0.5 size-4 shrink-0 accent-blueprint"
-            checked={agentToolsPreference.isOn}
-            onchange={(event) => agentToolsPreference.setOn(event.currentTarget.checked)}
-          />
-          <span class="flex flex-col gap-0.5">
-            <span id="preferences-agent-tools-label">{agentToolsSwitchMessages.label}</span>
-            <span id="preferences-agent-tools-help" class="text-xs text-muted-foreground">
-              {agentToolsSwitchMessages.help}
+      {#if agentToolsPreference}
+        <section aria-labelledby="preferences-agents-heading" class="flex flex-col gap-4">
+          <h3 id="preferences-agents-heading" class="text-sm font-semibold">
+            {agentToolsSwitchMessages.heading}
+          </h3>
+          <label class="flex cursor-pointer items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              role="switch"
+              aria-labelledby="preferences-agent-tools-label"
+              aria-describedby="preferences-agent-tools-help"
+              class="mt-0.5 size-4 shrink-0 accent-blueprint"
+              checked={agentToolsPreference.isOn}
+              onchange={(event) => agentToolsPreference.setOn(event.currentTarget.checked)}
+            />
+            <span class="flex flex-col gap-0.5">
+              <span id="preferences-agent-tools-label">{agentToolsSwitchMessages.label}</span>
+              <span id="preferences-agent-tools-help" class="text-xs text-muted-foreground">
+                {agentToolsSwitchMessages.help}
+              </span>
             </span>
-          </span>
-        </label>
-      </section>
+          </label>
+        </section>
+      {/if}
     </div>
 
     <div class="flex shrink-0 justify-end gap-2 border-t bg-muted/40 p-4">

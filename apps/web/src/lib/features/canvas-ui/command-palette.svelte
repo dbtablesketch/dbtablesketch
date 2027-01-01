@@ -32,8 +32,8 @@
     findColumns: PaletteColumnFinder;
     onGoToTable: (tableId: string) => void;
     onGoToColumn: (tableId: string, columnId: string) => void;
-    /** The diagrams a search can open (NV-08.2). */
-    diagramSwitch: DiagramSwitch;
+    /** The diagrams a search can open (NV-08.2); left out where there are no others. */
+    diagramSwitch?: DiagramSwitch;
   };
 
   let {
@@ -123,7 +123,7 @@
       group: "diagrams",
       label: diagram.name,
       detail: diagram.detail,
-      run: () => diagramSwitch.open(diagram.id),
+      run: () => diagramSwitch?.open(diagram.id),
     }));
     const search = query.trim().toLowerCase();
     const matches = (entry: PaletteEntry) =>
@@ -155,7 +155,7 @@
 
   /** Once per opening, not per letter; the palette goes on without a list that cannot be read. */
   async function readDiagrams() {
-    diagrams = await diagramSwitch.readOthers().catch(() => []);
+    diagrams = (await diagramSwitch?.readOthers().catch(() => [])) ?? [];
   }
 
   /**

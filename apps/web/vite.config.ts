@@ -5,8 +5,8 @@
 // (`bun run build:server`, served from `/`).
 /// <reference types="vitest/config" />
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { basename } from "node:path";
+import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import adapter from "@sveltejs/adapter-static";
@@ -18,8 +18,19 @@ import { defineConfig, type Plugin } from "vite";
 import { readUserDocs } from "../../scripts/user-docs-file.ts";
 import { appModeFromBuildSetting } from "./src/lib/app-mode.ts";
 import { hasDesignPreview } from "./src/lib/design-preview-setting.ts";
+import {
+  serviceWorkerFile,
+  withFilesOfBuild,
+} from "./src/lib/features/offline-app/files-of-build.ts";
+import { hasOfflineAppFromBuildSetting } from "./src/lib/features/offline-app/offline-app-setting.ts";
 import { withOriginTrialToken } from "./src/lib/origin-trial.ts";
 import { withRobotsOfSite } from "./src/lib/page-robots.ts";
+import { webAppIconsFolder } from "./src/lib/web-app-icons.ts";
+import {
+  webAppManifest,
+  webAppManifestFile,
+  withManifestLink,
+} from "./src/lib/web-app-manifest.ts";
 
 const appPackage = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as {
   version: string;
@@ -28,6 +39,9 @@ const uiFolder = fileURLToPath(new URL("../../packages/ui/src", import.meta.url)
 const uiLibrary = `${uiFolder}/lib`;
 const basePath = process.env.PUBLIC_BASE_PATH ?? "";
 const appMode = appModeFromBuildSetting(process.env.PUBLIC_APP_MODE);
+/** False for a build that takes the static app's service worker back (PG-18.8). */
+const hasOfflineApp =
+  hasOfflineAppFromBuildSetting(process.env.PUBLIC_OFFLINE_APP) && appMode === "static";
 const wasmModulesFolder = fileURLToPath(new URL("./src/lib/core/wasm-modules", import.meta.url));
 
 /** The core's own module of this build (D26): the core with live editing for a server alone. */
@@ -168,8 +182,50 @@ function buildSourceValues(): { commit: string; releaseTag: string } {
 }
 
 /**
- * The static files with one page for every address, which gets the origin trial's token if set, and
- * `noindex` in the beta's site.
+ * The build's name for SvelteKit and for the worker of the installed app (PG-18.3): the release tag
+ * and the commit, or the version where neither is known. SvelteKit's own default is the time, with
+ * which a second build of the same commit would be a new version with nothing new in it.
+ */
+function buildVersionName({ commit, releaseTag }: { commit: string; releaseTag: string }): string {
+  return [releaseTag, commit].filter((part) => part !== "").join("-") || appPackage.version;
+}
+
+/** Puts the manifest and its icons in the written build (PG-18.1), and gives the page with its link. */
+function withWebAppManifest(page: string, buildFolder: string): string {
+  const iconsFolder = fileURLToPath(new URL(`./${webAppIconsFolder}`, import.meta.url));
+  cpSync(iconsFolder, `${buildFolder}/${webAppIconsFolder}`, { recursive: true });
+  writeFileSync(
+    `${buildFolder}/${webAppManifestFile}`,
+    `${JSON.stringify(webAppManifest(basePath), null, 2)}\n`,
+  );
+  return withManifestLink(page, basePath);
+}
+
+/**
+ * The worker's file: a path without one gives a build without a worker, as a server's has to be
+ * (D33). A static build always has one, since a browser that got a worker asks for it again.
+ */
+function serviceWorkerSource(): string {
+  if (appMode === "server") {
+    return "src/no-service-worker";
+  }
+  return hasOfflineApp ? "src/service-worker" : "src/service-worker/remove-offline-app";
+}
+
+/** Names every file of the finished build in its service worker, which keeps them (PG-18.3). */
+function listFilesInServiceWorker(buildFolder: string): void {
+  const filePaths = readdirSync(buildFolder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(buildFolder, join(entry.parentPath, entry.name)))
+    .map((filePath) => filePath.split(sep).join("/"));
+  const workerPath = `${buildFolder}/${serviceWorkerFile}`;
+  writeFileSync(workerPath, withFilesOfBuild(readFileSync(workerPath, "utf8"), filePaths));
+}
+
+/**
+ * The static files with one page for every address, which gets the origin trial's token if set,
+ * `noindex` in the beta's site, and in static mode alone the manifest that lets it be installed and
+ * the service worker's list of files.
  */
 function staticFilesAdapter(): Adapter {
   const staticFiles = adapter({ fallback: "index.html" });
@@ -178,17 +234,26 @@ function staticFilesAdapter(): Adapter {
     async adapt(builder) {
       await staticFiles.adapt(builder);
       const token = process.env.PUBLIC_ORIGIN_TRIAL_TOKEN ?? "";
-      const pageFile = fileURLToPath(new URL("./build/index.html", import.meta.url));
+      const buildFolder = fileURLToPath(new URL("./build", import.meta.url));
+      const pageFile = `${buildFolder}/index.html`;
       const writtenPage = readFileSync(pageFile, "utf8");
-      const page = withOriginTrialToken(withRobotsOfSite(writtenPage, basePath), token);
+      const sitePage = withRobotsOfSite(writtenPage, basePath);
+      const page = withOriginTrialToken(
+        appMode === "static" ? withWebAppManifest(sitePage, buildFolder) : sitePage,
+        token,
+      );
       if (page !== writtenPage) {
         writeFileSync(pageFile, page);
+      }
+      if (hasOfflineApp) {
+        listFilesInServiceWorker(buildFolder);
       }
     },
   };
 }
 
 const sourceValues = buildSourceValues();
+const buildName = buildVersionName(sourceValues);
 const timingTests = "src/**/*.timing.test.ts";
 
 export default defineConfig(({ command }) => ({
@@ -200,6 +265,10 @@ export default defineConfig(({ command }) => ({
       adapter: staticFilesAdapter(),
       // Absolute asset paths: deep links (and the ?route= restore) load the app from any path.
       paths: { base: basePath as "" | `/${string}`, relative: false },
+      version: { name: buildName },
+      // The app registers its worker itself, once it is idle (register-offline-app.ts).
+      serviceWorker: { register: false },
+      files: { serviceWorker: serviceWorkerSource() },
     }),
   ],
   worker: {
@@ -235,8 +304,10 @@ export default defineConfig(({ command }) => ({
     __APP_BASE_PATH__: JSON.stringify(basePath),
     __APP_MODE__: JSON.stringify(appMode),
     __APP_COMMIT__: JSON.stringify(sourceValues.commit),
+    __APP_BUILD_NAME__: JSON.stringify(buildName),
     __APP_RELEASE_TAG__: JSON.stringify(sourceValues.releaseTag),
     __HAS_DESIGN_PREVIEW__: JSON.stringify(hasDesignPreview(command, process.env)),
+    __HAS_OFFLINE_APP__: JSON.stringify(hasOfflineApp),
   },
   resolve: {
     // The UI package is used as source: its `.js` imports point at `.ts` files, also when it

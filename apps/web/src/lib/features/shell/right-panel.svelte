@@ -126,6 +126,7 @@
       role="tabpanel"
       id="right-panel-{tab.id}"
       aria-labelledby="right-panel-tab-{tab.id}"
+      data-tour-stop={tab.id}
       hidden={openTabId !== tab.id}
       class="min-h-0 flex-1"
     >

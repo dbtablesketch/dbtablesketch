@@ -15,6 +15,7 @@ import { FileLinks } from "./file-links.ts";
 import { FileStorage } from "./file-storage.ts";
 import { loadBrowserVersions, loadOnce, loadServerVersions } from "./load-version-storage.ts";
 import { RecoveryDrafts } from "./recovery-drafts.ts";
+import { browserRememberedValues, type RememberedValues } from "./remembered-values.ts";
 import { ServerStorage } from "./server-storage.ts";
 import type { StorageAdapter } from "./storage-adapter.ts";
 import { StoragePersistence } from "./storage-persistence.svelte.ts";
@@ -31,6 +32,8 @@ export type AppStorage = {
   persistence: StoragePersistence;
   /** Tagged versions (VH-01 to VH-04); the adapter is loaded on the first call and kept. */
   versions: () => Promise<VersionStorage>;
+  /** What the editor remembers of its panels, views and preferences; null where that is blocked. */
+  rememberedValues: RememberedValues | null;
 };
 
 const contextKey = Symbol("app-storage");
@@ -49,6 +52,7 @@ export function createBrowserAppStorage(databaseName = browserDatabaseName): App
       const { BrowserVersions } = await loadBrowserVersions();
       return new BrowserVersions({ database });
     }),
+    rememberedValues: browserRememberedValues(),
   };
 }
 

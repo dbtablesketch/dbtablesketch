@@ -26,9 +26,11 @@
     user?: AuthUser | null;
     /** Where the photo is when it is not on the server, as in the design preview (AC-07). */
     photoAddress?: string | null;
+    /** Tells the page who is signed in once the menu has asked, so the page need not ask too. */
+    onUserRead?: (user: AuthUser) => void;
   };
 
-  let { user: knownUser = null, photoAddress = null }: Props = $props();
+  let { user: knownUser = null, photoAddress = null, onUserRead }: Props = $props();
 
   const labels = messages.settingsPages;
   const authClient = new AuthClient(messages.accountPages);
@@ -40,6 +42,9 @@
     if (knownUser === null) {
       // Without an answer the menu works all the same, only without the name.
       readUser = await authClient.currentUser().catch(() => null);
+      if (readUser !== null) {
+        onUserRead?.(readUser);
+      }
     }
   });
 

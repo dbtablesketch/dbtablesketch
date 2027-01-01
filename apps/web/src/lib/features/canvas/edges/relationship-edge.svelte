@@ -456,7 +456,7 @@
     class="relationship-edge {isHighlighted ? 'is-highlighted' : ''} {data.isSelected
       ? 'is-selected'
       : ''}"
-    attributes={{ "data-relationship-edge": id }}
+    attributes={{ "data-relationship-edge": id, "data-tour-stop": "relationship" }}
   >
     {#snippet hitArea()}
       <!-- The wide, invisible path takes the pointer; the canvas has its own keyboard route to

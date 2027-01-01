@@ -544,6 +544,17 @@ The assistant (Phase 4, D32):
 Static mode keeps versions in IndexedDB the same way, beside the diagram
 and without an author; a `.dbts.json` file never holds versions.
 
+The installed app (PG-18, static mode only) keeps the files of its build in
+Cache Storage, one cache per version, named `dbtablesketch-app-files`, the
+app's path with a slash at its end and the version, with spaces between them
+(the beta's begins with `next-`). Each open page holds a shared Web Lock of the
+same name. No cache ever holds a diagram or an answer of another host. They
+count toward the browser's storage together with the diagrams, and the browser
+clears both or neither, so `persist()` (PG-08.8) guards them too.
+A cache goes once no open page holds its lock and a newer version answers. The
+time of the last look for a new version, by any tab, is in local storage as
+`dbtablesketch.looked-for-new-version`.
+
 What a merge starts from (PG-19.1) is in the same database, from its version 4:
 
 - `linkedFileBases` has the bytes of a linked file as they were last read or

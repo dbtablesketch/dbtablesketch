@@ -25,6 +25,9 @@ export default defineConfig({
   use: {
     baseURL: appOrigin,
     trace: "retain-on-failure",
+    // The worker's own tests are in tests/offline (playwright.offline.config.ts): requests that a
+    // worker answers do not reach `page.route`, and its downloads would disturb the other tests.
+    serviceWorkers: "block",
     // The first-visit question (PG-11.4) is answered, so only the tests about it meet it.
     storageState: answeredStorageState(appOrigin),
   },

@@ -85,6 +85,7 @@
       aria-label={shareMessages.share}
       title={shareMessages.share}
       data-share-button
+      data-tour-stop="sharing"
     >
       <ShareIcon aria-hidden="true" class="size-3.5" /><span class="hidden xl:inline"
         >{shareMessages.share}</span

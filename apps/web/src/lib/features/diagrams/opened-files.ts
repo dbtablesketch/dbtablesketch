@@ -58,6 +58,11 @@ export class OpenedFileHandOff {
     this.#files.set(diagramId, file);
   }
 
+  /** Whether the file waiting for the diagram came from the system (PG-18.7). */
+  isLaunched(diagramId: string): boolean {
+    return this.#files.get(diagramId)?.isLaunched === true;
+  }
+
   /** The file for the diagram, once; null when it did not come from a file. */
   take(diagramId: string): LinkedDiagramFile | null {
     const file = this.#files.get(diagramId) ?? null;

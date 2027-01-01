@@ -589,9 +589,11 @@
         <DropdownMenu.Item onSelect={() => (areAttributesOpen = true)}>
           <SlidersHorizontalIcon aria-hidden="true" />{messages.columnAttributes.open}
         </DropdownMenu.Item>
-        <DropdownMenu.Item onSelect={copyLinkToColumn}>
-          <CopyIcon aria-hidden="true" />{editorMessages.docs.copyColumnLink}
-        </DropdownMenu.Item>
+        {#if !place.isKeptNowhere}
+          <DropdownMenu.Item onSelect={copyLinkToColumn}>
+            <CopyIcon aria-hidden="true" />{editorMessages.docs.copyColumnLink}
+          </DropdownMenu.Item>
+        {/if}
         <DropdownMenu.Separator />
         <DropdownMenu.Item
           disabled={!actions.isEditable || columnPosition === 0}

@@ -9,12 +9,16 @@
   import type { Dialect } from "@dbtablesketch/core-protocol";
   import { onMount } from "svelte";
 
-  import { goto } from "$app/navigation";
+  import { afterNavigate, goto } from "$app/navigation";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
+  import { isServerMode } from "#lib/app-info.ts";
   import { agentToolsPreference } from "#lib/features/agent-tools/agent-tools-preference.svelte.ts";
+  import TourOfferCard from "#lib/features/guided-tour/tour-offer-card.svelte";
+  import { TourOffer } from "#lib/features/guided-tour/tour-offer.svelte.ts";
+  import { followLaunchedFiles } from "#lib/features/offline-app/load-launched-files.ts";
   import { createDiagramFromTemplate } from "#lib/features/templates/create-diagram-from-template.ts";
   import type { DiagramTemplate } from "#lib/features/templates/diagram-templates.ts";
   import { messages } from "#lib/i18n/en.ts";
@@ -50,6 +54,9 @@
   const place = useDiagramPlace();
   const handOff = useOpenedFileHandOff();
   const diagramList = provideDiagramListState(storage.diagrams, storage.fileLinks);
+
+  /** Null on a server's playground, whose visitors would have to sign in for the tour. */
+  const tourOffer = isServerMode ? null : new TourOffer();
 
   let now = $state(new Date());
   let diagramToRename = $state<DiagramSummary | null>(null);
@@ -228,6 +235,27 @@
     });
   }
 
+  // Files the system hands to the installed app (PG-18.7). It opens the start page for them, so a page
+  // that began elsewhere takes none: a reload of the editor may bring the same file once more, which
+  // would then open in place of the list.
+  afterNavigate(({ type }) => {
+    if (type !== "enter") {
+      return;
+    }
+    void followLaunchedFiles?.({
+      // Not answered, so the next visit asks.
+      onLaunched: () => (isFirstVisitOpen = false),
+      openFile: (file, { where, onWindowBlocked }) =>
+        openFileInEditor(file, {
+          handOff,
+          startSession: shortSessionStarter(place),
+          place,
+          where,
+          onWindowBlocked,
+        }),
+    });
+  });
+
   async function renameDiagram(diagram: DiagramSummary, diagramName: string) {
     try {
       await diagramList.rename(diagram.id, diagramName);
@@ -274,6 +302,14 @@
       <p class="mt-2 text-sm text-muted-foreground" role="note" data-storage-note>
         {messages.storageNote}
       </p>
+    {/if}
+  {/snippet}
+  {#snippet offer()}
+    {#if tourOffer}
+      <TourOfferCard
+        offer={tourOffer}
+        hasDiagrams={diagramList.status === "ready" ? diagramList.diagrams.length > 0 : null}
+      />
     {/if}
   {/snippet}
   {#if diagramList.status === "loading"}

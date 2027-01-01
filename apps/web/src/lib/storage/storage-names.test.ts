@@ -15,6 +15,7 @@ const betaBasePath = "/dbtablesketch/next/app";
  */
 const todaysNames = [
   "dbtablesketch",
+  "dbtablesketch-app-files",
   "dbtablesketch-assistant",
   "dbtablesketch-assistant-chats",
   "dbtablesketch-diagram-${diagramId}",
@@ -31,11 +32,14 @@ const todaysNames = [
   "dbtablesketch.editor-layout",
   "dbtablesketch.email-confirmation-token",
   "dbtablesketch.invitation-token",
+  "dbtablesketch.looked-for-new-version",
   "dbtablesketch.save-to-account",
   "dbtablesketch.saving-preferences",
   "dbtablesketch.sql-formatter",
   "dbtablesketch.storage-persistence",
   "dbtablesketch.tool-text",
+  "dbtablesketch.tour-offer",
+  "dbtablesketch.tour-offer.${accountId}",
   "dbtablesketch.unchanged-template-diagrams",
   "dbtablesketch.view-preferences",
   "dbtablesketch.viewport.${diagramId}",

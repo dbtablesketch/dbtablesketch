@@ -101,6 +101,8 @@
   import { liveMessages } from "#lib/i18n/live-messages.ts";
   import { showConflictNotice, type Conflict } from "#lib/features/live/conflict-notice.ts";
   import { showUnavailableNotice } from "#lib/features/live/unavailable-notice.ts";
+  import { installAppCommand } from "#lib/features/offline-app/install-app.svelte.ts";
+  import { showNewVersionMessage } from "#lib/features/offline-app/new-version-message.ts";
   import {
     loadAppUpdatedBanner,
     loadRefusedChangesDialog,
@@ -237,7 +239,9 @@
     place,
   });
 
-  const editor = provideEditorPreviewState();
+  /** The guided tour (NV-10), which changes no setting of the editor. */
+  const isTourShown = ["tour", "tour-end"].includes(page.url.searchParams.get("show") ?? "");
+  const editor = provideEditorPreviewState({ isRemembered: !isTourShown });
   // svelte-ignore state_referenced_locally
   const diagram = providePreviewDiagram(diagramId, diagramName);
 
@@ -356,14 +360,24 @@
    * `?show=threads` has threads pinned on the canvas and their tab (DS-11 to DS-13), and
    * `?show=threads-connecting` one of them held over a table. `&view-only` gives view on it, and `&badges` puts the discussion badges beside
    * them. `?show=locked` is a locked diagram and `?show=read-only` a tab that is read-only for
-   * itself (DM-12), with `&level=view` for somebody who may only look. `?show=merge` asks about the
-   * conflicts with a linked file that changed elsewhere (PG-19), `?show=merge-many` about 60,
-   * `?show=merge-refused` says why such a file cannot be merged, with `&reason=newer_format`,
-   * `unreadable` or `other_is_locked` for the other reasons, and `?show=file-changed-status` is the save
-   * status after autosave left it alone, whose click merges without a question. Read once, when
-   * the preview opens.
+   * itself (DM-12), with `&level=view` for somebody who may only look. `?show=tour` takes the guided
+   * tour and `?show=tour-end` is its end (NV-10), with `&sharing` as on a server. `?show=merge` asks
+   * about the conflicts with a linked file that changed elsewhere (PG-19), `?show=merge-many` about
+   * 60, `?show=merge-refused` says why such a file cannot be merged, with `&reason=newer_format`,
+   * `unreadable` or `other_is_locked` for the other reasons, and `?show=file-changed-status` is the
+   * save status after autosave left it alone, whose click merges without a question.
+   * `?show=new-version` says that a new version of the app is ready (PG-18.4), and
+   * `?show=install-app` has Help > Install app, as where the browser offers to install (PG-18.6).
+   * Read once, when the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
+
+  // The message about a new version goes while presenting, as in the editor (PG-18.4).
+  $effect(() => {
+    if (shownOnOpen === "new-version" && !editor.isPresenting) {
+      return showNewVersionMessage({ onReload: () => location.reload() });
+    }
+  });
 
   /** Who else is here (RT-02): only the pointers move. */
   const isDrawingTogether = shownOnOpen === "drawing-together";
@@ -519,6 +533,7 @@
   const access =
     shownOnOpen === "sharing" ||
     shownOnOpen === "sharing-team" ||
+    (isTourShown && page.url.searchParams.has("sharing")) ||
     shownLevel !== "admin" ||
     endedAccess !== null ||
     (isServerMode && place.kind === "server")
@@ -826,7 +841,9 @@
   }
 
   /** The first-visit question (PG-11.4): shown until a place is chosen or it is turned off. */
-  let isFirstVisitOpen = $state(preferences.shouldAskOnFirstVisit || shownOnOpen === "first-visit");
+  let isFirstVisitOpen = $state(
+    (preferences.shouldAskOnFirstVisit && !isTourShown) || shownOnOpen === "first-visit",
+  );
 
   function answerFirstVisit(answer: { place: NewDiagramPlace; isQuestionOff: boolean }) {
     preferences.answerFirstVisit(answer);
@@ -1399,6 +1416,19 @@
       label: labels.docs,
       run: () => window.open(docsUrl, "_blank", "noopener"),
     },
+    {
+      id: "help.tour",
+      label: labels.tour,
+      run: () => window.open(resolve("/tour"), "_blank", "noopener"),
+    },
+    ...(shownOnOpen === "install-app"
+      ? [
+          installAppCommand({
+            isOffered: true,
+            install: async () => void toast(messages.notBuiltYet),
+          }),
+        ]
+      : []),
     { id: "help.about", label: labels.about, run: () => (editor.isAboutDialogOpen = true) },
     ...(discussions?.commands ?? []),
     ...(threads?.commands ?? []),
@@ -2396,3 +2426,13 @@
 
   <p class="sr-only" aria-live="polite">{diagram.announcement}</p>
 </div>
+
+{#if isTourShown}
+  {#await import("./preview-tour.svelte") then { default: PreviewTour }}
+    <PreviewTour
+      isAtEnd={shownOnOpen === "tour-end"}
+      isOnServer={access !== null}
+      startPagePath={place.listPath}
+    />
+  {/await}
+{/if}

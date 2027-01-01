@@ -12,6 +12,7 @@ const viewNames = [
   "team",
   "no-teams",
   "shared",
+  "first-time",
   "folders",
   "no-folders",
   "many-folders",

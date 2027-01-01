@@ -66,6 +66,10 @@ jobs:
   build:
     name: website build
     needs: changes
+    env:
+      # The repository variable OFFLINE_APP=false takes a broken service worker back, in the stable
+      # app and the beta (PG-18.8; 08-releases.md, Taking the service worker back).
+      PUBLIC_OFFLINE_APP: ${{ vars.OFFLINE_APP }}
     # ubuntu-24.04, not ubuntu-latest (26.04): Playwright's --with-deps fonts are missing there (#548).
     runs-on: ubuntu-24.04
     steps:

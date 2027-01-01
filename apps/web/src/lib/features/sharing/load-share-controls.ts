@@ -23,11 +23,15 @@ export const loadSnapshotShare = async () => (await import("./snapshot-share.sve
 /** The Snapshot link dialog, loaded when Share is first clicked. */
 export const loadSnapshotDialog = () => import("./snapshot-dialog.svelte");
 
+/** The link that holds the diagram, so nothing is sent to a server. */
+export const loadDiagramLinkMaker = async (): Promise<SnapshotLinkMaker> =>
+  (await import("./diagram-link-maker.ts")).diagramLinkMaker;
+
 /** What makes the link: a server's playground keeps the copy, the static build's link holds it. */
 export const loadSnapshotLinkMaker: () => Promise<SnapshotLinkMaker> =
   __APP_MODE__ === "server"
     ? async () => (await import("./playground-link-maker.ts")).createPlaygroundLinkMaker()
-    : async () => (await import("./diagram-link-maker.ts")).diagramLinkMaker;
+    : loadDiagramLinkMaker;
 
 /** The image of a public diagram (SH-04.2), loaded with the first one sent. */
 export const loadShareImage =

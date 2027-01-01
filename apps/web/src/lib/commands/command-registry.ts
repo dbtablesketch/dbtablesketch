@@ -100,6 +100,8 @@ export type CommandId =
   | "view.present"
   | "help.keyboardShortcuts"
   | "help.docs"
+  | "help.tour"
+  | "help.installApp"
   | "help.about";
 
 export type EditorCommand = {

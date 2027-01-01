@@ -117,6 +117,7 @@
 <section
   aria-label={codeModeMessages.region}
   data-editor-region="code"
+  data-tour-stop="code"
   class="flex h-full min-w-0 flex-1 flex-col bg-card focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
   onkeydown={leaveRegionOnTab}
 >

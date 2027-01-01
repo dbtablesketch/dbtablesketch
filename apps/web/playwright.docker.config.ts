@@ -22,6 +22,8 @@ export default defineConfig({
   use: {
     baseURL: imageOrigin,
     trace: "retain-on-failure",
+    // A server's app has no worker (PG-18.1); tests/server/no-app-manifest.spec.ts allows one and finds none.
+    serviceWorkers: "block",
     // The first-visit question (PG-11.4) is answered, as in server-fixture.ts.
     storageState: answeredStorageState(imageOrigin),
   },
