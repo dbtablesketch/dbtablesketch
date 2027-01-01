@@ -166,15 +166,18 @@ test("PG-04.3 PG-04.5 changes that are not JSON say so", async ({ page }) => {
   await expect(page).toHaveURL(listAddress);
 });
 
-test("PG-04.4 PG-04.5 nothing is stored before Save, and a reload opens no second diagram", async ({
+test("PG-04.4 PG-04.5 PG-08.12 nothing is stored before Save, and a reload opens the same diagram", async ({
   page,
 }) => {
   await openLink(page, linkHash("ddl", linkSql));
   await expectOpened(page, "PostgreSQL", 2);
   expect(await readBrowserStorageText(page)).not.toContain(linkMarker);
 
+  const diagramAddress = page.url();
   await page.reload();
-  await expect(page.getByText("This diagram is not in this browser")).toBeVisible();
+  await expectOpened(page, "PostgreSQL", 2);
+  await expect(page).toHaveURL(diagramAddress);
+  await expect(page.getByTestId("saved-state")).toHaveText("not saved yet");
   await openLink(page, "");
   await expect(page.getByText("No diagrams in this browser yet")).toBeVisible();
   await expect(page).toHaveURL(listAddress);

@@ -123,6 +123,11 @@
   import { ViewPreferences } from "#lib/features/diagrams/view-preferences.svelte.ts";
   import FileDropTarget from "#lib/features/diagrams/file-drop-target.svelte";
   import { recoverSearchParameter } from "#lib/features/diagrams/recover-address.ts";
+  import {
+    forgetUntouchedDiagram,
+    keepUntouchedDiagram,
+    readUntouchedDiagram,
+  } from "#lib/features/diagrams/untouched-diagrams.ts";
   import LeaveWithoutSavingDialog from "#lib/features/diagrams/leave-without-saving-dialog.svelte";
   import MakeCopyDialog from "#lib/features/diagrams/make-copy-dialog.svelte";
   import { newerFileWarning } from "#lib/features/diagrams/newer-file-warning.ts";
@@ -2005,6 +2010,28 @@
     return file;
   }
 
+  /** A diagram that this tab left untouched and never saved opens as it was (PG-08.12). */
+  async function openUntouchedAgain(): Promise<boolean> {
+    const untouched = isKeptNowhere ? null : readUntouchedDiagram(diagramId, place);
+    return untouched !== null && (await controller.openUntouched(diagramId, untouched));
+  }
+
+  /**
+   * The page is left: this tab's session remembers the diagram while it is untouched (PG-08.12). One
+   * that moves to an account is not wanted here any more.
+   */
+  function rememberUntouched() {
+    if (isKeptNowhere || controller.status !== "ready") {
+      return;
+    }
+    const untouched = accountMove === null ? controller.untouchedDocument : null;
+    if (untouched === null) {
+      forgetUntouchedDiagram(diagramId, place);
+    } else {
+      keepUntouchedDiagram(diagramId, untouched, place);
+    }
+  }
+
   /** The reading of the link this diagram was opened from, while its log is shown (PG-04.1). */
   let openedLinkReading = $state.raw<ImportReading | null>(null);
   /** The log's title when no link brought the reading. */
@@ -2042,8 +2069,8 @@
         if (file) {
           await controller.openFile(file, { isLinkDraft: file.openedLink !== undefined });
         } else if (
-          !isRecoverRequested ||
-          (await controller.openNeverSaved(diagramId)) !== "opened"
+          !(isRecoverRequested && (await controller.openNeverSaved(diagramId)) === "opened") &&
+          !(await openUntouchedAgain())
         ) {
           await controller.openSaved(diagramId);
         }
@@ -2103,6 +2130,7 @@
   });
 
   onDestroy(() => {
+    rememberUntouched();
     isEditorClosed = true;
     thumbnailUploader?.stop();
     versionHistory?.close();
@@ -2157,6 +2185,7 @@
     if (document.visibilityState === "hidden") {
       void controller.flushDraft();
       void controller.saveWhenHidden();
+      rememberUntouched();
     }
   }
 
@@ -2812,7 +2841,10 @@
 <svelte:window
   onkeydown={handleShortcut}
   onpaste={handlePaste}
-  onpagehide={() => void controller.flushDraft()}
+  onpagehide={() => {
+    void controller.flushDraft();
+    rememberUntouched();
+  }}
 />
 <svelte:document onvisibilitychange={flushDraftWhenHidden} />
 

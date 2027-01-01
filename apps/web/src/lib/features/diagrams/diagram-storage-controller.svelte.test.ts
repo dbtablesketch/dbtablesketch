@@ -2941,6 +2941,57 @@ describe("work that was never saved", () => {
   });
 });
 
+describe("an untouched diagram that was never saved", () => {
+  test("PG-08.12 it opens again as it was, still unsaved and with nothing to lose", async () => {
+    const visit = browser();
+    const firstPage = await visit.openPage();
+    await firstPage.controller.openFile(openedBlogFile());
+    const untouched = firstPage.controller.untouchedDocument;
+    expect(untouched).not.toBeNull();
+    firstPage.session.close();
+
+    const { controller } = await visit.openPage();
+    expect(await controller.openUntouched(blogId, untouched!)).toBe(true);
+    expect(controller.status).toBe("ready");
+    expect(controller.diagramName).toBe("Blog");
+    expect(controller.hasUnsavedChanges).toBe(false);
+    expect(controller.saveStatus.kind).toBe("never_saved");
+    expect(controller.untouchedDocument).not.toBeNull();
+    expect(await visit.recoveryDrafts.read(blogId)).toBeNull();
+  });
+
+  test("PG-08.12 a changed or saved diagram is not an untouched one", async () => {
+    const visit = browser();
+    const { controller } = await visit.openPage();
+    await controller.openFile(openedBlogFile());
+    await controller.rename("Company blog");
+    expect(controller.untouchedDocument).toBeNull();
+
+    await controller.openFile(openedBlogFile());
+    expect(controller.untouchedDocument).not.toBeNull();
+    await controller.saveAs({ place: "browser", fileName: "" });
+    expect(controller.untouchedDocument).toBeNull();
+    await controller.openSaved(blogId);
+    expect(controller.untouchedDocument).toBeNull();
+  });
+
+  test("PG-08.12 what was saved or changed since goes before it", async () => {
+    const visit = browser();
+    const firstPage = await visit.openPage();
+    await firstPage.controller.openFile(openedBlogFile());
+    const untouched = firstPage.controller.untouchedDocument!;
+    await firstPage.controller.rename("Company blog");
+    firstPage.controller.noteChange();
+    await firstPage.controller.flushDraft();
+    const secondPage = await visit.openPage();
+    expect(await secondPage.controller.openUntouched(blogId, untouched)).toBe(false);
+
+    await firstPage.controller.saveAs({ place: "browser", fileName: "" });
+    expect(await visit.recoveryDrafts.read(blogId)).toBeNull();
+    expect(await secondPage.controller.openUntouched(blogId, untouched)).toBe(false);
+  });
+});
+
 describe("before the diagram moves to an account", () => {
   test("PG-03.4 unsaved changes are kept in the draft, and come back when it opens again", async () => {
     const visit = browser();
