@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { areasFor } from "./changes";
@@ -87,6 +88,7 @@ describe("ci.yml", () => {
       ["rust-tests", "rust"],
       ["js", "js"],
       ["e2e", "js"],
+      ["offline-app", "js"],
       ["performance", "canvas"],
       ["sql", "js"],
       ["server-postgres", "rust"],
@@ -118,6 +120,25 @@ describe("ci.yml", () => {
     expect(real.length).toBeGreaterThan(0);
     for (const step of real) {
       expect(step.if).toBe("env.RUNS_ON_DESKTOP == 'true'");
+    }
+  });
+
+  test("PG-18.1 the offline app job tests two versions, and every other run blocks service workers", () => {
+    const runs = (ciWorkflow.jobs["offline-app"]?.steps ?? []).map((step) => step.run ?? "");
+    const buildPosition = runs.indexOf("bun run build:offline-versions");
+    expect(buildPosition).toBeGreaterThanOrEqual(0);
+    expect(runs.indexOf("bun run test:offline")).toBeGreaterThan(buildPosition);
+    const repositoryFolder = join(import.meta.dir, "..", "..");
+    for (const [configFile, serviceWorkers] of [
+      ["apps/web/playwright.offline.config.ts", "allow"],
+      ["apps/web/playwright.config.ts", "block"],
+      ["apps/web/playwright.docker.config.ts", "block"],
+      ["apps/web/playwright.performance.config.ts", "block"],
+      ["apps/web/playwright.server.config.ts", "block"],
+      ["website/playwright.config.ts", "block"],
+    ] as const) {
+      const config = readFileSync(join(repositoryFolder, configFile), "utf8");
+      expect(config, configFile).toContain(`serviceWorkers: "${serviceWorkers}"`);
     }
   });
 
@@ -537,7 +558,7 @@ describe("ci.yml", () => {
         )
         .map(([jobName, job]) => ({ job: `${file} ${jobName}`, runner: job["runs-on"] })),
     );
-    expect(chromiumJobs.length).toBe(6);
+    expect(chromiumJobs.length).toBe(7);
     for (const chromiumJob of chromiumJobs) {
       expect(chromiumJob.runner, chromiumJob.job).toBe("ubuntu-24.04");
     }

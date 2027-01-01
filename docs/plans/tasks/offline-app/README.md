@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2027-01-01.
-- [ ] Part 1 Manifest, and a site to test with
+- [x] Part 1 Manifest, and a site to test with (2027-01-01; CI on its commit still open)
 - [ ] Part 2 The worker keeps its files
 - [ ] Part 3 A new version
 - [ ] Part 4 Everything without a network
@@ -94,9 +94,16 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 6.
-- For part 1: start from this README and the part's Code section.
+- Done: part 1. The static build gets `manifest.webmanifest`, `web-app-icons/` and the page's link from `staticFilesAdapter` in `apps/web/vite.config.ts` (functions in `apps/web/src/lib/web-app-manifest.ts`); a server's build gets none. `version.name` is the release tag and the commit, or the version without git (D6). The CI job `offline app` builds two versions and runs `playwright.offline.config.ts`; every other Playwright run blocks service workers.
+- Run on the laptop, all passing: eslint and prettier on the changed files, the unit tests of the manifest, the icon script and the CI workflows, and the test server by hand with made-up builds. The two builds and every Playwright test have not run yet: CI on part 1's commit is open.
+- Left: parts 2 to 6. Part 2 first reads the check runs of part 1's commit and fixes what failed. Most likely to need it, since nothing could try them here: `Page.getInstallabilityErrors` in the persistent context with `channel: "chromium"` (`manifest.spec.ts`), and the name of the PDF worker's file, which `build-two-versions.ts` looks for.
+- For the adviser: the job `offline app` is new, so `bun scripts/ci/sync-required-checks.ts 1542 --apply` has to run once its checks have passed.
+- For the next parts:
+  - `import { test, expect } from "./offline-app-test"` gives each test `appServer` with the first version running; `appServer.switchTo(appVersions.second.buildFolder)`, `failFile(pattern or null)`, `stop()`, `start(folder)` on the same port, and `requests`. Locally both builds go to `apps/web/dist/offline-app/`.
+  - The server sends `Cache-Control: max-age=600`, as GitHub Pages does, so a worker that fetches through the browser's cache can get a file of the old version after `switchTo`.
+  - The worker that writes the diagram's PDF is a bundle of its own that the commit does not change: the tests' build (`tests/offline/vite-version.config.ts`) puts the version's name in it, so its file has another name in each version, and the build stops if not (PG-18.5).
+  - Manifest and icons are written after SvelteKit has made its list of files, so `$service-worker` does not name them: part 2 decides whether the worker keeps them.
+  - The origin trial's token is in the page but not in `version.name`: a deploy that changes the token alone is no new version.
 - Decisions: D1 to D9.
-- Files: none yet.
+- Files: `apps/web/src/lib/web-app-manifest.ts`, `apps/web/web-app-icons/`, `scripts/draw-web-app-icons.ts`, `apps/web/vite.config.ts`, `apps/web/playwright.offline.config.ts`, `apps/web/tests/offline/`, `apps/web/tests/server/no-app-manifest.spec.ts`, `website/tests/e2e/no-app-manifest.spec.ts`, `.github/workflows/ci.yml`.
 - Open questions: none.

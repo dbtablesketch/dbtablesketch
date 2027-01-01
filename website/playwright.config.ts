@@ -78,6 +78,9 @@ export default defineConfig({
   use: {
     baseURL: siteUrl.origin,
     trace: "retain-on-failure",
+    // The app's worker has its own tests (apps/web/playwright.offline.config.ts). Here it would answer
+    // requests in the site's place.
+    serviceWorkers: "block",
     // The app's first-visit question (PG-11.4) is answered, so it never covers the app's pages.
     storageState: answeredInBothApps(siteUrl.origin),
   },

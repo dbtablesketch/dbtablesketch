@@ -132,6 +132,7 @@ describe("WebAssembly build in CI", () => {
     for (const [jobName, buildCommand] of [
       ["js", "bun run check"],
       ["e2e", "bun run test:e2e"],
+      ["offline-app", "bun run build:offline-versions"],
       ["performance", "bun run test:performance"],
       ["server-e2e-build", "bun run build:server"],
       ["server-e2e", "bun run test:server-e2e"],

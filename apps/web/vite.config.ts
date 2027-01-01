@@ -5,7 +5,7 @@
 // (`bun run build:server`, served from `/`).
 /// <reference types="vitest/config" />
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,6 +19,12 @@ import { readUserDocs } from "../../scripts/user-docs-file.ts";
 import { appModeFromBuildSetting } from "./src/lib/app-mode.ts";
 import { withOriginTrialToken } from "./src/lib/origin-trial.ts";
 import { withRobotsOfSite } from "./src/lib/page-robots.ts";
+import {
+  webAppIconsFolder,
+  webAppManifest,
+  webAppManifestFile,
+  withManifestLink,
+} from "./src/lib/web-app-manifest.ts";
 
 const appPackage = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as {
   version: string;
@@ -179,8 +185,28 @@ function buildSourceValues(): { commit: string; releaseTag: string } {
 }
 
 /**
- * The static files with one page for every address, which gets the origin trial's token if set, and
- * `noindex` in the beta's site.
+ * The build's name for SvelteKit and for the worker of the installed app (PG-18.3): the release tag
+ * and the commit, or the version where neither is known. SvelteKit's own default is the time, with
+ * which a second build of the same commit would be a new version with nothing new in it.
+ */
+function buildVersionName({ commit, releaseTag }: { commit: string; releaseTag: string }): string {
+  return [releaseTag, commit].filter((part) => part !== "").join("-") || appPackage.version;
+}
+
+/** Puts the manifest and its icons in the written build (PG-18.1), and gives the page with its link. */
+function withWebAppManifest(page: string, buildFolder: string): string {
+  const iconsFolder = fileURLToPath(new URL(`./${webAppIconsFolder}`, import.meta.url));
+  cpSync(iconsFolder, `${buildFolder}/${webAppIconsFolder}`, { recursive: true });
+  writeFileSync(
+    `${buildFolder}/${webAppManifestFile}`,
+    `${JSON.stringify(webAppManifest(basePath), null, 2)}\n`,
+  );
+  return withManifestLink(page, basePath);
+}
+
+/**
+ * The static files with one page for every address, which gets the origin trial's token if set,
+ * `noindex` in the beta's site, and in static mode alone the manifest that lets it be installed.
  */
 function staticFilesAdapter(): Adapter {
   const staticFiles = adapter({ fallback: "index.html" });
@@ -189,9 +215,14 @@ function staticFilesAdapter(): Adapter {
     async adapt(builder) {
       await staticFiles.adapt(builder);
       const token = process.env.PUBLIC_ORIGIN_TRIAL_TOKEN ?? "";
-      const pageFile = fileURLToPath(new URL("./build/index.html", import.meta.url));
+      const buildFolder = fileURLToPath(new URL("./build", import.meta.url));
+      const pageFile = `${buildFolder}/index.html`;
       const writtenPage = readFileSync(pageFile, "utf8");
-      const page = withOriginTrialToken(withRobotsOfSite(writtenPage, basePath), token);
+      const sitePage = withRobotsOfSite(writtenPage, basePath);
+      const page = withOriginTrialToken(
+        appMode === "static" ? withWebAppManifest(sitePage, buildFolder) : sitePage,
+        token,
+      );
       if (page !== writtenPage) {
         writeFileSync(pageFile, page);
       }
@@ -211,6 +242,7 @@ export default defineConfig({
       adapter: staticFilesAdapter(),
       // Absolute asset paths: deep links (and the ?route= restore) load the app from any path.
       paths: { base: basePath as "" | `/${string}`, relative: false },
+      version: { name: buildVersionName(sourceValues) },
     }),
   ],
   worker: {
