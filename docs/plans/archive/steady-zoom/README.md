@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue steady-zoom part N from docs/plans/tasks/steady-zoom/README.md.
+Continue steady-zoom part N from docs/plans/archive/steady-zoom/README.md.
 ```
 
 The session then:
@@ -106,5 +106,5 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Left: for the adviser: read both there, merge, and fold.
 - Changelog: no line (D2); following somebody is itself new under Unreleased.
 - Decisions: D1 to D4.
-- Files: `.github/workflows/speed-samples.yml` (removed), `scripts/ci/workflow-gates.test.ts`, `docs/plans/11-ui-architecture.md`, `docs/plans/tasks/steady-zoom/README.md`.
+- Files: `.github/workflows/speed-samples.yml` (removed), `scripts/ci/workflow-gates.test.ts`, `docs/plans/11-ui-architecture.md`, `docs/plans/archive/steady-zoom/README.md`.
 - Open questions: none.

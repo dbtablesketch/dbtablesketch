@@ -8,7 +8,7 @@ A step of the zoom no longer makes the browser style every table, line and colum
 
 1. This plan's README.
 2. `apps/web/src/lib/features/canvas/canvas-view.svelte`: `styledZoom` (line 235 and 294), the style of the outer element (2868) and the dots (3141 to 3150).
-3. The lines about RT-08.7 in `docs/plans/tasks/steady-speed/README.md` (`grep -n`).
+3. The lines about RT-08.7 in `docs/plans/archive/steady-speed/README.md` (`grep -n`).
 4. The files the Code section names.
 
 ## Known facts
