@@ -547,6 +547,7 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   ticked, 1459 / 1459; archived.
 - 2027-01-01: The check of the live site found a page view that Google sends by itself, with a diagram's
   id (#1582). The counting is off until the fix, which the real container passed, is in `develop`.
+- 2027-01-01: The browser app's logo leads back to the website, as the owner missed it (#1584).
 - 2027-01-02: #1594 on `fix/mysql-conversion`: SQL of a PostgreSQL diagram switched to MySQL or MariaDB
   (UUID defaults, order of a foreign key's columns, checks on the counter, sample times with an offset).
   The CI job `sql` now runs every template switched to both. Pull request #1595 is open.

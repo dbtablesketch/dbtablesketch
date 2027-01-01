@@ -9,6 +9,8 @@ function describeDashboardTableCount(count: number): string {
 
 export const messages = {
   appName: "DBTableSketch",
+  website: "Website",
+  toWebsite: "Go to the DBTableSketch website",
   tagline: "Design database diagrams by drawing or by writing DBML.",
   versionLabel: (version: string, channel: string) => `Version ${version} (${channel})`,
   toggleTheme: "Toggle light and dark theme",

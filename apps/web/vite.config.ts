@@ -27,6 +27,7 @@ import { hasOfflineAppFromBuildSetting } from "./src/lib/features/offline-app/of
 import { googleIdsOfBuild } from "./src/lib/features/usage-analytics/usage-analytics-setting.ts";
 import { withOriginTrialToken } from "./src/lib/origin-trial.ts";
 import { withRobotsOfSite } from "./src/lib/page-robots.ts";
+import { withSharingTags } from "./src/lib/page-sharing-tags.ts";
 import { webAppIconsFolder } from "./src/lib/web-app-icons.ts";
 import {
   webAppManifest,
@@ -226,8 +227,8 @@ function listFilesInServiceWorker(buildFolder: string): void {
 
 /**
  * The static files with one page for every address, which gets the origin trial's token if set,
- * `noindex` in the beta's site, and in static mode alone the manifest that lets it be installed and
- * the service worker's list of files.
+ * `noindex` in the beta's site, and in static mode alone the manifest that lets it be installed, the
+ * tags of shared links in the website's app and the service worker's list of files.
  */
 function staticFilesAdapter(): Adapter {
   const staticFiles = adapter({ fallback: "index.html" });
@@ -241,7 +242,9 @@ function staticFilesAdapter(): Adapter {
       const writtenPage = readFileSync(pageFile, "utf8");
       const sitePage = withRobotsOfSite(writtenPage, basePath);
       const page = withOriginTrialToken(
-        appMode === "static" ? withWebAppManifest(sitePage, buildFolder) : sitePage,
+        appMode === "static"
+          ? withSharingTags(withWebAppManifest(sitePage, buildFolder), basePath)
+          : sitePage,
         token,
       );
       if (page !== writtenPage) {
