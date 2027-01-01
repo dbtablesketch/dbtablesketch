@@ -75,7 +75,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 In the design preview (2027-01-01; Playwright, axe and the pictures run in CI, not read yet)
 - [x] Part 2 Kept on the server (2027-01-01; no Rust was compiled on the laptop and CI is not read yet)
 - [x] Part 3 Whose key a question uses (2027-01-01; no Rust was compiled on the laptop and CI is not read yet)
-- [ ] Part 4 In the app
+- [x] Part 4 In the app (2027-01-01; lint, types and unit tests pass on the laptop, Playwright and the small Rust change run in CI, not read yet)
 - [ ] Part 5 Keyboard, the whole way, and ready
 
 ## Decisions
@@ -97,23 +97,23 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D15 (2027-01-01, part 3): a failure has the same code with both keys, and `message_for(KeyOwner)` gives the sentence. Reason: part 1's panel looks its words up by the code and the owner (`ownKeyProblems`).
 - D16 (2027-01-01, part 3): a question without `key_owner` counts as `instance`. Reason: an editor from before own keys asked for that consent, and it is refused with `provider_changed` where an own key would be used.
 - D17 (2027-01-01, part 3): a person's test request takes a place among the open answers. Reason: one at a time for a person, not beside a question, and never more connections to providers than AI-11.7 allows, since any account can send one. A failed test is not kept, as the admin's is not.
+- D18 (2027-01-01, part 4): the session has `can_use_own_ai_key: true` also beside an assistant with the instance's key, while own keys are allowed. Without it the panel names no key owner and has no Change. Reason: with own keys off, Change would lead to a section that is not there, and the panel stays as it was before this task.
+- D19 (2027-01-01, part 4): the key's field is a text field that shows dots (`isSecret` of `account-form-field.svelte`), not a password field. Reason: browsers offer to keep what is typed into a password field, whatever `autocomplete` says.
+- D20 (2027-01-01, part 4): the agreement for one's own key has a name of its own in the browser's storage, by account and host; the instance's keeps its name. After `provider_changed` the panel always asks again, also for a host that was agreed to before; after a reload it goes by what is stored.
+- D21 (2027-01-01, part 4): the admin's switch and list have a client of their own, `own-key-rules-client.ts`, beside the assistant's settings. Reason: each change of them is saved at once, and their state is a state of its own (D7).
 
 ## Handoff
 
-- Done: part 3, whose key a question uses. The rule is `KeySituation::choose` in `own_keys/key_choice.rs` (all 16 cases in a table test), and `AnsweringService::assistant_now(user_id)` is the one place that begins a question with it. An own key's provider is made only by `OwnKeyService` (`key_now`, `provider_for_test`), with the server's bounds (D5). Its messages and tokens are not counted, its failures go to the person's row, and `POST /api/account/assistant-key/test` sends the test.
-- Tests: `own_ai_key_questions.rs` (AI-13.3 to AI-13.7), `own_ai_key_test_request.rs` (AI-13.8), a question and a test in `own_ai_key_secrets.rs`, the sentences in `assistant_failures.rs`; steps in `tests/common/own_key_steps.rs`. Both new files are in the list of `server-tests-on-both-databases.ts`.
-- Fixed first, in three commits of their own: CodeQL's two alerts on part 2, about the name of a label in `own_ai_key_secrets.rs`, and WS-03.4, which wants every setting of the server on `docs/wiki/self-hosting/configuration.md`: the two of own keys are there now; and part 1's `own-ai-key-preview.spec.ts`, whose pages led to Sign in, since the page was never signed in. Its pictures and axe are first seen in the next run.
-- CI on part 2's commit `f279f076`: its Rust compiled, clippy and every server test passed on SQLite and PostgreSQL 15. What failed there is the three fixes above.
-- Checked on the laptop: `cargo fmt` and prettier alone. Not run yet: every Rust check on this part's commit. It was never compiled, so part 4 reads CI on it first and fixes what failed.
-- Checked by the adviser on the commits, the files, the list of the tests for both databases and the CI of `f279f076`; the Rust of part 3 itself was never compiled.
-- Left: parts 4 and 5.
-- For part 4, the wire (all in `09-core-interface.md`):
-  - `GET /api/auth/session` has `assistant.key_owner` (`own` or `instance`), and without an assistant `can_use_own_ai_key: true` when a key would help, which is what "Use your own AI key" needs. `messages_left` is never there with `own`.
-  - A question has to send `key_owner` beside `provider_host`; until the app does, a person with an own key gets `provider_changed`.
-  - The test answers 409 `assistant_answering` also while a question is open, and 422 `key_required`, or `invalid_fields` with `provider`, for a key that cannot be used. The server's sentences for the step `connect` speak of an address, which a person never enters: use words of the app there.
-  - Show the switch "Use the server's AI" whenever `uses_instance` is true, also with `instance_provider` null, where the section hides it now: else nobody could switch back (D14).
-- For part 4, from before: the names of the answers are in `09-core-interface.md`. `own_keys_off` comes without a key too, so hide the section when it comes with `key_set` false. Show `is_encrypted` (D9). A refused list of the admin has one error, under `own_key_addresses`. Give `AssistantSection` its `ownKeyRules`, `AssistantPanel` its `keySettingsAddress`, and use `assistantMessages.ownKeyProblems`. The menu entry is only in the AI menu and the command palette, and a phone has no AI button. No CHANGELOG line yet, since no user sees it.
+- Done: part 4, in the app. `/settings/account` has the section above Session (`own-key-start-section.svelte`), `/settings/instance` the switch and the list, the AI menu and the command palette Use your own AI key where there is no assistant, and the panel whose key it is with Change. Both lead to `/settings/account#own-ai-key`, where the heading takes the focus.
+- Merged develop first (`8e1ec3ea`), one conflict in `preview-editor.svelte`, both sides kept.
+- CI on `8e1ec3ea`: part 3's Rust compiles, clippy and every server test passed on SQLite and PostgreSQL 15, so nothing of it was mended. This part's push cancelled the rest of that run, so the Playwright tests of part 1 (`own-ai-key-preview.spec.ts`) are not seen yet either.
+- Changed on the server, small: `ProviderNow.are_own_keys_allowed` for D18, with its line in `ai_13_5_off_or_without_its_address_...` and in `09-core-interface.md`. It was formatted and not compiled on the laptop.
+- Section: hidden while own keys are off and there is no key; a line for a provider without encryption (D9); the switch also while `uses_instance` is on and the server has no AI (D14); own words for a failed test at `connect`, `tls` and a missing model, where the server speaks of the address (`ownAiKeyMessages.failedTest`). The preview has two states more, `not-encrypted` and `uses-missing-server`.
+- Panel: `ownKeyProblems` has `assistant_request_refused` and `not_found` too, the second for a key that rests while the server has no AI. What was left of the instance's messages goes when the key owner changes.
+- Tests, Playwright: `own-ai-key.spec.ts` (AI-13.1, AI-13.4, AI-13.8), `own-ai-key-changes.spec.ts` (AI-13.4, AI-13.5), `own-ai-key-off.spec.ts` (AI-13.5, AI-13.6), steps in `own-ai-key-steps.ts`. `assistant-off.spec.ts` now turns own keys off by the environment, since with them on the AI menu has the entry (AI-01.4 as it is worded).
+- Checked on the laptop: eslint on the changed files, svelte-check on the whole app, and the unit tests of `assistant/`, `assistant-settings/`, the changed clients and the storage names. Not run yet: every Playwright test, the size budget and the Rust checks on this part's commit. Part 5 reads CI on it first.
+- Left: part 5. No CHANGELOG line and no row in the landing page's comparison yet: both are in part 5's Code.
 - For the owner to look at: the words of the section, and the example models `gpt-6.2-sol` and `claude-sonnet-5-6`, which get old.
-- Decisions: D1 to D17.
-- Files: `answering.rs`, `usage.rs`, `failure.rs`, `provider.rs`, `test_request.rs`, `dto.rs`, `settings.rs`, `service.rs`, `handlers.rs` and `own_keys/` of `features/assistant/`, `handlers.rs` and `dto.rs` of `features/auth/`, `error.rs`, and the tests above.
+- Decisions: D1 to D21.
+- Files: `features/assistant/`, `features/assistant-settings/`, `features/accounts/account-page.svelte`, `account-start-page.svelte` and `account-form-field.svelte`, `server-api/own-ai-key-client.ts`, `own-key-rules-client.ts`, `shown-provider-client.ts` and `assistant-client.ts` of `apps/web/src/lib/`; `answering.rs` of the server; the tests above.
 - Open questions: none.
