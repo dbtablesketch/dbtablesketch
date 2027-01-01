@@ -19,6 +19,11 @@ Everybody can see what the user docs do not say yet.
 - The test holds only from the last part on: until then the list has a third kind, `"missing"`, that the last part takes out of the test.
 - Features that a user needs nothing of are the build's and the repository's: CR, PF, DR but for the update check, much of TH and WS. A reason is one short sentence, and features of one kind may share it.
 - Work through the list by the files of `docs/plans/acceptance/`, one after another, and commit after each: the session must not hold all of them at once.
+- First bring the features in, in this order: `git merge feat/merge-changes -m "chore:[#1270] merge feat/merge-changes into feat/stable-release"` (it has develop `31776712` in it), then `git merge feat/guided-tour -m "chore:[#1270] merge feat/guided-tour into feat/stable-release"` (it has the offline app). Conflicts are known in `app.d.ts`, `vite.config.ts` and the comment of `performance-budgets.json`: keep both sides, `bun run dev` with the preview and the published builds without it, and run the unit tests of the setting and of the offline app's setting after it. This branch merges last, so change nothing that the others brought.
+- With that every feature of 1.0.0 is on this branch but `steady-zoom` and `duplicate-relationship-lines`, which need no docs.
+- **Commit, and do not push**, and do not wait for CI: run 53106711026 (Windows and macOS) is open. Look at it once right before you end and mend what has failed.
+- A double click on a `.dbts.json` file opens nothing in the installed app with Chromium as it is (Handoff of `offline-app`): the list has no docs for it, with that reason.
+- The list is long: work file by file through `docs/plans/acceptance/` and commit after each, as the part says.
 
 ## Code
 
