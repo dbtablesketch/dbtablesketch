@@ -49,6 +49,23 @@ describe("the name of a tag's built app", () => {
     expect(taggedAppName("a1", withoutWorker)).not.toBe(taggedAppName("a1", environment));
   });
 
+  test("WS-11.1 the app with the IDs of the usage analytics is another build", () => {
+    const googleIds = { containerId: "GTM-FIXTURE", measurementId: "G-FIXTURE" };
+    const counted = appBuildEnvironment("/dbtablesketch", "stable", "", googleIds);
+    expect(counted).toEqual({
+      ...environment,
+      PUBLIC_GOOGLE_TAG_MANAGER_ID: "GTM-FIXTURE",
+      PUBLIC_GOOGLE_ANALYTICS_ID: "G-FIXTURE",
+    });
+    const otherIds = { ...googleIds, measurementId: "G-OTHER" };
+    const names = [
+      taggedAppName("a1", environment),
+      taggedAppName("a1", counted),
+      taggedAppName("a1", appBuildEnvironment("/dbtablesketch", "stable", "", otherIds)),
+    ];
+    expect(new Set(names).size).toBe(names.length);
+  });
+
   test("WS-04.2 a deploy takes only a build with its own token, a pull request any of them", () => {
     const deployKeys = taggedAppCacheKeys("a1", "token");
     const pullRequestKeys = taggedAppCacheKeys("a1", "");

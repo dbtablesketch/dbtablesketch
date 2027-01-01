@@ -33,7 +33,9 @@ test("the sitemap has every page once, and Download only while there is one", ()
     referencePages: [],
   });
   expect(withRelease.map((page) => page.url)).toEqual(
-    ["/", "/download/", "/changelog/", "/docs/", "/docs/getting-started/"].map(pageAddress),
+    ["/", "/download/", "/changelog/", "/privacy/", "/docs/", "/docs/getting-started/"].map(
+      pageAddress,
+    ),
   );
   expect(withRelease[1]!.lastModified).toBe("2026-12-29");
 

@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2027-01-01.
 - [x] Part 1 What may be sent (2027-01-01; CI on its commit still open)
-- [ ] Part 2 On the website
+- [x] Part 2 On the website (2027-01-01; CI on its commit still open)
 - [ ] Part 3 In the app
 - [ ] Part 4 The container, and ready
 
@@ -86,22 +86,32 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D8 (2027-01-01, part 1): the beta's site and app keep an answer of their own, under `next-dbtablesketch.usage-choice`. Reason: WS-04.2, the two share no stored name.
 - D9 (2027-01-01, part 1): a docs page is counted only when its path is in the list the site's build gives the sender (`docsPaths`), not in a list written by hand. Reason: an unknown path under `/docs/` could be anybody's words, and a new docs page should need no change here.
 - D10 (2027-01-01, part 1): WS-02.2 stays ticked with its new words. Reason: WS-02 is Accepted, and an unticked criterion would fail the acceptance check; its test still proves what it says without IDs.
+- D11 (2027-01-01, part 2): `/privacy/` and its footer link are in every build of the site. Without the IDs the page says that Google Analytics is not used. Reason: a deploy is right before and after the owner fills the IDs in, and the sitemap and links stay the same.
+- D12 (2027-01-01, part 2): the builds read `GOOGLE_TAG_MANAGER_ID` and `GOOGLE_ANALYTICS_ID` through `scripts/google-ids.ts` and pass them on as `NEXT_PUBLIC_...` and `PUBLIC_...` only when both are IDs. They are in the name of the tagged app's build, so once they are set a pull request builds the stable app without them itself and no longer takes the one `develop` kept.
 
 ## Handoff
 
-- Done: part 1. `packages/usage-analytics` holds the choice, the lists, the sender and the container's loader, with 21 unit tests for WS-11.1 to WS-11.4. WS-11 is in the plan docs (D41 in `04-decisions.md`), all six criteria unticked.
-- Checked on the laptop: the package's tests, the new tests in the app and on the website, the tests of the acceptance, wiki and roadmap scripts, eslint on the new files, `bun scripts/acceptance.ts` (no problem). Not run: any type check, builds, Playwright. CI on part 1's commit is still open, and the commit before it (`3020168b`) had checks queued: read both first.
-- Checked by the adviser on 2027-01-01: the package, its tests, the criteria and D41 were read; nothing of it has run in CI yet
-- Left: parts 2 to 4.
-- For parts 2 and 3, how it is used:
+- Done: parts 1 and 2. The website asks once when the page is idle (`website/components/usage/`), counts its pages by `countedPageName`, and has `/privacy/` with the button that changes the choice. The workflow gives the IDs to both builds only on a deploy.
+- Checked on the laptop: eslint on the changed TypeScript, the package's 21 tests, and the changed unit tests of the scripts and the website. Not run: type checks, any Next build, Playwright (`usage-question.spec.ts` on the new fixture build `with-usage-analytics`, `usage-question-absent.spec.ts` on the builds with and without a release, the changed WS-02.2 test). Nobody has looked at the bar in a browser yet.
+- CI: part 1's commit `6ab723b3` had no failed check when part 2 was pushed, but many were still queued, and the push cancels them. Read the check runs of part 2's commit first: type checks, the `js` job's size and `website build`.
+- Left: parts 3 and 4.
+- For part 3:
+  - The app's build gets `PUBLIC_GOOGLE_TAG_MANAGER_ID` and `PUBLIC_GOOGLE_ANALYTICS_ID` in static mode, from `appBuildEnvironment`; without IDs they are not there at all. Check them with `googleIdsOf` again.
   - `googleIdsOf(containerId, measurementId)` gives null for a missing or `not-set` ID: then show and load nothing.
-  - `visitorOf(window, storageName)`, then `shouldAsk`, `readChoice` and `keepChoice`. The app's name is `appUsageChoiceName` (`apps/web/src/lib/features/usage-analytics/usage-choice-name.ts`), the website's is `usageChoiceName`, with `next-` in front in the beta (D8).
-  - Accept: `keepChoice`, `loadContainer(window, ids, choice)`, then `countPage` for the page that is open. No thanks or taking it back: `keepChoice`, then `stopUsageAnalytics(window, ids)`.
-  - `createUsageSender({ page: window, choice, referrer: document.referrer, docsPaths })` once per load; `choice` is a function that reads the kept answer each time.
-  - Another tab that is open when the choice is taken back sends no page or action any more, but Google's own tag there is not stopped: listen to the `storage` event and call `stopUsageAnalytics` there too (WS-11.3, at once).
-- For part 3: the actions and kinds are in `usage-names.ts`; `diagram created` has the dialect, and a template is `template opened` with its id. A test compares them with the app's own lists.
-- For part 4: what is handed over is `measurement_id`, then `page_counted` with `page_name`, `page_address`, `page_referrer`, and `action_counted` with `action_name`, `action_kind`. There is no title, so the tag's page title should be `page_name`. `page_referrer` is "" when there is nothing to tell: check that Google's tag does not fall back to `document.referrer` then (verify), since in the app that could be an address of our own with a diagram's id.
+  - `visitorOf(window, storageName)`, then `shouldAsk`, `readChoice` and `keepChoice`. The app's name is `appUsageChoiceName` (`apps/web/src/lib/features/usage-analytics/usage-choice-name.ts`).
+  - Accept: `keepChoice`, `loadContainer(window, ids, choice)`, then `countPage` for the open page. Taking it back: `keepChoice`, then `stopUsageAnalytics(window, ids)`.
+  - `createUsageSender({ page: window, choice, referrer: document.referrer })` once per load; `choice` is a function that reads the kept answer each time.
+  - Pattern to follow: `website/lib/usage/usage-choice-store.ts` (listens to `storage` for other tabs and `pageshow` for Back, and takes an answer the browser does not keep as No thanks until the next load) and `website/components/usage/usage-visit.tsx` (stops only when the choice was accepted before).
+  - Use the website's words: "May we count which pages and tools you use, with Google Analytics and its cookies?", Accept, No thanks, and What is counted, which leads to `/privacy/`.
+  - `/privacy/` already says that the app counts from the same answer and that actions are counted: both are true only once part 3 is in.
+  - The website's e2e tests answer the question with No thanks in both apps (`first-visit-in-both-apps.ts`). The app's own e2e builds have no IDs.
+  - The actions and kinds are in `usage-names.ts`; `diagram created` has the dialect, and a template is `template opened` with its id. A test compares them with the app's own lists.
+- For part 4:
+  - What is handed over is `measurement_id`, then `page_counted` with `page_name`, `page_address`, `page_referrer`, and `action_counted` with `action_name`, `action_kind`. There is no title, so the tag's page title should be `page_name`. `page_referrer` is "" when there is nothing to tell: check that Google's tag does not fall back to `document.referrer` then (verify), since in the app that could be an address of our own with a diagram's id.
+  - `/privacy/` promises only these. The owner's steps must turn off Enhanced measurement in the Google Analytics data stream, which by itself counts scrolls, outbound links and searches from the page's real address, and keep Google signals off.
+  - `/privacy/` names two cookies, `_ga` and `_ga_<ID>`, for up to two years, by Google's help page (answer 11397207).
+- For the adviser: the beta under `/next/` keeps its own answer (D8), but its pages are counted under the same names and addresses as the stable site's, since the lists have no channel. Say so if the two should be told apart.
 - For the adviser: `roadmap-issue-numbers.json` names #1568 for WS-11 (the sync's state may lack the hash and the item), so the next sync makes no double. It replaces the title and text of #1568 by the plan's and puts it on the board. `PROGRESS.md` still says 339 features and 1453 criteria; it is 340 and 1459.
-- Decisions: D1 to D10.
-- Files: `packages/usage-analytics/`, `apps/web/src/lib/features/usage-analytics/`, `website/lib/usage-site-origin.test.ts`, and the plan docs.
+- Decisions: D1 to D12.
+- Files: `packages/usage-analytics/`, `scripts/google-ids.ts`, `website/lib/usage/`, `website/components/usage/`, `website/app/privacy/`, `website/tests/e2e/usage-question*.spec.ts`, `.github/workflows/website.yml`, `apps/web/src/lib/features/usage-analytics/`, and the plan docs.
 - Open questions: none.

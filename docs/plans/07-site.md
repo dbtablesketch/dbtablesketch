@@ -39,6 +39,7 @@ and work like SendMock's. The app stays Svelte.
 | `/docs/` | User docs | since the first public release; they describe what works today (owner, 2026-12-25) |
 | `/app/` | The real app in static mode (works fully in the browser) | first public release |
 | `/changelog/` | What each GitHub release added, read when the site is built (`CHANGELOG.md` before the first release) | first public release |
+| `/privacy/` | What the usage analytics counts, its cookies and the choice (WS-11); without the IDs it says that nothing is counted | 1.0.0 |
 | `/download/` | Self-host install: Docker, binaries per OS, detected OS first | Phase 1b |
 | `/api/` | REST API reference made from the shown release's OpenAPI document (WS-08) | Phase 4, with the first release that has it |
 | `/mcp/` | MCP tools reference made from the shown release's tool list, with the setup texts (WS-08) | Phase 4, with the first release that has it |

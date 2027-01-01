@@ -12,13 +12,8 @@ export {
   type UsageChoice,
   type Visitor,
 } from "./choice";
-export {
-  googleIdsOf,
-  loadContainer,
-  stopUsageAnalytics,
-  type ContainerPage,
-  type GoogleIds,
-} from "./load-container";
+export { googleIdsOf, type GoogleIds } from "./google-ids";
+export { loadContainer, stopUsageAnalytics, type ContainerPage } from "./load-container";
 export { createUsageSender, type UsageSender, type UsageSenderOptions } from "./send-usage";
 export {
   actionNames,

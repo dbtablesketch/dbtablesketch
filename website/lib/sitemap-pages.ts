@@ -23,6 +23,7 @@ export function sitemapPages({
     { url: pageAddress("/") },
     ...(hasDownloadPage ? [{ url: pageAddress("/download/"), ...releaseDate }] : []),
     { url: pageAddress("/changelog/"), ...releaseDate },
+    { url: pageAddress("/privacy/") },
     ...referencePages.map(({ path }) => ({ url: pageAddress(path), ...releaseDate })),
     ...docsPaths.map((path) => ({ url: pageAddress(path) })),
   ];

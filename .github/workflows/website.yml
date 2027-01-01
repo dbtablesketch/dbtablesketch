@@ -114,6 +114,8 @@ jobs:
         env:
           PAGES_BASE_PATH: /
           PUBLIC_ORIGIN_TRIAL_TOKEN: ${{ needs.changes.outputs.is_deploy == 'true' && vars.ORIGIN_TRIAL_TOKEN || '' }}
+          GOOGLE_TAG_MANAGER_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_TAG_MANAGER_ID || '' }}
+          GOOGLE_ANALYTICS_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_ANALYTICS_ID || '' }}
       - if: needs.changes.outputs.website == 'true' && steps.tagged_app.outputs.key != ''
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -126,6 +128,8 @@ jobs:
         env:
           PAGES_BASE_PATH: /
           PUBLIC_ORIGIN_TRIAL_TOKEN: ${{ needs.changes.outputs.is_deploy == 'true' && vars.ORIGIN_TRIAL_TOKEN || '' }}
+          GOOGLE_TAG_MANAGER_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_TAG_MANAGER_ID || '' }}
+          GOOGLE_ANALYTICS_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_ANALYTICS_ID || '' }}
           TAGGED_APP_CACHE: ${{ runner.temp }}/tagged-apps
       - if: needs.changes.outputs.website == 'true'
         name: Install Chromium for Playwright
@@ -140,6 +144,9 @@ jobs:
           # The token of Chrome's origin trial for the tools of an agent (decision D35), which the
           # owner registers for the website's address. Without the variable the page has none.
           PUBLIC_ORIGIN_TRIAL_TOKEN: ${{ needs.changes.outputs.is_deploy == 'true' && vars.ORIGIN_TRIAL_TOKEN || '' }}
+          # The usage analytics (WS-11.1): only a deploy has the IDs, and `not-set` counts as none.
+          GOOGLE_TAG_MANAGER_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_TAG_MANAGER_ID || '' }}
+          GOOGLE_ANALYTICS_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_ANALYTICS_ID || '' }}
           # The build reads the shown release from the Releases API (WS-07.1).
           GITHUB_TOKEN: ${{ github.token }}
           TAGGED_APP_CACHE: ${{ runner.temp }}/tagged-apps

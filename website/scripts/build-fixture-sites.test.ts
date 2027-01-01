@@ -34,6 +34,7 @@ describe("fixture site builds", () => {
       "without-release": null,
       "with-reference": "0.1.0-beta.1",
       "with-one-reference": "0.1.0-beta.1",
+      "with-usage-analytics": null,
     });
 
     const folderNames = fixtureSiteBuilds.map((build) => build.siteFolderName);
@@ -52,6 +53,12 @@ describe("fixture site builds", () => {
       "without-release": [false, false],
       "with-reference": [true, true],
       "with-one-reference": [false, true],
+      "with-usage-analytics": [false, false],
     });
+  });
+
+  test("WS-11.1 one build alone has the IDs of the usage analytics", () => {
+    const countedBuilds = fixtureSiteBuilds.filter((build) => build.googleIds !== undefined);
+    expect(countedBuilds.map((build) => build.projectName)).toEqual(["with-usage-analytics"]);
   });
 });

@@ -2,9 +2,7 @@
 // to WS-11.3). The container reads the measurement ID from the page's data, so its file in the
 // repository names none (D41).
 import type { UsageChoice } from "./choice";
-
-/** The container (`GTM-...`) and the measurement ID of Google Analytics (`G-...`). */
-export type GoogleIds = { containerId: string; measurementId: string };
+import { type GoogleIds, googleIdsOf } from "./google-ids";
 
 /** The parts of a window that are needed. */
 export type ContainerPage = {
@@ -14,17 +12,6 @@ export type ContainerPage = {
 };
 
 const scriptElementId = "usage-analytics-container";
-
-/** Both IDs, or null when one is missing or has another form, such as `not-set` (WS-11.1). */
-export function googleIdsOf(
-  containerId: string | undefined,
-  measurementId: string | undefined,
-): GoogleIds | null {
-  if (!/^GTM-[A-Z0-9]+$/.test(containerId ?? "") || !/^G-[A-Z0-9]+$/.test(measurementId ?? "")) {
-    return null;
-  }
-  return { containerId: containerId!, measurementId: measurementId! };
-}
 
 /** Google's own way to tell a tag something: the `arguments` object, where an array is ignored. */
 function tellGoogle(page: ContainerPage, ...command: unknown[]): void {

@@ -29,6 +29,8 @@ const footerColumns: { heading: string; links: FooterLink[] }[] = [
       { label: "Open the app", href: appUrl, isExternal: true },
       { label: "Download", href: "/download", needsRelease: true },
       { label: "Changelog", href: "/changelog" },
+      // Where the answer to the usage analytics is changed (WS-11.3).
+      { label: "Privacy", href: "/privacy" },
     ],
   },
   {

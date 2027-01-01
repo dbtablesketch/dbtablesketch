@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
-import { googleIdsOf, loadContainer, stopUsageAnalytics } from "./load-container";
+import { googleIdsOf } from "./google-ids";
+import { loadContainer, stopUsageAnalytics } from "./load-container";
 import { handedOver, pageForTests } from "./page-for-tests";
 
 const ids = { containerId: "GTM-ABC1234", measurementId: "G-XYZ9876543" };

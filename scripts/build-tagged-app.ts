@@ -19,6 +19,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
+import { googleIdsEnvironment, googleIdsFromEnvironment } from "./google-ids";
 import {
   gitOutput,
   normalizeBasePath,
@@ -30,18 +31,21 @@ import {
 /**
  * The settings of a version's app, in static mode under the version's own base path. With
  * PUBLIC_OFFLINE_APP=false the app removes its service worker (PG-18.8): named here, so that a tag's
- * app that was kept with the worker is not taken for the one without.
+ * app that was kept with the worker is not taken for the one without. The IDs of the usage analytics
+ * are here for the same reason: with other IDs, or none, it is another build (WS-11.1).
  */
 export function appBuildEnvironment(
   versionBasePath: string,
   appChannel: string,
   offlineAppSetting = process.env.PUBLIC_OFFLINE_APP ?? "",
+  googleIds = googleIdsFromEnvironment(),
 ): Record<string, string> {
   return {
     PUBLIC_BASE_PATH: `${versionBasePath}/app`,
     PUBLIC_APP_MODE: "static",
     PUBLIC_APP_CHANNEL: appChannel,
     ...(offlineAppSetting === "" ? {} : { PUBLIC_OFFLINE_APP: offlineAppSetting }),
+    ...googleIdsEnvironment("PUBLIC_", googleIds),
   };
 }
 

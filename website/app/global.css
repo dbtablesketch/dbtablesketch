@@ -478,6 +478,11 @@
   }
 }
 
+/* What the keyboard reaches is scrolled clear of the question at the bottom (usage-question.tsx). */
+html:has([data-usage-question]) {
+  scroll-padding-bottom: 12rem;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
