@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { isKeyOfMenuOrDialog, matchesShortcut, shortcutMatch } from "./shortcuts.ts";
 
+type Tail<Values extends unknown[]> = Values extends [unknown, ...infer Rest] ? Rest : never;
 type KeyPress = Partial<
   Pick<KeyboardEvent, "key" | "code" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey">
 >;
@@ -379,33 +380,44 @@ describe("isKeyOfMenuOrDialog", () => {
   });
 
   /**
-   * A key pressed in a dialog of this state (the tests run without a browser), and what else is open on
-   * the page.
+   * A key pressed in a menu or dialog of this state (the tests run without a browser), and what else is
+   * open on the page.
    */
-  function isKeyOfDialog(
+  function isKeyOf(
+    role: "menu" | "dialog",
     press: KeyPress & { defaultPrevented?: boolean },
-    dialogState: "open" | "closed",
+    state: "open" | "closed",
     openBehind: "nothing" | "dialog" | "menu" = "nothing",
   ): boolean {
-    class DialogField {
+    const isOpenWith = (openRole: "menu" | "dialog") =>
+      openBehind === openRole || (role === openRole && state === "open");
+    const isOpen: Record<string, boolean> = {
+      "[role=dialog][data-state=open]": isOpenWith("dialog"),
+      "[role=menu][data-state=open]": isOpenWith("menu"),
+    };
+    /** Whether the menu or dialog has every attribute the selector asks for. */
+    const matches = (selector: string) =>
+      (selector.match(/\[[^\]]+\]/g) ?? []).every((attribute) =>
+        [`[role=${role}]`, `[data-state=${state}]`].includes(attribute),
+      );
+    class FieldInside {
       closest() {
-        return { matches: () => dialogState === "closed" };
+        return { matches };
       }
     }
-    const isOpen: Record<string, boolean> = {
-      "[role=dialog][data-state=open]": dialogState === "open" || openBehind === "dialog",
-      "[role=menu][data-state=open]": openBehind === "menu",
-    };
-    vi.stubGlobal("HTMLElement", DialogField);
+    vi.stubGlobal("HTMLElement", FieldInside);
     vi.stubGlobal("document", {
       querySelector: (selector: string) => (isOpen[selector] ? {} : null),
     });
     return isKeyOfMenuOrDialog({
       ...keyPress(press),
-      target: new DialogField(),
+      target: new FieldInside(),
     } as unknown as KeyboardEvent);
   }
 
+  const isKeyOfDialog = (...dialog: Tail<Parameters<typeof isKeyOf>>) =>
+    isKeyOf("dialog", ...dialog);
+  const isKeyOfMenu = (...menu: Tail<Parameters<typeof isKeyOf>>) => isKeyOf("menu", ...menu);
   const saveAs = { key: "S", code: "KeyS", ctrlKey: true, shiftKey: true };
 
   test("NV-09.1 a shortcut in an open dialog stays in the dialog", () => {
@@ -428,5 +440,16 @@ describe("isKeyOfMenuOrDialog", () => {
   test("NV-09.1 a dialog or menu that is open behind the closing one keeps the shortcut", () => {
     expect(isKeyOfDialog(saveAs, "closed", "dialog")).toBe(true);
     expect(isKeyOfDialog(saveAs, "closed", "menu")).toBe(true);
+  });
+
+  test("PG-09.8 a shortcut right after a menu closed reaches the editor, and no other key does", () => {
+    expect(isKeyOfMenu(saveAs, "open")).toBe(true);
+    expect(isKeyOfMenu(saveAs, "closed")).toBe(false);
+    for (const key of ["Escape", "Enter", "Delete", "t"]) {
+      expect(isKeyOfMenu({ key }, "closed"), key).toBe(true);
+    }
+    // A menu of an open dialog, and a submenu whose menu is still open.
+    expect(isKeyOfMenu(saveAs, "closed", "dialog")).toBe(true);
+    expect(isKeyOfMenu(saveAs, "closed", "menu")).toBe(true);
   });
 });

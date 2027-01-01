@@ -587,3 +587,7 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2027-01-02: The one failure of CI run 53210314587 on `chore/repository-move` (#1617) was the test, not the app
   (PG-11.4, `saving-first-visit.spec.ts`): the closed tab's work was offered back in both tries, but on the page for a
   diagram that is not in this browser, where the buttons are beside the offer's text and the test looked inside it.
+- 2027-01-02: `chore/repository-move` (#1617), for the last beta, has `fix/release-workflow-checks` (DR-04.5, #1619) and
+  `fix/reload-new-diagram` (PG-08.12) too, and from `feat/every-platform` the shortcut that was lost while a dialog or a
+  menu faded out. 1463 / 1465: DR-04.5 and PG-08.12 are ticked, and DR-04 and PG-08 Accepted again, once CI has passed.
+  Not pushed yet; Playwright has not run on the joined branch. When #1602 and #1608 come in, keep this changelog line, once.
