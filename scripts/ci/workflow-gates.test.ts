@@ -561,9 +561,9 @@ describe("ci.yml", () => {
         )
         .map(([jobName, job]) => ({ job: `${file} ${jobName}`, runner: job["runs-on"] })),
     );
-    expect(chromiumJobs.length).toBe(7);
+    expect(chromiumJobs.length).toBe(8);
     for (const chromiumJob of chromiumJobs) {
-      expect(chromiumJob.runner, chromiumJob.job).toBe("ubuntu-24.04");
+      expect(chromiumJob.runner, chromiumJob.job).toMatch(/^ubuntu-24\.04(-arm)?$/);
     }
   });
 });
