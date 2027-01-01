@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue own-ai-key part N from docs/plans/tasks/own-ai-key/README.md.
+Continue own-ai-key part N from docs/plans/archive/own-ai-key/README.md.
 ```
 
 The session then:
@@ -76,7 +76,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 Kept on the server (2027-01-01; no Rust was compiled on the laptop and CI is not read yet)
 - [x] Part 3 Whose key a question uses (2027-01-01; no Rust was compiled on the laptop and CI is not read yet)
 - [x] Part 4 In the app (2027-01-01; lint, types and unit tests pass on the laptop, Playwright and the small Rust change run in CI, not read yet)
-- [ ] Part 5 Keyboard, the whole way, and ready
+- [x] Part 5 Keyboard, the whole way, and ready (2027-01-01; all 68 checks pass on `c1b18f87`, #1512 is ready)
 
 ## Decisions
 
@@ -104,13 +104,14 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 5's code. Left: the checks on its last commit, then `gh pr ready` on #1512.
+- Done: part 5, the last one. All 68 checks pass on the head commit `c1b18f87` (CodeQL and performance too) and #1512 is marked ready. Left: the adviser's merge and fold. This last change of Status and Handoff is not committed, so that CI does not start again for it: take it into the fold.
 - New tests: `own-ai-key-whole.spec.ts` (from the AI menu to the deleted key, counting the requests of both providers after each step), `own-ai-key-keyboard.spec.ts` (both sections, axe in both themes at each state and dialog) and `ai_13_2_after_a_backup_restored_with_another_instance_key_...` in `own_ai_keys.rs`.
 - Mended for the keyboard: after Save and after a test request the focus was lost to the page, since the button was disabled meanwhile. Save goes back to the field it came from, or to Replace when that is gone; the test request goes back to its button, in the admin's Assistant section too; a Remove that fails goes back to its button (`lost-focus.ts`).
 - Texts: two lines in the changelog, one row in the landing page's comparison (`mergedAfter("0.1.0-beta.4", ...)`). `scripts/assistant/try-real-provider.ts` stays as it is: it starts a server of its own and its words are right.
 - CI on part 4's commit `d1f9cc41`: `server e2e build` failed, since the assistant's panel was 45,018 bytes gzip with a budget of 45,000, so no server Playwright test ran there. Mended without raising the budget: the panel's lines about the provider are simpler and three sentences shorter, about 140 bytes less for the panel and its words. `js` passed with 1,156,446 bytes of 1,160,000 in total.
 - CI on `7b49e8f1`: every check passed but `server e2e (1/5)`, and every test of this task ran there and passed. The panel is 44,936 bytes of 45,000, so the next task that adds to it has to raise the budget or make it smaller; the total is 1,156,525 of 1,160,000. What failed were the two attack tests of AI-01.8, which wanted no link in the panel: now there is one, the app's own Change. They want exactly that one, by its text and address (`expectNoLinkOfAttacks`).
 - Merged develop with #1482 (`61d68c71`): one conflict, a comment in `scripts/design-preview-flag.ts`, both sides kept. The total budget is 1,170,000 now.
+- CI on `c1b18f87`: `performance` failed at first, AI-03.4 with 73 ms and PR-03.7 with 53 ms of 50 (Xeon 8573C), and passed when run again once on the same commit (EPYC 9V74), with no change to code or limits. Both are known on develop, and #1503 mends them (adviser, 2027-01-01).
 - Checked on the laptop: eslint on the changed files of the app, svelte-check on the whole app, the unit tests of `assistant/`, `assistant-settings/` and of the landing page. The rest ran in CI.
 - Which test proves which criterion (the Rust ones in `crates/dbtablesketch-server/tests/`, the others in `apps/web/tests/server/`):
   - AI-13.1: `own_ai_keys.rs` (`ai_13_1_...`, three), `own-ai-key.spec.ts`, `own-ai-key-whole.spec.ts`.

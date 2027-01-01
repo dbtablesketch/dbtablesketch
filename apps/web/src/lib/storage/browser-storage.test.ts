@@ -120,11 +120,26 @@ describe("BrowserStorage", () => {
 
     const renamed = await browser.diagrams.rename("blog", "Company blog");
 
-    expect(renamed).toEqual(summary("blog", "Company blog", "2026-11-30T10:00:00.000Z"));
+    expect(renamed).toEqual({
+      ...summary("blog", "Company blog", "2026-11-30T10:00:00.000Z"),
+      renamedAt: expect.any(String),
+    });
     const reloaded = browser.reload();
     expect(await reloaded.diagrams.list()).toEqual([renamed]);
     const document = readDiagramFile(await reloaded.diagrams.load("blog"));
     expect(document.ok && document.diagram.name).toBe("Company blog");
+  });
+
+  test("PG-08.2 a renamed diagram keeps its place in the list", async () => {
+    const { diagrams } = browserWithStorage();
+    for (const [id, savedAt] of [
+      ["older", "2026-11-28T10:00:00.000Z"],
+      ["newest", "2026-11-30T10:00:00.000Z"],
+    ] as const) {
+      await diagrams.save(id, bytesOf(blogFileText), summary(id, id, savedAt));
+    }
+    await diagrams.rename("older", "A new name");
+    expect((await diagrams.list()).map(({ name }) => name)).toEqual(["newest", "A new name"]);
   });
 
   test("DM-12.8 a locked diagram is not renamed, neither in the list nor in the document", async () => {

@@ -8,7 +8,7 @@ People who present the same diagram see each other's drawings as they are made.
 
 1. This plan's README and part 4's Handoff.
 2. RT-08 and RT-09 in `docs/plans/acceptance/05-sharing-teams.md` (`grep -n`), RT-09.
-3. Parts 1 and 4 in Handoff (`git log -p docs/plans/tasks/follow-and-draw-together/README.md`).
+3. Parts 1 and 4 in Handoff (`git log -p docs/plans/archive/follow-and-draw-together/README.md`).
 4. The files the Code section names.
 
 ## Known facts
