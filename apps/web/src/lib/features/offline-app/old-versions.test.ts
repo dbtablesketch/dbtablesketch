@@ -11,25 +11,25 @@ import { appFilesCacheName } from "./offline-app-names.ts";
 
 const basePath = "/dbtablesketch/app";
 const cacheOf = (version: string) => appFilesCacheName(basePath, version);
-const pageAt = (id: string, path = `${basePath}/`): OpenPage => ({
-  id,
-  url: `https://example.com${path}`,
-});
+const pageAt = (path = `${basePath}/`): OpenPage => ({ url: `https://example.com${path}` });
 
-/** Runs the worker of the version "new"; `locks` has the version that each page says it runs. */
+/**
+ * Runs the worker of the version "new"; `locks` has the version of each page that said which one it
+ * runs. As in Chromium a lock does not say whose it is: its `clientId` is no page's id.
+ */
 async function cachesAfter({
   cacheNames = [cacheOf("old"), cacheOf("new")],
   openPages = [],
-  locks = {},
+  locks = [],
   isNewestVersion = () => true,
 }: {
   cacheNames?: string[];
   openPages?: OpenPage[];
-  locks?: Record<string, string>;
+  locks?: string[];
   isNewestVersion?: () => boolean;
 }): Promise<string[]> {
   const names = new Set(cacheNames);
-  const held = Object.entries(locks).map(([clientId, name]) => ({ clientId, name }));
+  const held = locks.map((name, index) => ({ clientId: `lock-client-${index}`, name }));
   const lockManager = {
     query: async () => ({ held, pending: [] }),
     request: async (
@@ -54,32 +54,32 @@ async function cachesAfter({
 
 test("PG-18.5 a version that no open page runs goes, and the worker's own stays", async () => {
   expect(await cachesAfter({})).toEqual([cacheOf("new")]);
-  expect(
-    await cachesAfter({ openPages: [pageAt("page-1")], locks: { "page-1": cacheOf("new") } }),
-  ).toEqual([cacheOf("new")]);
+  expect(await cachesAfter({ openPages: [pageAt()], locks: [cacheOf("new")] })).toEqual([
+    cacheOf("new"),
+  ]);
 });
 
 test("PG-18.5 a version stays for as long as one page runs it, and only that one", async () => {
   expect(
     await cachesAfter({
       cacheNames: [cacheOf("older"), cacheOf("old"), cacheOf("new")],
-      openPages: [pageAt("page-1"), pageAt("page-2")],
-      locks: { "page-1": cacheOf("old"), "page-2": cacheOf("new") },
+      openPages: [pageAt(), pageAt()],
+      locks: [cacheOf("old"), cacheOf("new")],
     }),
   ).toEqual([cacheOf("old"), cacheOf("new")]);
 });
 
 test("PG-18.5 nothing goes while a page has not said which version it runs", async () => {
   const both = [cacheOf("old"), cacheOf("new")];
-  const openPages = [pageAt("page-1"), pageAt("page-2", `${basePath}/d/shop`)];
-  expect(await cachesAfter({ openPages, locks: { "page-1": cacheOf("new") } })).toEqual(both);
+  const openPages = [pageAt(), pageAt(`${basePath}/d/shop`)];
+  expect(await cachesAfter({ openPages, locks: [cacheOf("new")] })).toEqual(both);
+  // Nor does the lock of the beta, which is on the same origin, count for it.
+  const betaLock = appFilesCacheName("/dbtablesketch/next/app", "new");
+  expect(await cachesAfter({ openPages, locks: [cacheOf("new"), betaLock] })).toEqual(both);
 });
 
 test("PG-18.5 a page that is none of the app's holds nothing up", async () => {
-  const openPages = [
-    pageAt("site", "/dbtablesketch/docs/"),
-    pageAt("beta", "/dbtablesketch/next/app/"),
-  ];
+  const openPages = [pageAt("/dbtablesketch/docs/"), pageAt("/dbtablesketch/next/app/")];
   expect(await cachesAfter({ openPages })).toEqual([cacheOf("new")]);
 });
 
