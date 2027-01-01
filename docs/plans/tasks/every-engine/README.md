@@ -88,6 +88,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
   - The export: what a database refuses is left out with a comment (`refused-by-database.ts`, `foreign-expressions.ts`, `cascade-paths.ts`), and arrays, bytes, offsets and booleans are written its way (`sql/sample-values.ts`). The Rust twins have the same names.
 - Not run yet: everything of part 2 on MySQL, MariaDB, PostgreSQL 15 and 19 and SQL Server, all Rust (formatted, never compiled), svelte-check, the comparison of both cores, and the size budgets of the WebAssembly modules, which grew. On the laptop: the unit tests of the changed folders, eslint, the job's tests on SQLite, and the switches to PostgreSQL on an in-process PostgreSQL (PGlite) in the scratch folder, before `desk_floor_known` was added.
 - CI of part 1's commit `a6f72750`, when part 2 ended: MySQL 8.4 passed, the other databases had not finished. The failures of `docker passed`, `release passed` and `website passed` there are jobs that were cancelled.
+- Checked by the adviser on its commit, Handoff and decisions were read; nothing of it had run on a server yet
 - Left: parts 3 to 5.
 - For part 3: first read the check runs of part 2's commit. Likely to fail, in this order:
   - Rust that does not compile or clippy refuses, then `every-switch-cases.test.ts` where the cores differ.

@@ -14,6 +14,11 @@ What the app writes and what the database really has are the same, and the app r
 ## Known facts
 
 - Tools: `pg_dump --schema-only`, `mysqldump --no-data`, `mariadb-dump --no-data`, `sqlite3 .schema`. SQL Server has no such tool on the command line of its image; see how the migration tests read its schema (`laravel/sqlserver-schema.ts`).
+- CI run 53188082481 is on part 2's commit `06fca43d`. Do NOT push while it runs: a push cancels it, and nothing of part 2 has run on MySQL, MariaDB, PostgreSQL or SQL Server yet, nor has its Rust been compiled. Write this part's code meanwhile and commit it locally.
+- As soon as `rust (ubuntu-latest)` has a result, mend what it says; then the jobs `sql`, `js` and the comparison of both cores. `~/prefetch/dbtablesketch/adviser/job-log.sh <job id>` reads a job's log, also while the run goes on. Once every job you need has a result, push everything together.
+- This part ends only when the jobs `sql` of all six databases, `rust (ubuntu-latest)` and `js` have passed on a commit with parts 1 to 3. Parts 4 and 5 stand on that. This goes before what the rules say of not waiting.
+- The size budgets of the WebAssembly modules grew: make them small first, then raise them to what is needed, with the numbers in Handoff.
+- The Docker, Release and Website runs on this branch are cancelled by the adviser and are no failures.
 
 ## Code
 
