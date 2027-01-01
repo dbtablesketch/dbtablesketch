@@ -2,7 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
-import { clickHeader } from "./canvas-behavior-pages";
+import { clickHeader, header } from "./canvas-behavior-pages";
 import {
   drawnTables,
   expectVersionCanBeLookedAt,
@@ -42,7 +42,7 @@ export async function expectSharedShopIsReadOnly(page: Page): Promise<void> {
 export async function expectTablePanelWithoutInputs(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
   await expect(tablePanel(page)).toHaveCount(0);
-  await page.keyboard.press("Shift+1");
+  await fitOrdersIntoView(page);
   await clickHeader(page, "orders");
   await expect(tablePanel(page).getByRole("heading", { name: "orders" })).toBeVisible();
   const statusColumn = tablePanel(page).locator('[data-shared-column="status"]');
@@ -62,11 +62,22 @@ export async function expectTablePanelWithoutInputs(page: Page): Promise<void> {
   await expect(tablePanel(page)).toHaveCount(0);
 }
 
+/**
+ * Fits the view to the diagram, after the window got another size: the canvas learns of it a moment
+ * later, and until then it fits the diagram to the size it had.
+ */
+async function fitOrdersIntoView(page: Page): Promise<void> {
+  await expect(async () => {
+    await page.keyboard.press("Shift+1");
+    await expect(header(page, "orders")).toBeInViewport({ timeout: 500 });
+  }).toPass();
+}
+
 /** On a phone the page does not scroll sideways, and the panel leaves the canvas's controls. */
 export async function expectFitsAPhone(page: Page): Promise<void> {
   await page.setViewportSize({ width: 360, height: 700 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.keyboard.press("Shift+1");
+  await fitOrdersIntoView(page);
   await clickHeader(page, "orders");
   await expect(tablePanel(page)).toBeVisible();
   const controls = page.getByRole("toolbar", { name: "Canvas controls" });

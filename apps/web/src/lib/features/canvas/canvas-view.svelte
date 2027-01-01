@@ -1285,11 +1285,13 @@
       const entry = index.get(move.id);
       return entry && (Math.round(move.x) !== entry.x || Math.round(move.y) !== entry.y);
     });
-    const [noteMove] = moves;
-    const isMoved =
-      noteMove && places.every((place) => index.get(place.id)?.kind === "note")
-        ? await notesAndGroups.moveNote(noteMove.id, noteMove)
-        : await actions.moveTables(moves, messages.tableEditing.labels.dragged(moves.length));
+    const isOnlyNotes = places.every((place) => index.get(place.id)?.kind === "note");
+    const isMoved = await actions.moveTables(
+      moves,
+      isOnlyNotes
+        ? messages.groupAndNoteLabels.noteMoved
+        : messages.tableEditing.labels.dragged(moves.length),
+    );
     for (const place of places) {
       localBoxes.delete(place.id);
     }

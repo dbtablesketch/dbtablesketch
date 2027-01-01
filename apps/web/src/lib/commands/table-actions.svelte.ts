@@ -220,21 +220,48 @@ export class TableActions {
       x: Math.round(move.x),
       y: Math.round(move.y),
     }));
+    return this.#onTheWayTo(rounded, () => this.#sendMoves(rounded, label, mergeKey));
+  }
+
+  #sendMoves(moves: TablePosition[], label: string | undefined, mergeKey: string | null) {
     return applyEdit(
       this.#dependencies,
-      label ?? labels.move(movable.map((move) => this.#nameOf(move.id))),
-      [{ op: "layout.move", moves: rounded }],
+      label ?? labels.move(moves.map((move) => this.#nameOf(move.id))),
+      [{ op: "layout.move", moves }],
       // A note moved is not a table edited (CO-01.2).
-      this.#dependencies.index.get(movable[0]!.id)?.kind === "table" ? movable[0]!.id : undefined,
+      this.#dependencies.index.get(moves[0]!.id)?.kind === "table" ? moves[0]!.id : undefined,
       mergeKey,
     );
   }
 
-  #lastNudge: { tableKey: string; time: number; mergeKey: string } | null = null;
-  /** Where the nudges still on their way put each table, so the next press starts there. */
+  /**
+   * Where the moves still on their way put each table or note: a nudge starts there, so an arrow key
+   * right after a drag or another arrow key goes on from it.
+   */
   // Bookkeeping, never rendered.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
-  readonly #nudgeTargets = new Map<Id, { x: number; y: number }>();
+  readonly #moveTargets = new Map<Id, { x: number; y: number }>();
+  #movesOnTheWay = 0;
+
+  async #onTheWayTo(
+    targets: readonly TablePosition[],
+    move: () => Promise<boolean>,
+  ): Promise<boolean> {
+    for (const { id, x, y } of targets) {
+      this.#moveTargets.set(id, { x, y });
+    }
+    this.#movesOnTheWay += 1;
+    try {
+      return await move();
+    } finally {
+      this.#movesOnTheWay -= 1;
+      if (this.#movesOnTheWay === 0) {
+        this.#moveTargets.clear();
+      }
+    }
+  }
+
+  #lastNudge: { tableKey: string; time: number; mergeKey: string } | null = null;
   /** Nudges run one after another, so quick presses never overtake each other. */
   #nudgeQueue: Promise<unknown> = Promise.resolve();
 
@@ -263,20 +290,17 @@ export class TableActions {
         : `nudge:${now}`;
     this.#lastNudge = { tableKey, time: now, mergeKey };
     const moves = entries.map((entry) => {
-      const from = this.#nudgeTargets.get(entry.id) ?? entry;
-      const target = { id: entry.id, x: from.x + deltaX, y: from.y + deltaY };
-      this.#nudgeTargets.set(entry.id, { x: target.x, y: target.y });
-      return target;
+      const from = this.#moveTargets.get(entry.id) ?? entry;
+      return { id: entry.id, x: Math.round(from.x + deltaX), y: Math.round(from.y + deltaY) };
     });
     const label = entries.every((entry) => entry.kind === "note")
       ? messages.groupAndNoteLabels.noteMoved
       : undefined;
-    const moving = this.#nudgeQueue.then(() => this.moveTables(moves, label, mergeKey));
+    const moving = this.#onTheWayTo(moves, () =>
+      this.#nudgeQueue.then(() => this.#sendMoves(moves, label, mergeKey)),
+    );
     this.#nudgeQueue = moving;
     await moving;
-    if (this.#nudgeQueue === moving) {
-      this.#nudgeTargets.clear();
-    }
     return true;
   }
 
