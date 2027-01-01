@@ -27,7 +27,7 @@ and work like SendMock's. The app stays Svelte.
 | Shared components | none: `packages/ui` is the Svelte app's | none | a live mini diagram on the landing page would embed an `/app/` page |
 | Animated components | our own: diagrams with moving relationship lines, and demos of the app | Magic UI | landing page only, never in the docs reading area; respects `prefers-reduced-motion` |
 | Icons | Lucide (`lucide-react`) | same | |
-| Hosting | GitHub Pages via Actions (`upload-pages-artifact`, `deploy-pages`) | same | https://shibbirweb.github.io/dbtablesketch/, dbtablesketch.com later |
+| Hosting | GitHub Pages via Actions (`upload-pages-artifact`, `deploy-pages`) | same | https://dbtablesketch.com/ (#1567) |
 | Diagrams in docs | Mermaid | same | |
 | Tests | Playwright (pages, links, versioned builds), axe accessibility checks, Lighthouse budgets in a Playwright test (WS-10.3) | same | |
 
@@ -111,9 +111,8 @@ more than in words, for developers. In this order:
 - **Search engines:** each page has a title, a description and one canonical
   address (`website/lib/page-metadata.ts`), and the landing page describes the
   app in structured data. The domain is one line in
-  `website/lib/site-address.ts`, for the domain of our own that comes later.
-  Until then the `robots.txt` at the root of `shibbir.me` has to name our
-  sitemap, since crawlers read that file only there.
+  `website/lib/site-address.ts`. The site is at the root of its own domain, so
+  crawlers read its `robots.txt`, which names the sitemap.
 
 ## Reference pages
 

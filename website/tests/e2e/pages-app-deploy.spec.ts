@@ -1,4 +1,4 @@
-// PG-10.1: the static app is deployed under /dbtablesketch/app/, and deep links to /dbtablesketch/app/d/<id> load the editor, served the way GitHub Pages serves it (or the live site with SITE_URL).
+// PG-10.1: the static app is deployed under /app/, and deep links to /app/d/<id> load the editor, served the way GitHub Pages serves it (or the live site with SITE_URL).
 import { expect } from "@playwright/test";
 
 import { siteOrigin } from "../../playwright.config";
@@ -6,7 +6,7 @@ import { createDiagramInApp, expectAppAtDeepLinkDiagram, expectPathname } from "
 import { test } from "./checkout-site";
 
 test.describe("the app on Pages", () => {
-  test("PG-10.1 the static app loads under /dbtablesketch/app/ with its code from there", async ({
+  test("PG-10.1 the static app loads under /app/ with its code from there", async ({
     checkoutPath,
     page,
   }) => {
@@ -25,7 +25,7 @@ test.describe("the app on Pages", () => {
     expect(scriptPaths.filter((path) => !path.startsWith(`${checkoutPath}/app/`))).toEqual([]);
   });
 
-  test("PG-10.1 a deep link to /dbtablesketch/app/d/<id> loads the editor in a new tab and after a reload", async ({
+  test("PG-10.1 a deep link to /app/d/<id> loads the editor in a new tab and after a reload", async ({
     checkoutPath,
     page,
   }) => {
@@ -52,7 +52,7 @@ test.describe("the app on Pages", () => {
     await expect(page.getByTestId("not-found-title")).toHaveCount(0);
   });
 
-  test("IM-12.1 TL-01.1 AL-01.1 the tools pages open directly under /dbtablesketch/app/tools", async ({
+  test("IM-12.1 TL-01.1 AL-01.1 the tools pages open directly under /app/tools", async ({
     checkoutPath,
     page,
   }) => {

@@ -4,7 +4,7 @@ import { expect, type Page } from "@playwright/test";
 import { basePath } from "../../playwright.config";
 
 // Paths, not whole URLs: the live site may answer on another scheme than the one Pages reports
-// (http://shibbir.me redirects to https).
+// (http redirects to https).
 export async function expectPathname(page: Page, pathname: string) {
   await expect(page).toHaveURL((url) => url.pathname === pathname);
 }

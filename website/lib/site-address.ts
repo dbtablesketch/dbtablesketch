@@ -1,7 +1,7 @@
 import { basePath } from "./base-path";
 
 /**
- * The domain the site is found at, the one place to change when it gets its own: search engines,
+ * The domain the site is found at (#1567), the one place to change it: search engines,
  * link previews, the sitemap and the files for AI agents all build their addresses from it. The
  * path below it comes from the Website workflow (`basePath`), and is empty on a domain of its own.
  */

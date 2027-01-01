@@ -1,10 +1,10 @@
 # Builds the GitHub Pages site (docs/plans/07-site.md, 12-phase-0.md W9): the website at
-# /dbtablesketch/ and the app in static mode at /dbtablesketch/app/, built by
-# scripts/build-pages-site.ts and tested with Playwright under the base path.
+# the root of https://dbtablesketch.com and the app in static mode at /app/, built by
+# scripts/build-pages-site.ts and tested with Playwright as it is served.
 #
 # Pull requests build and test the site without deploying (WS-01.2). Pushes to develop and runs
 # by hand also deploy it, then test the live site (WS-01.1). Once a stable tag exists,
-# that release is at the root and develop at /dbtablesketch/next/ (WS-04).
+# that release is at the root and develop at /next/ (WS-04).
 #
 # Set up once (done): Settings > Pages > Source: GitHub Actions, and the github-pages
 # environment allows deployments from develop.
@@ -112,7 +112,7 @@ jobs:
         name: Name the stable release's app
         run: bun scripts/build-tagged-app.ts --cache-keys
         env:
-          PAGES_BASE_PATH: /dbtablesketch
+          PAGES_BASE_PATH: /
           PUBLIC_ORIGIN_TRIAL_TOKEN: ${{ needs.changes.outputs.is_deploy == 'true' && vars.ORIGIN_TRIAL_TOKEN || '' }}
       - if: needs.changes.outputs.website == 'true' && steps.tagged_app.outputs.key != ''
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -124,7 +124,7 @@ jobs:
         name: Build the stable release's app, unless it is kept
         run: bun scripts/build-tagged-app.ts
         env:
-          PAGES_BASE_PATH: /dbtablesketch
+          PAGES_BASE_PATH: /
           PUBLIC_ORIGIN_TRIAL_TOKEN: ${{ needs.changes.outputs.is_deploy == 'true' && vars.ORIGIN_TRIAL_TOKEN || '' }}
           TAGGED_APP_CACHE: ${{ runner.temp }}/tagged-apps
       - if: needs.changes.outputs.website == 'true'
@@ -132,7 +132,7 @@ jobs:
         working-directory: website
         run: bunx playwright install --with-deps chromium
       - if: needs.changes.outputs.website == 'true'
-        name: Build the site and test it under /dbtablesketch/
+        name: Build the site and test it
         working-directory: website
         run: bun run test:e2e
         env:
@@ -213,7 +213,7 @@ jobs:
         id: live_site
         name: Wait until the deployed site answers and find its final address
         run: |
-          # Pages reports https://dbtablesketch.com/ and the site redirects to https. The tests'
+          # Pages may report the address with http, which redirects to https. The tests'
           # stored first-visit answer belongs to one origin, so they test the address the redirects end at.
           for attempt in $(seq 1 30); do
             if final_url=$(curl --silent --fail --location --output /dev/null --write-out '%{url_effective}' "$SITE_URL"); then

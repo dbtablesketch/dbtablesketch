@@ -241,6 +241,9 @@ storage model (D7), memory panel (D12, details 2026-12-10), rendering (D11, 2026
 Only what is open or needed next. Finished work and older log lines are
 in [HISTORY.md](HISTORY.md).
 
+- The domain of our own (#1567, `feat/own-domain`, 2027-01-01): the site is built for the root of
+  `https://dbtablesketch.com`. The owner has set the DNS records. The pull request merges in the same
+  hour as the Pages setting gets the domain, since the site's paths fit only one of the two addresses.
 - Milestone 0.5.0 is out as `0.1.0-beta.4` (#1505, 2027-01-01), and its features are Accepted.
   Now milestone 1.0.0. **Merged**: `stable-and-beta-site` (#1437 for #282), `docs-in-the-palette`
   (#1442 for #1263), `files-with-the-diagram` (#1483 for #419), `canvas-threads` (#1504 for
