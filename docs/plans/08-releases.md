@@ -244,7 +244,8 @@ Each step ends with what shows that it worked.
    Windows. When it has passed, Publish stable looks at the runners of those two
    jobs, creates the release and calls `release.yml` for the files and the
    images. Done when `release verify` has passed and the website's Download page
-   shows the version
+   shows the version. Docker Hub follows by itself (D42). After the first stable
+   release its page's commands change from `beta` to `latest`, and the owner pastes it again
 6. **The default branch.** `main` becomes the default branch, in the
    repository's settings. Not earlier: `scripts/ci/repo-settings.ts` holds CI to
    `develop` as the default (DR-01.1), so the CI run that Publish stable waits

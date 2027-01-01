@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { copyMissingTags, dockerHubImageName, newestReleaseNames } from "./docker-hub";
-import { imageName } from "./docker-tags";
+import { dockerTags, imageName } from "./docker-tags";
 
 /** Two registries in memory; `copied` lists the references written. */
 function registriesWith(digests: Record<string, string>) {
@@ -115,5 +115,48 @@ describe("docker-hub.yml", () => {
       expect(step.if).toBe("steps.account.outputs.is_set == 'true'");
     }
     expect(steps.at(-1)?.run).toBe("bun scripts/release/docker-hub.ts");
+  });
+});
+
+// The text of the Docker Hub page is pasted there by hand, so it is held to what the image and the
+// docs say here, where a change of either is made.
+describe("the Docker Hub page", () => {
+  const readText = (...path: string[]) =>
+    readFileSync(join(import.meta.dir, "..", "..", ...path), "utf8");
+  const overview = readText(".github", "docker-hub-overview.md");
+  const dockerfile = readText("Dockerfile");
+
+  test("SV-02.10 it fits on the page, and every link works outside the repository", () => {
+    expect(overview.length).toBeLessThan(25_000);
+    const addresses = [...overview.matchAll(/\]\(([^)]+)\)/g)].map((match) => match[1]!);
+    expect(addresses.length).toBeGreaterThan(5);
+    for (const address of addresses) {
+      expect(address).toMatch(/^https:\/\//);
+    }
+  });
+
+  test("SV-02.10 its commands take the image from Docker Hub, by a tag that a release gives", () => {
+    const shortName = dockerHubImageName.replace("docker.io/", "");
+    const usedImages = [...overview.matchAll(/(?<![\w./])shibbirweb\/dbtablesketch:([\w.-]+)/g)];
+    expect(usedImages.length).toBe(2);
+    const givenTags = [...dockerTags("1.2.3"), ...dockerTags("1.2.3-beta.4")];
+    for (const [reference, tag] of usedImages) {
+      expect(reference).toBe(`${shortName}:${tag}`);
+      expect(givenTags).toContain(tag!);
+    }
+  });
+
+  test("SV-02.10 its settings, port, folder and user are the image's own", () => {
+    const settings = readText("docs", "wiki", "self-hosting", "configuration.md");
+    const namedSettings = new Set(overview.match(/DBTABLESKETCH_[A-Z_]+[A-Z]/g));
+    expect(namedSettings.size).toBe(5);
+    for (const setting of namedSettings) {
+      expect(settings).toContain(`| \`${setting}\` |`);
+    }
+    expect(dockerfile).toContain("EXPOSE 8080");
+    expect(overview).toContain("-p 8080:8080 -v dbtablesketch-data:/data");
+    expect(dockerfile).toContain("VOLUME /data");
+    expect(dockerfile).toContain("USER 65532:65532");
+    expect(overview).toContain("`65532`");
   });
 });

@@ -1,30 +1,105 @@
 # DBTableSketch
 
-Design databases as ER diagrams, by drawing on a canvas or by writing DBML. This image is the whole server for you and your team: the app, its API and a database, in one container. Free and open source, every feature included.
+**DBTableSketch is a free, open source ER diagram tool and database schema designer.** Draw tables on a canvas, write them as DBML, or turn SQL into a diagram. This image is the whole server for you and your team: the app, its API and a database, in one container.
 
-## Start it
+## Quick reference
+
+- **Website and docs**: [dbtablesketch.com](https://dbtablesketch.com), [Run it with Docker](https://dbtablesketch.com/docs/self-hosting/docker/)
+- **Source code**: [github.com/shibbirweb/dbtablesketch](https://github.com/shibbirweb/dbtablesketch)
+- **Questions**: [Discussions](https://github.com/shibbirweb/dbtablesketch/discussions)
+- **Bug reports**: [Issues](https://github.com/shibbirweb/dbtablesketch/issues/new/choose)
+- **Processors**: `linux/amd64`, `linux/arm64`
+- **Also at**: `ghcr.io/shibbirweb/dbtablesketch`, the same image with the same tags
+
+## Supported tags
+
+| Tag | What you get |
+| --- | --- |
+| `beta` | The newest beta |
+| `X.Y.Z-beta.N` | That beta, always |
+| `latest` | The newest stable release, from version 1.0.0 on |
+| `X` and `X.Y` | The newest stable release whose version starts with it, from version 1.0.0 on |
+| `X.Y.Z` | That stable release, always |
+
+What changed in each release is in the [changelog](https://dbtablesketch.com/changelog/).
+
+## What it does
+
+- Diagrams for PostgreSQL, MySQL, MariaDB, SQL Server and SQLite
+- Import from SQL, DBML and a Rails `schema.rb`; export to SQL, DBML, Laravel and AdonisJS migrations, images and PDF
+- Teams, editing together live, discussions, versions and public links
+- Accounts of your own or single sign-on, a REST API and an MCP server
+- Every feature for everybody: no plans and no paid tiers
+
+## How to use this image
+
+### Start a server
 
 ```sh
 docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data shibbirweb/dbtablesketch:beta
 ```
 
-Open `http://localhost:8080` and create the admin account. Accounts, diagrams and settings are in the `dbtablesketch-data` volume: you can replace the container, but keep the volume.
+Open `http://localhost:8080` and create the admin account.
 
-## Tags
+Until that account exists, anyone who can open the address can create it. If other people can reach the server before you do, add `-e DBTABLESKETCH_SETUP_TOKEN=` with a long random text. The setup page then asks for it.
 
-| Tag | What it is |
+### With Docker Compose
+
+Save this as `compose.yaml` and run `docker compose up -d` in the same folder:
+
+```yaml
+name: dbtablesketch
+
+services:
+  dbtablesketch:
+    image: shibbirweb/dbtablesketch:beta
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      DBTABLESKETCH_SETUP_TOKEN: change-me
+    volumes:
+      - dbtablesketch-data:/data
+
+volumes:
+  dbtablesketch-data:
+    name: dbtablesketch-data
+```
+
+Write a long random text in place of `change-me`.
+
+## Settings
+
+The server needs none to start. These are the ones most servers set:
+
+| Variable | What it sets |
 | --- | --- |
-| `beta` | The newest beta |
-| `X.Y.Z-beta.N` | One beta |
-| `latest` | The newest stable release, from 1.0.0 on |
-| `X`, `X.Y`, `X.Y.Z` | One stable version or its newest patch, from 1.0.0 on |
+| `DBTABLESKETCH_PUBLIC_URL` | The address people open, such as `https://diagrams.example.com` |
+| `DBTABLESKETCH_SETUP_TOKEN` | A secret that the first setup asks for |
+| `DBTABLESKETCH_TRUST_PROXY` | `true` only behind a proxy |
+| `DBTABLESKETCH_DATABASE_URL` | A PostgreSQL database, version 15 or later, in place of the built-in SQLite file |
+| `DBTABLESKETCH_SMTP_HOST` | The mail server, for invitations and forgotten passwords |
 
-Each tag is for `linux/amd64` and `linux/arm64`. The same images are at `ghcr.io/shibbirweb/dbtablesketch`.
+[Every setting](https://dbtablesketch.com/docs/self-hosting/configuration/) is in the docs, and so is [HTTPS behind a proxy](https://dbtablesketch.com/docs/self-hosting/https-and-proxy/), which you need before people use the server over a network.
 
-## More
+## Your data
 
-- Website and the app in your browser: https://dbtablesketch.com
-- Docs for your own server: https://dbtablesketch.com/docs/self-hosting/docker/
-- Source, questions and bug reports: https://github.com/shibbirweb/dbtablesketch
+Accounts, diagrams and settings are in the volume at `/data`. You can delete and replace the container, but do not delete the volume. With PostgreSQL the diagrams are in your database, and the volume still has the key to stored passwords.
 
-License: Apache-2.0
+To upgrade, [make a backup](https://dbtablesketch.com/docs/self-hosting/backup-and-upgrade/) first. Then, with Compose:
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+## Good to know
+
+- The server does not run as root. It uses the user id `65532`, which must be able to write to a folder of your own that you mount at `/data`.
+- There is no shell in the image.
+- The health check is built in: `docker ps` shows `healthy` once the server answers.
+- Logs are in `docker logs dbtablesketch`.
+
+## License
+
+[Apache-2.0](https://github.com/shibbirweb/dbtablesketch/blob/develop/LICENSE)

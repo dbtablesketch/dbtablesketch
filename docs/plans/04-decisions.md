@@ -2436,5 +2436,8 @@ details are the adviser's. Criterion: SV-02.10 in `acceptance/07-platform.md`.
 - Copied and never built again, so both have the same image with the same digest
 - A workflow of its own after the release: a problem with Docker Hub holds no release
   back. It compares the two registries, so the next run makes up for a failed one
-- The page's text is `.github/docker-hub-overview.md`. The owner pastes it there, since
-  the token of the workflow may only write images
+- The page's text is `.github/docker-hub-overview.md`, in the order such pages have, and
+  a test holds it to the image and the docs. The owner pastes it there, since the token
+  of the workflow may only write images. The short description, at most 100 characters:
+  `Free, open source ER diagram tool: draw database schemas, write DBML, import SQL. Self-hosted.`
+- Its commands use `beta` until 1.0.0 and `latest` from then on
