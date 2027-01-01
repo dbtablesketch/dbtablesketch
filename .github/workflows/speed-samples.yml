@@ -137,7 +137,7 @@ jobs:
       # The trace of the collections lengthened no task (README of the plan, Handoff), so it stays on.
       # Every other runner begins with the other app, so that neither always has the warmer machine.
       - if: needs.build.outputs.measures == 'true'
-        name: The review, three times with each app
+        name: The review, six times with each app
         working-directory: apps/web
         run: |
           apps="$APPS"
@@ -146,7 +146,7 @@ jobs:
           fi
           for app in $apps; do
             DBTABLESKETCH_BINARY="$GITHUB_WORKSPACE/target/release/dbtablesketch-$app" \
-              bunx playwright test -c playwright.performance.config.ts --repeat-each=3 \
+              bunx playwright test -c playwright.performance.config.ts --repeat-each=6 \
               -g "PR-03.7" 2>&1 | tee "$RUNNER_TEMP/samples-$app.log" || true
           done
         env:
