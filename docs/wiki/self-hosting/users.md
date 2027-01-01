@@ -1,5 +1,6 @@
 ---
 title: Users
+searchTitle: Invite and manage the users of your server
 description: See who has an account on your server, invite people, suspend an account, share the admin's work, and delete an account.
 ---
 

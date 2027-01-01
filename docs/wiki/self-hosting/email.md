@@ -1,5 +1,6 @@
 ---
 title: Email
+searchTitle: Send email from your server over SMTP
 description: Connect your server to a mail server, send a test email, and see which emails go out, to whom, and what they never hold.
 ---
 

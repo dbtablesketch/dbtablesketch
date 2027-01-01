@@ -63,7 +63,7 @@ export async function generateMetadata({ params }: DocsPageProps): Promise<Metad
   }
   return pageMetadata({
     path: docsPage.url,
-    title: docsPage.data.title,
+    title: docsPage.data.searchTitle ?? docsPage.data.title,
     description: docsPage.data.description,
   });
 }

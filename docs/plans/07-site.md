@@ -122,6 +122,40 @@ more than in words, for developers. In this order:
   `website/lib/site-address.ts`. The site is at the root of its own domain, so
   crawlers read its `robots.txt`, which names the sitemap.
 
+### Search engines
+
+Decided on 2027-01-01 (#1586), after an audit of the live site: 52 pages, all of
+them answer, each with one h1, a title, a description and one address, and the text
+is in the HTML. Nothing was broken, but few titles said what people look for.
+
+- **Docs titles:** each page in `docs/wiki/` has a `searchTitle` in its front matter,
+  used for `<title>` and shared links alone. The sidebar and the h1 keep the short
+  `title`. It has at most 45 characters, since the site's name follows it, and is
+  there once (`website/lib/docs/search-titles.test.ts`). A new page gets one too.
+- **ERD:** the landing page says it in the hero and in one question, since many
+  people type it. No list of such words: Google calls that keyword stuffing.
+- **`/llms.txt`, `/llms-full.txt`:** whole addresses, also in the links of the docs'
+  text, since a tool may have the text alone. `/llms.txt` begins with plain facts:
+  what it is, for whom, what it costs, which databases, what it does not do. Google
+  says that such files have no effect on its search; other tools read them.
+- **IndexNow:** a deploy tells Bing and others which pages changed
+  (`scripts/index-now.ts`). Before the deploy `website.yml` compares the text of each
+  built page in the sitemap with the live one, and sends the changed addresses once
+  the new site answers. A failure is a warning. The key is public by design: its file
+  in `website/public/` shows that the sender owns the site. Google does not take part.
+- **Dates in the sitemap:** a docs page has the day of its file's newest commit, and
+  none without the whole history. A wrong day is worse than none.
+- **Left out:** a `keywords` tag and markup for questions, which Google does not use
+  (any more), and pages that differ only in a name, which it counts as spam.
+
+Sources (read 2027-01-01):
+[Google's starter guide](https://developers.google.com/search/docs/fundamentals/seo-starter-guide),
+[title links](https://developers.google.com/search/docs/appearance/title-link),
+[AI features of Google Search](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide),
+[spam policies](https://developers.google.com/search/docs/essentials/spam-policies),
+[IndexNow](https://www.indexnow.org/documentation) and
+[llms.txt](https://llmstxt.org/).
+
 ## Reference pages
 
 `/api/` and `/mcp/` (WS-08, D31) are made at build time from

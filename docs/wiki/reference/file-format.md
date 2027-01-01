@@ -1,5 +1,6 @@
 ---
 title: Diagram file format
+searchTitle: The .dbts.json diagram file format
 description: What is in a .dbts.json file, how versions of the format work, and how to check or make a file with a program.
 ---
 

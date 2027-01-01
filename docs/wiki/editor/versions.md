@@ -1,5 +1,6 @@
 ---
 title: Versions
+searchTitle: Save, compare and restore diagram versions
 description: Keep named copies of a diagram, look at them, compare them with the diagram as it is now, and restore or delete them.
 ---
 

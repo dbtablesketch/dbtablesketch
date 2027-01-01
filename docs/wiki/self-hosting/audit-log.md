@@ -1,5 +1,6 @@
 ---
 title: Audit log
+searchTitle: Audit log of a self-hosted server
 description: See who signed in, who changed accounts and settings, and who gave whom access to a team's diagrams. Filter it and export it.
 ---
 

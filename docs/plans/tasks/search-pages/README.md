@@ -69,7 +69,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2027-01-01.
-- [ ] Part 1 The foundations
+- [x] Part 1 The foundations (2027-01-01; CI on the commit still open)
 - [ ] Part 2 The frame, and SQL to ER diagram
 - [ ] Part 3 DBML editor, PostgreSQL and MySQL
 - [ ] Part 4 Diagrams to look at and open
@@ -80,12 +80,14 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D1 (2027-01-01, adviser): standing approvals apply (owner, 2026-12-03, 2026-12-05): parts commit and push to `feat/search-pages`, CI on every part, a draft pull request and part issues; the adviser merges on green. Reason: delivery mode.
 - D2 (2027-01-01, adviser): six pages and not one for each database. Reason: SQLite, MariaDB and SQL Server have little of their own to say, and thin pages harm the site; Search Console shows after some weeks whether people look for them.
 - D3 (2027-01-01, adviser): no page for `online database diagram`. Reason: that is the landing page's own search, and two pages for one search take each other's place.
+- D4 (2027-01-01, part 1): a page counts as changed for IndexNow when its readable text differs from the live page's, compared in `website build` before the deploy and sent in `website live` after it. Reason: the HTML differs with every build (names of scripts), and only the docs have a day of their own in the sitemap.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 5.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D3.
-- Files: none yet.
-- Open questions: none.
+- Done: part 1. All 46 docs pages have a `searchTitle` (at most 45 characters, each once), used for `<title>` and `og:title`. `/llms.txt` and `/llms-full.txt` have whole addresses, also in the docs' own links, and `/llms.txt` begins with plain facts. The sitemap has the day of each docs page's newest commit. IndexNow: `scripts/index-now.ts`, its key in `website/public/`, two steps in `website.yml`. `ERD` is in the hero and in the question about SQL. `07-site.md` has the section Search engines with the sources.
+- Checked on the laptop: eslint and the unit tests of the changed files pass; every docs link in whole form answers on the live site. Not run yet: type check, build and Playwright (`search-engines`, `site`, `both-versions` and `versioned-site` specs changed). CI on the commit is still open; part 2 reads it first. The two IndexNow steps run only with a deploy from develop, so look at `website build` and `website live` after the merge (a failure is a warning there).
+- Left: parts 2 to 5.
+- For the next parts: a new page goes into `website/lib/sitemap-pages.ts` (then IndexNow sends it by itself) and into `buildLlmsText` in `website/lib/llms/llms-text.ts`. Search phrases of the landing page are in `website/lib/landing/search-phrases.ts`.
+- Decisions: D1 to D4.
+- Files: `docs/wiki/**` (front matter), `scripts/index-now.ts`, `.github/workflows/website.yml`, `website/lib/llms/`, `website/lib/docs/docs-change-dates.ts`, `website/lib/sitemap-pages.ts`, `website/lib/source.ts`, `docs/plans/07-site.md`.
+- Open questions: none. A change of `scripts/index-now.ts` alone does not run the Website workflow, since `websitePatterns` in `scripts/ci/changes.ts` does not name it and this plan does not include that file; its unit test runs in `ci.yml`.

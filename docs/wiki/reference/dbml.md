@@ -1,5 +1,6 @@
 ---
 title: DBML
+searchTitle: DBML syntax with examples
 description: How to write a schema in DBML, with an example of every part - tables, columns, relationships, indexes, checks, enums, groups, notes and rows.
 ---
 

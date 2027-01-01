@@ -6,12 +6,13 @@ import { pageAddress } from "./site-address";
 export type SitemapPage = { url: string; lastModified?: string };
 
 export function sitemapPages({
-  docsPaths,
+  docsPages,
   newestReleaseDate,
   hasDownloadPage,
   referencePages,
 }: {
-  docsPaths: string[];
+  /** The docs pages by their path, each with the day it last changed where that is known. */
+  docsPages: { path: string; lastModified?: string }[];
   /** The day of the newest release, when these pages last changed for sure. */
   newestReleaseDate: string | null;
   hasDownloadPage: boolean;
@@ -25,6 +26,6 @@ export function sitemapPages({
     { url: pageAddress("/changelog/"), ...releaseDate },
     { url: pageAddress("/privacy/") },
     ...referencePages.map(({ path }) => ({ url: pageAddress(path), ...releaseDate })),
-    ...docsPaths.map((path) => ({ url: pageAddress(path) })),
+    ...docsPages.map(({ path, ...changeDate }) => ({ url: pageAddress(path), ...changeDate })),
   ];
 }

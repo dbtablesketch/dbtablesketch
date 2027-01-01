@@ -1,5 +1,6 @@
 ---
 title: Relationships
+searchTitle: Foreign keys and relationships in a diagram
 description: Link columns with foreign keys, choose the kind and what happens on delete, and shape, color and label the lines.
 ---
 

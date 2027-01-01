@@ -1,5 +1,6 @@
 ---
 title: Embeds
+searchTitle: Embed an ER diagram in a web page
 description: Show a public diagram, its documentation, or a private diagram for people with access inside another web page.
 ---
 

@@ -1,5 +1,6 @@
 ---
 title: Configuration
+searchTitle: Every setting of a self-hosted server
 description: Every setting of a DBTableSketch server, with its default and three ways to set it.
 ---
 

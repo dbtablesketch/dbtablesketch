@@ -1,5 +1,6 @@
 ---
 title: Columns
+searchTitle: Column types, keys, defaults and enums
 description: Add columns, choose types and keys, set defaults, enum values, checks and comments, use templates, and put columns in order.
 ---
 
