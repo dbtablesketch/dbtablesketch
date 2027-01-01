@@ -135,6 +135,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Handoff
 
 - Part 8 is under way: the code and its tests are committed, CI has not run on them yet. What follows is part 7's.
+- Asked by the adviser (2027-01-01): MC-08.7's test of the switched off API ran out of its 30 seconds on a slow runner, so it is two tests now, one for each person (`tests/server/agent-tools-switch.spec.ts`), with nothing checked less. CI has not run them yet.
 - Done: part 7 (PG-19.6, PG-19.7, the lock of PG-19.8). Two tabs of one diagram merge at the next Save, autosave never merges and the save status says what it left, and Lock diagram merges before it locks.
 - How it goes, in `diagram-storage-controller.svelte.ts`: `#findChangeElsewhere` names the next changed place, the browser's copy before the file; `#takeChanges` merges one after the other until none is left or the person stops; `#mergeAndWrite` then writes, and begins again when `#writeDocument` answers null, which means that a place changed right before it was written. `mergeBeforeLock` is `#takeChanges` without the write. `browser-copy-merge.ts` finds the other tab's copy and what that tab last met in the file.
 - `FileMerge.start(source, base, other)` has the place and its name (`MergeSource`), `MergedChanges` has `sourceNames` in place of `fileName`. A merge that has nothing new makes no undo step and no message.
