@@ -24,7 +24,9 @@ pub(crate) fn merge_review_request(
     let mut merge = Merge::new(sides);
     let mut merged = merge.document();
     let change_count = count_changes(&sides[MINE]["schema"], &merged["schema"]);
-    leave_own_text(state, sides[MINE], &mut merged)?;
+    if !leave_own_text(state, sides, &mut merged)? {
+        return Ok(Value::Null);
+    }
     let is_other_text_left_out = merge.is_other_text_left_out();
     let conflicts = merge.conflicts.into_iter();
     let conflicts = conflicts.map(|conflict| conflict.answer).collect();

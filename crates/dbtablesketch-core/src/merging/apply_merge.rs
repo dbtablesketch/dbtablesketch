@@ -39,7 +39,9 @@ pub(crate) fn merge_apply_request(
     merge.choose(choices)?;
     let mut merged = merge.document();
     let mine = sides[MINE];
-    leave_own_text(state, mine, &mut merged)?;
+    if !leave_own_text(state, sides, &mut merged)? {
+        return Ok(Value::Null);
+    }
     let replacement = Replacement {
         touched: touched_ids(mine, &merged),
         is_schema_changed: mine["schema"] != merged["schema"],

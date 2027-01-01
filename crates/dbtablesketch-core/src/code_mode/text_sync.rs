@@ -346,9 +346,12 @@ impl CoreState {
     }
 
     /// What the reader has to do next, given out once. One reading runs at a time: first the text
-    /// follows the diagram, then what was typed is read.
+    /// follows the diagram, then what was typed is read. A text of another document goes before both.
     pub(crate) fn next_code_reading(&mut self) -> Option<OutsideCodeReading> {
-        if !self.code.needs_reading() {
+        if let Some(reading) = self.code.next_other_reading() {
+            return Some(reading);
+        }
+        if !self.code.needs_own_reading() {
             return None;
         }
         write_text_if_needed(self);

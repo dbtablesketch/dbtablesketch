@@ -868,8 +868,12 @@ goes out.
   `code_has_errors` when the document's own text stays and cannot follow: it has
   errors and the merge would write relationships in the other place, or it has had
   errors since it was opened and the merge changes more than places and settings.
-  Such a text would delete what was merged once it is mended
+  Such a text would delete what was merged once it is mended. So it is too when the
+  merge would take the text of `other`, that one has errors, and the document has
+  another schema, name or description than `base`: the mended text would delete what
+  was drawn here. With none of these changed, it is taken with its errors
 - Both requests are answered once the text of code mode was read, as `serialize` is,
+  and once the text of `other` was, where they have to know of its errors,
   and fail with `unsupported` on a diagram that is edited live
 - The text stays the document's where that was changed, and the merged changes are
   written into it after the merge, as after every step. Where `other` alone changed

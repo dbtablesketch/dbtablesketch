@@ -2,9 +2,11 @@
 
 #[cfg(feature = "live")]
 mod live_text;
+mod other_text;
 
 use serde_json::Value;
 
+use self::other_text::OtherText;
 use super::text_sync::PendingText;
 use super::{CodeReadingAnswer, DiagramChange, KnownDocument, TextEdit};
 use crate::model::{Diagram, Id, SchemaSection};
@@ -93,6 +95,8 @@ pub struct CodeSession {
     pub(crate) was_readable: bool,
     /// Whether a request waits to know what is wrong in the text.
     is_look_due: bool,
+    /// The text of another document that a request asked about.
+    other_text: Option<OtherText>,
     /// The changes of the document that the text does not have yet, oldest first.
     pub(super) pending: Vec<PendingText>,
     /// Whether `pending` waits for the next request, since making edits of it failed.
@@ -184,7 +188,11 @@ impl CodeSession {
         let is_edit_read = !waiting.any(|request| request.kind == CodeRequestKind::Edit);
         let is_followed = self.pending.is_empty() || self.is_paused;
         !self.is_waiting_over
-            && !(is_edit_read && is_followed && !self.needs_look() && !self.waits_for_server())
+            && !(is_edit_read
+                && is_followed
+                && !self.needs_look()
+                && !self.waits_for_other_text()
+                && !self.waits_for_server())
     }
 
     /// Whether a request waits for the first reading of a text.
@@ -229,6 +237,8 @@ impl CodeSession {
     /// Lets requests go on while the text is behind, or not any more.
     pub(crate) fn stop_waiting(&mut self, is_waiting_over: bool) {
         self.is_waiting_over = is_waiting_over;
+        // Nothing waits any more for a reading that did not come.
+        self.other_text = self.other_text.take().filter(|_| !is_waiting_over);
     }
 
     /// The requests that waited for the text and can go on.
@@ -258,6 +268,11 @@ impl CodeSession {
 
     /// Whether the text has to be read or to follow the diagram, and no reading is under way.
     pub(crate) fn needs_reading(&self) -> bool {
+        self.needs_other_reading() || self.needs_own_reading()
+    }
+
+    /// As [`CodeSession::needs_reading`], for the text of the open document alone.
+    pub(super) fn needs_own_reading(&self) -> bool {
         // An editor hears what there is to tell about every text it shows.
         let is_untold = (self.is_followed || self.has_code_to_send())
             && self.diagnostics.is_none()
@@ -307,6 +322,9 @@ impl CodeSession {
         reading_id: u64,
         answer: Result<CodeReadingAnswer, CoreFailure>,
     ) -> bool {
+        if self.receive_other_answer(reading_id, &answer) {
+            return true;
+        }
         let is_awaited = self
             .started_reading
             .is_some_and(|started| started.reading_id == reading_id);

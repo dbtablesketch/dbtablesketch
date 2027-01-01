@@ -340,6 +340,103 @@ fn a_file_whose_text_was_never_readable_takes_no_change_that_the_text_would_undo
     }
 }
 
+/// A side that keeps an unfinished text, on a base without one.
+fn with_unfinished_text(base: &Diagram) -> Diagram {
+    let mut writer = Writer::open(3, base);
+    assert_ne!(writer.write(&read_text("unfinished.dbml")), json!([]));
+    writer.saved()
+}
+
+fn add_suppliers() -> Value {
+    json!({ "op": "table.add", "table": { "id": "01a2291d-7571-7000-8000-000000000002",
+        "name": "suppliers", "columns": [{ "id": "01a2291d-7571-7000-8000-000000000003",
+            "name": "id", "type": { "name": "int", "params": [], "array_dims": 0 } }] },
+        "position": { "x": 900, "y": 0 } })
+}
+
+fn has_suppliers(document: &Diagram) -> bool {
+    let mut tables = document.schema.tables.iter();
+    tables.any(|table| table.name == "suppliers")
+}
+
+// AC: PG-19.8, PG-19.9
+#[test]
+fn another_text_with_errors_is_not_taken_over_what_i_drew() {
+    let base = without_text(&shop());
+    let other = with_unfinished_text(&base);
+    let payload = json!({ "base": bytes_of(&base), "other": bytes_of(&other),
+        "choices": {}, "label": "Merge changes" });
+    for is_shown in [false, true] {
+        let mut writer = Writer::open(2, &base);
+        writer.apply(add_suppliers());
+        if is_shown {
+            writer.call("dbml.get", json!({}));
+        }
+        require_refused(&mut writer, &payload);
+        // Asked again, what is known of the text is enough.
+        require_refused(&mut writer, &payload);
+        let text = writer.call("dbml.get", json!({}))["text"].to_string();
+        assert!(text.contains("suppliers"), "{text}");
+        // Once the other side has mended its text, both are in the diagram and in the text.
+        let mended = written(3, &other, &read_text("other.dbml"));
+        assert!(!writer.merge(&base, &mended));
+        let merged = writer.saved();
+        assert!(has_suppliers(&merged));
+        assert_eq!(merged.schema.tables.len(), 4);
+        writer.require_text_is_the_diagram();
+    }
+}
+
+// AC: PG-19.8, PG-19.9
+#[test]
+fn another_text_with_errors_would_delete_what_i_drew_once_it_is_mended() {
+    // The document that the merge refuses to make: my table beside the other's unfinished text.
+    let base = without_text(&shop());
+    let mut writer = Writer::open(2, &base);
+    writer.apply(add_suppliers());
+    let mut not_made = writer.saved();
+    not_made.dbml_text = with_unfinished_text(&base).dbml_text;
+    let mut writer = Writer::open(2, &not_made);
+    assert!(has_suppliers(&writer.saved()));
+    assert_eq!(writer.write(&read_text("other.dbml")), json!([]));
+    assert!(!has_suppliers(&writer.saved()));
+}
+
+// AC: PG-19.4, PG-19.9
+#[test]
+fn another_text_with_errors_is_taken_where_i_drew_nothing() {
+    let base = without_text(&shop());
+    let other = with_unfinished_text(&base);
+    let mut moved = base.clone();
+    let table_id = id_of_table(&base, "orders");
+    moved.layout.tables.get_mut(&table_id).expect("a place").x += 500.0;
+    for mine in [&base, &moved] {
+        let mut writer = Writer::open(2, mine);
+        assert!(!writer.merge(&base, &other));
+        let merged = writer.saved();
+        assert_eq!(merged.dbml_text, other.dbml_text);
+        assert_eq!(merged.layout, mine.layout);
+    }
+}
+
+// AC: PG-19.9
+#[test]
+fn a_merge_goes_on_when_nobody_reads_the_other_text() {
+    let base = without_text(&shop());
+    let files = json!({ "base": bytes_of(&base), "other": bytes_of(&with_unfinished_text(&base)) });
+    let mut writer = Writer::open(2, &base);
+    writer.apply(add_suppliers());
+    let request = json!({ "v": 1, "id": 7, "type": "merge.review", "payload": files });
+    let core = &mut writer.core;
+    let waiting = core.handle_message(&request, &mut writer.environment);
+    assert!(waiting.iter().all(|message| message["id"] != 7));
+    assert!(core.is_waiting_for_code());
+    let answers = core.stop_waiting_for_code(&mut writer.environment);
+    let answer = answers.iter().find(|message| message["id"] == 7);
+    assert_eq!(answer.expect("an answer")["ok"], true);
+    assert!(!core.is_waiting_for_code());
+}
+
 // AC: PG-19.9, CM-13.4
 #[test]
 fn another_place_for_relationships_waits_until_the_errors_are_fixed() {
