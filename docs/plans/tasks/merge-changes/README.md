@@ -82,7 +82,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 5 What was last read (2027-01-01; CI on the last commit still open)
 - [x] Part 6 Save merges (2027-01-01; CI on the last commit still open)
 - [x] Part 7 Tabs, autosave and the lock (2027-01-01; CI on the last commit still open)
-- [ ] Part 8 Large diagrams, keyboard, and ready
+- [x] Part 8 Large diagrams, keyboard, and ready (2027-01-01; written and pushed, CI on the last commit still open, `gh pr ready` only once every check has passed)
 
 ## Decisions
 
@@ -131,25 +131,31 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D43 (2027-01-01, part 7): a tab that lost editing drops the autosave that waited. Reason: the tab that took over has read the stored diagram by then, and would have to merge an edit of a second ago. The edit stays in the first tab and its draft.
 - D44 (2027-01-01, part 8): code that both sides changed is said in the dialog and, since a merge without a question has no dialog, in the message after it too, also where nothing else came in. Reason: comments would otherwise be gone without a word (PG-19.9). Both are lines of the shared dialog and message that show only then, so the design preview looks as before.
 - D45 (2027-01-01, part 8): the three documents of a question, and the two of a comparison, are read each in a task of its own, and without the schema's validator, since the core has read them already; only a file of an older format goes through the reader. Reason: together they were one task of about 75 ms on the laptop (PG-19.9).
+- D46 (2027-01-01, part 8, #1556): a rename in the diagram list writes `renamedAt` into the diagram's summary in the browser, and a tab compares it with `savedAt` to see that the stored copy changed. Reason: `savedAt` orders the list, which stays as it was. The file format has nothing of it, and a summary without it reads as before.
 
 ## Handoff
 
-- Part 8 is under way: the code and its tests are committed, CI has not run on them yet. What follows is part 7's.
-- Asked by the adviser (2027-01-01): MC-08.7's test of the switched off API ran out of its 30 seconds on a slow runner, so it is two tests now, one for each person (`tests/server/agent-tools-switch.spec.ts`), with nothing checked less. CI has not run them yet.
-- Done: part 7 (PG-19.6, PG-19.7, the lock of PG-19.8). Two tabs of one diagram merge at the next Save, autosave never merges and the save status says what it left, and Lock diagram merges before it locks.
-- How it goes, in `diagram-storage-controller.svelte.ts`: `#findChangeElsewhere` names the next changed place, the browser's copy before the file; `#takeChanges` merges one after the other until none is left or the person stops; `#mergeAndWrite` then writes, and begins again when `#writeDocument` answers null, which means that a place changed right before it was written. `mergeBeforeLock` is `#takeChanges` without the write. `browser-copy-merge.ts` finds the other tab's copy and what that tab last met in the file.
-- `FileMerge.start(source, base, other)` has the place and its name (`MergeSource`), `MergedChanges` has `sourceNames` in place of `fileName`. A merge that has nothing new makes no undo step and no message.
-- Edit here: a tab with unsaved changes keeps its document (`controller.keepEditing()`), any other loads the stored one as before. On a server nothing changed.
-- Overwrite in a question about another tab makes its copy the base, so the next save replaces it. Open the other tab's version loads it and drops this tab's draft.
-- Not covered: a rename in the diagram list leaves `savedAt` as it is, so a tab that has the diagram open does not see it and writes its own name over it at its next save, as before this plan. And a program that writes the file between our last look at it and the end of our write is still not seen; that is some milliseconds now.
-- The recovery draft is one for each diagram, so a tab that takes editing back writes its own over the other tab's. That tab still has its changes on screen, and the browser asks before it is closed.
-- For part 8: `describeConflicts` reads three whole documents on the main thread, and a merge that counts 0 changes parses up to four (`isSameBesidesMeta`, twice when nothing is new). Each save also compares bytes when another tab saved. None of it was measured on the 2,000-table diagram (50 ms).
-- For part 8: `other_text_changed` of the review is not shown yet, so nobody is told of comments that are left out (PG-19.9). The dialog has two sets of words now, for the file and for the other tab.
-- Checked on the laptop: the unit tests of `features/diagrams`, `features/version-history` and `preview-saving`, and eslint on the changed files. CI alone runs svelte-check, the builds with their size budgets, and Playwright: new are `merge-two-tabs`, `merge-autosave` and `merge-and-lock`, changed are `saving-autosave` and `saving-file-changed-notice`. The size of the app's JavaScript with this part is not known yet (budget 1,190,000).
-- CI on `fbe1d0e1`, where this part began: nothing had failed when this part was pushed, but most of it was still waiting for a runner: neither `js` nor any Playwright job had started, and this push cancels that run. So whatever part 6's last commits broke shows first in the run on this part.
-- Part 8 begins with the check runs of this part's last commit, above all `js` (types and size), `e2e (app ...)` and `e2e (parity ...)`, and sees that `merge-conflicts.spec.ts` (PG-19.3) and `design-parity-merge.spec.ts` in dark pass: both failed on `83281051` and were mended in part 6, and no run has shown it yet.
-- Checked by the adviser on Handoff, decisions D38 to D43 and the tests of PG-19.6 to PG-19.8 were read; CI on the commit was still queued
-- Left: part 8.
-- Decisions: D1 to D43.
-- Files: in `apps/web/src/lib/features/diagrams/`: `browser-copy-merge.ts` (new), `diagram-storage-controller.svelte.ts`, `file-merge.svelte.ts`, `merge-view.ts`, `create-diagram-commands.ts`, `file-changed-notice.ts`, `save-places.ts`, `merge-dialog.svelte`, `merge-conflict-row.svelte`, `file-changed-dialog.svelte`, and the tests `merge-test-browser.ts` (shared), `merge-two-tabs.test.ts`, `merge-again-and-autosave.test.ts`; `features/shell/diagram-editor.svelte`; `i18n/en.ts`, `i18n/merge-messages.ts`.
+- Done: part 8, and with it the plan. #1528 stays a draft until every check on its head commit has passed; the part's session waits for them, mends what fails and then runs `gh pr ready`.
+- Not proven yet, since only CI runs them: that no main-thread task of a merge in 2,000 tables is over 50 ms (`tests/performance/merge.spec.ts`), and the new specs `merge-keyboard`, `merge-whole-way`, `merge-renamed-in-list` and `agent-tools-switch`. Also svelte-check and the sizes with part 8.
+- CI on `a87d065b` (parts 6 and 7 in a browser for the first time): 65 of 66 checks had passed and none had failed when develop (`31776712`) was merged in; `server e2e (3/5)` was still running.
+- New in part 8: each document is read in a task of its own (D45), code left out is told of (D44), the changelog, a row in the landing page's comparison, the `merge` budget.
+- Asked by the adviser on the way: #1556, a rename in the diagram list is merged by an open tab's next Save (D46, for the adviser to close); MC-08.7's test of the switched off API is two tests now, with nothing checked less.
+- Sizes, gzip, on `a87d065b`: `core.wasm` 505,565 of 506,100, `live-core.wasm` 586,948 of 600,000, all JavaScript 1,181,001 of 1,190,000, the first load 184,199 of 190,000. Part 8 changes nothing in Rust and raises no budget.
+- Which test proves what, for the fold (e2e in `apps/web/tests/e2e/`, unit tests in `features/diagrams/`, Rust in `crates/dbtablesketch-core/`):
+  - PG-19.1: `merge-base.spec.ts`, `file-links.test.ts`, `recovery-drafts.test.ts`.
+  - PG-19.2: `merge-linked-file.spec.ts`, `merge-whole-way.spec.ts`, `every_field_tests.rs`; on `/draw` `tests/server/merge-linked-file-playground.spec.ts`.
+  - PG-19.3: `merge-conflicts.spec.ts`, `merge-keyboard.spec.ts`, `design-parity-merge.spec.ts`, `merge_rules.rs`.
+  - PG-19.4: `random_pairs_tests.rs`, `merge_code.rs`.
+  - PG-19.5: `merge-linked-file.spec.ts`, `merge-whole-way.spec.ts`, `merge_apply.rs`.
+  - PG-19.6: `merge-two-tabs.spec.ts`, `merge-renamed-in-list.spec.ts`.
+  - PG-19.7: `merge-autosave.spec.ts`, `merge-two-tabs.spec.ts`, `merge-again-and-autosave.test.ts` (a write in between).
+  - PG-19.8: `merge-refused.spec.ts`, `merge-and-lock.spec.ts`, `merge-conflicts.spec.ts`, `merge_code.rs`.
+  - PG-19.9: `merge_code.rs`, `merge-keyboard.spec.ts` (what is said of the code), `tests/performance/merge.spec.ts`, and the `js` job for the size.
+  - PG-09.7, reworded: `saving-linked-files.spec.ts`, `saving-file-changed-notice.spec.ts`, `merge-linked-file.test.ts`.
+- axe in both themes: the preview's four states in `merge-dialog-preview.spec.ts`, the editor's dialog, message and old choices in `merge-keyboard.spec.ts`.
+- Known and left: a program that writes the file in the milliseconds between our last look and the end of our write is not seen. The playground's table cap makes one more reading of three documents, in one task, which is not measured.
+- PG-09.7 is ticked again in this branch, as the adviser asked (2027-01-01): PG-09 is Accepted, so the acceptance job fails on an open criterion of it. PG-19.1 to PG-19.9 are left for the fold.
+- Left: nothing but the checks and `gh pr ready`.
+- Decisions: D1 to D46.
+- Files: in `apps/web/src/lib/`: `features/diagrams/` (`file-merge.svelte.ts`, `merge-conflict-words.ts`, `merge-dialog.svelte`, `file-changed-notice.ts`, `browser-copy-merge.ts`, `diagram-storage-controller.svelte.ts`), `storage/browser-storage.ts`, `i18n/`; the specs named above; `performance-budgets.json`, `CHANGELOG.md`, `website/lib/landing/feature-comparison.ts`.
 - Open questions: none.

@@ -14,6 +14,11 @@ export type DiagramSummary = {
   tableCount: number;
   /** When the diagram was last saved, as an ISO 8601 date and time. */
   savedAt: string;
+  /**
+   * When the diagram list last gave it another name since, which leaves `savedAt` and so the list's order
+   * as they were; a tab that has the diagram open sees the new name by it.
+   */
+  renamedAt?: string;
   /** Set while Download is the diagram's save place (D4); Save downloads this file again. */
   downloadFileName?: string | null;
   /** False for a diagram on the server that the person may only look at (TM-03.6); else left out. */

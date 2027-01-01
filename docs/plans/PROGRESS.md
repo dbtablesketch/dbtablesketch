@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | 1.0.0, the first stable one, after `stable-release`; the adviser publishes it (owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 320 / 339 features accepted, 1391 / 1450 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 320 / 339 features accepted, 1426 / 1453 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -243,13 +243,20 @@ in [HISTORY.md](HISTORY.md).
 
 - Milestone 0.5.0 is out as `0.1.0-beta.4` (#1505, 2027-01-01), and its features are Accepted.
   Now milestone 1.0.0. **Merged**: `stable-and-beta-site` (#1437 for #282), `docs-in-the-palette`
-  (#1442 for #1263), `files-with-the-diagram` (#1483 for #419) and `canvas-threads` (#1504 for
-  #1351), all in `archive/`. **At work**: `follow-and-draw-together` (#1482 for #1446, built),
-  `steady-speed` (#1503 for #1485, the `performance` job failed on commits that had nothing to
-  do with it), `own-ai-key` (#1512 for #1368), `diagram-lock` (#1519 for #418, stands on #1482)
-  and `merge-changes` (#1528 for #417, stands on the lock). **Then** `offline-app`,
-  `guided-tour` and `stable-release`. Independent tasks run side by side; sessions that only
-  wait for CI do not count (owner, 2027-01-01).
+  (#1442 for #1263), `files-with-the-diagram` (#1483 for #419), `canvas-threads` (#1504 for
+  #1351), `follow-and-draw-together` (#1482 for #1446 and #1447), `own-ai-key` (#1512 for
+  #1368) and `diagram-lock` (#1519 for #418), all in `archive/`, and the landing page's
+  polish (#1506 for #280). **At work**: `steady-speed` (#1503 for #1485), `merge-changes` (#1528 for #417) and
+  `duplicate-relationship-lines` (#1534 for the bug #1530). **Then** `offline-app`, `guided-tour`
+  and `stable-release`. Independent tasks run side by side; sessions that only
+  wait for CI do not count, and the next independent task starts while the others wait (owner,
+  2027-01-01).
+- **For the owner, nothing waits**: nobody has looked at following and drawing together in a
+  browser yet (`/d/online-shop?show=following` and `?show=drawing-together`, and two people on a
+  real server); the choices are in the Handoff of `archive/follow-and-draw-together/`. Of own AI
+  keys: the words of the section, and whether they should be off on a new instance (D37).
+- RT-08.7 (following somebody who pans, 50 ms) was over at its first attempt twice, 55 and 59 ms,
+  all rendering: it needs a task of its own after `steady-speed` (its Handoff has the samples). PR-04.1 failed once, without a known cause.
 - From the first stable tag on, the site has the stable release at the root and `develop` at
   `/next/`. Look at the first website run after that tag: no real tag was built yet.
 - **For the owner, nothing waits**: `/d/online-shop?show=threads`; whether resolved pins should
@@ -304,16 +311,9 @@ in [HISTORY.md](HISTORY.md).
   jobs run the tests with them (owner, 2026-12-30). Next, if the packed test programs
   are small enough: the same for the Rust tests. Once merged: the
   required checks (`sync-required-checks.ts`), and `develop` into every open branch.
-- A person's own AI key on a self-hosted server is planned (owner, 2026-12-30):
-  AI-13, D37, task `own-ai-key` in milestone 1.0.0, after `assistant-panel` and
-  `assistant-findings`, not started.
-- Following a person and drawing together while presenting are planned (owner,
-  2026-12-31): RT-08 and RT-09 with 15 criteria and D39, task
-  `follow-and-draw-together` in milestone 1.0.0, about 6 parts, not started. It is
-  lane B's first after `proposals-panel`.
 - Presentation mode (#1443, the owner's findings of 2026-12-31) merged: the pointer looks
   like the chosen tool, the laser starts thick (#1444), and the Move tool (#1484), on both
-  canvases. To do once `follow-and-draw-together` has merged: near an edge of the view the
+  canvases. To do after `steady-speed`, which changes the same files: near an edge of the view the
   preview scrolls while something is drawn or a drawing is moved, and the editor does not
   (CV-19).
 - Tools for an agent in the browser (WebMCP) merged and folded (#1339 for #1311,
@@ -538,3 +538,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2027-01-01: Merged the first four tasks of 1.0.0 (#1437, #1442, #1483, #1504):
   39 criteria ticked, 1391 / 1450; archived. Started `own-ai-key` (#1512),
   `diagram-lock` (#1519) and `merge-changes` (#1528).
+- 2027-01-01: Merged following and drawing together (#1482), own AI keys (#1512), the lock
+  of a diagram (#1519) and the landing page's polish (#1506): 35 criteria ticked, 1426 / 1453; archived.

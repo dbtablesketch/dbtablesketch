@@ -21,6 +21,7 @@ type BrowserStorageOptions = {
   /** The database connection, shared with RecoveryDrafts (sharedDatabaseConnection). */
   database?: () => Promise<IDBDatabase>;
   renameDocument?: (bytes: ArrayBuffer, diagramName: string) => ArrayBuffer;
+  now?: () => string;
 };
 
 /** The most recently saved first; the name breaks ties so the order never jumps. */
@@ -34,10 +35,12 @@ export function compareBySavedTime(first: DiagramSummary, second: DiagramSummary
 export class BrowserStorage implements StorageAdapter {
   readonly #database: () => Promise<IDBDatabase>;
   readonly #renameDocument: (bytes: ArrayBuffer, diagramName: string) => ArrayBuffer;
+  readonly #now: () => string;
 
   constructor(options: BrowserStorageOptions = {}) {
     this.#database = options.database ?? sharedDatabaseConnection();
     this.#renameDocument = options.renameDocument ?? renameDiagramDocument;
+    this.#now = options.now ?? (() => new Date().toISOString());
   }
 
   async list(): Promise<DiagramSummary[]> {
@@ -113,7 +116,11 @@ export class BrowserStorage implements StorageAdapter {
           `The diagram ${diagramId} is not saved in this browser.`,
         );
       }
-      const renamed: DiagramSummary = { ...summary, name: diagramName };
+      const renamed: DiagramSummary = {
+        ...summary,
+        name: diagramName,
+        renamedAt: this.#now(),
+      };
       summaries.put(renamed);
       documents.put(this.#renameDocument(bytes, diagramName), diagramId);
       await written;

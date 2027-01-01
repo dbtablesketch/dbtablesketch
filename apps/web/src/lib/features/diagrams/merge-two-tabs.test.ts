@@ -57,6 +57,36 @@ describe("Saving what another tab saved too", () => {
     });
   });
 
+  test("PG-08.2 PG-19.6 a new name from the diagram list stays with what is changed here", async () => {
+    const { first } = await openInTwoTabs(browser());
+    await first.storage.rename(blogId, "From the list");
+    await describeDiagram(first, "First");
+
+    expect(await first.controller.save()).toMatchObject({ ok: true, isMerged: true });
+    const both = { name: "From the list", description: "First" };
+    expect(documentOf(await first.storage.load(blogId))).toMatchObject(both);
+    expect(first.controller.diagramName).toBe("From the list");
+    // It is known by now, and so is one that was there when the diagram was opened.
+    expect(await first.controller.save()).toEqual({ ok: true, fileProblem: null });
+    await first.storage.rename(blogId, "From the list again");
+    await first.controller.openSaved(blogId);
+    expect(await first.controller.save()).toEqual({ ok: true, fileProblem: null });
+  });
+
+  test("PG-08.2 PG-19.3 a name given here and in the diagram list is asked about", async () => {
+    const { first } = await openInTwoTabs(browser());
+    await first.storage.rename(blogId, "From the list");
+    await first.controller.rename("First");
+    const { saving, question } = await saveUntilAsked(first);
+    expect(question.conflicts).toMatchObject([
+      { fieldName: "name", before: "Blog", mine: "First", other: "From the list" },
+    ]);
+    question.choose("diagram name", "other");
+    first.controller.answerMerge("merge");
+    await saving;
+    expect(documentOf(await first.storage.load(blogId)).name).toBe("From the list");
+  });
+
   test("PG-19.6 asks about what contradicts, and Cancel leaves everything", async () => {
     const thisBrowser = browser();
     const { first, second } = await openInTwoTabs(thisBrowser);
