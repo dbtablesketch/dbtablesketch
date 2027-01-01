@@ -22,6 +22,9 @@ A broken worker can be taken back by a release, and everything is ready to merge
 - `website.yml` builds the app of a tag through `scripts/build-tagged-app.ts`, whose cache key has to know the new setting; the setting comes from a repository variable, so that a release can be built without the worker and without a commit.
 - `website/tests/e2e/` runs on the built site and, after a deploy, on the live one. The live test has to allow the worker's own requests, and PG-10.2's sentence about other hosts still holds.
 - The rules of the server's landing page row: `website/lib/landing/feature-comparison.ts` has groups `inBoth`, `onServer` and `differs`; this is a feature that only the Browser edition has. Look how the comparison can say that.
+- **Commit, and do not push**, in place of every other line about pushing. This branch merges after `merge-changes`, so do not run `gh pr ready` and do not wait for CI: write the pull request's description to `~/prefetch/dbtablesketch/offline-app/body.md`, tick the part as "built, not ready", and say in Handoff what is left for the last look: the run on the whole branch read and mended, the two numbers, the pictures of the two messages, develop merged in, `sync-required-checks.ts`, `gh pr ready`.
+- The changelog, the comparison and the description promise nothing about a double click on a file: say that the app can be installed and starts without a network.
+- `stable-release` (#1555) part 1 changes `vite.config.ts`, `playwright.config.ts`, `website.yml` and `website/tests/e2e/both-versions.spec.ts` too, and merges after this branch: keep your changes there small.
 
 ## Code
 
