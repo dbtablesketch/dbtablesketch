@@ -141,7 +141,7 @@
     "liveCoreGzipBytes": 600000,
     "importGzipBytes": 820000,
     "dbmlGzipBytes": 427000,
-    "exportGzipBytes": 288100,
+    "exportGzipBytes": 283000,
     "totalGzipBytes": 1290000
   },
   "docker": {
