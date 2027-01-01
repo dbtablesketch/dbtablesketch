@@ -1,0 +1,22 @@
+[
+  {
+    "format": "sql",
+    "scope": "all",
+    "options": {
+      "include_records": true,
+      "include_drop_statements": true,
+      "include_comments": true
+    },
+    "filename": "Refused cases.sql",
+    "mime": "application/sql",
+    "text": "-- Refused cases\n-- SQL for mariadb, exported from DBTableSketch\n\nSET FOREIGN_KEY_CHECKS = 0;\nDROP TABLE IF EXISTS `tasks`, `addresses`, `members`;\nSET FOREIGN_KEY_CHECKS = 1;\n\nCREATE TABLE `members` (\n  `project_id` bigint NOT NULL,\n  `person_id` bigint NOT NULL,\n  PRIMARY KEY (`project_id`, `person_id`)\n);\n\nCREATE TABLE `addresses` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `person_id` bigint NOT NULL,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `addresses_person_id_id_unique` (`person_id`, `id`)\n);\n\n-- The check (`ID` > 0) names the AUTO_INCREMENT column id, which MariaDB refuses, so it is not written\n-- The check tasks_not_its_own_parent (parent_id <> id) names the AUTO_INCREMENT column id, which MariaDB refuses, so it is not written\n-- The check (tasks.id < 1000000) names the AUTO_INCREMENT column id, which MariaDB refuses, so it is not written\nCREATE TABLE `tasks` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `project_id` bigint NOT NULL,\n  `person_id` bigint NOT NULL,\n  `address_id` bigint NOT NULL,\n  `parent_id` bigint,\n  `title` varchar(80) NOT NULL,\n  `done_at` datetime,\n  PRIMARY KEY (`id`),\n  CONSTRAINT `tasks_parent` CHECK (parent_id > 0),\n  CONSTRAINT `tasks_title` CHECK (title <> 'id')\n);\n\nINSERT INTO `members` (`project_id`, `person_id`) VALUES\n  (1, 7);\n\nINSERT INTO `addresses` (`id`, `person_id`) VALUES\n  (3, 7);\n\nINSERT INTO `tasks` (`id`, `project_id`, `person_id`, `address_id`, `title`, `done_at`) VALUES\n  (1, 1, 7, 3, '2026-02-04 16:00:00+00', '2026-02-04 16:00:00'),\n  (2, 1, 7, 3, 'Second', '2025-12-31 20:00:00.5'),\n  (3, 1, 7, 3, 'Third', '2026-02-04 16:00:00'),\n  (4, 1, 7, 3, 'Fourth', NULL);\n\nALTER TABLE `tasks` ADD CONSTRAINT `tasks_member_fkey` FOREIGN KEY (`project_id`, `person_id`) REFERENCES `members` (`project_id`, `person_id`);\nALTER TABLE `tasks` ADD CONSTRAINT `tasks_address_fkey` FOREIGN KEY (`person_id`, `address_id`) REFERENCES `addresses` (`person_id`, `id`);\n"
+  },
+  {
+    "format": "sql",
+    "scope": "all",
+    "options": {},
+    "filename": "Refused cases.sql",
+    "mime": "application/sql",
+    "text": "-- Refused cases\n-- SQL for mariadb, exported from DBTableSketch\n\nCREATE TABLE `members` (\n  `project_id` bigint NOT NULL,\n  `person_id` bigint NOT NULL,\n  PRIMARY KEY (`project_id`, `person_id`)\n);\n\nCREATE TABLE `addresses` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `person_id` bigint NOT NULL,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `addresses_person_id_id_unique` (`person_id`, `id`)\n);\n\n-- The check (`ID` > 0) names the AUTO_INCREMENT column id, which MariaDB refuses, so it is not written\n-- The check tasks_not_its_own_parent (parent_id <> id) names the AUTO_INCREMENT column id, which MariaDB refuses, so it is not written\n-- The check (tasks.id < 1000000) names the AUTO_INCREMENT column id, which MariaDB refuses, so it is not written\nCREATE TABLE `tasks` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `project_id` bigint NOT NULL,\n  `person_id` bigint NOT NULL,\n  `address_id` bigint NOT NULL,\n  `parent_id` bigint,\n  `title` varchar(80) NOT NULL,\n  `done_at` datetime,\n  PRIMARY KEY (`id`),\n  CONSTRAINT `tasks_parent` CHECK (parent_id > 0),\n  CONSTRAINT `tasks_title` CHECK (title <> 'id')\n);\n\nALTER TABLE `tasks` ADD CONSTRAINT `tasks_member_fkey` FOREIGN KEY (`project_id`, `person_id`) REFERENCES `members` (`project_id`, `person_id`);\nALTER TABLE `tasks` ADD CONSTRAINT `tasks_address_fkey` FOREIGN KEY (`person_id`, `address_id`) REFERENCES `addresses` (`person_id`, `id`);\n"
+  }
+]

@@ -337,6 +337,28 @@ describe("dialect.change", () => {
     ]);
   });
 
+  test("DB-14.1 the default functions of MySQL and PostgreSQL are rewritten into each other", async () => {
+    const diagram = diagramWithTypes("postgresql", [named("uuid"), named("timestamptz")]);
+    const writtenDefaults = ["gen_random_uuid()", "now()"];
+    usersColumns(diagram).forEach((column, position) => {
+      column.default = { kind: "expression", value: writtenDefaults[position]! };
+    });
+    const client = await openCore(diagram);
+    const defaultValues = async () =>
+      usersColumns(await documentOf(client)).map((column) => column.default);
+    await changeDialect(client, "mysql");
+    expect(await defaultValues()).toEqual([
+      { kind: "expression", value: "uuid()" },
+      { kind: "expression", value: "CURRENT_TIMESTAMP" },
+    ]);
+    await changeDialect(client, "postgresql");
+    expect(await defaultValues()).toEqual([
+      { kind: "expression", value: "gen_random_uuid()" },
+      { kind: "expression", value: "now()" },
+    ]);
+    client.close();
+  });
+
   test("DB-11.4 the default functions of MariaDB and PostgreSQL are rewritten into each other", async () => {
     const diagram = diagramWithTypes("mariadb", [
       named("uuid"),

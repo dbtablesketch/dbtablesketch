@@ -3,11 +3,19 @@
 // internal link resolves. Links to other origins (GitHub's release assets among them) are left out.
 import { join } from "node:path";
 
-import { type APIRequestContext, expect, type Page } from "@playwright/test";
+import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 
 import { docsPageOrder } from "../../lib/docs/docs-page-order";
 import { siteOrigin } from "../../lib/site-address";
 import { basePath } from "../../playwright.config";
+
+/**
+ * For a test that opens every page of the site: about 70 pages took 23 to 36 seconds on CI
+ * (2027-01-02), and each new page adds to it.
+ */
+export const everyPageTimeoutMilliseconds = 120_000;
+/** For one page of such a test, so that a page that hangs is named and does not use up the rest. */
+export const onePageTimeoutMilliseconds = 20_000;
 
 const wikiFolder = join(import.meta.dirname, "..", "..", "..", "docs", "wiki");
 
@@ -66,6 +74,7 @@ export async function crawlSite(
     checkPage?: (page: Page, path: string) => Promise<void>;
   },
 ): Promise<Set<string>> {
+  test.setTimeout(everyPageTimeoutMilliseconds);
   const visited = new Set<string>();
   const answeredInOtherVersion = new Set<string>();
   const queue = [...startPaths];
@@ -112,7 +121,7 @@ export async function crawlSite(
       queue.push(...linkedPaths.filter((linkedPath) => linkedPath.startsWith(`${basePath}/`)));
       continue;
     }
-    await page.goto(path);
+    await page.goto(path, { timeout: onePageTimeoutMilliseconds });
     await expect(
       page.getByRole("heading", { level: 1 }).first(),
       `${path} has no h1`,
