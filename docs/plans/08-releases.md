@@ -113,6 +113,7 @@ bun scripts/version.ts notes 0.4.0
 | `stable-publish.yml` (Publish stable) | CI finished on `main`; by hand is a dry run | Untagged stable on `main`, CI passed on a push, no open code scanning alert, the Rust tests passed on a macOS and on a Windows runner in that CI run (DR-08.5): GitHub release marked latest with its dated changelog section; then calls `release.yml`, which attaches the server archives, `SHA256SUMS` and `release-manifest.json` and calls `docker.yml` for the image (DR-05.7) |
 | `release.yml` | called by the publish workflows, or by hand to rebuild; a dry run on pull requests that change it | Builds server binaries for every target (Linux `x86_64` and `aarch64` musl, macOS `aarch64` and `x86_64`, Windows `x86_64`; not for a beta, which comes as the Docker image alone; a run by hand for its tag adds them; a stable without all of them is refused, DR-08.5), `openapi-v1.json` and `mcp-tools.json` (the server's own descriptions of its API and tools, in every release, WS-08.1), `SHA256SUMS`, `release-manifest.json`, build provenance attestations and Docker images; runs the binary tests on every platform before anything is published; the version must match the tag; then starts `website.yml` so `/download/` and the reference pages show the release (DR-05, WS-07, WS-08). No code signing before the extra channels are decided |
 | `docker.yml` | push to `develop`, pull requests, release | Builds and tests the image every time; publishes tags only from a release |
+| `docker-hub.yml` (Docker Hub) | Publish beta or Publish stable finished; by hand | Copies to Docker Hub each tag of the newest beta and the newest stable image that it lacks or has differently, without building; does nothing while `DOCKERHUB_USERNAME` or `DOCKERHUB_TOKEN` is not set. A failure holds no release back, and the next run makes up for it (D42) |
 | `website.yml` | see `07-site.md` | Builds every docs version (each with its `/app/`) and deploys GitHub Pages |
 
 Repository settings: allow GitHub Actions to create and approve pull
@@ -123,7 +124,7 @@ requests; Pages source GitHub Actions; container registry permissions.
 | Channel | Beta (from `develop`) | Stable (from `main`) |
 | --- | --- | --- |
 | GitHub Releases | pre-release `vX.Y.Z-beta.N` with its notes and manifest; no server files before 1.0.0 (D33) | release `vX.Y.Z` marked latest |
-| Docker (`ghcr.io/shibbirweb/dbtablesketch`) | `beta`, `X.Y.Z-beta.N` | `latest`, `X`, `X.Y`, `X.Y.Z` |
+| Docker (`ghcr.io/shibbirweb/dbtablesketch`, copied to `docker.io/shibbirweb/dbtablesketch`) | `beta`, `X.Y.Z-beta.N` | `latest`, `X`, `X.Y`, `X.Y.Z` |
 | Website and static mode app | `/next/` (and `/next/app/`) | `/` (and `/app/`); previous minor moves to `/vX.Y/` |
 | More channels (Homebrew, Scoop, `.deb`, `.rpm`) | later, decided before 1.0 | later |
 
@@ -243,7 +244,8 @@ Each step ends with what shows that it worked.
    Windows. When it has passed, Publish stable looks at the runners of those two
    jobs, creates the release and calls `release.yml` for the files and the
    images. Done when `release verify` has passed and the website's Download page
-   shows the version
+   shows the version. Docker Hub follows by itself (D42). After the first stable
+   release its page's commands change from `beta` to `latest`, and the owner pastes it again
 6. **The default branch.** `main` becomes the default branch, in the
    repository's settings. Not earlier: `scripts/ci/repo-settings.ts` holds CI to
    `develop` as the default (DR-01.1), so the CI run that Publish stable waits

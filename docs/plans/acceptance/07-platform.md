@@ -157,6 +157,7 @@ Phase 1b. Plan: [08-releases.md](../08-releases.md#workflows) (`docker.yml`, Doc
 - [x] SV-02.7 Release images are one manifest for `linux/amd64` and `linux/arm64`; the arm64 image is built and health-checked on an arm64 runner (pull requests and `develop` build `linux/amd64` only). (#765)
 - [x] SV-02.8 The image has the OCI labels `org.opencontainers.image.source` (the repository), `version`, `revision` (the commit) and `licenses` (`Apache-2.0`). (#765)
 - [x] SV-02.9 `performance-budgets.json` has a `docker` block with `compressedBytes`, set from the first real image plus about 10%, and the `docker.yml` job fails when the `linux/amd64` image's compressed size is over it. (#765)
+- [x] SV-02.10 After a release Docker Hub has the same image as `ghcr.io/shibbirweb/dbtablesketch`, with the same tags and digests: a workflow of its own copies each tag of the newest beta and the newest stable release that is missing or different there, and a failure of it holds no release back. Without the account's secrets it copies nothing and says so. (#1610)
 
 ## SV-03 First-run setup
 
