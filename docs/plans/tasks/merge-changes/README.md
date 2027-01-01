@@ -135,6 +135,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
+- 2027-01-01, by the adviser: #1534 (#1530) is in develop as `cb48f700` and met this branch in the changelog, so develop was merged in and pushed; that replaced the run of `efc8d0ab` before its `performance` and `js` jobs began. Look first at both of them on the new head: the merge test's long task (the mend of `efc8d0ab` has not run yet), and the sizes of `core.wasm` (13 bytes more by #1530) and `dbml.wasm` (12 bytes left on develop).
 - Done: part 8, and with it the plan. #1528 stays a draft until every check on its head commit has passed; the part's session waits for them, mends what fails and then runs `gh pr ready`.
 - Not proven yet, since only CI runs them: that no main-thread task of a merge in 2,000 tables is over 50 ms (`tests/performance/merge.spec.ts`), and the new specs `merge-keyboard`, `merge-whole-way`, `merge-renamed-in-list` and `agent-tools-switch`. Also svelte-check and the sizes with part 8.
 - CI on `a87d065b` (parts 6 and 7 in a browser for the first time): 65 of 66 checks had passed and none had failed when develop (`31776712`) was merged in; `server e2e (3/5)` was still running.

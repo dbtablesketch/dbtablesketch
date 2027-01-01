@@ -435,6 +435,42 @@ impl<'tree> RelationshipSyntax<'tree> {
             .into_iter()
             .chain(body_lines(self.syntax()))
     }
+
+    /// Gives `take` each line with what the block says for it, `None` for one without both sides
+    /// and an operator. The name is the first line's, also when that one is `None`.
+    pub fn read_lines(&self, take: &mut dyn FnMut(Option<ReadLine<'tree>>)) {
+        let block_settings = self.settings();
+        let mut block_name = self.name().and_then(|name| name.parts().pop());
+        for line in self.lines() {
+            let name = block_name.take().filter(|name| !name.is_empty());
+            let sides = line.left_side().zip(line.right_side());
+            let sides = sides.zip(line.operator());
+            take(sides.map(|((left_side, right_side), operator)| ReadLine {
+                range: line.range(),
+                left_side,
+                operator,
+                right_side,
+                name,
+                settings: [block_settings.clone(), line.settings()].concat(),
+            }));
+        }
+    }
+}
+
+/// A whole line of a `Ref`, with what its block says for it.
+pub struct ReadLine<'tree> {
+    /// Where the line stands.
+    pub range: TextRange,
+    /// The side before the operator.
+    pub left_side: EndpointSyntax<'tree>,
+    /// The signs between the sides.
+    pub operator: RelationshipOperatorSyntax<'tree>,
+    /// The side after the operator.
+    pub right_side: EndpointSyntax<'tree>,
+    /// The relationship's name.
+    pub name: Option<String>,
+    /// The settings of the block, then those of the line: the last one of a name counts.
+    pub settings: Vec<SettingSyntax<'tree>>,
 }
 
 impl<'tree> RelationshipLineSyntax<'tree> {
