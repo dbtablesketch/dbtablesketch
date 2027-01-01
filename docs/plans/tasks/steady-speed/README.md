@@ -82,16 +82,18 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D6 (2027-01-01, part 3): a newer review is drawn on the canvas of the one before, in place of a new canvas for each, as the shared view does (`showReopenedDocument`). Reason: in CI's trace of a review that follows (`ec1809c4`, one run) making the canvas again were the tasks of 26 to 32 ms of each review, with 23 ms of styling after it, and its old elements are what the collector has to mark. What a person sees of it: what they selected in the review stays selected. No line in the changelog: the review of changes is under its Unreleased still, and its lines stay right.
 - D7 (2027-01-01, part 3): step 1 of part 3's Code, looking less often than once a second, is not taken. Reason: the trace names the work of each review, which the other steps take out, and the person would wait longer for what others change.
 - D8 (2027-01-01, part 3): while a review or compare mode covers the editor, its Issues list, Tables list, command palette and minimap keep what they had and are worked out once when it is uncovered (`heldWhile`). Reason: in the trace each change of somebody else cost a task of 5 to 8 ms and some 3 MB there, ten a second, for an editor that is invisible and inert then; that had become more garbage than the review itself. The index, the render cache and all that an action reads stay current.
+- D9 (2027-01-01, part 4): tables and lines are not put on the page ahead of a moving view. Reason: step 1's remedy, fewer of them in one frame, was built and measured against the app before it on the same runners: as many misses, and a longest task of 49 ms in place of 37 in profiled runs; in half of the profiled runs of the app before, the longest task brought in next to no tables. The commits `83ca6566` to `651b5027` have it.
 
 ## Handoff
 
-- Part 4, under way: the assistant's panel was 45,060 bytes of 45,000 on `651b5027`, which CI builds together with develop: own AI keys took it to 44,937 there, and this branch adds some 120. `answer-section.svelte` is part of `answer-text.svelte` now and the script that draws an answer is shorter, 84 to 89 bytes less for these files alone; the budget is as it was. The room is small: CI's number is to be read.
-- Part 4, under way: the samples on `4b79dcf8` (run 53086045006) compare nothing for PF-01.5: it measures the site's build, not the binary, so both columns had the new app. For RT-08.7 they do: following was over in 36 of 51 attempts after and 18 of 43 before, and failed in 17 and 7 of 32 repeats, on eight runners (EPYC 7763 three times, 9V74, 9V45, Xeon 8573C, 6975P-C and 6973P-C). So RT-08.7 fails in about one of five repeats without this change too, most of them on an EPYC 7763. Its cause is another one than PF-01.5's: the leader's zoom changes a little with each step, and style and layout, with no script, are most of its long frames, so more tables on the page cost more. Since then a step that changes the zoom has exactly what is in view, as before. The samples on the next commit build each app from its own files.
-- Part 4, under way: the run on `4b79dcf8` failed in PF-01.1 of `canvas-large-diagram.spec.ts`: after a quick pan tables stayed on the page far out of the view, since they went one at a time. What is more than 160 pixels off goes at once now. CM-11.2 (`code-mode-files.spec.ts`, the code too large for a link, real) failed once there and passed at its retry; it is not among the known flakes.
-- Part 4, under way: `11-ui-architecture.md`, Performance rules, says what makes long collections and how a moving view brings tables in.
-- Part 4, under way: the run on `9364b79c` failed in one test, the first of `change-review-follows.spec.ts`. The new table stood 10 pixels right of the review's view, so it was rightly not drawn; the test fits the view now. Nothing was wrong in the app.
-- Part 4, under way: develop is merged in. Drawing, erasing and moving a drawing near an edge of the view scroll it while presenting, as in the preview (`trackDrawing` in `canvas-view.svelte`, `presentation-edge-scroll.spec.ts`, a step in `follow-presenting.spec.ts`). Nothing of it has run in a browser yet.
-- Part 4, under way: while the view moves, tables and lines come on the page a few with each step, ahead of the view (`mount-ahead.ts` and the patch of Svelte Flow), since a whole column of them came in with one frame. Calculated with the patched functions on the grid of the speed test, not measured in a browser: 5 tables at most in one step of the pan where it was 13, 225 on the page at most where it was 182, 0.24 ms for each step where it was 0.11. `speed-samples.yml` compares it with `906a96e4`, and a profiled run of each app is to say whether that is the cause.
+- Part 4, under way. PF-01.5 while presenting was sampled and nothing in the app changed for it (D9): presenting 500 tables at 35% had one task over 50 ms in 31 attempts and failed in none of 30 repeats (Samples of part 4). Left: the whole suite once on 8 runners, the sampling job out, the pull request ready.
+- Drawing, erasing and moving a drawing near an edge of the view scroll it while presenting, as in the preview, and following somebody does not end by it (`trackDrawing` in `canvas-view.svelte`, `presentation-edge-scroll.spec.ts` on both pages, a step in `follow-presenting.spec.ts`). They passed on `4b79dcf8`. CV-01.4's text does not name drawings; the test bears its number.
+- RT-08.7 has another cause and was left: the leader's zoom changes a little with each step, each change styles the whole canvas again, and style and layout with no script are most of its long frames, often with some 10 ms of marking. The app without any change of this part failed in 7 of 32 repeats in one run (18 of 43 attempts over 50 ms, 73 at worst) and in 2 of 30 in another. So it turns the `performance` job red now and then; it asks for a task of its own.
+- Mended: the first test of `change-review-follows.spec.ts` (the new table stood 10 pixels right of the review's view, so it was rightly not drawn; the test fits the view now).
+- The assistant's panel was 45,060 bytes of 45,000 once CI built this branch with develop's own AI keys (44,937 there alone). `answer-section.svelte` is part of `answer-text.svelte` now and the script that draws an answer is shorter; the budget is as it was, and there is next to no room left.
+- Missed once and passed at the retry or not touched here, and not among the known flakes: CM-11.2 (`code-mode-files.spec.ts`, the code too large for a link, real) and EX-13.6 (`read-diagram-from-image.test.ts`, 1,059 ms of 1,000 by the clock).
+- `follow-speed.spec.ts` names the collections of its long tasks, as the other three do.
+
 - Done: part 3. With a review open while somebody else makes ten changes a second, no attempt of 48 had a task over 50 ms; the app before had them in 13 of 57 attempts and failed 4 of 48 repeats, on the same runners in the same run (Samples of part 3). No limit, number of attempts or size of a measurement changed.
 - How, in the order it was made: the review's session opens the file the core wrote while nothing is removed (`drawnFile`), the answer is parsed once, `putBackRemoved` copies only what it changes, and the canvas stays (D6, `caf92cac`); `DiagramIndex.load` keeps the entries that say the same (`aba4f39a`); the lists of the covered editor wait (D8, `9364b79c`). The first two alone did not show in the misses.
 - Checked by the adviser on the commits, the samples of its three runs and that no limit changed; CI on `9364b79c` was still running with no failure.
@@ -115,6 +117,25 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Decisions: D1 to D5.
 - Files: `garbage-collections.ts` and its test (`.test.ts`, since a `.spec.ts` there must hold a budget), the three speed specs, `canvas-speed-pages.ts`, `long-task-steps.ts`. Temporary (D4): `speed-samples.yml` and the count in `workflow-gates.test.ts`.
 - Open questions: none.
+
+### Samples of part 4
+
+`651b5027` (run 53090964606), the app before (`906a96e4`) and with tables put on the page ahead of the view, five repeats of each on the same runners, every other runner began with the other app. Six of its eight runners: EPYC 9V74 (two), EPYC 9V45, Xeon 6975P-C (two), Xeon 8573C.
+
+| What | App | Attempts over 50 ms | At worst | Dropped frames, mean |
+|---|---|---|---|---|
+| Presenting 500 tables at 35% | before | 1 of 31 | 62 ms | 0.7% |
+| Presenting 500 tables at 35% | ahead | 1 of 31 | 72 ms | 0.9% |
+| Presenting 2,000 tables at 35% | before | 0 of 30 | 50 ms or less | 1.2% |
+| Presenting 2,000 tables at 35% | ahead | 0 of 30 | 50 ms or less | 2.1% |
+| Presenting 2,000 tables at 15% (110 ms allowed) | before | 4 of 31 | 128 ms | 2.2% |
+| Presenting 2,000 tables at 15% (110 ms allowed) | ahead | 9 of 30 | 76 ms | 3.0% |
+| Following somebody (RT-08.7) | before | 7 of 35 | 59 ms | 8.4% |
+| Following somebody (RT-08.7) | ahead | 8 of 36 | 58 ms | 8.3% |
+
+- PF-01.5 failed in no repeat with either app. The two misses at 500 tables had no collection in them; one was 69 ms of script in a `pointermove`.
+- Profiled, one run on each of the six: the longest task at 500 tables and 35% was 31 to 45 ms before (script 14, paint 8, layers 7 on average) and 40 to 60 ms ahead (script 21).
+- The samples on `4b79dcf8` (run 53086045006) compare nothing for PF-01.5: it measures the site's build, which Playwright makes of the files, and not the binary. The same holds for the presenting tests in the earlier sets, which compared no two apps.
 
 ### Samples
 

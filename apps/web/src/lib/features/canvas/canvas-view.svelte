@@ -145,7 +145,6 @@
   import TableCompactNode from "./nodes/table-compact-node.svelte";
   import TableNodeView from "./nodes/table-node.svelte";
   import { loadOtherPeopleLayer } from "./load-other-people-layer.ts";
-  import { MountAhead } from "./mount-ahead.ts";
   import PlainLinesLayer from "./plain-lines-layer.svelte";
   import { areLinked, type LinkEnd } from "./relationship-kinds.ts";
   import RelationshipPopup from "./relationship-popup.svelte";
@@ -345,9 +344,6 @@
   $effect(() => {
     canvas.isDrawingRectangles = isDrawingRectangles;
   });
-
-  /** Brings tables and lines in a few at a time while the view moves (PF-01.5, #1485). */
-  const mountAhead = new MountAhead();
 
   let rectanglesLayer = $state<TableRectanglesLayer | null>(null);
 
@@ -2902,7 +2898,7 @@
     {edgeTypes}
     forceColorMode={mode.current}
     connectionMode={ConnectionMode.Loose}
-    onlyRenderVisibleElements={mountAhead}
+    onlyRenderVisibleElements
     minZoom={minimumZoom}
     maxZoom={maximumZoom}
     deleteKey={[]}
