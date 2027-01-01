@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/steady-zoom` | 2027-01-01 |
 | Branch | `fix/steady-zoom` from `origin/develop` at `f90ff476`; each part pulls it first | 2027-01-01 |
 | Commits | `<type>:[#1557] summary` | 2027-01-01 |
-| Pull request | PULL_REQUEST (draft; part 3 marks it ready) | 2027-01-01 |
+| Pull request | #1561 (draft; part 3 marks it ready) | 2027-01-01 |
 | CI | every part | 2027-01-01 |
 | Issues | bug #1557; part sub-issues #1558 to #1560 (label `part`) | 2027-01-01 |
 | Criteria | RT-08.7 and PF-01.5 (ticked already; they stay so, and hold with room), CV-19.1 for the dots (tests name them; the adviser ticks them at the fold) | 2027-01-01 |
@@ -50,6 +50,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - What people see stays the same, while zooming and at rest: the design preview is the reference (CV-19), and no pixel comparison changes.
 - `merge-changes`, `offline-app` and `guided-tour` are open beside this one; none changes `canvas-view.svelte`. Keep to the folder `features/canvas/`, `features/canvas-ui/` where the dots need it, and tests.
 - CI has a long queue: a part commits as it goes and pushes once at its end.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
