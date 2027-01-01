@@ -5,19 +5,19 @@ Where DBTableSketch stands, what is done and what is left. The plan is in
 [03-feature-scope.md](03-feature-scope.md); this file only tracks status.
 Format copied from our SendMock project.
 
-**Last updated:** 2026-12-31
+**Last updated:** 2027-01-01
 
 ## Current position
 
 | | |
 | --- | --- |
-| **Stage** | Phase 4, milestone 0.5.0; three betas are out, the latest of 2026-12-29 (planning complete 2026-11-29; Phase 0 done, reviewed against its plan 2026-12-10, #512) |
+| **Stage** | Phase 4, milestone 1.0.0; four betas are out, the latest of 2027-01-01 (planning complete 2026-11-29; Phase 0 done, reviewed against its plan 2026-12-10, #512) |
 | **Current phase** | Development resumed 2026-12-05 with the split-plan process (plan folders, a model per part, parts as GitHub sub-issues). Phase 0 merged (W1 to W10); Phase 1 canvas work under way: the real canvas matches the design preview slice by slice (latest: website tests, #501); work runs as small parts on one branch per task, each part a fresh session the adviser starts in an Orca tab (owner, 2026-12-03); the core handoff merged (#459: SQL on real databases, the import and export dialogs and image export on the real editor, crash recovery); saving merged (#480: Save as with This device, Browser or Download, linked folders and files, autosave, open choices, copy into a diagram); Help > About and newer files read-only merged (#489); offline after load and Pages deep links merged (#496: PG-10.1 and PG-10.2, so PG-10 has every criterion ticked); website tests merged (#501: WS-10.1 to WS-10.3, a Lighthouse budget on the landing page); `website live` green again (#505); Phase 0 reviewed against `12-phase-0.md` (#512: 83 promises, the doc's 22 out-of-date points fixed, 3 gaps filed as #513 to #515); D11 and D12 details decided 2026-12-10 (owner); the memory and performance panel merged (#523: PF-02.1 to PF-02.3); tables drawn as rectangles below 15% zoom on large diagrams merged (#529: PF-01.6, and a large diagram keeps its saved view); the acceptance check reads the Playwright, Rust and website test results merged (#536, review gap #514); the dialect criteria merged (#540: DB-04 to DB-08, a `?driver=` link, every built-in type found when typed); schema issues merged (#546: EX-12, the core's twelve issue codes tested, the Issues panel by table); hosted database dumps merged (#556: DB-03, Supabase, Neon, RDS and PlanetScale dumps import with their dialect); performance budgets merged (#557: PF-03, a 1 MB SQL import under 1 s and the bundle size checked in CI); locate and search merged (#570: CV-08, NV-07.1, reworded to the preview), the menu bar and left panel merged (#571: NV-05, NV-01.1, File > New diagram); notes export and tooltips merged (#572: SN-05, NV-06, a shared `InfoTooltip` on both pages), arrange and undo merged (#577: SE-10, SE-04, tests only); the light and dark theme merged (#581: TH-01, the warning and destructive colors the owner approved), keyboard layouts merged (#585: NV-09.2, shortcuts follow the printed character); the release workflows merged (#598: DR-04.1, DR-04.3, DR-04.4; Prepare release, Publish beta, Promote stable, Publish stable, dry runs checked); large diagram rendering merged (#591: PF-01.1, PF-01.2, PF-01.3, PF-01.5; the preview's Table names only card below 25%, the Issues panel windowed, line ends under 500 lines); keyboard and screen readers merged (#604: TH-04.1 to TH-04.5; Tab between tables with a pan, Enter opens the Tables list, F6 between regions, named tables, one live region for every change, axe on every screen and dialog in both themes); canvas pixel parity merged (#614: CV-19.3, CO-12.4, RL-08.2; the open table's Show comment fields and Show link details; CV-19.4 ticked in #625 with D7 taken, the index rows a recorded difference); a steady pan at 2,000 tables merged (#617, #623: PF-01.4 and PF-01.5 pass three runs in a row with no task over 50 ms, no budget raised); the design preview's extra warnings, fixes and link suggestion merged (#630 for #615: EX-12.4, EX-12.5, RL-01.3; three more core warnings, the Issues panel's one-click fixes, "Link to ...?" in the Tables list, a leaner issue badge); the landing page for the first beta merged (#636 for #280: WS-02.1 to WS-02.3; only what works today, no Self-host until the Docker image, the GitHub Pages guide removed from the docs and WS-05.2 unticked, owner 2026-12-12); a MariaDB diagram exports SQL again (#640 for #638, Q2 of the landing page plan); what is left for 0.1.0 is the owner's: the first beta (Next up 1), set aside by the owner on 2026-12-12 ("skip this for now, move on next"); the live site's Cloudflare Web Analytics stays on (owner, 2026-12-16), WS-02.2 reworded and ticked again (#739); milestone 0.2.0 (Phase 1b, server mode) started with spike #306: sqlparser-rs reads real MySQL and PostgreSQL dumps, D3's SQL DDL parsing row decided (sqlparser-rs with named workarounds); spike #307 done: D10's WASM build settings and D11's split and 2 MB gzip target confirmed; the Chromium jobs on Ubuntu 24.04 (#549); e2e runs only in CI, in five shards (#428); finished work is in [HISTORY.md](HISTORY.md) |
-| **Latest release** | `0.1.0-beta.3` (2026-12-29, #1313), a pre-release with all of milestone 0.4.0: Linux and Windows files, the Docker image as `beta`; later betas come as the image alone (#1349) |
-| **Next release** | a beta at the end of milestone 0.5.0 (the adviser publishes it; owner, 2026-12-24) |
+| **Latest release** | `0.1.0-beta.4` (2027-01-01, #1505), a pre-release with all of milestone 0.5.0: the Docker image as `beta`, no server files until 1.0.0 (#1349) |
+| **Next release** | 1.0.0, the first stable one, after `stable-release`; the adviser publishes it (owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 278 / 339 features accepted, 1352 / 1450 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 320 / 339 features accepted, 1391 / 1450 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -241,106 +241,52 @@ storage model (D7), memory panel (D12, details 2026-12-10), rendering (D11, 2026
 Only what is open or needed next. Finished work and older log lines are
 in [HISTORY.md](HISTORY.md).
 
-- Milestone 0.4.0 is out as `0.1.0-beta.3`. **Every feature of milestone 0.5.0 has merged,
-  and the user docs describe them** (#1498 for #281); next is its beta, `0.1.0-beta.4`. Of
-  milestone 1.0.0 these are built and merge once it is released, in this order:
-  `stable-and-beta-site` (#1437 for #282), `docs-in-the-palette` (#1442 for #1263),
-  `files-with-the-diagram` (#1483 for #419), `follow-and-draw-together` (#1482 for #1446) and
-  `canvas-threads` (#1351, no pull request yet). Independent tasks run side by side, at most
-  two part sessions (owner, 2026-12-27).
+- Milestone 0.5.0 is out as `0.1.0-beta.4` (#1505, 2027-01-01), and its features are Accepted.
+  Now milestone 1.0.0. **Merged**: `stable-and-beta-site` (#1437 for #282), `docs-in-the-palette`
+  (#1442 for #1263), `files-with-the-diagram` (#1483 for #419) and `canvas-threads` (#1504 for
+  #1351), all in `archive/`. **At work**: `follow-and-draw-together` (#1482 for #1446, built),
+  `steady-speed` (#1503 for #1485, the `performance` job failed on commits that had nothing to
+  do with it), `own-ai-key` (#1512 for #1368), `diagram-lock` (#1519 for #418, stands on #1482)
+  and `merge-changes` (#1528 for #417, stands on the lock). **Then** `offline-app`,
+  `guided-tour` and `stable-release`. Independent tasks run side by side; sessions that only
+  wait for CI do not count (owner, 2027-01-01).
+- From the first stable tag on, the site has the stable release at the root and `develop` at
+  `/next/`. Look at the first website run after that tag: no real tag was built yet.
+- **For the owner, nothing waits**: `/d/online-shop?show=threads`; whether resolved pins should
+  be hidden alone, and whether a pin on a sticky note should be connected to it (both open in
+  D36; the Handoff of `archive/canvas-threads/` says what each would change).
+- **For the owner, nothing waits**: whether the HTML of a private embed should leave out the
+  diagram's name (the frame's `title`, SH-03.1); whether the export dialog should open at the
+  diagram's own database; whether a table collapsed by hand should have a discussion badge
+  (D9 of `archive/discussion-badges/`); a try of `scripts/assistant/try-real-provider.ts` with
+  a key of your own. Looks: `/d/online-shop?show=` with `proposals`, `assistant-findings`,
+  `assistant-arrange`, `live-discussions`, `discussion-badges`, `people` and `many-people`;
+  `/design-preview/tokens/list`, `/design-preview/profile-photo/none`,
+  `/design-preview/teams/owner`.
+- Small, for some later task: a `#dbml=` link without `?driver=` ignores the text's
+  `database_type`, which needs a decision (D4 of `dbml-import`); the app's own TypeScript
+  writes `[]` without a bound for a file's `array_dims`, so a crafted file can fill a tab.
+- What later code has to keep, from the plans in `archive/`: a new route names its rights
+  (`teams-and-levels`), its events of the audit log (`audit-log`) and, when it needs no
+  session, a line in `PUBLIC_ROUTES` (`discussions-server`); a table that names a diagram says
+  what a move does to it (`places-and-folders`); what ends a session or changes a membership
+  calls `access_changes.tell(...)` (`live-editor`); a changed template needs
+  `bun run build:template-drawings` (`start-page-templates`).
 - For the beta after this one: its notes have 107,000 of the 125,000 characters a release may
   have, since they hold everything since the beginning until 1.0.0. **For the owner**: once
   `ORIGIN_TRIAL_TOKEN` is set, `docs/wiki/ai-and-programs/your-own-ai.md` has to stop saying
   that WebMCP is turned on in `chrome://flags`.
-- Findings and quick actions of the assistant merged and folded (#1490 for #194, part issues
-  #1459 to #1464 and #1489; plan in `archive/assistant-findings/`): a review of the schema
-  comes as cards that are applied one by one or together, a suggestion says first what gets
-  lost, and Arrange tables lays out what it lists. **For the owner**, nothing waits: a look at
-  `/d/online-shop?show=assistant-findings` and `?show=assistant-arrange`.
-- The Proposals panel merged and folded (#1431 for #185, part issues #1425 to #1430;
-  plan in `archive/proposals-panel/`): whoever may edit a diagram sees what a program
-  proposed, looks at it on the canvas and applies, declines or reopens it, as one undo
-  step and with a version before it. PR-03.7 passed on fast runners and failed on slow
-  ones, on the same commit (#1485); the limits are the owner's. **For the owner**, nothing
-  waits: a look at `/d/online-shop?show=proposals`, `?show=proposals-without-live` and
-  `?show=proposals-without-live-unsaved`.
-- Small fixes merged (#1438 for #1386): the Tables list shows an index's expression and
-  keeps it, and a running answer of the assistant draws less in each frame (AI-03.4).
-- Connect an agent and the reference pages merged and folded (#1420 for #221, part
-  issues #1415 to #1419; plan in `archive/mcp-setup-and-reference/`): the page of one's
-  API tokens has the settings for four programs, a release carries `openapi-v1.json` and
-  `mcp-tools.json`, and the website makes `/api/` and `/mcp/` from them. The live site
-  shows both with the first release that has the files. **For the owner**, nothing waits:
-  a look at `/design-preview/tokens/list`.
-- The assistant's panel merged and folded (#1400 for #191, part issues #1390 to #1399;
-  plan in `archive/assistant-panel/`): on a server whose admin has set a provider up,
-  whoever may edit a diagram asks for changes beside it, looks at the suggestion on the
-  canvas and applies it as one undo step. The chat stays in the browser. A text of
-  128,000 tokens passes its 50 ms with no room (52 and 71 ms, then 50): when the
-  `performance` job fails on it again, it is a task; the limit is the owner's. **For the
-  owner**, nothing waits: a look at the panel in a server build, `/draw/d/online-shop?show=assistant`.
-- The MCP server merged and folded (#1412 for #216, part issues #1402 to #1411; plan
-  in `archive/mcp-server/`): an agent connects to a server at `/mcp` with an API token
-  and has eight tools, which list and read diagrams, make new ones and links, and
-  propose changes; none applies, shares or deletes. An admin can let programs without
-  a token make links, off at first. Two official clients and the conformance suite run
-  in CI. MC-04.3 came with `proposals-panel`.
-- Proposals on the server merged and folded (#1381 for #184, part issues #1373 to
-  #1380; plan in `archive/proposals-server/`): a program with a `read_write` token
-  sends a change, and a signed-in person reads, applies, declines, reopens or deletes
-  it through `/api`. Applying stores a version, the change and the new state
-  together. PR-05.2 came with `proposals-panel`.
 - The landing, download and changelog pages are new (#1383 for #280, 2026-12-30, the
   owner's own work with a session). In its comparison of Browser and Self-Hosted the
   Browser picture names nobody and the other one has User 1 to User 3 (owner,
   2026-12-30: real names look too personal). **For the owner**: name the site's sitemap in the
   `robots.txt` of shibbir.me and in Search Console.
-- The assistant on the server merged and folded (#1366 for #191, part issues #1357 to
-  #1365; plan in `archive/assistant-server/`): the provider an admin sets up, one
-  question about a diagram answered as a stream, suggestions that the core checked,
-  limits and failures. **For the owner**,
-  before a release has the assistant, nothing waits for it: try
-  `scripts/assistant/try-real-provider.ts` with a key of your own, for each kind of
-  provider and one local model; its first lines say how.
-- Making a diagram through `/v1` merged and folded (#1347 for #210, part issues
-  #1341 to #1346; plan in `archive/api-creating/`): SQL, DBML, a document or a
-  patch makes a diagram, laid out; imports have places of their own, and a request
-  sent twice with one `Idempotency-Key` makes one diagram. Not ticked: AP-01.3 to
-  AP-01.5, AP-09.1, AP-10.1 and AP-11.3 (`proposals-server`, `mcp-server`). To do,
-  small: a `#dbml=` link without `?driver=` ignores the text's `database_type`,
-  which needs a decision (D4 of `dbml-import` lets the diagram's dialect win).
-- Reading a schema through `/v1` merged and folded (#1332 for #208, part issues
-  #1326 to #1331; plan in `archive/api-reading/`): the schema as JSON or
-  Markdown at two levels, the whole document, the types, the patch format,
-  entity tags and the admin's limit. Not ticked:
-  AP-10.1 and AP-11.3 (`proposals-server`). To do, small: the app's own
-  TypeScript writes `[]` without a bound for a file's `array_dims`
-  (`column-types.ts` of the tables panel, `change-words.ts` of the version
-  history, the TypeScript core), so a crafted file can fill a browser tab.
-- The review of changes and Take to your AI merged and folded (#1323 for #200,
-  #198 and #186, part issues #1314 to #1322; plan in `archive/change-review/`):
-  Edit > Take to your AI copies the schema and a question for any chat, and the
-  chat's answer is reviewed on the canvas before one undoable Apply. For the owner: a look at Take to your AI in
-  `/d/online-shop`.
-- API tokens and the first routes of `/v1` merged and folded (#1310 for #205,
-  part issues #1301 to #1309; plan in `archive/api-tokens/`): `/settings/tokens`,
-  a team's tokens, the list of diagrams, one diagram, `openapi/v1.json`, and the
-  admin's switch `api_open`. Not ticked: AP-01.3, AP-01.4, AP-01.5, AP-09.1
-  and AP-10.8 (`03-feature-scope.md`, Ticked after). For the owner: a look at `/design-preview/tokens`.
-- Upgrades of every published release merged and folded (#1300 for #1270, part
-  issues #1296 to #1299; plan in `archive/release-upgrades/`). A release needs no
-  work for it: Prepare release adds its diagram file, and the list comes from
-  GitHub. DR-08.4 to DR-08.6 are `stable-release`'s.
 - **The files for Linux, macOS and Windows come last** (owner, 2026-12-29, #1349;
   D33): until 1.0.0 the server comes with Docker alone. No pull request and no
   push to `develop` tests on Windows, and no beta has server files.
   `stable-release` brings them back. `docs/wiki/self-hosting/binaries.md` is
   gone until then (#1498); the website leaves the binaries out by itself when the shown
   release has none (#1383).
-- The third beta, `0.1.0-beta.3`, is published (#1313, 2026-12-29): notes, files,
-  checksums, attestations, the image and the live app checked. The 40 features it
-  completes are Accepted, CM-03 too: 45 `performance` runs on `develop` passed
-  since the second beta and none failed (#1079, closed).
 - The criteria of 0.5.0 and 1.0.0 merged and folded (#1254 for #1247, part
   issues #1248 to #1253; plan in `archive/phase-4-criteria/`): 51 features, 285
   criteria, D29 to D34 and 22 tasks in two lanes. What the owner may want to
@@ -361,12 +307,6 @@ in [HISTORY.md](HISTORY.md).
 - A person's own AI key on a self-hosted server is planned (owner, 2026-12-30):
   AI-13, D37, task `own-ai-key` in milestone 1.0.0, after `assistant-panel` and
   `assistant-findings`, not started.
-- A photo for the avatar merged and folded (#1487 for #1448, part issues #1449 to #1452
-  and #1486; plan in `archive/profile-photo/`): on a server a person uploads a photo of
-  up to 5 MB, which the browser makes small, and people who are signed in see it wherever
-  the avatar is. An admin can remove one. **For the owner**, nothing waits: a look at
-  `/design-preview/profile-photo/none`, and at messages, team members, Manage access and the
-  Users page, which have an avatar before the name now.
 - Following a person and drawing together while presenting are planned (owner,
   2026-12-31): RT-08 and RT-09 with 15 criteria and D39, task
   `follow-and-draw-together` in milestone 1.0.0, about 6 parts, not started. It is
@@ -376,13 +316,6 @@ in [HISTORY.md](HISTORY.md).
   canvases. To do once `follow-and-draw-together` has merged: near an edge of the view the
   preview scrolls while something is drawn or a drawing is moved, and the editor does not
   (CV-19).
-- Threads pinned on the canvas are planned (owner, 2026-12-29: keep the
-  discussions and add threads on the canvas beside them): DS-11 to DS-13 with 17
-  criteria and D36, task `canvas-threads` in 7 parts, not started. A canvas thread is
-  stored as a discussion with a pin, free on the canvas or connected to a table
-  or a group, and has a tab of its own. The owner wants it
-  before 1.0.0: it is B12, the first task of lane B in that milestone, after
-  `proposals-panel` and `assistant-findings`.
 - Tools for an agent in the browser (WebMCP) merged and folded (#1339 for #1311,
   part issues #1334 to #1338; plan in `archive/webmcp/`): the open page lets an
   agent open a schema, read the diagram and suggest changes that a person
@@ -394,135 +327,6 @@ in [HISTORY.md](HISTORY.md).
   `window.toolManager` in another shape, and `browser-tools.ts` has to know it.
   Not looked at: a dialog that is open while an agent suggests changes.
   `export.wasm` has about 1,600 bytes left of its budget.
-- The patch format and the prompts merged and folded (#1285 for #204, #202 and
-  #203, part issues #1280 to #1284; plan in
-  `archive/patch-contract-and-prompts/`): Tools > AI prompts, `/agents.md`, and
-  the format of `#patch=` links as a JSON Schema on the website. Open: AL-03.1
-  waits for `api-reading`, AL-03.4 for `api-creating`, AL-02.2 and AL-02.3 for
-  `mcp-setup-and-reference`. The task that builds proposals decides whether a
-  proposal's `table.add` may carry `records` (D30 says that a proposal cannot
-  change sample rows).
-- Discussions live, with mentions and mails, merged and folded (#1278 for #175
-  and #1057, part issues #1271 to #1277; plan in
-  `archive/discussions-live-and-mails/`): what others write shows at once, `@`
-  mentions people, and a mail goes out after two minutes when the message is
-  still unread. For the owner: a look at `/d/online-shop?show=live-discussions`.
-  Known limits: after a restart while an answer's mail waits for another try, no
-  other mails for that thread until it is read; without a live connection a
-  mention that a change adds to an older message that is not loaded stays unread
-  until the thread is opened again.
-- The pictures of a large diagram merged and folded (#1268 for #1245 and
-  #1097, part issues #1264 to #1267; plan in
-  `archive/large-diagram-pictures/`): a thumbnail and a share image of 2,000
-  tables stopped the page for 2.6 seconds, and make no task over 50 ms of
-  their own now. The margin is thin: the public diagram needed the test's
-  second attempt in two runs (51 and 53 ms). The first share image takes 38 of
-  its 60 seconds on CI.
-- Discussions on the canvas merged and folded (#1261 for #178, part issues
-  #1256 to #1260; plan in `archive/discussion-badges/`): badges, deleted
-  objects, attaching elsewhere, and hiding the badges. For the owner: a look at
-  `/d/online-shop?show=discussion-badges`, and whether a table collapsed by
-  hand should have a badge too (D9; today it has none).
-- Discussions in the editor merged and folded (#1237 for #177, part issues
-  #1228 to #1236; plan in `archive/discussions-panel/`): a tab of the right
-  panel, on a server only. `discussionsInEditor` is the one way in from the
-  editor, and is undefined in the static build. For the owner: a look at
-  `/d/online-shop?show=discussions` (server build or dev server). On a French
-  keyboard no key starts a new discussion; the menus do.
-- Who else is in a diagram merged and folded (#1243 for #174 and #1056, part
-  issues #1238 to #1242; plan in `archive/presence/`): avatars, pointers,
-  outlines and code cursors, and Restore says who is editing. For the owner:
-  a look at `/d/online-shop?show=people` and `?show=many-people`; colors
-  follow the order of joining, so they change when somebody earlier leaves.
-- Live editing in the editor merged and folded (#1213 for #173, part issues
-  #1203 to #1212; plan in `archive/live-editor/`): several people edit one
-  diagram on a server, on the canvas and in the code. A place that ends a
-  session or changes a membership calls `access_changes.tell(...)` after its
-  transaction, and a new `AuditKind` is sorted into `can_change_access` in
-  `tests/live_access.rs`. A new banner goes behind those above the canvas and
-  is loaded as they are (`load-live-saving.ts`).
-- Single sign-on merged and folded (#1223 for #172 and #1052, part issues
-  #1215 to #1222; plan in `archive/single-sign-on/`).
-  The server e2e job signs in at a real Keycloak in a container.
-- Discussions on the server merged and folded (#1202 for #176, part issues
-  #1197 to #1201; plan in `archive/discussions-server/`). A route that shows a diagram without a session
-  needs a line in `PUBLIC_ROUTES` and a request in
-  `tests/discussions_in_public.rs`.
-- Invitations and notices by email merged and folded (#1195 for #1060 and
-  #1051, part issues #1190 to #1194; plan in `archive/email-notifications/`).
-  AC-06.7 is ticked after `single-sign-on`: the notice for a connected
-  provider is a variant of `AccountChange` in `mail_text.rs`. A new kind of
-  notice is an entry in
-  `NOTIFICATION_KINDS` and takes no migration.
-- The code of a diagram that several people edit merged and folded (#1174 for
-  #1055, plan in `archive/live-code/`). No editor uses it yet. RT-06.3 and
-  RT-06.4 have their Rust tests and are ticked after `live-editor`, which adds
-  the browser's. A change of an enum or a schema still reads the whole text,
-  about 0.35 to 0.45 s on 2,000 tables.
-- Embeds of private diagrams merged and folded (#1188 for #242, part issues
-  #1185 to #1187; plan in `archive/private-embeds/`). The HTML that Share
-  gives names the diagram in the frame's `title`, as SH-03.1 has it, so
-  readers of the other page can find the name there: for the owner to say
-  whether a private one should leave it out. All JavaScript was at 986,881 of
-  990,000 bytes before its last part.
-- Folders and moving a diagram merged and folded (#1181 for #104 and #113,
-  part issues #1177 to #1180; plan in `archive/places-and-folders/`).
-  A new table that
-  names a diagram has to say what a move does to it (`tests/diagram_moves.rs`
-  lists them). All JavaScript may be 990,000 bytes now, 981,960 measured.
-- User management merged and folded (#1167 for #1061, part issues #1163 to
-  #1166; plan in `archive/user-management/`). Suspending or deleting an account
-  ends its live connections with their check every 30 seconds; at once is
-  RT-04.4 in `live-editor`. All JavaScript may be 980,000 bytes now, 971,788
-  measured.
-- The server's order of live changes merged and folded (#1154 for #1053, #173
-  and #1056, part issues #1147 to #1153; plan in `archive/live-server/`). No
-  editor connects yet. On 2,000 tables a batch takes 0.7 to 5.2 ms (median);
-  17 of 1,200 took over RT-01.9's 20 ms, probably the runner's disk, which
-  `live-editor` has to settle. A save beside live editors is stored whole for
-  24 hours (5.9 MB there): for `live-editor` too.
-- The audit log merged and folded (#1162 for #1063, part issues #1157 to
-  #1161; plan in `archive/audit-log/`). SV-12.2 is ticked after
-  `single-sign-on`; what exists today is tested. A new route below `/instance`, a team or a diagram has to name its
-  events, and the page needs a sentence for a new kind. Its migration is 0015;
-  0014 came with `live-server`.
-- People, groups and guests merged and folded (#1146 for #167 to #171, part
-  issues #1138 to #1145; plan in `archive/people-and-guests/`). The export
-  dialog always opens at PostgreSQL, as in the design preview, so a guest on a
-  MySQL diagram first has to choose MySQL: for the owner to decide.
-- Email and the password reset merged and folded (#1137 for #1062 and #1059,
-  part issues #1131 to #1136; plan in `archive/email-sending/`). Email is off
-  until the admin sets it up. Open on purpose: SV-11.6 names a mailed
-  invitation and AC-05.5 the notice mail, both `email-notifications`; AC-05.2
-  and AC-05.3 name accounts without a password, which come with
-  `single-sign-on`.
-- The diagram as a PDF merged and folded (#1129 for #1124, part issues #1126
-  to #1128; plan in `archive/canvas-pdf/`). It is made from the image export's
-  drawing, so both show the same. 500 tables take 468 ms on CI (budget
-  600 ms) and 73 kB. All JavaScript is 905,462 bytes of 910,000, so the next
-  feature will need more. The import dialog may lose its title on a phone, as
-  the export dialog did (D13); nobody has looked. EX-15 is Accepted after the
-  next beta.
-- Tools and templates on the start page merged and folded (#1123 for #223,
-  part issues #1119 to #1122; plan in `archive/start-page-templates/`). They
-  took the place of the design previews, whose addresses still open. The
-  gallery of 200 and more is dropped (D28): #224 to #228 and #287 are closed.
-  All JavaScript is 883,013 bytes of 890,000. Nobody has looked at the
-  dashboard's question where a template goes; its tests and axe pass. After
-  a change of a template run `bun run build:template-drawings` in `apps/web`.
-- Undo of one's own steps merged and folded (#1117 for #1054, part issues
-  #1112 to #1116; plan in `archive/own-undo/`). RT-05.1, RT-05.5 and RT-05.6
-  are ticked after `live-editor`, which also gives the notices a person's
-  name. Undoing the delete of 2,000 tables is 4 to 7% slower than before,
-  redo about 45 times faster; the delete itself is about 13% slower (1.78 s
-  for 1.58 s, native) and the cause is not known. No criterion limits it.
-- Teams and access levels merged and folded (#1110 for #165, part issues
-  #1100 to #1109; plan in `archive/teams-and-levels/`, choices in its
-  Decisions). Every route below a diagram or a team stands in a table of
-  rights, and a route without a row stops the server and its tests. TM-01.6
-  to TM-01.8 and TM-05.4 are ticked after later tasks. User groups have no
-  page yet (`people-and-guests`). For the owner: a look at
-  `/design-preview/teams/owner` and `/design-preview/invitation/`.
 - Tests run only in CI, never on the laptop (owner, 2026-12-27; `AGENTS.md`,
   Keep the laptop responsive).
 - The owner answered every open question up to 1.0.0 (2026-12-24), so
@@ -669,88 +473,6 @@ in [HISTORY.md](HISTORY.md).
 
 Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 
-- 2026-12-27: Merged the repairs after the second beta (#1095, four parts);
-  archived. No criterion ticked.
-- 2026-12-27: The user docs brought up to `0.1.0-beta.2`: Switch diagram,
-  identity columns on SQL Server, the versions in the install steps.
-- 2026-12-27: Merged teams and access levels (#1110, ten parts):
-  25 criteria ticked, 878 / 1092; archived.
-- 2026-12-27: Merged undo of one's own steps (#1117, five parts):
-  4 criteria ticked, 882 / 1092; archived.
-- 2026-12-27: Merged tools and templates on the start page (#1123, four
-  parts): 8 criteria ticked, 890 / 1105 with the five new ones of EX-15;
-  archived.
-- 2026-12-27: Merged the diagram as a PDF (#1129, three parts):
-  5 criteria ticked, 895 / 1105; archived.
-- 2026-12-27: Merged email over SMTP and the password reset by mail
-  (#1137, six parts): 10 criteria ticked,
-  905 / 1105; archived.
-- 2026-12-27: Merged people, groups and guests on a diagram
-  (#1146, eight parts): 21 criteria ticked,
-  926 / 1105; archived.
-- 2026-12-27: Merged the audit log (#1162, five parts):
-  6 criteria ticked, 932 / 1105; archived.
-- 2026-12-27: The text of a primary button under the pointer had a
-  contrast of 4.44:1 in light mode, which made the axe test of the import
-  dialog fail now and then: the hover color is 85% now, as on the app's
-  other primary buttons (4.90:1; #1183, also in the design preview).
-- 2026-12-27: Merged the server's order of live changes (#1154, seven parts):
-  8 criteria ticked, 940 / 1105; archived.
-- 2026-12-27: Merged user management (#1167, four parts):
-  8 criteria ticked, 948 / 1105; archived.
-- 2026-12-28: Merged folders and moving a diagram (#1181, four parts):
-  11 criteria ticked, 959 / 1105; archived.
-- 2026-12-28: Merged embeds of private diagrams (#1188, three parts):
-  6 criteria ticked, 965 / 1105; archived.
-- 2026-12-28: Merged invitations and notices by email (#1195, five parts):
-  13 criteria ticked, 978 / 1105; archived.
-- 2026-12-28: Merged the code of a live diagram (#1174, six parts):
-  3 criteria ticked, 981 / 1105; archived.
-- 2026-12-28: Merged discussions on the server (#1202, five parts): 12 criteria
-  ticked, 993 / 1105; archived.
-- 2026-12-28: The source link says "Star on GitHub" in place of "Source code"
-  (owner; #1225); its address stays (SV-09).
-- 2026-12-28: Merged single sign-on (#1223, eight parts): 19 criteria
-  ticked, 1012 / 1105; archived.
-- 2026-12-28: Merged live editing in the editor (#1213, ten parts): 25
-  criteria ticked, 1037 / 1105; archived.
-- 2026-12-28: Merged who else is in a diagram (#1243, five parts): 11
-  criteria ticked, 1048 / 1105; archived.
-- 2026-12-28: Merged discussions in the editor (#1237, nine parts): 26
-  criteria ticked, 1074 / 1105; archived.
-- 2026-12-28: Merged the criteria of 0.5.0 and 1.0.0 (#1254, six parts):
-  1074 / 1389 criteria now; archived.
-- 2026-12-29: Merged discussions on the canvas (#1261, five parts): 13
-  criteria ticked, 1087 / 1389; archived.
-- 2026-12-29: Merged the pictures of a large diagram (#1268, four parts): 4
-  criteria ticked, 1091 / 1389; archived.
-- 2026-12-29: The fold's CI failed on DS-03.7: the badges' tests pressed Zoom
-  out while the zoom was still gliding and went past 50%. The helper now
-  waits for each step (`discussion-badge-steps.ts`, the same change as on
-  `feat/discussions-live-and-mails`), and goes to `develop` with this fold.
-- 2026-12-29: Dependabot's #1255 redone as our own update for #310:
-  `taiki-e/install-action` 2.91.8, pinned to its tag's commit.
-- 2026-12-29: Merged discussions live, with mentions and mails (#1278, seven
-  parts): 17 criteria ticked, 1108 / 1389; archived. Every task of 0.4.0 is
-  merged now. TM-08.9's test waits for a fade that may be called off.
-- 2026-12-29: Merged the patch format and the prompts (#1285, five parts):
-  11 criteria ticked, 1119 / 1389; archived. The first task of 0.5.0.
-- 2026-12-29: Planned WebMCP for the owner: MC-08 (8 criteria), D35, 1119 / 1397.
-- 2026-12-29: Published the third beta, `0.1.0-beta.3` (#1313): 40 features
-  Accepted, 278 / 332. #1079 closed: no `performance` run on `develop` failed
-  since the second beta. This file is short again.
-- 2026-12-29: Merged the upgrades of every published release (#1300, four parts): 3
-  criteria ticked, 1122 / 1397; archived.
-- 2026-12-29: Merged API tokens and the first routes of `/v1` (#1310, nine parts):
-  17 criteria ticked, 1139 / 1397; archived.
-- 2026-12-29: Merged the review of changes and Take to your AI (#1323, nine parts):
-  11 criteria ticked, 1150 / 1397; archived.
-- 2026-12-29: The files for Linux, macOS and Windows moved to the end (#1349):
-  until 1.0.0 the server comes with Docker alone.
-- 2026-12-29: Merged reading a schema through `/v1` (#1332, six parts):
-  14 criteria ticked, 1164 / 1397; archived.
-- 2026-12-29: Planned threads pinned on the canvas (DS-11 to DS-13, D36), as the
-  owner asked: 17 criteria, 1164 / 1414.
 - 2026-12-30: Merged the tools for an agent in the browser (#1339, five parts):
   8 criteria ticked, 1172 / 1414; archived.
 - 2026-12-30: The top bar gets a button AI, as the owner asked, since nobody finds AI in
@@ -811,3 +533,8 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2026-12-31: Merged the assistant's findings (#1490, seven parts):
   15 criteria ticked, 1352 / 1450; archived. Started `docs-for-beta-4` (#1498).
 - 2026-12-31: Merged the user docs of 0.5.0 (#1498, four parts); archived.
+- 2027-01-01: Published the fourth beta, `0.1.0-beta.4` (#1505), with all of milestone
+  0.5.0; 320 / 339 features Accepted. Started `steady-speed` (#1503).
+- 2027-01-01: Merged the first four tasks of 1.0.0 (#1437, #1442, #1483, #1504):
+  39 criteria ticked, 1391 / 1450; archived. Started `own-ai-key` (#1512),
+  `diagram-lock` (#1519) and `merge-changes` (#1528).
