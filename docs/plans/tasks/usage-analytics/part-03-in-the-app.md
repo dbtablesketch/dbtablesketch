@@ -19,6 +19,11 @@ The app in the browser counts which parts are used, and nothing of anybody's dia
 - The design preview is the owner's reference: a new line in Preferences is added there too, by the shared component (CV-19). The bar is not in the preview's comparisons.
 - Many Playwright tests open the app; the builds of the tests have no IDs, so they never meet the bar.
 - The installed app works without a network: a container that cannot load breaks nothing and says nothing.
+- From the adviser, 2027-01-01 at 21:00:
+  - The stable site and the beta under `/next/` are told apart: hand over one more value with each page and each action, `site_version`, which is `stable` or `beta` from the build's channel and nothing else. Add it to the package, to the website and to the app, with a decision. `/privacy/` needs no change for it.
+  - Somebody has to see the question before it is published: let the tests of the website and of the app each keep a picture of it, at 360 px and on a desktop, in light and dark, in the test results, and name the artifact in Handoff. A test's result is kept for one day, and only after a failure today: where that is so, write the pictures to the job's artifact in any case.
+  - Part 2 is pushed as `f35dec71`: read its checks first (type checks, the `js` job's size, `website build`) and mend them in this part. Commit as you go and push once, at the end.
+  - Parts 2 and 3 go into develop together, so `/privacy/` is right when it is published.
 
 ## Code
 

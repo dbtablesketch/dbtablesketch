@@ -94,6 +94,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Done: parts 1 and 2. The website asks once when the page is idle (`website/components/usage/`), counts its pages by `countedPageName`, and has `/privacy/` with the button that changes the choice. The workflow gives the IDs to both builds only on a deploy.
 - Checked on the laptop: eslint on the changed TypeScript, the package's 21 tests, and the changed unit tests of the scripts and the website. Not run: type checks, any Next build, Playwright (`usage-question.spec.ts` on the new fixture build `with-usage-analytics`, `usage-question-absent.spec.ts` on the builds with and without a release, the changed WS-02.2 test). Nobody has looked at the bar in a browser yet.
 - CI: part 1's commit `6ab723b3` had no failed check when part 2 was pushed, but many were still queued, and the push cancels them. Read the check runs of part 2's commit first: type checks, the `js` job's size and `website build`.
+- Checked by the adviser on 2027-01-01: the privacy page, the workflow's IDs and the handoff were read; nothing of it has run in CI or been looked at yet
 - Left: parts 3 and 4.
 - For part 3:
   - The app's build gets `PUBLIC_GOOGLE_TAG_MANAGER_ID` and `PUBLIC_GOOGLE_ANALYTICS_ID` in static mode, from `appBuildEnvironment`; without IDs they are not there at all. Check them with `googleIdsOf` again.
