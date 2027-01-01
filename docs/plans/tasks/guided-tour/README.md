@@ -112,6 +112,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
+- CI on `d177c526`, read by the adviser on 2027-01-01 at 18:50: all five tests of the tour are mended, and two failures are left, none of the tour. `e2e (app 4/6)`: PG-19.8 in `merge-and-lock.spec.ts` read the file before it was written; mended here, it waits for "saved" as its neighbour does. `performance`: RT-08.7 at 51 ms, which #1561 mends. #1528 is in develop as `2c44f21f`. Nothing is pushed before #1542 and #1561 are merged; then develop is merged in and pushed once.
 - **The last look, 2027-01-01.** The first whole run (`bbff2f4e`, run 53124114734) is read to its end: `js`, `e2e (app 3/6)`, `server e2e (3/5)` and `performance` failed, every other check passed. The tour itself had no fault. Mended in the commit that holds this text, and pushed:
   - `js`: the budget of all JavaScript (D31).
   - NV-10.3: `readEverythingStored` leaves out `dbtablesketch.looked-for-new-version` alone; on a server the steps close the View menu, which stays open after a checkbox.
