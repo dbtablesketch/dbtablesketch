@@ -82,6 +82,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Done: part 1. `browser-tools.ts` offers a tool with `offerToToolManager` where the browser has `window.toolManager`, else with `offerToModelContext`; `answerCall` is the same for both. The condition in `load-agent-tools.ts` knows both names. `browser-tools.test.ts` covers the new names, the old ones, both and neither, and runs the calls against both shapes.
 - Checked on the laptop: the 21 unit tests of `browser-tools.test.ts` and eslint on the three files pass. Not run yet: svelte-check, the whole unit suite, the size budget of the first load, and Playwright. The condition in `load-agent-tools.ts` has no unit test; part 2's spec file goes through it with the new names.
 - CI: open on part 1's commit. The commit it started from (`975fa1b9`) had only three CodeQL runs, all cancelled, so there was nothing to fix. Part 2 reads the check runs of part 1's commit first.
+- Checked by the adviser on the adapter's code was read against Chromium's definition files and fits them; CI on its commit is open
 - Left: parts 2 and 3.
 - For part 2: the new names get one argument, `{ name, naturalLanguageProperties, signal, execute }`, without a `title`. `execute` reads `call.signal` without a check, so the stand-in must always send `{ signal }`, as the browser does.
 - For part 3: D4 goes into D35 beside the names.

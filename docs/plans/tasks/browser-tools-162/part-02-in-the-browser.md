@@ -16,6 +16,8 @@ The pages' tools come, answer and go in a browser with the new names.
 - Playwright 1.65.1 has Chromium 159, whose source has no `window.toolManager` and no `WebMCPv2`. So these tests need a stand-in for the browser's side; say so in its comment, with the start argument that takes its place later (`--enable-blink-features=WebMCPv2`).
 - The browser's own API for the old names is real in the existing tests. They stay as they are.
 - An agent reads the tools with `new ToolSource(window).tools` and calls one with `tool.execute(input)`, which answers the JSON value.
+- CI is full: if the run on part 1 has not ended when your spec is written, commit, do not push, and say so in Handoff; the adviser pushes.
+- Begin with the check runs of `ef995d82`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
