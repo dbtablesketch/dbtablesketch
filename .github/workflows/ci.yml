@@ -30,6 +30,9 @@ jobs:
       rust: ${{ steps.areas.outputs.rust }}
       js: ${{ steps.areas.outputs.js }}
       canvas: ${{ steps.areas.outputs.canvas }}
+      # Whether the Rust tests run on Windows and macOS. The branch of stable-release (#1270) is here
+      # until its last part takes it out.
+      desktop: ${{ steps.areas.outputs.rust == 'true' && (github.ref == 'refs/heads/main' || github.head_ref == 'feat/stable-release') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -240,9 +243,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
-    runs-on: ${{ needs.changes.outputs.rust == 'true' && github.ref == 'refs/heads/main' && matrix.os || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.desktop == 'true' && matrix.os || 'ubuntu-latest' }}
     env:
-      RUNS_ON_DESKTOP: ${{ needs.changes.outputs.rust == 'true' && github.ref == 'refs/heads/main' }}
+      RUNS_ON_DESKTOP: ${{ needs.changes.outputs.desktop }}
+      # As in the job `rust tests (SQLite)`: full debug information fills the runner's disk.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - if: env.RUNS_ON_DESKTOP != 'true'
         run: echo "No Rust changes, or not on main, since only a stable release is tested on Windows and macOS."
@@ -256,7 +261,7 @@ jobs:
       - if: env.RUNS_ON_DESKTOP == 'true'
         run: cargo clippy --all-targets --locked -- -D warnings
       - if: env.RUNS_ON_DESKTOP == 'true'
-        run: cargo test --locked
+        run: cargo test --locked --no-fail-fast
 
   # The core's WebAssembly modules for every job that builds or type-checks the app (CR-04.2):
   # built once with the pinned toolchain and the checksum-checked wasm-bindgen CLI, then passed

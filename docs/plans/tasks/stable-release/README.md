@@ -99,7 +99,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - What is published is searched for the preview's code: `website.yml` (`scripts/design-preview-flag.ts --site website/out`, before the upload), `release.yml` (`--server-app apps/web/build`, in the app job), the image (`docker-image-checks.ts`, the bytes of its binary) and each release binary (`smoke-test-binary.ts`).
 - CI on part 1's commit is still open. Ran on the laptop: eslint on the changed files, the unit tests of the changed scripts and workflows, and of the setting. Not run yet: svelte-check, the five app builds of `design-preview-flag.test.ts`, the new browser tests, the search of a real site and image, and every build without the preview. The search of a real release binary runs only in a run with server files, so part 2's dry run is its first.
 - Checked by the adviser on the Handoff, D8, D9 and the changed files were read; CI on the commit was still open
-- Left: parts 2 to 7. Part 2 begins with the check runs of this commit.
+- Part 2 is under way: `rust-desktop` in `ci.yml` runs on Windows and macOS on this branch too (the output `desktop` of its job `changes`, which the last part puts back to `main` alone), and `.github/workflows/desktop-tests.yml` starts those tests by hand without the rest of CI (temporary, the last part deletes it). The smoke test asks `/v1` and `/mcp` as well. No run has ended yet.
+- Left: parts 2 to 7.
 - Parity tests: no `design-parity*` file changed: 68 `test(` calls in 33 files before and after (some are in loops).
 - Budgets: the `js` job's bundle sizes are now those of a build without the preview, as published; its log has the numbers, which are not read yet. The panels of a server (`--server`) and the speed checks are still measured with the preview. No budget changed.
 - The addresses `/design-preview/...` stay in the router's list of every build and answer 404; their small page files hold no preview code.
