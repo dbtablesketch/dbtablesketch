@@ -108,7 +108,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Part 6 is written and not done: its Playwright tests have not run yet, and the pull request is a draft.
+- Done: part 6 is written, not finished: its Playwright tests have not run yet, and the pull request is a draft.
 - Made: View > Read-only, its mark and the reason "This tab is read-only." in the editor (`diagram-editor.svelte`: `isTabReadOnly`, `setTabReadOnly`, `lockReason`; `editor-commands.ts`: `tabReadOnly`), the changelog (the lock, Read-only, format version 9 in place of 8) and the landing page's row under Saving and versions.
 - Checked on the laptop: eslint, prettier and svelte-check on the app, and `editor-commands.test.ts`.
 - Tests by criterion:
@@ -126,5 +126,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - A recovery offer that is still open when the tab is made read-only can still be restored: it is the person's own unsaved work, as Save is.
 - One case from part 4: a diagram whose stored DBML text does not say what its schema has, and that is unlocked by a `PUT`, is refused when the editor wrote the text again after unlocking (D10). A live batch unlocks it.
 - An older bug with an issue of its own, not mended here: #1530.
+- Files: `apps/web/src/lib/features/shell/diagram-editor.svelte`, `apps/web/src/lib/commands/editor-commands.ts`, `apps/web/src/lib/i18n/editor-messages.ts`, the three new spec files of DM-12.9, `CHANGELOG.md`, `website/lib/landing/feature-comparison.ts`.
 - Decisions: D23.
 - Open questions: none.
