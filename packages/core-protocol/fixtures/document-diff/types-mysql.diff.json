@@ -1,0 +1,136 @@
+{
+  "added": [],
+  "changed": [
+    {
+      "kind": "table",
+      "id": "t-products",
+      "name": "products",
+      "changes": []
+    },
+    {
+      "kind": "column",
+      "id": "c-products-id",
+      "name": "id",
+      "table_id": "t-products",
+      "changes": [
+        {
+          "field": "unsigned",
+          "before": false,
+          "after": true
+        }
+      ]
+    },
+    {
+      "kind": "column",
+      "id": "c-products-size",
+      "name": "size",
+      "table_id": "t-products",
+      "changes": [
+        {
+          "field": "type",
+          "before": {
+            "name": "enum",
+            "params": [],
+            "array_dims": 0,
+            "values": [
+              "small",
+              "large"
+            ]
+          },
+          "after": {
+            "name": "enum",
+            "params": [],
+            "array_dims": 0,
+            "values": [
+              "small",
+              "medium",
+              "large"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "column",
+      "id": "c-products-labels",
+      "name": "labels",
+      "table_id": "t-products",
+      "changes": [
+        {
+          "field": "type",
+          "before": {
+            "name": "set",
+            "params": [],
+            "array_dims": 0,
+            "values": [
+              "new"
+            ]
+          },
+          "after": {
+            "name": "set",
+            "params": [],
+            "array_dims": 0,
+            "values": [
+              "new",
+              "sale"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "column",
+      "id": "c-products-price",
+      "name": "price",
+      "table_id": "t-products",
+      "changes": [
+        {
+          "field": "type",
+          "before": {
+            "name": "decimal",
+            "params": [
+              8,
+              2
+            ],
+            "array_dims": 0
+          },
+          "after": {
+            "name": "decimal",
+            "params": [
+              10,
+              2
+            ],
+            "array_dims": 0
+          }
+        },
+        {
+          "field": "unsigned",
+          "before": false,
+          "after": true
+        }
+      ]
+    },
+    {
+      "kind": "column",
+      "id": "c-products-changed_at",
+      "name": "changed_at",
+      "table_id": "t-products",
+      "changes": [
+        {
+          "field": "type",
+          "before": {
+            "name": "datetime",
+            "params": [],
+            "array_dims": 0
+          },
+          "after": {
+            "name": "timestamp",
+            "params": [],
+            "array_dims": 0
+          }
+        }
+      ]
+    }
+  ],
+  "removed": []
+}

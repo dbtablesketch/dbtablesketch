@@ -83,17 +83,16 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 
 ## Handoff
 
-- Done: parts 1 to 3. Part 3, in `apps/web/src/lib/core/ts-core/export/`:
-  - `way-round-on-databases.test.ts` exports the hard cases, the online shop, every action of a foreign key and the five templates, runs them, dumps the schema with the database's own tool, imports the dump and compares. SQL Server has no such tool: its catalog is asked, and `way-round.test.ts` reads the app's own script back. That file also compares both cores on the app's SQL of all five databases.
-  - What a database keeps otherwise: `as-the-database-keeps-it.ts` makes it for the comparison, and `way-round-losses.ts` lists it with its words in `docs/wiki/editor/import.md`, which a test holds together.
-  - Mended in both cores, import: our own SQL names its database (a MariaDB export was read as MySQL), the comments of SQL Server's indexes and keys are kept, and a dump of PostgreSQL 15 no longer warns about the owner of a sequence.
-  - Mended in both cores, export: a check of one column that names another stands in the table (MySQL error 3813, SQL Server error 8141), MariaDB gets no check on a column that a foreign key changes (error 1901), `datetime2` gets sample times in UTC, a named primary key of SQL Server keeps its comment, and SQL Server loses only the actions it refuses, by the rule of the Issues panel (`cascade-tree.ts`; `cascade-paths.ts` is gone).
-- CI: on `2eb9f3b9` (run 53200514860) the jobs `sql` of all six databases, `js`, `rust (ubuntu-latest)` and `wasm` passed. The browser, server and performance jobs of that run were cancelled for the move of the repository and have no result on the code of parts 2 and 3 yet (`rust tests (SQLite)` passed on `30e693c3`, which has the same Rust code): the next push starts them, so read them first. The commit that ticks part 3 changes this file alone.
-- Checked by the adviser on all six databases, both cores and Rust passed on 2eb9f3b9; the browser tests of it were still open
-- Left: parts 4 and 5.
-- For part 4: the last rows with `none yet (part 4)` in `docs/plans/engine-coverage.md`.
-- To run tests on the laptop: those with "both cores" in their title need the built WebAssembly modules and wait for 60 seconds each without them. Leave them out by `-t`, but not by these words alone: other tests have them in their titles too.
-- Known limits: SQLite's `.schema` of plain tables has nothing that only SQLite writes, so the import takes the diagram's database, which the docs say. The dumps of MySQL and MariaDB are read by the TypeScript core alone in the job `sql`; the Rust core reads the recorded ones of `packages/core-protocol/fixtures/sql-import/`. Those of part 2 still hold: a function in a check or a sample value that no list knows is kept as it is.
+- Done: parts 1 to 3. Part 4 is written and committed, but not ticked: nothing of it has run in CI yet.
+  - `apps/web/tests/e2e/every-engine.spec.ts`, with what it types and expects for each database in `every-engine-cases.ts`: 8 tests for each of the five. A table drawn by hand and its SQL; an action, an index and a relationship after a reload; a type of another database; code mode's types and a mistake; a dump into a diagram that has tables; a switch and its undo; the tools pages; the formatter.
+  - The other gaps of part 4 in `docs/plans/engine-coverage.md`, for the databases that had none: defaults as typed (`column-editing.test.ts`), code mode's suggestions (`dbml-completions.test.ts`) and errors (`diagnostics_tests.rs`), and shared fixtures that both cores read: `import-links/cases.json`, `issues/mariadb-types` and `document-diff/types-*`.
+  - Nothing in the app had to be mended so far. The table has no cell left for part 4, and 18 for part 5.
+- Run on the laptop, and passed: the fixtures of links, issues and differences in the TypeScript core; defaults and suggestions with the TypeScript core in place of the worker; eslint on the changed files of `apps/web`. The expected SQL, messages, dialects and converted types of `every-engine-cases.ts` were compared with what the TypeScript core gives.
+- Not run yet: the new Playwright spec, the Rust tests and the WebAssembly core on the new fixtures, and svelte-check.
+- CI: run 53205058243 on `418c58c5` has the first results of the browser, server and performance jobs for parts 2 and 3. It was still queued at 22:07 UTC on 2027-01-01, as were the runs of the other branches. Part 4 is pushed after it has ended, with what it found mended.
+- Left: that, then part 5.
+- To run tests on the laptop: those with "both cores" in their title need the built WebAssembly modules and wait for 60 seconds each without them. Leave them out by `-t`, but not by these words alone: other tests have them in their titles too. Those that use `startCoreWorker` need the modules too.
+- Known limits: the export dialog has no Copy, so the browser test reads the SQL from the download. SQLite's `.schema` of plain tables has nothing that only SQLite writes, so the import takes the diagram's database, which the docs say. The dumps of MySQL and MariaDB are read by the TypeScript core alone in the job `sql`; the Rust core reads the recorded ones of `packages/core-protocol/fixtures/sql-import/`. Those of part 2 still hold: a function in a check or a sample value that no list knows is kept as it is.
 - Decisions: D1 to D3.
-- Files: those above, `docs/plans/engine-coverage.md` (notes 16 and 17), `performance-budgets.json` (D3).
+- Files: those above, `docs/plans/engine-coverage.md` (note 18), `performance-budgets.json` (D3).
 - Open questions: none.

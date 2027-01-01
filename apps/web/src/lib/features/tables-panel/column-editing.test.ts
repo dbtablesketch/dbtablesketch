@@ -22,12 +22,16 @@ import { defaultText, inferDefault } from "./default-values.ts";
 let client: CoreClient;
 let postgresql: TypeCatalog;
 let mysql: TypeCatalog;
+let mariadb: TypeCatalog;
+let sqlite: TypeCatalog;
 let sqlserver: TypeCatalog;
 
 beforeAll(async () => {
   client = startCoreWorker();
   postgresql = await client.request("catalog.get", { dialect: "postgresql" });
   mysql = await client.request("catalog.get", { dialect: "mysql" });
+  mariadb = await client.request("catalog.get", { dialect: "mariadb" });
+  sqlite = await client.request("catalog.get", { dialect: "sqlite" });
   sqlserver = await client.request("catalog.get", { dialect: "sqlserver" });
 });
 
@@ -270,6 +274,43 @@ describe("default values", () => {
     expect(inferDefault("CURRENT_TIMESTAMP", "date_time", mysql)?.kind).toBe("expression");
     expect(inferDefault("uuid_generate_v4()", "uuid", postgresql)?.kind).toBe("expression");
     expect(inferDefault("uuid_generate_v4()", "string", mysql)?.kind).toBe("string");
+  });
+
+  test("CO-05.1 a default on MariaDB and SQLite is a function only where that database has it", () => {
+    for (const { catalog, functionCalls, otherCalls } of [
+      {
+        catalog: mariadb,
+        functionCalls: ["current_timestamp()", "CURRENT_TIMESTAMP(6)", "uuid()", "uuid_v7()"],
+        otherCalls: ["gen_random_uuid()", "getdate()", "unixepoch()"],
+      },
+      {
+        catalog: sqlite,
+        functionCalls: ["CURRENT_TIMESTAMP", "unixepoch()", "datetime('now')", "randomblob(16)"],
+        otherCalls: ["now()", "uuid()", "getdate()"],
+      },
+    ]) {
+      for (const functionCall of functionCalls) {
+        const expression = { kind: "expression", value: functionCall } as const;
+        expect(inferDefault(functionCall, "string", catalog), functionCall).toEqual(expression);
+        expect(defaultText(expression, "string", catalog)).toBe(functionCall);
+        // In quotes it is text, and it is shown in quotes again.
+        const quotedCall = `'${functionCall.replaceAll("'", "''")}'`;
+        const quoted = inferDefault(quotedCall, "string", catalog);
+        expect(quoted, quotedCall).toEqual({ kind: "string", value: functionCall });
+        expect(defaultText(quoted, "string", catalog)).toBe(quotedCall);
+      }
+      for (const otherCall of otherCalls) {
+        expect(inferDefault(otherCall, "string", catalog), otherCall).toEqual({
+          kind: "string",
+          value: otherCall,
+        });
+      }
+      expect(inferDefault("-1.5", "decimal", catalog)).toEqual({ kind: "number", value: -1.5 });
+      expect(inferDefault("42", "string", catalog)).toEqual({ kind: "string", value: "42" });
+      expect(inferDefault("TRUE", "boolean", catalog)).toEqual({ kind: "boolean", value: true });
+      expect(inferDefault("1", "boolean", catalog)).toEqual({ kind: "string", value: "1" });
+      expect(inferDefault("null", "integer", catalog)).toEqual({ kind: "null" });
+    }
   });
 
   test("CO-05.2 a number on a numeric column is a number; text or a number elsewhere is a string", () => {

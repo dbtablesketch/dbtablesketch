@@ -25,7 +25,7 @@ fixtures in `packages/core-protocol/fixtures/` hold the Rust core, which the app
 | The list of types, with other names and sizes | `core/type-catalog/type-catalog.test.ts` | `core/type-catalog/type-catalog.test.ts` | `core/type-catalog/type-catalog.test.ts` | `core/type-catalog/type-catalog.test.ts` | `core/type-catalog/type-catalog.test.ts` |
 | Choosing a type in the browser | `e2e/columns.spec.ts` | `e2e/columns.spec.ts` | `e2e/dialect-mariadb.spec.ts` | `e2e/dialect-sqlite.spec.ts` | `e2e/dialect-sqlserver.spec.ts` |
 | Every default on its database | `core/export/every-type-on-databases.test.ts` | `core/export/every-type-on-databases.test.ts` | `core/export/every-type-on-databases.test.ts` | `core/export/every-type-on-databases.test.ts` | `core/export/every-type-on-databases.test.ts` |
-| A default as it is typed | `app/features/tables-panel/column-editing.test.ts` | `app/features/tables-panel/column-editing.test.ts` | none yet (part 4) | none yet (part 4) | `app/features/tables-panel/column-editing.test.ts` |
+| A default as it is typed | `app/features/tables-panel/column-editing.test.ts` | `app/features/tables-panel/column-editing.test.ts` | `app/features/tables-panel/column-editing.test.ts` | `app/features/tables-panel/column-editing.test.ts` | `app/features/tables-panel/column-editing.test.ts` |
 | Enums | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` |
 | Auto increment and identity | `core/export/every-type-on-databases.test.ts` | `core/export/every-type-on-databases.test.ts` | `core/export/every-type-on-databases.test.ts` | `core/export/every-type-on-databases.test.ts` | `core/export/every-type-on-databases.test.ts` |
 | Seed and increment of an identity | no: a diagram has them for SQL Server alone | no: counts from 1 by 1 in a diagram | no: counts from 1 by 1 in a diagram | no: counts from 1 by 1 in a diagram | `core/export/sqlserver-on-database.test.ts` |
@@ -56,7 +56,7 @@ fixtures in `packages/core-protocol/fixtures/` hold the Rust core, which the app
 | SQL export with each option | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` |
 | SQL import | `core/import/real-dumps.test.ts` | `core/import/real-dumps.test.ts` | `core/import/mariadb-dump.test.ts` | `core/import/sqlite-schema.test.ts` | `core/import/sqlserver-scripts.test.ts` |
 | Detection of the database | `core/import/sql/dialect-detection.test.ts` | `core/import/sql/dialect-detection.test.ts` | `core/import/sql/dialect-detection.test.ts` | `core/import/sql/dialect-detection.test.ts` | `core/import/sql/dialect-detection.test.ts` |
-| Import into a diagram that has tables | `core/import/links-to-diagram.test.ts` | `core/import/links-to-diagram.test.ts` | none yet (part 4) | none yet (part 4) | none yet (part 4) |
+| Import into a diagram that has tables | `core/import/links-to-diagram.test.ts` | `core/import/links-to-diagram.test.ts` | `core/import/links-to-diagram.test.ts` | `core/import/links-to-diagram.test.ts` | `core/import/links-to-diagram.test.ts` |
 | Out and in again with the database's own tool (17) | `core/export/way-round-on-databases.test.ts` | `core/export/way-round-on-databases.test.ts` | `core/export/way-round-on-databases.test.ts` | `core/export/way-round-on-databases.test.ts` | `core/export/way-round-on-databases.test.ts` |
 | Switching to it from each of the others | `core/dialect-conversion/change-dialect.test.ts` | `core/dialect-conversion/change-dialect.test.ts` | `core/dialect-conversion/change-dialect.test.ts` | `core/dialect-conversion/change-dialect-sqlite.test.ts` | `core/dialect-conversion/change-dialect-sqlserver.test.ts` |
 | The SQL of a switched diagram on its database (16) | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` |
@@ -71,13 +71,13 @@ fixtures in `packages/core-protocol/fixtures/` hold the Rust core, which the app
 
 | Feature | PostgreSQL | MySQL | MariaDB | SQLite | SQL Server |
 | --- | --- | --- | --- | --- | --- |
-| Code mode's suggestions | `app/features/code-mode/dbml-completions.test.ts` | none yet (part 4) | none yet (part 4) | none yet (part 4) | none yet (part 4) |
-| Code mode's errors | none yet (part 4) | none yet (part 4) | none yet (part 4) | none yet (part 4) | none yet (part 4) |
-| The rules of the Issues panel | `core/validation/issue-fixtures.test.ts` | `core/validation/issue-fixtures.test.ts` | none yet (part 4) | `core/validation/issue-fixtures.test.ts` | `core/validation/issue-fixtures.test.ts` |
-| The same steps in a diagram of each database | none yet (part 4) | none yet (part 4) | none yet (part 4) | none yet (part 4) | none yet (part 4) |
+| Code mode's suggestions | `app/features/code-mode/dbml-completions.test.ts` | `app/features/code-mode/dbml-completions.test.ts` | `app/features/code-mode/dbml-completions.test.ts` | `app/features/code-mode/dbml-completions.test.ts` | `app/features/code-mode/dbml-completions.test.ts` |
+| Code mode's errors | `rust/src/dbml/diagnostics_tests.rs` | `rust/src/dbml/diagnostics_tests.rs` | `rust/src/dbml/diagnostics_tests.rs` | `rust/src/dbml/diagnostics_tests.rs` | `rust/src/dbml/diagnostics_tests.rs` |
+| The rules of the Issues panel | `core/validation/issue-fixtures.test.ts` | `core/validation/issue-fixtures.test.ts` | `core/validation/issue-fixtures.test.ts` | `core/validation/issue-fixtures.test.ts` | `core/validation/issue-fixtures.test.ts` |
+| The same steps in a diagram of each database (18) | `e2e/every-engine.spec.ts` | `e2e/every-engine.spec.ts` | `e2e/every-engine.spec.ts` | `e2e/every-engine.spec.ts` | `e2e/every-engine.spec.ts` |
 | Templates | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` | `core/export/sql-on-databases.test.ts` |
 | The docs view | `app/features/docs/docs-description.test.ts` | `app/features/docs/docs-description.test.ts` | `app/features/docs/docs-description.test.ts` | `app/features/docs/docs-description.test.ts` | `app/features/docs/docs-description.test.ts` |
-| Comparing two diagrams | `core/document-diff-fixtures.test.ts` | none yet (part 4) | none yet (part 4) | none yet (part 4) | none yet (part 4) |
+| Comparing two diagrams | `core/document-diff-fixtures.test.ts` | `core/document-diff-fixtures.test.ts` | `core/document-diff-fixtures.test.ts` | `core/document-diff-fixtures.test.ts` | `core/document-diff-fixtures.test.ts` |
 | Links with a schema or with changes | `app/features/diagram-links/prompt-links.test.ts` | `app/features/diagram-links/prompt-links.test.ts` | `app/features/diagram-links/prompt-links.test.ts` | `app/features/diagram-links/prompt-links.test.ts` | `app/features/diagram-links/prompt-links.test.ts` |
 | Prompts for AI | `e2e/tools-ai-prompts.spec.ts` | `e2e/tools-ai-prompts.spec.ts` | `e2e/tools-ai-prompts.spec.ts` | `e2e/tools-ai-prompts.spec.ts` | `e2e/tools-ai-prompts.spec.ts` |
 | Take to your AI, and its answer | `e2e/take-to-ai-answer.spec.ts` | `e2e/take-to-ai-answer.spec.ts` | `e2e/take-to-ai-answer.spec.ts` | `e2e/take-to-ai-answer.spec.ts` | `e2e/take-to-ai-answer.spec.ts` |
@@ -144,3 +144,9 @@ fixtures in `packages/core-protocol/fixtures/` hold the Rust core, which the app
     reads the app's own script in `core/export/way-round.test.ts`, which compares both cores for all
     five. What a database keeps otherwise is in `core/export/way-round-losses.ts`, each with its
     sentence of `docs/wiki/editor/import.md`.
+18. A table drawn by hand with the database's types, a default, a check, a counting key and an enum
+    where it has one; an action, an index and a relationship after a reload; a type of another
+    database, and its issue; code mode's types and a mistake; a dump into a diagram that has tables;
+    the exported SQL; a switch and its undo; and the tools pages. SQLite and SQL Server have no enum
+    types, and SQLite takes any type name, so its Issues panel has nothing to say about one
+    ([SQLite, Datatypes](https://www.sqlite.org/datatype3.html)).

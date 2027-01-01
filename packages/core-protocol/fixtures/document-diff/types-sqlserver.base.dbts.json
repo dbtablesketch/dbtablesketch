@@ -1,0 +1,144 @@
+{
+  "format": "dbtablesketch",
+  "format_version": 9,
+  "id": "d-shop",
+  "name": "Shop",
+  "description": "",
+  "dialect": "sqlserver",
+  "settings": {
+    "default_table_color": "auto",
+    "default_column_type": {
+      "name": "bigint",
+      "params": [],
+      "array_dims": 0
+    },
+    "comments_collapsed": false,
+    "autosave_seconds": null,
+    "relationship_style": "labels",
+    "code_relationships": "separate",
+    "locked": false
+  },
+  "schema": {
+    "schemas": [],
+    "enums": [],
+    "tables": [
+      {
+        "id": "t-products",
+        "schema_id": null,
+        "name": "products",
+        "alias": null,
+        "comment": "",
+        "color": null,
+        "group_id": null,
+        "columns": [
+          {
+            "id": "c-products-id",
+            "name": "id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "c-products-title",
+            "name": "title",
+            "type": {
+              "name": "nvarchar",
+              "params": [
+                200
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "c-products-is_active",
+            "name": "is_active",
+            "type": {
+              "name": "bit",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "number",
+              "value": 0
+            },
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "c-products-changed_at",
+            "name": "changed_at",
+            "type": {
+              "name": "datetime",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "expression",
+              "value": "getdate()"
+            },
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [],
+        "checks": [],
+        "records": null
+      }
+    ],
+    "relationships": [],
+    "groups": [],
+    "notes": []
+  },
+  "layout": {
+    "tables": {
+      "t-products": {
+        "x": 0,
+        "y": 0,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      }
+    },
+    "groups": {},
+    "notes": {},
+    "relationships": {}
+  },
+  "dbml_text": null,
+  "meta": {
+    "created_at": "2026-11-29T10:00:00Z",
+    "updated_at": "2026-11-29T10:05:00Z",
+    "app_version": "0.1.0"
+  }
+}

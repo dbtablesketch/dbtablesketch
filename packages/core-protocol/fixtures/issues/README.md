@@ -19,6 +19,7 @@ they report every rule's code at least once, and `clean` reports none.
 | `duplicate-names` | Tables and columns named alike (case and spaces ignored, other schemas apart), a primary key set twice, relationship ends of different lengths |
 | `relationship-warnings` | Type mismatches (aliases and case count as the same type), targets that are not unique, optional ends both ways, many-to-many skipped |
 | `mysql-types` | Index names over 64 UTF-16 units, unknown types, enums without values (inline, a set, a named enum) |
+| `mariadb-types` | The same on MariaDB, which knows `uuid`, `inet6` and `xmltype` but not `jsonb` and `money` |
 | `sqlserver` | An unknown type, the 128 character limit |
 | `sqlserver-cascades` | Cascading foreign keys SQL Server refuses: two keys between the same tables, a diamond, a circle, a table that references itself, updates followed apart from deletes; no action and restrict end a path |
 | `sqlserver-identities` | Three identity columns in one table, by either field; columns whose type cannot count are none |

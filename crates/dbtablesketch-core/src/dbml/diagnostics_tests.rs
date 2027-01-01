@@ -149,7 +149,10 @@ fn every_invalid_fixture_has_its_messages() {
         ),
     ];
     for (file_name, messages) in expected {
-        assert_eq!(told(&fixture(file_name)), *messages, "{file_name}");
+        for dialect in Dialect::ALL {
+            let found = told_in(&fixture(file_name), dialect);
+            assert_eq!(found, *messages, "{file_name} on {}", dialect.display_name());
+        }
     }
     let invalid_fixture_count = fixture_texts()
         .iter()
@@ -589,6 +592,20 @@ fn another_database_type_is_a_notice() {
             ["2:18 notice This diagram is MySQL. Change the dialect in Diagram settings.",],
             "{database_type}"
         );
+    }
+    for dialect in Dialect::ALL {
+        for other_dialect in Dialect::ALL {
+            let database_type = format!("'{}'", other_dialect.display_name());
+            let expected = if other_dialect == dialect {
+                Vec::new()
+            } else {
+                vec![format!(
+                    "2:18 notice This diagram is {}. Change the dialect in Diagram settings.",
+                    dialect.display_name()
+                )]
+            };
+            assert_eq!(told_in(&project(&database_type), dialect), expected);
+        }
     }
 }
 

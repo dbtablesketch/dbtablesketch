@@ -1,0 +1,108 @@
+{
+  "added": [],
+  "changed": [
+    {
+      "kind": "table",
+      "id": "t-products",
+      "name": "products",
+      "changes": []
+    },
+    {
+      "kind": "column",
+      "id": "c-products-id",
+      "name": "id",
+      "table_id": "t-products",
+      "changes": [
+        {
+          "field": "default",
+          "before": null,
+          "after": {
+            "kind": "expression",
+            "value": "uuid()"
+          }
+        },
+        {
+          "field": "type",
+          "before": {
+            "name": "char",
+            "params": [
+              36
+            ],
+            "array_dims": 0
+          },
+          "after": {
+            "name": "uuid",
+            "params": [],
+            "array_dims": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": "column",
+      "id": "c-products-address",
+      "name": "address",
+      "table_id": "t-products",
+      "changes": [
+        {
+          "field": "type",
+          "before": {
+            "name": "varchar",
+            "params": [
+              45
+            ],
+            "array_dims": 0
+          },
+          "after": {
+            "name": "inet6",
+            "params": [],
+            "array_dims": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": "column",
+      "id": "c-products-size",
+      "name": "size",
+      "table_id": "t-products",
+      "changes": [
+        {
+          "field": "type",
+          "before": {
+            "name": "enum",
+            "params": [],
+            "array_dims": 0,
+            "values": [
+              "small",
+              "large"
+            ]
+          },
+          "after": {
+            "name": "enum",
+            "params": [],
+            "array_dims": 0,
+            "values": [
+              "large",
+              "small"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "column",
+      "id": "c-products-stock",
+      "name": "stock",
+      "table_id": "t-products",
+      "changes": [
+        {
+          "field": "unsigned",
+          "before": false,
+          "after": true
+        }
+      ]
+    }
+  ],
+  "removed": []
+}
