@@ -20,6 +20,10 @@ Each step points at the control it speaks of, on both builds and at any size.
 - On a server Share comes with the place (D4). Look what the button does there without a diagram on the server: it must not open a dialog that asks the server.
 - The person may work with the editor during a step, and may delete the very table a step speaks of: the step then points at the canvas.
 - New diagram at the end opens the start page with its dialog (`new-diagram-link.ts` has an address for that).
+- **Commit, and do not push**, in place of every other line about pushing: the run on `5a75722e` is still open. Do not wait for it. Look at it once more right before you end, and mend what it shows.
+- This part does not wait for `offline-app` to be in develop. That branch changes `diagram-editor.svelte` and `preview-editor.svelte` in a few lines: keep your changes there small.
+- Give the stage its way into the editor by one property or context of its own, and nothing that asks whether this is the tour (part 2's review).
+- The step about sharing has to be true of what Share does on `/tour` (D16), and of a person's own diagram: word it so.
 
 ## Code
 
