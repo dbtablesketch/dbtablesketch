@@ -262,6 +262,13 @@ const sampleEvents: Record<AuditKind, SampleEvent[]> = {
   account_api_token_revoked: [
     { person: bea, subject: apiToken, concernedPerson: bea, details: { api_token: scriptToken } },
   ],
+  account_ai_key_set: [{ person: bea, subject: account(bea), details: { ai_provider: "OpenAI" } }],
+  account_ai_key_changed: [
+    { person: bea, subject: account(bea), details: { ai_provider: "Anthropic" } },
+  ],
+  account_ai_key_deleted: [
+    { person: bea, subject: account(bea), details: { ai_provider: "Anthropic" } },
+  ],
   account_suspended: [{ person: ada, subject: account(gustav) }],
   account_unsuspended: [{ person: ada, subject: account(gustav) }],
   account_photo_removed: [{ person: ada, subject: account(gustav) }],

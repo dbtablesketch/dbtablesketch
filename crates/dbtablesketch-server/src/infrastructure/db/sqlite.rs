@@ -17,6 +17,7 @@ mod groups;
 mod idempotency_keys;
 mod invitations;
 mod notifications;
+mod own_keys;
 mod password_resets;
 mod proposals;
 mod provider_memberships;

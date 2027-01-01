@@ -14,6 +14,7 @@ const clientMessages = { unreachable: "No connection.", unexpectedAnswer: "Odd a
 const renamePosts: Operation = { op: "table.update", id: "posts-id", set: { name: "articles" } };
 const question: AssistantQuestion = {
   providerHost: "api.example.com",
+  keyOwner: "instance",
   revision: 7,
   messages: [{ author: "person", text: "Rename posts." }],
   selectedTableIds: ["posts-id"],
@@ -50,7 +51,7 @@ async function readAnswer(client: AssistantClient, asked: AssistantQuestion = qu
   return { events, code: null };
 }
 
-test("AI-06.1 a question goes out once, with the revision, the selected tables and the host", async () => {
+test("AI-06.1 a question goes out once, with the revision, the selected tables, the host and whose key it is", async () => {
   const { client, requests } = clientAnswering(() =>
     eventStream(streamOf({ type: "ended", messages_left: null })),
   );
@@ -63,6 +64,7 @@ test("AI-06.1 a question goes out once, with the revision, the selected tables a
   const [firstBody, secondBody] = requests.map(({ init }) => JSON.parse(String(init?.body)));
   const sent = {
     provider_host: "api.example.com",
+    key_owner: "instance",
     revision: 7,
     messages: question.messages,
     selected_table_ids: ["posts-id"],

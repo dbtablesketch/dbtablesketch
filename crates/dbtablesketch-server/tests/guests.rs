@@ -343,6 +343,7 @@ async fn tm_06_3_no_answer_outside_the_two_tables_tells_a_guest_about_the_team()
         ("/api/auth/session".to_owned(), StatusCode::OK),
         ("/api/account".to_owned(), StatusCode::OK),
         ("/api/account/tokens".to_owned(), StatusCode::OK),
+        ("/api/account/assistant-key".to_owned(), StatusCode::OK),
         ("/api/teams".to_owned(), StatusCode::OK),
         ("/api/diagrams".to_owned(), StatusCode::OK),
         ("/api/folders".to_owned(), StatusCode::OK),

@@ -23,6 +23,7 @@ import {
 } from "./assistant-steps";
 import {
   attackOperations,
+  expectNoLinkOfAttacks,
   followAttacks,
   imageText,
   readTracesInReviewList,
@@ -77,7 +78,7 @@ test("AI-01.8 attack texts do nothing in the chat, the counts, the review, the d
   for (const message of await chatMessages(page).all()) {
     await expect(message).toContainText("<script>alert(1)</script>");
   }
-  await expect(assistantPanel(page).getByRole("link")).toHaveCount(0);
+  await expectNoLinkOfAttacks(page);
   expect(await readTracesOfAttacks(page)).toEqual([]);
 
   await viewChanges(page).click();

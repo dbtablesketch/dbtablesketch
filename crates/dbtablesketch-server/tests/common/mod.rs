@@ -31,6 +31,7 @@ pub mod mcp_answers;
 pub mod mcp_requests;
 pub mod notification_steps;
 pub mod openapi_answers;
+pub mod own_key_steps;
 pub mod proposal_steps;
 pub mod provider_answers;
 pub mod provider_questions;
@@ -56,7 +57,7 @@ pub use running_server::*;
 #[allow(unused_imports)]
 pub use test_database::*;
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -84,6 +85,9 @@ use dbtablesketch_server::features::api_tokens::repository::{
 use dbtablesketch_server::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
 use dbtablesketch_server::features::assistant::failure::LastFailure;
 use dbtablesketch_server::features::assistant::open_answers::OpenAnswers;
+use dbtablesketch_server::features::assistant::own_keys::repository::{
+    OwnKeyRepository, StoredOwnKey,
+};
 use dbtablesketch_server::features::assistant::provider::TokenUsage;
 use dbtablesketch_server::features::assistant::repository::{
     AssistantChangesReader, AssistantSettingsRepository,
@@ -619,6 +623,49 @@ impl AssistantUsageRepository for NoAssistantUsage {
 
     async fn delete_before(&self, _first_day: Date) -> Result<u64, AppError> {
         Ok(0)
+    }
+}
+
+/// Nobody has an AI key of their own, for the router tests over fakes.
+pub struct NoOwnKeys;
+
+#[async_trait]
+impl OwnKeyRepository for NoOwnKeys {
+    async fn find_own_key(
+        &self,
+        _user_id: &str,
+    ) -> Result<Option<(StoredOwnKey, Option<LastFailure>)>, AppError> {
+        Ok(None)
+    }
+
+    async fn save_own_key(
+        &self,
+        _user_id: &str,
+        _own_key: &StoredOwnKey,
+        _is_key_kept: bool,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<bool, AppError> {
+        Ok(true)
+    }
+
+    async fn delete_own_key(
+        &self,
+        _user_id: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn store_own_key_failure(
+        &self,
+        _user_id: &str,
+        _last_failure: LastFailure,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn count_people_by_provider(&self) -> Result<HashMap<String, u64>, AppError> {
+        Ok(HashMap::new())
     }
 }
 
@@ -2177,6 +2224,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         instance_settings: Arc::new(NoStoredInstanceSettings),
         assistant_settings: Arc::new(NoStoredAssistantSettings),
         assistant_usage: Arc::new(NoAssistantUsage),
+        own_keys: Arc::new(NoOwnKeys),
         audit: Arc::new(NoAuditRepository),
         instance_key: InstanceKey::of_this_process(),
         given_email_settings: Arc::new(GivenEmailSettings::default()),

@@ -154,6 +154,14 @@
 # Environment variable: DBTABLESKETCH_ASSISTANT_MESSAGES_PER_DAY. Default: not set, so nobody is limited.
 # assistant_messages_per_day = 200
 
+# Whether people can use an AI key of their own: true or false.
+# Environment variable: DBTABLESKETCH_ASSISTANT_OWN_KEYS_ALLOWED. Default: true.
+# assistant_own_keys_allowed = false
+
+# The addresses people can choose for their own AI key beside the public providers, each as name | kind | address, with a ; between two.
+# Environment variable: DBTABLESKETCH_ASSISTANT_OWN_KEY_ADDRESSES. Default: not set, so the list is on the instance settings page.
+# assistant_own_key_addresses = "Company models | openai_compatible | https://models.example.com/v1"
+
 # How log lines are written: text or json (one JSON object per line).
 # Environment variable: DBTABLESKETCH_LOG_FORMAT. Default: text.
 # log_format = "text"

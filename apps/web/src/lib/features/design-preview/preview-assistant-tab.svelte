@@ -10,6 +10,8 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
 
+  import { resolve } from "$app/paths";
+
   import type { AssistantOpening } from "#lib/features/assistant/assistant-opening.svelte.ts";
   import AssistantPanel from "#lib/features/assistant/assistant-panel.svelte";
   import { withCanvasShown } from "#lib/features/code-mode/show-canvas-beside-code.ts";
@@ -39,5 +41,6 @@
   {tables}
   groups={diagram.groups}
   {opening}
+  keySettingsAddress={resolve("/design-preview/own-ai-key/[[state]]", { state: "set" })}
   onLocateTable={(tableId) => void withCanvasShown(editor, () => editor.locateTable(tableId))}
 />

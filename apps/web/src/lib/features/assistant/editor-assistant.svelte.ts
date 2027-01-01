@@ -5,20 +5,22 @@
 import { untrack } from "svelte";
 
 import type { EditorCommand } from "#lib/commands/command-registry.ts";
-import type { ShownProvider } from "#lib/server-api/shown-provider-client.ts";
+import type { AssistantAccess, ShownProvider } from "#lib/server-api/shown-provider-client.ts";
 
 import { createAssistantCommands } from "./assistant-commands.ts";
 import { AssistantOpening, type AssistantLayout } from "./assistant-opening.svelte.ts";
 import type { TableWithFindings } from "./finding-badges.ts";
 import type { AssistantChatSurroundings, OpenedAssistant } from "./open-assistant.ts";
+import { createOwnKeyCommand } from "./own-key-command.ts";
 
 export type EditorAssistantPorts = Omit<AssistantChatSurroundings, "readProvider"> & {
   layout: AssistantLayout;
   tableCount: () => number;
   /** Whether the person may change the open diagram; false until that is known (AI-01.5). */
   mayEdit: () => boolean;
-  /** Null while the assistant is off (AI-01.4). */
-  readShownProvider: () => Promise<ShownProvider | null>;
+  readAssistantAccess: () => Promise<AssistantAccess>;
+  /** Opens the section of the person's settings with their own key (AI-13.6). */
+  openOwnKeySettings: () => void;
   /** Deletes what this browser keeps of the account's chat about the diagram. */
   forgetChat: (accountId: string) => Promise<void>;
   /** Loads the panel. */
@@ -40,6 +42,8 @@ export class EditorAssistant {
   readonly #ports: EditorAssistantPorts;
   /** Whose questions go where; null while there is no assistant or that is not known. */
   #shownProvider = $state.raw<ShownProvider | null>(null);
+  /** Whether a key of the person's own would bring an assistant, or take the place of the instance's. */
+  #canUseOwnKey = $state(false);
   #hasAsked = false;
   /** Whether another account signed in in this browser than the one that opened the diagram. */
   #isOtherAccount = false;
@@ -48,12 +52,20 @@ export class EditorAssistant {
   constructor(ports: EditorAssistantPorts) {
     this.#ports = ports;
     this.opening = new AssistantOpening(ports.layout, ports);
-    this.commands = createAssistantCommands(this.opening, () => this.isOffered);
+    this.commands = [
+      ...createAssistantCommands(this.opening, () => this.isOffered),
+      createOwnKeyCommand(ports.openOwnKeySettings, () => this.isOwnKeyOffered),
+    ];
   }
 
   /** Whether there is an assistant, and this person may ask it about this diagram. */
   get isOffered(): boolean {
     return this.#shownProvider !== null && this.#ports.mayEdit();
+  }
+
+  /** Whether there is none, and the person could have one with a key of their own (AI-13.6). */
+  get isOwnKeyOffered(): boolean {
+    return this.#shownProvider === null && this.#canUseOwnKey && this.#ports.mayEdit();
   }
 
   /**
@@ -105,6 +117,7 @@ export class EditorAssistant {
     this.#isOtherAccount = isOtherAccount;
     if (isOtherAccount) {
       this.#shownProvider = null;
+      this.#canUseOwnKey = false;
     } else if (wasOtherAccount) {
       void this.findProvider();
     }
@@ -119,7 +132,7 @@ export class EditorAssistant {
     this.isLoading = true;
     this.hasFailed = false;
     const { isSaved, whenStored, selectedTableIds, changeReview, readDiagram } = this.#ports;
-    const { followDiagram, arrange, undoHistory, readShownProvider, open } = this.#ports;
+    const { followDiagram, arrange, undoHistory, readAssistantAccess, open } = this.#ports;
     try {
       const opened = await open(shownProvider, {
         isSaved,
@@ -131,8 +144,8 @@ export class EditorAssistant {
         arrange,
         undoHistory,
         readProvider: async () => {
-          const provider = await readShownProvider();
-          return provider?.accountId === shownProvider.accountId ? provider.provider : null;
+          const { shownProvider: shownNow } = await readAssistantAccess();
+          return shownNow?.accountId === shownProvider.accountId ? shownNow.provider : null;
         },
       });
       if (this.#isClosed || this.#shownProvider?.accountId !== shownProvider.accountId) {
@@ -152,7 +165,8 @@ export class EditorAssistant {
    * (AI-09.3). While the assistant is off it stays until they sign out here.
    */
   async forgetGoneDiagram(): Promise<void> {
-    const shownProvider = await this.#ports.readShownProvider().catch(() => null);
+    const access = await this.#ports.readAssistantAccess().catch(() => null);
+    const shownProvider = access?.shownProvider ?? null;
     if (shownProvider !== null) {
       await this.#ports.forgetChat(shownProvider.accountId);
     }
@@ -167,7 +181,8 @@ export class EditorAssistant {
   /** Asks whether there is an assistant for whoever is signed in. */
   async findProvider(): Promise<void> {
     // Without an answer the editor has no assistant until it is loaded again.
-    const shownProvider = await this.#ports.readShownProvider().catch(() => null);
+    const access = await this.#ports.readAssistantAccess().catch(() => null);
+    const shownProvider = access?.shownProvider ?? null;
     if (this.#isClosed || this.#isOtherAccount) {
       return;
     }
@@ -176,5 +191,6 @@ export class EditorAssistant {
       this.opened = null;
     }
     this.#shownProvider = shownProvider;
+    this.#canUseOwnKey = access?.canUseOwnKey ?? false;
   }
 }

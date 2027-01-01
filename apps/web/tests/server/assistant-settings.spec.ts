@@ -94,7 +94,11 @@ for (const kind of ["openai_compatible", "anthropic"] as const) {
         model: "example-model",
         key_set: true,
       });
-      expect(await shownProvider(page)).toEqual({ host: provider.host, model: "example-model" });
+      expect(await shownProvider(page)).toEqual({
+        host: provider.host,
+        model: "example-model",
+        key_owner: "instance",
+      });
 
       await page.reload();
       await expect(assistantSwitch(page)).toBeChecked();

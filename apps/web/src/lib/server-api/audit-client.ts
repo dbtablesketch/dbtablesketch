@@ -32,6 +32,8 @@ export type AuditDetails = {
   claim_value?: string;
   /** The API token that was made or revoked. The person it acts for is the event's `concernedPerson`. */
   api_token?: { name: string; scope: string; expires_at: string };
+  /** The name of the provider of a person's own AI key. */
+  ai_provider?: string;
   /** Why a sign-in failed, when it was not for a wrong password. */
   failure?: string;
   format?: string;

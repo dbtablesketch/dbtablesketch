@@ -2,7 +2,7 @@
   // The AI button of the top bar (AI-10.8), shared by the real editor and the design preview: a menu
   // with everything the app has for AI, each with a line on what it does. Its first item is the
   // assistant, where there is one and the person may ask it (AI-01.7), and then its quick actions
-  // (AI-02). On a phone there is no room for
+  // (AI-02), or Use your own AI key where only that would bring one (AI-13.6). On a phone there is no room for
   // the button: there Take to your AI is in the Edit menu and the assistant in the View menu.
   import SparklesIcon from "@lucide/svelte/icons/sparkles";
 
@@ -25,6 +25,7 @@
     "assistant.reviewSchema",
     "assistant.explainSchema",
     "assistant.addTables",
+    "assistant.useOwnKey",
   ];
   const assistantCommands = $derived(
     assistantCommandIds

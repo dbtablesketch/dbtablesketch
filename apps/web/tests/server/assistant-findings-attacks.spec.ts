@@ -29,6 +29,7 @@ import {
 } from "./assistant-steps";
 import {
   attackOperations,
+  expectNoLinkOfAttacks,
   followAttacks,
   imageText,
   readTracesInReviewList,
@@ -119,7 +120,7 @@ test("AI-01.8 attack texts do nothing on a card, at a badge, among the losses, i
   await expect(cards.first().locator("[data-losses]")).toContainText(scriptText);
   await expect(cards.nth(attackTexts.length)).toContainText(`no table ${imageText} of nobody`);
   await expect(cards.last()).toContainText("does not fit your diagram:");
-  await expect(assistantPanel(page).getByRole("link")).toHaveCount(0);
+  await expectNoLinkOfAttacks(page);
   expect(await readTracesOfAttacks(page)).toEqual([]);
 
   // The badge has the table's name in its own.
