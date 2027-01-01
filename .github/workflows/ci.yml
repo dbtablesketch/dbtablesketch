@@ -592,6 +592,15 @@ jobs:
           name: playwright-results-offline-app
           path: apps/web/test-results/
           retention-days: 1
+      # What the app says where something needs a network (PG-18.2), for a person to look at.
+      - if: always() && needs.changes.outputs.js == 'true'
+        name: Pictures of the messages without a network
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: offline-app-pictures
+          path: apps/web/test-results/**/*-offline.png
+          if-no-files-found: ignore
+          retention-days: 3
       # The JUnit report for the acceptance job; its tests count among the app's end-to-end ones.
       - if: always() && needs.changes.outputs.js == 'true'
         name: JUnit report for the acceptance check
