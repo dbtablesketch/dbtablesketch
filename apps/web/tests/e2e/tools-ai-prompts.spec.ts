@@ -3,6 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { readClipboardText } from "./clipboard-steps";
 import { downloadWithSaveAs, withoutFileSystemAccess } from "./diagram-files";
 import { readBrowserStorageText, watchRequestTexts } from "./diagram-links-pages";
 import { expectTablesInStatusBar } from "./import-dialog-pages";
@@ -78,9 +79,7 @@ test("AL-01.1 /tools lists the page, and Copy puts exactly the shown prompt on t
     await copyPromptButton(page).click();
     await expect(copyPromptButton(page)).toHaveText("Copied");
     await expect(promptCopyStatus(page)).toHaveText(/^The prompt is copied\./);
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      await promptText(page).inputValue(),
-    );
+    expect(await readClipboardText(page)).toBe(await promptText(page).inputValue());
   }
   await expect(copyPromptButton(page)).toHaveText("Copy");
 });
@@ -184,9 +183,7 @@ test("AL-01.6 the page works by keyboard", async ({ page, context }) => {
   await expect(copyPromptButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(promptCopyStatus(page)).toHaveText(/^The prompt is copied\./);
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
-    /^Design a PostgreSQL database /,
-  );
+  expect(await readClipboardText(page)).toMatch(/^Design a PostgreSQL database /);
   await page.keyboard.press("Tab");
   await expect(promptText(page)).toBeFocused();
   await page.keyboard.press("Tab");

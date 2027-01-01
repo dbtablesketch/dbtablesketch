@@ -1,6 +1,8 @@
 // Steps of the tests of Take to your AI (AI-10), on both canvases and both builds.
 import { expect, type Page } from "@playwright/test";
 
+import { readClipboardText } from "./clipboard-steps";
+
 export const takeToAiDialog = (page: Page) => page.getByRole("dialog", { name: "Take to your AI" });
 export const questionField = (page: Page) =>
   takeToAiDialog(page).getByRole("textbox", { name: "Your question" });
@@ -38,8 +40,7 @@ export function takenTables(text: string): string[] {
   return [...tablesSection.matchAll(/^### (.+)$/gm)].map((match) => match[1]!).sort();
 }
 
-export const readClipboard = (page: Page): Promise<string> =>
-  page.evaluate(() => navigator.clipboard.readText());
+export const readClipboard = readClipboardText;
 
 // --- The chat's answer (AI-10.4 to AI-10.6) ---
 

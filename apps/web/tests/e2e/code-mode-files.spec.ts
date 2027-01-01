@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
 import { emptyCanvasPoint, openSample, sides, tableCount } from "./canvas-behavior-pages";
+import { readClipboardText } from "./clipboard-steps";
 import {
   codeErrorCount,
   codeRegion,
@@ -67,7 +68,7 @@ async function copyLinkFromMenu(page: Page): Promise<void> {
   await page.getByRole("menuitem", { name: "Copy DBML link" }).click();
 }
 
-const clipboardText = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+const clipboardText = readClipboardText;
 
 for (const side of sides) {
   test.describe(`the code in and out of the ${side} page`, () => {
@@ -187,6 +188,8 @@ for (const side of sides) {
       await showView(page, "Split");
       await putCursorBehind(page, null);
       await pasteCode(page, `// ${"long ".repeat(13_000)}\n`);
+      // On Windows and macOS the clipboard is the system's own and keeps what a test before copied.
+      await page.evaluate(() => navigator.clipboard.writeText(""));
       await copyLinkFromMenu(page);
       await expect(toastText(page, "This diagram is too large for a link.")).toBeVisible();
       expect(await clipboardText(page)).not.toContain("#dbml=");

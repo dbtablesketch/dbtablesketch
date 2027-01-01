@@ -12,11 +12,14 @@ import type { VersionedAppServer } from "./versioned-app-server";
 /** Asked for at every start: whether there is a new version is nothing the worker can know. */
 const serviceWorkerPath = `${appBasePath}/service-worker.js`;
 
+/** Edge shows a download in a page of its own, and Playwright reports what that page loads. */
+const isOfBrowserItself = (address: string) => new URL(address).protocol === "edge:";
+
 /** What the browser asked for while there was no network; both lists go on growing. */
 export type TimeOffline = {
   /** Paths asked of the site, but for the look for a new version. */
   askedOfSite: () => string[];
-  /** Whole addresses on any other host. */
+  /** Whole addresses on any other host, but for the pages of the browser itself. */
   askedElsewhere: string[];
 };
 
@@ -40,7 +43,11 @@ export async function endVisitAndGoOffline(
   const askedElsewhere: string[] = [];
   context.on("request", (request) => {
     const address = request.url();
-    if (!isInMemoryUrl(address) && new URL(address).origin !== appServer.origin) {
+    if (
+      !isInMemoryUrl(address) &&
+      !isOfBrowserItself(address) &&
+      new URL(address).origin !== appServer.origin
+    ) {
       askedElsewhere.push(address);
     }
   });

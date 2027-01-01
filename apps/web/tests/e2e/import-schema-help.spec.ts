@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { openSample, sides } from "./canvas-behavior-pages";
+import { readClipboardText } from "./clipboard-steps";
 import {
   backButton,
   expectStep,
@@ -100,7 +101,7 @@ for (const side of sides) {
         await copyButton.click();
         await expect(entry.getByRole("button", { name: /^Copied / })).toBeVisible();
         await expect(announcement(dialog)).toHaveText("Copied");
-        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(command);
+        expect(await readClipboardText(page)).toBe(command);
         copiedCommands += 1;
       }
       expect(copiedCommands).toBe(8);

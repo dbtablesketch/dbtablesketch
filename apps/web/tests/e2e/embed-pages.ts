@@ -2,6 +2,7 @@
 // embed is looked at on its own or inside another page, so the steps take the frame it is in.
 import { expect, type Frame, type Locator, type Page } from "@playwright/test";
 
+import { readClipboardText } from "./clipboard-steps";
 import { shareButton, toastText } from "./manage-access-pages";
 import { expectFrameMessage, signInTitle } from "./private-embed-pages";
 
@@ -204,7 +205,7 @@ export async function checkSnippetIsCopied(
   const copyButton = dialog.getByRole("button", { name: "Copy", exact: true });
   await copyButton.click();
   await expect(toastText(page, "HTML copied")).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(snippet);
+  expect(await readClipboardText(page)).toBe(snippet);
 
   // As on a server without HTTPS.
   await page.evaluate(() =>

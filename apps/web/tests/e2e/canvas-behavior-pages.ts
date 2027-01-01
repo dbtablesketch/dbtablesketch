@@ -231,6 +231,16 @@ export async function waitUntilStill(locator: Locator): Promise<void> {
     .toBe(true);
 }
 
+/**
+ * A right-click menu takes the focus a frame after it opens. An Escape before that also reaches the
+ * design preview's canvas, which clears the selection, so a test waits for it before it presses one.
+ */
+export async function waitForMenuFocus(menu: Locator): Promise<void> {
+  await expect
+    .poll(() => menu.evaluate((element) => element.contains(document.activeElement)))
+    .toBe(true);
+}
+
 /** A selected group's palette toggle and its toolbar (the real canvas draws them in its front layer). */
 export const groupToggle = (page: Page, groupId: string) =>
   page.locator(`button[data-group-controls="${groupId}"]`);

@@ -21,8 +21,9 @@ export default defineConfig({
   // Every test runs on its own page with no setup shared across a file, so tests of one file may
   // run in different workers; CI's shards then split by test, not by file (ci.yml, e2e).
   fullyParallel: true,
-  // Two browsers at most on a laptop, so parallel worktrees do not overload it; CI uses its default.
-  workers: process.env.CI ? undefined : 2,
+  // Two browsers at most on a laptop, so parallel worktrees do not overload it; CI uses its default,
+  // but one browser on Windows and macOS, where every browser has the system's one clipboard.
+  workers: process.env.CI ? (process.platform === "linux" ? undefined : 1) : 2,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI
     ? [["list"], ["junit", { outputFile: "test-results/e2e-junit.xml" }]]

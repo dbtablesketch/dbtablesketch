@@ -67,6 +67,8 @@ async function expectNothingSelected(page: Page) {
 
 /** After stopping, the users table is where it was before presenting, under the same fit. */
 async function expectUsersUnmoved(page: Page, boxBefore: { x: number; y: number }) {
+  // The panels are back, and the canvas as wide as before, a moment after presenting stops.
+  await waitUntilStill(card(page, "users"));
   const boxAfter = await fittedUsersBox(page);
   expect(Math.abs(boxAfter.x - boxBefore.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(boxAfter.y - boxBefore.y)).toBeLessThanOrEqual(1);

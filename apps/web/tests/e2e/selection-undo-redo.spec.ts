@@ -48,6 +48,19 @@ async function shownTables(page: Page): Promise<string> {
   ]);
 }
 
+/** With a panel closed the canvas is wider and draws more tables, a moment later. */
+async function waitForAllTablesInView(page: Page): Promise<void> {
+  let lastShown = "";
+  await expect
+    .poll(async () => {
+      const shown = await shownTables(page);
+      const isSettled = shown === lastShown;
+      lastShown = shown;
+      return isSettled;
+    })
+    .toBe(true);
+}
+
 /** What a column change shows: the status bar's counts and the orders card's rows. */
 async function shownOrdersColumns(page: Page): Promise<string> {
   return JSON.stringify([
@@ -165,6 +178,7 @@ test.describe("undo and redo every change", () => {
     }) => {
       await openSample(page, side);
       await uncoverLowerRightTables(page);
+      await waitForAllTablesInView(page);
       await expectUndoAndRedo(
         page,
         () => shownTables(page),

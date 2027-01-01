@@ -77,7 +77,8 @@ jobs:
       matrix:
         system: [windows, macos]
         suite: [app]
-        # GitHub gives five Macs at a time: four for these and one for the installed app.
+        # One browser at a time on each (apps/web/playwright.config.ts). GitHub gives five Macs at a
+        # time: four for these and one for the installed app.
         shard: [1/4, 2/4, 3/4, 4/4]
         include:
           - { system: windows, suite: edge, shard: 1/1 }

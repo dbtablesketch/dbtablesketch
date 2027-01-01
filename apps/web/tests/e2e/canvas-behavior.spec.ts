@@ -33,6 +33,7 @@ import {
   waitFrames,
   waitUntilStill,
   uncoverLowerRightTables,
+  waitForMenuFocus,
 } from "./canvas-behavior-pages";
 import { chooseMenuItem } from "./canvas-diagrams";
 import { closeIssuesPanel, readFixture } from "./design-parity-pages";
@@ -1282,8 +1283,12 @@ for (const side of sides) {
         "Zoom to it",
         "Delete",
       ]);
-      await expect(menu.getByRole("menuitem", { name: /^Zoom to it/ })).toContainText(/Shift\+2$/);
-      await expect(menu.getByRole("menuitem", { name: /^Delete/ })).toContainText(/Delete$/);
+      await expect(menu.getByRole("menuitem", { name: /^Zoom to it/ })).toContainText(
+        /(Shift\+|⇧)2$/,
+      );
+      await expect(menu.getByRole("menuitem", { name: /^Delete/ })).toContainText(
+        /Delete(Delete|⌫)$/,
+      );
       // By keyboard: the arrow key reaches Tidy line first, Enter runs it.
       await page.keyboard.press("ArrowDown");
       await expect(menu.getByRole("menuitem", { name: /^Tidy line/ })).toBeFocused();
@@ -1632,11 +1637,7 @@ for (const side of sides) {
       await card(page, "reviews").locator("[data-column-row]").first().click({ button: "right" });
       const menu = page.locator("[data-canvas-context-menu]");
       await expect(menu.getByRole("menuitem", { name: "Lock in place" })).toBeVisible();
-      // The menu takes focus a frame after it opens; an Escape before that reaches the canvas,
-      // which clears the selection (and with it the Arrange buttons) as well as closing the menu.
-      await expect
-        .poll(() => menu.evaluate((element) => element.contains(document.activeElement)))
-        .toBe(true);
+      await waitForMenuFocus(menu);
       await page.keyboard.press("Escape");
       await expect(menu).toHaveCount(0);
       await expect(selectedTables(page).getByRole("heading")).toHaveText("3 tables selected");
@@ -2994,6 +2995,7 @@ test("SE-05.1 the right-click menus of a table, several tables, a group, a note 
       menuItems[side][name] = (await menu.getByRole("menuitem").allInnerTexts()).map((text) =>
         text.split("\n")[0]!.trim(),
       );
+      await waitForMenuFocus(menu);
       await page.keyboard.press("Escape");
       await expect(menu).toHaveCount(0);
     };
