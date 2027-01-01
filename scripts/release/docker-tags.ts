@@ -17,9 +17,14 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { formatVersion, parseVersion, workspaceVersion } from "../version";
+import { compareVersions, formatVersion, parseVersion, workspaceVersion } from "../version";
 
-export const imageName = "ghcr.io/shibbirweb/dbtablesketch";
+/** Where releases publish their image since the repository is in the organization (D43). */
+export const imageName = "ghcr.io/dbtablesketch/dbtablesketch";
+/** Where the images of the releases before that are for good: the registry moved none of them. */
+export const imageNameBeforeMove = "ghcr.io/shibbirweb/dbtablesketch";
+/** The last release made before the move. */
+export const lastVersionBeforeMove = "0.1.0-beta.4";
 
 export type ReleaseChannel = "beta" | "stable";
 
@@ -30,6 +35,16 @@ export function releaseChannelOf(version: string): ReleaseChannel {
     throw new Error(`"${version}" is not a release version (X.Y.Z or X.Y.Z-beta.N)`);
   }
   return parsed.beta === null ? "stable" : "beta";
+}
+
+/** The address a release's image is at, without a tag. Every script that reads one asks here. */
+export function imageNameOf(version: string): string {
+  const parsed = parseVersion(version);
+  const lastBeforeMove = parseVersion(lastVersionBeforeMove);
+  if (parsed === null || lastBeforeMove === null) {
+    throw new Error(`"${version}" is not a release version (X.Y.Z or X.Y.Z-beta.N)`);
+  }
+  return compareVersions(parsed, lastBeforeMove) <= 0 ? imageNameBeforeMove : imageName;
 }
 
 /** The tags a release version publishes (08-releases.md, What each channel publishes). */
@@ -43,7 +58,7 @@ export function dockerTags(version: string): string[] {
 
 /** The full image references a release version publishes. */
 export function imageReferences(version: string): string[] {
-  return dockerTags(version).map((tag) => `${imageName}:${tag}`);
+  return dockerTags(version).map((tag) => `${imageNameOf(version)}:${tag}`);
 }
 
 /** What docker.yml's release jobs do on this run. */

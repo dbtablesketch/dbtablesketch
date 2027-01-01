@@ -132,6 +132,16 @@ describe("DR-08.1 the server in a release's image", () => {
     ]);
   });
 
+  test("DR-08.1 a release made after the repository's move has its image at the new address", () => {
+    const folder = join(mkdtempSync(join(tmpdir(), "release-image-")), "release");
+    const commands: string[][] = [];
+    copyBinaryFromImage("1.0.0", folder, (commandArguments) => {
+      commands.push(commandArguments);
+      return "container-1";
+    });
+    expect(commands[0]?.at(-1)).toBe("ghcr.io/dbtablesketch/dbtablesketch:1.0.0");
+  });
+
   test("DR-08.1 an image that is not there fails and is named", () => {
     const folder = join(tmpdir(), "never-made");
     expect(() =>

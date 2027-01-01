@@ -15,6 +15,7 @@ import {
   isRefusedEnum,
   refusedActions,
   refusedActionText,
+  refusedCheckTexts,
   refusedCounterTexts,
   refusedEnumText,
 } from "../refused-by-database";
@@ -224,6 +225,7 @@ class MigrationWriter {
         ...this.headerComments(),
         ...this.enumComments(table),
         ...this.counterComments(table),
+        ...this.checkComments(table),
         ...this.relationshipComments(table),
       ],
       up: this.tableBlocks(table, foreignKeys),
@@ -258,6 +260,14 @@ class MigrationWriter {
     const wholeTable = this.wholeTables.get(id);
     return wholeTable
       ? refusedCounterTexts(wholeTable, this.document.dialect, this.laravel.sql).map(onOneLine)
+      : [];
+  }
+
+  /** The checks the database refuses. */
+  private checkComments({ id }: Table): string[] {
+    const wholeTable = this.wholeTables.get(id);
+    return wholeTable
+      ? refusedCheckTexts(wholeTable, this.document.dialect, this.laravel.sql).map(onOneLine)
       : [];
   }
 

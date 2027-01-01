@@ -157,3 +157,5 @@ start.
 | [browser-tools-162](browser-tools-162/README.md) | #1566 | Bug #1562: the browser's new names for a page's tools (MC-08) |
 | [stable-release](stable-release/README.md) | #1555 | DR-08.4 to DR-08.6 and WS-03.4 (what the first stable release needs, and the docs of every feature) |
 | [usage-analytics](usage-analytics/README.md) | #1575 | WS-11 (visits and use counted, once the visitor agrees) |
+| [landing-seo](landing-seo/README.md) | #1581 | No new criteria: the landing page in the words people search for, its questions, the tags of shared links, a hidden support block (WS-02) |
+| [search-pages](search-pages/README.md) | #1592 | No new criteria: a page for each of six searches, titles for the docs, IndexNow |

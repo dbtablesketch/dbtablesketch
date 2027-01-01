@@ -447,6 +447,19 @@ pub(crate) fn check_with_renamed_column(
     (renamed != expression).then_some(renamed)
 }
 
+/// Whether the expression names the column (`namesColumn`).
+#[cfg(feature = "file-exports")]
+pub(crate) fn names_column(
+    dialect: Dialect,
+    table_name: &str,
+    expression: &str,
+    column_name: &str,
+) -> bool {
+    CheckReader::new(dialect, table_name, expression)
+        .column_names()
+        .any(|ColumnName { token, .. }| is_name_of(dialect, &token, column_name))
+}
+
 /// The names in the expression that can only be columns and are none of the table's, each once
 /// (`unknownColumnNames`).
 pub(crate) fn unknown_column_names(

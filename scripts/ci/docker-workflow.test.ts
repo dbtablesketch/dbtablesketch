@@ -106,7 +106,7 @@ describe("docker.yml", () => {
           uses: "docker/build-push-action@0123456789abcdef",
           with: { outputs: "type=image,push=true" },
         },
-        { name: "Push", run: "docker push ghcr.io/shibbirweb/dbtablesketch:beta" },
+        { name: "Push", run: "docker push ghcr.io/dbtablesketch/dbtablesketch:beta" },
         { name: "Manifest", run: "docker buildx imagetools create --tag example" },
       ],
     };

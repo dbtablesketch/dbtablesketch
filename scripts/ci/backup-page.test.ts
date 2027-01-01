@@ -4,13 +4,14 @@ import { join } from "node:path";
 
 import {
   findBlock,
-  isMissingTag,
+  findPublishedImage,
+  isMissingImage,
   readCodeBlocks,
   readPageCommands,
   restoreDifferences,
   splitAfterPull,
   withImageVersion,
-  withPublishedTag,
+  withPublishedImage,
 } from "./backup-page";
 
 const pagesFolder = join(import.meta.dir, "..", "..", "docs", "wiki", "self-hosting");
@@ -121,29 +122,50 @@ describe("DR-08.2 following the backup page", () => {
   test("DR-08.2 only the server's image gets the version", () => {
     expect(
       withImageVersion(
-        "image: ghcr.io/shibbirweb/dbtablesketch:beta\nimage: postgres:18",
+        "image: ghcr.io/dbtablesketch/dbtablesketch:beta\nimage: postgres:18",
         "0.1.0-beta.1",
       ),
     ).toBe("image: ghcr.io/shibbirweb/dbtablesketch:0.1.0-beta.1\nimage: postgres:18");
+    expect(withImageVersion("image: ghcr.io/shibbirweb/dbtablesketch:0.1.0-beta.4", "1.0.0")).toBe(
+      "image: ghcr.io/dbtablesketch/dbtablesketch:1.0.0",
+    );
     expect(() => withImageVersion("image: postgres:18", "0.1.0-beta.1")).toThrow("No image");
   });
 
   test("DR-08.2 before the first stable release the commands run with the tag beta", () => {
     const pageCommands = readPageCommands(readPage);
-    const withBeta = withPublishedTag(pageCommands, "beta");
-    const image = "ghcr.io/shibbirweb/dbtablesketch";
+    const image = "ghcr.io/dbtablesketch/dbtablesketch";
+    const withBeta = withPublishedImage(pageCommands, `${image}:beta`);
     for (const text of [withBeta.sqlite.start, withBeta.sqlite.upgrade, withBeta.composeFile]) {
       expect(text).toContain(`${image}:beta`);
       expect(text).not.toContain(`${image}:latest`);
     }
     expect(withBeta.sqlite.goBack).toBe(pageCommands.sqlite.goBack);
-    expect(withPublishedTag(pageCommands, "latest")).toEqual(pageCommands);
+    expect(withPublishedImage(pageCommands, `${image}:latest`)).toEqual(pageCommands);
   });
 
-  test("DR-08.2 only a tag that does not exist counts as no stable release", () => {
-    expect(isMissingTag("Error response from daemon: manifest unknown")).toBe(true);
-    expect(isMissingTag("ghcr.io/shibbirweb/dbtablesketch:latest: not found")).toBe(true);
-    expect(isMissingTag("dial tcp: i/o timeout")).toBe(false);
+  test("DR-08.2 the published image is the first that is there, at the old address at last", () => {
+    const pullOnly = (publishedImage: string) => (image: string) =>
+      image === publishedImage ? null : "error from registry: denied";
+    const latestImage = "ghcr.io/dbtablesketch/dbtablesketch:latest";
+    const newBeta = "ghcr.io/dbtablesketch/dbtablesketch:beta";
+    const oldBeta = "ghcr.io/shibbirweb/dbtablesketch:beta";
+    for (const image of [latestImage, newBeta, oldBeta]) {
+      expect(findPublishedImage(pullOnly(image))).toBe(image);
+    }
+    expect(findPublishedImage((image) => (image === latestImage ? "not found" : null))).toBe(
+      newBeta,
+    );
+    expect(() => findPublishedImage(pullOnly("none"))).toThrow("No published image is there");
+    expect(() => findPublishedImage(() => "dial tcp: i/o timeout")).toThrow(
+      `docker pull ${latestImage} failed: dial tcp: i/o timeout`,
+    );
+  });
+
+  test("DR-08.2 only an image that does not exist counts as not published", () => {
+    expect(isMissingImage("Error response from daemon: manifest unknown")).toBe(true);
+    expect(isMissingImage("ghcr.io/dbtablesketch/dbtablesketch:latest: not found")).toBe(true);
+    expect(isMissingImage("dial tcp: i/o timeout")).toBe(false);
   });
 
   test("DR-08.2 a restored server may lack nothing and have nothing more", () => {

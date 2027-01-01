@@ -798,7 +798,7 @@ mod tests {
             })
         );
         let other = ColumnDefault::Expression {
-            value: "uuid()".to_string(),
+            value: "curdate()".to_string(),
         };
         assert_eq!(
             converted_default(Some(&other), &plain_type("uuid"), conversion),
@@ -862,6 +862,24 @@ mod tests {
                 ("jsonb", named("json", vec![], 0), true),
             ],
         );
+    }
+
+    // AC: DB-14.1
+    #[test]
+    fn mysql_and_postgresql_default_functions_are_rewritten_into_each_other() {
+        for (mysql_text, postgresql_text) in [
+            ("uuid()", "gen_random_uuid()"),
+            ("CURRENT_TIMESTAMP", "now()"),
+        ] {
+            let to_postgresql = find_dialect_conversion(Dialect::Mysql, Dialect::Postgresql)
+                .expect("a conversion")
+                .rewritten_default(&mysql_text.to_lowercase(), None);
+            assert_eq!(to_postgresql, Some(postgresql_text));
+            let to_mysql = find_dialect_conversion(Dialect::Postgresql, Dialect::Mysql)
+                .expect("a conversion")
+                .rewritten_default(postgresql_text, None);
+            assert_eq!(to_mysql, Some(mysql_text));
+        }
     }
 
     // AC: DB-11.4

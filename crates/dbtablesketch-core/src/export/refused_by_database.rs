@@ -1,13 +1,15 @@
 //! What a diagram may hold and its database refuses (EX-02.2, EX-03.5; `refused-by-database.ts`),
 //! which would stop the script or every migration after it: the export is written from a copy
-//! without it, and a comment at the table says what is different.
+//! without it, and a comment at the table says what is different. The columns of a foreign key may
+//! only change places, which no comment says.
 
 use super::primary_key::primary_key_column_ids;
 use super::sql::SqlDialect;
 use crate::model::{
-    Column, ColumnType, Diagram, Dialect, Enum, Id, ReferentialAction, Relationship,
-    RelationshipKind, Table, TypeParameter,
+    Check, Column, ColumnType, Diagram, Dialect, Enum, Id, IndexKind, IndexPart, ReferentialAction,
+    Relationship, RelationshipKind, Table, TypeParameter,
 };
+use crate::operations::check_expressions::names_column;
 
 /// Whether the column counts: SQL Server's by either field of an identity column (CO-07).
 fn counts(column: &Column, sql: &dyn SqlDialect) -> bool {
@@ -103,6 +105,98 @@ pub(super) fn refused_counter_texts(
         .collect()
 }
 
+/// The counting column a check names, where the database refuses such a check.
+fn refused_counter_of<'table>(
+    check: &Check,
+    table: &'table Table,
+    dialect: Dialect,
+    sql: &dyn SqlDialect,
+) -> Option<&'table Column> {
+    if sql.takes_counters_in_checks() {
+        return None;
+    }
+    table.columns.iter().find(|column| {
+        counts(column, sql) && names_column(dialect, &table.name, &check.expression, &column.name)
+    })
+}
+
+/// What comments say of the checks that are refused, the columns' and then the table's own.
+pub(super) fn refused_check_texts(
+    table: &Table,
+    dialect: Dialect,
+    sql: &dyn SqlDialect,
+) -> Vec<String> {
+    table
+        .columns
+        .iter()
+        .flat_map(|column| &column.checks)
+        .chain(&table.checks)
+        .filter_map(|check| {
+            let counter = refused_counter_of(check, table, dialect, sql)?;
+            let name = match check.name.as_deref() {
+                Some(name) if !name.is_empty() => format!(" {name}"),
+                _ => String::new(),
+            };
+            Some(format!(
+                "The check{name} ({}) names the AUTO_INCREMENT column {}, which {} refuses, so it is not written",
+                check.expression,
+                counter.name,
+                dialect.display_name()
+            ))
+        })
+        .collect()
+}
+
+/// Puts the pairs of a foreign key in the order of the key it points to, which means the same.
+/// Nothing changes when they are in the order of a key already or no key has exactly these columns.
+fn put_in_key_order(relationship: &mut Relationship, to_table: &Table) {
+    let to_ids = &relationship.to.column_ids;
+    let from_ids = &relationship.from.column_ids;
+    if to_ids.len() < 2 || from_ids.len() != to_ids.len() {
+        return;
+    }
+    // An expression and the start of a column are nothing a foreign key can point to.
+    let unique_keys = to_table
+        .indexes
+        .iter()
+        .filter(|index| index.kind == IndexKind::Unique)
+        .filter_map(|index| {
+            index
+                .parts
+                .iter()
+                .map(|part| match part {
+                    IndexPart::Column {
+                        column_id,
+                        length: None,
+                        ..
+                    } => Some(column_id.clone()),
+                    _ => None,
+                })
+                .collect::<Option<Vec<Id>>>()
+        });
+    let keys: Vec<Vec<Id>> = std::iter::once(primary_key_column_ids(to_table))
+        .chain(unique_keys)
+        .filter(|key| {
+            key.len() == to_ids.len()
+                && to_ids.iter().all(|column_id| key.contains(column_id))
+                && key.iter().all(|column_id| to_ids.contains(column_id))
+        })
+        .collect();
+    if keys.contains(to_ids) {
+        return;
+    }
+    let Some(first_key) = keys.into_iter().next() else {
+        return;
+    };
+    let ordered_from_ids: Vec<Id> = first_key
+        .iter()
+        .filter_map(|column_id| to_ids.iter().position(|to_id| to_id == column_id))
+        .map(|position| from_ids[position].clone())
+        .collect();
+    relationship.from.column_ids = ordered_from_ids;
+    relationship.to.column_ids = first_key;
+}
+
 /// Whether the database refuses the whole table, since it has no columns.
 pub(super) fn is_refused_table(table: &Table, sql: &dyn SqlDialect) -> bool {
     table.columns.is_empty() && !sql.creates_tables_without_columns()
@@ -184,6 +278,8 @@ pub(super) fn refuses_nothing(sql: &dyn SqlDialect) -> bool {
         && sql.takes_enums_without_values()
         && sql.creates_tables_without_columns()
         && !sql.counts_one_column()
+        && sql.takes_counters_in_checks()
+        && !sql.orders_foreign_keys()
 }
 
 /// Everything the table's SQL has otherwise than the diagram, one text each.
@@ -207,6 +303,7 @@ pub(super) fn refused_texts(
         .map(|column| refused_enum_text(column, dialect))
         .collect();
     texts.extend(refused_counter_texts(table, dialect, sql));
+    texts.extend(refused_check_texts(table, dialect, sql));
     for relationship in &schema.relationships {
         if relationship.from.table_id != table.id
             || relationship.kind == RelationshipKind::ManyToMany
@@ -227,7 +324,13 @@ pub(super) fn refused_texts(
 /// The diagram as its database takes it.
 pub(super) fn document_without_refused(document: &Diagram, sql: &dyn SqlDialect) -> Diagram {
     let mut taken = document.clone();
-    for table in &mut taken.schema.tables {
+    for (table, whole_table) in taken.schema.tables.iter_mut().zip(&document.schema.tables) {
+        let is_taken =
+            |check: &Check| refused_counter_of(check, whole_table, document.dialect, sql).is_none();
+        table.checks.retain(is_taken);
+        for column in &mut table.columns {
+            column.checks.retain(is_taken);
+        }
         let refused_positions = refused_counters(table, sql);
         for (position, column) in table.columns.iter_mut().enumerate() {
             column.auto_increment = counts(column, sql) && !refused_positions.contains(&position);
@@ -259,6 +362,14 @@ pub(super) fn document_without_refused(document: &Diagram, sql: &dyn SqlDialect)
         }
         if refused.on_update {
             relationship.on_update = None;
+        }
+        let to = document
+            .schema
+            .tables
+            .iter()
+            .find(|table| table.id == relationship.to.table_id);
+        if let (true, Some(to)) = (sql.orders_foreign_keys(), to) {
+            put_in_key_order(relationship, to);
         }
     }
     taken

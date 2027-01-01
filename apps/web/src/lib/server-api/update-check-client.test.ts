@@ -90,7 +90,7 @@ describe("the update check client", () => {
         version: "0.3.1",
         published_at: "2026-12-15T09:00:00Z",
         notes,
-        url: "https://github.com/shibbirweb/dbtablesketch/releases/tag/v0.3.1",
+        url: "https://github.com/dbtablesketch/dbtablesketch/releases/tag/v0.3.1",
       }),
     ]);
 
@@ -100,7 +100,7 @@ describe("the update check client", () => {
       version: "0.3.1",
       publishedAt: "2026-12-15T09:00:00Z",
       notes,
-      url: "https://github.com/shibbirweb/dbtablesketch/releases/tag/v0.3.1",
+      url: "https://github.com/dbtablesketch/dbtablesketch/releases/tag/v0.3.1",
     });
     expect(requests[0]?.path).toBe("/api/instance/update-check");
     expect(requests[0]?.init.method).toBe("POST");

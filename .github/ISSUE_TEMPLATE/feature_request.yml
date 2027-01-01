@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Check the [roadmap issues](https://github.com/shibbirweb/dbtablesketch/issues?q=label%3Afeature) first: the feature may already be planned. Open ideas can also start in [Discussions](https://github.com/shibbirweb/dbtablesketch/discussions/categories/ideas).
+        Check the [roadmap issues](https://github.com/dbtablesketch/dbtablesketch/issues?q=label%3Afeature) first: the feature may already be planned. Open ideas can also start in [Discussions](https://github.com/dbtablesketch/dbtablesketch/discussions/categories/ideas).
   - type: textarea
     id: problem
     attributes:
@@ -45,8 +45,8 @@ body:
   - type: dropdown
     id: mode
     attributes:
-      label: Mode
+      label: Where you use it
       multiple: true
       options:
-        - Static mode
-        - Server mode
+        - In the browser, on dbtablesketch.com
+        - My own server

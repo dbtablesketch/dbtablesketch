@@ -26,7 +26,7 @@ const beta: GitHubRelease = {
   draft: false,
   prerelease: true,
   published_at: "2026-12-20T10:00:00Z",
-  html_url: "https://github.com/shibbirweb/dbtablesketch/releases/tag/v0.1.0-beta.1",
+  html_url: "https://github.com/dbtablesketch/dbtablesketch/releases/tag/v0.1.0-beta.1",
   assets: [],
   body: "### Added\n\n- Import.\n",
 };

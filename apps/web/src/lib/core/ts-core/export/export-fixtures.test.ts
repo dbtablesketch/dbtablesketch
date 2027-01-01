@@ -13,6 +13,7 @@ import { describe, expect, test } from "vitest";
 import { CoreClient } from "../../core-client";
 import { createTypescriptCore } from "../index";
 import { markdownHardDiagram } from "./markdown-ai-hard-cases";
+import { mysqlRefusedCases } from "./mysql-refused-cases";
 import { sqlserverHardCases } from "./sqlserver-hard-cases";
 
 type ExportRequest = { format: ExportFormat; scope: Scope; options: Record<string, unknown> };
@@ -113,6 +114,8 @@ const exportRequestsByCase: Record<string, ExportRequest[]> = {
 /** The diagrams made for a hard case, each as a file, so the Rust core opens the same one. */
 const hardDiagrams = {
   "markdown-hard-text": markdownHardDiagram(),
+  "mariadb-refused-cases": mysqlRefusedCases("mariadb"),
+  "mysql-refused-cases": mysqlRefusedCases("mysql"),
   "sqlserver-hard-cases": sqlserverHardCases(),
 };
 
@@ -148,6 +151,14 @@ const exportCases: { caseName: string; diagramFile: URL; exportRequests: ExportR
       { format: "markdown_ai", scope: { ids: ["t-lines"] }, options: {} },
     ],
   },
+  ...(["mariadb", "mysql"] as const).map((dialect) => ({
+    caseName: `${dialect}-refused-cases`,
+    diagramFile: hardDiagramFile(`${dialect}-refused-cases`),
+    exportRequests: [
+      { format: "sql" as const, scope: "all" as const, options: everySqlOption(dialect) },
+      { format: "sql" as const, scope: "all" as const, options: {} },
+    ],
+  })),
   {
     caseName: "sqlserver-hard-cases",
     diagramFile: hardDiagramFile("sqlserver-hard-cases"),
@@ -190,7 +201,12 @@ function checkExportFile(exportFile: URL, entries: ExportEntry[]): void {
 }
 
 describe("shared export fixtures", () => {
-  for (const caseName of ["markdown-hard-text", "sqlserver-hard-cases"] as const) {
+  for (const caseName of [
+    "markdown-hard-text",
+    "mariadb-refused-cases",
+    "mysql-refused-cases",
+    "sqlserver-hard-cases",
+  ] as const) {
     test(`the diagram file of ${caseName} is the hard diagram`, () => {
       const file = hardDiagramFile(caseName);
       const fileText = `${JSON.stringify(hardDiagrams[caseName], null, 2)}\n`;

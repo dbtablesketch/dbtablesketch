@@ -5,8 +5,8 @@ use std::collections::{HashMap, HashSet};
 
 use super::primary_key::primary_key_column_ids;
 use super::refused_by_database::{
-    foreign_key_text, is_refused_enum, refused_action_texts, refused_counter_texts,
-    refused_enum_text,
+    foreign_key_text, is_refused_enum, refused_action_texts, refused_check_texts,
+    refused_counter_texts, refused_enum_text,
 };
 use super::sql::{SqlDialect, SqlWriter, many_to_many_text, on_one_line};
 use super::table_order::tables_by_dependency;
@@ -131,6 +131,7 @@ impl<'document> TableChanges<'document> {
                     .map(|column| refused_enum_text(column, dialect)),
             );
             texts.extend(refused_counter_texts(whole_table, dialect, sql));
+            texts.extend(refused_check_texts(whole_table, dialect, sql));
         }
         for relationship in &self.whole_document.schema.relationships {
             if relationship.from.table_id != table.id {

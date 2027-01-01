@@ -734,7 +734,7 @@ Theme and access
 
 Server mode
 - SV-01 Rust server (Axum) serving the embedded app, one binary
-- SV-02 Docker image `ghcr.io/shibbirweb/dbtablesketch`
+- SV-02 Docker image `ghcr.io/dbtablesketch/dbtablesketch`
 - SV-03 First-run setup creates the instance admin
 - SV-04 Email and password accounts, sessions
 - SV-05 Instance settings: public sign-up toggle, optional limits (none

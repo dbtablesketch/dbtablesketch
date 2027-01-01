@@ -5,8 +5,8 @@ body:
       value: |
         Thanks for asking. Answers come faster with the details below.
 
-        - Search the [plan](https://github.com/shibbirweb/dbtablesketch/tree/develop/docs/plans) and existing discussions first.
-        - Found a bug? [Open an issue](https://github.com/shibbirweb/dbtablesketch/issues/new/choose) instead.
+        - Look in the [docs](https://dbtablesketch.com/docs/) and search the existing discussions first.
+        - Found a bug? [Open an issue](https://github.com/dbtablesketch/dbtablesketch/issues/new/choose) instead.
         - Never post secrets: passwords, tokens, connection strings or private schemas.
   - type: textarea
     id: goal
@@ -24,5 +24,6 @@ body:
   - type: input
     id: version
     attributes:
-      label: DBTableSketch version and mode
-      placeholder: 0.1.0-beta.1, static mode in Chrome
+      label: Version, and where you use it
+      description: Help > About shows the version.
+      placeholder: 0.1.0-beta.4, the browser app in Chrome on Windows

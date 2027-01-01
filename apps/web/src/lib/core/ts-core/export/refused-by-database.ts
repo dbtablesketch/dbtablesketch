@@ -1,16 +1,19 @@
 // What a diagram may hold and its database refuses (EX-02.2, EX-03.5), which would stop the script or
 // every migration after it: the export is written from a copy without it, and a comment at the table
-// says what is different.
+// says what is different. The columns of a foreign key may only change places, which no comment says.
 import type {
+  Check,
   Column,
   ColumnType,
   Diagram,
   Dialect,
   Enum,
+  Id,
   Relationship,
   Table,
 } from "@dbtablesketch/core-protocol";
 
+import { namesColumn } from "../operations/check-expressions";
 import { dialectDisplayNames } from "./dialect-display-names";
 import { primaryKeyColumnIds } from "./primary-key";
 import type { SqlDialect } from "./sql/sql-dialect";
@@ -77,6 +80,74 @@ export function refusedCounterTexts(table: Table, dialect: Dialect, sql: SqlDial
   );
 }
 
+/** The counting column a check names, where the database refuses such a check. */
+function refusedCounterOf(
+  check: Check,
+  table: Table,
+  dialect: Dialect,
+  sql: SqlDialect,
+): Column | undefined {
+  return sql.takesCountersInChecks
+    ? undefined
+    : table.columns.find(
+        (column) =>
+          counts(column, sql) && namesColumn(dialect, table.name, check.expression, column.name),
+      );
+}
+
+/** What comments say of the checks that are refused, the columns' and then the table's own. */
+export function refusedCheckTexts(table: Table, dialect: Dialect, sql: SqlDialect): string[] {
+  return [...table.columns.flatMap(({ checks }) => checks), ...table.checks].flatMap((check) => {
+    const counter = refusedCounterOf(check, table, dialect, sql);
+    const name = check.name ? ` ${check.name}` : "";
+    return counter
+      ? [
+          `The check${name} (${check.expression}) names the AUTO_INCREMENT column ${counter.name}, which ${dialectDisplayNames[dialect]} refuses, so it is not written`,
+        ]
+      : [];
+  });
+}
+
+/**
+ * The ends of a foreign key with their pairs in the order of the key it points to, which means the
+ * same; null when they are in the order of a key already or no key has exactly these columns.
+ */
+function endsInKeyOrder(
+  { from, to }: Relationship,
+  toTable: Table,
+): Pick<Relationship, "from" | "to"> | null {
+  if (to.column_ids.length < 2 || from.column_ids.length !== to.column_ids.length) {
+    return null;
+  }
+  const uniqueKeys = toTable.indexes
+    .filter(({ kind }) => kind === "unique")
+    .map(({ parts }) =>
+      // An expression and the start of a column are nothing a foreign key can point to.
+      parts.map((part): Id | null =>
+        "column_id" in part && part.length === undefined ? part.column_id : null,
+      ),
+    );
+  const keys = [primaryKeyColumnIds(toTable), ...uniqueKeys].filter(
+    (key): key is Id[] =>
+      key.length === to.column_ids.length &&
+      to.column_ids.every((columnId) => key.includes(columnId)) &&
+      key.every((columnId) => columnId !== null && to.column_ids.includes(columnId)),
+  );
+  const [firstKey] = keys;
+  const isInOrder = (key: Id[]) =>
+    key.every((columnId, position) => columnId === to.column_ids[position]);
+  if (!firstKey || keys.some(isInOrder)) {
+    return null;
+  }
+  return {
+    from: {
+      ...from,
+      column_ids: firstKey.map((columnId) => from.column_ids[to.column_ids.indexOf(columnId)]!),
+    },
+    to: { ...to, column_ids: [...firstKey] },
+  };
+}
+
 /** Whether the database refuses the whole table, since it has no columns. */
 export function isRefusedTable(table: Table, sql: SqlDialect): boolean {
   return table.columns.length === 0 && !sql.createsTablesWithoutColumns;
@@ -132,30 +203,42 @@ export function refusedTexts(
       refusedActionText(foreignKeyText(relationship, table, to), action, dialect),
     );
   });
-  return [...enumTexts, ...refusedCounterTexts(table, dialect, sql), ...actionTexts];
+  return [
+    ...enumTexts,
+    ...refusedCounterTexts(table, dialect, sql),
+    ...refusedCheckTexts(table, dialect, sql),
+    ...actionTexts,
+  ];
 }
 
 /** The diagram as its database takes it. */
 export function documentWithoutRefused(document: Diagram, sql: SqlDialect): Diagram {
   const { enums } = document.schema;
+  const { dialect } = document;
   const tablesById = new Map(document.schema.tables.map((table) => [table.id, table]));
   const tables = document.schema.tables.map((table) => {
     const counters = refusedCounters(table, sql);
+    const isTaken = (check: Check) => !refusedCounterOf(check, table, dialect, sql);
     return {
       ...table,
+      checks: table.checks.filter(isTaken),
       columns: table.columns.map((column) => ({
         ...column,
         ...(isRefusedEnum(column, enums, sql) ? { type: enumStandIn } : {}),
         auto_increment: counts(column, sql) && !counters.includes(column),
+        checks: column.checks.filter(isTaken),
       })),
     };
   });
   const relationships = document.schema.relationships.map((relationship) => {
     const from = tablesById.get(relationship.from.table_id);
+    const to = tablesById.get(relationship.to.table_id);
     const refused = from ? refusedActions(relationship, from, sql) : [];
-    return refused.length === 0
-      ? relationship
-      : { ...relationship, ...Object.fromEntries(refused.map((action) => [action, null])) };
+    return {
+      ...relationship,
+      ...Object.fromEntries(refused.map((action) => [action, null])),
+      ...(sql.ordersForeignKeys && to ? endsInKeyOrder(relationship, to) : null),
+    };
   });
   return { ...document, schema: { ...document.schema, tables, relationships } };
 }

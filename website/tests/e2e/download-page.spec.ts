@@ -27,6 +27,7 @@ const betaFixture = JSON.parse(
 const betaRelease = betaFixture.releases[0]!;
 const archiveAssets = betaRelease.assets.filter((asset) => asset.name.startsWith("dbtablesketch-"));
 const sha256SumsAsset = betaRelease.assets.find((asset) => asset.name === "SHA256SUMS")!;
+// The fixture's beta is from before the repository's move, so its image is at the old address.
 const dockerCommand =
   "docker run -d -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:beta";
 

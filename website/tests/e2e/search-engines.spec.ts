@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import { type SearchPhrasePlace, searchPhrases } from "../../lib/landing/search-phrases";
 import { siteOrigin } from "../../lib/site-address";
 import { basePath } from "../../playwright.config";
+import { everyPageTimeoutMilliseconds, onePageTimeoutMilliseconds } from "./site-crawl";
 
 /** The site under test is built with the base path, on another domain. */
 const pathOf = (address: string) => new URL(address).pathname;
@@ -13,6 +14,7 @@ test.describe("Search engines", () => {
     page,
     request,
   }) => {
+    test.setTimeout(everyPageTimeoutMilliseconds);
     const sitemap = await (await request.get(`${basePath}/sitemap.xml`)).text();
     const addresses = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]!);
     expect(addresses.length).toBeGreaterThan(10);
@@ -21,7 +23,10 @@ test.describe("Search engines", () => {
     const titles = new Set<string>();
     for (const address of addresses) {
       expect(address.startsWith(`${siteOrigin}${basePath}/`), address).toBe(true);
-      const response = await page.goto(pathOf(address), { waitUntil: "domcontentloaded" });
+      const response = await page.goto(pathOf(address), {
+        waitUntil: "domcontentloaded",
+        timeout: onePageTimeoutMilliseconds,
+      });
       expect(response?.status(), address).toBe(200);
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", address);
       await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", address);

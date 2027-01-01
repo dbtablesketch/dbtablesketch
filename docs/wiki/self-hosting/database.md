@@ -73,7 +73,7 @@ name: dbtablesketch
 
 services:
   dbtablesketch:
-    image: ghcr.io/shibbirweb/dbtablesketch:latest
+    image: ghcr.io/dbtablesketch/dbtablesketch:latest
     restart: unless-stopped
     depends_on:
       - database

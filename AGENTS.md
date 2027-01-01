@@ -4,7 +4,7 @@
 
 DBTableSketch: a self-hostable, open source database diagram (ER diagram)
 app: design by drawing on a canvas or by writing DBML. Repository:
-https://github.com/shibbirweb/dbtablesketch (naming details in decision D9).
+https://github.com/dbtablesketch/dbtablesketch (naming details in decision D9).
 
 - Backend: Rust (decided 2026-11-29)
 - License: Apache-2.0 (D38, 2026-12-30; AGPL-3.0 before)

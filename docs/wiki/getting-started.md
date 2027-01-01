@@ -121,7 +121,7 @@ A server gives everyone an account and saves diagrams in one place. With
 [Docker](https://docs.docker.com/get-started/get-docker/) installed, run:
 
 ```sh
-docker run -d -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:latest
+docker run -d -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/dbtablesketch/dbtablesketch:latest
 ```
 
 The tag `latest` is there from version 1.0.0 on. Before that release, write `beta` in
@@ -190,6 +190,6 @@ edit or manage, and how to invite a guest to a single diagram.
 ## Get help
 
 Questions and ideas are welcome in the
-[Discussions on GitHub](https://github.com/shibbirweb/dbtablesketch/discussions).
+[Discussions on GitHub](https://github.com/dbtablesketch/dbtablesketch/discussions).
 Problems go to the
-[issues](https://github.com/shibbirweb/dbtablesketch/issues).
+[issues](https://github.com/dbtablesketch/dbtablesketch/issues).

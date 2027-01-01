@@ -3,7 +3,7 @@
 // `crates/dbtablesketch-server/src/features/update_check/build.rs`), with the same test cases.
 
 /** The repository the source links point into. */
-export const repositoryUrl = "https://github.com/shibbirweb/dbtablesketch";
+export const repositoryUrl = "https://github.com/dbtablesketch/dbtablesketch";
 
 /** The build values the link comes from: all four are filled in by the build (vite.config.ts). */
 export type SourceBuild = {

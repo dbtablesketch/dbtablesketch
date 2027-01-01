@@ -11,12 +11,12 @@ import {
 describe("the upgrade command", () => {
   test("SV-08.6 a stable Docker install pulls the latest tag", () => {
     expect(upgradeCommand("stable", "docker")).toBe(`docker pull ${DOCKER_IMAGE}:latest`);
-    expect(DOCKER_IMAGE).toBe("ghcr.io/shibbirweb/dbtablesketch");
+    expect(DOCKER_IMAGE).toBe("ghcr.io/dbtablesketch/dbtablesketch");
   });
 
   test("SV-08.6 a beta Docker install pulls the beta tag", () => {
     expect(upgradeCommand("beta", "docker")).toBe(
-      "docker pull ghcr.io/shibbirweb/dbtablesketch:beta",
+      "docker pull ghcr.io/dbtablesketch/dbtablesketch:beta",
     );
   });
 

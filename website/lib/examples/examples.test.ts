@@ -101,16 +101,19 @@ for (const examplePage of examplePages) {
   });
 }
 
-test("what a page says to change in the MySQL text is still in it", () => {
-  const mysqlTexts = {
-    "online-shop": ["gen_random_uuid()", "addresses_customer_id_id_key` (`customer_id`, `id`)"],
-    "project-tracker": ["CONSTRAINT `tasks_not_its_own_parent` CHECK (parent_id <> id)"],
-  } as const;
-  for (const id of ["online-shop", "project-tracker"] as const) {
-    for (const text of mysqlTexts[id]) {
-      expect(exampleDiagramOf(id).sql.mysql).toContain(text);
-    }
+test("the MySQL text runs on MySQL: what it refuses is converted, or left out with a comment (#1594)", () => {
+  for (const { id } of examplePages) {
+    expect(exampleDiagramOf(id).sql.mysql).not.toContain("gen_random_uuid()");
   }
+  const shop = exampleDiagramOf("online-shop").sql.mysql;
+  expect(shop).toContain("uuid()");
+  // The pairs of the key stand in the order of the unique key they point to.
+  expect(shop).toContain(
+    "FOREIGN KEY (`customer_id`, `shipping_address_id`) REFERENCES `addresses` (`customer_id`, `id`)",
+  );
+  const tracker = exampleDiagramOf("project-tracker").sql.mysql;
+  expect(tracker).not.toContain("CONSTRAINT `tasks_not_its_own_parent`");
+  expect(tracker).toContain("The check tasks_not_its_own_parent");
 });
 
 test("the page with all examples fits into a search result and names their number", () => {

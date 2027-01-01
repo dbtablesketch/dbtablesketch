@@ -2,6 +2,7 @@
 // which release that is (WS-07.2) and the page's data once its release-manifest.json, its asset
 // list and its SHA256SUMS agree (WS-07.1). Pure logic: the build step
 // `scripts/fetch-shown-release.ts` reads the releases and writes the result for every page.
+import { imageNameOf } from "../../../scripts/release/docker-tags";
 import {
   type ArchiveRecord,
   manifestFileName,
@@ -44,7 +45,7 @@ export type ShownRelease = {
   channel: "beta" | "stable";
   releaseDate: string;
   notesUrl: string;
-  /** The manifest's `docker_image`, for example `ghcr.io/shibbirweb/dbtablesketch:beta`. */
+  /** The manifest's `docker_image`, for example `ghcr.io/dbtablesketch/dbtablesketch:beta`. */
   dockerImage: string;
   /** The tag part of `dockerImage`: `beta` or `latest`. */
   dockerTag: string;
@@ -136,7 +137,6 @@ export function pickNewerBeta(
 export function olderReleasesFrom(
   releases: GitHubRelease[],
   offeredReleases: GitHubRelease[],
-  imageName: string,
 ): OlderRelease[] {
   const offeredTags = new Set(offeredReleases.map((release) => release.tag_name));
   return releaseCandidates(releases)
@@ -149,7 +149,7 @@ export function olderReleasesFrom(
         channel: version.beta === null ? "stable" : "beta",
         releaseDate: (release.published_at ?? "").slice(0, 10),
         notesUrl: release.html_url,
-        dockerImage: `${imageName}:${versionText}`,
+        dockerImage: `${imageNameOf(versionText)}:${versionText}`,
       };
     });
 }

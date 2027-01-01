@@ -861,7 +861,7 @@ type ExportEntry = {
 
 /** The file a case of `fixtures/export/` exports, from the repository root. */
 function exportCaseDiagram(caseName: string): string {
-  if (["markdown-hard-text", "sqlserver-hard-cases"].includes(caseName)) {
+  if (caseName === "markdown-hard-text" || /-(hard|refused)-cases$/.test(caseName)) {
     return `packages/core-protocol/fixtures/export/diagrams/${caseName}.dbts.json`;
   }
   return caseName.startsWith("online-shop-")
@@ -899,7 +899,7 @@ test("the export fixtures are all in the cases below", () => {
   expect(checked).toEqual(
     expect.arrayContaining(sqlImportFixtures.map((fileName) => `sql-import/${fileName}`)),
   );
-  expect(checked.length).toBe(sqlImportFixtures.length + 10);
+  expect(checked.length).toBe(sqlImportFixtures.length + 12);
 });
 
 for (const { fixture, diagram } of exportCases) {
