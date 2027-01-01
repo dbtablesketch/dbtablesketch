@@ -21,6 +21,9 @@ What broke on Windows and macOS since 2026-12-29 is found and mended before anyt
 - GitHub often has no free Mac for a long time. The tests on Windows do not wait for it: work on what is there, and write in Handoff what has not run yet.
 - `smoke-test-binary.ts` starts each file on its own system and asks a few routes. It should ask one of `/v1` and `/mcp` as well by now.
 - One build on the laptop needs `cargo clean` afterwards, and nothing here can be tried on it but macOS's `cargo check`.
+- This part may start the jobs it needs by themselves. Most of CI waits in a long queue: put the condition for this branch in first and push that, then look for a way to run the two systems' tests alone while you mend (a workflow run by hand with only those jobs, or a dry run of `release.yml`), and do not push again for each small thing.
+- `macos` runners may take long: go on with Windows, and when only macOS is left, end the part and name what has not run.
+- Begin with the check runs of `5dd9e2a5`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
