@@ -125,6 +125,10 @@ The [contributing guide](.github/CONTRIBUTING.md) says what a good report has, a
 
 DBTableSketch is built with Rust, which also runs in the browser as WebAssembly, and with Svelte. The website uses Next.js, and Bun runs all scripts.
 
+## Sponsors
+
+DBTableSketch is free, with every feature, and sponsors help to keep it going. Sponsors are named here and on the website, with a logo and a link if they like. Nobody is here yet: [be the first](https://dbtablesketch.com/sponsor/).
+
 ## License
 
 [Apache License 2.0](LICENSE). You can use, change and share DBTableSketch freely, at work and in products of your own too. When you share it or something made from it, keep the [NOTICE](NOTICE), which credits this repository, and say in the files you changed that you changed them. The releases up to `0.1.0-beta.3` are under the AGPL-3.0.

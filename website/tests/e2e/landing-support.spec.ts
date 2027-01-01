@@ -58,6 +58,8 @@ test(
       "href",
       "https://www.linkedin.com/in/shibbirweb/",
     );
+    await expect(page.getByRole("heading", { name: "What sponsors get" })).toBeVisible();
+    await expect(page.getByTestId("sponsors")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Help without money" })).toBeVisible();
     await expectNoAxeViolations(page);
   },

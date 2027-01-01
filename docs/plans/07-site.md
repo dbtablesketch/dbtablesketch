@@ -114,7 +114,9 @@ more than in words, for developers. In this order:
   2027-01-02). The page says what sponsors pay for and how to help without
   money. Its button comes from the repository variable `SUPPORT_ADDRESS` (an
   `https:` address, read by the next deploy); without it the page
-  leads to the owner's LinkedIn page (owner, 2027-01-02). Support buys nothing: every feature stays free.
+  leads to the owner's LinkedIn page (owner, 2027-01-02). Sponsors who want to be named
+  are on that page and in `README.md`, with a link and a logo if they like (owner,
+  2027-01-02; `website/lib/sponsors/sponsors.ts`). No feature is for sponsors alone.
 - **Left out:** a quick start and a section of numbers (owner, 2026-12-30), and
   logos of databases. A comparison with other tools, if added, uses accurate
   sourced facts and no logos or branding.

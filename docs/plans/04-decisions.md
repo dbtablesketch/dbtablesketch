@@ -2461,6 +2461,9 @@ as at many open source apps, with Open Source Collective as the host.
   namespace of a diagram inside an SVG, since files and tools out there have them, and
   the project board, which belongs to the account `shibbirweb`
 - The steps are in `08-releases.md`, The move to the organization
+- What sponsors get: their name, or the name and logo of a company or brand, with a link,
+  on `/sponsor/` and in `README.md`, if they want to be named and for as long as they
+  sponsor (owner, 2027-01-02). The links are marked as sponsored, as search engines ask
 - Docker Hub stays `shibbirweb/dbtablesketch` (D42)
 - Every Sponsor link, on the website and in the app, leads to the website's page
   `/sponsor/` (owner, 2027-01-02). So a link in a version that is out always works, and

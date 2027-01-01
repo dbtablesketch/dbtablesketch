@@ -2,6 +2,7 @@ import { HeartIcon, MessageCircleIcon } from "lucide-react";
 import type { Metadata } from "next";
 
 import { buttonClassName } from "@/components/control-styles";
+import { basePath } from "@/lib/base-path";
 import {
   bugReportUrl,
   discussionsUrl,
@@ -11,6 +12,7 @@ import {
   supportAddress,
 } from "@/lib/community-links";
 import { pageMetadata } from "@/lib/page-metadata";
+import { sponsors } from "@/lib/sponsors/sponsors";
 
 export const metadata: Metadata = pageMetadata({
   path: "/sponsor/",
@@ -97,13 +99,46 @@ export default function SponsorPage() {
         )}
       </section>
       <section className="grid gap-3">
+        <h2 className={headingClassName}>What sponsors get</h2>
+        <p>
+          Your name, or the name and logo of your company or brand, with a link to your page. It
+          stands here on the website and in the README on GitHub, which is the first thing people
+          see of the project. It stays for as long as you are a sponsor, and only if you want to be
+          named.
+        </p>
+        <p>There is no feature to unlock: everybody has all of them.</p>
+      </section>
+      <section className="grid gap-3" data-testid="sponsors">
+        <h2 className={headingClassName}>Our sponsors</h2>
+        {sponsors.length === 0 ? (
+          <p>Nobody yet. You can be the first.</p>
+        ) : (
+          <ul className="flex flex-wrap items-center gap-x-8 gap-y-4">
+            {sponsors.map(({ name, url, logoFileName }) => (
+              <li key={url}>
+                <a href={url} rel="sponsored noopener" className={linkClassName}>
+                  {logoFileName === undefined ? (
+                    name
+                  ) : (
+                    <img
+                      src={`${basePath}/sponsors/${logoFileName}`}
+                      alt={name}
+                      className="h-10 w-auto"
+                    />
+                  )}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section className="grid gap-3">
         <h2 className={headingClassName}>What the money is for</h2>
         <ul className="grid list-disc gap-2 pl-5">
           <li>The domain of this website</li>
           <li>The tools and services behind the development</li>
           <li>The time that goes into new features, fixes and answers</li>
         </ul>
-        <p>Being a sponsor unlocks nothing, since nothing is locked.</p>
       </section>
       <section className="grid gap-3">
         <h2 className={headingClassName}>Help without money</h2>
