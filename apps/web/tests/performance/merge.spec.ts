@@ -3,6 +3,8 @@
 // in the file, and saved: from Save until the merged file is written every main-thread task over 50 ms is
 // kept, with the dialog, Theirs for all and Merge between. It may be measured once more, on a fresh
 // page, when it misses. The changes here are made by the app's own core, as one step of the editor.
+// While it is measured everything is found by CSS: a search by role walks through the whole page of
+// thousands of tables, in a task that is Playwright's and not the app's.
 import { readFileSync } from "node:fs";
 
 import type { Diagram, Operation } from "@dbtablesketch/core-protocol";
@@ -17,10 +19,17 @@ import {
   useDeviceFiles,
 } from "../e2e/device-files";
 import { autosaveOffStorageState } from "../e2e/first-visit-answered";
-import { dialogButton, mergeDialog, message, pressSave } from "../e2e/merge-pages";
+import { message, pressSave } from "../e2e/merge-pages";
 import { saveStatus } from "../e2e/saving-editor-pages";
 import { appOrigin } from "../../playwright.config";
+import {
+  isSavingTraces,
+  longestTaskWorkOf,
+  savedTraceCategories,
+  type TraceEvent,
+} from "./canvas-speed-pages";
 import { askCore, installCoreRequests } from "./core-requests";
+import { traceCollections, withMachineSpeed } from "./garbage-collections";
 
 type MergeBudget = {
   tableCount: number;
@@ -49,6 +58,8 @@ type MergeMeasurement = {
   longTasks: (LongTask & { during: string })[];
   /** Every frame over 50 ms with its scripts, so that a long task names its cause. */
   longFrames: unknown[];
+  /** The garbage collections in each long task; no budget reads them. */
+  collections: string[];
 };
 
 function installRecorder() {
@@ -64,6 +75,8 @@ function installRecorder() {
   }).observe({ type: "long-animation-frame" });
 }
 
+const largeDiagramText = () =>
+  generateDiagram(budget.tableCount, { groupSize: 25, badgeEvery: 3, enumEvery: 5 }).text;
 const pageClock = (page: Page) => page.evaluate(() => performance.now());
 const nameColumnOf = ({ schema }: Diagram, tableNumber: number) =>
   schema.tables[tableNumber]!.columns.find(({ name }) => name === "name")!;
@@ -96,7 +109,8 @@ function changesMadeHere(diagramText: string): Operation[] {
   }));
 }
 
-async function measureMerge(page: Page, diagramText: string): Promise<MergeMeasurement> {
+/** The diagram open from its file and changed on both sides, with nothing left to do. */
+async function prepareMerge(page: Page, diagramText: string): Promise<void> {
   await page.addInitScript(installCoreRequests);
   await page.addInitScript(installRecorder);
   await useDeviceFiles(page);
@@ -115,20 +129,30 @@ async function measureMerge(page: Page, diagramText: string): Promise<MergeMeasu
   await putDeviceFile(page, fileName, changedInTheFile(diagramText));
   // The recovery draft of the changes is written by then.
   await page.waitForTimeout(3_000);
+  // What opening the diagram and writing the file from here left behind is collected before.
+  await page.requestGC();
+}
 
+const dialogStatus = (page: Page) => page.locator("[data-merge-dialog] [role=status]");
+const buttonInDialog = (page: Page, text: string) =>
+  page.locator("[data-merge-dialog] button").filter({ hasText: new RegExp(`^\\s*${text}\\s*$`) });
+
+/** Save, Theirs for all and Merge, until the merged file is written. */
+async function merge(
+  page: Page,
+): Promise<Record<"startedAt" | "askedAt" | "answeredAt" | "mergedAt", number>> {
   const startedAt = await pageClock(page);
   await pressSave(page);
-  await expect(mergeDialog(page).getByRole("status")).toHaveText(
-    `Theirs chosen for 0 of ${budget.conflicts}`,
-    { timeout: 60_000 },
-  );
+  await expect(dialogStatus(page)).toHaveText(`Theirs chosen for 0 of ${budget.conflicts}`, {
+    timeout: 60_000,
+  });
   const askedAt = await pageClock(page);
-  await dialogButton(mergeDialog(page), "Theirs for all").click();
-  await expect(mergeDialog(page).getByRole("status")).toHaveText(
+  await buttonInDialog(page, "Theirs for all").click();
+  await expect(dialogStatus(page)).toHaveText(
     `Theirs chosen for ${budget.conflicts} of ${budget.conflicts}`,
   );
   const answeredAt = await pageClock(page);
-  await dialogButton(mergeDialog(page), "Merge").click();
+  await buttonInDialog(page, "Merge").click();
   await expect(
     message(page, `Merged ${budget.changesOnEachSide} changes from ${fileName}.`),
   ).toBeVisible({ timeout: 60_000 });
@@ -136,9 +160,19 @@ async function measureMerge(page: Page, diagramText: string): Promise<MergeMeasu
   const mergedAt = await pageClock(page);
   // Tasks are told a moment after they end, and the canvas may still draw.
   await page.waitForTimeout(500);
+  return { startedAt, askedAt, answeredAt, mergedAt };
+}
 
+async function measureMerge(page: Page, diagramText: string): Promise<MergeMeasurement> {
+  await prepareMerge(page, diagramText);
+  const collectionTrace = await traceCollections(page);
+  const { startedAt, askedAt, answeredAt, mergedAt } = await merge(page);
   const { longTasks, longFrames } = await page.evaluate(
     () => (window as unknown as RecorderWindow).mergeRecorder,
+  );
+  const measuredTasks = longTasks.filter((task) => task.startedAt >= startedAt);
+  const collections = await collectionTrace.stop(
+    measuredTasks.map((task) => ({ startTime: task.startedAt, duration: task.milliseconds })),
   );
   const saved = JSON.parse((await readDeviceFile(page, fileName))!) as Diagram;
   expect(nameColumnOf(saved, 0).comment).toBe("Written here");
@@ -146,17 +180,16 @@ async function measureMerge(page: Page, diagramText: string): Promise<MergeMeasu
   return {
     askedMilliseconds: askedAt - startedAt,
     mergedMilliseconds: mergedAt - answeredAt,
-    longTasks: longTasks
-      .filter((task) => task.startedAt >= startedAt)
-      .map((task) => ({
-        ...task,
-        during:
-          task.startedAt < askedAt
-            ? "comparing"
-            : task.startedAt < answeredAt
-              ? "choosing"
-              : "merging",
-      })),
+    longTasks: measuredTasks.map((task) => ({
+      ...task,
+      during:
+        task.startedAt < askedAt
+          ? "comparing"
+          : task.startedAt < answeredAt
+            ? "choosing"
+            : "merging",
+    })),
+    collections,
     longFrames: longFrames.filter(
       (frame) => (frame as { startTime: number }).startTime >= startedAt,
     ),
@@ -171,35 +204,32 @@ const describeMeasurement = (measurement: MergeMeasurement) =>
     measurement.longTasks
       .map(({ milliseconds, during }) => `${milliseconds.toFixed(0)} ms ${during}`)
       .join(", ") || "none"
-  }`;
+  }; ${measurement.collections.join(" | ")}`;
 
 test(`PG-19.9 merging two versions of ${budget.tableCount} tables makes no main-thread task over ${budget.longestTaskMilliseconds} ms`, async ({
   browser,
 }, testInfo) => {
   test.setTimeout(300_000);
-  const { text } = generateDiagram(budget.tableCount, {
-    groupSize: 25,
-    badgeEvery: 3,
-    enumEvery: 5,
-  });
   const attempts: MergeMeasurement[] = [];
-  while (
-    attempts.length < budget.attempts &&
-    !attempts.some((attempt) => longestTask(attempt) <= budget.longestTaskMilliseconds)
-  ) {
-    // A fresh context each attempt, so nothing from the last one is stored.
-    const context = await browser.newContext({
-      baseURL: testInfo.project.use.baseURL,
-      viewport: testInfo.project.use.viewport,
-      // Nothing is saved before the test does.
-      storageState: autosaveOffStorageState(appOrigin),
-    });
-    try {
-      attempts.push(await measureMerge(await context.newPage(), text));
-    } finally {
-      await context.close();
+  await withMachineSpeed(browser, "a merge", async () => {
+    while (
+      attempts.length < budget.attempts &&
+      !attempts.some((attempt) => longestTask(attempt) <= budget.longestTaskMilliseconds)
+    ) {
+      // A fresh context each attempt, so nothing from the last one is stored.
+      const context = await browser.newContext({
+        baseURL: testInfo.project.use.baseURL,
+        viewport: testInfo.project.use.viewport,
+        // Nothing is saved before the test does.
+        storageState: autosaveOffStorageState(appOrigin),
+      });
+      try {
+        attempts.push(await measureMerge(await context.newPage(), largeDiagramText()));
+      } finally {
+        await context.close();
+      }
     }
-  }
+  });
   const line = `A merge in ${budget.tableCount} tables: ${attempts.map(describeMeasurement).join("; then ")}`;
   console.log(line);
   if (attempts.length > 1) {
@@ -210,4 +240,24 @@ test(`PG-19.9 merging two versions of ${budget.tableCount} tables makes no main-
     contentType: "application/json",
   });
   expect(longestTask(attempts.at(-1)!), line).toBeLessThanOrEqual(budget.longestTaskMilliseconds);
+});
+
+// Fails nothing: a trace slows the page, so it is made apart, and is kept with the job's results.
+test("what the longest tasks of a merge do, for the log", async ({ browser }, testInfo) => {
+  test.skip(!isSavingTraces, "traces are made in CI, or with CANVAS_TRACE=1");
+  test.setTimeout(300_000);
+  const context = await browser.newContext({
+    baseURL: testInfo.project.use.baseURL,
+    viewport: testInfo.project.use.viewport,
+    storageState: autosaveOffStorageState(appOrigin),
+  });
+  const page = await context.newPage();
+  await prepareMerge(page, largeDiagramText());
+  const path = testInfo.outputPath("merge.json");
+  await browser.startTracing(page, { categories: savedTraceCategories, path });
+  await merge(page);
+  await browser.stopTracing();
+  const { traceEvents } = JSON.parse(readFileSync(path, "utf8")) as { traceEvents: TraceEvent[] };
+  console.log(`A merge, traced:\n  ${longestTaskWorkOf(traceEvents).join("\n  ")}`);
+  await context.close();
 });
