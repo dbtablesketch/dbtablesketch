@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/guided-tour` | 2027-01-01 |
 | Branch | `feat/guided-tour` from `origin/develop` at `f90ff476`; each part pulls it first | 2027-01-01 |
 | Commits | `<type>:[#345] summary` | 2027-01-01 |
-| Pull request | PULL_REQUEST (draft; part 4 marks it ready) | 2027-01-01 |
+| Pull request | #1547 (draft; part 4 marks it ready) | 2027-01-01 |
 | CI | every part | 2027-01-01 |
 | Issues | #345 (NV-10); part sub-issues #1543 to #1546 (label `part`) | 2027-01-01 |
 | Criteria | NV-10.1 to NV-10.6 (tests name them; the adviser ticks them at the fold) | 2027-01-01 |
