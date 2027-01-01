@@ -264,6 +264,8 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Fixed
 
+- On Windows, tables you copy with Ctrl+C are pasted with Ctrl+V again. Before, nothing happened, since Windows changes the line ends of copied text and the app did not know its own copy any more.
+- On a Mac, the editor's top bar fits a window 768 pixels wide, such as a tablet held upright. Before, its last button was cut off there.
 - A new name that you give a diagram in the list of diagrams is no longer undone by another tab that has the diagram open. That tab's next Save keeps the new name together with its own changes, and asks which name to keep only when you renamed it there too.
 - When two relationships link the same columns, the code keeps a line for each of them. Changing or deleting one of the two changes or removes its own line only. Before, deleting one could take the lines of both out of the code.
 - In presentation mode the pointer looks like the chosen tool: a pen, a highlighter, an eraser, a crosshair for Arrow and Box, a text cursor, the laser's dot, and a hand for Pan alone. Before, it was a hand for every tool. While editing, the empty canvas has an arrow with the Select tool, not a hand.

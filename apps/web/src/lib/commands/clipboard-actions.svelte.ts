@@ -54,6 +54,9 @@ export function textHash(text: string): string {
   return (hash >>> 0).toString(16);
 }
 
+/** The same text wherever it was pasted: the clipboard of Windows ends each line with `\r\n`. */
+const withPlainLineEnds = (text: string) => text.replaceAll("\r\n", "\n");
+
 /** Where a payload's objects start, and how many tables and notes it holds. */
 function describeCopy(json: string): Pick<Copy, "left" | "top" | "count"> {
   const payload = JSON.parse(json) as {
@@ -180,7 +183,7 @@ export class ClipboardActions {
     const stored = this.#readStoredCopy();
     // When the browser refused the clipboard write, the text there is older: paste our copy.
     const copy =
-      stored?.dbml === text
+      stored && withPlainLineEnds(stored.dbml) === withPlainLineEnds(text)
         ? stored
         : text === "" || !this.#isOnSystemClipboard
           ? this.lastCopy
