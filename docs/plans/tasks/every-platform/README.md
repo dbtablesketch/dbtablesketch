@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/every-platform` | 2027-01-02 |
 | Branch | `feat/every-platform` from `origin/develop` at `13d14217`; each part pulls it first | 2027-01-02 |
 | Commits | `<type>:[#1603] summary` | 2027-01-02 |
-| Pull request | PULL_REQUEST (draft; part 4 marks it ready) | 2027-01-02 |
+| Pull request | #1608 (draft; part 4 marks it ready) | 2027-01-02 |
 | CI | every part | 2027-01-02 |
 | Issues | #1603; part sub-issues #1604 to #1607 (label `part`) | 2027-01-02 |
 | Criteria | DR-08.8, new, written by part 1; the specs that run are the ones that exist, so each names its own criterion (tests name them; the adviser ticks them at the fold) | 2027-01-02 |
