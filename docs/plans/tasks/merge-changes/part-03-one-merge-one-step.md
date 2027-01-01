@@ -19,6 +19,12 @@ The document holds both sides after one request, and has mine back after one und
 - `merge.review` has to find them too, so it tries the merge on a copy, as `patch.review` does with `try_operations`.
 - `apply_whole_as_one_step` in `editing/apply.rs` makes one step with a label out of many changes. An undo in the static app is never partial, since nobody else edits.
 - The answer of `apply` tells the canvas what changed: for hundreds of objects look at what `import.apply` does.
+- The run on `5a82a322` was cancelled by the push after it, so the run on `175e6c41` is the first that tests the smaller merge code. Hold your first push until `rust (ubuntu-latest)`, `rust tests (SQLite)` and `server tests (PostgreSQL 15)` on it have ended, and mend what they show in a commit of its own. Write this part meanwhile.
+- Two failures of DM-12.5 in the server tests (SQLite and PostgreSQL 15) are the lock's, seen on its `b5f8ea28` and mended in `feat/diagram-lock`, not pushed yet: do not mend them here. Merge that branch in again once its part 6 is pushed.
+- Part 2's Handoff says which rules are missing, and that a line between two tables deleted by the same side is in the conflicts of both tables: these need one choice, since no choice may lead to a second question.
+- `core.wasm` has about 1,900 bytes left of 501,000 for parts 3 and 4 together. Make the code small first; if it still does not fit, raise the budget by what is needed and write the numbers in Handoff. #1530 will need a few hundred bytes of it later.
+- The weekly usage of the owner's account is near its limit until 08:00 on 2027-01-01. If the adviser tells you to stop, commit what you have, write Handoff and end.
+- Begin with the check runs of `175e6c41`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
