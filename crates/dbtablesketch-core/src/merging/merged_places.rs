@@ -50,14 +50,14 @@ pub(super) fn merged_places(sides: Sides<'_>, merged_schema: &Value) -> Value {
 fn merge_place(sides: Sides<'_>) -> Map<String, Value> {
     let mut merged = sides[1].as_object().cloned().unwrap_or_default();
     for field in field_names(sides) {
-        let partner = match field.as_str() {
+        let partner = match field {
             "x" => "y",
             "y" => "x",
             "bend" => "route",
             "route" => "bend",
             field => field,
         };
-        let is_mine_changed = [field.as_str(), partner].into_iter().any(|field| {
+        let is_mine_changed = [field, partner].into_iter().any(|field| {
             let [base, mine, _] = sides_of(sides, field);
             !is_same(mine, base)
         });
@@ -68,7 +68,7 @@ fn merge_place(sides: Sides<'_>) -> Map<String, Value> {
         if other.is_null() {
             merged.remove(field);
         } else {
-            merged.insert(field.clone(), other.clone());
+            merged.insert(field.to_string(), other.clone());
         }
     }
     merged

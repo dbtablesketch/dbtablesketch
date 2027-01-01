@@ -5,8 +5,6 @@
 //! `editing/revert.rs` has the same rule, but only counts what it leaves, looks for objects by their
 //! position and mends what does not fit without a word, so it cannot say what a person has to choose.
 
-use std::collections::{BTreeSet, HashSet};
-
 use serde_json::{Map, Value};
 
 use super::conflicts::ConflictObject;
@@ -37,10 +35,18 @@ pub(super) fn chosen_value(sides: Sides<'_>) -> Option<&Value> {
     }
 }
 
-/// The names of the fields that any side has.
-pub(super) fn field_names(sides: Sides<'_>) -> BTreeSet<&String> {
-    let fields = sides.into_iter().filter_map(Value::as_object);
-    fields.flat_map(Map::keys).collect()
+/// The names of the fields that any side has, those of `mine` first. A set of its own for them would
+/// make `core.wasm` larger.
+pub(super) fn field_names([base, mine, other]: Sides<'_>) -> Vec<&str> {
+    let mut names: Vec<&str> = Vec::new();
+    for side in [mine, base, other] {
+        for (name, _) in side.as_object().into_iter().flatten() {
+            if !names.contains(&name.as_str()) {
+                names.push(name);
+            }
+        }
+    }
+    names
 }
 
 /// Merges three documents, given as [`Sides`].
@@ -55,7 +61,7 @@ pub(super) fn merge_documents(sides: Sides<'_>) -> Merged {
     let mut other_text_changed = false;
     for name in field_names(sides) {
         let values = sides_of(sides, name);
-        let merged = match name.as_str() {
+        let merged = match name {
             "format" | "format_version" | "id" | "layout" => continue,
             "schema" => merger.merge_fields(&diagram, "", values),
             "settings" => merger.merge_fields(&diagram, "settings.", values),
@@ -67,7 +73,7 @@ pub(super) fn merge_documents(sides: Sides<'_>) -> Merged {
             "meta" => chosen_value(values).unwrap_or(values[1]).clone(),
             _ => merger.merge_field(&diagram, name, values).clone(),
         };
-        document[name.as_str()] = merged;
+        document[name] = merged;
     }
     document["layout"] = merged_places(sides, &document["schema"]);
     Merged {
@@ -81,10 +87,10 @@ pub(super) fn merge_documents(sides: Sides<'_>) -> Merged {
 type ChangedLine<'document> = (&'document Value, Value);
 
 struct Merger<'document> {
-    /// The tables that `mine` deleted.
-    deleted_by_mine: HashSet<&'document str>,
+    /// The tables that `mine` deleted, by id.
+    deleted_by_mine: Map<String, Value>,
     /// The tables that the other deleted and that stay, since `mine` changed them.
-    kept_tables: HashSet<&'document str>,
+    kept_tables: Map<String, Value>,
     lines_of_mine: Vec<ChangedLine<'document>>,
     lines_of_other: Vec<ChangedLine<'document>>,
     conflicts: Vec<Value>,
@@ -94,12 +100,11 @@ impl<'document> Merger<'document> {
     /// Nothing merged yet of these schema sections.
     fn new([base, mine, other]: Sides<'document>) -> Self {
         let tables_of_mine = positions_by_id(objects_of(&mine["tables"]));
-        let tables_before = objects_of(&base["tables"]).iter().map(id_of);
+        let mut deleted_by_mine = positions_by_id(objects_of(&base["tables"]));
+        deleted_by_mine.retain(|id, _| !tables_of_mine.contains_key(id));
         Self {
-            deleted_by_mine: tables_before
-                .filter(|id| !tables_of_mine.contains_key(*id))
-                .collect(),
-            kept_tables: HashSet::new(),
+            deleted_by_mine,
+            kept_tables: Map::new(),
             lines_of_mine: changed_lines(base, mine),
             lines_of_other: changed_lines(base, other),
             conflicts: Vec::new(),
@@ -131,7 +136,7 @@ impl<'document> Merger<'document> {
         let mut merged = Map::new();
         for name in field_names(sides) {
             let values = sides_of(sides, name);
-            let value = match name.as_str() {
+            let value = match name {
                 name if is_object_list(name) => continue,
                 "records" => self.merge_records(object, values),
                 name => {
@@ -139,7 +144,7 @@ impl<'document> Merger<'document> {
                     self.merge_field(object, &field, values).clone()
                 }
             };
-            merged.insert(name.clone(), value);
+            merged.insert(name.to_string(), value);
         }
         let table_name = match object.kind {
             "table" => &object.object["name"],
@@ -243,7 +248,7 @@ impl<'document> Merger<'document> {
             return false;
         }
         if object.kind == "table" && deleted_by == "other" {
-            self.kept_tables.insert(id);
+            self.kept_tables.insert(id.to_string(), Value::Null);
         }
         self.conflicts
             .push(object.delete_conflict(deleted_by, also));
@@ -295,8 +300,8 @@ fn ends_of(line: &Value) -> [&str; 2] {
     ["from", "to"].map(|end| line[end]["table_id"].as_str().unwrap_or_default())
 }
 
-fn is_line_of(line: &Value, table_ids: &HashSet<&str>) -> bool {
-    ends_of(line).iter().any(|id| table_ids.contains(id))
+fn is_line_of(line: &Value, table_ids: &Map<String, Value>) -> bool {
+    ends_of(line).iter().any(|id| table_ids.contains_key(*id))
 }
 
 /// The lines that are new or not as they were in a schema section.
