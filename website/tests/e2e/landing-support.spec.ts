@@ -41,19 +41,23 @@ test(
       "href",
       fixtureSupportAddress,
     );
-    await expect(sponsor).not.toContainText("not open yet");
+    await expect(sponsor).not.toContainText("not ready yet");
     await expectNoAxeViolations(page);
   },
 );
 
 test(
-  "WS-02.1 without an address the sponsor page says so, and how to help without money",
+  "WS-02.1 without an address the sponsor page leads to the maintainer, and says how to help without money",
   { tag: "@without-release" },
   async ({ page }) => {
     await openSponsorPageFromLandingPage(page);
     const sponsor = page.getByTestId("sponsor-now");
-    await expect(sponsor).toContainText("Sponsoring is not open yet");
-    await expect(sponsor.getByRole("link")).toHaveCount(0);
+    await expect(sponsor).toContainText("Our page there is not ready yet");
+    await expect(sponsor.getByRole("link")).toHaveCount(1);
+    await expect(sponsor.getByRole("link", { name: "Write on LinkedIn" })).toHaveAttribute(
+      "href",
+      "https://www.linkedin.com/in/shibbirweb/",
+    );
     await expect(page.getByRole("heading", { name: "Help without money" })).toBeVisible();
     await expectNoAxeViolations(page);
   },

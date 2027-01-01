@@ -2464,7 +2464,7 @@ as at many open source apps, with Open Source Collective as the host.
   `/sponsor/` (owner, 2027-01-02). So a link in a version that is out always works, and
   what is said about sponsors changes in one place. Sponsor and not Donate, since
   companies can be sponsors, and a donation sounds like a charity. Without an address the
-  page says that sponsoring is not open yet, what it will pay for, and how to help without money
+  page leads to the owner on LinkedIn (owner, 2027-01-02), and says what it will pay for, and how to help without money
 - The owner applies some weeks after 1.0.0, with numbers to show. The address then goes
   into the repository variable `SUPPORT_ADDRESS`, and the page has its button
 - No native desktop app and no paid certificates as long as there is no sponsor: the

@@ -1,4 +1,4 @@
-import { HeartIcon } from "lucide-react";
+import { HeartIcon, MessageCircleIcon } from "lucide-react";
 import type { Metadata } from "next";
 
 import { buttonClassName } from "@/components/control-styles";
@@ -6,6 +6,7 @@ import {
   bugReportUrl,
   discussionsUrl,
   featureRequestUrl,
+  maintainerLinkedInUrl,
   repositoryUrl,
   supportAddress,
 } from "@/lib/community-links";
@@ -46,8 +47,8 @@ const waysWithoutMoney = [
 
 /**
  * Where every Sponsor link leads: the site's own and the app's (D43). So a link in a version that is
- * out always works, and what is said about sponsors changes here alone. Without an address it says
- * that sponsoring is not open yet.
+ * out always works, and what is said about sponsors changes here alone. Without an address it
+ * leads to the maintainer, who answers on LinkedIn (owner, 2027-01-02).
  */
 export default function SponsorPage() {
   return (
@@ -62,11 +63,23 @@ export default function SponsorPage() {
       <section className="grid gap-3" data-testid="sponsor-now">
         <h2 className={headingClassName}>Become a sponsor</h2>
         {supportAddress === null ? (
-          <p>
-            Sponsoring is not open yet. We plan to do it at Open Collective, where everybody can see
-            what comes in and what it is spent on. As soon as our page there is ready, the button is
-            here.
-          </p>
+          <>
+            <p>
+              We plan to take sponsors at Open Collective, where everybody can see what comes in and
+              what it is spent on. Our page there is not ready yet.
+            </p>
+            <p>
+              Would you or your company like to sponsor DBTableSketch from the beginning? Write to
+              its maintainer, MD. Shibbir Ahmed, on LinkedIn.
+            </p>
+            <a
+              href={maintainerLinkedInUrl}
+              className={`${buttonClassName("primary", "large")} justify-self-start`}
+            >
+              <MessageCircleIcon aria-hidden="true" className="size-4" />
+              Write on LinkedIn
+            </a>
+          </>
         ) : (
           <>
             <p>
