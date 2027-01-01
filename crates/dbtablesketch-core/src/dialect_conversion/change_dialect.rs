@@ -1103,11 +1103,20 @@ mod tests {
                 value: "now()".to_string()
             })
         );
-        let other = ColumnDefault::Expression {
+        let today = ColumnDefault::Expression {
             value: "curdate()".to_string(),
         };
         assert_eq!(
-            converted_default(Some(&other), &plain_type("uuid"), conversion),
+            converted_default(Some(&today), &plain_type("date"), conversion),
+            Some(ColumnDefault::Expression {
+                value: "CURRENT_DATE".to_string()
+            })
+        );
+        let other = ColumnDefault::Expression {
+            value: "connection_id()".to_string(),
+        };
+        assert_eq!(
+            converted_default(Some(&other), &plain_type("bigint"), conversion),
             None
         );
         let text = ColumnDefault::String {
