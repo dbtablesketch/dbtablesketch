@@ -548,5 +548,9 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2027-01-01: The check of the live site found a page view that Google sends by itself, with a diagram's
   id (#1582). The counting is off until the fix, which the real container passed, is in `develop`.
 - 2027-01-01: The browser app's logo leads back to the website, as the owner missed it (#1584).
+- 2027-01-02: The README says what the tool is in the words people search for, and names templates, presenting
+  and the tour (#1586).
+- 2027-01-02: The README has more badges, as the owner asked: the website, the last commit, the databases, the
+  Docker image and what it is made with. The one of Docker Hub follows the first copy (#1609).
 - 2027-01-02: Each release's image is copied to Docker Hub too, as the owner asked (#1609, D42): SV-02.10,
   one criterion more. It starts once the owner has set the account's two secrets.
