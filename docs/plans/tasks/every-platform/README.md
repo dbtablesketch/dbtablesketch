@@ -87,8 +87,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Habits of the tests, mended: the clipboard's line ends (`clipboard-steps.ts`), no `unzip` on Windows (`zip-steps.ts`), a browser profile with a path over 260 characters, requests of Edge's own pages, `Shift+` where a Mac shows its sign, the key End, arrow keys on a closed selector, and three that did not wait for a menu's focus or a settled view.
 - Second run (53190824446): everything passed but three tests on macOS and one in Edge, all of them too quick for a menu, a drop or the preview; they wait now. Seven tests needed their second try on a Mac (nine in the first run), which is slow; only SE-04.1 Arrange did in both runs.
 - For the adviser: in the design preview, Export right after typing in the code misses what was typed (CM-10.1); the real editor does not, and the preview was not changed.
-- Third run (53198436331): every job on Windows passed, Edge and the installed app too, and the installed app on macOS; macOS app 3/4 passed, 1/4 failed for the redo alone, 2/4 and 4/4 were cancelled. CV-20.12 Move needed its second try in two runs on a Mac; not looked into.
-- Not run yet: the fix for the redo in a browser, and a whole CI run on Linux for anything of this part (the runs were cancelled). The repository moved meanwhile; the push after that starts both.
+- Third run (53198436331): every job on Windows passed, Edge and the installed app too, and the installed app on macOS; macOS app 3/4 passed, 1/4 failed for the redo alone, 2/4 and 4/4 were cancelled. CV-20.12 Move needed its second try in two runs on a Mac: a view was measured before it began to move, so `waitUntilStill` now wants three equal readings.
+- On `8faa3da3` Linux CI found that Undo stayed on in the Edit menu after the last step was undone (`take-to-ai-answer.spec.ts`), a fault of the redo fix; the number of undos on their way is Svelte state now.
+- Not run yet: that fix in a browser, and a whole CI run on Linux for anything of this part (the runs were cancelled). The repository moved meanwhile; the push after that starts both.
 - Left: a run that passes on both systems, and CI, then parts 2 to 4.
 - Known: on Windows and macOS one browser at a time, since all share the system's clipboard.
 - Decisions: D1 to D3.

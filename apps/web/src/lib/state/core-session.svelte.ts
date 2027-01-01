@@ -149,8 +149,8 @@ export class CoreSession {
   readonly #pendingEdits = new Set<Promise<unknown>>();
   /** Whether there are any, for what shows it: Undo is offered while an edit is on its way. */
   #isEditPending = $state(false);
-  /** Undos and redos that the core has not answered. */
-  #turnsOnTheirWay = 0;
+  /** Undos and redos that the core has not answered. State, since the Edit menu shows what is left. */
+  #turnsOnTheirWay = $state(0);
   /** The undo or redo that was asked for last. */
   #lastTurn: Promise<unknown> = Promise.resolve();
   /** Documents that the core is opening. */
