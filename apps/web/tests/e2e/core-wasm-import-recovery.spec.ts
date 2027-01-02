@@ -12,6 +12,7 @@ import {
   readNewTablesSql,
   recordWasmResponses,
 } from "./core-wasm-pages";
+import { letImportWorkerRunPastItsLimit, useOwnTimeLimitAgain } from "./core-worker-pages";
 import {
   chooseUploadedFile,
   expectStep,
@@ -96,10 +97,7 @@ test.describe("import recovery on the WebAssembly core", () => {
   }) => {
     const tableTotal = await openOnlineShopOnWasmCore(page);
     const pageLoads = countPageLoads(page);
-    // The test hook: a 1 ms limit, far below one slice of about 20 ms.
-    await page.evaluate(() => {
-      (window as unknown as { importTimeLimitForTests?: number }).importTimeLimitForTests = 1;
-    });
+    await letImportWorkerRunPastItsLimit(page);
 
     const dialog = await uploadSql(page, "archive.sql", manyTablesSql);
     await expect(dialog.locator("[data-import-problem]")).toContainText(
@@ -111,9 +109,7 @@ test.describe("import recovery on the WebAssembly core", () => {
     await expect(dialog).toBeHidden();
     await expect(tableCount(page)).toContainText(new RegExp(`(^|\\D)${tableTotal} tables`));
 
-    await page.evaluate(() => {
-      delete (window as unknown as { importTimeLimitForTests?: number }).importTimeLimitForTests;
-    });
+    await useOwnTimeLimitAgain(page);
     const nextDialog = await readNewTablesSql(page);
     await showReview(nextDialog);
     await expect(nextDialog.locator("[data-import-counts]")).toHaveText(newTablesCounts);
