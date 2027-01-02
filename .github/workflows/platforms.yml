@@ -13,10 +13,9 @@ name: Platforms
 
 on:
   workflow_dispatch:
-  # A stable release needs a run that passed on its commit (stable-publish.yml, DR-08.10). The other
-  # branch is there until this file is on the default branch, since nobody can start it by hand before.
+  # A stable release needs a run that passed on its commit (stable-publish.yml, DR-08.10).
   push:
-    branches: [main, feat/every-platform]
+    branches: [main]
 
 permissions:
   contents: read
