@@ -125,9 +125,6 @@ A server gives everyone an account and saves diagrams in one place. With
 docker run -d -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/dbtablesketch/dbtablesketch:latest
 ```
 
-The tag `latest` is there from version 1.0.0 on. Before that release, write `beta` in
-its place.
-
 1. Open `http://localhost:8080`. The first time, it shows **Set up this
    server**.
 2. Enter your name, your email and a password of at least 12 characters, and

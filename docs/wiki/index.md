@@ -86,15 +86,14 @@ licensed under the [Apache License 2.0](../../LICENSE).
 
 ## Stable and beta
 
-From version 1.0.0 on, this site has the app and these docs in two versions:
+This site has the app and these docs in two versions:
 
 - **Stable** is the newest release, for everyday work.
 - **Beta** has what the next release will have. Its pages are under `/next/` and have
   **Beta** at the top. Its app keeps its diagrams apart from those of the stable one, so
   take a diagram from one to the other as a file.
 
-**Stable** and **Beta** above the list of these docs switch between the two. Until 1.0.0
-is out, there is no switch, and the site has the newest changes.
+**Stable** and **Beta** above the list of these docs switch between the two.
 
 A server runs the release you installed. Its **Help** menu leads to these docs, which can
 describe something that an older release does not have. The [release

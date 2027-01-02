@@ -14,8 +14,7 @@ needs one port and one volume. To run it without Docker, take the
 docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/dbtablesketch/dbtablesketch:latest
 ```
 
-The tag `latest` is there from version 1.0.0 on. Before that release, write `beta`
-in its place: see [Tags](#tags).
+The tag `latest` is the newest stable release. For others, see [Tags](#tags).
 
 Open `http://localhost:8080`, or the address of the machine it runs on.
 
@@ -73,7 +72,7 @@ Any other [setting](./configuration.md) goes under `environment` too.
 
 | Tag | What you get |
 | --- | --- |
-| `latest` | The newest stable release, from version 1.0.0 on |
+| `latest` | The newest stable release |
 | `1` | The newest release whose version starts with `1.` |
 | `1.0` | The newest release whose version starts with `1.0.` |
 | A version, such as `1.0.0` or `0.1.0-beta.4` | That release, always |

@@ -252,7 +252,7 @@ in [HISTORY.md](HISTORY.md).
 - Milestone 0.5.0 is out as `0.1.0-beta.4` (#1505, 2027-01-01). **Every feature of 1.0.0 is merged and every
   criterion is ticked.** Next, by The way of a
   stable release in `08-releases.md`: a last beta, its features Accepted, the dry run of `stable`, then 1.0.0.
-  The docs' sentences about the time before 1.0.0 are changed on `docs/after-stable` (local, not in `develop`).
+  The docs no longer speak of the time before 1.0.0 (`docs/after-stable`).
 - **Every feature is tested on each database engine** (#1602 for #1596, DR-08.7; plan in `archive/every-engine/`).
   A new feature that depends on the database gets a row in `engine-coverage.md`, and its check refuses an empty cell.
 - **The repository is at `dbtablesketch/dbtablesketch`** since 2027-01-02 (D43, #1616). Old links lead on, as long
@@ -576,3 +576,6 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   step, and the code step, which takes the canvas away on a phone, cut the glide off (#1630). It goes back at once now,
   with no wait, and `showView` notes the view also while the canvas is away. Branch `fix/tour-zoom`, for 1.0.0-beta.2; its unit
   tests pass here, and no browser and no type check has run on it yet.
+- 2027-01-02: WS-06.1 failed on the notes of 1.0.0-beta.2 (Website 53324852743): its one long entry has the button, but
+  its text fits into the two lines. The test now opens the first entry that the browser says is cut off, and loads
+  older releases until there is one (#1270). Tests only, on `release/v1.0.0`; no browser has run it yet.
