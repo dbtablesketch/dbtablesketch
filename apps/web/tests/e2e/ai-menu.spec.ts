@@ -1,8 +1,8 @@
 // The AI button of the top bar (AI-10.8) on both canvases: what its menu has, both ways on, the
 // keyboard, axe, and that it leaves the bar whole in narrow windows.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { openSample, sides } from "./canvas-behavior-pages";
 import { expectTakenText, takeToAiDialog } from "./take-to-ai-pages";
 

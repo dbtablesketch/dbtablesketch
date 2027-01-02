@@ -2,9 +2,9 @@
 // group below all others, a page opened at its heading in a new tab, and one request for the docs'
 // file. The server build's are in tests/server/command-palette-docs.spec.ts, the search's own tests
 // in src/lib/features/docs-search/find-docs.test.ts.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { appOrigin, basePath } from "../../playwright.config";
 import { card, clickHeader, openSample, sides } from "./canvas-behavior-pages";
 import {

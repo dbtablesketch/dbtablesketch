@@ -1,7 +1,7 @@
 // TH-04.4: the text of a primary button and of a red one stays readable while the pointer rests on it.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { basePath } from "../../playwright.config";
 import { openSample } from "./canvas-behavior-pages";
 import { importDialog, nextButton, pasteField } from "./import-dialog-pages";

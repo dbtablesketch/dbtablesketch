@@ -4,9 +4,9 @@
 // (`open-html-file.spec.ts`). Its dialog on a server is in `tests/server/export-html-file.spec.ts`.
 import { inflateRawSync } from "node:zlib";
 
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { appOrigin, basePath } from "../../playwright.config";
 
 import { openSample } from "./canvas-behavior-pages";

@@ -1,11 +1,10 @@
 // Steps of Share and Manage access (SH-02, DM-09), shared by the design preview and the server
 // build: the same screens on a diagram that starts private.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { allowClipboard as allowClipboardOf, readClipboardText } from "./clipboard-steps";
 import { chooseFileMenuItem } from "./diagram-files";
-import { waitUntilNothingFades } from "./still-page";
 
 export const shareButton = (page: Page) => page.getByRole("button", { name: "Share", exact: true });
 export const accessDialog = (page: Page) => page.getByRole("dialog", { name: "Manage access" });
@@ -222,7 +221,6 @@ export async function expectNoAxeViolations(
   where: string,
   isMenuOpen = false,
 ): Promise<void> {
-  await waitUntilNothingFades(page);
   const builder = new AxeBuilder({ page }).exclude("iframe");
   const { violations } = await (isMenuOpen ? builder.disableRules("region") : builder).analyze();
   expect(violations, `${where}: ${JSON.stringify(violations, null, 2)}`).toEqual([]);

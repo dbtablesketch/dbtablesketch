@@ -1,7 +1,7 @@
 // Steps in the Discussions tab of the right panel, for the design preview and the real editor.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "../e2e/axe-builder";
 import { newObjectId } from "../../src/lib/core/object-ids";
 import { onlineShopId } from "./diagram-steps";
 

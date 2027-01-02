@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { basePath } from "../../playwright.config";
 import { tableNames } from "./canvas-behavior-pages";
 import {

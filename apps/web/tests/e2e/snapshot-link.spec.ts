@@ -2,9 +2,9 @@
 // bar of the design preview and the real editor, and what opening such a link does.
 import { readFileSync } from "node:fs";
 
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { basePath } from "../../playwright.config";
 import { openSample, sides, tableCount } from "./canvas-behavior-pages";
 import { generateDiagram } from "./canvas-diagrams";

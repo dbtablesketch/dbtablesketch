@@ -1,9 +1,9 @@
 // Going from one diagram to another without the list between (NV-08): File > Switch diagram and the
 // command palette's Diagrams group, on the design preview's samples and on the static build with
 // diagrams saved in this browser. The server build's are in tests/server/diagrams-switching.spec.ts.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { appOrigin, basePath } from "../../playwright.config";
 import type { DiagramSummary } from "../../src/lib/storage/storage-adapter.ts";
 

@@ -534,3 +534,7 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   for 2,000 tables and 4,000 lines. The core's worker now posts such an answer in parts of at most 123 KB, each a task of its
   own, and `worker-transport.ts` hands on the whole (`render-answer-parts.ts`). The core, the protocol, the limit and what the
   test counts are the same. Unit tests show the same data and SVG as in one message; the `performance` job has not run on it.
+- 2027-01-02: TM-08.6 failed on macOS in server run 53268008759: axe found a button at 51% of its color, the first moment of its
+  fade from disabled (50%) to enabled; no person sees it stay so. Every axe test of the app now uses `tests/e2e/axe-builder.ts`,
+  which waits until nothing fades before each look: 46 of 49 files did not. The website's own axe tests are as they were. No
+  browser has run it yet.

@@ -1,8 +1,8 @@
 // TH-04.4: axe, with every default rule, finds no violations on the diagram list, the editor
 // (both pages, in several states) and every dialog, in light and dark.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { basePath } from "../../playwright.config";
 import { minutesAgo, saveDiagramsInBrowser } from "./browser-storage";
 import { card, openSample, sides, waitUntilStill } from "./canvas-behavior-pages";
@@ -22,7 +22,6 @@ import {
 } from "./diagram-files";
 import { expectStep, importDialog, pasteAndGoNext, showReview } from "./import-dialog-pages";
 import { answerGithub, enterGithubAddress } from "./import-github-pages";
-import { waitUntilNothingFades } from "./still-page";
 import { createDiagramButton, toolProblem, toolText } from "./tools-pages";
 import { formattedSql, showMoreOptions, sqlOutput, sqlToFormat } from "./tools-sql-formatter-pages";
 import {
@@ -55,7 +54,6 @@ async function expectNoAxeViolations(page: Page, where: string) {
   const colorScheme = (await page.locator("html").getAttribute("class"))?.includes("dark")
     ? "dark"
     : "light";
-  await waitUntilNothingFades(page);
   const results = await new AxeBuilder({ page }).analyze();
   expect(
     results.violations,

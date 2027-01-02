@@ -2,9 +2,9 @@
 // the real binary. Each test starts its own fresh server (server-fixture.ts) and sets it up
 // through the API with `request`, whose cookies are the admin's own, so `request` also stands for
 // a second browser of the admin; the page signs in with its own context.
-import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext, Page } from "@playwright/test";
 
+import { AxeBuilder } from "../e2e/axe-builder";
 import { initials } from "../../src/lib/features/presence/initials";
 import { admin, openSignUpThroughApi, setUpThroughApi } from "./account-steps";
 import { waitUntilStill } from "./api-token-steps";

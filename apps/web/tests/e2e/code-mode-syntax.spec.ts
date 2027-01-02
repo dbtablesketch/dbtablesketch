@@ -1,8 +1,8 @@
 // Where the code has its relationships (CM-13) and the comment with the syntax on top of it (CM-14),
 // with the same steps on the design preview and the real editor.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { staticBuildDiagrams } from "./browser-diagrams";
 import {
   boxOf,

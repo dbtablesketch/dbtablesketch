@@ -1,7 +1,7 @@
 // New diagram from the list (DB-01.1) and File > Make a copy, A new diagram (DM-04.1).
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { basePath } from "../../playwright.config";
 import {
   blogId,

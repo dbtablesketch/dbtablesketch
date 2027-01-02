@@ -2,9 +2,9 @@
 // binary is a `dev` build (decision D2 of the update-check plan), so it never asks GitHub; every
 // other result comes from routing the app's own `/api/instance/update-check` answers (decision
 // D3). No test reaches GitHub. Times show in UTC, so the formatted text is the same everywhere.
-import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext, Page, Route } from "@playwright/test";
 
+import { AxeBuilder } from "../e2e/axe-builder";
 import {
   admin,
   openInstanceSettings,

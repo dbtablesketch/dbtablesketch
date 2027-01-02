@@ -1,8 +1,8 @@
 // The start page's templates (TP-01) and tools (IM-12.5) on the static build. The server's
 // playground has its own spec (tests/server/playground-templates.spec.ts).
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { appOrigin, basePath } from "../../playwright.config";
 
 import { needsFilesOnDevice, pressTab } from "./browser-abilities";

@@ -1,8 +1,8 @@
 // The threads pinned on the design preview's canvas (`?show=threads`): the tool, a pin and the bubble
 // beside it, with a pretend server in the page.
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
+import { AxeBuilder } from "../e2e/axe-builder";
 import {
   boxOf,
   card,

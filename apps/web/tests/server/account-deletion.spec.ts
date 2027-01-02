@@ -3,9 +3,9 @@
 // with `request`, whose cookies are the admin's own; the page signs a member up with its own
 // context and stores the member's diagrams through `page.request`. Passwords are built at run
 // time (decision D8 of the server-accounts plan).
-import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext, Page } from "@playwright/test";
 
+import { AxeBuilder } from "../e2e/axe-builder";
 import { admin, openSignUpThroughApi, setUpThroughApi } from "./account-steps";
 import { onlineShopText } from "./diagram-steps";
 import { expect, test } from "./server-fixture";

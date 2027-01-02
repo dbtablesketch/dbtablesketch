@@ -1,8 +1,8 @@
 // The docs' search (DC-03) and going back through the pages it opened, in the static build, of the
 // design preview's sample and of a diagram saved in this browser.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { sides } from "./canvas-behavior-pages";
 import { generateDiagram } from "./canvas-diagrams";
 import { docsTable, onlineShopDiagram, openOnlineShopDocs, openSavedDocs } from "./docs-pages";

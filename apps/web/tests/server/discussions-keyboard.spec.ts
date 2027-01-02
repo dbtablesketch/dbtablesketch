@@ -1,8 +1,8 @@
 // The Discussions tab without a mouse (DS-02.7) against the real binary: every step from the canvas to
 // a sent, changed and deleted message, where the focus is after each, and what a screen reader hears.
-import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 
+import { AxeBuilder } from "../e2e/axe-builder";
 import { clickHeader } from "../e2e/canvas-behavior-pages";
 import { shareShopWithMember } from "./access-steps";
 import { admin } from "./account-steps";

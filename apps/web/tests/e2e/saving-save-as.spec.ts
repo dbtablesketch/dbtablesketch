@@ -1,9 +1,9 @@
 // File > Save as and the clickable save status (PG-11.1 to PG-11.3, D4, D8 and D9 of the saving
 // plan), with the same steps on the design preview and the real editor. The preview pretends to
 // save; the real editor writes browser storage, the file in the chosen folder, or a download.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { basePath } from "../../playwright.config";
 
 import { needsFilesOnDevice } from "./browser-abilities";

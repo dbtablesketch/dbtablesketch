@@ -1,8 +1,8 @@
 // The files that hold the diagram in the export dialog (EX-13.1, EX-14.1): the option for PNG and
 // SVG on both pages, and the HTML file under Code. The file itself is in `export-html-file.spec.ts`.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { appOrigin, basePath } from "../../playwright.config";
 
 import { pressTab } from "./browser-abilities";

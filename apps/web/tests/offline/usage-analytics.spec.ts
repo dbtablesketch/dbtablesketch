@@ -4,9 +4,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import AxeBuilder from "@axe-core/playwright";
 import type { BrowserContext, Page } from "@playwright/test";
 
+import { AxeBuilder } from "../e2e/axe-builder";
 import { waitForCanvas } from "../e2e/canvas-diagrams";
 import {
   createEmptyDiagram,
