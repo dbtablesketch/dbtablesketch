@@ -38,7 +38,8 @@ test("PF-02.1 the memory summary is there from the start, and turning it off fro
   page,
 }) => {
   await openSavedShopEditor(page, "real");
-  await expect(memorySummary(page)).toHaveText(/^Core \d/);
+  // Without ^: its text begins with the space behind the icon.
+  await expect(memorySummary(page)).toHaveText(/Core \d/);
 
   await switchMemoryPanel(page, false);
   await page.reload();

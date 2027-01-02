@@ -544,3 +544,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2027-01-02: WS-03.2 failed in the website's build on #1624: the docs' sidebar has the top menu's links first, and Sponsor is
   one of them since `972309b2a`. The test leaves both out by their addresses, Sponsor and the app. No other test lists or
   counts the links of the header or the sidebar.
+- 2027-01-02: PF-02.1's own test failed on #1624 at its first look: the summary's text begins with a space, and a pattern with
+  `^` is not trimmed. The summary itself was right (`Core 1.4 MB, 60 fps`), and the five other tests of the file passed.
