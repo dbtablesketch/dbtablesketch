@@ -62,11 +62,19 @@ impl SqlDialect for PostgreSqlDialect {
                 params,
                 array_dims,
                 values: None,
-            } => format!(
-                "{name}{}{}",
-                type_parameters_text(params),
-                array_suffix(*array_dims)
-            ),
+            } => {
+                // Another name the catalog takes for it, which PostgreSQL does not.
+                let name = if name.eq_ignore_ascii_case("double") {
+                    "double precision"
+                } else {
+                    name.as_str()
+                };
+                format!(
+                    "{name}{}{}",
+                    type_parameters_text(params),
+                    array_suffix(*array_dims)
+                )
+            }
         }
     }
 
@@ -95,6 +103,22 @@ impl SqlDialect for PostgreSqlDialect {
             ColumnDefault::Null => "NULL".to_string(),
             ColumnDefault::Expression { value } => value.clone(),
         }
+    }
+
+    fn reads_numbers_as_booleans(&self) -> bool {
+        false
+    }
+
+    fn bytes_value(&self, digits: &str) -> String {
+        format!("'\\x{digits}'")
+    }
+
+    fn refused_index_reason(&self, index: &Index, _table: &Table) -> Option<String> {
+        index
+            .method
+            .as_deref()
+            .filter(|method| method.eq_ignore_ascii_case("fulltext"))
+            .map(|_| "is a full-text index, which PostgreSQL makes on a tsvector".to_string())
     }
 
     fn has_enum_types(&self) -> bool {
@@ -126,7 +150,10 @@ impl SqlDialect for PostgreSqlDialect {
             .as_deref()
             .filter(|method| !method.is_empty())
             .map_or_else(String::new, |method| {
-                format!(" USING {}", method.to_lowercase())
+                // A shape has its index in `gist`, where MySQL and SQL Server have one of its own.
+                let method = method.to_lowercase();
+                let name = if method == "spatial" { "gist" } else { &method };
+                format!(" USING {name}")
             });
         let kind = if index.kind == IndexKind::Unique {
             "UNIQUE INDEX"

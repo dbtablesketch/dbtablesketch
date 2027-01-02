@@ -11,19 +11,27 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::sql_dialect::{DescribedPlace, SqlColumnContext, SqlDialect, has_expression_part};
+use super::sample_values::{
+    array_as_json, bytes_in_expression, bytes_in_text, holds_bytes, time_with_whole_offset,
+};
+use super::sql_dialect::{
+    DescribedPlace, SqlColumnContext, SqlDialect, array_dims_of, has_expression_part,
+    is_boolean_type, written_default,
+};
 use super::time_in_utc::time_in_utc;
 use crate::export::primary_key::{ordered_primary_index, primary_key_column_ids, primary_key_name};
-use crate::export::refused_by_database::{
-    document_without_refused, is_refused_table, refused_texts, refuses_nothing,
-};
+use crate::export::refused_by_database::{is_refused_table, taken_by_database};
 use crate::file_format::javascript_number_text;
 use crate::index_names::{generated_index_name, shortened_name};
 use crate::model::{
     Check, Column, ColumnDefault, ColumnType, Diagram, Enum, Id, Index, IndexKind, IndexPart,
     RecordValue, ReferentialAction, Relationship, RelationshipKind, SortOrder, Table,
 };
+use crate::operations::check_expressions::names_column;
 use crate::schema_names::{is_default_schema_name, schema_name_key};
+
+/// The moments of MySQL, MariaDB and SQL Server that keep no offset.
+const TYPES_WITHOUT_OFFSET: [&str; 3] = ["datetime", "datetime2", "smalldatetime"];
 
 /// The export dialog's SQL options (`09-core-interface.md`, Export).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,8 +119,9 @@ impl TableStatement {
 /// Writes a diagram's SQL, whole or by the statement (the Laravel migrations take them one by one).
 pub struct SqlWriter<'writer> {
     document: &'writer Diagram,
-    /// The document with what the database refuses, which `document` is without.
-    whole_document: &'writer Diagram,
+    /// What each table has otherwise than the diagram before the database's refusals were taken
+    /// out of it, by table id.
+    refused_texts: HashMap<String, Vec<String>>,
     /// The dialect the SQL is in.
     pub sql: &'writer dyn SqlDialect,
     schema_names: HashMap<&'writer str, &'writer str>,
@@ -130,7 +139,7 @@ impl<'writer> SqlWriter<'writer> {
         let schema = &document.schema;
         Self {
             document,
-            whole_document: document,
+            refused_texts: HashMap::new(),
             sql,
             schema_names: schema
                 .schemas
@@ -296,13 +305,10 @@ impl<'writer> SqlWriter<'writer> {
 
     /// What the table has otherwise than the diagram, as `--` lines.
     fn refused_lines(&self, table: &Table) -> Vec<String> {
-        let whole_tables = &self.whole_document.schema.tables;
-        whole_tables
-            .iter()
-            .find(|whole_table| whole_table.id == table.id)
-            .map(|whole_table| refused_texts(whole_table, self.whole_document, self.sql))
-            .unwrap_or_default()
-            .iter()
+        self.refused_texts
+            .get(table.id.as_str())
+            .into_iter()
+            .flatten()
             .map(|text| format!("-- {}", on_one_line(text)))
             .collect()
     }
@@ -494,7 +500,7 @@ impl<'writer> SqlWriter<'writer> {
         let checks_outside_columns = table
             .columns
             .iter()
-            .filter(|column| !self.writes_own_checks(column))
+            .filter(|column| !self.writes_own_checks(table, column))
             .flat_map(|column| &column.checks);
         for check in checks_outside_columns.chain(&table.checks) {
             lines.push(DefinitionLine::without_comment(self.check_clause(check)));
@@ -513,6 +519,10 @@ impl<'writer> SqlWriter<'writer> {
         let mut described_keys: Vec<(&'static str, String, &str)> = Vec::new();
         for index in &table.indexes {
             if index.kind == IndexKind::Primary {
+                // The database names a key without a name itself, so a comment cannot point to it.
+                if let Some(name) = index.name.as_ref().filter(|name| !name.is_empty()) {
+                    described_keys.push(("CONSTRAINT", name.clone(), &index.comment));
+                }
                 continue;
             }
             let parts = self.index_parts(table, index);
@@ -843,8 +853,26 @@ impl<'writer> SqlWriter<'writer> {
             .then(|| self.inline_enum_type_name(table, column))
     }
 
+    /// Whether a check of the column names another column of the table.
+    fn names_other_column(&self, table: &Table, column: &Column) -> bool {
+        column.checks.iter().any(|check| {
+            table.columns.iter().any(|other| {
+                other.id != column.id
+                    && names_column(
+                        self.document.dialect,
+                        &table.name,
+                        &check.expression,
+                        &other.name,
+                    )
+            })
+        })
+    }
+
     /// Whether the column's definition holds its checks; if not, they become table lines.
-    fn writes_own_checks(&self, column: &Column) -> bool {
+    fn writes_own_checks(&self, table: &Table, column: &Column) -> bool {
+        if !self.sql.column_checks_name_others() && self.names_other_column(table, column) {
+            return false;
+        }
         if self.sql.takes_one_column_check() {
             return column.checks.len() + self.values_checks(column).len() <= 1;
         }
@@ -921,12 +949,15 @@ impl<'writer> SqlWriter<'writer> {
         }
         // A counting column takes its values from the counter, not from a default.
         if let (false, Some(default)) = (has_counter, &column.default) {
-            words.push(format!("DEFAULT {}", self.sql.default_value(default)));
+            words.push(format!(
+                "DEFAULT {}",
+                written_default(default, &column.column_type, self.sql)
+            ));
         }
         if column.unique && !column.primary_key && !self.is_unique_with_nulls(table, column) {
             words.push("UNIQUE".to_string());
         }
-        let checks: Vec<String> = if self.writes_own_checks(column) {
+        let checks: Vec<String> = if self.writes_own_checks(table, column) {
             column
                 .checks
                 .iter()
@@ -950,20 +981,66 @@ impl<'writer> SqlWriter<'writer> {
         words.join(" ")
     }
 
+    /// A sample text as the column's type reads it.
+    fn sample_text(&self, text: &str, column: &Column) -> String {
+        if array_dims_of(&column.column_type) > 0 {
+            return if self.sql.keeps_arrays_as_json() {
+                array_as_json(text)
+            } else {
+                text.to_string()
+            };
+        }
+        let is_named = |wanted: &str| {
+            matches!(&column.column_type, ColumnType::Named { name, .. }
+                if name.eq_ignore_ascii_case(wanted))
+        };
+        if self.sql.writes_whole_offsets() && is_named("datetimeoffset") {
+            time_with_whole_offset(text)
+        } else if self.sql.writes_datetimes_in_utc()
+            && TYPES_WITHOUT_OFFSET.iter().any(|name| is_named(name))
+        {
+            time_in_utc(text)
+        } else {
+            text.to_string()
+        }
+    }
+
     fn record_value(&self, value: &RecordValue, column: Option<&Column>) -> String {
+        let sql = self.sql;
+        let boolean_value = |value: bool| sql.default_value(&ColumnDefault::Boolean { value });
+        let is_of_bytes = column.is_some_and(|column| holds_bytes(self.document.dialect, column));
         match value {
             RecordValue::Null => "NULL".to_string(),
-            RecordValue::Text(text)
-                if self.sql.writes_datetimes_in_utc() && column.is_some_and(is_datetime) =>
-            {
-                self.sql.quote_text(&time_in_utc(text))
+            RecordValue::Text(text) => {
+                if is_of_bytes && let Some(digits) = bytes_in_text(text) {
+                    return sql.bytes_value(digits);
+                }
+                let quoted_text = column.map_or_else(
+                    || sql.quote_text(text),
+                    |column| sql.quote_text(&self.sample_text(text, column)),
+                );
+                let as_bytes = is_of_bytes
+                    .then(|| sql.text_as_bytes(&quoted_text))
+                    .flatten();
+                as_bytes.unwrap_or(quoted_text)
             }
-            RecordValue::Text(text) => self.sql.quote_text(text),
-            RecordValue::Number(number) => javascript_number_text(*number),
-            RecordValue::Boolean(boolean) => self
-                .sql
-                .default_value(&ColumnDefault::Boolean { value: *boolean }),
-            RecordValue::Expression { expression } => expression.clone(),
+            RecordValue::Number(number) => {
+                let is_truth = !sql.reads_numbers_as_booleans()
+                    && column.is_some_and(|column| is_boolean_type(&column.column_type))
+                    && (*number == 0.0 || *number == 1.0);
+                if is_truth {
+                    boolean_value(*number == 1.0)
+                } else {
+                    javascript_number_text(*number)
+                }
+            }
+            RecordValue::Boolean(boolean) => boolean_value(*boolean),
+            RecordValue::Expression { expression } => {
+                let digits = is_of_bytes
+                    .then(|| bytes_in_expression(expression))
+                    .flatten();
+                digits.map_or_else(|| expression.clone(), |digits| sql.bytes_value(digits))
+            }
         }
     }
 
@@ -1058,14 +1135,6 @@ impl DefinitionLine<'_> {
     const fn without_comment(text: String) -> Self {
         Self { text, comment: "" }
     }
-}
-
-/// Whether the column holds one `datetime`.
-fn is_datetime(column: &Column) -> bool {
-    matches!(
-        &column.column_type,
-        ColumnType::Named { name, array_dims: 0, .. } if name.eq_ignore_ascii_case("datetime")
-    )
 }
 
 /// Why a many-to-many relationship has no foreign key.
@@ -1190,11 +1259,8 @@ pub fn write_sql(document: &Diagram, sql: &dyn SqlDialect, options: SqlWriteOpti
         copy = without_comments(document, sql);
         &copy
     };
-    if refuses_nothing(sql) {
-        return SqlWriter::new(written, sql).write(options);
-    }
-    let taken_document = document_without_refused(written, sql);
+    let (taken_document, refused_texts) = taken_by_database(written, sql);
     let mut writer = SqlWriter::new(&taken_document, sql);
-    writer.whole_document = written;
+    writer.refused_texts = refused_texts;
     writer.write(options)
 }

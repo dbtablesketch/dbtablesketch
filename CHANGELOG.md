@@ -204,6 +204,11 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 ### Fixed
 
 - SQL of a PostgreSQL diagram that you switched to MySQL or MariaDB runs there: defaults for UUIDs, foreign keys over several columns, sample times and checks are written as those databases take them.
+- SQL of a diagram that you switched between any other two databases runs there too. What the new database does not take is left out, and a comment says why.
+- SQL export for MySQL puts the defaults of `text` and `json` columns, `CURRENT_DATE` and `CURRENT_TIME` in parentheses, which MySQL needs. Laravel and AdonisJS migrations do too.
+- SQL export runs when a check of one column names another (MySQL and SQL Server) or a column that a foreign key changes (MariaDB), and a foreign key on SQL Server loses only the action that the server refuses.
+- SQL that the app exported is imported for the database it was written for. Before, a MariaDB export was read as MySQL.
+- SQL import and export for SQL Server keep the comments of indexes and keys, and a dump of PostgreSQL 15 or older no longer brings a warning about the owner of a sequence.
 - Two relationships between the same columns each keep a line of their own in the code, and deleting one leaves the other.
 - A new diagram that you have not changed yet opens again after a reload. Before, the app said that it was not in this browser.
 - A keyboard shortcut pressed right after a dialog or a menu closes works. Before, it was lost while the dialog or menu faded out.

@@ -55,9 +55,13 @@ type CatalogTable = {
   }[];
 };
 
-/** The comment of an object: of a table (class 1, no part), its column or its index (class 7). */
+/** The comment of a table (class 1, no part) or of its column. */
 const commentOf = (objectClass: number, partId: string) =>
   `(SELECT CONVERT(nvarchar(max), p.value) FROM sys.extended_properties p WHERE p.class = ${objectClass} AND p.major_id = t.object_id AND p.minor_id = ${partId} AND p.name = N'MS_Description') AS comment`;
+
+/** The comment of an index, or of the unique or primary key it belongs to, which is an object of its own. */
+const indexComment = `COALESCE((SELECT CONVERT(nvarchar(max), p.value) FROM sys.extended_properties p WHERE p.class = 7 AND p.major_id = t.object_id AND p.minor_id = i.index_id AND p.name = N'MS_Description'),
+        (SELECT CONVERT(nvarchar(max), p.value) FROM sys.extended_properties p JOIN sys.key_constraints k ON k.object_id = p.major_id WHERE p.class = 1 AND p.minor_id = 0 AND k.parent_object_id = t.object_id AND k.unique_index_id = i.index_id AND p.name = N'MS_Description')) AS comment`;
 
 const catalogQuery = `SELECT t.object_id AS id, SCHEMA_NAME(t.schema_id) AS schemaName, t.name, ${commentOf(1, "0")},
   JSON_QUERY((SELECT c.column_id AS id, c.name, TYPE_NAME(c.user_type_id) AS typeName, c.max_length AS byteLength,
@@ -65,7 +69,7 @@ const catalogQuery = `SELECT t.object_id AS id, SCHEMA_NAME(t.schema_id) AS sche
     FROM sys.columns c LEFT JOIN sys.default_constraints d ON d.object_id = c.default_object_id
     WHERE c.object_id = t.object_id ORDER BY c.column_id FOR JSON PATH)) AS columns,
   JSON_QUERY((SELECT i.index_id AS id, i.name, i.is_unique AS isUnique, i.is_primary_key AS isPrimaryKey,
-      i.type_desc AS typeName, ${commentOf(7, "i.index_id")},
+      i.type_desc AS typeName, ${indexComment},
       JSON_QUERY((SELECT ic.column_id AS columnId, ic.is_descending_key AS isDescending FROM sys.index_columns ic
         WHERE ic.object_id = i.object_id AND ic.index_id = i.index_id ORDER BY ic.key_ordinal, ic.index_column_id FOR JSON PATH)) AS parts
     FROM sys.indexes i WHERE i.object_id = t.object_id AND i.index_id > 0 ORDER BY i.index_id FOR JSON PATH)) AS indexes,

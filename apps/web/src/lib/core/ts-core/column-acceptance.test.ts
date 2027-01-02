@@ -142,13 +142,19 @@ describe("columns in the core", () => {
         default: { kind: "string", value: "now()" },
         type: textType("text"),
       });
-      expect(sql).toContain("DEFAULT 'now()'");
+      // MySQL takes the default of a `text` only in parentheses.
+      expect(sql).toContain(dialect === "mysql" ? "DEFAULT ('now()')" : "DEFAULT 'now()'");
     }
   });
 
   test("CO-06.1 auto increment exports AUTO_INCREMENT in MySQL", async () => {
-    const sql = await sqlWithColumn("mysql", { type: textType("int"), auto_increment: true });
-    expect(columnLine(sql, "`extra`")).toBe("`extra` int NOT NULL AUTO_INCREMENT");
+    // MySQL counts only in a column that a key starts with.
+    const sql = await sqlWithColumn("mysql", {
+      type: textType("int"),
+      auto_increment: true,
+      unique: true,
+    });
+    expect(columnLine(sql, "`extra`")).toBe("`extra` int NOT NULL AUTO_INCREMENT UNIQUE");
   });
 
   test("CO-06.2 auto increment exports as an identity column in PostgreSQL; SERIAL, BIGSERIAL and identity columns import with the flag", async () => {

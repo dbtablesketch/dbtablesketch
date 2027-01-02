@@ -20,3 +20,9 @@ To write it again after a change to the lists of both cores, in `apps/web`:
 ```sh
 WRITE_DIALECT_CONVERSION_FIXTURES=1 bunx --bun vitest run conversion-fixtures
 ```
+
+`expressions.json` holds checks and indexed expressions of one table as a switch
+writes them for another database (DR-08.7): `expression` in the words of `from`
+is `converted` in those of `to`. It is written by hand.
+`dialect-conversion/convert-expression.test.ts` and
+`dialect_conversion/convert_expression.rs` read it.

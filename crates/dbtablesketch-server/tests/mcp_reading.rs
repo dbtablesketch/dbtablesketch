@@ -156,7 +156,7 @@ async fn mc_03_1_what_v1_refuses_is_refused() {
     }
 }
 
-// AC: MC-03.2
+// AC: MC-03.2, DR-08.7
 #[tokio::test]
 async fn mc_03_2_a_schema_has_the_bytes_of_v1_at_both_levels() {
     let server = SharingServer::start("mcp-schema").await;
@@ -165,6 +165,9 @@ async fn mc_03_2_a_schema_has_the_bytes_of_v1_at_both_levels() {
         EVERY_FIELD_PATH,
         "packages/core-protocol/fixtures/export/diagrams/markdown-hard-text.dbts.json",
         ONLINE_SHOP_PATH,
+        "packages/core-protocol/fixtures/online-shop/mysql.dbts.json",
+        "packages/core-protocol/fixtures/online-shop/mariadb.dbts.json",
+        "packages/core-protocol/fixtures/online-shop/sqlite.dbts.json",
         "packages/core-protocol/fixtures/online-shop/sqlserver.dbts.json",
     ] {
         let document = read_repository_json(diagram_path);

@@ -25,7 +25,7 @@ use crate::export::migration_order::{
 use crate::export::primary_key::{
     ordered_key_column_ids, primary_key_column_ids, primary_key_name,
 };
-use crate::export::sql::SqlWriter;
+use crate::export::sql::{SqlWriter, written_default};
 use crate::model::{Column, Diagram, Id, IndexKind, Relationship, Table};
 
 /// The foreign keys of a table, by where its file writes them.
@@ -279,10 +279,9 @@ impl<'document> MigrationWriter<'document> {
     fn has_placeholder_in_table(&self, table: &Table) -> bool {
         let sql = self.context.laravel.sql;
         let has_one_in_default = |column: &Column| {
-            column
-                .default
-                .as_ref()
-                .is_some_and(|value| has_placeholder(&sql.default_value(value)))
+            column.default.as_ref().is_some_and(|value| {
+                has_placeholder(&written_default(value, &column.column_type, sql))
+            })
         };
         let column_checks = table.columns.iter().flat_map(|column| &column.checks);
         table.columns.iter().any(has_one_in_default)

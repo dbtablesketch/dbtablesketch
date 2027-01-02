@@ -10,7 +10,7 @@ use super::model_names::{free_draft_name, taken_name};
 use crate::export::laravel::column_types::{KeptType, LaravelDialect};
 use crate::export::laravel::columns::{LaravelColumnContext, ResolvedType, sql_context};
 use crate::export::primary_key::primary_key_column_ids;
-use crate::export::sql::on_one_line;
+use crate::export::sql::{on_one_line, written_default};
 use crate::file_format::javascript_number_text;
 use crate::model::{Column, ColumnDefault, ColumnType, Dialect, Id, Table, TypeParameter};
 use crate::type_catalog::{SqliteAffinity, sqlite_affinity};
@@ -472,7 +472,8 @@ fn default_word(
             "text" | "mediumText" | "longText" | "json" | "binary" | "geometry"
         );
     // An array's default is no JSON.
-    if written.is_nearest && (takes_no_default || is_array(column)) {
+    let is_refused_as_nearest = written.is_nearest && (takes_no_default || is_array(column));
+    if is_refused_as_nearest || !laravel.sql.takes_plain_default(&column.column_type) {
         return None;
     }
     // Laravel quotes a number, which the types without a number's affinity would keep as a text.
@@ -620,7 +621,7 @@ pub fn column_definition(
             Some(modifier) => words.push(modifier),
             None => omissions.push(format!(
                 "{name} has no default, since a draft cannot say {}",
-                shown(&laravel.sql.default_value(value))
+                shown(&written_default(value, &column.column_type, laravel.sql))
             )),
         }
     }

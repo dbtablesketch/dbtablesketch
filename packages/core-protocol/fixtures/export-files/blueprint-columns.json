@@ -6231,7 +6231,7 @@
       ],
       "definition": "time",
       "omissions": [
-        "value has no default, since a draft cannot say CURRENT_TIMESTAMP"
+        "value has no default, since a draft cannot say (CURRENT_TIMESTAMP)"
       ]
     },
     {
@@ -6253,7 +6253,7 @@
       ],
       "definition": "time:3",
       "omissions": [
-        "value has no default, since a draft cannot say current_timestamp(3)"
+        "value has no default, since a draft cannot say (current_timestamp(3))"
       ]
     },
     {
@@ -6275,7 +6275,7 @@
       ],
       "definition": "time",
       "omissions": [
-        "value has no default, since a draft cannot say current_timestamp"
+        "value has no default, since a draft cannot say (current_timestamp)"
       ]
     },
     {
@@ -6659,8 +6659,10 @@
           }
         }
       ],
-      "definition": "text default:\"\"",
-      "omissions": []
+      "definition": "text",
+      "omissions": [
+        "value has no default, since a draft cannot say ('')"
+      ]
     },
     {
       "name": "mysql: a backslash in a default",
@@ -6678,7 +6680,7 @@
       ],
       "definition": "text",
       "omissions": [
-        "value has no default, since a draft cannot say 'a\\\\b'"
+        "value has no default, since a draft cannot say ('a\\\\b')"
       ]
     },
     {
@@ -8010,7 +8012,7 @@
       ],
       "definition": "dateTime:3",
       "omissions": [
-        "value has no default, since a draft cannot say NOW()"
+        "value has no default, since a draft cannot say NOW(3)"
       ]
     },
     {

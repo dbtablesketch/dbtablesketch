@@ -391,6 +391,13 @@ impl StatementKind for AlterTable {
             builder.skip(line, reader.statement_summary());
             return;
         }
+        if let Some(name) = &name
+            && reader.is_word(&["OWNER", "TO"])
+            && builder.find_table(name).is_none()
+        {
+            // `pg_dump` names the owner of a sequence so up to PostgreSQL 15.
+            return;
+        }
         let is_sqlserver = reader.flavor == SqlFlavor::SqlServer;
         if is_sqlserver
             && let Some(name) = &name

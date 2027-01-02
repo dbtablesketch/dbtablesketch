@@ -1038,7 +1038,7 @@ jobs:
         working-directory: apps/web
         run: |
           bunx --bun svelte-kit sync
-          bunx --bun vitest run src/lib/core/ts-core/export/sql-on-databases.test.ts src/lib/core/ts-core/export/sqlserver-on-database.test.ts --reporter=default --reporter=junit --outputFile.junit="$GITHUB_WORKSPACE/test-reports/databases-sql-junit.xml"
+          bunx --bun vitest run src/lib/core/ts-core/export/sql-on-databases.test.ts src/lib/core/ts-core/export/every-type-on-databases.test.ts src/lib/core/ts-core/export/way-round-on-databases.test.ts src/lib/core/ts-core/export/sqlserver-on-database.test.ts --reporter=default --reporter=junit --outputFile.junit="$GITHUB_WORKSPACE/test-reports/databases-sql-junit.xml"
         env:
           SQL_DATABASE_CONTAINER: ${{ job.services.database.id }}
           SQL_DATABASE_DIALECT: ${{ matrix.database.dialect }}

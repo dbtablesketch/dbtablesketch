@@ -21,6 +21,7 @@ difference from `<case>.base.dbts.json` (older) to `<case>.other.dbts.json`
 | `same-name-new-id` | A table with the same names under new ids: removed and added |
 | `older-format` | The older file in format version 2, upgraded before it is compared: only the real change is listed |
 | `newer-format` | The newer file from a newer app: the fields this version does not know, at any depth, are not compared |
+| `types-mysql`, `types-mariadb`, `types-sqlite`, `types-sqlserver` | What only that database's columns have, changed: its types and their sizes, values in the column, unsigned, auto increment, seed and increment, and its functions as defaults |
 | `online-shop` | The design preview's online shop and the same shop some weeks later: the pair compare mode is drawn with (VH-05.2) |
 
 To change a case, change its documents, then write the expected answers again

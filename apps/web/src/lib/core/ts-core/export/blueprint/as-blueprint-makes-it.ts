@@ -44,6 +44,8 @@ const sqlserverTypesOfWords: typeof typesOfWords = {
 const otherComments = [
   /, which (SQL Server|\S+) refuses/,
   /, which (MariaDB|SQL Server) does not index, so it is not written$/,
+  /, whose type SQL Server takes in no index, so it is not written$/,
+  / has no ON (DELETE|UPDATE) [A-Z ]+, since SQL Server lets a change reach .* in one way only$/,
   // The catalog's unique indexes are read without their conditions.
   / takes empty values as equal, since /,
   /^The relationship /,

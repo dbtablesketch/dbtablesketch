@@ -24,7 +24,7 @@ const OPERATOR_WORDS: &str = "between escape glob ilike like regexp rlike simila
 const WORDS_WITH_TWO_MEANINGS: &str = "any at binary default div exists false interval match mod \
     nfc nfd nfkc nfkd oid overlaps rowid _rowid_ signed tableoid true unknown user value xor zone";
 
-fn is_mysql_family(dialect: Dialect) -> bool {
+pub(crate) fn is_mysql_family(dialect: Dialect) -> bool {
     matches!(dialect, Dialect::Mysql | Dialect::Mariadb)
 }
 
@@ -58,8 +58,9 @@ fn is_keyword(dialect: Dialect, word: &str) -> bool {
     is_reserved || holds_word(OPERATOR_WORDS, word)
 }
 
+/// What a token is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum TokenKind {
+pub(crate) enum TokenKind {
     /// A bare name or a keyword.
     Word,
     /// A name in the dialect's quotes.
@@ -69,24 +70,25 @@ enum TokenKind {
     Symbol,
 }
 
+/// A word, name, text, number or sign of an expression.
 #[derive(Debug, Clone, Copy)]
-struct Token<'text> {
-    kind: TokenKind,
-    start: usize,
-    written: &'text str,
+pub(crate) struct Token<'text> {
+    pub(crate) kind: TokenKind,
+    pub(crate) start: usize,
+    pub(crate) written: &'text str,
 }
 
 impl Token<'_> {
-    fn is_symbol(&self, symbol: &str) -> bool {
+    pub(crate) fn is_symbol(&self, symbol: &str) -> bool {
         self.kind == TokenKind::Symbol && self.written == symbol
     }
 
-    fn is_word_of(&self, words: &str) -> bool {
+    pub(crate) fn is_word_of(&self, words: &str) -> bool {
         self.kind == TokenKind::Word && holds_word(words, self.written)
     }
 
     /// The name it stands for, without its quotes.
-    fn name(&self) -> String {
+    pub(crate) fn name(&self) -> String {
         if self.kind != TokenKind::QuotedName {
             return self.written.to_string();
         }
@@ -241,7 +243,7 @@ fn read_tokens(dialect: Dialect, expression: &str) -> Vec<Token<'_>> {
 
 /// Whether the token names `name`: PostgreSQL compares a name in quotes letter by letter, and
 /// every other name is compared without letter case.
-fn is_name_of(dialect: Dialect, token: &Token<'_>, name: &str) -> bool {
+pub(crate) fn is_name_of(dialect: Dialect, token: &Token<'_>, name: &str) -> bool {
     let written_name = token.name();
     if dialect == Dialect::Postgresql && token.kind == TokenKind::QuotedName {
         written_name == name
@@ -251,21 +253,21 @@ fn is_name_of(dialect: Dialect, token: &Token<'_>, name: &str) -> bool {
 }
 
 /// A name in an expression that can be a column's.
-struct ColumnName<'text> {
-    token: Token<'text>,
+pub(crate) struct ColumnName<'text> {
+    pub(crate) token: Token<'text>,
     /// Whether nothing but a column can stand there.
     is_certain: bool,
 }
 
 /// What the reader knows of an expression.
-struct CheckReader<'text> {
+pub(crate) struct CheckReader<'text> {
     dialect: Dialect,
     table_name: &'text str,
-    tokens: Vec<Token<'text>>,
+    pub(crate) tokens: Vec<Token<'text>>,
 }
 
 impl<'text> CheckReader<'text> {
-    fn new(dialect: Dialect, table_name: &'text str, expression: &'text str) -> Self {
+    pub(crate) fn new(dialect: Dialect, table_name: &'text str, expression: &'text str) -> Self {
         Self {
             dialect,
             table_name,
@@ -342,7 +344,7 @@ impl<'text> CheckReader<'text> {
     }
 
     /// The column name at `position`, or none when something else stands there.
-    fn column_name_at(&self, position: usize) -> Option<ColumnName<'text>> {
+    pub(crate) fn column_name_at(&self, position: usize) -> Option<ColumnName<'text>> {
         let token = self.tokens[position];
         let is_quoted = token.kind == TokenKind::QuotedName;
         if !(is_quoted || token.kind == TokenKind::Word) || self.is_before_other_mark(position) {
@@ -384,7 +386,7 @@ impl<'text> CheckReader<'text> {
 }
 
 /// The name in these opening quotes.
-fn name_in_quotes(dialect: Dialect, name: &str, opening: &str) -> String {
+pub(crate) fn name_in_quotes(dialect: Dialect, name: &str, opening: &str) -> String {
     match opening {
         // SQLite has no way to write `]` in brackets.
         "[" if dialect == Dialect::Sqlite && name.contains(']') => {
@@ -400,6 +402,11 @@ fn write_like(dialect: Dialect, replaced: &Token<'_>, name: &str) -> String {
     if replaced.kind == TokenKind::QuotedName {
         return name_in_quotes(dialect, name, &replaced.written[..1]);
     }
+    write_bare_name(dialect, name)
+}
+
+/// The name bare where the dialect reads it bare, in its quotes where not.
+pub(crate) fn write_bare_name(dialect: Dialect, name: &str) -> String {
     let (words_needing_quotes, opening): (&[&str], &str) = match dialect {
         Dialect::Postgresql => return quote_postgresql_name(name),
         // Either one's words, since the check outlives a change from one to the other.

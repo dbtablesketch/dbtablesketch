@@ -21,15 +21,23 @@ import type {
 } from "@dbtablesketch/core-protocol";
 
 import { generatedIndexName, shortenedName } from "../../index-names";
+import { namesColumn } from "../../operations/check-expressions";
 import { isDefaultSchemaName, schemaNameKey } from "../../schema-names";
 import { orderedPrimaryIndex, primaryKeyColumnIds } from "../primary-key";
-import { documentWithoutRefused, isRefusedTable, refusedTexts } from "../refused-by-database";
+import {
+  documentWithoutRefused,
+  isRefusedTable,
+  refusedTextsByTable,
+} from "../refused-by-database";
 import {
   hasExpressionPart,
+  isBooleanType,
+  writtenDefault,
   type DescribedPlace,
   type SqlColumnContext,
   type SqlDialect,
 } from "./sql-dialect";
+import { arrayAsJson, bytesDigits, holdsBytes, timeWithWholeOffset } from "./sample-values";
 import { timeInUtc } from "./time-in-utc";
 
 /** The export dialog's SQL options (09-core-interface.md, Export). */
@@ -48,6 +56,9 @@ export const referentialActionWords = {
   set_default: "SET DEFAULT",
   no_action: "NO ACTION",
 } as const;
+
+/** The moments of MySQL, MariaDB and SQL Server that keep no offset. */
+const typesWithoutOffset = new Set(["datetime", "datetime2", "smalldatetime"]);
 
 /** The words of an action as the dialect takes them. */
 export function writtenActionWords(action: ReferentialAction, sql: SqlDialect): string {
@@ -70,6 +81,8 @@ export class SqlWriter {
   readonly tables: Map<Id, Table>;
   /** The names of the `CREATE INDEX` statements where index names are global, by index. */
   private readonly globalIndexNames: Map<Index, string>;
+  /** What each table has otherwise than the diagram, once it is asked for. */
+  private refusedTexts: Map<Id, string[]> | null = null;
 
   constructor(
     private readonly document: Diagram,
@@ -222,12 +235,8 @@ export class SqlWriter {
 
   /** What the table has otherwise than the diagram, as `--` lines. */
   private refusedLines(table: Table): string[] {
-    const wholeTable = this.wholeDocument.schema.tables.find(({ id }) => id === table.id);
-    return wholeTable
-      ? refusedTexts(wholeTable, this.wholeDocument, this.sql).map(
-          (text) => `-- ${onOneLine(text)}`,
-        )
-      : [];
+    this.refusedTexts ??= refusedTextsByTable(this.wholeDocument, this.sql);
+    return (this.refusedTexts.get(table.id) ?? []).map((text) => `-- ${onOneLine(text)}`);
   }
 
   /** The types of the named enums, then those of the enum columns with their own values (CO-09.2). */
@@ -335,7 +344,7 @@ export class SqlWriter {
       addLine(this.primaryKeyClause(table));
     }
     const checksOutsideColumns = table.columns.flatMap((column) =>
-      this.writesOwnChecks(column) ? [] : column.checks,
+      this.writesOwnChecks(table, column) ? [] : column.checks,
     );
     for (const check of [...checksOutsideColumns, ...table.checks]) {
       addLine(this.checkClause(check));
@@ -352,6 +361,11 @@ export class SqlWriter {
     const describedKeys: DescribedKey[] = [];
     for (const index of table.indexes) {
       if (index.kind === "primary") {
+        // The database names a key without a name itself, so a comment cannot point to it.
+        if (index.name) {
+          const part = { kind: "constraint" as const, name: index.name };
+          describedKeys.push({ part, comment: index.comment });
+        }
         continue;
       }
       const parts = this.indexParts(table, index);
@@ -591,8 +605,22 @@ export class SqlWriter {
     };
   }
 
+  /** Whether a check of the column names another column of the table. */
+  private namesOtherColumn(table: Table, column: Column): boolean {
+    return column.checks.some(({ expression }) =>
+      table.columns.some(
+        (other) =>
+          other !== column &&
+          namesColumn(this.document.dialect, table.name, expression, other.name),
+      ),
+    );
+  }
+
   /** Whether the column's definition holds its checks; if not, they become table lines. */
-  private writesOwnChecks(column: Column): boolean {
+  private writesOwnChecks(table: Table, column: Column): boolean {
+    if (!this.sql.columnChecksNameOthers && this.namesOtherColumn(table, column)) {
+      return false;
+    }
     if (this.sql.takesOneColumnCheck) {
       return column.checks.length + this.valuesChecks(column).length <= 1;
     }
@@ -621,12 +649,12 @@ export class SqlWriter {
     }
     // A counting column takes its values from the counter, not from a default.
     if (!counter && column.default) {
-      words.push(`DEFAULT ${this.sql.defaultValue(column.default)}`);
+      words.push(`DEFAULT ${writtenDefault(column.default, column.type, this.sql)}`);
     }
     if (column.unique && !column.primary_key && !this.isUniqueWithNulls(table, column)) {
       words.push("UNIQUE");
     }
-    const checks = this.writesOwnChecks(column)
+    const checks = this.writesOwnChecks(table, column)
       ? column.checks.map((check) => this.checkClause(check))
       : [];
     if (!this.sql.takesOneUnnamedColumnCheck) {
@@ -642,27 +670,44 @@ export class SqlWriter {
     return words.join(" ");
   }
 
+  /** A sample text as the column's type reads it. */
+  private sampleText(text: string, { type }: Column): string {
+    const { sql } = this;
+    if (type.array_dims > 0) {
+      return sql.keepsArraysAsJson ? arrayAsJson(text) : text;
+    }
+    const typeName = "name" in type ? type.name.toLowerCase() : "";
+    if (sql.writesWholeOffsets && typeName === "datetimeoffset") {
+      return timeWithWholeOffset(text);
+    }
+    return sql.writesDatetimesInUtc && typesWithoutOffset.has(typeName) ? timeInUtc(text) : text;
+  }
+
   private recordValue(value: RecordValue, column: Column | undefined): string {
     if (value === null) {
       return "NULL";
     }
+    const { sql } = this;
+    const isOfBytes = column !== undefined && holdsBytes(this.document.dialect, column);
     if (typeof value === "string") {
-      const isDatetime =
-        column !== undefined &&
-        "name" in column.type &&
-        column.type.name.toLowerCase() === "datetime" &&
-        column.type.array_dims === 0;
-      return this.sql.quoteText(
-        this.sql.writesDatetimesInUtc && isDatetime ? timeInUtc(value) : value,
-      );
+      const digits = isOfBytes ? bytesDigits(value, false) : null;
+      if (digits !== null) {
+        return sql.bytesValue(digits);
+      }
+      const text = sql.quoteText(column ? this.sampleText(value, column) : value);
+      return isOfBytes && sql.textAsBytes ? sql.textAsBytes(text) : text;
     }
     if (typeof value === "number") {
-      return String(value);
+      const isBoolean = column !== undefined && isBooleanType(column.type);
+      return !sql.readsNumbersAsBooleans && isBoolean && (value === 0 || value === 1)
+        ? sql.defaultValue({ kind: "boolean", value: value === 1 })
+        : String(value);
     }
     if (typeof value === "boolean") {
-      return this.sql.defaultValue({ kind: "boolean", value });
+      return sql.defaultValue({ kind: "boolean", value });
     }
-    return value.expression;
+    const digits = isOfBytes ? bytesDigits(value.expression, true) : null;
+    return digits === null ? value.expression : sql.bytesValue(digits);
   }
 
   private recordStatements(table: Table): string | null {

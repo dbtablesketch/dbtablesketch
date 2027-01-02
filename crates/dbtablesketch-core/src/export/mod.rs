@@ -17,6 +17,8 @@ mod dialect_types_text;
 mod export_file_name;
 mod export_requests;
 mod export_scope;
+#[cfg(feature = "file-exports")]
+mod foreign_expressions;
 mod json_exporter;
 #[cfg(feature = "file-exports")]
 pub mod laravel;

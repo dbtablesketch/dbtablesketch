@@ -47,6 +47,16 @@ For example, this is what a UUID becomes when you switch from PostgreSQL:
 | SQL Server | `uniqueidentifier` |
 | SQLite     | `text`             |
 
+Some things have no place in the new database. The diagram keeps them, and the
+exported SQL leaves them out with a comment that says why:
+
+| Switched to | Left out of the SQL |
+| --- | --- |
+| MySQL, MariaDB | The action `SET DEFAULT` of a foreign key. Counting in a column that no key starts with. An index on JSON. A check on a column that a foreign key changes. |
+| SQL Server | The action of a foreign key that would be a second way for a change to reach a table. An index on a type of any length. |
+| PostgreSQL | Full-text indexes |
+| SQLite | Full-text and spatial indexes |
+
 [SQL export](./export.md#sql) writes SQL for the diagram's own database. To get the SQL of
 another one, switch the diagram first, or make a copy and switch the copy.
 

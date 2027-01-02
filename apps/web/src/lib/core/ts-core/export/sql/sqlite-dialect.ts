@@ -68,6 +68,16 @@ export const sqliteDialect: SqlDialect = {
         return bareDefaultExpression.test(value.value) ? value.value : `(${value.value})`;
     }
   },
+  bytesValue: (digits) => `X'${digits}'`,
+  refusedIndexReason(index) {
+    const method = index.method?.toLowerCase();
+    if (method === "fulltext") {
+      return "is a full-text index, which SQLite keeps in a virtual table of its own";
+    }
+    return method === "spatial"
+      ? "is a spatial index, which SQLite keeps in a virtual table of its own"
+      : null;
+  },
   hasEnumTypes: false,
   namesPrimaryKeys: true,
   hasSchemas: false,

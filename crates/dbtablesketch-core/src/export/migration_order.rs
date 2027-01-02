@@ -1,12 +1,13 @@
 //! What the migrations of every framework share (EX-03, EX-05): the order of the tables with their
 //! foreign keys, and what a table's file says otherwise than the diagram.
 
+use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 
 use super::primary_key::primary_key_column_ids;
 use super::refused_by_database::{
-    foreign_key_text, is_refused_enum, refused_action_texts, refused_check_texts,
-    refused_counter_texts, refused_enum_text,
+    RefusedActionsById, foreign_key_text, is_refused_enum, refused_action_texts, refused_actions,
+    refused_enum_text, refused_part_texts,
 };
 use super::sql::{SqlDialect, SqlWriter, many_to_many_text, on_one_line};
 use super::table_order::tables_by_dependency;
@@ -101,6 +102,8 @@ pub(super) struct TableChanges<'document> {
     whole_document: &'document Diagram,
     /// The tables of the whole diagram, for the foreign keys that leave the export.
     whole_tables: HashMap<&'document str, &'document Table>,
+    /// What the database refuses of the foreign keys, once it is asked for.
+    refused_by_id: OnceCell<RefusedActionsById>,
 }
 
 impl<'document> TableChanges<'document> {
@@ -113,6 +116,7 @@ impl<'document> TableChanges<'document> {
                 .iter()
                 .map(|table| (table.id.as_str(), table))
                 .collect(),
+            refused_by_id: OnceCell::new(),
         }
     }
 
@@ -121,6 +125,9 @@ impl<'document> TableChanges<'document> {
         let mut texts = Vec::new();
         let sql = writer.sql;
         let dialect = self.whole_document.dialect;
+        let refused_by_id = self
+            .refused_by_id
+            .get_or_init(|| refused_actions(self.whole_document, sql));
         if let Some(whole_table) = self.whole_tables.get(table.id.as_str()) {
             let enums = &self.whole_document.schema.enums;
             texts.extend(
@@ -130,8 +137,12 @@ impl<'document> TableChanges<'document> {
                     .filter(|column| is_refused_enum(column, enums, sql))
                     .map(|column| refused_enum_text(column, dialect)),
             );
-            texts.extend(refused_counter_texts(whole_table, dialect, sql));
-            texts.extend(refused_check_texts(whole_table, dialect, sql));
+            texts.extend(refused_part_texts(
+                whole_table,
+                self.whole_document,
+                sql,
+                refused_by_id,
+            ));
         }
         for relationship in &self.whole_document.schema.relationships {
             if relationship.from.table_id != table.id {
@@ -146,7 +157,7 @@ impl<'document> TableChanges<'document> {
                     texts.push(many_to_many_text(table, to));
                 }
             } else if is_exported {
-                texts.extend(refused_action_texts(relationship, table, to, dialect, sql));
+                texts.extend(refused_action_texts(relationship, table, to, refused_by_id));
             } else {
                 texts.push(format!(
                     "{} is left out, since {} is not in this export",

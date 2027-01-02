@@ -40,7 +40,7 @@ const postgresqlMoments = new Set(["time", "timetz", "timestamp", "timestamptz"]
 const sqlserverMoments = new Set(["time", "datetime2", "datetimeoffset"]);
 
 /** A check as SQL Server keeps it: a list of values as `OR`s, the last value first. */
-function sqlserverCheck(check: Check): Check {
+export function sqlserverCheck(check: Check): Check {
   const expression = withoutSqlserverQuotes(check.expression);
   const [, columnName = "", list = ""] = /^\(?(\w+) IN \(('.*')\)\)?$/i.exec(expression) ?? [];
   const values = list.match(/'(?:[^']|'')*'/g) ?? [];
