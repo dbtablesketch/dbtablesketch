@@ -12,13 +12,17 @@ import {
   panelButton,
   startDiscussionThroughApi,
 } from "./discussion-steps";
-import { recordLongTasks, takeLongTasks } from "./long-task-steps";
+import {
+  describeLongFrames,
+  longestTaskMilliseconds,
+  recordLongTasks,
+  takeLongTasks,
+} from "./long-task-steps";
 import { expect, test } from "./server-fixture";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
 const discussionCount = 500;
-const longestTaskMilliseconds = 50;
 
 /** Every third one takes two lines, so the rows are not of one height. */
 const beginningOf = (number: number) =>
@@ -61,7 +65,7 @@ test("DS-02.6 DS-02.3 a list of 500 keeps fewer than 60 rows in the page and scr
   expect(mostRows).toBeLessThan(60);
 
   const longTasks = await takeLongTasks(page);
-  const summary = `Scrolling ${discussionCount} discussions, tasks over 50 ms: ${longTasks.join(", ") || "none"}; at most ${mostRows} rows`;
+  const summary = `Scrolling ${discussionCount} discussions, tasks over 50 ms: ${longTasks.join(", ") || "none"}; at most ${mostRows} rows; ${(await describeLongFrames(page)).join("; ")}`;
   console.log(summary);
   await testInfo.attach("discussions-scroll", { body: summary, contentType: "text/plain" });
   expect(Math.max(0, ...longTasks), summary).toBeLessThanOrEqual(longestTaskMilliseconds);
