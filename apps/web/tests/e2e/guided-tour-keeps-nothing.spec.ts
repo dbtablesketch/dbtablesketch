@@ -48,9 +48,6 @@ test("NV-10.3 a tour that changes, saves, undoes and exports the example leaves 
   expect(await readEverythingStored(page)).toBe(before);
 
   await workInTheTour(page);
-  await walkToTheEnd(page, async () => {
-    expect(await readEverythingStored(page)).toBe(before);
-  });
   await waitForLateWrites(page);
   expect(await readEverythingStored(page)).toBe(before);
 
@@ -60,6 +57,23 @@ test("NV-10.3 a tour that changes, saves, undoes and exports the example leaves 
 
   await page.goto(`${basePath}/`);
   await expect(page.getByText(emptyListText)).toBeVisible();
+});
+
+// Apart from the test above, whose messages can lie over the step's buttons.
+test("NV-10.3 no step of a tour with a changed example writes to the browser's storage", async ({
+  page,
+}) => {
+  const before = await openStartPage(page);
+  await page.goto(tourAddress);
+  await expectTourPage(page);
+  await chooseMenuItem(page, "Edit", /^Add table/);
+  await expect(tableCount(page)).toContainText("19 tables");
+
+  await walkToTheEnd(page, async () => {
+    expect(await readEverythingStored(page)).toBe(before);
+  });
+  await waitForLateWrites(page);
+  expect(await readEverythingStored(page)).toBe(before);
 });
 
 test.describe("in a browser that is new to the app", () => {

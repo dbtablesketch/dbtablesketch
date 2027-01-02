@@ -15,7 +15,7 @@ import {
   unlockButton,
 } from "./diagram-lock-pages";
 import { onlineShopDiagram } from "./docs-pages";
-import { downloadEveryFormat } from "./export-every-format-pages";
+import { downloadFormats, formatParts } from "./export-every-format-pages";
 import { autosaveOffStorageState } from "./first-visit-answered";
 import { answerField, copyTaken, openTakeToAi } from "./take-to-ai-pages";
 import { compareWithCurrent, exitCompare } from "./version-compare-pages";
@@ -55,10 +55,12 @@ test("DM-12.3 search and docs work on a locked diagram", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: onlineShopDiagram.name })).toBeVisible();
 });
 
-test("DM-12.3 a locked diagram is exported in every format", async ({ page }) => {
-  await openLockedShop(page);
-  await downloadEveryFormat(page);
-});
+for (const { labels, formats } of formatParts()) {
+  test(`DM-12.3 a locked diagram is exported as ${labels}`, async ({ page }) => {
+    await openLockedShop(page);
+    await downloadFormats(page, formats);
+  });
+}
 
 test("DM-12.3 DM-12.4 a locked diagram is tagged and compared, and its version comes back unlocked", async ({
   page,

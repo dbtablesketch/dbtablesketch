@@ -71,6 +71,8 @@ test("RT-07.7 behind a proxy without WebSockets a save meets somebody else's cha
   browser,
   socketlessProxy: proxy,
 }) => {
+  // Two editors, and twice the tries of a WebSocket; the second half needs the reload of the first.
+  test.slow();
   await openOnlineShopFromServer(page);
   const proxiedPage = await pageInAnotherBrowser(browser, proxy.origin);
   await openOnlineShop(proxiedPage);

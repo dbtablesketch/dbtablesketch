@@ -5,14 +5,16 @@ import { test } from "@playwright/test";
 
 import { openSample } from "./canvas-behavior-pages";
 import { generateDiagram, openDiagramFile } from "./canvas-diagrams";
-import { downloadEveryFormat, downloadSql } from "./export-every-format-pages";
+import { downloadFormats, downloadSql, formatParts } from "./export-every-format-pages";
 
-test("EX-11.2 every format downloads with the name the dialog shows and its media type", async ({
-  page,
-}) => {
-  await openSample(page, "real");
-  await downloadEveryFormat(page);
-});
+for (const { labels, formats } of formatParts()) {
+  test(`EX-11.2 ${labels} download with the name the dialog shows and the media type`, async ({
+    page,
+  }) => {
+    await openSample(page, "real");
+    await downloadFormats(page, formats);
+  });
+}
 
 const sqlFormats = [
   { dialect: "mysql", formatLabel: "MySQL" },

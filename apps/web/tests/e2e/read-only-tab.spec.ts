@@ -99,9 +99,11 @@ test("DM-12.9 both marks look in the editor as they do in the design preview", a
   expect(await marksOn("real")).toEqual(previewMarks);
 });
 
-test("DM-12.9 a read-only tab is only looked at, writes nothing, and a reload ends it", async ({
-  page,
-}) => {
+/**
+ * The saved online shop in a read-only tab. Answers a check that nothing was written since and the
+ * address is the same.
+ */
+async function openReadOnlyShop(page: Page): Promise<() => Promise<void>> {
   await openSample(page, "real");
   await saveInBrowser(page);
   const savedText = await readSavedDocumentText(page, onlineShopDiagram.id);
@@ -110,8 +112,32 @@ test("DM-12.9 a read-only tab is only looked at, writes nothing, and a reload en
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15_000 });
 
   await switchTabReadOnly(page);
-  await expectNoAxeViolationsInBothThemes(page, "the editor in a read-only tab");
+  return async () => {
+    expect(page.url()).toBe(address);
+    expect(await readSavedDocumentText(page, onlineShopDiagram.id)).toBe(savedText);
+    expect(await hasRecoveryDraft(page, onlineShopDiagram.id)).toBe(false);
+  };
+}
+
+test("DM-12.9 the canvas of a read-only tab is only looked at, writes nothing, and a reload ends it", async ({
+  page,
+}) => {
+  const expectNothingWritten = await openReadOnlyShop(page);
   await expectCanvasCannotBeEdited(page);
+  await expectNothingWritten();
+
+  await page.reload();
+  await expect(diagramTitle(page)).toHaveText(onlineShopDiagram.name);
+  await expect(readOnlyMark(page)).toHaveCount(0);
+  await expect(page.getByTestId("recovery-offer")).toHaveCount(0);
+  await renameDiagram(page, "Corner shop");
+});
+
+test("DM-12.9 the code and the File menu of a read-only tab only read, write nothing, and axe finds nothing", async ({
+  page,
+}) => {
+  const expectNothingWritten = await openReadOnlyShop(page);
+  await expectNoAxeViolationsInBothThemes(page, "the editor in a read-only tab");
   await expectCodeCannotBeTyped(page);
   await expectFileMenu(page, {
     enabled: [
@@ -124,15 +150,7 @@ test("DM-12.9 a read-only tab is only looked at, writes nothing, and a reload en
     ],
     disabled: [/^Save(?! as| to)/, /^Import/, /^Diagram settings/],
   });
-  expect(page.url()).toBe(address);
-  expect(await readSavedDocumentText(page, onlineShopDiagram.id)).toBe(savedText);
-  expect(await hasRecoveryDraft(page, onlineShopDiagram.id)).toBe(false);
-
-  await page.reload();
-  await expect(diagramTitle(page)).toHaveText(onlineShopDiagram.name);
-  await expect(readOnlyMark(page)).toHaveCount(0);
-  await expect(page.getByTestId("recovery-offer")).toHaveCount(0);
-  await renameDiagram(page, "Corner shop");
+  await expectNothingWritten();
 });
 
 test("DM-12.9 what was not saved yet is saved from a read-only tab, and undo waits until it ends", async ({

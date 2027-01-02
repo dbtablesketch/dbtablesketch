@@ -18,7 +18,7 @@ import {
   turnOnSaveData,
   type WasmModuleName,
 } from "./core-wasm-pages";
-import { downloadEveryFormat } from "./export-every-format-pages";
+import { downloadFormats, formatParts } from "./export-every-format-pages";
 import { showReview } from "./import-dialog-pages";
 import { goOfflineAfterPrefetch } from "./offline-pages";
 
@@ -209,12 +209,13 @@ test.describe("loading export.wasm", () => {
     await downloadDraft(page);
   });
 
-  test("PG-10.2 with the network gone after load, every format but the PDF still downloads", async ({
-    page,
-  }) => {
-    await openOnlineShopOnWasmCore(page);
-    const failedRequestUrls = await goOfflineAfterPrefetch(page);
-    await downloadEveryFormat(page, { isOffline: true });
-    expect(failedRequestUrls).toEqual([]);
-  });
+  // Every format but the PDFs, whose writers are not loaded ahead.
+  for (const { labels, formats } of formatParts({ isOffline: true })) {
+    test(`PG-10.2 with the network gone after load, ${labels} still download`, async ({ page }) => {
+      await openOnlineShopOnWasmCore(page);
+      const failedRequestUrls = await goOfflineAfterPrefetch(page);
+      await downloadFormats(page, formats);
+      expect(failedRequestUrls).toEqual([]);
+    });
+  }
 });

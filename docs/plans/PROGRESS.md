@@ -556,3 +556,9 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   and a fast machine read the storage to compare with sooner. `waitUntilViewIsStored` (`version-pages.ts`) waits until the
   stored view is the one on screen, in all seven tests that compare the whole storage; the design preview stores none and does
   not wait. The app was right. Branch `test/view-saved-first` (#1603), for 1.0.0-beta.2; no browser has run it yet.
+- 2027-01-02: DM-12.3, a locked diagram exported in every format, ran into its 30 s twice in Firefox on Linux (Platforms
+  53301274694). Nothing hung: 14 exports in one test are too many for a slow machine. Every test over 70% of its limit in the
+  platform runs is split, without dropping a check: the exports (`formatParts`, five formats each, from a list that the type
+  check holds complete), axe on the tour's steps (90 of 90 s), the tour that keeps nothing, the locked diagram and the
+  read-only tab, axe on the list of changes, and Show other cursors. Three that are one story each have more time (RT-02.4
+  twice, RT-07.7). Branch `test/long-tests` (#1603), for 1.0.0; no browser and no type check has run on it yet.
