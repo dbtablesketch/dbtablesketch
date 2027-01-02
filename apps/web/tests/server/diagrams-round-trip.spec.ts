@@ -117,6 +117,8 @@ test("SV-06.8 a table added, a column renamed and a table moved are saved to the
   expect(orderColumns.find((column) => column.id === "orders.note")?.name).toBe(renamedColumnName);
   const storedUsers = document.layout.tables.users!;
   expect(storedUsers).not.toMatchObject(usersStartPosition);
+  // Where the canvas showed it when it was let go.
+  expect(storedUsers).toMatchObject(movedUsers);
 
   await page.reload();
   await expect(page.getByTestId("editor-title")).toHaveText("Online shop");

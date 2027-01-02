@@ -1279,6 +1279,12 @@
         const position = guided ?? internal?.internals.positionAbsolute ?? node.position;
         return { id: node.id, x: position.x, y: position.y };
       });
+    // Svelte Flow has just put a table that a guide held on its own place on the grid. Back at once, so
+    // that it does not jump there and back while the core takes the move.
+    const guidedPlace = moves.find((move) => move.id === guidedDrag?.id);
+    if (guidedPlace) {
+      flow.updateNode(guidedPlace.id, { position: { x: guidedPlace.x, y: guidedPlace.y } });
+    }
     await saveDraggedPlaces(moves);
   };
 

@@ -219,6 +219,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - In Firefox, the app deletes the files of its old versions once no tab uses them. Before, each new version took more room in the browser.
 - On a server, a diagram saved from Safari gets its picture on the card in the list too. Before, Safari could not write the picture in the one format the server took.
 - In Safari, tables you copy are also on the clipboard as DBML, for a text editor or a chat, and Copy DBML link copies the link. Before, Safari could refuse both.
+- A table that you let go where a guide lines it up with another table stays there. Before, it could jump to the grid and back for a moment.
 - A line that you shape by its handles, or bend, follows the pointer. Before, with Snap to grid on, it could stay more than a whole step behind.
 - A line stays selected when you let go of its handle beside it. Before, its handles and its options closed.
 - An answer over 10 MB, pasted into Take to your AI, is refused at once. Before, the newest Chrome could stand still for minutes.
