@@ -541,3 +541,6 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   counts of the status bar in place of its whole text. Browser tests and the speed budgets have not run with it yet.
 - 2027-01-02: Merged every feature tested on each platform (#1608); archived. What it opened is ticked, and the finished
   features are Accepted in the release pull request of `1.0.0-beta.1`: 1469 / 1469, 337 / 340.
+- 2027-01-02: WS-03.2 failed in the website's build on #1624: the docs' sidebar has the top menu's links first, and Sponsor is
+  one of them since `972309b2a`. The test leaves both out by their addresses, Sponsor and the app. No other test lists or
+  counts the links of the header or the sidebar.

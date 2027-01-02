@@ -104,16 +104,20 @@ test.describe("Pages site", () => {
     const pageOrder = docsPageOrder(wikiFolder);
     const sidebarOrder = sidebarLinkOrder(wikiFolder).map((path) => `${checkoutPath}${path}`);
     expect(pageOrder.length).toBeGreaterThan(1);
+    // What the docs' sidebar takes over from the top menu of the site (layout.shared.tsx).
+    const topMenuLinks = new Set<string | null>(
+      ["/sponsor/", "/app/"].map((path) => `${checkoutPath}${path}`),
+    );
 
     for (const docsPath of pageOrder) {
       await page.goto(`${checkoutPath}${docsPath}`);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
-      // The sidebar lists the meta.json entries in order, after the app link from the header.
+      // The sidebar lists the meta.json entries in order, after the links of the top menu.
       const sidebarLinks = await page
         .locator(`#nd-sidebar a[data-active][href^="${checkoutPath}/"]`)
         .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
-      expect(sidebarLinks.filter((href) => href !== `${checkoutPath}/app/`)).toEqual(sidebarOrder);
+      expect(sidebarLinks.filter((href) => !topMenuLinks.has(href))).toEqual(sidebarOrder);
 
       // The table of contents lists the page's second-level headings.
       const tableOfContents = page.locator("#nd-toc");
