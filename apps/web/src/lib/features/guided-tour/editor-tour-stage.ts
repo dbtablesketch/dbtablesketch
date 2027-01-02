@@ -36,8 +36,12 @@ export function createEditorTourStage({
   viewport,
   index,
 }: OpenEditor): TourStage {
-  /** What the canvas showed before the tour moved it; kept until it is back there. */
-  let areaBefore: ReturnType<ViewportState["viewRect"]> | null = null;
+  /**
+   * Where the canvas was before the tour moved it; kept until it is back there. Not the area it showed:
+   * right after another step the canvas may not have heard of its new size yet, and the area of the old
+   * size comes back at another zoom.
+   */
+  let viewBefore: ReturnType<ViewportState["viewToKeep"]> | null = null;
   let latestMove = 0;
 
   /** Moves the canvas once it has its size, unless a later move was asked for by then. */
@@ -75,7 +79,7 @@ export function createEditorTourStage({
     },
 
     showRelationship() {
-      areaBefore ??= viewport.viewRect();
+      viewBefore ??= viewport.viewToKeep();
       return {
         ready: moveCanvas(() => {
           const linkedTableIds = index.tables
@@ -88,9 +92,9 @@ export function createEditorTourStage({
         }),
         putBack() {
           void moveCanvas(() => {
-            if (areaBefore !== null) {
-              viewport.showArea(areaBefore);
-              areaBefore = null;
+            if (viewBefore !== null) {
+              viewport.showView(viewBefore);
+              viewBefore = null;
             }
           });
         },

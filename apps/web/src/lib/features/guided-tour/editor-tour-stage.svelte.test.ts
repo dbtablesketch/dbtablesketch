@@ -125,6 +125,18 @@ test("NV-10.4 going quickly back and forth still ends where the canvas was", asy
   expect(viewport.zoom).toBeCloseTo(startView.zoom, 5);
 });
 
+test("NV-10.4 the canvas goes back to its zoom when it hears of its size only after the step began", async () => {
+  const { viewport, stage } = openEditor(360);
+  viewport.resize(700, 540);
+  const showing = stage.show("relationship");
+  viewport.resize(800, 600);
+  await showing;
+  expect(viewport.zoom).not.toBeCloseTo(startView.zoom, 5);
+  stage.restore();
+  await waitForMoves();
+  expect(viewOf(viewport)).toEqual(startView);
+});
+
 test("NV-10.4 a diagram whose tables were deleted has nothing to select or to move to", async () => {
   const { viewport, selection, stage, index } = openEditor(1440);
   selection.select("payments-id");
