@@ -513,3 +513,7 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   is ticked too, since its tests passed on `develop` (run 53239675311): 1465 / 1466. DR-04.5 waits for the next beta.
 - 2027-01-02: `0.1.0-beta.5` is out, so the 18 features that shipped in it with every criterion ticked are Accepted:
   336 / 340, three more are dropped. Only DR-04 is open, for DR-04.5.
+- 2027-01-02: The conformance check of an import's progress and cancel (CR-04.3) no longer depends on the machine's speed
+  (#310). It failed once on #1622: it counted 500 timer turns, about half a second, and blamed the import when a busy worker
+  had not answered by then. It now waits for the event or the import's answer, and an import that ends before its `cancel`
+  arrives is tried again, five in all. No core changed: each posts its first `progress` before any work.
