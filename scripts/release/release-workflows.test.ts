@@ -179,6 +179,14 @@ describe("release workflows", () => {
     }
   });
 
+  test("DR-04.1 the description, which the pr check's rules refuse or not, is written in a dry run too", () => {
+    const print = stepsOf(readWorkflow("release-prepare"), "prepare").find(
+      (step) => step.id === "print",
+    );
+    expect(print?.if).toBeUndefined();
+    expect(print?.run).toContain('release.ts release-description "$VERSION" >');
+  });
+
   test("DR-08.3 Prepare release adds the diagram file of the version it makes", () => {
     const steps = stepsOf(readWorkflow("release-prepare"), "prepare");
     const versionRun = steps.find((step) => step.id === "version")?.run ?? "";

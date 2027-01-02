@@ -9,6 +9,7 @@ import {
   findNextReleaseNumber,
   findReleaseBlockers,
   findReleaseBodyDifferences,
+  findReleasePullRequestProblems,
   findUnfinishedFeatures,
   findUnpassedWorkflows,
   findUnpublishedVersion,
@@ -119,6 +120,39 @@ describe("Prepare release: the pull request", () => {
     expect(description).toContain("The release notes are 65537 characters");
     expect(description).toContain("`CHANGELOG.md`");
     expect(description.length).toBeLessThan(500);
+  });
+
+  test("DR-04.1 the description alone says a hosted AI service where the notes name one", () => {
+    const notes = (services: string) => `- An assistant answers questions. It uses ${services}.`;
+    for (const services of [
+      "OpenAI",
+      "OpenAI or Anthropic",
+      "OpenAI, Anthropic",
+      "Anthropic, and OpenAI",
+    ]) {
+      expect(releasePullRequestDescription(notes(services), "0.1.0-beta.5")).toBe(
+        notes("a hosted AI service"),
+      );
+    }
+    const named = notes("OpenAI, Anthropic or a model of your own");
+    expect(releasePullRequestDescription(named, "0.1.0-beta.5")).toBe(
+      notes("a hosted AI service or a model of your own"),
+    );
+    expect(readReleaseBody(`## [Unreleased]\n\n${named}\n`, "0.1.0-beta.5")).toBe(named);
+  });
+
+  test("DR-04.1 a title or description the pr check would refuse is found before the pull request", () => {
+    const { title } = planReleasePullRequest("0.1.0-beta.5", 5);
+    const named = "- It uses OpenAI, Anthropic or a model of your own.";
+    expect(findReleasePullRequestProblems(title, named)).toEqual([
+      "Title or description: the name of an AI tool",
+    ]);
+    expect(
+      findReleasePullRequestProblems(title, releasePullRequestDescription(named, "0.1.0-beta.5")),
+    ).toEqual([]);
+    expect(findReleasePullRequestProblems("Release 0.1.0-beta.5", unreleasedSection)).toEqual([
+      'Title: "Release 0.1.0-beta.5" does not follow the commit format (feat:[#12] summary)',
+    ]);
   });
 
   test("DR-04.1 empty notes are refused", () => {

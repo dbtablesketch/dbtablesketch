@@ -95,6 +95,9 @@ export async function uncoverFromRightPanel(
   if (!isWebKit(page) && !(isFirefox(page) && isRealCanvas)) {
     return;
   }
+  // A menu that fades out still keeps the pointer from the whole page. What is under a point is then
+  // wrong: the status bar lets it through to the table behind it, and a turn of the wheel is lost.
+  await expect(page.locator("body")).not.toHaveCSS("pointer-events", "none");
   const isCovered = await target.evaluate(
     (element, { isOnRealCanvas, clicked }) => {
       const box = element.getBoundingClientRect();

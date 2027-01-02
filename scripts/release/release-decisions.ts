@@ -2,6 +2,7 @@
 // (docs/plans/08-releases.md, Workflows; docs/plans/archive/release-workflows/release-design.md).
 // `release.ts` reads the repository and GitHub, then asks these functions what to do.
 import type { StatusRow } from "../acceptance";
+import { pullRequestProblems } from "../ci/pr-check";
 import { formatVersion, parseVersion, releaseNotes } from "../version";
 
 /** A pull request a release workflow opens. */
@@ -242,19 +243,37 @@ export function releaseBodyProblem(body: string): string | null {
   return null;
 }
 
+const hostedAiService = "(?:OpenAI|Anthropic)";
+/** One AI service's name, or a list of them such as "OpenAI, Anthropic" or "OpenAI or Anthropic". */
+const hostedAiServices = new RegExp(
+  String.raw`\b${hostedAiService}\b(?:(?:,? (?:or|and) |, )${hostedAiService}\b)*`,
+  "g",
+);
+
 /**
- * The release pull request's description (DR-04.1): the notes word for word, or, when they are
- * longer than a description may be, where to read them. The published release has them whole.
+ * The release pull request's description (DR-04.1): the notes, or, when they are longer than a
+ * description may be, where to read them. A pull request never names an AI service
+ * (`scripts/ci/pr-check.ts`), so the description says "a hosted AI service" where the notes name
+ * one. The changelog and the published release keep the notes word for word.
  */
 export function releasePullRequestDescription(body: string, version: string): string {
-  if (body.length <= pullRequestBodyLimit) {
-    return body;
+  const description = body.replace(hostedAiServices, "a hosted AI service");
+  if (description.length <= pullRequestBodyLimit) {
+    return description;
   }
   return [
     `Release ${version}.`,
     "",
     `The release notes are ${body.length} characters, more than a pull request description can hold. They are in \`CHANGELOG.md\` on this branch, and the published release has them word for word.`,
   ].join("\n");
+}
+
+/**
+ * Why the `pr` check would fail on the release pull request (DR-04.1). Prepare release asks before
+ * it opens one, in the dry run too. The title is also the message of its only commit.
+ */
+export function findReleasePullRequestProblems(title: string, description: string): string[] {
+  return pullRequestProblems({ title, author: "", body: description, commits: [] });
 }
 
 /** The workflows that act on the version in the code once CI passed on it. */

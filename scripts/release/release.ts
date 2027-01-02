@@ -36,6 +36,7 @@ import {
   findNextReleaseNumber,
   findReleaseBlockers,
   findReleaseBodyDifferences,
+  findReleasePullRequestProblems,
   findUnfinishedFeatures,
   findUnpassedWorkflows,
   findUnpublishedVersion,
@@ -199,6 +200,22 @@ function printReleasePullRequest(version: string): void {
   console.log(JSON.stringify(releasePullRequest));
 }
 
+/** DR-04.1: prints the description, or refuses the release when the `pr` check would. */
+function printReleaseDescription(version: string): void {
+  const description = releasePullRequestDescription(
+    readReleaseBody(readRepositoryFile("CHANGELOG.md"), version),
+    version,
+  );
+  const { title } = planReleasePullRequest(version, findNextReleaseNumber(readTagNames()));
+  const problems = findReleasePullRequestProblems(title, description);
+  if (problems.length > 0) {
+    throw new ReleaseRefused(
+      `The release is refused, since the pr check would fail on its pull request: ${problems.join("; ")}`,
+    );
+  }
+  console.log(description);
+}
+
 function printPublishTrigger(): void {
   const publishRun = decidePublishRun({
     eventName: process.env.GITHUB_EVENT_NAME ?? "",
@@ -293,16 +310,9 @@ async function main(args: string[]): Promise<void> {
         readReleaseBody(readRepositoryFile("CHANGELOG.md"), requireVersionArgument(rest[0])),
       );
       return;
-    case "release-description": {
-      const version = requireVersionArgument(rest[0]);
-      console.log(
-        releasePullRequestDescription(
-          readReleaseBody(readRepositoryFile("CHANGELOG.md"), version),
-          version,
-        ),
-      );
+    case "release-description":
+      printReleaseDescription(requireVersionArgument(rest[0]));
       return;
-    }
     case "release-pull-request":
       printReleasePullRequest(requireVersionArgument(rest[0]));
       return;

@@ -3,8 +3,9 @@
 # a release is in progress, and refuses `stable` while a feature of Phase 0 to Phase 4b is neither
 # Accepted nor Dropped (DR-08.4); otherwise it writes the next version into every version copy and
 # opens `chore:[REL-N] release <version>` from `release/v<version>` into develop, with the
-# release notes (the [Unreleased] section for a beta) word for word as its description, or with
-# where to read them when they are longer than a description may be.
+# release notes (the [Unreleased] section for a beta) as its description, or with where to read
+# them when they are longer than a description may be. The description says "a hosted AI service"
+# where the notes name one, since the `pr` check refuses the name.
 # Merging that pull request lets Publish beta (or, for a stable, Promote stable) take over.
 #
 # `dry_run` (the default) only prints the version, the notes and the pull request plan.
@@ -89,7 +90,8 @@ jobs:
         env:
           BUMP: ${{ inputs.bump }}
       # The whole dry run: the version, the notes, the pull request plan and the changed files.
-      # The plan refuses notes past the limit of a release, never cuts them.
+      # The plan refuses notes past the limit of a release, never cuts them, and the description
+      # refuses a title or a text that the `pr` check (scripts/ci/pr-check.ts) would refuse.
       - name: Print the version, the release notes and the pull request
         id: print
         run: |
