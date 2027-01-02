@@ -60,6 +60,20 @@ describe("the answer in the dialog", () => {
     expect(answer.finding).toBeNull();
   });
 
+  test("AI-10.5 a text above 10 MB is refused at once, and the one before stays", () => {
+    const { answer, ports } = openAnswer();
+    answer.text = answerText;
+    answer.text = "a".repeat(10 * 1024 * 1024 + 1);
+    expect(answer.text).toBe(answerText);
+    expect(answer.finding).toEqual({
+      kind: "refused",
+      reason: "This answer is over the limit of 10 MB.",
+    });
+    expect(ports.review).not.toHaveBeenCalled();
+    answer.text = "Something else";
+    expect(answer.finding).toBeNull();
+  });
+
   test("AI-10.5 refused changes give the reason, until the text is another one", async () => {
     const { answer, endReview } = openAnswer();
     answer.text = answerText;

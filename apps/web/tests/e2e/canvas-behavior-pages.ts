@@ -4,7 +4,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
-import { isWebKit } from "./browser-abilities";
+import { isFirefox, isWebKit } from "./browser-abilities";
 import {
   closeIssuesPanel,
   openFixtureFile,
@@ -79,20 +79,30 @@ export const tableNames = (page: Page) =>
   page.locator("[data-table-node] [data-testid=table-name]");
 
 /**
- * Moves the canvas until an object that the right panel covers is in its middle, as a person would
- * before a click. Only WebKit needs it: with the others Playwright's click scrolls the canvas to the
- * object for a moment.
+ * Moves the canvas until an object that is covered or out of view is in its middle, as a person would
+ * before a click. Chromium does not need it: Playwright's click scrolls the canvas to the object for a
+ * moment there. In Firefox the real canvas is scrolled back before the click, which then lands on
+ * another table.
  */
 export async function uncoverFromRightPanel(target: Locator): Promise<void> {
   const page = target.page();
-  if (!isWebKit(page)) {
+  const isInFirefox = isFirefox(page);
+  // The preview's canvas is an ordinary scroll area, which Firefox's click scrolls as well.
+  if (!isWebKit(page) && !(isInFirefox && (await page.locator(".svelte-flow").count()) > 0)) {
     return;
   }
-  const isCovered = await target.evaluate((element) => {
+  const isCovered = await target.evaluate((element, mayBeAnywhere) => {
     const box = element.getBoundingClientRect();
     const onTop = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-    return onTop !== null && onTop.closest("[data-editor-region=right-panel]") !== null;
-  });
+    if (!mayBeAnywhere) {
+      return onTop !== null && onTop.closest("[data-editor-region=right-panel]") !== null;
+    }
+    return (
+      onTop === null ||
+      onTop.closest("[data-editor-region=canvas]") === null ||
+      onTop.closest("[data-minimap], [role=toolbar]") !== null
+    );
+  }, isInFirefox);
   if (!isCovered) {
     return;
   }
@@ -100,7 +110,10 @@ export async function uncoverFromRightPanel(target: Locator): Promise<void> {
   const targetMiddle = await centerOf(target);
   const start = await emptyCanvasPoint(page);
   await page.mouse.move(start.x, start.y);
-  await page.mouse.wheel(Math.round(targetMiddle.x - canvasMiddle.x), 0);
+  await page.mouse.wheel(
+    Math.round(targetMiddle.x - canvasMiddle.x),
+    isInFirefox ? Math.round(targetMiddle.y - canvasMiddle.y) : 0,
+  );
   await waitUntilStill(target);
 }
 
@@ -202,7 +215,10 @@ export async function exposedLinePoint(
   relationshipId: string,
 ): Promise<{ x: number; y: number }> {
   for (let share = 0.1; share < 0.95; share += 0.05) {
-    const point = await linePoint(page, relationshipId, share);
+    const { x: lineX, y: lineY } = await linePoint(page, relationshipId, share);
+    // A whole pixel, as a mouse has it: Firefox and WebKit cut a fraction off, and the pixel before
+    // may be a table's.
+    const point = { x: Math.round(lineX), y: Math.round(lineY) };
     const isOnTop = await lineHitPath(page, relationshipId).evaluate(
       (element, { x, y }) => document.elementFromPoint(x, y) === element,
       point,

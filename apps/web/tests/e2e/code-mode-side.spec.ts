@@ -4,7 +4,7 @@
 // look.
 import { expect, test, type Page } from "@playwright/test";
 
-import { pressTab } from "./browser-abilities";
+import { pressTab, withinWindow } from "./browser-abilities";
 import { boxOf, card, openSample, sides, waitUntilStill } from "./canvas-behavior-pages";
 import {
   canvasRegion,
@@ -54,7 +54,8 @@ async function dragDividerBy(page: Page, distance: number): Promise<void> {
   const middle = { x: x + width / 2, y: y + height / 2 };
   await page.mouse.move(middle.x, middle.y);
   await page.mouse.down();
-  await page.mouse.move(middle.x + distance, middle.y, { steps: 5 });
+  const end = withinWindow(page, { x: middle.x + distance, y: middle.y });
+  await page.mouse.move(end.x, end.y, { steps: 5 });
   await page.mouse.up();
 }
 

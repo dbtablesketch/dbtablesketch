@@ -932,7 +932,9 @@ for (const side of sides) {
         x: (original[2]!.x + original[3]!.x) / 2,
         y: original[2]!.y,
       });
-      await dragBy(page, middleRun, { x: 30, y: -50 });
+      // Let go far beside the line, over empty canvas, it stays selected.
+      await dragBy(page, middleRun, { x: -250, y: -50 });
+      await expect(page.locator("[data-line-corner]")).toHaveCount(4);
       await expect
         .poll(async () => original[2]!.y - (await lineCornersOnScreen(page, relationshipId))[2]!.y)
         .toBeGreaterThan(50 - grid);
@@ -1635,8 +1637,15 @@ for (const side of sides) {
       await openSample(page, side);
       await uncoverLowerRightTables(page);
       await lockFromMenu(page, "products");
-      // In diagram units, since the view may move on the way.
-      const placeOfProducts = () => rectangleOf(page.locator('[data-minimap-table="products"]'));
+      // From a table that nothing moves, since the view may move on the way.
+      const placeOfProducts = async () => {
+        const products = await boxOf(card(page, "products"));
+        const orders = await boxOf(card(page, "orders"));
+        return {
+          x: Math.round(products.x - orders.x),
+          y: Math.round(products.y - orders.y),
+        };
+      };
       const productsBefore = await placeOfProducts();
       await clickHeader(page, "users");
       await clickHeader(page, "products", ["Shift"]);

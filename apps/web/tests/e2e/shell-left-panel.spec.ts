@@ -2,6 +2,7 @@
 // and remembered after a reload. Both pages render the same panel over the same layout state.
 import { expect, test, type Page } from "@playwright/test";
 
+import { withinWindow } from "./browser-abilities";
 import { boxOf, openSample, sides, type Side } from "./canvas-behavior-pages";
 
 const panel = (page: Page) => page.getByRole("complementary", { name: "Left panel" });
@@ -59,7 +60,8 @@ for (const side of sides) {
     const widenedBox = await boxOf(resizeHandle(page));
     await page.mouse.move(widenedBox.x + widenedBox.width / 2, handleY);
     await page.mouse.down();
-    await page.mouse.move(widenedBox.x + 900, handleY, { steps: 5 });
+    const farRight = withinWindow(page, { x: widenedBox.x + 900, y: handleY });
+    await page.mouse.move(farRight.x, farRight.y, { steps: 5 });
     await page.mouse.up();
     await expect(resizeHandle(page)).toHaveAttribute("aria-valuenow", "560");
 

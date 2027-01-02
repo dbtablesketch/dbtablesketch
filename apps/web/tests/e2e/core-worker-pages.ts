@@ -2,18 +2,25 @@
 import { expect, type Page, type Worker } from "@playwright/test";
 
 /**
- * Whether a worker may be the core: once the app has kept the workers' scripts (PG-10.2) the core
- * and its import worker both start from a Blob URL, the core first.
+ * Whether a worker is the core, by the name the app gives it: once the app has kept the workers'
+ * scripts (PG-10.2) the core and its import worker both start from a Blob URL, and Firefox lists them
+ * in any order.
  */
-function isCoreWorkerUrl(url: string): boolean {
-  return url.includes("core-worker") || url.startsWith("blob:");
+function isCoreWorker(worker: Worker): Promise<boolean> {
+  return worker.evaluate(() => self.name === "dbtablesketch-core");
 }
 
 /** The editor's core worker; `other` skips a worker that crashed before. */
 export async function coreWorkerOf(page: Page, other?: Worker): Promise<Worker> {
   let coreWorker: Worker | undefined;
   await expect(async () => {
-    coreWorker = page.workers().find((worker) => isCoreWorkerUrl(worker.url()) && worker !== other);
+    coreWorker = undefined;
+    for (const worker of page.workers()) {
+      if (worker !== other && (await isCoreWorker(worker))) {
+        coreWorker = worker;
+        break;
+      }
+    }
     expect(coreWorker).toBeDefined();
   }).toPass();
   return coreWorker!;

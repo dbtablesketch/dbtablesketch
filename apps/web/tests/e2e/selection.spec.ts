@@ -14,6 +14,7 @@ import {
   tableCount,
   tableNames,
   uncoverLowerRightTables,
+  waitForMenuFocus,
 } from "./canvas-behavior-pages";
 import { chooseMenuItem } from "./canvas-diagrams";
 import { allowClipboard, readClipboardText } from "./clipboard-steps";
@@ -256,6 +257,7 @@ test.describe("selection and editing on the real canvas", () => {
     await expect(menu(page).getByRole("menuitem", { name: /^Copy/ })).toContainText(/C$/);
     await expect(menu(page).getByRole("menuitem", { name: /^Duplicate/ })).toContainText(/D$/);
     // Arrow keys and Enter: Rename is first and opens the name in the Tables list.
+    await waitForMenuFocus(menu(page));
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     await expect(menu(page)).toHaveCount(0);

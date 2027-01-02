@@ -21,6 +21,18 @@ export async function pressTab(page: Page, direction: "forward" | "backward" = "
 }
 
 /**
+ * A point as near as the page's window has it. Playwright's Firefox reports a mouse that is outside the
+ * window at another place than where it went.
+ */
+export function withinWindow(
+  page: Page,
+  { x, y }: { x: number; y: number },
+): { x: number; y: number } {
+  const { width, height } = page.viewportSize()!;
+  return { x: Math.min(Math.max(x, 1), width - 2), y: Math.min(Math.max(y, 1), height - 2) };
+}
+
+/**
  * Backspace, for a test that presses it where it does nothing. Playwright's WebKit then goes one page
  * back, which Safari itself does not.
  */

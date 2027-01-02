@@ -40,6 +40,7 @@
     type ManualRoute,
     type RouteSegment,
   } from "#lib/features/canvas-ui/manual-route.ts";
+  import { swallowNextClick } from "#lib/features/canvas-ui/drag-end-click.ts";
   import type { Point } from "#lib/features/canvas-ui/route-geometry.ts";
   import RouteHandles from "#lib/features/canvas-ui/route-handles.svelte";
   import {
@@ -209,6 +210,14 @@
   const dragThreshold = 3;
 
   /**
+   * Where the pointer is in the diagram, not snapped to the grid: what is dragged is snapped once, or
+   * it would end up to a whole step away from the pointer.
+   */
+  function pointOnCanvas({ clientX, clientY }: ScreenPointer): Point {
+    return flow.screenToFlowPosition({ x: clientX, y: clientY }, { snapToGrid: false });
+  }
+
+  /**
    * Starts a click or a drag on the line or its grip. The pointer is followed on the window, so
    * the gesture goes on when the edge is drawn again (it becomes selected on the first move).
    */
@@ -224,7 +233,7 @@
       return;
     }
     const relationshipId = id;
-    const startFlow = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    const startFlow = pointOnCanvas(event);
     const current = bend ?? { dx: 0, dy: 0 };
     // From the line, the point starts where the line was grabbed, so it is pulled from there.
     const startBend: BendOffset = isFromGrip
@@ -257,10 +266,7 @@
     };
     /** The bend follows the pointer in diagram units, so also while the view scrolls. */
     const bendTo = (screenPointer: ScreenPointer) => {
-      const pointer = flow.screenToFlowPosition({
-        x: screenPointer.clientX,
-        y: screenPointer.clientY,
-      });
+      const pointer = pointOnCanvas(screenPointer);
       canvas.liveBend = {
         relationshipId,
         bend: {
@@ -280,6 +286,10 @@
         return;
       }
       stop();
+      if (hasMoved) {
+        // Let go beside the line, it would be a click on the empty canvas, which deselects the line.
+        swallowNextClick();
+      }
       const liveBend = canvas.liveBend;
       if (!hasMoved || liveBend?.relationshipId !== relationshipId) {
         canvas.callbacks.selectRelationship(relationshipId);
@@ -318,7 +328,7 @@
     }
     const relationshipId = id;
     const startRoute = handleRoute;
-    const startFlow = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    const startFlow = pointOnCanvas(event);
     const startClient = { x: event.clientX, y: event.clientY };
     const pointerId = event.pointerId;
     let hasMoved = false;
@@ -345,10 +355,7 @@
       if (!route) {
         return;
       }
-      const pointer = flow.screenToFlowPosition({
-        x: screenPointer.clientX,
-        y: screenPointer.clientY,
-      });
+      const pointer = pointOnCanvas(screenPointer);
       const target = {
         x: layout.snap(handleStart.x + pointer.x - startFlow.x),
         y: layout.snap(handleStart.y + pointer.y - startFlow.y),
@@ -373,6 +380,9 @@
         return;
       }
       stop();
+      if (hasMoved) {
+        swallowNextClick();
+      }
       const liveRoute = canvas.liveRoute;
       if (!hasMoved || liveRoute?.relationshipId !== relationshipId || !route) {
         return;

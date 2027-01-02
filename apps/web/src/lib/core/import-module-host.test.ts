@@ -6,6 +6,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  crashReasonOf,
   exportFailureAfterWorkerStop,
   exportLoadFailureMessage,
   exportTimedOutFailureJson,
@@ -376,6 +377,13 @@ describe("in-worker import module host", () => {
       { kind: "working", done: 3, total: 9 },
       { kind: "crashed", statementIndex: 4, reason: "it is nested too deeply to read here" },
     ]);
+  });
+
+  test("CR-04.7 Firefox's own error for a full stack gives the same reason", () => {
+    const tooMuchRecursion = Object.assign(new Error("too much recursion"), {
+      name: "InternalError",
+    });
+    expect(crashReasonOf(tooMuchRecursion)).toBe("it is nested too deeply to read here");
   });
 
   test("CR-04.7 after a crash every other parse stops without a step and no new parse starts", async () => {

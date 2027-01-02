@@ -50,12 +50,17 @@ async function focusStop(page: Page): Promise<FocusStop | null> {
           ].join(" ");
         })
         .join(" | ");
+    // A card draws the ring for the button that covers it (the templates).
+    const looksOf = (element: HTMLElement) => {
+      const card = element.closest<HTMLElement>("[data-template]");
+      return card ? `${lookOf(element)} / ${lookOf(card)}` : lookOf(element);
+    };
     let looksFocused = hasOutline;
     if (!isRegionItself) {
       // A region gives up its tabindex when it loses focus, so only other stops are compared.
-      const focusedLook = lookOf(focused);
+      const focusedLook = looksOf(focused);
       focused.blur();
-      const unfocusedLook = lookOf(focused);
+      const unfocusedLook = looksOf(focused);
       focused.focus({ preventScroll: true });
       looksFocused = focusedLook !== unfocusedLook;
     }

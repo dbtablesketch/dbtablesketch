@@ -387,6 +387,11 @@ test.describe("axe on every screen", () => {
     await inBothThemes(page, () => expectNoAxeViolations(page, "compare mode"));
     await page.getByRole("button", { name: "Next change" }).click();
     await inBothThemes(page, () => expectNoAxeViolations(page, "compare mode at a change"));
+  });
+
+  test("TH-04.4 the list of changes on the design preview", async ({ page }) => {
+    await page.goto(`${basePath}/d/online-shop?compare=first-draft`);
+    await expectComparison(page, "First draft");
     await compareView(page, "List").click();
     await expect(changeList(page)).toBeVisible();
     await inBothThemes(page, () => expectNoAxeViolations(page, "the list of changes"));

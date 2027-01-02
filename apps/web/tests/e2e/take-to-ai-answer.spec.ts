@@ -260,13 +260,14 @@ test("AI-10.5 an answer above 10 MB is refused with a message", async ({ page })
   test.slow();
   await openShop(page, "real");
   await openTakeToAi(page);
+  await answerField(page).fill("The answer before");
   // Set at once, since typing or pasting so much through the test's connection takes long.
   await answerField(page).evaluate((field: HTMLTextAreaElement) => {
     field.value = `${"A line of words.\n".repeat((10 * 1024 * 1024) / 17 + 1)}`;
     field.dispatchEvent(new InputEvent("input", { bubbles: true }));
   });
-  await showChanges(page).click();
   await expect(answerFinding(page)).toHaveText("This answer is over the limit of 10 MB.");
+  await expect(answerField(page)).toHaveValue("The answer before");
   await expect(changeReview(page)).toHaveCount(0);
 });
 

@@ -2,6 +2,8 @@
 // and stays a click otherwise. All of it is taken on the window, so the drag goes on wherever the pointer
 // is, and the canvas under it neither pans nor moves a table.
 
+import { swallowNextClick } from "#lib/features/canvas-ui/drag-end-click.ts";
+
 /** In pixels of the window, as a pointer event has it. */
 export type PointerPlace = { clientX: number; clientY: number };
 
@@ -16,29 +18,7 @@ export type PinDragPorts = {
 /** How far a press moves, in pixels, before it is a drag, as on the canvas. */
 const dragPixels = 4;
 
-/** How long the click that a browser makes of the end of a drag is waited for. */
-const clickMilliseconds = 300;
-
 const options = { capture: true };
-
-/** The end of a drag is no click on the pin, which would open it. A key's click has the `detail` 0. */
-function swallowNextClick(): void {
-  function stop() {
-    clearTimeout(timer);
-    window.removeEventListener("click", swallow, options);
-    window.removeEventListener("pointerdown", stop, options);
-  }
-  function swallow(event: MouseEvent) {
-    if (event.detail > 0) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      stop();
-    }
-  }
-  const timer = setTimeout(stop, clickMilliseconds);
-  window.addEventListener("click", swallow, options);
-  window.addEventListener("pointerdown", stop, options);
-}
 
 /** Follows a press on a pin until it is let go. Answers what ends the drag without a drop. */
 export function followPinPress(press: PointerEvent, ports: PinDragPorts): () => void {
@@ -76,6 +56,7 @@ export function followPinPress(press: PointerEvent, ports: PinDragPorts): () => 
     }
     stopListening();
     if (state !== "pressed") {
+      // It would open the pin.
       swallowNextClick();
     }
     if (isDragging()) {
