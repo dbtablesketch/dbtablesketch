@@ -596,3 +596,8 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   closer below 1024 px, Present is an icon there, the follower count is from 1024 px on, and the words of the lock and the
   badges are from 1280 px on. `top-bar-fit.spec.ts` checks it at each breakpoint; it has not run yet. When #1608 comes in,
   keep this branch's line in `menu-bar.svelte`: it has that branch's spacing, and a closer one on phones.
+- 2027-01-02: The third failure of that run (PF-04.1, `pictures-speed.spec.ts`) was a 59 ms task without any script and with
+  nothing done for a picture in it; no change of this branch touches the pictures. The test counted too much: every letter
+  typed in the code (`DIV.oninput`, nine tasks of earlier logs), and the page's own styling and painting. Neither counts now;
+  the limit and the tries are the same. What the 59 ms were is not known: the log did not keep it, and if they were the
+  browser clearing up after a picture they still count. The log now names the page's drawing and the garbage collections.
