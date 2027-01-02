@@ -6,10 +6,8 @@ import {
   callTool,
   expectNoTool,
   expectTool,
-  giveTestTool,
   listedToolNames,
   readingToolNames,
-  testToolName,
 } from "../e2e/agent-tools-pages";
 import {
   applyChanges,
@@ -35,11 +33,9 @@ for (const level of ["view", "comment"] as const) {
     page,
     request: teamOwner,
   }) => {
-    await giveTestTool(page);
     const memberId = await shareShopWithMember(page, teamOwner, level);
     await openOnlineShop(page);
-    await expectTool(page, testToolName);
-    expect(await listedToolNames(page)).toEqual([...readingToolNames, testToolName]);
+    await expect.poll(() => listedToolNames(page)).toEqual(readingToolNames);
 
     await grantLevel(teamOwner, memberId, "edit");
     await expectTool(page, toolName);

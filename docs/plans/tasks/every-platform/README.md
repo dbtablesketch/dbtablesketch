@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2027-01-02.
 - [x] Part 1 The app on Windows and macOS (2027-01-02; Platforms 53209968032 on f07fcc66 passed on Windows, two macOS jobs failed and are mended)
 - [ ] Part 2 Firefox and Safari (2027-01-02: written and joined with parts 3 and 4; its first runs in both browsers have to be read)
-- [ ] Part 3 The server on each system (2027-01-02: scripts and specs committed on `feat/every-platform-server`; joined here; the first run of `platforms-server.yml`, 53213399840, is open)
+- [ ] Part 3 The server on each system (2027-01-02: written and joined here; the first run of `platforms-server.yml`, 53213399840, failed in the docs commands on Windows and in all server tests, mended; the second run is open)
 - [ ] Part 4 Held for the release, and ready (2027-01-02: written and joined here; the branch triggers, the times of the runs and the pull request's text are left)
 
 ## Decisions

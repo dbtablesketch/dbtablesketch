@@ -7,14 +7,15 @@ import type { Page } from "@playwright/test";
 import { card, clickHeader, tableCount } from "../e2e/canvas-behavior-pages";
 import {
   applyChanges,
+  browserThatHandsOver,
   changeAsSomebodyElse,
   changeReview,
   closeReview,
   expectReview,
+  expectReviewOutcome,
   handOverChanges,
   reviewedTable,
   reviewNotice,
-  reviewOutcome,
   reviewRefusal,
   reviewRow,
 } from "../e2e/change-review-pages";
@@ -23,7 +24,7 @@ import { openOnlineShop, renameDiagram, storedDiagram, storedDocument } from "./
 import { openFollowedShopForAdmin, openShopForAdmin } from "./live-steps";
 import { expect, test } from "./server-fixture";
 
-test.use({ viewport: { width: 1600, height: 1000 } });
+test.use({ ...browserThatHandsOver, viewport: { width: 1600, height: 1000 } });
 
 const diagramHasChanged =
   "The diagram has changed. These are the changes made to the diagram as it is now.";
@@ -95,7 +96,7 @@ test("AI-07.3 AI-07.4 PR-03.6 it follows somebody else's changes, applies what i
 
   await applyChanges(page).click();
   await expect(changeReview(page)).toHaveCount(0);
-  expect(await reviewOutcome(page)).toEqual({ outcome: "applied" });
+  await expectReviewOutcome(page, "applied");
   // 17 tables, one deleted by the other person, one by the changes, and a new one.
   for (const openPage of [page, adminPage]) {
     await expect(tableCount(openPage)).toContainText(/(^|\D)16 tables/);
@@ -136,7 +137,7 @@ test("AI-07.3 changes that no longer fit say why in names, and fit again after t
   await expect(reviewRefusal(page)).toHaveCount(0);
   await expect(applyChanges(page)).toBeEnabled();
   await closeReview(page).click();
-  expect(await reviewOutcome(page)).toEqual({ outcome: "closed" });
+  await expectReviewOutcome(page, "closed");
   expect(await storedTableNames(page)).not.toContain("wishlists");
   await adminPage.context().close();
 });
