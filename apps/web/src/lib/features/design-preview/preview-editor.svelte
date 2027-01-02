@@ -22,7 +22,7 @@
   import { withSchemaPause } from "#lib/commands/schema-pause.ts";
   import {
     formatCodeShortcut,
-    isInMenuOrDialog,
+    isKeyOfMenuOrDialog,
     isTyping,
     isUsedByCodeEditor,
     matchesShortcut,
@@ -1523,7 +1523,7 @@
     }
     const hasModifier = event.metaKey || event.ctrlKey;
     const isTypingNow = isTyping(event.target);
-    if (isInMenuOrDialog(event.target)) {
+    if (isKeyOfMenuOrDialog(event)) {
       return;
     }
     // F6 and Shift+F6 move between the regions (TH-04.5), from text fields too.
@@ -1906,12 +1906,13 @@
         {/if}
         <button
           type="button"
-          class="mr-1 hidden items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none md:flex"
+          class="hidden items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none md:flex lg:mr-1"
           title={editorMessages.presentation.presentHint}
           onclick={() => editor.startPresenting()}
         >
-          <PresentationIcon aria-hidden="true" class="size-3.5" />{editorMessages.presentation
-            .present}
+          <PresentationIcon aria-hidden="true" class="size-3.5" /><span class="max-lg:sr-only"
+            >{editorMessages.presentation.present}</span
+          >
         </button>
         {#if access && loadShareControls}
           {#await loadShareControls() then { ShareMenu }}<ShareMenu

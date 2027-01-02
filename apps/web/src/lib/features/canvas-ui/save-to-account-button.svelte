@@ -21,7 +21,7 @@
 
 <button
   type="button"
-  class="mr-1 hidden items-center gap-1.5 rounded-md border border-blueprint/40 bg-blueprint-soft px-2.5 py-1 text-xs font-medium whitespace-nowrap text-blueprint hover:border-blueprint focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none disabled:cursor-not-allowed md:flex"
+  class="hidden items-center gap-1.5 rounded-md border border-blueprint/40 bg-blueprint-soft px-2.5 py-1 text-xs font-medium whitespace-nowrap text-blueprint hover:border-blueprint focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none disabled:cursor-not-allowed md:flex lg:mr-1"
   title={editorMessages.saveToAccount.hint}
   aria-label={label}
   aria-busy={isBusy}

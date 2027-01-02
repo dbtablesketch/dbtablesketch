@@ -21,7 +21,7 @@ Everybody who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
 - **One thing in each issue.** Look first whether somebody has reported it, and add to that one.
 - **No secrets:** no passwords, tokens, connection strings or real customer data.
 
-Every planned feature is an issue with an ID in its title, for example `(TB-11)`, grouped by [milestone](https://github.com/dbtablesketch/dbtablesketch/milestones). A thumbs up there tells us that you want it too.
+Every planned feature is an issue with an ID in its title, for example `(TB-11)`, grouped by [milestone](https://github.com/dbtablesketch/dbtablesketch/milestones). The [project board](https://github.com/orgs/dbtablesketch/projects/1) shows what is being built, what comes next and what is done. A thumbs up there tells us that you want it too.
 
 ## Build it yourself
 

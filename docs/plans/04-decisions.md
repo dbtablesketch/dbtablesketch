@@ -722,7 +722,9 @@ Phase 1, with linked files (PG-08.8, PG-09.5 to PG-09.8)
   2027-01-02, #1620). This replaces D5 of the saving plan, where a window asked
   where new diagrams are saved. Without a choice a new diagram opens unsaved,
   its work is kept as a recovery draft, and the first Save opens Save as, which
-  asks where. Preferences keeps where new diagrams are saved
+  asks where. Preferences keeps where new diagrams are saved. Until its first
+  change the tab's session remembers such a diagram when the page is left, not
+  a recovery draft, so a reload opens it and nothing lists it (PG-08.12)
 - Autosave (PG-17): a diagram saved to the browser or a linked file saves
   about a second after editing stops and at least every 20 seconds while
   editing goes on; on by default, switched off in the File menu. It never
@@ -2458,8 +2460,9 @@ as at many open source apps, with Open Source Collective as the host.
   `ghcr.io/dbtablesketch/dbtablesketch`, and the betas stay where they are. One rule,
   `imageNameOf` in `scripts/release/docker-tags.ts`, says which version is where
 - What keeps the old address: the `$id` of the file format's JSON Schema and the
-  namespace of a diagram inside an SVG, since files and tools out there have them, and
-  the project board, which belongs to the account `shibbirweb`
+  namespace of a diagram inside an SVG, since files and tools out there have them
+- The project board could not move with it, so the organization has a new one (#1619,
+  2027-01-02), and the old one of the account `shibbirweb` is closed
 - The steps are in `08-releases.md`, The move to the organization
 - What sponsors get: their name, or the name and logo of a company or brand, with a link,
   on `/sponsor/` and in `README.md`, if they want to be named and for as long as they

@@ -71,12 +71,16 @@ test("PG-04.3 PG-04.4 signed in, a link with changes opens a draft that only Sav
   expect(await diagramsOnServer(page)).toHaveLength(1);
 });
 
-test("PG-04.5 on the server a reload after a link opens no second diagram", async ({ page }) => {
+test("PG-04.5 PG-08.12 on the server a reload after a link opens the same draft", async ({
+  page,
+}) => {
   await setUpThroughApi(page.request);
   await page.goto(`/${linkHash("ddl", linkSql)}`);
   await expectLinkOpened(page);
+  const diagramAddress = page.url();
   await page.reload();
-  await expect(page.getByText("This diagram is not on this server")).toBeVisible();
+  await expectLinkOpened(page);
+  await expect(page).toHaveURL(diagramAddress);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Your diagrams", level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
