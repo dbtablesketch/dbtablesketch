@@ -253,6 +253,7 @@ in [HISTORY.md](HISTORY.md).
   criterion ticked but DR-04.5** (1465 / 1466): its tests pass, and the first beta published at the new address shows it
   (Publish beta goes on after the push to `develop`, and the release has its image and manifest). Next, by The way of a
   stable release in `08-releases.md`: a last beta, its features Accepted, the dry run of `stable`, then 1.0.0.
+  The docs' sentences about the time before 1.0.0 are changed on `docs/after-stable` (local, not in `develop`).
 - **Every feature is tested on each database engine** (#1602 for #1596, DR-08.7; plan in `archive/every-engine/`).
   A new feature that depends on the database gets a row in `engine-coverage.md`, and its check refuses an empty cell.
 - **The repository is at `dbtablesketch/dbtablesketch`** since 2027-01-02 (D43, #1616). Old links lead on, as long
