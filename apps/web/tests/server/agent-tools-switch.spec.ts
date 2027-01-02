@@ -75,31 +75,43 @@ test("MC-08.7 with the API turned off by the admin a visitor gets no tool, and w
   await visitor.context().close();
 });
 
-test("MC-08.7 a shared view, an embed and a snapshot offer nothing", async ({
-  page,
-  browser,
-  server,
-}) => {
-  await storeOnlineShop(page);
-  const shareId = await shareOnlineShop(page.request);
-  const snapshot = await page.request.post("/api/snapshots", {
+async function storeSnapshot(admin: APIRequestContext): Promise<string> {
+  const snapshot = await admin.post("/api/snapshots", {
     data: onlineShopText,
     headers: { "Content-Type": "application/json" },
   });
   expect(snapshot.status()).toBe(201);
-  const { snapshot_id: snapshotId } = (await snapshot.json()) as { snapshot_id: string };
+  return ((await snapshot.json()) as { snapshot_id: string }).snapshot_id;
+}
 
-  const visitor = await openVisitorPage(browser, server.origin);
-  await giveTestTool(visitor);
-  const scriptsWithToolCode = followToolCode(visitor);
-  await visitor.goto(`/s/${shareId}`);
-  await expectSharedView(visitor, "Online shop");
-  await expectNothingOffered(visitor, scriptsWithToolCode);
-  await visitor.goto(`/embed/${shareId}`);
-  await expectEmbed(visitor.mainFrame(), "Online shop");
-  await expectNothingOffered(visitor, scriptsWithToolCode);
-  await visitor.goto(`/snapshot/${snapshotId}`);
-  await expectSharedView(visitor, "Online shop");
-  await expectNothingOffered(visitor, scriptsWithToolCode);
-  await visitor.context().close();
-});
+const expectDrawnShop = (visitor: Page) => expectSharedView(visitor, "Online shop");
+
+for (const { name, addressOf, expectDrawn } of [
+  {
+    name: "a shared view",
+    addressOf: async (admin: APIRequestContext) => `/s/${await shareOnlineShop(admin)}`,
+    expectDrawn: expectDrawnShop,
+  },
+  {
+    name: "an embed",
+    addressOf: async (admin: APIRequestContext) => `/embed/${await shareOnlineShop(admin)}`,
+    expectDrawn: (visitor: Page) => expectEmbed(visitor.mainFrame(), "Online shop"),
+  },
+  {
+    name: "a snapshot",
+    addressOf: async (admin: APIRequestContext) => `/snapshot/${await storeSnapshot(admin)}`,
+    expectDrawn: expectDrawnShop,
+  },
+]) {
+  test(`MC-08.7 ${name} offers nothing`, async ({ page, browser, server }) => {
+    await storeOnlineShop(page);
+    const address = await addressOf(page.request);
+    const visitor = await openVisitorPage(browser, server.origin);
+    await giveTestTool(visitor);
+    const scriptsWithToolCode = followToolCode(visitor);
+    await visitor.goto(address);
+    await expectDrawn(visitor);
+    await expectNothingOffered(visitor, scriptsWithToolCode);
+    await visitor.context().close();
+  });
+}

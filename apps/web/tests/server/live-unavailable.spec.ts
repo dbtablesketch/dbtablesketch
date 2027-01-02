@@ -61,11 +61,25 @@ test("RT-07.7 behind a proxy without WebSockets changes are saved whole, with on
   expect(await storedDiagram(page)).toEqual({ revision: 2, name: "Corner shop" });
   expect(wholeSaves).toHaveLength(1);
   await expect(title(page)).toHaveText("Corner shop");
+  await expect(notice(proxiedPage)).toHaveCount(0);
+  expect(proxy.refusedCount()).toBe(tryCount);
+  await proxiedPage.context().close();
+});
+
+test("RT-07.7 behind a proxy without WebSockets a save meets somebody else's change, and loading it again gives no second notice", async ({
+  page,
+  browser,
+  socketlessProxy: proxy,
+}) => {
+  await openOnlineShopFromServer(page);
+  const proxiedPage = await pageInAnotherBrowser(browser, proxy.origin);
+  await openOnlineShop(proxiedPage);
+  await closeNotice(proxiedPage);
 
   // Somebody else's change is not seen, so the next save meets it, as SV-06.10 says.
   await renameDiagram(page, "Village shop");
   await expect(status(page)).toHaveText(/^saved /);
-  await expect(title(proxiedPage)).toHaveText("Corner shop");
+  await expect(title(proxiedPage)).toHaveText("Online shop");
   const refusedSave = proxiedPage.waitForResponse(isOnlineShopSave);
   await renameDiagram(proxiedPage, "Market shop");
   expect((await refusedSave).status()).toBe(409);
@@ -79,7 +93,7 @@ test("RT-07.7 behind a proxy without WebSockets changes are saved whole, with on
   await renameDiagram(proxiedPage, "Harbour shop");
   expect((await lastSave).status()).toBe(200);
   await expect(status(proxiedPage)).toHaveText(/^saved /);
-  expect(await storedDiagram(page)).toEqual({ revision: 4, name: "Harbour shop" });
+  expect(await storedDiagram(page)).toEqual({ revision: 3, name: "Harbour shop" });
   await expect(notice(proxiedPage)).toHaveCount(0);
   expect(proxy.refusedCount()).toBe(2 * tryCount);
   await proxiedPage.context().close();

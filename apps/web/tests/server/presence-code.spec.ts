@@ -38,7 +38,7 @@ async function toggleOtherCursors(page: Page): Promise<void> {
   await expect(page.getByRole("menu")).toHaveCount(0);
 }
 
-test("RT-02.4 a cursor and a selection have their person's name and stay at their text when lines come in above", async ({
+test("RT-02.4 a cursor has its person's name, which goes after a while until the mouse is there", async ({
   page,
   request,
   browser,
@@ -58,6 +58,19 @@ test("RT-02.4 a cursor and a selection have their person's name and stay at thei
   await expect(cursorName(bea.page)).toBeHidden({ timeout: 10_000 });
   await codeCursors(bea.page).hover();
   await expect(cursorName(bea.page)).toBeVisible();
+  await ada.page.context().close();
+});
+
+test("RT-02.4 a cursor and a selection stay at their text when lines come in above, and go with the code", async ({
+  page,
+  request,
+  browser,
+  server,
+}) => {
+  const { ada, bea } = await openCodeForBoth({ page, request, browser, origin: server.origin });
+  const ordersLine = await tableLine(ada.page, "orders");
+  await putCursorBehind(ada.page, ordersLine);
+  await expect(lineWithCursor(bea.page)).toHaveText(ordersLine);
 
   await ada.page.keyboard.press("Shift+Home");
   await expect(codeSelections(bea.page)).toHaveText(ordersLine);
