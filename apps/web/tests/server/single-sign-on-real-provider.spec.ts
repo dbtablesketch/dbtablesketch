@@ -235,7 +235,8 @@ test.describe("with the log at trace", () => {
     // Only the names: no message may print a secret.
     const written = Object.entries(secrets).filter(([, value]) => log().includes(value));
     expect(written.map(([name]) => name)).toEqual([]);
-    // The start of every JSON Web Token, so of the ID token and the access token as well.
-    expect(log().includes("eyJ"), "a token is in the log").toBe(false);
+    // The start of every JSON Web Token, so of the ID token and the access token as well, and more of it
+    // than the 8 letters by chance in the name of one of the app's files, which is in the log too.
+    expect(/eyJ[\w-]{20}/.test(log()), "a token is in the log").toBe(false);
   });
 });

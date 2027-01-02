@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2027-01-02.
 - [x] Part 1 The app on Windows and macOS (2027-01-02; the runs on f07fcc66 still open)
 - [ ] Part 2 Firefox and Safari (2027-01-02: written and committed, not pushed; no run in either browser yet)
-- [ ] Part 3 The server on each system (2027-01-02: scripts and specs committed on `feat/every-platform-server`; the first run of `platforms-server.yml` failed in the docs commands on Windows and in all server tests, mended; the second run shows Ctrl+C and the restore at work on Windows, and found the byte order mark in a new password, the focus lost on the Users page and a time limit too tight for a shared Mac, mended; the third run has to show it)
+- [ ] Part 3 The server on each system (2027-01-02: scripts and specs committed on `feat/every-platform-server`; the first run of `platforms-server.yml` failed in the docs commands on Windows and in all server tests, mended; the second run shows Ctrl+C and the restore at work on Windows, and found the byte order mark in a new password, the focus lost on the Users page and a time limit too tight for a shared Mac, mended (and a search for tokens in the log that met a file name); the third run has to show it)
 - [ ] Part 4 Held for the release, and ready
 
 ## Decisions
