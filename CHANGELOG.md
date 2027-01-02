@@ -245,3 +245,4 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - A new name from the list of diagrams is no longer undone by another tab that has the diagram open.
 - While presenting, the view scrolls when you draw or move a drawing near its edge.
 - In the browser app, the logo on the list of diagrams and on the Tools pages leads back to the website.
+- In Diagram settings, the list of types under Default column type keeps its width when you choose a type with a length, such as `varchar`. Before, it shrank to a narrow strip, and the field for the length took the whole row.

@@ -148,8 +148,9 @@
     onApply(chosenValues);
   }
 
+  /** Without a width: each field has its own, and of two on one field the wrong one can win. */
   const fieldClass =
-    "w-full rounded-md border bg-background px-3 text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none";
+    "rounded-md border bg-background px-3 text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none";
 </script>
 
 <Dialog.Root open={isOpen} {onOpenChange}>
@@ -177,7 +178,7 @@
           aria-describedby={isNameBlank
             ? "diagram-settings-name-problem diagram-settings-name-hint"
             : "diagram-settings-name-hint"}
-          class="h-9 {fieldClass}"
+          class="h-9 w-full {fieldClass}"
         />
         {#if isNameBlank}
           <p id="diagram-settings-name-problem" class="text-sm text-destructive" data-name-problem>
@@ -194,7 +195,7 @@
         <textarea
           bind:value={diagramDescription}
           rows="3"
-          class="max-h-28 min-h-14 resize-y py-2 {fieldClass}"></textarea>
+          class="max-h-28 min-h-14 w-full resize-y py-2 {fieldClass}"></textarea>
       </label>
 
       <fieldset class="grid gap-1.5">
@@ -289,7 +290,7 @@
               aria-describedby={typeParamsProblem !== null
                 ? "diagram-settings-type-problem"
                 : undefined}
-              class="h-9 w-28 font-mono {fieldClass}"
+              class="h-9 w-28 shrink-0 font-mono {fieldClass}"
             />
           {/if}
         </div>

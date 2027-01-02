@@ -567,3 +567,8 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   the menu opened below the window. A person's button is in view first. `openMenuWithEnter` (`browser-abilities.ts`) waits for
   that, in TM-06.4 too. DM-05.2: nothing hung; every step took a second or more on a busy Mac, and its retry 6.5 s in all. It
   has more time now. Branch `test/long-tests` (#1603); no browser and no type check has run on it yet.
+- 2027-01-02: The list of types in Diagram settings shrank to a strip beside the length field of a type such as `varchar`
+  (#1629), in every beta: the field had `w-28` and, from the dialog's shared classes, `w-full`, which won. Each field has its
+  own width now, in the one component that the preview and the real editor share. A search of the app and the website found the same mistake
+  nowhere else. DM-05.1 has a test for it on both, at 1280 and 360 px. Branch `test/long-tests`, for 1.0.0-beta.2; no
+  browser and no type check has run on it yet.
