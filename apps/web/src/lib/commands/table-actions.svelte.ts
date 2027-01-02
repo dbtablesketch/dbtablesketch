@@ -262,7 +262,10 @@ export class TableActions {
   }
 
   #lastNudge: { tableKey: string; time: number; mergeKey: string } | null = null;
-  /** Nudges run one after another, so quick presses never overtake each other. */
+  /**
+   * Nudges run one after another, so quick presses never overtake each other. One that waits its turn
+   * is pending already, so an undo right after it waits for it.
+   */
   #nudgeQueue: Promise<unknown> = Promise.resolve();
 
   /**
@@ -297,7 +300,9 @@ export class TableActions {
       ? messages.groupAndNoteLabels.noteMoved
       : undefined;
     const moving = this.#onTheWayTo(moves, () =>
-      this.#nudgeQueue.then(() => this.#sendMoves(moves, label, mergeKey)),
+      this.#dependencies.session.keepPending(
+        this.#nudgeQueue.then(() => this.#sendMoves(moves, label, mergeKey)),
+      ),
     );
     this.#nudgeQueue = moving;
     await moving;
@@ -394,13 +399,15 @@ export class TableActions {
         : `width:${now}`;
     this.#lastWidthStep = { tableId, time: now, mergeKey };
     this.#widthTargets.set(tableId, width);
-    const resizing = this.#widthQueue.then(() =>
-      applyEdit(
-        this.#dependencies,
-        labels.resize,
-        [{ op: "layout.resize", id: tableId, width }],
-        tableId,
-        mergeKey,
+    const resizing = this.#dependencies.session.keepPending(
+      this.#widthQueue.then(() =>
+        applyEdit(
+          this.#dependencies,
+          labels.resize,
+          [{ op: "layout.resize", id: tableId, width }],
+          tableId,
+          mergeKey,
+        ),
       ),
     );
     this.#widthQueue = resizing;

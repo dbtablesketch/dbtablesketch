@@ -145,7 +145,10 @@ export class CoreSession {
   readonly #codeListeners = new Set<CodeEventListeners>();
   readonly #changeListeners = new Set<(change: EventPayload<"changed">) => void>();
   readonly #historyListeners = new Set<HistoryListener>();
-  /** Edits sent and not answered yet: undo and redo wait for them, so they undo the latest. */
+  /**
+   * Edits asked for and not answered yet, sent or waiting their turn: undo and redo wait for them, so
+   * they undo the latest.
+   */
   readonly #pendingEdits = new Set<Promise<unknown>>();
   /** Whether there are any, for what shows it: Undo is offered while an edit is on its way. */
   #isEditPending = $state(false);
@@ -549,6 +552,19 @@ export class CoreSession {
   #editEnded(edit: Promise<unknown>): void {
     this.#pendingEdits.delete(edit);
     this.#isEditPending = this.#pendingEdits.size > 0;
+  }
+
+  /**
+   * Counts an edit that is sent only after another one, such as a quick arrow key, as pending from now
+   * on. The edit must never wait for `whenEditsSettle`, which waits for it.
+   */
+  async keepPending<Result>(edit: Promise<Result>): Promise<Result> {
+    this.#editStarted(edit);
+    try {
+      return await edit;
+    } finally {
+      this.#editEnded(edit);
+    }
   }
 
   hasPendingEdits(): boolean {

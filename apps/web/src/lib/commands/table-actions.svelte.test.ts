@@ -5,7 +5,7 @@ import type { Id } from "@dbtablesketch/core-protocol";
 import { afterEach, describe, expect, test } from "vitest";
 
 import blogFileText from "../../../../../packages/file-format/fixtures/valid/blog.dbts.json?raw";
-import { startCoreWorker } from "#lib/core";
+import { startCoreWorker, type CoreClient } from "#lib/core";
 import { CoreSession } from "#lib/state/core-session.svelte.ts";
 import { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
 import { LayoutState } from "#lib/state/layout-state.svelte.ts";
@@ -24,9 +24,23 @@ afterEach(() => {
 
 type Box = { x: number; y: number; w: number; h: number };
 
+/** A core whose answers to edits come late, as on a slow computer; their order stays the same. */
+function startLateCoreWorker(): CoreClient {
+  const client = startCoreWorker();
+  const request = client.request.bind(client);
+  client.request = async (type, payload) => {
+    const result = await request(type, payload);
+    if (type === "apply") {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    return result;
+  };
+  return client;
+}
+
 /** The blog with a third table added, scattered so no edge, center or gap is already equal. */
-async function openThreeTables() {
-  const session = new CoreSession(startCoreWorker());
+async function openThreeTables(client: CoreClient = startCoreWorker()) {
+  const session = new CoreSession(client);
   sessions.push(session);
   await session.start("test");
   await session.open(new TextEncoder().encode(blogFileText).buffer as ArrayBuffer);
@@ -96,6 +110,74 @@ describe("arrow keys right after a drag (SE-11.1)", () => {
     await actions.nudgeTables([tableId!], 12, 0);
     expect((await boxes()).get(tableId!)).toMatchObject({ x: before.x + 12, y: before.y });
   });
+});
+
+describe("undo and redo right after quick arrow keys, with a core that answers late", () => {
+  const quickKeys = [
+    {
+      criterion: "SE-04.2",
+      steps: "moves",
+      press: (actions: TableActions, tableId: Id) => actions.nudgeTables([tableId], 12, 0),
+      changed: (box: Box): Box => ({ ...box, x: box.x + 36 }),
+      label: (tableName: string) => `Table ${tableName} moved`,
+    },
+    {
+      criterion: "TH-04.1",
+      steps: "width steps",
+      press: (actions: TableActions, tableId: Id) => actions.stepTableWidth(tableId, 12, 100),
+      changed: (box: Box): Box => ({ ...box, w: box.w + 36 }),
+      label: () => "Table resized",
+    },
+  ];
+
+  for (const { criterion, steps, press, changed, label } of quickKeys) {
+    /** Three keys, none of which waits for the one before it. */
+    async function pressThreeTimes() {
+      const opened = await openThreeTables(startLateCoreWorker());
+      const { session, actions, thirdId, boxes } = opened;
+      const before = (await boxes()).get(thirdId)!;
+      const undoLabelBefore = session.history.undoLabel;
+      const tableName = (await session.objectIndex()).find(({ id }) => id === thirdId)!.name;
+      const presses = Array.from({ length: 3 }, () => press(actions, thirdId));
+      const box = async () => (await boxes()).get(thirdId)!;
+      return { session, presses, box, before, undoLabelBefore, label: label(tableName) };
+    }
+
+    test(`${criterion} undo waits for all ${steps} asked for before it, and redo brings them back`, async () => {
+      const pressed = await pressThreeTimes();
+      const { session, presses, box, before } = pressed;
+
+      await Promise.all([session.undo(), ...presses]);
+      expect(await box()).toEqual(before);
+      expect(session.history.undoLabel).toBe(pressed.undoLabelBefore);
+      await expect.poll(() => session.announcer.message).toBe(`Undone: ${pressed.label}`);
+
+      await session.redo();
+      expect(await box()).toEqual(changed(before));
+      await expect.poll(() => session.announcer.message).toBe(`Redone: ${pressed.label}`);
+    });
+
+    test(`${criterion} redo pressed at once after that undo brings all ${steps} back`, async () => {
+      const { session, presses, box, before, label: undoLabel } = await pressThreeTimes();
+
+      await Promise.all([session.undo(), session.redo(), ...presses]);
+      expect(await box()).toEqual(changed(before));
+      expect(session.history.undoLabel).toBe(undoLabel);
+      expect(session.history.canRedo).toBe(false);
+      await expect.poll(() => session.announcer.message).toBe(`Redone: ${undoLabel}`);
+    });
+
+    test(`${criterion} ${steps} that wait their turn are pending until the last one is answered`, async () => {
+      const { session, presses, box, before } = await pressThreeTimes();
+      expect(session.hasPendingEdits()).toBe(true);
+
+      // What saving, leaving and live editing wait for.
+      await session.whenEditsSettle();
+      expect(await box()).toEqual(changed(before));
+      await Promise.all(presses);
+      expect(session.hasPendingEdits()).toBe(false);
+    });
+  }
 });
 
 describe("arrange tables on the real actions", () => {

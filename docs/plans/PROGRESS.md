@@ -549,3 +549,6 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2027-01-02: SE-04.1 failed on #1624 in three tests: they compare the status bar's whole text before and after, and the memory
   summary in it changes by itself. `statusBarText` (`canvas-behavior-pages.ts`) reads the bar without it, and every test that
   compares the bar uses it now, in place of `objectCounts` too; the others only read a number out of it. The app was right.
+- 2027-01-02: Undo right after quick arrow keys (#1626), branch `fix/undo-after-nudge`, for one more beta before 1.0.0: moves and
+  width steps that wait their turn count as pending from the key press (`keepPending` in `core-session.svelte.ts`), so undo, redo,
+  leaving and live editing wait for them. TH-04.3 on macOS (Platforms) has to show it once more.
