@@ -83,7 +83,8 @@ export const tableNames = (page: Page) =>
  * before a click. Chromium does not need it: Playwright's click scrolls the canvas to the object for a
  * moment there. In Firefox the real canvas is scrolled back before the click, which then lands on
  * another table, and in WebKit it is not scrolled at all.
- * `position` is where in the object the click goes, its middle unless it is given.
+ * `position` is where in the object the click goes, its middle unless it is given. Playwright counts it
+ * from inside the object's border.
  */
 export async function uncoverFromRightPanel(
   target: Locator,
@@ -102,8 +103,8 @@ export async function uncoverFromRightPanel(
     (element, { isOnRealCanvas, clicked }) => {
       const box = element.getBoundingClientRect();
       const onTop = document.elementFromPoint(
-        box.x + (clicked?.x ?? box.width / 2),
-        box.y + (clicked?.y ?? box.height / 2),
+        box.x + (clicked ? element.clientLeft + clicked.x : box.width / 2),
+        box.y + (clicked ? element.clientTop + clicked.y : box.height / 2),
       );
       if (!isOnRealCanvas) {
         return onTop !== null && onTop.closest("[data-editor-region=right-panel]") !== null;
