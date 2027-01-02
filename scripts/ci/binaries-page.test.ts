@@ -5,7 +5,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { releaseTargets } from "../release/release-assets";
-import { checkProblem, readDownloadCommands, targetOfArchive } from "./binaries-page";
+import {
+  checkProblem,
+  readDownloadCommands,
+  readPowerShellReset,
+  targetOfArchive,
+} from "./binaries-page";
 import { readMoveCommands } from "./file-to-docker";
 import { environmentWithoutSettings, programOfLine } from "./page-server";
 
@@ -38,6 +43,17 @@ describe("the docs of a server without Docker", () => {
       expect(targetOfArchive(`dbtablesketch-1.0.0-${target}.${archiveFormat}`).target).toBe(target);
     }
     expect(() => targetOfArchive("release-manifest.json")).toThrow("no archive");
+  });
+
+  test("DR-08.9 a new password in a PowerShell script is sent with every letter it has", () => {
+    const page = readPage("accounts-and-settings.md");
+    expect(readPowerShellReset(page, "member@example.com").split("\n")).toEqual([
+      "$OutputEncoding = [System.Text.UTF8Encoding]::new($false)",
+      "$env:NEW_PASSWORD | .\\dbtablesketch.exe reset-password --email member@example.com --password-stdin",
+    ]);
+    expect(() => readPowerShellReset(page.replace("$newPassword |", "$other |"), "a@b.c")).toThrow(
+      "does not send",
+    );
   });
 
   test("DR-08.9 a check that does not name the file as whole is a problem", () => {
