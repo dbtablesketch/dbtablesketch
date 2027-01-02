@@ -71,6 +71,72 @@
       "relationships": ["stock(shop, code) > products(shop_id, code) many_to_one optional"]
     },
     {
+      "title": "a MariaDB dump, to a uuid key",
+      "dialect": "mariadb",
+      "canvas": ["CREATE TABLE `users` (`id` uuid NOT NULL DEFAULT uuid(), PRIMARY KEY (`id`));"],
+      "import": [
+        "CREATE TABLE `orders` (",
+        "  `id` int(11) NOT NULL AUTO_INCREMENT,",
+        "  `user_id` uuid NOT NULL,",
+        "  PRIMARY KEY (`id`),",
+        "  KEY `orders_user` (`user_id`),",
+        "  CONSTRAINT `orders_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE",
+        ") ENGINE=InnoDB;"
+      ],
+      "on_conflict": "keep_both",
+      "warnings": [
+        {
+          "line": 6,
+          "message": "Foreign key from orders to users links to the table on the canvas"
+        }
+      ],
+      "parsed_relationships": 1,
+      "relationships": ["orders(user_id) > users(id) many_to_one required orders_user cascade"]
+    },
+    {
+      "title": "what .schema of SQLite writes, with the key left out",
+      "dialect": "sqlite",
+      "canvas": ["CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT);"],
+      "import": [
+        "CREATE TABLE orders (",
+        "  id INTEGER PRIMARY KEY AUTOINCREMENT,",
+        "  user_id INTEGER REFERENCES users ON DELETE SET NULL",
+        ");"
+      ],
+      "on_conflict": "keep_both",
+      "warnings": [
+        {
+          "line": 3,
+          "message": "Foreign key from orders to users links to the table on the canvas"
+        }
+      ],
+      "parsed_relationships": 1,
+      "relationships": ["orders(user_id) > users(id) many_to_one optional set_null"]
+    },
+    {
+      "title": "a script of SQL Server, with dbo and brackets",
+      "dialect": "sqlserver",
+      "canvas": ["CREATE TABLE [dbo].[users] ([id] int IDENTITY(1,1) NOT NULL PRIMARY KEY);"],
+      "import": [
+        "CREATE TABLE [dbo].[orders] (",
+        "  [id] int IDENTITY(1,1) NOT NULL PRIMARY KEY,",
+        "  [user_id] int NOT NULL",
+        ")",
+        "GO",
+        "ALTER TABLE [dbo].[orders] WITH CHECK ADD CONSTRAINT [FK_orders_users] FOREIGN KEY ([user_id]) REFERENCES [dbo].[users] ([id]) ON DELETE CASCADE",
+        "GO"
+      ],
+      "on_conflict": "keep_both",
+      "warnings": [
+        {
+          "line": 6,
+          "message": "Foreign key from orders to users links to the table on the canvas"
+        }
+      ],
+      "parsed_relationships": 1,
+      "relationships": ["orders(user_id) > users(id) many_to_one required FK_orders_users cascade"]
+    },
+    {
       "title": "a unique column makes a one-to-one",
       "dialect": "mysql",
       "canvas": ["CREATE TABLE users (id int PRIMARY KEY, email varchar(255) UNIQUE);"],

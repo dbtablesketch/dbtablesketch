@@ -3,6 +3,7 @@
 
 mod change_dialect;
 mod conversions;
+mod convert_expression;
 pub(crate) mod values_check;
 
 pub use change_dialect::{
@@ -10,8 +11,8 @@ pub use change_dialect::{
     convert_named_type, converted_default,
 };
 pub use conversions::{
-    DIALECT_CONVERSIONS, DIALECTS_WITH_NAMED_ENUMS, DialectConversion, MappedParams, StandInType,
-    TypeLimit, TypeMapping, ValuesAsChecks, find_dialect_conversion,
+    DIALECT_CONVERSIONS, DIALECTS_WITH_NAMED_ENUMS, DialectConversion, KeyTypes, MappedParams,
+    StandInType, TypeLimit, TypeMapping, ValuesAsChecks, find_dialect_conversion,
 };
 
 #[cfg(test)]

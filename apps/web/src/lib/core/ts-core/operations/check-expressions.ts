@@ -18,7 +18,7 @@ import type { OperationContext } from "./operation-context";
 
 type Dialect = Diagram["dialect"];
 
-function wordSet(words: string): ReadonlySet<string> {
+export function wordSet(words: string): ReadonlySet<string> {
   return new Set(words.split(" "));
 }
 
@@ -36,7 +36,7 @@ const wordsWithTwoMeanings = wordSet(
 
 const wordsBeforeTypes = wordSet("as collate using");
 
-function isMysqlFamily(dialect: Dialect): boolean {
+export function isMysqlFamily(dialect: Dialect): boolean {
   return dialect === "mysql" || dialect === "mariadb";
 }
 
@@ -67,22 +67,22 @@ function isKeyword(dialect: Dialect, written: string): boolean {
 }
 
 /** A `word` is a bare name or a keyword, a `quotedName` a name in the dialect's quotes. */
-type Token = {
+export type Token = {
   kind: "word" | "quotedName" | "text" | "number" | "symbol";
   start: number;
   written: string;
 };
 
-function isSymbol(token: Token | undefined, symbol: string): boolean {
+export function isSymbol(token: Token | undefined, symbol: string): boolean {
   return token?.kind === "symbol" && token.written === symbol;
 }
 
-function isWordOf(token: Token | undefined, words: ReadonlySet<string>): boolean {
+export function isWordOf(token: Token | undefined, words: ReadonlySet<string>): boolean {
   return token?.kind === "word" && words.has(token.written.toLowerCase());
 }
 
 /** The name a token stands for, without its quotes. */
-function nameOf(token: Token): string {
+export function nameOf(token: Token): string {
   if (token.kind !== "quotedName") {
     return token.written;
   }
@@ -162,7 +162,7 @@ const tokenPatterns: Record<Dialect, RegExp> = {
   }),
 };
 
-function readTokens(dialect: Dialect, expression: string): Token[] {
+export function readTokens(dialect: Dialect, expression: string): Token[] {
   const pattern = tokenPatterns[dialect];
   pattern.lastIndex = 0;
   const tokens: Token[] = [];
@@ -190,7 +190,7 @@ function readTokens(dialect: Dialect, expression: string): Token[] {
  * Whether the token names `name`: PostgreSQL compares a name in quotes letter by letter, and every
  * other name is compared without letter case.
  */
-function isNameOf(dialect: Dialect, token: Token, name: string): boolean {
+export function isNameOf(dialect: Dialect, token: Token, name: string): boolean {
   const writtenName = nameOf(token);
   return dialect === "postgresql" && token.kind === "quotedName"
     ? writtenName === name
@@ -267,7 +267,7 @@ function isCertainWord(
 type ColumnName = { token: Token; isCertain: boolean };
 
 /** The column name at `position`, or null when something else stands there. */
-function columnNameAt(
+export function columnNameAt(
   dialect: Dialect,
   tableName: string,
   tokens: Token[],
@@ -310,7 +310,7 @@ function readColumnNames(dialect: Dialect, tableName: string, expression: string
   );
 }
 
-function nameInQuotes(dialect: Dialect, name: string, opening: string): string {
+export function nameInQuotes(dialect: Dialect, name: string, opening: string): string {
   if (opening !== "[") {
     return `${opening}${name.replaceAll(opening, opening.repeat(2))}${opening}`;
   }
@@ -330,6 +330,11 @@ function writeLike(dialect: Dialect, replaced: Token, name: string): string {
   if (replaced.kind === "quotedName") {
     return nameInQuotes(dialect, name, replaced.written[0]!);
   }
+  return writeBareName(dialect, name);
+}
+
+/** The name bare where the dialect reads it bare, in its quotes where not. */
+export function writeBareName(dialect: Dialect, name: string): string {
   if (dialect === "postgresql") {
     return quotePostgresqlName(name);
   }

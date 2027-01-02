@@ -140,7 +140,12 @@ impl LiveServer {
 
     /// Opens a connection to the library, which has not joined yet.
     pub async fn connect(&self, session_token: &str) -> LiveClient {
-        LiveClient::open(self.address, LIBRARY_ID, session_token)
+        self.connect_to(LIBRARY_ID, session_token).await
+    }
+
+    /// Opens a connection to another diagram than the library.
+    pub async fn connect_to(&self, diagram_id: &str, session_token: &str) -> LiveClient {
+        LiveClient::open(self.address, diagram_id, session_token)
             .await
             .expect("the connection opens")
     }

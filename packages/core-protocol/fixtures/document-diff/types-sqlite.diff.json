@@ -1,0 +1,99 @@
+{
+  "added": [],
+  "changed": [
+    {
+      "kind": "table",
+      "id": "t-products",
+      "name": "products",
+      "changes": []
+    },
+    {
+      "kind": "column",
+      "id": "c-products-id",
+      "name": "id",
+      "table_id": "t-products",
+      "changes": [
+        {
+          "field": "auto_increment",
+          "before": false,
+          "after": true
+        }
+      ]
+    },
+    {
+      "kind": "column",
+      "id": "c-products-weight",
+      "name": "weight",
+      "table_id": "t-products",
+      "changes": [
+        {
+          "field": "type",
+          "before": {
+            "name": "numeric",
+            "params": [],
+            "array_dims": 0
+          },
+          "after": {
+            "name": "real",
+            "params": [],
+            "array_dims": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": "column",
+      "id": "c-products-changed_at",
+      "name": "changed_at",
+      "table_id": "t-products",
+      "changes": [
+        {
+          "field": "default",
+          "before": {
+            "kind": "expression",
+            "value": "CURRENT_TIMESTAMP"
+          },
+          "after": {
+            "kind": "expression",
+            "value": "unixepoch()"
+          }
+        },
+        {
+          "field": "type",
+          "before": {
+            "name": "datetime",
+            "params": [],
+            "array_dims": 0
+          },
+          "after": {
+            "name": "integer",
+            "params": [],
+            "array_dims": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": "column",
+      "id": "c-products-photo",
+      "name": "photo",
+      "table_id": "t-products",
+      "changes": [
+        {
+          "field": "type",
+          "before": {
+            "name": "text",
+            "params": [],
+            "array_dims": 0
+          },
+          "after": {
+            "name": "blob",
+            "params": [],
+            "array_dims": 0
+          }
+        }
+      ]
+    }
+  ],
+  "removed": []
+}

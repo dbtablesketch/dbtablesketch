@@ -9,6 +9,7 @@ use crate::export::laravel::columns::{
     LaravelColumnContext, ResolvedType, is_primary_key_in_sql, sql_context,
 };
 use crate::export::primary_key::primary_key_column_ids;
+use crate::export::sql::written_default;
 use crate::file_format::javascript_number_text;
 use crate::model::{Column, ColumnDefault, Enum, Table};
 
@@ -193,19 +194,24 @@ impl ColumnWriter<'_> {
     fn default_call(&self, value: &ColumnDefault, is_boolean_call: bool) -> String {
         let KnexColumnContext { knex, laravel, .. } = self.context;
         let type_name = &self.resolved.type_name;
+        let column_type = &self.column.column_type;
+        let takes_plain_default = laravel.sql.takes_plain_default(column_type);
         let by_value = match value {
             ColumnDefault::Null => return String::new(),
             ColumnDefault::Boolean { value } => is_boolean_call.then(|| value.to_string()),
-            ColumnDefault::String { value } => (!is_boolean_call
-                && !(knex.is_default_text_raw)(value))
-            .then(|| typescript_text(value)),
+            ColumnDefault::String { value } => {
+                (!is_boolean_call && takes_plain_default && !(knex.is_default_text_raw)(value))
+                    .then(|| typescript_text(value))
+            }
             ColumnDefault::Number { value } => (!is_boolean_call
+                && takes_plain_default
                 && !(laravel.is_default_number_raw)(type_name))
             .then(|| javascript_number_text(*value)),
             ColumnDefault::Expression { .. } => None,
         };
-        let written = by_value
-            .unwrap_or_else(|| raw_call(&knex.embedded_sql(&laravel.sql.default_value(value))));
+        let written = by_value.unwrap_or_else(|| {
+            raw_call(&knex.embedded_sql(&written_default(value, column_type, laravel.sql)))
+        });
         format!(".defaultTo({written})")
     }
 

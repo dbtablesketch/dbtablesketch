@@ -607,7 +607,7 @@
          "order": "desc"
         }
        ],
-       "comment": ""
+       "comment": "One loan at a time"
       },
       {
        "id": "sql-import-33",

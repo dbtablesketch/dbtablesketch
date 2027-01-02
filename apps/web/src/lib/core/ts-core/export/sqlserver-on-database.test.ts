@@ -22,6 +22,8 @@ import {
   type ProgramRun,
 } from "./database-under-test";
 import { columnOf, relationshipOf, tableOf, typeOf } from "./sqlite-hard-cases";
+import { sqlserverDialect } from "./sql/sqlserver-dialect";
+import { SqlWriter } from "./sql/write-sql";
 import { sqlserverHardCases } from "./sqlserver-hard-cases";
 
 const hasSqlServer = databaseContainer !== "" && databaseDialect === "sqlserver";
@@ -316,6 +318,13 @@ const keysByCase: Record<string, CascadingKey[]> = {
   ],
 };
 
+const plainScript = {
+  includeRecords: false,
+  includeDropStatements: false,
+  includeComments: false,
+  wrapInTransaction: false,
+};
+
 describe("cascading foreign keys on SQL Server", () => {
   test.skipIf(!hasSqlServer)(
     `DB-15.8 the Issues panel lists the cascading keys ${databaseName} refuses and no others`,
@@ -323,8 +332,14 @@ describe("cascading foreign keys on SQL Server", () => {
       const refusedByRule: Record<string, boolean> = {};
       const refusedByServer: Record<string, boolean> = {};
       for (const [position, [caseName, keys]] of Object.entries(keysByCase).entries()) {
-        const { sql, hasCascadeIssue } = await exportedSqlOf(diagramWithKeys(keys));
-        const result = runScript(inFreshDatabase(`cascades_${position}`, sql));
+        const diagram = diagramWithKeys(keys);
+        const { sql, hasCascadeIssue } = await exportedSqlOf(diagram);
+        // The export leaves out the actions the server refuses (DR-08.7), and no more than it must.
+        const exportResult = runScript(inFreshDatabase(`cascades_exported_${position}`, sql));
+        expect(exportResult.exitCode, `${caseName}: ${exportResult.output}`).toBe(0);
+        expect(sql.includes("in one way only"), caseName).toBe(hasCascadeIssue);
+        const wholeSql = new SqlWriter(diagram, sqlserverDialect).write(plainScript);
+        const result = runScript(inFreshDatabase(`cascades_${position}`, wholeSql));
         if (result.exitCode !== 0) {
           expect(result.output, caseName).toContain("Msg 1785");
         }

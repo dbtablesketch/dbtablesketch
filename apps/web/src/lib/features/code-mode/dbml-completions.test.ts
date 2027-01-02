@@ -164,6 +164,25 @@ describe("autocomplete in the code editor", () => {
     client.close();
   }, 60_000);
 
+  for (const { dialect, typedText, offeredNames } of [
+    { dialect: "mysql", typedText: "tiny", offeredNames: ["tinyint", "tinytext", "tinyblob"] },
+    { dialect: "mysql", typedText: "uui", offeredNames: [] },
+    { dialect: "mariadb", typedText: "uui", offeredNames: ["uuid"] },
+    { dialect: "mariadb", typedText: "inet", offeredNames: ["inet6", "inet4"] },
+    { dialect: "sqlite", typedText: "blo", offeredNames: ["blob"] },
+    { dialect: "sqlite", typedText: "tiny", offeredNames: [] },
+    { dialect: "sqlserver", typedText: "nvar", offeredNames: ["nvarchar"] },
+    { dialect: "sqlserver", typedText: "uniq", offeredNames: ["uniqueidentifier"] },
+  ] as const) {
+    test(`CM-06.2 ${typedText} offers ${offeredNames.join(", ") || "nothing"} on ${dialect}`, async () => {
+      const client = startCoreWorker();
+      const loadTypes = async () => offeredTypes(await client.request("catalog.get", { dialect }));
+      const labels = await labelsAt(`Table a {\n  b ${typedText}|\n}`, { loadTypes });
+      expect([...labels].sort()).toEqual([...offeredNames].sort());
+      client.close();
+    }, 60_000);
+  }
+
   test("CM-06.2 a mistake elsewhere takes nothing away, and texts and comments are left alone", async () => {
     const broken = `Tabel x {\n  id int\n}\n${shop}Ref: nobody >\n`;
     expect(await labelsAt(`${broken}Ref: cus|\nTable open {\n  id`)).toEqual(["customers"]);

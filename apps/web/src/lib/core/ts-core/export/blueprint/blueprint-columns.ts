@@ -14,6 +14,7 @@ import {
 } from "../laravel/laravel-columns";
 import type { KeptType, LaravelDialect } from "../laravel/laravel-column-types";
 import { primaryKeyColumnIds } from "../primary-key";
+import { writtenDefault } from "../sql/sql-dialect";
 import { onOneLine } from "../sql/write-sql";
 import { freeDraftName, takenName } from "./model-names";
 
@@ -281,7 +282,7 @@ function countingType(
 /** The default as a modifier, an empty text for none, or null when a draft cannot say it. */
 function defaultWord(
   value: Default,
-  { type: { array_dims: arrayDimensions } }: Column,
+  { type: columnType }: Column,
   type: ResolvedType,
   { words: [typeWord = ""], isNearest }: DraftType,
   { laravel }: LaravelColumnContext,
@@ -299,7 +300,8 @@ function defaultWord(
   }
   const takesNoDefault = laravel.hasUnsigned && wordsWithoutDefault.test(word);
   // An array's default is no JSON.
-  if (isNearest && (takesNoDefault || arrayDimensions > 0)) {
+  const isRefusedAsNearest = isNearest && (takesNoDefault || columnType.array_dims > 0);
+  if (isRefusedAsNearest || !laravel.sql.takesPlainDefault(columnType)) {
     return null;
   }
   if (value.kind === "string") {
@@ -388,7 +390,7 @@ export function columnDefinition(
   if (column.default && !written.isCounting) {
     const modifier = defaultWord(column.default, column, type, written, context);
     if (modifier === null) {
-      const sqlDefault = shown(laravel.sql.defaultValue(column.default));
+      const sqlDefault = shown(writtenDefault(column.default, column.type, laravel.sql));
       omissions.push(`${name} has no default, since a draft cannot say ${sqlDefault}`);
     } else if (modifier !== "") {
       words.push(modifier);

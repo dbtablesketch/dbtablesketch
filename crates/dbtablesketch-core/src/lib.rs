@@ -8,6 +8,7 @@ pub mod clipboard;
 pub mod code_mode;
 pub mod column_type_text;
 pub mod core;
+mod counted_values;
 pub mod dbml;
 pub mod defaults;
 pub mod dialect_conversion;

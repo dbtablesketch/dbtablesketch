@@ -5,7 +5,7 @@ import type { Column, Default, Schema } from "@dbtablesketch/core-protocol";
 
 import { canBeIdentity, defaultIdentity } from "../../identity-columns";
 import { sqlserverReservedWords } from "../../sqlserver-reserved-words";
-import { hasExpressionPart, usualSqlRules, type SqlDialect } from "./sql-dialect";
+import { hasExpressionPart, indexedColumnOf, usualSqlRules, type SqlDialect } from "./sql-dialect";
 
 const plainWord = /^[a-z_][a-z0-9_]*$/i;
 
@@ -34,6 +34,31 @@ function typeName(name: string): string {
         : quoteName(word),
     )
     .join(".");
+}
+
+/** The types that no key and no plain index takes (CREATE INDEX), besides those of any length. */
+const typesWithoutIndex = new Set([
+  "text",
+  "ntext",
+  "national text",
+  "image",
+  "xml",
+  "geometry",
+  "geography",
+  "json",
+  "vector",
+]);
+
+function isNotIndexed({ type }: Column): boolean {
+  if (type.array_dims > 0) {
+    return true;
+  }
+  if (!("name" in type)) {
+    return false;
+  }
+  const name = type.name.toLowerCase();
+  const isOfAnyLength = String(type.params[0] ?? "").toLowerCase() === "max";
+  return name === "set" || typesWithoutIndex.has(name) || isOfAnyLength;
 }
 
 export const sqlserverDialect: SqlDialect = {
@@ -73,6 +98,14 @@ export const sqlserverDialect: SqlDialect = {
         return `(${value.value})`;
     }
   },
+  bytesValue: (digits) => `0x${digits}`,
+  textAsBytes: (quotedText) => `CONVERT(varbinary(max), ${quotedText})`,
+  writesWholeOffsets: true,
+  writesDatetimesInUtc: true,
+  takesSetDefault: "with_defaults",
+  takesSeveralCascadePaths: false,
+  // Error 1776
+  ordersForeignKeys: true,
   hasEnumTypes: false,
   namesPrimaryKeys: true,
   hasSchemas: true,
@@ -86,6 +119,8 @@ export const sqlserverDialect: SqlDialect = {
   takesOneUnnamedColumnCheck: false,
   // Error 8148
   takesOneColumnCheck: true,
+  // Error 8141
+  columnChecksNameOthers: false,
   refusedIndexReason(index, table) {
     if (hasExpressionPart(index)) {
       return "is on an expression, which SQL Server does not index";
@@ -103,8 +138,14 @@ export const sqlserverDialect: SqlDialect = {
           type.name.toLowerCase() === "geography",
       ),
     );
-    return index.method === "spatial" && !isOnGeography
-      ? "is a spatial index, which SQL Server makes only with the bounds of its values"
+    if (index.method === "spatial") {
+      return isOnGeography
+        ? null
+        : "is a spatial index, which SQL Server makes only with the bounds of its values";
+    }
+    const unindexed = indexedColumnOf(index, table, isNotIndexed);
+    return unindexed
+      ? `is on the column ${unindexed.name}, whose type SQL Server takes in no index`
       : null;
   },
   expressionPart: (expression) => `(${expression})`,

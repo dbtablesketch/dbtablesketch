@@ -1,0 +1,195 @@
+{
+  "table": {
+    "name": "visits",
+    "columns": [
+      {
+        "name": "fee",
+        "type": {
+          "name": "numeric",
+          "params": [],
+          "array_dims": 0
+        }
+      },
+      {
+        "name": "order",
+        "type": {
+          "name": "int",
+          "params": [],
+          "array_dims": 0
+        }
+      },
+      {
+        "name": "is_open",
+        "type": {
+          "name": "boolean",
+          "params": [],
+          "array_dims": 0
+        }
+      },
+      {
+        "name": "is_new",
+        "type": {
+          "name": "bit",
+          "params": [],
+          "array_dims": 0
+        }
+      },
+      {
+        "name": "label",
+        "type": {
+          "name": "text",
+          "params": [],
+          "array_dims": 0
+        }
+      },
+      {
+        "name": "Title",
+        "type": {
+          "name": "text",
+          "params": [],
+          "array_dims": 0
+        }
+      }
+    ]
+  },
+  "cases": [
+    {
+      "from": "postgresql",
+      "to": "mysql",
+      "expression": "\"fee\" >= 0",
+      "converted": "`fee` >= 0"
+    },
+    {
+      "from": "postgresql",
+      "to": "sqlserver",
+      "expression": "\"fee\" >= 0",
+      "converted": "[fee] >= 0"
+    },
+    {
+      "from": "mysql",
+      "to": "postgresql",
+      "expression": "`fee` >= 0 AND `label` <> \"it's\"",
+      "converted": "\"fee\" >= 0 AND \"label\" <> 'it''s'"
+    },
+    {
+      "from": "mysql",
+      "to": "postgresql",
+      "expression": "label <> 'a\\'b\\\\c\\n'",
+      "converted": "label <> 'a''b\\c\n'"
+    },
+    {
+      "from": "mysql",
+      "to": "sqlite",
+      "expression": "label LIKE '50\\%'",
+      "converted": "label LIKE '50\\%'"
+    },
+    {
+      "from": "postgresql",
+      "to": "mysql",
+      "expression": "label <> 'a\\b'",
+      "converted": "label <> 'a\\\\b'"
+    },
+    {
+      "from": "sqlserver",
+      "to": "sqlite",
+      "expression": "[label] <> N'it''s' AND n > 1",
+      "converted": "\"label\" <> 'it''s' AND n > 1"
+    },
+    {
+      "from": "sqlserver",
+      "to": "mysql",
+      "expression": "len([label]) > 0",
+      "converted": "char_length(`label`) > 0"
+    },
+    {
+      "from": "postgresql",
+      "to": "sqlserver",
+      "expression": "length(label) > 0",
+      "converted": "len([label]) > 0"
+    },
+    {
+      "from": "mysql",
+      "to": "sqlite",
+      "expression": "CHAR_LENGTH(label) > 0",
+      "converted": "length(label) > 0"
+    },
+    {
+      "from": "sqlite",
+      "to": "postgresql",
+      "expression": "length(label) > 0",
+      "converted": "length(label) > 0"
+    },
+    {
+      "from": "postgresql",
+      "to": "sqlserver",
+      "expression": "is_open OR fee > 0",
+      "converted": "is_open = 1 OR fee > 0"
+    },
+    {
+      "from": "sqlite",
+      "to": "sqlserver",
+      "expression": "NOT (is_open) AND (\"is_new\" OR fee > 0)",
+      "converted": "NOT (is_open = 1) AND ([is_new] = 1 OR fee > 0)"
+    },
+    {
+      "from": "postgresql",
+      "to": "sqlserver",
+      "expression": "is_open = true OR is_open = FALSE",
+      "converted": "is_open = 1 OR is_open = 0"
+    },
+    {
+      "from": "postgresql",
+      "to": "sqlserver",
+      "expression": "coalesce(is_open, is_new) = 1",
+      "converted": "coalesce(is_open, is_new) = 1"
+    },
+    {
+      "from": "mysql",
+      "to": "postgresql",
+      "expression": "is_open = 1 OR fee = 1",
+      "converted": "is_open = TRUE OR fee = 1"
+    },
+    {
+      "from": "sqlserver",
+      "to": "postgresql",
+      "expression": "[is_open] <> 0 AND [fee] > 1",
+      "converted": "\"is_open\" <> FALSE AND \"fee\" > 1"
+    },
+    {
+      "from": "mysql",
+      "to": "postgresql",
+      "expression": "is_open = 1 + fee",
+      "converted": "is_open = 1 + fee"
+    },
+    {
+      "from": "sqlite",
+      "to": "mysql",
+      "expression": "\"order\" > 0 AND \"label\" <> \"none\"",
+      "converted": "`order` > 0 AND `label` <> 'none'"
+    },
+    {
+      "from": "mysql",
+      "to": "sqlserver",
+      "expression": "`order` > 0 -- so far",
+      "converted": "[order] > 0 -- so far"
+    },
+    {
+      "from": "postgresql",
+      "to": "mysql",
+      "expression": "label <> $tag$it's$tag$",
+      "converted": "label <> $tag$it's$tag$"
+    },
+    {
+      "from": "mysql",
+      "to": "postgresql",
+      "expression": "title <> ''",
+      "converted": "\"Title\" <> ''"
+    },
+    {
+      "from": "postgresql",
+      "to": "mariadb",
+      "expression": "lower(\"label\") = label",
+      "converted": "lower(`label`) = label"
+    }
+  ]
+}

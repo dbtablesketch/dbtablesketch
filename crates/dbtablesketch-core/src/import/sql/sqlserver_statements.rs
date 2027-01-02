@@ -115,7 +115,8 @@ fn read_extended_property(reader: &mut TokenReader<'_, '_>) -> Option<ExtendedPr
     Some(values)
 }
 
-/// `sp_addextendedproperty` with `MS_Description`: the comment of a schema, a table or a column.
+/// `sp_addextendedproperty` with `MS_Description`: the comment of a schema, a table, a column or an
+/// index.
 pub struct ExtendedProperty;
 
 impl StatementKind for ExtendedProperty {
@@ -135,7 +136,7 @@ impl StatementKind for ExtendedProperty {
 }
 
 /// Sets the comment; other properties, and the comments of objects a diagram does not have (a view,
-/// a key), are passed over.
+/// a foreign key), are passed over.
 fn set_description(values: ExtendedPropertyValues, builder: &mut SqlSchemaBuilder, line: u64) {
     let [
         property_name,
@@ -144,8 +145,8 @@ fn set_description(values: ExtendedPropertyValues, builder: &mut SqlSchemaBuilde
         schema_name,
         table_type,
         table_name,
-        column_type,
-        column_name,
+        part_type,
+        part_name,
     ] = values;
     let is_type = |written: &Option<String>, name: &str| {
         written
@@ -164,8 +165,11 @@ fn set_description(values: ExtendedPropertyValues, builder: &mut SqlSchemaBuilde
         builder.set_schema_comment(&schema_name, comment);
         return;
     }
-    let is_column = is_type(&column_type, "COLUMN");
-    if !is_type(&table_type, "TABLE") || (column_type.is_some() && !is_column) {
+    // A unique or primary key is a constraint.
+    let is_index = is_type(&part_type, "INDEX") || is_type(&part_type, "CONSTRAINT");
+    if !is_type(&table_type, "TABLE")
+        || (part_type.is_some() && !is_type(&part_type, "COLUMN") && !is_index)
+    {
         return;
     }
     let name = QualifiedName {
@@ -176,17 +180,30 @@ fn set_description(values: ExtendedPropertyValues, builder: &mut SqlSchemaBuilde
         return;
     };
     let table = &mut builder.table_mut(table_position).table;
-    if !is_column {
+    if part_type.is_none() {
         table.comment = comment;
         return;
     }
-    let column_name = column_name.unwrap_or_default();
-    match find_column_position(table, &column_name) {
+    let part_name = part_name.unwrap_or_default();
+    if is_index {
+        // The flag of a unique column has no comment, and neither has a check.
+        let index_name = part_name.to_lowercase();
+        if let Some(index) = table.indexes.iter_mut().find(|index| {
+            index
+                .name
+                .as_ref()
+                .is_some_and(|name| name.to_lowercase() == index_name)
+        }) {
+            index.comment = comment;
+        }
+        return;
+    }
+    match find_column_position(table, &part_name) {
         Some(position) => table.columns[position].comment = comment,
         None => builder.warn(
             line,
             format!(
-                "sp_addextendedproperty names column {}.{column_name}, which does not exist",
+                "sp_addextendedproperty names column {}.{part_name}, which does not exist",
                 name.name
             ),
         ),

@@ -126,6 +126,21 @@ impl SqlDialect for SqliteDialect {
         }
     }
 
+    fn bytes_value(&self, digits: &str) -> String {
+        format!("X'{digits}'")
+    }
+
+    fn refused_index_reason(&self, index: &Index, _table: &Table) -> Option<String> {
+        let kind = match index.method.as_deref()?.to_lowercase().as_str() {
+            "fulltext" => "full-text",
+            "spatial" => "spatial",
+            _ => return None,
+        };
+        Some(format!(
+            "is a {kind} index, which SQLite keeps in a virtual table of its own"
+        ))
+    }
+
     fn has_enum_types(&self) -> bool {
         false
     }
