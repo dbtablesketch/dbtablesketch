@@ -207,14 +207,15 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - On a Mac, the editor's top bar fits a window 768 pixels wide, such as a tablet held upright. Before, its last button was cut off there.
 - An arrow key pressed right after you dragged a table or a note goes on from where you dropped it. Before, on a slow computer, it could put it back to where the drag began.
 - Holding an arrow key on the divider beside the code moves it by every step. Before, a slow computer could lose some of them.
-- A keyboard shortcut pressed right after a dialog closes works. Before, it was lost while the dialog faded out.
-- A keyboard shortcut pressed right after a menu closes works too.
 - In Safari, a pinch on the trackpad zooms the canvas around the pointer. Before, it zoomed the whole page.
 - On a server, a diagram saved from Safari gets its picture on the card in the list too. Before, Safari could not write the picture in the one format the server took.
 - In Safari, tables you copy are also on the clipboard as DBML, for a text editor or a chat, and Copy DBML link copies the link. Before, Safari could refuse both.
 - A redo pressed right after an undo is no longer lost when the undo has not finished yet.
 - SQL of a PostgreSQL diagram that you switched to MySQL or MariaDB runs there: defaults for UUIDs, foreign keys over several columns, sample times and checks are written as those databases take them.
 - Two relationships between the same columns each keep a line of their own in the code, and deleting one leaves the other.
+- A new diagram that you have not changed yet opens again after a reload. Before, the app said that it was not in this browser.
+- A keyboard shortcut pressed right after a dialog or a menu closes works. Before, it was lost while the dialog or menu faded out.
+- In a narrow window, nothing in the editor's top bar lies over its neighbor any more, down to the width of a phone. Present, the lock and the badges show only their icons there.
 - After you restore unsaved changes, you can go on editing at once. Before, the tab could say that the diagram was open in another tab.
 - A new name from the list of diagrams is no longer undone by another tab that has the diagram open.
 - While presenting, the view scrolls when you draw or move a drawing near its edge.

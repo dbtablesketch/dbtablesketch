@@ -26,6 +26,33 @@ export async function createUnsavedDiagram(
   await expect(saveStatus(page)).toHaveText("not saved yet");
 }
 
+/**
+ * An untouched new diagram opens again after a reload, still unsaved (PG-08.12): the browser asks
+ * nothing, no draft is kept and the start page lists nothing.
+ */
+export async function reloadUntouchedDiagram(page: Page, diagrams: BrowserDiagrams): Promise<void> {
+  const questions: string[] = [];
+  page.on("dialog", (dialog) => {
+    questions.push(dialog.type());
+    void dialog.accept();
+  });
+  await createUnsavedDiagram(page, "Shop orders", diagrams);
+  const diagramId = new URL(page.url()).pathname.split("/").pop() ?? "";
+  // Twice, since the second one starts from a page that was itself loaded again.
+  for (let reloadCount = 0; reloadCount < 2; reloadCount += 1) {
+    await page.reload();
+    await expect(page.getByTestId("editor-title")).toHaveText("Shop orders");
+    await expect(saveStatus(page)).toHaveText("not saved yet");
+    await expect(page.getByTestId("recovery-offer")).toHaveCount(0);
+  }
+  expect(questions).toEqual([]);
+  expect(await hasRecoveryDraft(page, diagramId, diagrams)).toBe(false);
+
+  await page.getByRole("link", { name: "Back to your diagrams" }).click();
+  await expect(page.getByText("No diagrams in this browser yet")).toBeVisible();
+  await expect(unsavedWorkList(page)).toHaveCount(0);
+}
+
 /** The same with one table in it, once its recovery draft is written. */
 export async function drawWithoutSaving(
   page: Page,

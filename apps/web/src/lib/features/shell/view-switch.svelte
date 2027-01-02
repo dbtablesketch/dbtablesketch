@@ -10,14 +10,14 @@
 <div
   role="group"
   aria-label={messages.viewSwitch}
-  class="mr-1 hidden items-center rounded-md border bg-background p-0.5 md:flex"
+  class="hidden items-center rounded-md border bg-background p-0.5 md:flex lg:mr-1"
 >
   {#each editorViews as view (view)}
     <button
       type="button"
       aria-pressed={layout.shownView === view}
       onclick={() => layout.setView(view)}
-      class="rounded-[5px] px-2.5 py-0.5 text-xs text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none aria-pressed:bg-blueprint-soft aria-pressed:font-medium aria-pressed:text-blueprint"
+      class="rounded-[5px] px-1 py-0.5 text-xs lg:px-2.5 text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none aria-pressed:bg-blueprint-soft aria-pressed:font-medium aria-pressed:text-blueprint"
     >
       {messages.views[view]}
     </button>

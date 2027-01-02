@@ -49,7 +49,7 @@
 
 <DropdownMenu.Root>
   <DropdownMenu.Trigger
-    class="mr-1 hidden items-center gap-1.5 rounded-md border border-blueprint/40 bg-blueprint-soft px-2.5 py-1 text-xs font-medium text-blueprint hover:border-blueprint focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none data-[state=open]:border-blueprint sm:flex"
+    class="hidden items-center gap-1.5 rounded-md border border-blueprint/40 bg-blueprint-soft px-2.5 py-1 text-xs font-medium text-blueprint hover:border-blueprint focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none data-[state=open]:border-blueprint sm:flex lg:mr-1"
     title={labels.hint}
   >
     <SparklesIcon aria-hidden="true" class="size-3.5" />{labels.button}

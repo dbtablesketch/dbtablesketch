@@ -29,7 +29,7 @@ async function diagramsOnServer(page: Page): Promise<unknown[]> {
   return (await answer.json()) as unknown[];
 }
 
-test("IM-12.3 IM-12.4 signed in, the dashboard leads to the tools and SQL becomes a draft until saved", async ({
+test("IM-12.3 IM-12.4 PG-08.12 signed in, the dashboard leads to the tools and SQL becomes a draft until saved", async ({
   page,
 }) => {
   await setUpThroughApi(page.request);
@@ -42,6 +42,9 @@ test("IM-12.3 IM-12.4 signed in, the dashboard leads to the tools and SQL become
   await expect(page.locator("[data-needs-signing-in]")).toHaveCount(0);
   await createDiagramButton(page).click();
   await expect(page).toHaveURL(editorAddress);
+  await expectTablesInStatusBar(page, 2);
+  // The tab remembers the draft, so a reload opens it again and the server still has nothing of it.
+  await page.reload();
   await expectTablesInStatusBar(page, 2);
   expect(requestTexts.filter((text) => text.includes(linkMarker))).toEqual([]);
   expect(await diagramsOnServer(page)).toEqual([]);

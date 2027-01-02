@@ -15,11 +15,11 @@
 {#if !access.isEnded && (access.level === "view" || access.level === "comment")}
   {@const Icon = access.level === "view" ? EyeIcon : MessageSquareIcon}
   <span
-    class="flex shrink-0 items-center gap-1 self-center rounded-full border bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground"
+    class="flex min-w-6 shrink-0 items-center justify-center gap-1 self-center rounded-full border bg-muted px-1 py-0.5 text-xs font-medium text-foreground xl:px-1.5"
     title={`${peopleMessages.levelBadges[access.level]}. ${peopleMessages.cannotChange}`}
     data-level-badge={access.level}
   >
-    <Icon aria-hidden="true" class="size-3.5" /><span class="max-lg:sr-only"
+    <Icon aria-hidden="true" class="size-3.5" /><span class="max-xl:sr-only"
       >{peopleMessages.levelBadges[access.level]}</span
     ><span class="sr-only">. {peopleMessages.cannotChange}</span>
   </span>

@@ -17,6 +17,7 @@ import {
   type SaveStatusPlace,
 } from "./save-places.ts";
 import { AutosaveTimer } from "./autosave-timer.ts";
+import type { UntouchedDocument } from "./untouched-diagrams.ts";
 import {
   findNewerBrowserCopy,
   haveSameBytes,
@@ -345,6 +346,8 @@ export class DiagramStorageController {
   #unfinishedServerSaveCount = 0;
   /** Whether the diagram was opened from a link (PG-04.4): only Save stores it the first time. */
   #isLinkDraft = false;
+  /** Whether the document was handed over unsaved, so no storage can open it again by itself. */
+  #isOpenedUnsaved = false;
   /** The Save as > This device choice waiting for the Replace answer (D9). */
   #choiceToReplace: { folder: FileSystemDirectoryHandle; fileName: string } | null = null;
 
@@ -698,6 +701,7 @@ export class DiagramStorageController {
 
   /** Opens a diagram saved in this browser, and finds unsaved changes from an earlier visit. */
   async openSaved(diagramId: string): Promise<void> {
+    this.#isOpenedUnsaved = false;
     this.#baseOfBrowserCopy = null;
     this.#metFileToKeep = null;
     await this.#open(async () => {
@@ -725,6 +729,7 @@ export class DiagramStorageController {
    */
   async openFile(file: OpenedFile, { isLinkDraft = false } = {}): Promise<void> {
     this.#isLinkDraft = isLinkDraft;
+    this.#isOpenedUnsaved = true;
     this.#baseOfBrowserCopy = null;
     this.#metFileToKeep = null;
     const importedName = importedDiagramName(file.name);
@@ -1041,9 +1046,51 @@ export class DiagramStorageController {
     if (draft === null) {
       return "none";
     }
+    this.#isOpenedUnsaved = true;
     this.recoveryDraft = draft;
     await this.restoreRecoveryDraft();
     return "opened";
+  }
+
+  /** The open document while nothing in it was changed and it was never saved (PG-08.12), else null. */
+  get untouchedDocument(): UntouchedDocument | null {
+    const bytes = this.#lastKnownBytes;
+    if (
+      this.status !== "ready" ||
+      !this.#isOpenedUnsaved ||
+      this.savedAt !== null ||
+      this.hasUnsavedChanges ||
+      bytes === null
+    ) {
+      return null;
+    }
+    return { bytes, isLinkDraft: this.#isLinkDraft };
+  }
+
+  /**
+   * Opens a document that was left untouched and never saved (PG-08.12), as it was handed over the
+   * first time, with the link to its file. Opens nothing and answers false when the diagram was saved
+   * meanwhile or has a draft with changes.
+   */
+  async openUntouched(diagramId: string, untouched: UntouchedDocument): Promise<boolean> {
+    if ((await this.#savedSummaryOf(diagramId)) !== null) {
+      return false;
+    }
+    const draft = await this.#recoveryDrafts.read(diagramId).catch(() => null);
+    if (draft !== null && !draft.isUnchanged) {
+      return false;
+    }
+    const link = await this.#fileLinks.read(diagramId).catch(() => null);
+    await this.openFile(
+      {
+        name: link?.fileName ?? diagramFileName(diagramId),
+        bytes: untouched.bytes,
+        handle: link?.fileHandle ?? null,
+        stamp: link?.stamp ?? null,
+      },
+      { isLinkDraft: untouched.isLinkDraft },
+    );
+    return true;
   }
 
   /**

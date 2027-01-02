@@ -4,6 +4,6 @@
 - **Ideas and feature wishes:** start in [Discussions, Ideas](https://github.com/dbtablesketch/dbtablesketch/discussions/categories/ideas), where others can upvote them.
 - **Bugs:** [open an issue](https://github.com/dbtablesketch/dbtablesketch/issues/new/choose) with the bug report form.
 - **Security problems:** follow [SECURITY.md](SECURITY.md); never post them publicly.
-- **The plan:** read [docs/plans](../docs/plans/README.md) and the [roadmap issues](https://github.com/dbtablesketch/dbtablesketch/issues).
+- **The plan:** read [docs/plans](../docs/plans/README.md) and the [project board](https://github.com/orgs/dbtablesketch/projects/1).
 
 Never post secrets: passwords, API tokens, connection strings or real customer data.

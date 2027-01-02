@@ -112,6 +112,10 @@ Branches and releases
   `develop` when a stable release is promoted.
 - Start every change on a new branch from the latest `develop` (`feat/*`,
   `fix/*`, `docs/*`, `chore/*`). Never commit straight to `develop` or `main`.
+- The project board is https://github.com/orgs/dbtablesketch/projects/1:
+  public, filled by `bun scripts/roadmap/sync.ts` (`--board` for the board
+  alone). Its texts and views are data in `scripts/roadmap/board.ts`, never
+  changed by hand on GitHub, and it never has an issue with the label `part`.
 - Every user-visible change adds a line under `## [Unreleased]` in
   `CHANGELOG.md` in the same pull request, written for users. Never edit a
   version number, a dated changelog section or a release's notes by hand.
