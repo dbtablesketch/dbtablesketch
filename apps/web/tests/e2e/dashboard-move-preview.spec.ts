@@ -81,7 +81,15 @@ test("DM-02.3 many folders scroll inside Move to folder, by keyboard on a phone"
   const choices = page.getByRole("menuitemradio");
   await expect(choices).toHaveCount(21);
   await expect(choices.last()).toHaveAttribute("aria-checked", "true");
-  const submenu = await page.getByRole("menu", { name: "Move to folder" }).boundingBox();
+  const folderMenu = page.getByRole("menu", { name: "Move to folder" });
+  // It is as long as its folders until it has its place.
+  await expect
+    .poll(async () => {
+      const box = await folderMenu.boundingBox();
+      return (box?.y ?? 0) + (box?.height ?? Infinity);
+    })
+    .toBeLessThanOrEqual(700);
+  const submenu = await folderMenu.boundingBox();
   expect(submenu?.x).toBeGreaterThanOrEqual(0);
   // Below the top of the window: opening the list has not scrolled the page away from the card.
   expect(submenu?.y).toBeGreaterThanOrEqual(0);

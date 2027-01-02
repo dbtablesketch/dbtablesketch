@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, test } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { waitUntilStill } from "./canvas-behavior-pages";
 
 // The editor's design preview on sample data: the layout, panels, menus and theme choice. The
 // acceptance tests for NV-01, NV-02, NV-05 and TH-01 come with the real editor in Phase 1.
@@ -70,6 +71,8 @@ test.describe("editor design preview", () => {
     await page.goto(`${basePath}/d/online-shop`);
     const reviews = page.locator('[data-table-node="reviews"]');
     await reviews.hover();
+    // The hover may have scrolled the canvas.
+    await waitUntilStill(reviews);
     const handle = reviews
       .locator('[data-column-row="reviews.user_id"] [data-connection-handle]')
       .first();

@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { appOrigin } from "../../playwright.config";
 import { readSavedDocumentText } from "./browser-storage";
-import { card, clickHeader, tableCount } from "./canvas-behavior-pages";
+import { card, clickHeader, tableCount, waitForMenuFocus } from "./canvas-behavior-pages";
 import {
   applyChanges,
   changeReview,
@@ -124,6 +124,8 @@ test("PR-03.6 AI-07.3 nothing is changed or stored while it is open, and Close b
       .getByRole("button", { name: "Edit" })
       .click();
     await expect(page.getByRole("menuitem", { name: /^Undo/ })).toBeDisabled();
+    // An Escape before that clears the selection.
+    await waitForMenuFocus(page.getByRole("menu"));
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menuitem")).toHaveCount(0);
   }

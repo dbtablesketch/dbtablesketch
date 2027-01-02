@@ -22,6 +22,7 @@ import {
 } from "./diagram-files";
 import { expectStep, importDialog, pasteAndGoNext, showReview } from "./import-dialog-pages";
 import { answerGithub, enterGithubAddress } from "./import-github-pages";
+import { waitUntilNothingFades } from "./still-page";
 import { createDiagramButton, toolProblem, toolText } from "./tools-pages";
 import { formattedSql, showMoreOptions, sqlOutput, sqlToFormat } from "./tools-sql-formatter-pages";
 import {
@@ -54,6 +55,7 @@ async function expectNoAxeViolations(page: Page, where: string) {
   const colorScheme = (await page.locator("html").getAttribute("class"))?.includes("dark")
     ? "dark"
     : "light";
+  await waitUntilNothingFades(page);
   const results = await new AxeBuilder({ page }).analyze();
   expect(
     results.violations,

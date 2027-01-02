@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
 import { clickHeader, header } from "./canvas-behavior-pages";
+import { waitUntilNothingFades } from "./still-page";
 import {
   drawnTables,
   expectVersionCanBeLookedAt,
@@ -103,6 +104,7 @@ export async function expectNoAxeViolationsInBothThemes(
     await expect(page.locator("html")).toHaveClass(
       colorScheme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/,
     );
+    await waitUntilNothingFades(page);
     const violations = isMenuOpen
       ? await violationsWithOpenMenu(page)
       : (await builderWithout(page, leftOut).analyze()).violations;

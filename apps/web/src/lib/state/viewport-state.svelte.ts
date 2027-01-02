@@ -204,6 +204,12 @@ export class ViewportState {
     return { x: -x / zoom, y: -y / zoom, w: this.width / zoom, h: this.height / zoom };
   }
 
+  /** Where the view is, or where a running glide ends, to go back to with `showView`. */
+  viewToKeep(): Viewport {
+    const { x, y, zoom } = this.#targetView();
+    return { x, y, zoom };
+  }
+
   /** The zoom on screen, or the one a running glide ends on. */
   #currentZoom(): number {
     return this.#glideTarget?.zoom ?? this.zoom;
@@ -298,6 +304,12 @@ export class ViewportState {
   showArea(area: Rect): void {
     this.noteOwnMove();
     this.followArea(area);
+  }
+
+  /** Goes back to a view of `viewToKeep`, whatever size the canvas had then. */
+  showView(view: Viewport): void {
+    this.noteOwnMove();
+    this.#goTo(view);
   }
 
   /** Shows all of what the followed person sees, as large as it fits, in the middle (RT-08.2). */
