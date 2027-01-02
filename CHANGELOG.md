@@ -6,6 +6,10 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ## [Unreleased]
 
+### Fixed
+
+- On the Users page with many accounts, the account you reach with the Tab key is always scrolled into view. In Safari it could stay out of view while the page was still scrolling, for example right after the End key.
+
 ## [1.0.0] - 2027-01-02
 
 ### In short

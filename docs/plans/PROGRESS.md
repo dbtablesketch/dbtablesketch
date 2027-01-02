@@ -5,7 +5,7 @@ Where DBTableSketch stands, what is done and what is left. The plan is in
 [03-feature-scope.md](03-feature-scope.md); this file only tracks status.
 Format copied from our SendMock project.
 
-**Last updated:** 2027-01-02
+**Last updated:** 2027-01-03
 
 ## Current position
 
@@ -579,3 +579,8 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2027-01-02: WS-06.1 failed on the notes of 1.0.0-beta.2 (Website 53324852743): its one long entry has the button, but
   its text fits into the two lines. The test now opens the first entry that the browser says is cut off, and loads
   older releases until there is one (#1270). Tests only, on `release/v1.0.0`; no browser has run it yet.
+- 2027-01-03: SV-10.6 failed in WebKit on macOS (Platforms 53340951615, #1633): after End and then Tab, the focused account of
+  the Users page stayed out of view. Its traces show that the page still scrolled to its end when Tab was pressed. In WebKit's
+  source each step of such a scroll cancels the scroll to the focused control that is due a moment later. The list now brings
+  the button the keyboard went to into view itself, at once, as the dashboard's cards do. Branch `fix/users-focus`, for 1.0.0;
+  no browser and no type check has run on it yet.
