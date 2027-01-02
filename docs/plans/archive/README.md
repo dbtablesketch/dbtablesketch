@@ -160,3 +160,4 @@ start.
 | [landing-seo](landing-seo/README.md) | #1581 | No new criteria: the landing page in the words people search for, its questions, the tags of shared links, a hidden support block (WS-02) |
 | [search-pages](search-pages/README.md) | #1592 | No new criteria: a page for each of six searches, titles for the docs, IndexNow |
 | [every-engine](every-engine/README.md) | #1602 | DR-08.7 (every feature that depends on the database, tested on each of the five; `engine-coverage.md` has the table, and its Handoff the known limits) |
+| [every-platform](every-platform/README.md) | #1608 | DR-08.8 to DR-08.10 (the app in three browser engines and the server's files, tested on Linux, macOS and Windows, before a stable release) |

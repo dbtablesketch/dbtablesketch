@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | 1.0.0, the first stable one, after `stable-release`; the adviser publishes it (owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://dbtablesketch.com/ (`shibbir.me/dbtablesketch/` and `shibbirweb.github.io/dbtablesketch/` redirect there) |
-| **Feature acceptance** | 333 / 340 features accepted, 1462 / 1469 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 337 / 340 features accepted, 1469 / 1469 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/dbtablesketch/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 366 issues (354 features, 12 tasks and spikes) in 7 milestones on the organization's [project board](https://github.com/orgs/dbtablesketch/projects/1) (#1619), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358) |
 
@@ -250,8 +250,7 @@ in [HISTORY.md](HISTORY.md).
   the sitemap; some weeks later it shows which further pages are worth it. The support block stays
   hidden until the repository variable `SUPPORT_ADDRESS` is set (the Handoff of `archive/landing-seo/`).
 - Milestone 0.5.0 is out as `0.1.0-beta.4` (#1505, 2027-01-01). **Every feature of 1.0.0 is merged and every
-  criterion ticked but DR-04.5** (1465 / 1466): its tests pass, and the first beta published at the new address shows it
-  (Publish beta goes on after the push to `develop`, and the release has its image and manifest). Next, by The way of a
+  criterion is ticked.** Next, by The way of a
   stable release in `08-releases.md`: a last beta, its features Accepted, the dry run of `stable`, then 1.0.0.
   The docs' sentences about the time before 1.0.0 are changed on `docs/after-stable` (local, not in `develop`).
 - **Every feature is tested on each database engine** (#1602 for #1596, DR-08.7; plan in `archive/every-engine/`).
@@ -260,11 +259,9 @@ in [HISTORY.md](HISTORY.md).
   as nobody makes a repository at the old place. New images go to `ghcr.io/dbtablesketch/dbtablesketch`; those up
   to 0.1.0-beta.4 stay at `ghcr.io/shibbirweb/dbtablesketch`, and nobody deletes them. What is left of the
   checklist is in `08-releases.md`, The move to the organization.
-- **1.0.0 waits for one task more** (owner, 2027-01-02): every feature tested on Linux, macOS and Windows, with
-  Firefox and Safari's engine (#1603, pull request #1608, `tasks/every-platform/`). It has `fix:` commits, and a stable is
-  refused while a `feat:` or `fix:` commit came after the newest beta. So the last beta is the one that has #1608 in it;
-  a beta before that is not the last. It is made with
-  `major`, so that it is `1.0.0-beta.1` and not one more of 0.1.0. This branch goes onto that release's branch. #1608 also opens DM-01 and SV-06 again and adds DR-08.8 to DR-08.10.
+- **Every feature is tested on Linux, macOS and Windows**, in Chromium, Firefox and Safari's engine (#1608 for #1603; plan
+  in `archive/every-platform/`). Publish stable waits for both platform workflows on `main` (DR-08.10). The way to 1.0.0 is
+  in `08-releases.md`, and from `1.0.0-beta.1` on no `feat:` or `fix:` commit goes into `develop` before it.
 - **For the owner, nothing waits**: a file ending of one part (such as `.dbts`) beside `.dbts.json`,
   since a double click on `orders.dbts.json` cannot open the installed app in Chromium (asked
   2027-01-01; proposed for after 1.0.0; the Handoff of `archive/offline-app/`).
@@ -542,3 +539,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   read, so it turns on once for everybody; the monitor rests after a second without input or change and in a hidden tab; the
   summary shows from 768 px on. The pixel comparisons turn it off, since the preview has none, and seven tests compare the
   counts of the status bar in place of its whole text. Browser tests and the speed budgets have not run with it yet.
+- 2027-01-02: Merged every feature tested on each platform (#1608); archived. What it opened is ticked, and the finished
+  features are Accepted in the release pull request of `1.0.0-beta.1`: 1469 / 1469, 337 / 340.
