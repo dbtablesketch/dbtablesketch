@@ -524,3 +524,6 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   (Dependabot's alert 2). Nobody was at risk: the server only checks signatures with public keys. No code of ours changed.
   A provider's RSA key may now have 1024 to 8192 bits, in place of up to 4096. The RSA check is tested by the sign-in with
   Keycloak in `server e2e`; the fake provider of the Rust tests signs with ES256.
+- 2027-01-02: DM-12.1 (`diagram-lock.spec.ts`, a linked file) failed on Linux too, in both tries of #1622's `e2e (app 3/6)`.
+  The traces show what macOS showed: the one read right after the unlock answers null. `readDeviceFile` reads once more now,
+  and the test's poll asks again after a null, where a `TypeError` ended it before. No browser has run it yet.
