@@ -82,19 +82,19 @@ export const tableNames = (page: Page) =>
  * Moves the canvas until an object that is covered or out of view is in its middle, as a person would
  * before a click. Chromium does not need it: Playwright's click scrolls the canvas to the object for a
  * moment there. In Firefox the real canvas is scrolled back before the click, which then lands on
- * another table.
+ * another table, and in WebKit it is not scrolled at all.
  */
 export async function uncoverFromRightPanel(target: Locator): Promise<void> {
   const page = target.page();
-  const isInFirefox = isFirefox(page);
-  // The preview's canvas is an ordinary scroll area, which Firefox's click scrolls as well.
-  if (!isWebKit(page) && !(isInFirefox && (await page.locator(".svelte-flow").count()) > 0)) {
+  // The preview's canvas is an ordinary scroll area, which a click scrolls in Firefox as well.
+  const isRealCanvas = (await page.locator(".svelte-flow").count()) > 0;
+  if (!isWebKit(page) && !(isFirefox(page) && isRealCanvas)) {
     return;
   }
-  const isCovered = await target.evaluate((element, mayBeAnywhere) => {
+  const isCovered = await target.evaluate((element, isOnRealCanvas) => {
     const box = element.getBoundingClientRect();
     const onTop = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-    if (!mayBeAnywhere) {
+    if (!isOnRealCanvas) {
       return onTop !== null && onTop.closest("[data-editor-region=right-panel]") !== null;
     }
     return (
@@ -102,7 +102,7 @@ export async function uncoverFromRightPanel(target: Locator): Promise<void> {
       onTop.closest("[data-editor-region=canvas]") === null ||
       onTop.closest("[data-minimap], [role=toolbar]") !== null
     );
-  }, isInFirefox);
+  }, isRealCanvas);
   if (!isCovered) {
     return;
   }
@@ -112,7 +112,7 @@ export async function uncoverFromRightPanel(target: Locator): Promise<void> {
   await page.mouse.move(start.x, start.y);
   await page.mouse.wheel(
     Math.round(targetMiddle.x - canvasMiddle.x),
-    isInFirefox ? Math.round(targetMiddle.y - canvasMiddle.y) : 0,
+    isRealCanvas ? Math.round(targetMiddle.y - canvasMiddle.y) : 0,
   );
   await waitUntilStill(target);
 }

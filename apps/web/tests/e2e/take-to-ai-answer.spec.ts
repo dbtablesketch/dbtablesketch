@@ -5,7 +5,7 @@ import type { Dialect } from "@dbtablesketch/core-protocol";
 import { expect, test, type Page } from "@playwright/test";
 
 import { appOrigin, basePath } from "../../playwright.config";
-import { pressTab } from "./browser-abilities";
+import { isWebKit, pressTab } from "./browser-abilities";
 import {
   faultyAnswers,
   goldenAnswers,
@@ -192,8 +192,9 @@ for (const side of sides) {
     }
 
     await test.step("nested 100,000 levels deep", async () => {
-      const levels = 100_000;
-      // In lines, as an answer is: WebKit takes minutes to fill in one word of 200,000 characters.
+      // WebKit takes minutes to lay out 200,000 brackets in a text field, also in lines. It gets fewer,
+      // still far over the limit, and read-answer.test.ts reads all 100,000 levels.
+      const levels = isWebKit(page) ? 1_000 : 100_000;
       const nested = (bracket: string) => `${bracket.repeat(100)}\n`.repeat(levels / 100);
       const patch = `{"version":1,"ops":[${nested("[")}${nested("]")}]}`;
       await showChangesOf(page, `Here:\n\n\`\`\`json\n${patch}\n\`\`\`\n`);

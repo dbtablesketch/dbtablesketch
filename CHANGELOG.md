@@ -218,6 +218,11 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - In Firefox, the app deletes the files of its old versions once no tab uses them. Before, each new version took more room in the browser.
 - On a server, a diagram saved from Safari gets its picture on the card in the list too. Before, Safari could not write the picture in the one format the server took.
 - In Safari, tables you copy are also on the clipboard as DBML, for a text editor or a chat, and Copy DBML link copies the link. Before, Safari could refuse both.
+- A line that you shape by its handles, or bend, follows the pointer. Before, with Snap to grid on, it could stay more than a whole step behind.
+- A line stays selected when you let go of its handle beside it. Before, its handles and its options closed.
+- An answer over 10 MB, pasted into Take to your AI, is refused at once. Before, the newest Chrome could stand still for minutes.
+- In Firefox, an import says that a statement is nested too deeply to read. Before, it showed the browser's own words.
+- The text of a red button, such as Delete, is easier to read while the pointer is on it.
 - A redo pressed right after an undo is no longer lost when the undo has not finished yet.
 - SQL of a PostgreSQL diagram that you switched to MySQL or MariaDB runs there: defaults for UUIDs, foreign keys over several columns, sample times and checks are written as those databases take them.
 - Two relationships between the same columns each keep a line of their own in the code, and deleting one leaves the other.
