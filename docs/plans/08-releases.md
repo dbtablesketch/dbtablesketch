@@ -236,6 +236,8 @@ Each step ends with what shows that it worked.
    request once its checks pass. Without the `RELEASE_TOKEN` secret it is closed
    and reopened once, so that CI starts. Publish beta follows by itself: the
    pre-release has its manifest and its image
+   **For 1.0.0 it is `bump=major` in place of `beta`**, which makes `1.0.0-beta.1`. `stable` only
+   takes the beta part away: from `0.1.0-beta.N` it would release 0.1.0
 2. **The fold.** The features that were in that beta become Accepted in
    `docs/plans/acceptance/README.md`, on a `docs/*` branch merged into
    `develop`. `bun scripts/release/release.ts finished-features` says what is left
