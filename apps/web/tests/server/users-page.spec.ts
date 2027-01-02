@@ -184,6 +184,9 @@ test("SV-10.4 the last admin stays one until there is another, and then can give
 
   await changeUserByKeyboard(page, member.name, "Make admin");
   await expect(userRow(page, member.name)).toContainText("Admin");
+  // The row says it before the dialog closes, which then gives the focus back: a key pressed sooner goes
+  // to the dialog or to this account.
+  await expect(userMenuButton(page, member.name)).toBeFocused();
   await changeUserByKeyboard(page, admin.name, "Remove as admin");
   await expect(page).toHaveURL(`${server.origin}/settings/account`);
   await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
