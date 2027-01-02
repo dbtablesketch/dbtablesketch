@@ -1,10 +1,8 @@
-// Roadmap settings: the repository, the project board, labels, milestones, areas and the
-// non-feature issues (spikes, planning, upkeep). Feature issues come from the plan docs
-// (plan.ts); everything here is the fixed part.
+// Roadmap settings: the repository, labels, milestones, areas and the non-feature issues
+// (spikes, planning, upkeep). Feature issues come from the plan docs (plan.ts) and the project
+// board's own settings are in board.ts; everything here is the fixed part.
 
-export const repository = "shibbirweb/dbtablesketch";
-export const projectOwner = "shibbirweb";
-export const projectTitle = "DBTableSketch roadmap";
+export const repository = "dbtablesketch/dbtablesketch";
 export const docsBaseUrl = `https://github.com/${repository}/blob/develop/docs/plans`;
 
 export type Label = { name: string; color: string; description: string };
@@ -59,50 +57,56 @@ export const areas: Area[] = [
   { name: "Core", label: "area: core", color: "006b75", prefixes: ["CR"] },
   { name: "Performance", label: "area: performance", color: "fef2c0", prefixes: ["PF"] },
   { name: "Theme and access", label: "area: theme", color: "e99695", prefixes: ["TH"] },
-  { name: "Server mode", label: "area: server", color: "0052cc", prefixes: ["SV"] },
+  { name: "Self-Hosted", label: "area: server", color: "0052cc", prefixes: ["SV"] },
   { name: "Templates", label: "area: templates", color: "c5def5", prefixes: ["TP"] },
   { name: "Distribution", label: "area: distribution", color: "bfdadc", prefixes: ["DR"] },
   { name: "Website", label: "area: website", color: "d93f0b", prefixes: ["WS"] },
 ];
 
-export type Milestone = { title: string; description: string };
+export type Milestone = {
+  title: string;
+  description: string;
+  /** The title before it was renamed, so the sync renames the milestone it finds. */
+  formerTitle?: string;
+};
 
 export const milestones: Milestone[] = [
   {
-    title: "0.1.0: Static mode editor",
+    title: "0.1.0: Browser",
+    formerTitle: "0.1.0: Static mode editor",
     description:
-      "Phase 0 (repository setup) and Phase 1: the canvas editor in the browser, saved locally, on GitHub Pages.",
+      "The diagram editor on the website: draw, import and export, saved on your own device.",
   },
   {
-    title: "0.2.0: Server mode",
-    description:
-      "Phase 1b: the self-hosted Rust server, accounts, server storage, Rust core in WASM.",
+    title: "0.2.0: Self-Hosted",
+    formerTitle: "0.2.0: Server mode",
+    description: "The app on your own server: Docker image, accounts and diagrams kept there.",
   },
   {
     title: "0.3.0: Sharing, history, formats and code mode",
     description:
-      "Phase 2: sharing and embeds, version history, more dialects and formats, docs site, DBML code mode.",
+      "Sharing and embeds, version history, more databases and formats, and writing DBML.",
   },
   {
     title: "0.4.0: Teams and real-time",
-    description: "Phase 3: teams, permissions, real-time collaboration, discussions, SSO.",
+    description: "Teams, permissions, working on a diagram together, discussions, single sign-on.",
   },
   {
     title: "0.5.0: API, agents and AI",
-    description: "Phase 4: REST API, MCP server, proposals, AI assistant with your own provider.",
+    description: "REST API, MCP server, proposed changes, AI assistant with your own provider.",
   },
   {
     title: "1.0.0: Stable release",
-    description: "Stabilization, docs and install channels; first stable promoted to main.",
+    description: "The first stable release: what is left to build, and tests on every platform.",
   },
-  { title: "Later", description: "Phase 5 and ideas beyond the first stable release." },
+  { title: "Later", description: "Ideas for after the first stable release." },
 ];
 
 /** Plan phase heading in 03-feature-scope.md -> release milestone. */
 export const phaseMilestones: Record<string, string> = {
-  "Phase 0": "0.1.0: Static mode editor",
-  "Phase 1": "0.1.0: Static mode editor",
-  "Phase 1b": "0.2.0: Server mode",
+  "Phase 0": "0.1.0: Browser",
+  "Phase 1": "0.1.0: Browser",
+  "Phase 1b": "0.2.0: Self-Hosted",
   "Phase 2": "0.3.0: Sharing, history, formats and code mode",
   "Phase 3": "0.4.0: Teams and real-time",
   "Phase 4": "0.5.0: API, agents and AI",
@@ -124,8 +128,10 @@ export const boardStatusForAcceptance: Record<string, string | null> = {
   Dropped: null,
 };
 
-/** Board Status for an item that has none yet and no acceptance status (the task issues). */
+/** Board Status for an open item that has none yet and no acceptance status (the task issues). */
 export const newItemStatus = "Todo";
+/** Board Status for an item without an acceptance status whose issue is closed. */
+export const closedItemStatus = "Done";
 
 export type TaskIssue = {
   key: string;
@@ -217,8 +223,8 @@ export const taskIssues: TaskIssue[] = [
   {
     key: "UPKEEP-01",
     title: "Keep dependencies up to date",
-    phase: "Phase 0",
-    labels: ["dependencies", "task"],
+    phase: "Phase 4b",
+    labels: ["dependencies", "task", "area: distribution"],
     body: "Collects Dependabot updates. Dependabot pull requests use this issue's number in their commit prefix.",
   },
 ];

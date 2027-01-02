@@ -12,11 +12,11 @@
   let { access }: { access: DiagramAccess } = $props();
 
   const badgeClass =
-    "hidden shrink-0 items-center gap-1 self-center rounded-full border border-blueprint/40 bg-blueprint-soft px-1.5 py-0.5 text-xs font-medium text-blueprint sm:flex";
+    "hidden min-w-6 shrink-0 items-center justify-center gap-1 self-center rounded-full border border-blueprint/40 bg-blueprint-soft px-1 py-0.5 text-xs font-medium text-blueprint sm:flex xl:px-1.5";
 </script>
 
 {#snippet publicWord()}
-  <GlobeIcon aria-hidden="true" class="size-3.5" /><span class="hidden lg:inline"
+  <GlobeIcon aria-hidden="true" class="size-3.5" /><span class="hidden xl:inline"
     >{shareMessages.visibility.public}</span
   >
 {/snippet}

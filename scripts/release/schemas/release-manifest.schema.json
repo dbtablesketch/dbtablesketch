@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/shibbirweb/dbtablesketch/blob/develop/scripts/release/schemas/release-manifest.schema.json",
+  "$id": "https://github.com/dbtablesketch/dbtablesketch/blob/develop/scripts/release/schemas/release-manifest.schema.json",
   "title": "DBTableSketch release manifest",
   "description": "The release-manifest.json asset of a release (DR-05.6): the version, its channel and Docker image, and every server archive with its size and SHA-256. A beta can come without any archive, as the Docker image alone.",
   "type": "object",
@@ -20,7 +20,7 @@
     },
     "docker_image": {
       "type": "string",
-      "pattern": "^ghcr\\.io/shibbirweb/dbtablesketch:(beta|latest)$"
+      "pattern": "^ghcr\\.io/(dbtablesketch|shibbirweb)/dbtablesketch:(beta|latest)$"
     },
     "archives": {
       "type": "array",

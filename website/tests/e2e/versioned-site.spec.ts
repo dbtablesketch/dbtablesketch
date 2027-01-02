@@ -106,7 +106,7 @@ test("WS-04.1 the docs link a file as their own version has it", async ({ page }
       page.locator("#nd-page").getByRole("link", { name: "Apache License 2.0" }),
     ).toHaveAttribute(
       "href",
-      `https://github.com/shibbirweb/dbtablesketch/blob/${reference}/LICENSE`,
+      `https://github.com/dbtablesketch/dbtablesketch/blob/${reference}/LICENSE`,
     );
   }
 });

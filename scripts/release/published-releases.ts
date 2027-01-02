@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { compareVersions, formatVersion, parseVersion, type Version } from "../version";
-import { imageName } from "./docker-tags";
+import { imageNameOf } from "./docker-tags";
 import { fetchGitHubJson } from "./github-api";
 
 /** The target whose archive the upgrade runs: CI's runners are Linux on x86_64. */
@@ -130,7 +130,7 @@ export function copyBinaryFromImage(
   folder: string,
   docker: (commandArguments: string[]) => string = runDocker,
 ): string {
-  const image = `${imageName}:${releaseName}`;
+  const image = `${imageNameOf(releaseName)}:${releaseName}`;
   try {
     const containerId = docker(["create", "--quiet", "--platform", "linux/amd64", image]);
     try {

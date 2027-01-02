@@ -89,7 +89,7 @@ Mount the file into the container, and add `--config` with its path after the
 image's name:
 
 ```sh
-docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data -v "$PWD/settings.toml":/settings.toml:ro ghcr.io/shibbirweb/dbtablesketch:latest --config /settings.toml
+docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data -v "$PWD/settings.toml":/settings.toml:ro ghcr.io/dbtablesketch/dbtablesketch:latest --config /settings.toml
 ```
 
 Without Docker, use `./dbtablesketch --config settings.toml`.
@@ -100,7 +100,7 @@ port, change the first number of `-p 8080:8080`.
 
 A name that is not a setting stops the server too, so a typing mistake does
 not go unnoticed. The
-[example file](https://github.com/shibbirweb/dbtablesketch/blob/develop/crates/dbtablesketch-server/config.example.toml)
+[example file](https://github.com/dbtablesketch/dbtablesketch/blob/develop/crates/dbtablesketch-server/config.example.toml)
 has every setting.
 
 ## Larger diagrams

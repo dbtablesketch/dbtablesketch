@@ -25,7 +25,7 @@ for (const side of sides) {
     // A development build made in git links the commit it was built from (SV-09.1).
     await expect(sourceLink).toHaveAttribute(
       "href",
-      /^https:\/\/github\.com\/shibbirweb\/dbtablesketch\/tree\/[0-9a-f]{40}$/,
+      /^https:\/\/github\.com\/dbtablesketch\/dbtablesketch\/tree\/[0-9a-f]{40}$/,
     );
     await expect(sourceLink).toHaveAttribute("target", "_blank");
     // The docs of the site the app is on (WS-04.3).
@@ -33,6 +33,17 @@ for (const side of sides) {
       "href",
       `${new URL(page.url()).origin}/dbtablesketch/docs/`,
     );
+    for (const [name, address] of [
+      ["Website", /^https?:\/\/[^/]+\/(?:.*\/)?$/],
+      ["What's new", /\/changelog\/$/],
+      ["Report a problem", /\/issues\/new\?template=bug_report\.yml$/],
+      ["Sponsor", /^https:\/\/dbtablesketch\.com\/sponsor\/$/],
+      ["Ask a question", /\/discussions\/categories\/q-a$/],
+    ] as const) {
+      const link = about.getByRole("link", { name, exact: true });
+      await expect(link).toHaveAttribute("href", address);
+      await expect(link).toHaveAttribute("target", "_blank");
+    }
     await page.keyboard.press("Escape");
     await expect(about).toHaveCount(0);
   });

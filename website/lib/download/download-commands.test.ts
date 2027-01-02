@@ -35,7 +35,7 @@ describe("download commands", () => {
       join(import.meta.dir, "..", "..", "..", "docs", "wiki", "getting-started.md"),
       "utf8",
     );
-    const stableImage = { dockerImage: "ghcr.io/shibbirweb/dbtablesketch:latest" };
+    const stableImage = { dockerImage: "ghcr.io/dbtablesketch/dbtablesketch:latest" };
     expect(gettingStartedPage).toContain(`${dockerRunCommand(stableImage)}\n`);
     expect(gettingStartedPage).toContain(serverAddress);
   });
@@ -45,9 +45,9 @@ describe("download commands", () => {
     expect(dockerRunCommand(release)).toBe(
       "docker run -d -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:beta",
     );
-    expect(dockerRunCommand({ dockerImage: "ghcr.io/shibbirweb/dbtablesketch:latest" })).toEndWith(
-      "ghcr.io/shibbirweb/dbtablesketch:latest",
-    );
+    expect(
+      dockerRunCommand({ dockerImage: "ghcr.io/dbtablesketch/dbtablesketch:latest" }),
+    ).toEndWith("ghcr.io/dbtablesketch/dbtablesketch:latest");
     expect(serverAddress).toBe("http://localhost:8080");
   });
 
@@ -56,7 +56,7 @@ describe("download commands", () => {
       join(import.meta.dir, "..", "..", "..", "docs", "wiki", "self-hosting", "docker.md"),
       "utf8",
     );
-    const stableImage = { dockerImage: "ghcr.io/shibbirweb/dbtablesketch:latest" };
+    const stableImage = { dockerImage: "ghcr.io/dbtablesketch/dbtablesketch:latest" };
     expect(dockerPage).toContain(`\`\`\`yaml\n${dockerComposeFile(stableImage)}\`\`\``);
     expect(dockerPage).toContain(`${dockerComposeCommand}\n`);
   });

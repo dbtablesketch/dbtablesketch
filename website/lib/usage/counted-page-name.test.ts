@@ -10,6 +10,7 @@ test("WS-11.4 a page of the website is counted by its name, with or without its 
   expect(countedPageName("/", docsPaths)).toBe("home");
   expect(countedPageName("/changelog", docsPaths)).toBe("changelog");
   expect(countedPageName("/privacy/", docsPaths)).toBe("privacy");
+  expect(countedPageName("/sponsor/", docsPaths)).toBe("sponsor");
   expect(countedPageName("/docs", docsPaths)).toBe("docs");
   expect(countedPageName("/docs/editor/tables/", docsPaths)).toBe("docs: editor/tables");
 });

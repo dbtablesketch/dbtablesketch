@@ -41,6 +41,7 @@ const todaysNames = [
   "dbtablesketch.tour-offer",
   "dbtablesketch.tour-offer.${accountId}",
   "dbtablesketch.unchanged-template-diagrams",
+  "dbtablesketch.untouched-diagrams",
   "dbtablesketch.usage-choice",
   "dbtablesketch.view-preferences",
   "dbtablesketch.viewport.${diagramId}",

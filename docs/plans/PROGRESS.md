@@ -17,9 +17,9 @@ Format copied from our SendMock project.
 | **Next release** | 1.0.0, the first stable one, after `stable-release`; the adviser publishes it (owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://dbtablesketch.com/ (`shibbir.me/dbtablesketch/` and `shibbirweb.github.io/dbtablesketch/` redirect there) |
-| **Feature acceptance** | 320 / 340 features accepted, 1460 / 1460 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
-| **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
-| **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
+| **Feature acceptance** | 318 / 340 features accepted, 1463 / 1465 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Repository** | https://github.com/dbtablesketch/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
+| **Roadmap** | 366 issues (354 features, 12 tasks and spikes) in 7 milestones on the organization's [project board](https://github.com/orgs/dbtablesketch/projects/1) (#1619), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358) |
 
 **Next up:**
 
@@ -253,9 +253,10 @@ in [HISTORY.md](HISTORY.md).
   and every criterion ticked** (1453 / 1453); the plans are in `archive/`. Next, by The way of a stable
   release in `08-releases.md`: a last beta, its features Accepted, the dry run of `stable`, then
   1.0.0.
-- **The repository moves** to the GitHub organization `dbtablesketch` after the last beta and before
-  1.0.0 (owner, 2027-01-02, D43). The owner does the transfer; then every address in the code and the
-  docs changes, and the images get a new one.
+- **The repository is at `dbtablesketch/dbtablesketch`** since 2027-01-02 (D43, #1616). Old links lead on, as long
+  as nobody makes a repository at the old place. New images go to `ghcr.io/dbtablesketch/dbtablesketch`; those up
+  to 0.1.0-beta.4 stay at `ghcr.io/shibbirweb/dbtablesketch`, and nobody deletes them. What is left of the
+  checklist is in `08-releases.md`, The move to the organization.
 - **1.0.0 waits for two tasks** (owner, 2027-01-02): every feature tested on each database engine
   (#1596, pull request #1602, `tasks/every-engine/`), and on Linux, macOS and Windows, with Firefox and
   Safari's engine (#1603, pull request #1608, `tasks/every-platform/`). The last beta does not wait.
@@ -568,3 +569,39 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   The budget of `export.wasm` goes from 269,700 to 283,000 bytes (274,383 measured, 268,106 before).
 - 2027-01-02: The landing page in the words people search for (#1581), six pages for what they search (#1592)
   and the README (#1593) merged; two plans archived.
+- 2027-01-02: The owner moved the repository to the organization `dbtablesketch`. The website stayed up, and every
+  setting is as it was, but for the workflows' default rights, which are read only now (each workflow names its own).
+- 2027-01-02: Only a push to this repository publishes (DR-04.5, branch `fix/release-workflow-checks`, not merged): the three
+  release workflows ask for it in their first step, and a rule of `scripts/ci/workflow-gates.ts` keeps it. DR-04 is Accepted
+  again once CI has passed and DR-04.5 is ticked.
+- 2027-01-02: #1619 on `feat/project-board`: the organization has a project board of its own, with five views, a
+  README for visitors and no parts on it (DR-07.5). Its settings are data in `scripts/roadmap/board.ts`. The
+  milestones 0.1.0 and 0.2.0 are called Browser and Self-Hosted. The old board is closed and leads to the new one.
+- 2027-01-02: No question before the app is seen (#1620, branch `feat/no-first-question`, not merged): the window
+  "Where should new diagrams be saved?" is gone, a new diagram opens unsaved and its first Save asks where (PG-11.4,
+  PG-01.3 reworded, D20). The start page and `/draw` list work that was never saved, to open again or discard
+  (PG-08.11), and below 1024 px an icon has the save status (PG-11.5): 1462 / 1462. Its unit tests pass here;
+  Playwright has not run yet. On `fix/reload-new-diagram` an untouched new diagram opens again after a reload, Back and
+  Forward (PG-08.12, one criterion more: ticked, and PG-08 Accepted again, once CI has passed): the tab's session keeps it when the page is left,
+  also one from a file, a link or a tool's text. Its unit tests pass here; Playwright has not run.
+- 2027-01-02: The one failure of CI run 53210314587 on `chore/repository-move` (#1617) was the test, not the app
+  (PG-11.4, `saving-first-visit.spec.ts`): the closed tab's work was offered back in both tries, but on the page for a
+  diagram that is not in this browser, where the buttons are beside the offer's text and the test looked inside it.
+- 2027-01-02: `chore/repository-move` (#1617), for the last beta, has `fix/release-workflow-checks` (DR-04.5, #1619) and
+  `fix/reload-new-diagram` (PG-08.12) too, and from `feat/every-platform` the shortcut that was lost while a dialog or a
+  menu faded out. 1463 / 1465: DR-04.5 and PG-08.12 are ticked, and DR-04 and PG-08 Accepted again, once CI has passed.
+  Not pushed yet; Playwright has not run on the joined branch. When #1602 and #1608 come in, keep this changelog line, once.
+- 2027-01-02: The second failure of that run (DM-12.3, `diagram-lock-preview.spec.ts`) was the app: with the save status icon
+  of #1620 the lock lay over Share at 360 px, and the icon over the view switch at 768 px. The top bar's shared parts stand
+  closer below 1024 px, Present is an icon there, the follower count is from 1024 px on, and the words of the lock and the
+  badges are from 1280 px on. `top-bar-fit.spec.ts` checks it at each breakpoint; it has not run yet. When #1608 comes in,
+  keep this branch's line in `menu-bar.svelte`: it has that branch's spacing, and a closer one on phones.
+- 2027-01-02: The third failure of that run (PF-04.1, `pictures-speed.spec.ts`) was a 59 ms task without any script and with
+  nothing done for a picture in it; no change of this branch touches the pictures. The test counted too much: every letter
+  typed in the code (`DIV.oninput`, nine tasks of earlier logs), and the page's own styling and painting. Neither counts now;
+  the limit and the tries are the same. What the 59 ms were is not known: the log did not keep it, and if they were the
+  browser clearing up after a picture they still count. The log now names the page's drawing and the garbage collections.
+- 2027-01-02: Two failures of run 53226383500 on `8dcd2a9b8`, both in tests. WS-04.2: the stored name of PG-08.12,
+  `dbtablesketch.untouched-diagrams`, goes through `storageName` as the others do, and was missing in the list of
+  `storage-names.test.ts`. `top-bar-fit.spec.ts`: it locked a diagram that was never saved, so Save as rightly asked where
+  (DM-12.1, PG-11.4) and covered the menu; it saves first now, as every other test that locks. Playwright has not run on it.

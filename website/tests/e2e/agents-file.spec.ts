@@ -77,7 +77,7 @@ for (const { key, tables } of [
       page.getByRole("button", { name: "Dialect: PostgreSQL. Change the dialect" }),
     ).toBeVisible();
     expect(askedOfGithub).toEqual(
-      key === "gh" ? [`/shibbirweb/dbtablesketch/develop/${exampleSchemaFile}`] : [],
+      key === "gh" ? [`/dbtablesketch/dbtablesketch/develop/${exampleSchemaFile}`] : [],
     );
   });
 }

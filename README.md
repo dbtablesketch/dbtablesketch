@@ -12,18 +12,18 @@
   <a href="https://dbtablesketch.com/docs/">Documentation</a> ·
   <a href="https://dbtablesketch.com/docs/self-hosting/docker/">Self-Hosted</a> ·
   <a href="https://dbtablesketch.com/changelog/">Changelog</a> ·
-  <a href="https://github.com/shibbirweb/dbtablesketch/discussions">Discussions</a>
+  <a href="https://github.com/dbtablesketch/dbtablesketch/discussions">Discussions</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/shibbirweb/dbtablesketch/releases">
-    <img alt="Newest release" src="https://img.shields.io/github/v/release/shibbirweb/dbtablesketch?include_prereleases&sort=semver&label=release"></a>
-  <a href="https://github.com/shibbirweb/dbtablesketch/actions/workflows/ci.yml">
-    <img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/shibbirweb/dbtablesketch/ci.yml?branch=develop&label=ci"></a>
+  <a href="https://github.com/dbtablesketch/dbtablesketch/releases">
+    <img alt="Newest release" src="https://img.shields.io/github/v/release/dbtablesketch/dbtablesketch?include_prereleases&sort=semver&label=release"></a>
+  <a href="https://github.com/dbtablesketch/dbtablesketch/actions/workflows/ci.yml">
+    <img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/dbtablesketch/dbtablesketch/ci.yml?branch=develop&label=ci"></a>
   <a href="https://dbtablesketch.com">
     <img alt="Whether the website is up" src="https://img.shields.io/website?url=https%3A%2F%2Fdbtablesketch.com&label=website"></a>
-  <a href="https://github.com/shibbirweb/dbtablesketch/commits/develop">
-    <img alt="Last commit" src="https://img.shields.io/github/last-commit/shibbirweb/dbtablesketch/develop"></a>
+  <a href="https://github.com/dbtablesketch/dbtablesketch/commits/develop">
+    <img alt="Last commit" src="https://img.shields.io/github/last-commit/dbtablesketch/dbtablesketch/develop"></a>
   <a href="LICENSE">
     <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
 </p>
@@ -31,6 +31,8 @@
 <p align="center">
   <a href="https://dbtablesketch.com/docs/editor/databases/">
     <img alt="Databases: PostgreSQL, MySQL, MariaDB, SQL Server and SQLite" src="https://img.shields.io/badge/databases-PostgreSQL%20%7C%20MySQL%20%7C%20MariaDB%20%7C%20SQL%20Server%20%7C%20SQLite-336791.svg"></a>
+  <a href="https://hub.docker.com/r/shibbirweb/dbtablesketch">
+    <img alt="Newest version on Docker Hub" src="https://img.shields.io/docker/v/shibbirweb/dbtablesketch?sort=semver&label=docker%20hub&logo=docker&logoColor=white"></a>
   <a href="https://dbtablesketch.com/docs/self-hosting/docker/">
     <img alt="Docker image for amd64 and arm64" src="https://img.shields.io/badge/docker-amd64%20%7C%20arm64-2496ED.svg?logo=docker&logoColor=white"></a>
 </p>
@@ -42,7 +44,7 @@
     <img alt="App made with Svelte 5" src="https://img.shields.io/badge/Svelte%205-FF3E00.svg?logo=svelte&logoColor=white"></a>
   <a href="package.json">
     <img alt="Tools run with Bun" src="https://img.shields.io/badge/Bun-14151A.svg?logo=bun&logoColor=white"></a>
-  <a href="https://github.com/shibbirweb/dbtablesketch/issues/new/choose">
+  <a href="https://github.com/dbtablesketch/dbtablesketch/issues/new/choose">
     <img alt="Issues and ideas are welcome" src="https://img.shields.io/badge/issues%20and%20ideas-welcome-brightgreen.svg"></a>
 </p>
 
@@ -94,7 +96,7 @@ Run DBTableSketch on your own server, for yourself or for your team. It has ever
 **On your own server**, with Docker:
 
 ```sh
-docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:latest
+docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/dbtablesketch/dbtablesketch:latest
 ```
 
 The tag `latest` is there from version 1.0.0 on. Before that release, write `beta` in its place. Version 1.0.0 also brings [a single file](https://dbtablesketch.com/docs/self-hosting/binaries/) for Linux, macOS and Windows, to run it without Docker.
@@ -114,14 +116,18 @@ Then open `http://localhost:8080` and create the admin account. Until you do, an
 
 You help most by telling us what is wrong and what is missing:
 
-- **A bug:** [report it](https://github.com/shibbirweb/dbtablesketch/issues/new/choose), with the steps to see it.
-- **A feature you miss:** [request it](https://github.com/shibbirweb/dbtablesketch/issues/new/choose), and say what you want to do with it.
+- **A bug:** [report it](https://github.com/dbtablesketch/dbtablesketch/issues/new/choose), with the steps to see it.
+- **A feature you miss:** [request it](https://github.com/dbtablesketch/dbtablesketch/issues/new/choose), and say what you want to do with it.
 - **A security problem:** report it privately, as the [security policy](.github/SECURITY.md) says.
-- **A question or an idea:** start a [discussion](https://github.com/shibbirweb/dbtablesketch/discussions).
+- **A question or an idea:** start a [discussion](https://github.com/dbtablesketch/dbtablesketch/discussions).
 
 The [contributing guide](.github/CONTRIBUTING.md) says what a good report has, and how to build the project yourself.
 
 DBTableSketch is built with Rust, which also runs in the browser as WebAssembly, and with Svelte. The website uses Next.js, and Bun runs all scripts.
+
+## Sponsors
+
+DBTableSketch is free, with every feature, and sponsors help to keep it going. Sponsors are named here and on the website, with a logo and a link if they like. Nobody is here yet: [be the first](https://dbtablesketch.com/sponsor/).
 
 ## License
 

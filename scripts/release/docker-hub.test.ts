@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { copyMissingTags, dockerHubImageName, newestReleaseNames } from "./docker-hub";
-import { dockerTags, imageName } from "./docker-tags";
+import { dockerTags, imageName, imageNameBeforeMove } from "./docker-tags";
 
 /** Two registries in memory; `copied` lists the references written. */
 function registriesWith(digests: Record<string, string>) {
@@ -58,6 +58,21 @@ describe("the copy to Docker Hub", () => {
       `${dockerHubImageName}:beta`,
       `${dockerHubImageName}:0.2.0-beta.3`,
     ]);
+  });
+
+  test("SV-02.10 the newest beta comes from the old address until a release is made after the move", () => {
+    const registries = registriesWith({
+      [`${imageNameBeforeMove}:beta`]: "sha256:old-address",
+      [`${imageNameBeforeMove}:0.1.0-beta.4`]: "sha256:old-address",
+      ...Object.fromEntries(
+        dockerTags("1.0.0").map((tag) => [`${imageName}:${tag}`, "sha256:new-address"]),
+      ),
+    });
+    expect(
+      copyMissingTags(["0.1.0-beta.4", "1.0.0"], registries.readDigest, registries.copyImage),
+    ).toEqual(["beta", "0.1.0-beta.4", ...dockerTags("1.0.0")]);
+    expect(registries.readDigest(`${dockerHubImageName}:beta`)).toBe("sha256:old-address");
+    expect(registries.readDigest(`${dockerHubImageName}:latest`)).toBe("sha256:new-address");
   });
 
   test("SV-02.10 a second run copies nothing", () => {

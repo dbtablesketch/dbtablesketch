@@ -233,11 +233,11 @@ dbtablesketch.com unregistered. Register the domain soon.
 | Where | Name |
 | --- | --- |
 | Product | DBTableSketch |
-| Repository | https://github.com/shibbirweb/dbtablesketch |
+| Repository | https://github.com/dbtablesketch/dbtablesketch |
 | Static mode URL | https://dbtablesketch.com/app/, with the website at the root (the owner's domain, 2027-01-01, #1567; before it https://shibbir.me/dbtablesketch/, which redirects) |
 | Rust crates | `dbtablesketch-core`, `dbtablesketch-server` |
 | npm package (frontend) | `dbtablesketch` |
-| Docker image | `ghcr.io/shibbirweb/dbtablesketch` |
+| Docker image | `ghcr.io/dbtablesketch/dbtablesketch` |
 | Server binary | `dbtablesketch` (optional short alias `dbts`) |
 
 Note: on its own domain the site is served at `/`. Without one, GitHub Pages
@@ -718,9 +718,13 @@ Phase 1, with linked files (PG-08.8, PG-09.5 to PG-09.8)
   place used last is selected next time
 - Save status in the top bar (PG-11.3): unsaved changes or all saved, and
   where; a click saves, or opens Save as for a diagram never saved
-- First visit (PG-11.4): ask where new diagrams are saved, or Decide later
-  (kept as a recovery draft); remembered, changeable in settings, and the
-  question can be turned off
+- First visit (PG-11.4): no question before the app is seen (owner,
+  2027-01-02, #1620). This replaces D5 of the saving plan, where a window asked
+  where new diagrams are saved. Without a choice a new diagram opens unsaved,
+  its work is kept as a recovery draft, and the first Save opens Save as, which
+  asks where. Preferences keeps where new diagrams are saved. Until its first
+  change the tab's session remembers such a diagram when the page is left, not
+  a recovery draft, so a reload opens it and nothing lists it (PG-08.12)
 - Autosave (PG-17): a diagram saved to the browser or a linked file saves
   about a second after editing stops and at least every 20 seconds while
   editing goes on; on by default, switched off in the File menu. It never
@@ -1987,7 +1991,7 @@ file, as D20 decided.
 
 **The tour** (NV-10) is a page of its own, `/tour`, on a copy that is never
 stored, so it cannot touch a diagram. It is offered by a card and not by a
-window over the page: the first visit already asks where to save (PG-11.4). The
+window over the page: a first visit shows the app and no window (PG-11.4). The
 choice is kept in the browser, by account on a server.
 
 **Docs in the palette** (NV-12) has an ID of its own, since NV-08 is accepted.
@@ -2453,9 +2457,23 @@ as at many open source apps, with Open Source Collective as the host.
 - So the repository moves to the GitHub organization `dbtablesketch`, before 1.0.0,
   since people have the addresses in their setups afterwards. GitHub redirects the old
   links. Its registry does not move with it: images from then on are at
-  `ghcr.io/dbtablesketch/dbtablesketch`, and the betas stay where they are
+  `ghcr.io/dbtablesketch/dbtablesketch`, and the betas stay where they are. One rule,
+  `imageNameOf` in `scripts/release/docker-tags.ts`, says which version is where
+- What keeps the old address: the `$id` of the file format's JSON Schema and the
+  namespace of a diagram inside an SVG, since files and tools out there have them
+- The project board could not move with it, so the organization has a new one (#1619,
+  2027-01-02), and the old one of the account `shibbirweb` is closed
+- The steps are in `08-releases.md`, The move to the organization
+- What sponsors get: their name, or the name and logo of a company or brand, with a link,
+  on `/sponsor/` and in `README.md`, if they want to be named and for as long as they
+  sponsor (owner, 2027-01-02). The links are marked as sponsored, as search engines ask
 - Docker Hub stays `shibbirweb/dbtablesketch` (D42)
-- The owner applies some weeks after 1.0.0, with numbers to show. Until there is an
-  address, the block on the website stays hidden (`SUPPORT_ADDRESS`)
+- Every Sponsor link, on the website and in the app, leads to the website's page
+  `/sponsor/` (owner, 2027-01-02). So a link in a version that is out always works, and
+  what is said about sponsors changes in one place. Sponsor and not Donate, since
+  companies can be sponsors, and a donation sounds like a charity. Without an address the
+  page leads to the owner on LinkedIn (owner, 2027-01-02), and says what it will pay for, and how to help without money
+- The owner applies some weeks after 1.0.0, with numbers to show. The address then goes
+  into the repository variable `SUPPORT_ADDRESS`, and the page has its button
 - No native desktop app and no paid certificates as long as there is no sponsor: the
   server's file, Docker and the browser app that one can install stay as they are

@@ -420,7 +420,7 @@ jobs:
           DOWNLOAD_FOLDER: ${{ runner.temp }}/release-download
       - if: needs.changes.outputs.is_dry_run != 'true' && needs.changes.outputs.image_version != ''
         name: Verify the Docker image's attestation
-        run: gh attestation verify "oci://ghcr.io/shibbirweb/dbtablesketch:$VERSION" --repo "$GITHUB_REPOSITORY"
+        run: gh attestation verify "oci://ghcr.io/dbtablesketch/dbtablesketch:$VERSION" --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.changes.outputs.version }}

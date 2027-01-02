@@ -202,21 +202,21 @@
     </div>
     <div class="flex {isFewPeople ? 'xl:hidden' : 'min-[1440px]:hidden'}">
       <DropdownMenu.Root>
-        <!-- On a phone only the number has room; its name says the rest. -->
+        <!-- Below lg only the number has room, and below xl its icon too; its name says the rest. -->
         <DropdownMenu.Trigger
-          class="{menuButton} max-sm:min-w-6 max-sm:justify-center"
+          class="{menuButton} max-lg:min-w-6 max-lg:justify-center"
           aria-label={presenceMessages.countHere(people.length)}
         >
-          <UsersIcon aria-hidden="true" class="size-3.5 max-sm:hidden" />
-          <span class="sm:hidden">{people.length}</span>
-          <span class="max-sm:hidden">{presenceMessages.countHere(people.length)}</span>
+          <UsersIcon aria-hidden="true" class="size-3.5 max-lg:hidden" />
+          <span class="xl:hidden">{people.length}</span>
+          <span class="max-xl:hidden">{presenceMessages.countHere(people.length)}</span>
         </DropdownMenu.Trigger>
         {@render peopleMenu(people)}
       </DropdownMenu.Root>
     </div>
     {#if followers.length > 0}
-      <!-- On a phone there is no room for it: the menu says of each person that they follow. -->
-      <div class="ml-1 flex max-sm:hidden">
+      <!-- Below lg there is no room for it: the menu says of each person that they follow. -->
+      <div class="ml-1 flex max-lg:hidden">
         <FollowersCount {followers} side="bottom" />
       </div>
     {/if}

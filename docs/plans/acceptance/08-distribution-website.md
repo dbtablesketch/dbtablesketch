@@ -40,6 +40,7 @@ Phase 1 (first beta).
 - [x] DR-04.2 Merging that pull request publishes a GitHub pre-release `v0.1.0-beta.1` whose body is the `[Unreleased]` section word for word. (#976)
 - [x] DR-04.3 The stable promote and stable publish workflows exist and are tested with a dry run (no stable is published in Phase 1). (#598)
 - [x] DR-04.4 Releases are refused while CI is red or a code scanning alert is open. (#598)
+- [ ] DR-04.5 Only a push to this repository publishes: Publish beta, Promote stable and Publish stable ask for it before they check anything out, and any other run ends without doing anything. By hand they stay a dry run.
 
 ## DR-05 Release build
 
@@ -82,7 +83,8 @@ Phase 0.
 - [x] DR-07.1 CI builds the roadmap from the plan docs (`bun scripts/roadmap/plan.ts --check`) and fails on a duplicate feature ID or key, an ID without an area, or a feature that is in no phase and not listed under "Not building". (#318)
 - [x] DR-07.2 Unit tests cover feature parsing, phase ranges and short titles. (#318)
 - [x] DR-07.3 Running `sync.ts` twice in a row against a fake `gh` changes nothing the second time. (#318)
-- [x] DR-07.4 Board Status follows the acceptance status table: Not started (or no row) is Todo, In progress is In Progress, Accepted is Done, Dropped is left as it is; a feature's Status changed by hand is put back by the next sync, a task issue keeps its own Status, and a second run changes nothing. (#360)
+- [x] DR-07.4 Board Status follows the acceptance status table: Not started (or no row) is Todo, In progress is In Progress, Accepted is Done, Dropped is left as it is and not added; a feature's Status changed by hand is put back by the next sync, a task issue keeps its own Status until it is closed, which is Done, and a second run changes nothing. (#360, reworded with #1619)
+- [x] DR-07.5 The board belongs to the organization, is public and linked to the repository, and its texts, views and status update are those of `scripts/roadmap/board.ts`. It has the features, every open issue and what people reported, and never an issue with the label `part`. (#1619)
 
 ## WS-01 Website skeleton and Pages deploy
 
@@ -139,7 +141,7 @@ Phase 1b. Plan: [07-site.md](../07-site.md#site-map) (`/download/`, Download pag
 
 - [x] WS-07.1 The site build makes `/download/` from the shown release's `release-manifest.json` (DR-05.6) and that release's asset list, read at build time, with no file name written by hand; the build fails when the manifest names an asset the release does not have or a hash that differs from its `SHA256SUMS` (unit tests with a fixture release cover both). While no release has a manifest, the build makes no `/download/` page. (#821)
 - [x] WS-07.2 The shown release is, while no stable release exists, the newest pre-release with a manifest, labeled Beta, with the `beta` image tag; once a stable exists, the newest stable with `latest`. A unit test covers only pre-releases, a stable with a newer beta (the stable is shown) and drafts (never shown). The page shows the version, the release date and a link to its release notes, and lists the ten newest other releases that have an image, with the image of their own version. (#821, #280)
-- [x] WS-07.3 The Docker command comes first: `docker run -d -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:<tag>` with the tag from the manifest, then the address to open (`http://localhost:8080`, where setup starts, SV-03); its Copy button puts exactly that command on the clipboard (Playwright reads the clipboard). A choice between stable and beta changes the command, the Compose file and the image; a channel without a release says so and shows no command. (#821, #280)
+- [x] WS-07.3 The Docker command comes first: `docker run -d -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/dbtablesketch/dbtablesketch:<tag>` with the tag from the manifest, then the address to open (`http://localhost:8080`, where setup starts, SV-03); its Copy button puts exactly that command on the clipboard (Playwright reads the clipboard). A choice between stable and beta changes the command, the Compose file and the image; a channel without a release says so and shows no command. (#821, #280)
 - [x] WS-07.4 Below Docker the page has one entry per archive in the manifest, grouped by OS (macOS, Windows, Linux), each with its file name, size, a download link to the release asset and its SHA-256, then one link to `SHA256SUMS` with the command that checks a download on each OS (`shasum -a 256 -c`, `Get-FileHash`, `sha256sum -c`) and the command that starts the binary. The same choice between stable and beta; a release without archives says that it comes with Docker alone, and with none in either the section is left out. (#821, #280)
 - [x] WS-07.5 The visitor's OS comes first: Playwright with a macOS, a Windows and a Linux user agent finds that OS's group first among the binaries (on macOS `aarch64` before `x86_64` unless the browser reports an x86 CPU); with an unknown user agent or without JavaScript the groups keep the manifest's order; the Docker command stays above the binaries in every case. (#821)
 - [x] WS-07.6 A published release updates the page: once DR-05.7 has uploaded the assets, `release.yml` starts `website.yml` on `develop` (a workflow test reads the step), so `/download/` shows the new release with no new commit. (#821)

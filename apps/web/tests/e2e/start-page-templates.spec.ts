@@ -330,14 +330,11 @@ test.describe("where a template's diagram is saved", () => {
 });
 
 test.describe("templates on a first visit", () => {
-  // A browser that never answered.
+  // A browser that is new to the app.
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test("TP-01.3 no template opens by itself", async ({ page }) => {
     await page.goto(`${basePath}/`);
-    const question = page.getByRole("dialog", { name: "Where should new diagrams be saved?" });
-    await question.getByText("Browser", { exact: true }).click();
-    await question.getByRole("button", { name: "Save choice" }).click();
     await expect(page.getByText(emptyListText)).toBeVisible();
 
     await page.reload();

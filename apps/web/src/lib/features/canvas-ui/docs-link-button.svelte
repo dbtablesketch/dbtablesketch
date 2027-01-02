@@ -12,7 +12,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the address is given resolved -->
 <a
   href={docsAddress}
-  class="mr-1 hidden items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none md:flex"
+  class="hidden items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none md:flex lg:mr-1"
   title={editorMessages.docs.hint}
   aria-label={editorMessages.docs.open}
 >

@@ -25,8 +25,6 @@
   const pageName = $derived(countedPageName(page.route.id));
   /** Another diagram in the same page counts again. This is compared here and never sent. */
   const openedPage = $derived(`${page.route.id} ${page.params.id ?? ""}`);
-  /** The question waits for the one about where diagrams are saved (PG-11.4). */
-  let isFirstVisitDialogOpen = $state(false);
   let wasAccepted = false;
 
   const usageSender = createUsageSender({
@@ -63,19 +61,8 @@
     window.addEventListener("appinstalled", countInstallation);
     return () => window.removeEventListener("appinstalled", countInstallation);
   });
-
-  onMount(() => {
-    // A dialog is put at the end of the page's body, so nothing below that has to be watched.
-    const lookForDialog = () => {
-      isFirstVisitDialogOpen = document.querySelector("[data-first-visit-dialog]") !== null;
-    };
-    lookForDialog();
-    const bodyObserver = new MutationObserver(lookForDialog);
-    bodyObserver.observe(document.body, { childList: true });
-    return () => bodyObserver.disconnect();
-  });
 </script>
 
-{#if choice === null && !isFirstVisitDialogOpen && isAskedOn(page.route.id)}
+{#if choice === null && isAskedOn(page.route.id)}
   <UsageQuestion onAnswer={(answer) => pageUsageChoice.give(answer)} />
 {/if}

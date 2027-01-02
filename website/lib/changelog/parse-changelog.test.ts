@@ -26,7 +26,7 @@ const changelogMarkdown = [
   "- Catch email over SMTP.",
   "- Show the OTP beside each email.",
   "",
-  "[0.1.0]: https://github.com/shibbirweb/dbtablesketch/releases/tag/v0.1.0",
+  "[0.1.0]: https://github.com/dbtablesketch/dbtablesketch/releases/tag/v0.1.0",
   "",
 ].join("\n");
 
@@ -79,6 +79,40 @@ describe("parseChangelog", () => {
           },
         ],
       },
+    ]);
+  });
+
+  test("WS-06.1 bold words on a line of their own are the topic of the entries below them", () => {
+    const [release] = parseChangelog(
+      [
+        "## [Unreleased]",
+        "",
+        "### Added",
+        "",
+        "- No topic.",
+        "",
+        "**Drawing**",
+        "",
+        "- Press T for a table.",
+        "- **Minimap:** jump to a place.",
+        "",
+        "**Import**",
+        "",
+        "- Import reads SQL.",
+        "",
+        "### Fixed",
+        "",
+        "- A fix.",
+      ].join("\n"),
+    );
+    expect(
+      release?.groups.flatMap((group) => group.entries.map(({ topic, text }) => [topic, text])),
+    ).toEqual([
+      [undefined, "No topic."],
+      ["Drawing", "Press T for a table."],
+      ["Drawing", "**Minimap:** jump to a place."],
+      ["Import", "Import reads SQL."],
+      [undefined, "A fix."],
     ]);
   });
 

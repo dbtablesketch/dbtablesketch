@@ -50,7 +50,7 @@ export const shownReleaseFilePath = join(
   "shown-release.generated.json",
 );
 
-const repository = "shibbirweb/dbtablesketch";
+const repository = "dbtablesketch/dbtablesketch";
 
 /** A fixture release list: the API's answer and each asset's text, keyed by its download URL. */
 export type ReleasesFixture = {
@@ -215,7 +215,6 @@ export async function readShownRelease(
   const olderReleases = olderReleasesFrom(
     releases,
     newerBeta === null ? [release] : [release, newerBeta],
-    shownRelease.dockerImage.slice(0, shownRelease.dockerImage.lastIndexOf(":")),
   );
   if (olderReleases.length > 0) {
     shownRelease.olderReleases = olderReleases;

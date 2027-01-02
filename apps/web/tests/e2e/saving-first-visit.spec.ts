@@ -1,23 +1,25 @@
-// The first-visit question and Preferences on the diagram list and the real editor, and new
-// diagrams saved where the answer says (PG-11.4; D5, D6 and D9 of the saving plan). The design
-// preview's own steps are in `saving-dialogs-preview.spec.ts`.
+// A first visit asks nothing: a new diagram opens unsaved and its first Save asks where. Preferences
+// says where new diagrams go after that (PG-11.4; D6 and D9 of the saving plan). The design preview's own steps are in `saving-dialogs-preview.spec.ts`.
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
 
-import { minutesAgo, readSavedDocumentText, saveDiagramsInBrowser } from "./browser-storage";
-import { chooseFileMenuItem, saveInBrowser } from "./diagram-files";
+import {
+  hasRecoveryDraft,
+  minutesAgo,
+  readSavedDocumentText,
+  saveDiagramsInBrowser,
+} from "./browser-storage";
+import { chooseFileMenuItem, renameDiagram, saveAsDialog, saveInBrowser } from "./diagram-files";
 import { readDeviceFile, useDeviceFiles } from "./device-files";
 import { firstVisitAnswered } from "./first-visit-answered";
 
-const firstVisitDialog = (page: Page) =>
-  page.getByRole("dialog", { name: "Where should new diagrams be saved?" });
 const preferencesDialog = (page: Page) => page.getByRole("dialog", { name: "Preferences" });
 const newDiagramDialog = (page: Page) => page.getByRole("dialog", { name: "New diagram" });
 const savedDiagramList = (page: Page) => page.getByRole("list", { name: "Your diagrams" });
 const saveStatus = (page: Page) => page.getByTestId("saved-state");
 
-/** The saving answers this browser remembers. */
+/** What this browser remembers about saving. */
 async function storedPreferences(page: Page): Promise<unknown> {
   const storedText = await page.evaluate(
     (key) => localStorage.getItem(key),
@@ -26,13 +28,15 @@ async function storedPreferences(page: Page): Promise<unknown> {
   return storedText === null ? null : JSON.parse(storedText);
 }
 
-/** Answers the first-visit question with a place. */
-async function answerFirstVisit(page: Page, placeName: "This device" | "Browser") {
-  const question = firstVisitDialog(page);
-  await expect(question).toBeVisible();
-  await question.getByText(placeName, { exact: true }).click();
-  await question.getByRole("button", { name: "Save choice" }).click();
-  await expect(question).toBeHidden();
+/** Chooses where new diagrams are saved, in the start page's Preferences. */
+async function choosePlace(page: Page, placeName: "On this device" | "In this browser") {
+  await page.getByRole("button", { name: "Preferences", exact: true }).click();
+  const preferences = preferencesDialog(page);
+  await preferences
+    .getByLabel("New diagrams are saved", { exact: true })
+    .selectOption({ label: placeName });
+  await preferences.getByRole("button", { name: "Done" }).click();
+  await expect(preferences).toBeHidden();
 }
 
 /** New diagram from the list with this name; the editor opens it. */
@@ -44,52 +48,113 @@ async function createDiagram(page: Page, diagramName: string) {
   await expect(page.getByTestId("editor-title")).toHaveText(diagramName);
 }
 
-test.describe("first visit on the diagram list", () => {
-  // A browser that never answered.
+const diagramIdOf = (page: Page) => new URL(page.url()).pathname.split("/").pop() ?? "";
+
+test.describe("first visit", () => {
+  // A browser that is new to the app.
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("PG-11.4 the start page asks on the first visit where new diagrams are saved", async ({
+  test("PG-11.4 nothing asks where to save before the first Save, which opens Save as", async ({
+    page,
+  }) => {
+    await useDeviceFiles(page);
+    await page.goto(`${basePath}/`);
+    await expect(page.locator("html")).toHaveAttribute("data-app-code-prefetched", "true");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await createDiagram(page, "Draft");
+    await expect(saveStatus(page)).toHaveText("not saved yet");
+    await expect(saveStatus(page)).toHaveAttribute("title", "Choose where to save this diagram");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(await readSavedDocumentText(page, diagramIdOf(page))).toBeNull();
+
+    // Each place says what it means, so Save as is enough by itself.
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(saveAsDialog(page).getByRole("radio")).toHaveCount(2);
+    await expect(saveAsDialog(page)).toContainText(
+      "You pick a folder next; Save writes the file there each time",
+    );
+    await expect(saveAsDialog(page)).toContainText("Kept in this browser only");
+    await page.keyboard.press("Escape");
+    await expect(saveAsDialog(page)).toBeHidden();
+
+    await saveInBrowser(page);
+    await expect(saveStatus(page)).toHaveText("saved now · in this browser");
+    await page.getByRole("link", { name: "Back to your diagrams" }).click();
+    await expect(savedDiagramList(page).getByRole("heading")).toHaveText(["Draft"]);
+  });
+
+  test("PG-11.4 work that was never saved is asked about on leaving and offered back", async ({
     page,
   }) => {
     await page.goto(`${basePath}/`);
-    const question = firstVisitDialog(page);
-    await expect(question).toBeVisible();
-    await expect(question).toContainText("You can change this any time in Preferences.");
-    await expect(question.getByRole("radio", { name: /^This device/ })).toBeChecked();
-    await expect(question.getByRole("radio", { name: /^Browser/ })).not.toBeChecked();
+    await createDiagram(page, "Draft");
+    const diagramId = diagramIdOf(page);
+    const diagramAddress = page.url();
+    await renameDiagram(page, "Shop orders");
+    await expect.poll(() => hasRecoveryDraft(page, diagramId)).toBe(true);
 
-    await answerFirstVisit(page, "Browser");
+    await page.getByRole("link", { name: "Back to your diagrams" }).click();
+    const question = page.getByRole("dialog", { name: "Save changes before leaving?" });
+    await question.getByRole("button", { name: "Cancel" }).click();
+    await expect(question).toBeHidden();
+
+    const context = page.context();
+    await page.close({ runBeforeUnload: false });
+    const reopenedPage = await context.newPage();
+    await reopenedPage.goto(diagramAddress);
+    // Never saved, so the page that says it is not in this browser makes the offer, with its buttons
+    // beside the text and not in it as in the editor.
+    await expect(reopenedPage.getByTestId("recovery-offer")).toBeVisible();
+    await reopenedPage.getByRole("button", { name: "Restore changes" }).click();
+    await expect(reopenedPage.getByTestId("editor-title")).toHaveText("Shop orders");
+    await expect(saveStatus(reopenedPage)).toHaveText("not saved yet");
+  });
+
+  test("PG-11.4 saving to a place leaves new diagrams as Preferences says", async ({ page }) => {
+    await page.goto(`${basePath}/`);
+    await createDiagram(page, "First");
+    await saveInBrowser(page);
+    await page.getByRole("link", { name: "Back to your diagrams" }).click();
+    await createDiagram(page, "Second");
+    await expect(saveStatus(page)).toHaveText("not saved yet");
+  });
+
+  test("PG-11.4 a question that an earlier version stored as on is not asked", async ({ page }) => {
+    await page.addInitScript((key) => {
+      localStorage.setItem(
+        key,
+        JSON.stringify({ newDiagramPlace: null, isFirstVisitQuestionOn: true, isAutosaveOn: true }),
+      );
+    }, firstVisitAnswered.name);
+    await page.goto(`${basePath}/`);
+    await createDiagram(page, "Draft");
+    await expect(saveStatus(page)).toHaveText("not saved yet");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("PG-11.4 In this browser saves new diagrams right away", async ({ page }) => {
+    await page.goto(`${basePath}/`);
+    await choosePlace(page, "In this browser");
     expect(await storedPreferences(page)).toEqual({
       newDiagramPlace: "browser",
-      isFirstVisitQuestionOn: true,
       isAutosaveOn: true,
       lastSavePlace: null,
     });
 
-    await page.reload();
-    await expect(page.getByText("No diagrams in this browser yet")).toBeVisible();
-    await expect(firstVisitDialog(page)).toHaveCount(0);
-  });
-
-  test("PG-11.4 Browser saves new diagrams in this browser right away", async ({ page }) => {
-    await page.goto(`${basePath}/`);
-    await answerFirstVisit(page, "Browser");
-
     await createDiagram(page, "Shop orders");
     await expect(saveStatus(page)).toHaveText("saved now · in this browser");
-    await expect(firstVisitDialog(page)).toHaveCount(0);
-
     await page.getByRole("link", { name: "Back to your diagrams" }).click();
     await expect(savedDiagramList(page).getByRole("heading")).toHaveText(["Shop orders"]);
   });
 
-  test("PG-11.4 This device asks for a folder when a new diagram is created and links its file", async ({
+  test("PG-11.4 On this device asks for a folder when a new diagram is created and links its file", async ({
     page,
   }) => {
     // The folder window answers a "Projects" folder on this device (D9).
     await useDeviceFiles(page);
     await page.goto(`${basePath}/`);
-    await answerFirstVisit(page, "This device");
+    await choosePlace(page, "On this device");
 
     await createDiagram(page, "Orders");
     await expect(page.getByTestId("linked-file")).toHaveText("Projects/Orders.dbts.json");
@@ -103,81 +168,23 @@ test.describe("first visit on the diagram list", () => {
     await expect(savedDiagramList(page)).toContainText("Projects/Orders.dbts.json");
   });
 
-  test("PG-11.4 Decide later keeps a new diagram unsaved until Save as", async ({ page }) => {
-    await page.goto(`${basePath}/`);
-    await firstVisitDialog(page).getByRole("button", { name: "Decide later" }).click();
-    await expect(firstVisitDialog(page)).toBeHidden();
-
-    await createDiagram(page, "Draft");
-    await expect(saveStatus(page)).toHaveText("not saved yet");
-    // Decide later asks again on the next visit; Escape is Decide later too.
-    await expect(firstVisitDialog(page)).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(firstVisitDialog(page)).toBeHidden();
-    const diagramId = new URL(page.url()).pathname.split("/").pop() ?? "";
-    expect(await readSavedDocumentText(page, diagramId)).toBeNull();
-
-    // The first Save opens Save as (D5).
-    await saveInBrowser(page);
-    await expect(saveStatus(page)).toHaveText("saved now · in this browser");
-    expect(await readSavedDocumentText(page, diagramId)).not.toBeNull();
-    await page.getByRole("link", { name: "Back to your diagrams" }).click();
-    // The list asks again too (Decide later).
-    await expect(firstVisitDialog(page)).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(savedDiagramList(page).getByRole("heading")).toHaveText(["Draft"]);
-  });
-
-  test("PG-11.4 the answer is remembered and Preferences changes it or turns the question off", async ({
+  test("PG-11.4 File > Preferences in the editor shows the same settings, without a question", async ({
     page,
   }) => {
     await page.goto(`${basePath}/`);
-    await answerFirstVisit(page, "Browser");
-
-    await page.getByRole("button", { name: "Preferences", exact: true }).click();
-    const preferences = preferencesDialog(page);
-    await expect(preferences).toContainText("Saved in this browser.");
-    const place = preferences.getByLabel("New diagrams are saved", { exact: true });
-    await expect(place).toHaveValue("browser");
-    const askOnFirstVisit = preferences.getByRole("checkbox", {
-      name: "Ask where new diagrams are saved when the app opens",
-    });
-    await expect(askOnFirstVisit).toBeChecked();
-
-    await place.selectOption("later");
-    await askOnFirstVisit.uncheck();
-    await preferences.getByRole("button", { name: "Done" }).click();
-    await expect(preferences).toBeHidden();
-    expect(await storedPreferences(page)).toEqual({
-      newDiagramPlace: null,
-      isFirstVisitQuestionOn: false,
-      isAutosaveOn: true,
-      lastSavePlace: null,
-    });
-
-    // Decide each time with the question off: the next visit does not ask.
-    await page.reload();
-    await expect(page.getByText("No diagrams in this browser yet")).toBeVisible();
-    await expect(firstVisitDialog(page)).toHaveCount(0);
-  });
-
-  test("PG-11.4 File > Preferences in the editor shows the same settings", async ({ page }) => {
-    await page.goto(`${basePath}/`);
-    await firstVisitDialog(page).getByRole("button", { name: "Decide later" }).click();
     await expect(page.getByText("No diagrams in this browser yet")).toBeVisible();
     await saveDiagramsInBrowser(page, [
       { id: "orders", name: "Orders", dialect: "mysql", tableCount: 3, savedAt: minutesAgo(5) },
     ]);
-
-    // Decide later asks again, in the editor too.
     await page.goto(`${basePath}/d/orders`);
     await expect(page.getByTestId("editor-title")).toHaveText("Orders");
-    await answerFirstVisit(page, "Browser");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
 
     await chooseFileMenuItem(page, "Preferences...");
     const preferences = preferencesDialog(page);
+    await expect(preferences.getByRole("checkbox", { name: /^Ask where/ })).toHaveCount(0);
     const place = preferences.getByLabel("New diagrams are saved", { exact: true });
-    await expect(place).toHaveValue("browser");
+    await expect(place).toHaveValue("later");
     await place.selectOption("device");
     await preferences.getByRole("button", { name: "Done" }).click();
     await expect(preferences).toBeHidden();

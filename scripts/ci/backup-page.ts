@@ -10,7 +10,8 @@
 // done, and follows Going back to the published release. Nothing is pushed and nobody logs in.
 //
 // The pages name the tag `latest`, which the first stable release brings. While there is none, the
-// commands run with `beta` in its place, as the Docker page tells people to write it.
+// commands run with `beta` in its place, as the Docker page tells people to write it. That beta is
+// at the address from before the repository's move until a release has been made after it.
 //
 // The commands name the container and volume a real server has, so it refuses to run where these
 // exist. Passwords are made at run time; neither they nor a session cookie are printed.
@@ -29,13 +30,14 @@ import {
   type ServerAnswers,
   withoutSecrets,
 } from "../release/release-upgrades";
+import { imageName, imageNameBeforeMove, imageNameOf } from "../release/docker-tags";
 import { readReleaseFileNames } from "../release/release-files";
 import { parseVersion } from "../version";
 
 const pagesFolder = join(import.meta.dir, "..", "..", "docs", "wiki", "self-hosting");
-const publishedImage = "ghcr.io/shibbirweb/dbtablesketch";
-const tagInPage = "latest";
-const tagBeforeStable = "beta";
+const imageInPage = `${imageName}:latest`;
+/** What people can pull today is the first of these that is there. */
+const publishedImages = [imageInPage, `${imageName}:beta`, `${imageNameBeforeMove}:beta`];
 const serverUrl = "http://127.0.0.1:8080";
 const composeFileName = "compose.yaml";
 const composeProject = "dbtablesketch";
@@ -170,20 +172,18 @@ export function splitAfterPull(commands: string): { pull: string; replace: strin
 
 /** The text with the server's image at a version, as the page tells the reader to write it. */
 export function withImageVersion(text: string, version: string): string {
-  const imageWithTag = new RegExp(`${publishedImage.replaceAll(".", "\\.")}:[\\w.-]+`, "g");
+  const names = [imageName, imageNameBeforeMove].map((name) => name.replaceAll(".", "\\."));
+  const imageWithTag = new RegExp(`(?:${names.join("|")}):[\\w.-]+`, "g");
   if (!imageWithTag.test(text)) {
-    throw new Error(`No image ${publishedImage} to name the version of.`);
+    throw new Error(`No image ${imageName} to name the version of.`);
   }
-  return text.replace(imageWithTag, `${publishedImage}:${version}`);
+  return text.replace(imageWithTag, `${imageNameOf(version)}:${version}`);
 }
 
-/** The pages' commands with the published tag in place of `latest`; versions stay as they are. */
-export function withPublishedTag(pageCommands: PageCommands, tag: string): PageCommands {
+/** The pages' commands with the published image in place of `latest`; versions stay as they are. */
+export function withPublishedImage(pageCommands: PageCommands, image: string): PageCommands {
   const replaceTag = (text: string) =>
-    text.replace(
-      new RegExp(`${publishedImage.replaceAll(".", "\\.")}:${tagInPage}(?![\\w.-])`, "g"),
-      `${publishedImage}:${tag}`,
-    );
+    text.replace(new RegExp(`${imageInPage.replaceAll(".", "\\.")}(?![\\w.-])`, "g"), image);
   const replaceInCommands = (commands: DatabaseCommands): DatabaseCommands => ({
     start: replaceTag(commands.start),
     backUp: replaceTag(commands.backUp),
@@ -198,9 +198,12 @@ export function withPublishedTag(pageCommands: PageCommands, tag: string): PageC
   };
 }
 
-/** Whether a failed pull says that the registry has no such tag, and not that it did not answer. */
-export function isMissingTag(pullError: string): boolean {
-  return /manifest unknown|not found/i.test(pullError);
+/**
+ * Whether a failed pull says that the registry has no such image, and not that it did not answer.
+ * GitHub's registry says "denied" for an image nobody has published yet, as for a private one.
+ */
+export function isMissingImage(pullError: string): boolean {
+  return /manifest unknown|not found|\bdenied\b/i.test(pullError);
 }
 
 /** How a restored server differs from the one that was backed up, also by what it has too much. */
@@ -238,20 +241,27 @@ function docker(...dockerArguments: string[]): string {
   return result.stdout.toString().trim();
 }
 
-/** The tag people can pull today: `latest`, or `beta` while no stable release is out. */
-function findPublishedTag(): string {
-  const pull = Bun.spawnSync(["docker", "pull", "--quiet", `${publishedImage}:${tagInPage}`], {
+/** Pulls an image; gives why it failed, or null. */
+function pullImage(image: string): string | null {
+  const pull = Bun.spawnSync(["docker", "pull", "--quiet", image], {
     stdout: "pipe",
     stderr: "pipe",
   });
-  if (pull.success) {
-    return tagInPage;
+  return pull.success ? null : pull.stderr.toString().trim();
+}
+
+/** The first published image that is there; an error that says more than "missing" ends it. */
+export function findPublishedImage(pull: (image: string) => string | null = pullImage): string {
+  for (const image of publishedImages) {
+    const pullError = pull(image);
+    if (pullError === null) {
+      return image;
+    }
+    if (!isMissingImage(pullError)) {
+      throw new Error(`docker pull ${image} failed: ${pullError}`);
+    }
   }
-  const pullError = pull.stderr.toString().trim();
-  if (!isMissingTag(pullError)) {
-    throw new Error(`docker pull failed: ${pullError}`);
-  }
-  return tagBeforeStable;
+  throw new Error(`No published image is there: ${publishedImages.join(", ")}.`);
 }
 
 /** The version and the commit an image or a container was built from. */
@@ -343,7 +353,7 @@ function serverSetups(pageCommands: PageCommands): ServerSetup[] {
 async function followPage(
   setup: ServerSetup,
   builtImage: string,
-  publishedTag: string,
+  publishedImage: string,
 ): Promise<void> {
   const { commands, label } = setup;
   const startedAt = Date.now();
@@ -373,8 +383,8 @@ async function followPage(
       writeFileSync(composePath, setup.composeFile.replaceAll(passwordInPage, databasePassword));
     }
     // The tag may still be on the built image, from the database before.
-    docker("pull", "--quiet", publishedTag);
-    const published = readBuild(publishedTag);
+    docker("pull", "--quiet", publishedImage);
+    const published = readBuild(publishedImage);
     const built = readBuild(builtImage);
     const version = parseVersion(published.version);
     if (version === null) {
@@ -406,7 +416,7 @@ async function followPage(
     const { pull, replace } = splitAfterPull(commands.upgrade);
     follow("upgrade, get the new image", pull);
     // As if this commit were the newest release.
-    docker("tag", builtImage, publishedTag);
+    docker("tag", builtImage, publishedImage);
     follow("upgrade, replace the server", replace);
     await requireRunning(built);
     requireNoDifferences(
@@ -422,7 +432,9 @@ async function followPage(
         composePath,
         withImageVersion(readFileSync(composePath, "utf8"), published.version),
       );
-      console.log(`\n${label}: ${composeFileName} names ${publishedImage}:${published.version}`);
+      console.log(
+        `\n${label}: ${composeFileName} names ${imageNameOf(published.version)}:${published.version}`,
+      );
     }
     follow(
       "going back",
@@ -497,10 +509,10 @@ if (import.meta.main) {
         `A server is on this machine, which the page's commands would replace: ${existingParts.join(", ")}.`,
       );
     }
-    const tag = findPublishedTag();
-    console.log(`The published release is the one with the tag ${tag}.`);
-    for (const setup of serverSetups(withPublishedTag(pageCommands, tag))) {
-      await followPage(setup, builtImage, `${publishedImage}:${tag}`);
+    const publishedImage = findPublishedImage();
+    console.log(`The published release is ${publishedImage}.`);
+    for (const setup of serverSetups(withPublishedImage(pageCommands, publishedImage))) {
+      await followPage(setup, builtImage, publishedImage);
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));

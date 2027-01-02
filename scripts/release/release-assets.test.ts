@@ -455,7 +455,7 @@ describe("the release manifest", () => {
       archives: archiveRecords("0.2.0-beta.3"),
     });
     expect(manifestProblems(beta)).toEqual([]);
-    expect(beta.docker_image).toBe("ghcr.io/shibbirweb/dbtablesketch:beta");
+    expect(beta.docker_image).toBe("ghcr.io/dbtablesketch/dbtablesketch:beta");
     expect(beta.archives.map((record) => record.target)).toEqual(
       releaseTargets.map((releaseTarget) => releaseTarget.target),
     );
@@ -482,7 +482,7 @@ describe("the release manifest", () => {
       archives: archiveRecords("1.4.2"),
     });
     expect(manifestProblems(stable)).toEqual([]);
-    expect(stable.docker_image).toBe("ghcr.io/shibbirweb/dbtablesketch:latest");
+    expect(stable.docker_image).toBe("ghcr.io/dbtablesketch/dbtablesketch:latest");
 
     expect(() =>
       releaseManifest({
@@ -492,6 +492,25 @@ describe("the release manifest", () => {
         archives: [],
       }),
     ).toThrow("is a stable version, not beta");
+  });
+
+  test("DR-05.6 the manifest of a beta from before the repository's move names the old address", () => {
+    const beta = releaseManifest({
+      version: "0.1.0-beta.4",
+      channel: "beta",
+      releaseDate: "2027-01-02",
+      archives: [],
+    });
+    expect(beta.docker_image).toBe("ghcr.io/shibbirweb/dbtablesketch:beta");
+    expect(manifestProblems(beta)).toEqual([]);
+    expect(
+      manifestProblems({ ...beta, docker_image: "ghcr.io/dbtablesketch/dbtablesketch:beta" }),
+    ).toEqual([
+      "/docker_image ghcr.io/dbtablesketch/dbtablesketch:beta is not ghcr.io/shibbirweb/dbtablesketch:beta",
+    ]);
+    expect(manifestProblems({ ...beta, version: "0.1.0-beta.6" })).toEqual([
+      "/docker_image ghcr.io/shibbirweb/dbtablesketch:beta is not ghcr.io/dbtablesketch/dbtablesketch:beta",
+    ]);
   });
 
   test("DR-05.6 a manifest with a missing hash, an unknown channel or a missing archive fails", () => {
@@ -530,9 +549,9 @@ describe("the release manifest", () => {
       "/release_date",
     );
     expect(
-      manifestProblems({ ...valid, docker_image: "ghcr.io/shibbirweb/dbtablesketch:latest" }),
+      manifestProblems({ ...valid, docker_image: "ghcr.io/dbtablesketch/dbtablesketch:latest" }),
     ).toEqual([
-      "/docker_image ghcr.io/shibbirweb/dbtablesketch:latest is not ghcr.io/shibbirweb/dbtablesketch:beta",
+      "/docker_image ghcr.io/dbtablesketch/dbtablesketch:latest is not ghcr.io/dbtablesketch/dbtablesketch:beta",
     ]);
     const twiceLinux = structuredClone(valid);
     twiceLinux.archives[4] = { ...twiceLinux.archives[0]! };

@@ -9,7 +9,7 @@ function gitHubRelease(tag: string, body: string, changes: Partial<GitHubRelease
     draft: false,
     prerelease: tag.includes("-beta."),
     published_at: "2026-12-20T10:00:00Z",
-    html_url: `https://github.com/shibbirweb/dbtablesketch/releases/tag/${tag}`,
+    html_url: `https://github.com/dbtablesketch/dbtablesketch/releases/tag/${tag}`,
     assets: [],
     body,
     ...changes,

@@ -131,7 +131,7 @@ file.
 ## Make or check a file with a program
 
 The
-[JSON Schema of the format](https://github.com/shibbirweb/dbtablesketch/blob/develop/packages/file-format/schema/dbtablesketch.schema.json)
+[JSON Schema of the format](https://github.com/dbtablesketch/dbtablesketch/blob/develop/packages/file-format/schema/dbtablesketch.schema.json)
 lists every field. Any validator for JSON Schema 2020-12 can check a file with
 it.
 

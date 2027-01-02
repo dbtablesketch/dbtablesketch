@@ -1,12 +1,10 @@
 import { HeartIcon } from "lucide-react";
+import Link from "next/link";
 
 import { buttonClassName } from "@/components/control-styles";
 
-/** Where somebody can pay for the project, which buys nothing. Nothing at all without an address. */
-export function SupportBlock({ address }: { address: string | null }) {
-  if (address === null) {
-    return null;
-  }
+/** Leads to the page about sponsors, which says how to become one and how to help without money. */
+export function SupportBlock() {
   return (
     <div
       data-support-block
@@ -19,10 +17,10 @@ export function SupportBlock({ address }: { address: string | null }) {
           that goes into it. Every feature stays free either way.
         </p>
       </div>
-      <a href={address} className={`${buttonClassName("secondary")} shrink-0`}>
+      <Link href="/sponsor" className={`${buttonClassName("secondary")} shrink-0`}>
         <HeartIcon aria-hidden="true" className="size-4" />
-        Support DBTableSketch
-      </a>
+        Sponsor
+      </Link>
     </div>
   );
 }

@@ -684,8 +684,8 @@ Static mode
   stays linked to it, and Save writes that file too (Chrome, Edge)
 - PG-10 Static mode deployed on GitHub Pages under `/app/`
 - PG-11 Save as dialog choosing where a diagram goes: this device (a linked
-  file), browser storage or a download, with a clickable save status and a
-  first-visit question; connected cloud providers join it later (D19, D20)
+  file), browser storage or a download, with a clickable save status and no
+  question before the first Save; connected cloud providers join it later (D19, D20)
 - PG-12 Google Drive: open and save diagrams, linked like a file (D19)
 - PG-13 OneDrive and SharePoint, personal and work accounts (D19)
 - PG-14 Dropbox (D19)
@@ -734,7 +734,7 @@ Theme and access
 
 Server mode
 - SV-01 Rust server (Axum) serving the embedded app, one binary
-- SV-02 Docker image `ghcr.io/shibbirweb/dbtablesketch`
+- SV-02 Docker image `ghcr.io/dbtablesketch/dbtablesketch`
 - SV-03 First-run setup creates the instance admin
 - SV-04 Email and password accounts, sessions
 - SV-05 Instance settings: public sign-up toggle, optional limits (none

@@ -22,7 +22,7 @@
   import { withSchemaPause } from "#lib/commands/schema-pause.ts";
   import {
     formatCodeShortcut,
-    isInMenuOrDialog,
+    isKeyOfMenuOrDialog,
     isTyping,
     isUsedByCodeEditor,
     matchesShortcut,
@@ -46,7 +46,6 @@
   } from "#lib/features/diagrams/file-changed-notice.ts";
   import FileChangedDialog from "#lib/features/diagrams/file-changed-dialog.svelte";
   import FileDropTarget from "#lib/features/diagrams/file-drop-target.svelte";
-  import FirstVisitDialog from "#lib/features/diagrams/first-visit-dialog.svelte";
   import MakeCopyDialog, {
     type MakeCopyChoice,
   } from "#lib/features/diagrams/make-copy-dialog.svelte";
@@ -64,10 +63,7 @@
     type SavePlace,
   } from "#lib/features/diagrams/save-places.ts";
   import { currentTimeIso } from "#lib/features/diagrams/saved-time.ts";
-  import {
-    SavingPreferences,
-    type NewDiagramPlace,
-  } from "#lib/features/diagrams/saving-preferences.svelte.ts";
+  import { SavingPreferences } from "#lib/features/diagrams/saving-preferences.svelte.ts";
   import { ViewPreferences } from "#lib/features/diagrams/view-preferences.svelte.ts";
   import { startShortSession } from "#lib/features/diagrams/start-short-session.ts";
   import IssuesPanel from "#lib/features/issues/issues-panel.svelte";
@@ -327,10 +323,9 @@
 
   /**
    * States the preview cannot reach on its own, for the owner's review (D3 of the saving plan):
-   * `?show=first-visit` asks the first-visit question again, `?show=file-changed` pretends a
-   * linked file changed on disk, `?show=newer-file` opens the diagram with its linked file changed
-   * since, `?show=opened-file` starts linked to a file opened from the
-   * computer, which has no folder (D10), `?show=playground` is a server's playground, with Save to
+   * `?show=file-changed` pretends a linked file changed on disk, `?show=newer-file` opens the
+   * diagram with its linked file changed since, `?show=opened-file` starts linked to a file opened
+   * from the computer, which has no folder (D10), `?show=playground` is a server's playground, with Save to
    * account (PG-03.1) and its snapshot links (PG-07.3), `?show=sharing` is a diagram on a server,
    * with Share (SH-02), `?show=sharing-team` is one in a team, with its people and groups in Manage
    * access (TM-04), and `?show=view-only` and `?show=can-comment` are somebody else's diagram on
@@ -733,6 +728,11 @@
   });
   /** Where new diagrams are saved and autosave, remembered in this browser (PG-11.4, PG-17.2). */
   const preferences = new SavingPreferences();
+  // Without a place for new diagrams the pretend diagram is one nobody saved yet, so its first Save opens
+  // Save as. The states for the owner's review and the tour keep the place they pretend.
+  if (shownOnOpen === null && (preferences.newDiagramPlace ?? "later") === "later") {
+    saving.place = null;
+  }
   /** Optimized view (CV-25.1), remembered in this browser; the canvas follows it at once. */
   const viewPreferences = new ViewPreferences();
   // File > Autosave and Preferences change the same answer (D6).
@@ -838,21 +838,6 @@
     dismissFileChangedNotice();
     saving.openFileVersion();
     toast(messages.fileChanged.opened(saving.fileName ?? ""));
-  }
-
-  /** The first-visit question (PG-11.4): shown until a place is chosen or it is turned off. */
-  let isFirstVisitOpen = $state(
-    (preferences.shouldAskOnFirstVisit && !isTourShown) || shownOnOpen === "first-visit",
-  );
-
-  function answerFirstVisit(answer: { place: NewDiagramPlace; isQuestionOff: boolean }) {
-    preferences.answerFirstVisit(answer);
-    isFirstVisitOpen = false;
-    if (answer.place === "later") {
-      // Decide later: the pretend diagram becomes never saved, so Save opens Save as (D5).
-      saving.place = null;
-      saving.fileName = null;
-    }
   }
 
   let isPreferencesOpen = $state(false);
@@ -1538,7 +1523,7 @@
     }
     const hasModifier = event.metaKey || event.ctrlKey;
     const isTypingNow = isTyping(event.target);
-    if (isInMenuOrDialog(event.target)) {
+    if (isKeyOfMenuOrDialog(event)) {
       return;
     }
     // F6 and Shift+F6 move between the regions (TH-04.5), from text fields too.
@@ -1873,11 +1858,14 @@
     <EditorTopBar
       diagramName={diagram.settings.name}
       {savedState}
+      saveStatusKind={saving.status.kind}
       linkedFile={saving.linkedFile}
       saveProblem={endedAccess === null ? undefined : readOnlyReason}
       saveStatusTip={saving.status.kind === "changed_elsewhere"
         ? messages.saveStatus.clickToMerge
-        : undefined}
+        : saving.status.kind === "never_saved"
+          ? messages.saveStatus.clickToChoosePlace
+          : undefined}
       onSaveStatusClick={canSave ? () => void saveFromPreview() : undefined}
       documentLock={{
         isDiagramLocked: diagram.isDiagramLocked,
@@ -1918,12 +1906,13 @@
         {/if}
         <button
           type="button"
-          class="mr-1 hidden items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none md:flex"
+          class="hidden items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none md:flex lg:mr-1"
           title={editorMessages.presentation.presentHint}
           onclick={() => editor.startPresenting()}
         >
-          <PresentationIcon aria-hidden="true" class="size-3.5" />{editorMessages.presentation
-            .present}
+          <PresentationIcon aria-hidden="true" class="size-3.5" /><span class="max-lg:sr-only"
+            >{editorMessages.presentation.present}</span
+          >
         </button>
         {#if access && loadShareControls}
           {#await loadShareControls() then { ShareMenu }}<ShareMenu
@@ -2331,11 +2320,6 @@
     onOpenInNewWindow={openInNewWindow}
     onDiscardAndOpen={discardAndOpen}
     onSaveAndOpen={() => void saveAndOpen()}
-  />
-  <FirstVisitDialog
-    isOpen={isFirstVisitOpen && !isEditorCovered && !host.isBehindDocs}
-    canWriteFiles={storage.files.canWriteFiles}
-    onAnswer={answerFirstVisit}
   />
   <PreferencesDialog
     isOpen={isPreferencesOpen}

@@ -37,6 +37,7 @@
   import { createEditorCommands } from "#lib/commands/editor-commands.ts";
   import {
     isInMenuOrDialog,
+    isKeyOfMenuOrDialog,
     isTyping,
     isUsedByCodeEditor,
     matchesShortcut,
@@ -100,7 +101,6 @@
     receiveTransferredFile,
     transferSearchParameter,
   } from "#lib/features/diagrams/file-transfer.ts";
-  import FirstVisitDialog from "#lib/features/diagrams/first-visit-dialog.svelte";
   import { loadAccountPlaces } from "#lib/features/diagrams/load-account-places.ts";
   import { loadFileMerge, loadMergeDialog } from "#lib/features/diagrams/load-file-merge.ts";
   import { loadSaveToAccount } from "#lib/features/diagrams/load-save-to-account.ts";
@@ -123,6 +123,12 @@
   import { SavingPreferences } from "#lib/features/diagrams/saving-preferences.svelte.ts";
   import { ViewPreferences } from "#lib/features/diagrams/view-preferences.svelte.ts";
   import FileDropTarget from "#lib/features/diagrams/file-drop-target.svelte";
+  import { recoverSearchParameter } from "#lib/features/diagrams/recover-address.ts";
+  import {
+    forgetUntouchedDiagram,
+    keepUntouchedDiagram,
+    readUntouchedDiagram,
+  } from "#lib/features/diagrams/untouched-diagrams.ts";
   import LeaveWithoutSavingDialog from "#lib/features/diagrams/leave-without-saving-dialog.svelte";
   import MakeCopyDialog from "#lib/features/diagrams/make-copy-dialog.svelte";
   import { newerFileWarning } from "#lib/features/diagrams/newer-file-warning.ts";
@@ -882,18 +888,12 @@
 
   let isSettingsOpen = $state(false);
   /**
-   * The place Save as used last (PG-11.2), where new diagrams are saved and whether the first visit
-   * asks (PG-11.4), remembered in this browser.
+   * The place Save as used last (PG-11.2) and where new diagrams are saved (PG-11.4), remembered in
+   * this browser.
    */
   const savingPreferences = new SavingPreferences(rememberedValues);
   /** Optimized view (CV-25.1), remembered in this browser; Preferences shows it in both modes. */
   const viewPreferences = new ViewPreferences(rememberedValues);
-  // Server mode never asks where new diagrams are saved: the server is the only place (D2).
-  // Nor over a file the system handed over (PG-18.7): the next visit asks.
-  let isFirstVisitOpen = $state(
-    // svelte-ignore state_referenced_locally
-    !isOnServer && savingPreferences.shouldAskOnFirstVisit && !handOff.isLaunched(diagramId),
-  );
   let isPreferencesOpen = $state(false);
   let isShortcutsSheetOpen = $state(false);
   let isAboutDialogOpen = $state(false);
@@ -1211,8 +1211,7 @@
       versionId === null ||
       versionsReadOnlyReason() !== null ||
       isTakingOverEditing ||
-      controller.recoveryDraft !== null ||
-      isFirstVisitOpen
+      controller.recoveryDraft !== null
     ) {
       return;
     }
@@ -1247,7 +1246,7 @@
   }
 
   /**
-   * Takes `?restore=`, `?compare=` and `?move=` off the address, so a reload asks for nothing, and
+   * Takes `?restore=`, `?compare=`, `?move=` and `?recover=` off the address, so a reload asks for nothing, and
    * returns the versions' ids.
    */
   function takeRequestedVersionIds(): { toRestore: string | null; toCompare: string | null } {
@@ -1255,7 +1254,9 @@
     const toRestore = address.searchParams.get(restoreSearchParameter);
     const toCompare = address.searchParams.get(compareSearchParameter);
     const isMoveNamed = address.searchParams.has(moveSearchParameter);
-    if (toRestore !== null || toCompare !== null || isMoveNamed) {
+    const isRecoverNamed = address.searchParams.has(recoverSearchParameter);
+    if (toRestore !== null || toCompare !== null || isMoveNamed || isRecoverNamed) {
+      address.searchParams.delete(recoverSearchParameter);
       address.searchParams.delete(moveSearchParameter);
       address.searchParams.delete(restoreSearchParameter);
       address.searchParams.delete(compareSearchParameter);
@@ -1284,7 +1285,7 @@
   });
   /** What the open diagram was when compare mode read it last. */
   let comparedDiagram = $state.raw({ openCount: 0, wasEditingHere: false });
-  /** From a version's page: the first visit's question waits until compare mode is left. */
+  /** From a version's page: a link's log waits until compare mode is left. */
   let isCompareRequested = $state(page.url.searchParams.has(compareSearchParameter));
   let lastCompareRequest = 0;
 
@@ -2010,6 +2011,28 @@
     return file;
   }
 
+  /** A diagram that this tab left untouched and never saved opens as it was (PG-08.12). */
+  async function openUntouchedAgain(): Promise<boolean> {
+    const untouched = isKeptNowhere ? null : readUntouchedDiagram(diagramId, place);
+    return untouched !== null && (await controller.openUntouched(diagramId, untouched));
+  }
+
+  /**
+   * The page is left: this tab's session remembers the diagram while it is untouched (PG-08.12). One
+   * that moves to an account is not wanted here any more.
+   */
+  function rememberUntouched() {
+    if (isKeptNowhere || controller.status !== "ready") {
+      return;
+    }
+    const untouched = accountMove === null ? controller.untouchedDocument : null;
+    if (untouched === null) {
+      forgetUntouchedDiagram(diagramId, place);
+    } else {
+      keepUntouchedDiagram(diagramId, untouched, place);
+    }
+  }
+
   /** The reading of the link this diagram was opened from, while its log is shown (PG-04.1). */
   let openedLinkReading = $state.raw<ImportReading | null>(null);
   /** The log's title when no link brought the reading. */
@@ -2033,13 +2056,9 @@
 
   onMount(() => {
     const clock = setInterval(() => (now = new Date()), 30_000);
-    const opening = openedFile().then((file) => {
-      if (file?.isLaunched) {
-        // It came from another window, which this one could not know before.
-        isFirstVisitOpen = false;
-      }
-      return file;
-    });
+    const opening = openedFile();
+    // Work that was never saved, chosen on the start page (PG-08.11).
+    const isRecoverRequested = !isOnServer && page.url.searchParams.has(recoverSearchParameter);
     // Server mode's Import SQL start (DM-07.3): taken now, so it opens once, never after a reload.
     const pendingImport = pendingImports.take(diagramId);
     // Back from signing in for Save to account (PG-03.1); the tab's mark counts once.
@@ -2050,7 +2069,10 @@
       .then(async (file) => {
         if (file) {
           await controller.openFile(file, { isLinkDraft: file.openedLink !== undefined });
-        } else {
+        } else if (
+          !(isRecoverRequested && (await controller.openNeverSaved(diagramId)) === "opened") &&
+          !(await openUntouchedAgain())
+        ) {
           await controller.openSaved(diagramId);
         }
         if (isMoveRequested) {
@@ -2109,6 +2131,7 @@
   });
 
   onDestroy(() => {
+    rememberUntouched();
     isEditorClosed = true;
     thumbnailUploader?.stop();
     versionHistory?.close();
@@ -2163,6 +2186,7 @@
     if (document.visibilityState === "hidden") {
       void controller.flushDraft();
       void controller.saveWhenHidden();
+      rememberUntouched();
     }
   }
 
@@ -2200,9 +2224,15 @@
     isTakingOverEditing = true;
     try {
       await tabLock.takeOver();
-      if (!isOnServer && controller.hasUnsavedChanges) {
+      // Never saved, and nothing of its own here: the draft may have more, from the tab that had it.
+      const isOnlyInDraft =
+        !isOnServer && controller.saveStatus.kind === "never_saved" && !session.isDirty;
+      const reopened = isOnlyInDraft ? await controller.openNeverSaved(diagramId) : "none";
+      if (reopened === "saved") {
+        await controller.openSaved(diagramId);
+      } else if (reopened === "none" && !isOnServer && controller.hasUnsavedChanges) {
         await controller.keepEditing();
-      } else if (controller.savedAt) {
+      } else if (reopened === "none" && controller.savedAt) {
         await controller.openSaved(diagramId);
         void controller.tellWhenFileChanged();
       }
@@ -2409,6 +2439,14 @@
     }
   }
 
+  /** Don't save. Another tab that edits the diagram keeps its draft. */
+  async function leaveWithoutSaving() {
+    if (!isOnServer && tabLock.isEditingHere) {
+      await controller.dropNeverSaved().catch(() => undefined);
+    }
+    await leave();
+  }
+
   async function saveAndLeave() {
     // Save may ask about a changed file (PG-19.3), which this dialog would be in the way of.
     isSavingToLeave = true;
@@ -2471,7 +2509,14 @@
   function discardAndOpen() {
     const open = pendingOpen;
     pendingOpen = null;
-    void openHereAfterAnswer(open);
+    const isDraftUnwanted =
+      !isOnServer && tabLock.isEditingHere && controller.saveStatus.kind === "never_saved";
+    void openHereAfterAnswer(open).then(() => {
+      // Not when the file window was closed without a file, which leaves the diagram here (PG-08.11).
+      if (isDraftUnwanted && isEditorClosed) {
+        return storage.recoveryDrafts.remove(diagramId).catch(() => undefined);
+      }
+    });
   }
 
   function openInNewWindow() {
@@ -2753,7 +2798,7 @@
       hasModifier &&
       !event.shiftKey &&
       event.key.toLowerCase() === "k" &&
-      !isInMenuOrDialog(event.target)
+      !isKeyOfMenuOrDialog(event)
     ) {
       event.preventDefault();
       isCommandPaletteOpen = true;
@@ -2797,7 +2842,10 @@
 <svelte:window
   onkeydown={handleShortcut}
   onpaste={handlePaste}
-  onpagehide={() => void controller.flushDraft()}
+  onpagehide={() => {
+    void controller.flushDraft();
+    rememberUntouched();
+  }}
 />
 <svelte:document onvisibilitychange={flushDraftWhenHidden} />
 
@@ -2871,8 +2919,13 @@
       <EditorTopBar
         {diagramName}
         {savedState}
+        saveStatusKind={controller.saveStatus.kind}
         linkedFile={controller.linkedFile}
-        saveStatusTip={isChangedElsewhere ? messages.saveStatus.clickToMerge : undefined}
+        saveStatusTip={isChangedElsewhere
+          ? messages.saveStatus.clickToMerge
+          : !isOnServer && controller.saveStatus.kind === "never_saved"
+            ? messages.saveStatus.clickToChoosePlace
+            : undefined}
         saveStatusHint={controller.isWaitingForFilePermission && !isChangedElsewhere
           ? messages.saveStatus.clickToAllowFile
           : undefined}
@@ -2927,12 +2980,13 @@
           {/if}
           <button
             type="button"
-            class="mr-1 hidden items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none md:flex"
+            class="hidden items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none md:flex lg:mr-1"
             title={editorMessages.presentation.presentHint}
             onclick={() => commands.run("view.present")}
           >
-            <PresentationIcon aria-hidden="true" class="size-3.5" />{editorMessages.presentation
-              .present}
+            <PresentationIcon aria-hidden="true" class="size-3.5" /><span class="max-lg:sr-only"
+              >{editorMessages.presentation.present}</span
+            >
           </button>
           {#if access && loadShareControls}
             {#await loadShareControls() then { ShareMenu }}<ShareMenu
@@ -3500,14 +3554,6 @@
         onReplace={() => void diagramCommands.replaceFile()}
         onCancel={() => diagramCommands.cancelReplace()}
       />
-      <FirstVisitDialog
-        isOpen={isFirstVisitOpen && !isEditorCovered && !isCompareRequested && !host.isBehindDocs}
-        canWriteFiles={storage.files.canChooseFolders}
-        onAnswer={(answer) => {
-          savingPreferences.answerFirstVisit(answer);
-          isFirstVisitOpen = false;
-        }}
-      />
     {/if}
     <!-- The server build's Preferences has no Saving section (CV-25.1, D2). -->
     <PreferencesDialog
@@ -3562,7 +3608,7 @@
       {diagramName}
       canSave={diagramCommands.canSave()}
       onStay={stayInEditor}
-      onLeave={leave}
+      onLeave={leaveWithoutSaving}
       onSaveAndLeave={saveAndLeave}
       {isOnServer}
     />
@@ -3590,7 +3636,7 @@
 {#if isOpenedLinkLogNeeded}
   {#await loadOpenedLinkLog() then { default: OpenedLinkLog }}
     <OpenedLinkLog
-      reading={isFirstVisitOpen || isEditorCovered || isCompareRequested ? null : openedLinkReading}
+      reading={isEditorCovered || isCompareRequested ? null : openedLinkReading}
       title={openedLogTitle}
       onClose={() => (openedLinkReading = null)}
     />

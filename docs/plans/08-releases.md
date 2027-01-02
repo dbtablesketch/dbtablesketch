@@ -116,6 +116,10 @@ bun scripts/version.ts notes 0.4.0
 | `docker-hub.yml` (Docker Hub) | Publish beta or Publish stable finished; by hand | Copies to Docker Hub each tag of the newest beta and the newest stable image that it lacks or has differently, without building; does nothing while `DOCKERHUB_USERNAME` or `DOCKERHUB_TOKEN` is not set. A failure holds no release back, and the next run makes up for it (D42) |
 | `website.yml` | see `07-site.md` | Builds every docs version (each with its `/app/`) and deploys GitHub Pages |
 
+Only a push to this repository publishes: Publish beta, Promote stable and
+Publish stable ask for it in their first step, before they check anything out
+(DR-04.5).
+
 Repository settings: allow GitHub Actions to create and approve pull
 requests; Pages source GitHub Actions; container registry permissions.
 
@@ -124,7 +128,7 @@ requests; Pages source GitHub Actions; container registry permissions.
 | Channel | Beta (from `develop`) | Stable (from `main`) |
 | --- | --- | --- |
 | GitHub Releases | pre-release `vX.Y.Z-beta.N` with its notes and manifest; no server files before 1.0.0 (D33) | release `vX.Y.Z` marked latest |
-| Docker (`ghcr.io/shibbirweb/dbtablesketch`, copied to `docker.io/shibbirweb/dbtablesketch`) | `beta`, `X.Y.Z-beta.N` | `latest`, `X`, `X.Y`, `X.Y.Z` |
+| Docker (`ghcr.io/dbtablesketch/dbtablesketch`, copied to `docker.io/shibbirweb/dbtablesketch`) | `beta`, `X.Y.Z-beta.N` | `latest`, `X`, `X.Y`, `X.Y.Z` |
 | Website and static mode app | `/next/` (and `/next/app/`) | `/` (and `/app/`); previous minor moves to `/vX.Y/` |
 | More channels (Homebrew, Scoop, `.deb`, `.rpm`) | later, decided before 1.0 | later |
 
@@ -264,6 +268,139 @@ What to do after a failure:
 | Publish stable refuses, and nothing is published yet | Mend what it names, then `gh run rerun <Publish stable run>` |
 | A job of `release.yml` fails or finds no Mac, after the release was created | `gh run rerun <Publish stable run> --failed`, within seven days, as long as the built app is kept. Not the whole run: it finds the tag, says that it is published and builds nothing. Until it has passed, the release page is there without its files |
 | Files of a release have to be built again later | `gh workflow run release.yml -f tag=vX.Y.Z`. It replaces the files and leaves the images alone |
+
+## The move to the organization
+
+The repository moves from `shibbirweb/dbtablesketch` to
+`dbtablesketch/dbtablesketch` (D43), once: before the last beta and before 1.0.0, so that this beta tries every release workflow at the new address.
+Each step ends with what shows that it worked. What GitHub's docs do not say, and nobody
+can try before, is marked (verify).
+
+What GitHub moves: issues, pull requests, stars, releases with their files, the ruleset,
+variables, secrets, labels. Links and git addresses lead on to the new place, as long as
+nobody makes a repository or a fork at the old one, so **never make
+`shibbirweb/dbtablesketch` again**. What it does not move: the images on ghcr.io, the
+project board, and the proof that the domain is ours.
+
+### Before
+
+1. **The newest beta is out**, with its image, and Docker Hub has it. If its version is
+   not `0.1.0-beta.4`, change `lastVersionBeforeMove` in
+   `scripts/release/docker-tags.ts` and that version in the changelog's upgrade notes
+   and in `docs/wiki/self-hosting/backup-and-upgrade.md`. Shows it:
+   `docker buildx imagetools inspect ghcr.io/shibbirweb/dbtablesketch:<version>`
+2. **The organization lets workflows work** (owner). Organization > Settings > Actions >
+   General: all actions allowed; Workflow permissions on "Read and write"; "Allow GitHub
+   Actions to create and approve pull requests" on. A new organization has the last one
+   off, and its setting wins over the repository's: Prepare release could open no pull
+   request. Settings > Packages: public packages may be created. Shows it: the three
+   settings, looked at again after a reload
+3. **The domain's record for the organization** (owner). Organization > Settings >
+   Pages > Add a domain, `dbtablesketch.com`, and its TXT record
+   `_github-pages-challenge-dbtablesketch` into the DNS. Do not click Verify yet: the
+   domain is verified for the account `shibbirweb`, and only repositories of the account
+   or organization it is verified for can use it. Leave the old record as it is. Shows it:
+   `dig +short TXT _github-pages-challenge-dbtablesketch.dbtablesketch.com`
+4. **Nothing runs.** No merge and no push from here to the end of the move. Shows it:
+   `gh run list -R shibbirweb/dbtablesketch --status in_progress` and `--status queued`
+   list nothing
+5. **The settings as they are**, read into files:
+   `bash ~/prefetch/dbtablesketch/repository-move/save-settings.sh shibbirweb/dbtablesketch ~/prefetch/dbtablesketch/repository-move/before`.
+   A first reading is from 2027-01-02. Shows it: `before/` has the ruleset, the variables
+   with their values, the secrets by name, Pages, Actions, the environment
+   `github-pages` with its branch `develop`, labels, milestones, topics, the board, the
+   releases and who is assigned to what
+
+### The owner's clicks
+
+6. **Transfer.** Repository > Settings > Danger Zone > Transfer: choose the organization
+   `dbtablesketch`, keep the name, type it, confirm. Shows it:
+   `gh api repos/dbtablesketch/dbtablesketch --jq .full_name`
+7. **The domain, at once after it.** Account `shibbirweb` > Settings > Pages: delete the
+   verified domain `dbtablesketch.com`. Then organization > Settings > Pages > Verify.
+   Not before the transfer: verifying takes the domain away from sites of other accounts.
+   The website may be gone for these minutes (verify). Then repository > Settings > Pages:
+   the custom domain is `dbtablesketch.com` and Enforce HTTPS is on; enter it again if
+   not. In the DNS, `www` becomes a CNAME to `dbtablesketch.github.io`. Shows it:
+   `curl -sI https://dbtablesketch.com/` and the same with `www`
+
+### After
+
+8. **Compare.** The same script with `dbtablesketch/dbtablesketch` and a folder `after`,
+   then `diff -r before after`. Only the owner and the full name may differ. What is
+   missing is set again by hand from `before/`; the ruleset with
+   `bun scripts/ci/repo-settings.ts --apply` and `sync-required-checks.ts`. Assignees who
+   are not in the organization are cleared, the owner's stay
+9. **The address on the laptop.** In the main folder, since the worktrees share it:
+   `git remote set-url origin` with the new address in the form the old one has. Shows
+   it: `git remote -v` and `git fetch`.
+   `gh api repos/dbtablesketch/dbtablesketch --jq .permissions.admin` says `true`; if
+   not, the organization holds back the login of `gh` (Settings > Third-party Access)
+10. **This branch.** `chore/repository-move` takes `develop` in, is pushed and merged once
+    every check passes. Its checks fail before the move, since they read the repository at
+    its new address. Other branches take `develop` in afterwards. No release before this
+    merge: the workflows would push the image to the old address, where they have no
+    rights any more
+11. **A beta right after the merge.** From the merge on, the docs name an image address
+    that has no image yet, and nothing else tries the release workflows before 1.0.0. So
+    Prepare release with `beta`, as in The way of a stable release, step 1. It needs a
+    `feat:` or `fix:` commit since the last beta
+12. **The image's rights.** The first release makes the package, and GitHub makes new
+    packages private. If so, the steps that read the image without a login fail: Verify
+    the Docker image's attestation, and Docker Hub. Organization > Packages >
+    `dbtablesketch` > Package settings (owner): Change visibility to public, and under
+    Manage Actions access the repository has the role Write. Then run the failed jobs
+    again with `gh run rerun <run> --failed`. Shows it, in a shell without a login:
+    `docker logout ghcr.io && docker pull ghcr.io/dbtablesketch/dbtablesketch:beta`
+13. **The old images are still public.** Shows it:
+    `docker pull ghcr.io/shibbirweb/dbtablesketch:0.1.0-beta.1`. If not, account
+    `shibbirweb` > Packages > `dbtablesketch`: visibility public. Nobody deletes that
+    package: the upgrade tests and everybody's way back need it
+14. **The board.** The organization has a board of its own, `github.com/orgs/dbtablesketch/projects/1`
+    (#1619), since a repository lists only boards of its own owner. The old one,
+    `github.com/users/shibbirweb/projects/8`, is closed and leads to it.
+    `bun scripts/roadmap/sync.ts` with a dry run first: every issue's text changes once,
+    for the links to the plan. Shows it: a second dry run with nothing to change
+15. **What is pasted by hand** (owner): `.github/docker-hub-overview.md` into Docker Hub's
+    page, and the repository's address where it stands elsewhere, such as a profile.
+    `PROGRESS.md` names the new address (adviser)
+16. **The secret `REPOSITORY_SETTINGS_TOKEN`** is read by no workflow any more, so it can be
+    deleted (owner), and whether it would still work does not matter. `RELEASE_TOKEN` does
+    not exist. If somebody makes it, its resource owner has to be the organization
+
+The first run of each workflow at the new place:
+
+| Workflow | When | Shows that it works |
+| --- | --- | --- |
+| `ci.yml`, CodeQL | the push of this branch | every required check reports, and the DR-01 tests read the settings at the new address |
+| `docker.yml` | the same push, as a dry run | the backup page's commands ran from the beta at the old address |
+| `website.yml` | the merge into `develop` | it deploys, and the live tests pass on `dbtablesketch.com` |
+| `release-prepare.yml` | step 11, `dry_run=true` first | the second run opens the pull request (step 2) |
+| `beta-publish.yml`, `release.yml` | that pull request's merge | the manifest names the new address, and the attestation is verified with the new repository |
+| `docker-hub.yml` | after Publish beta | `beta` has the same digest at both registries |
+| `stable-promote.yml`, `stable-publish.yml` | by hand, as a dry run | the log ends without an error |
+
+### What people with an older version see
+
+- **The update check.** Servers up to `0.1.0-beta.4` ask
+  `api.github.com/repos/shibbirweb/dbtablesketch/releases`. After a move GitHub answers
+  301, and the server's client follows no redirect: every answer but 200 is a failure.
+  Updates says "Could not check for updates", nothing else breaks, and no newer version is
+  offered until somebody upgrades by hand. Releases that are out cannot be changed. A last
+  beta that follows the redirect would spare its own users that
+- **Links.** The server stores no address and compares none: the link to a release comes
+  from GitHub's answer, so links to the old address work too, through the redirect
+- **Attestations.** Those of the old releases name the old repository. `gh` compares the
+  name, so they are checked with `--repo shibbirweb/dbtablesketch`, if at all (verify)
+- **The old site addresses.** GitHub does not redirect Pages:
+  `shibbirweb.github.io/dbtablesketch/` and `shibbir.me/dbtablesketch/`, which lead to
+  `dbtablesketch.com` today, end with the move (verify)
+
+Sources (read 2027-01-02, docs.github.com): Transferring a repository; About permissions
+for GitHub Packages; Configuring a package's access control and visibility; Verifying your
+custom domain for GitHub Pages; Disabling or limiting GitHub Actions for your organization;
+Adding your project to a repository. The 301 was seen on the API address of another
+repository that had moved.
 
 ## Roadmap placement
 

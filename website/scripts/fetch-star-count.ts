@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 
 import { starCountFile } from "../lib/community/star-count";
 
-const repository = "shibbirweb/dbtablesketch";
+const repository = "dbtablesketch/dbtablesketch";
 const requestTimeoutMs = 10_000;
 
 /** A count as text or from the API's answer; null for anything that is no whole number. */
