@@ -211,6 +211,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - An arrow key pressed right after you dragged a table or a note goes on from where you dropped it. Before, on a slow computer, it could put it back to where the drag began.
 - Holding an arrow key on the divider beside the code moves it by every step. Before, a slow computer could lose some of them.
 - In Safari, a pinch on the trackpad zooms the canvas around the pointer. Before, it zoomed the whole page.
+- Tab pressed quickly from table to table keeps the focus. Before, it could be lost when the view was still moving.
 - Tab from a table that has just come into view always reaches its comment icon. Before, it could skip it on a Mac.
 - When you open a very large diagram, the note about drawing stays until the last table in view is there.
 - On a server, typing in a very large diagram no longer stops for a moment while the app prepares its picture.

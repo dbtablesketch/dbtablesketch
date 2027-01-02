@@ -20,6 +20,8 @@ export const tableNodeSelector = ["table", "table-keys", "table-compact", "table
 
 /** How long focus waits for a table a pan brings into view. */
 const drawWaitMilliseconds = 1500;
+/** How long a glide can still take a table out of the drawing that just got the focus. */
+const passingMilliseconds = 500;
 
 /** The table stops of the real canvas. */
 export function canvasTableStops(tables: () => readonly IndexEntry[]): CanvasTableStops {
@@ -83,15 +85,55 @@ export async function focusTable(
   if (!isInside(box, context.viewRect())) {
     context.centerOn(box);
   }
-  const node = await waitForElement(
-    () =>
-      context.root.querySelector<HTMLElement>(
-        `.svelte-flow__node[data-id="${CSS.escape(tableId)}"]`,
-      ),
-    drawWaitMilliseconds,
-  );
-  // The pane never scrolls: the view moves by its transform only.
-  node?.focus({ preventScroll: true });
+  const focusNode = async (): Promise<HTMLElement | null> => {
+    const node = await waitForElement(
+      () =>
+        context.root.querySelector<HTMLElement>(
+          `.svelte-flow__node[data-id="${CSS.escape(tableId)}"]`,
+        ),
+      drawWaitMilliseconds,
+    );
+    // The pane never scrolls: the view moves by its transform only.
+    node?.focus({ preventScroll: true });
+    return node;
+  };
+  const node = await focusNode();
+  if (node) {
+    void giveFocusBack(node, focusNode);
+  }
+}
+
+/**
+ * Tab pressed while the view still glides can reach a table that is drawn and about to go out of view:
+ * the canvas then takes it away with the focus, and draws it again once the view has turned to it. The
+ * focus goes to the new one, unless it is somewhere else by then.
+ */
+async function giveFocusBack(
+  focusedNode: HTMLElement,
+  focusNode: () => Promise<HTMLElement | null>,
+): Promise<void> {
+  let node: HTMLElement | null = focusedNode;
+  while (node && (await isTakenAwayWithFocus(node))) {
+    node = await focusNode();
+  }
+}
+
+/** Looks at each frame for a moment whether a focused element is taken out of the page. */
+function isTakenAwayWithFocus(element: HTMLElement): Promise<boolean> {
+  const startedAt = performance.now();
+  return new Promise((resolve) => {
+    const look = () => {
+      const { activeElement, body } = document;
+      if (!element.isConnected) {
+        resolve(activeElement === null || activeElement === body);
+      } else if (activeElement !== element || performance.now() - startedAt > passingMilliseconds) {
+        resolve(false);
+      } else {
+        requestAnimationFrame(look);
+      }
+    };
+    look();
+  });
 }
 
 function isInside(box: Rect, view: Rect): boolean {
