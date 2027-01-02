@@ -75,14 +75,17 @@ export async function handOverChanges(page: Page, request: ReviewRequest): Promi
 export const nameOfHandedOverStep = (undoLabel: string): string =>
   isServerPublished ? "Apply changes from an agent" : undoLabel;
 
-/** What the last handed over changes came to, which an agent is not told. */
+/** What the last handed over changes came to, once it is known; a published server cannot say it. */
+export const reviewOutcome = (page: Page): Promise<unknown> =>
+  page.evaluate(() => (window as unknown as ReviewWindow).reviewOutcome);
+
+/** What they came to in a spec that runs on a published server too, where an agent is not told. */
 export async function expectReviewOutcome(
   page: Page,
   outcome: "applied" | "closed",
 ): Promise<void> {
   if (!isServerPublished) {
-    const told = page.evaluate(() => (window as unknown as ReviewWindow).reviewOutcome);
-    expect(await told).toEqual({ outcome });
+    expect(await reviewOutcome(page)).toEqual({ outcome });
   }
 }
 
