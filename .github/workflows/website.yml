@@ -241,7 +241,7 @@ jobs:
         name: Wait until the deployed site answers and find its final address
         run: |
           # Pages may report the address with http, which redirects to https. The tests'
-          # stored first-visit answer belongs to one origin, so they test the address the redirects end at.
+          # stored preferences belong to one origin, so they test the address the redirects end at.
           for attempt in $(seq 1 30); do
             if final_url=$(curl --silent --fail --location --output /dev/null --write-out '%{url_effective}' "$SITE_URL"); then
               echo "Testing $final_url"

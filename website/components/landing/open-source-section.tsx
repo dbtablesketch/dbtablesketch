@@ -10,7 +10,7 @@ import {
 import type { ReactNode } from "react";
 
 import { buttonClassName } from "@/components/control-styles";
-import { repositoryUrl, supportAddress } from "@/lib/community-links";
+import { repositoryUrl } from "@/lib/community-links";
 import type { ShownRelease } from "@/lib/download/shown-release";
 import { appUrl } from "@/lib/layout.shared";
 
@@ -87,7 +87,7 @@ export function OpenSourceSection({ shownRelease }: { shownRelease: ShownRelease
             </div>
           ))}
         </dl>
-        <SupportBlock address={supportAddress} />
+        <SupportBlock />
       </div>
     </section>
   );

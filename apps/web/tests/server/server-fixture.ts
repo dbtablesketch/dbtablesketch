@@ -1,8 +1,8 @@
 // A fresh `dbtablesketch` server for every test (decision D2 of
 // docs/plans/tasks/server-accounts/): the binary on a free port of 127.0.0.1 with a new data
 // folder in the test's output folder, JSON logs on stdout and none of the runner's DBTABLESKETCH_
-// settings but the test's own (`serverSettings`). The page's baseURL is the server's origin and its storage state has the first-visit
-// question answered (tests/e2e/first-visit-answered.ts). The binary is DBTABLESKETCH_BINARY, or
+// settings but the test's own (`serverSettings`). The page's baseURL is the server's origin and its storage state has Browser as
+// the place of new diagrams (tests/e2e/first-visit-answered.ts). The binary is DBTABLESKETCH_BINARY, or
 // the debug build in target/debug, which serves apps/web/build from disk (`bun run build:server`).
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";

@@ -28,7 +28,6 @@ import {
 import {
   openHistoryTab,
   openVersionPreview,
-  readStoredVersions,
   readWholeBrowserStorage,
   tagVersion,
   versionBar,
@@ -258,15 +257,4 @@ test("VH-05.4 leaving the page asks about unsaved changes over it, and Escape an
   await page.keyboard.press("Escape");
   await expect(comparedCanvas(page)).toHaveCount(0);
   await expect(statusBar(page)).toContainText("1 table");
-});
-
-test("VH-05.2 the first visit's question waits until compare mode is left", async ({ page }) => {
-  await openTaggedBlog(page);
-  const [version] = await readStoredVersions(page);
-  await page.evaluate(() => localStorage.removeItem("dbtablesketch.saving-preferences"));
-  await page.goto(`${basePath}/d/${blogId}?compare=${version?.id}`);
-  await expectComparison(page, "First draft");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await exitCompare(page).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
 });

@@ -138,20 +138,24 @@ export async function importAndExportSql(page: Page, diagrams: BrowserDiagrams):
   }
 }
 
-/** PG-01.3: the first visit asks where new diagrams go. Needs a browser that never answered. */
-export async function answerTheFirstVisit(page: Page, diagrams: BrowserDiagrams): Promise<void> {
+/**
+ * PG-01.3: nothing asks where new diagrams go; the first Save does, and the diagram is in the list
+ * then. Needs a browser that is new to the app.
+ */
+export async function saveTheFirstDiagram(page: Page, diagrams: BrowserDiagrams): Promise<void> {
   await page.goto(diagrams.listAddress);
-  const question = page.getByRole("dialog", { name: "Where should new diagrams be saved?" });
-  await expect(question).toBeVisible();
-  await question.getByText("Browser", { exact: true }).click();
-  await question.getByRole("button", { name: "Save choice" }).click();
-  await expect(question).toBeHidden();
-
   await page.getByRole("button", { name: "New diagram" }).click();
   const newDiagram = page.getByRole("dialog", { name: "New diagram" });
   await newDiagram.getByRole("textbox", { name: "Name" }).fill("Shop orders");
   await newDiagram.getByRole("button", { name: "Create" }).click();
   await expect(page.getByTestId("editor-title")).toHaveText("Shop orders");
+  await expect(saveStatus(page)).toHaveText("not saved yet");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(saveAsDialog(page)).toBeVisible();
+  await saveAsDialog(page).getByText("Browser", { exact: true }).click();
+  await saveAsDialog(page).getByRole("button", { name: "Save", exact: true }).click();
   await expect(saveStatus(page)).toHaveText("saved now · in this browser");
 
   await page.getByRole("link", { name: "Back to your diagrams" }).click();
@@ -159,9 +163,6 @@ export async function answerTheFirstVisit(page: Page, diagrams: BrowserDiagrams)
   await expect(page.getByRole("list", { name: "Your diagrams" }).getByRole("heading")).toHaveText([
     "Shop orders",
   ]);
-  await page.reload();
-  await expect(page.getByRole("link", { name: "Shop orders" })).toBeVisible();
-  await expect(question).toHaveCount(0);
 }
 
 /** PG-01.3: with Autosave off, Save writes the change to this browser. */

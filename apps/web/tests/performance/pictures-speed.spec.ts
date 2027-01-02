@@ -16,6 +16,7 @@ import {
   stopTypingRecorder,
   type TypingRound,
 } from "./code-typing-pages";
+import { traceCollections } from "./garbage-collections";
 import { budget } from "./live-speed-pages";
 import {
   describeCauses,
@@ -59,12 +60,13 @@ async function dragTable(page: Page, distance: number): Promise<void> {
 /**
  * Types and moves a table for a minute, and longer until the server has the thumbnail, and then waits
  * for the share image of a public diagram, which is not sent while somebody goes on. Answers the long
- * tasks from the first letter until then, and what was done for the pictures.
+ * tasks from the first letter until then, what was done for the pictures, and the garbage collections
+ * in the long tasks, which have no script and may be the browser taking apart what a picture left.
  */
 async function measurePictures(
   page: Page,
   pictures: readonly PictureName[],
-): Promise<{ round: TypingRound; spans: PictureSpan[] }> {
+): Promise<{ round: TypingRound; spans: PictureSpan[]; collections: string[] }> {
   const sent = new Set<string>();
   const keepSent = (response: Response) => {
     const name = new URL(response.url()).pathname.split("/").at(-1)!;
@@ -77,6 +79,7 @@ async function measurePictures(
   await putCursorBehind(page, "Note: 'Records of kind 1000");
   await expect(tableNode(page, "table_1000")).toBeVisible();
   await page.waitForTimeout(5000);
+  const collectionTrace = await traceCollections(page);
   await page.evaluate(startTypingRecorder);
   const startedAt = Date.now();
   let distance = 96;
@@ -104,9 +107,17 @@ async function measurePictures(
   }
   const round = await stopTypingRecorder(page);
   page.off("response", keepSent);
+  const collections = await collectionTrace.stop(
+    round.longTasks.map(({ startedAt: startTime, milliseconds: duration }) => ({
+      startTime,
+      duration,
+    })),
+  );
   const firstStepAt = round.steps[0]!.startedAt;
   const spans = await readPictureSpans(page);
-  return { round, spans: spans.filter((span) => span.startedAt >= firstStepAt) };
+  // Also what was still being done for a picture when the first step began.
+  const spansOfRound = spans.filter((span) => span.startedAt + span.milliseconds >= firstStepAt);
+  return { round, spans: spansOfRound, collections };
 }
 
 const measurements: { visibility: "private" | "public"; pictures: PictureName[] }[] = [
@@ -128,12 +139,13 @@ for (const { visibility, pictures } of measurements) {
     while (attempts.length < budget.attempts && !attempts.some(isWithinBudget)) {
       const measured = await measurePictures(page, pictures);
       attempts.push(measured);
-      const { round, spans } = measured;
+      const { round, spans, collections } = measured;
       console.log(
         `Pictures of a ${visibility} diagram: longest task ${longestTaskOf(round)} ms, ${longestPictureTaskOf(round, spans)} ms of the pictures; tasks over 50 ms: ${describeRound(round)}`,
       );
       console.log(`Their causes: ${describeCauses(spans)}`);
       console.log(`Task by task:\n  ${describeTasks(round, spans).join("\n  ")}`);
+      console.log(`Their garbage collections:\n  ${collections.join("\n  ")}`);
       console.log(`Their long frames: ${JSON.stringify(round.longFrames)}`);
     }
     await testInfo.attach(`pictures-${visibility}`, {
@@ -143,7 +155,7 @@ for (const { visibility, pictures } of measurements) {
     const last = attempts.at(-1)!;
     expect(
       isWithinBudget(last),
-      `Tasks over 50 ms:\n${describeTasks(last.round, last.spans).join("\n")}`,
+      `Tasks over 50 ms:\n${[...describeTasks(last.round, last.spans), ...last.collections].join("\n")}`,
     ).toBe(true);
   });
 }
@@ -156,9 +168,10 @@ test("the longest tasks of the same work without the pictures, for the log", asy
     HTMLImageElement.prototype.decode = () => Promise.reject(new Error("No pictures here."));
   });
   await openForPictures(page, "public");
-  const { round, spans } = await measurePictures(page, []);
+  const { round, spans, collections } = await measurePictures(page, []);
   console.log(
     `The same work without pictures: longest task ${longestTaskOf(round)} ms; tasks over 50 ms: ${describeRound(round)}\n  ${describeTasks(round, spans).join("\n  ")}`,
   );
+  console.log(`Their garbage collections:\n  ${collections.join("\n  ")}`);
   console.log(`Their long frames: ${JSON.stringify(round.longFrames)}`);
 });

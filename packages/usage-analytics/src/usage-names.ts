@@ -43,6 +43,7 @@ export const pageNames = {
   "older changelog": "/changelog/older/",
   "api reference": "/api/",
   "mcp reference": "/mcp/",
+  sponsor: "/sponsor/",
   privacy: "/privacy/",
   "sql to er diagram": "/sql-to-er-diagram/",
   "dbml editor": "/dbml-editor/",

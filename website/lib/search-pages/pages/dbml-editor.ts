@@ -102,7 +102,7 @@ Note next_step {
   },
   steps: {
     title: "From DBML to SQL, and from SQL to DBML",
-    description: "A diagram has both at any time, so neither way is a one-way street.",
+    description: "Every diagram has both, so you can go either way at any time.",
     steps: [
       {
         title: "Write",

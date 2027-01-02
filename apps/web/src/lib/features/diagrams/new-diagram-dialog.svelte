@@ -15,7 +15,7 @@
     isOpen: boolean;
     onClose: () => void;
     onCreate: (diagramName: string, dialect: Dialect) => Promise<void>;
-    /** Where new diagrams are saved; null (not chosen yet) reads as Decide later. */
+    /** Where new diagrams are saved; null (not chosen yet) reads as "later". */
     newDiagramPlace: NewDiagramPlace | null;
   };
 

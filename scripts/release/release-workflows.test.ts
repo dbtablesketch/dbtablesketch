@@ -364,7 +364,7 @@ describe("release workflows", () => {
       expect(release?.with, name).toEqual({
         version: "${{ needs.publish.outputs.release_version }}",
         channel,
-        revision: "${{ github.event.workflow_run.head_sha || github.sha }}",
+        revision: "${{ needs.publish.outputs.revision }}",
         dry_run: "${{ needs.publish.outputs.is_published != 'true' }}",
       });
       expect(release?.permissions, name).toEqual({
@@ -376,6 +376,7 @@ describe("release workflows", () => {
       });
       expect(workflow.jobs.docker, name).toBeUndefined();
       expect(workflow.jobs.publish?.outputs, name).toEqual({
+        revision: "${{ steps.source.outputs.revision }}",
         release_version:
           "${{ steps.decision.outputs.should_act == 'true' && steps.decision.outputs.version || '' }}",
         is_published:
@@ -385,7 +386,7 @@ describe("release workflows", () => {
       // The release is created on the same commit release.yml builds from.
       const create = stepNamed(workflow, "publish", "Publish the");
       expect(create.run).toContain('--target "$COMMIT_SHA"');
-      expect(create.env?.COMMIT_SHA).toBe("${{ github.event.workflow_run.head_sha }}");
+      expect(create.env?.COMMIT_SHA).toBe("${{ steps.source.outputs.revision }}");
     }
 
     // release.yml passes the release through to docker.yml for the image tags of SV-02.2.

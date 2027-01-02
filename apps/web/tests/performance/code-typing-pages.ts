@@ -13,7 +13,13 @@ type FrameScript = {
   milliseconds: number;
   forcedLayoutMilliseconds: number;
 };
-type LongFrame = { startedAt: number; milliseconds: number; scripts: FrameScript[] };
+type LongFrame = {
+  startedAt: number;
+  milliseconds: number;
+  /** When the browser began to style and lay out the page, until the frame's end; null if it did not. */
+  styleAndLayoutStartedAt: number | null;
+  scripts: FrameScript[];
+};
 type LongTask = { startedAt: number; milliseconds: number };
 export type TypingRound = {
   /** When each step of the typing began, on the page's clock. */
@@ -28,6 +34,7 @@ type RecorderWindow = { typingRecorder: TypingRecorder };
 export function startTypingRecorder(): void {
   performance.mark("round starts");
   type FrameEntry = PerformanceEntry & {
+    styleAndLayoutStart: number;
     scripts: (PerformanceEntry & {
       invoker: string;
       sourceFunctionName: string;
@@ -44,10 +51,11 @@ export function startTypingRecorder(): void {
     }
   };
   const keepFrames = (entries: PerformanceEntryList) => {
-    for (const { startTime, duration, scripts } of entries as FrameEntry[]) {
+    for (const { startTime, duration, styleAndLayoutStart, scripts } of entries as FrameEntry[]) {
       longFrames.push({
         startedAt: Math.round(startTime),
         milliseconds: Math.round(duration),
+        styleAndLayoutStartedAt: styleAndLayoutStart > 0 ? Math.round(styleAndLayoutStart) : null,
         scripts: scripts.map((script) => ({
           invoker: script.invoker,
           functionName: script.sourceFunctionName,

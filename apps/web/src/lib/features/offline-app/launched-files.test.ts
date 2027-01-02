@@ -32,24 +32,22 @@ async function launch(
   files: readonly FileSystemHandle[] | undefined,
   openFile: LaunchedFilesOptions["openFile"] = async () => {},
 ) {
-  const onLaunched = vi.fn();
   const openFileCall = vi.fn(openFile);
   const launchQueue: LaunchQueue = { setConsumer: (consumer) => consumer({ files }) };
-  openLaunchedFiles({ launchQueue, onLaunched, openFile: openFileCall });
+  openLaunchedFiles({ launchQueue, openFile: openFileCall });
   // Each file is read and opened after the one before it.
   await new Promise((resolve) => setTimeout(resolve, 20));
   const opened = openFileCall.mock.calls.map(([file, { where }]) => ({ file, where }));
-  return { onLaunched, opened };
+  return { opened };
 }
 
 test("PG-18.7 a launched file opens here with its handle, so it is linked", async () => {
   const handle = fileHandle("orders.dbts.json");
-  const { onLaunched, opened } = await launch([handle]);
-  expect(onLaunched).toHaveBeenCalledOnce();
+  const { opened } = await launch([handle]);
   expect(opened).toHaveLength(1);
   expect(opened[0]).toMatchObject({
     where: "here",
-    file: { name: "orders.dbts.json", isLaunched: true, stamp: { size: 2 } },
+    file: { name: "orders.dbts.json", stamp: { size: 2 } },
   });
   expect(opened[0]?.file.handle).toBe(handle);
 });
@@ -57,8 +55,7 @@ test("PG-18.7 a launched file opens here with its handle, so it is linked", asyn
 test("PG-18.7 a start of the app without files opens nothing", async () => {
   const folder = { kind: "directory", name: "Projects" } as FileSystemHandle;
   for (const files of [undefined, [], [folder]]) {
-    const { onLaunched, opened } = await launch(files);
-    expect(onLaunched).not.toHaveBeenCalled();
+    const { opened } = await launch(files);
     expect(opened).toEqual([]);
   }
 });

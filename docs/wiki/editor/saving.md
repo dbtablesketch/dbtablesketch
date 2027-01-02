@@ -18,16 +18,16 @@ playground.
 
 ## Choose where new diagrams go
 
-On your first visit, the app asks **Where should new diagrams be saved?**
+A new diagram is not saved until you press **Save**, which then asks where.
+To have new diagrams saved without that question, open **Preferences**, on the
+list of your diagrams or in the **File** menu, and choose under **New diagrams
+are saved**:
 
-| Answer | A new diagram is |
+| Choice | A new diagram is |
 | --- | --- |
-| **This device** (Chrome and Edge) | A file in a folder you pick when you create it, with a copy in this browser |
-| **Browser** | Saved in this browser right away |
-| **Decide later** | Not saved until you press **Save**, which then asks where |
-
-**Preferences**, on the list of your diagrams and in the **File** menu,
-changes the answer and turns the question off.
+| **On this device** (Chrome and Edge) | A file in a folder you pick when you create it, with a copy in this browser |
+| **In this browser** | Saved in this browser right away |
+| **Decide each time** (at first) | Not saved until you press **Save**, which then asks where |
 
 A diagram in the browser is only in that browser. Another browser, a private
 window or another computer does not see it, and clearing the browser's data
@@ -36,11 +36,12 @@ for this site deletes it. Keep a file of anything that matters.
 ## Save
 
 **File > Save** (Ctrl+S, or Cmd+S on a Mac) saves to the place the diagram
-already has. If it has none yet, for example because you opened an `.sql`
-file, **Save as** opens instead.
+already has. If it has none yet, as a new diagram or an `.sql` file
+you opened, **Save as** opens instead.
 
 The top bar says how things stand: `not saved yet`, `unsaved changes`, or
-when and where the diagram was last saved. Click it to save.
+when and where the diagram was last saved. Click it to save. A narrow window
+shows an icon in place of the words.
 
 ### Autosave
 
@@ -108,7 +109,7 @@ changes you made here.
   code are not taken over. The app says so.
 - **Autosave never merges.** It leaves the changed file alone and saves in the
   browser only. The top bar says `The file changed elsewhere.`: click that, or
-  press **Save**, to merge. A narrow window does not show it.
+  press **Save**, to merge. A narrow window shows a warning sign in its place.
 
 Some files cannot be merged: one that holds another diagram by now, one from a
 newer version of the app, or one that cannot be read. Errors in the code of either
@@ -228,6 +229,10 @@ About a second after each change, the app keeps a recovery copy in the
 browser. If there were unsaved changes, opening the diagram again offers
 **Restore changes** or **Discard**. Restored changes are not saved yet, so
 press **Save**.
+
+A diagram that you never saved is on the list too, above the others, under **Not
+saved yet**. Click it to go on where you stopped, then press **Save**. The bin on
+its card discards it, after asking. A new diagram without a change is not kept.
 
 ### You are leaving with unsaved changes
 

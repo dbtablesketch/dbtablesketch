@@ -47,8 +47,6 @@
     onFileDropped: (file: OpenedFile | null, options: { isShiftHeld: boolean }) => void;
     /** Makes a template's diagram and opens it (TP-01.2), or asks where first (TP-01.7). */
     onTemplateChosen: (template: DiagramTemplate) => Promise<void>;
-    /** Another dialog is asking first, so a link's problem waits. */
-    isLinkProblemHeld?: boolean;
     /** The bar's button before the theme toggle. */
     barButton: Snippet;
     /** The bar's last one, in the corner. */
@@ -68,7 +66,6 @@
     onFileChosen,
     onFileDropped,
     onTemplateChosen,
-    isLinkProblemHeld = false,
     barButton,
     cornerButton,
     note,
@@ -203,9 +200,6 @@
 <FileDropTarget onFile={onFileDropped} />
 {#if isLinkProblemDialogNeeded}
   {#await loadLinkProblemDialog() then { default: LinkProblemDialog }}
-    <LinkProblemDialog
-      problem={isLinkProblemHeld ? null : arrival.linkProblem}
-      onClose={() => (arrival.linkProblem = null)}
-    />
+    <LinkProblemDialog problem={arrival.linkProblem} onClose={() => (arrival.linkProblem = null)} />
   {/await}
 {/if}

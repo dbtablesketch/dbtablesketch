@@ -33,17 +33,14 @@ type CreateDiagramOptions = {
 export type CreatedDiagram = { diagramId: string; file: LinkedDiagramFile | null };
 
 /**
- * Where static mode saves the diagram: the place the person chose (PG-11.4), browser storage before
- * they were asked, and Decide later once they said so for good.
+ * Where static mode saves the diagram: as Preferences says (PG-11.4), and in browser storage while
+ * nothing is chosen there (IM-12.3).
  */
 export function placeForToolDiagram(
-  preferences: Pick<SavingPreferences, "newDiagramPlace" | "shouldAskOnFirstVisit">,
+  preferences: Pick<SavingPreferences, "newDiagramPlace">,
   canChooseFolders: boolean,
 ): NewDiagramPlace {
-  const { newDiagramPlace, shouldAskOnFirstVisit } = preferences;
-  if (newDiagramPlace === null) {
-    return shouldAskOnFirstVisit ? "browser" : "later";
-  }
+  const newDiagramPlace = preferences.newDiagramPlace ?? "browser";
   return newDiagramPlace === "device" && !canChooseFolders ? "browser" : newDiagramPlace;
 }
 

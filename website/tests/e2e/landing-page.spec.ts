@@ -138,6 +138,11 @@ test.describe("Landing page", () => {
     const hero = page.locator("section").first();
     await expect(hero.getByRole("heading", { level: 1 })).toBeVisible();
 
+    // The badge names the release that is out and leads to what is in it.
+    const badge = hero.getByTestId("release-badge");
+    await expect(badge).toHaveAttribute("href", /\/changelog\/?$/);
+    await expect(badge).not.toContainText("early development");
+
     const openTheApp = hero.getByRole("link", { name: "Open the app" });
     await expect(openTheApp).toHaveAttribute("href", /\/app\/$/);
 

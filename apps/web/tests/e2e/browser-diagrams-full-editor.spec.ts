@@ -5,7 +5,6 @@ import { expect, test } from "@playwright/test";
 import { staticBuildDiagrams } from "./browser-diagrams";
 import { openBlogFromTheList, withoutFileSystemAccess } from "./diagram-files";
 import {
-  answerTheFirstVisit,
   autosaveAnEdit,
   drawAndSave,
   expectImportedTablesSaved,
@@ -16,6 +15,7 @@ import {
   saveAsDeviceAndBrowser,
   saveAsDownload,
   saveByHand,
+  saveTheFirstDiagram,
 } from "./full-editor-steps";
 import { answerGithub, githubFilesHost } from "./import-github-pages";
 
@@ -29,13 +29,11 @@ test("PG-01.2 on the static build SQL goes in and out", async ({ page }) => {
   await importAndExportSql(page, staticBuildDiagrams);
 });
 
-test.describe("a browser that never answered", () => {
+test.describe("a browser that is new to the app", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("PG-01.3 on the static build the first visit asks where new diagrams are saved", async ({
-    page,
-  }) => {
-    await answerTheFirstVisit(page, staticBuildDiagrams);
+  test("PG-01.3 on the static build the first Save asks where", async ({ page }) => {
+    await saveTheFirstDiagram(page, staticBuildDiagrams);
   });
 });
 

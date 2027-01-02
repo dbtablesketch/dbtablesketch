@@ -1,7 +1,6 @@
 // The storage of the guided tour's page (NV-10.3): the classes that keep diagrams in this browser, over a
 // database in the page's memory, so saving, versions and drafts work as they do elsewhere and nothing of
 // them is there once the page is closed.
-import { SavingPreferences } from "#lib/features/diagrams/saving-preferences.svelte.ts";
 import { upgradeBrowserDatabase } from "#lib/storage/browser-database.ts";
 import { BrowserStorage } from "#lib/storage/browser-storage.ts";
 import { FileLinks } from "#lib/storage/file-links.ts";
@@ -33,8 +32,6 @@ export function createMemoryAppStorage(): AppStorage {
   const memoryDatabase = createMemoryDatabase(upgradeBrowserDatabase);
   const database = () => Promise.resolve(memoryDatabase);
   const rememberedValues = createMemoryRememberedValues();
-  // Answers what a first visit is asked (PG-11.4): new diagrams are not made here.
-  new SavingPreferences(rememberedValues).update({ newDiagramPlace: "browser" });
   return {
     diagrams: new BrowserStorage({ database }),
     recoveryDrafts: new RecoveryDrafts(database, noDraftWorker),

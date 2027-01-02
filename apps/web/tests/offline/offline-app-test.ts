@@ -1,6 +1,6 @@
 // The `test` of the installed app's tests: each has a server of its own (versioned-app-server.ts)
-// that begins with the first of the two versions, and a page whose addresses start at it, with the
-// first-visit question (PG-11.4) answered.
+// that begins with the first of the two versions, and a page whose addresses start at it, with
+// Browser as the place of new diagrams (PG-11.4).
 import { test as playwrightTest } from "@playwright/test";
 
 import { answeredStorageState } from "../e2e/first-visit-answered";

@@ -185,9 +185,23 @@ export function describeTasks(round: TypingRound, spans: readonly PictureSpan[])
   });
 }
 
-/** What calls the editor's own work: its core's messages, the pointer, the keyboard and frames. */
+/**
+ * What calls the editor's own work: its core's messages, the pointer, the keyboard, the text that is
+ * typed in the code (its editor is a `div`) and frames.
+ */
 const editorInvoker =
-  /^(Worker\.onmessage|DOMWindow\.on(mouse|pointer|key)\w+|FrameRequestCallback|WebSocket\.onmessage)$/;
+  /^(Worker\.onmessage|DOMWindow\.on(mouse|pointer|key)\w+|DIV\.oninput|FrameRequestCallback|WebSocket\.onmessage)$/;
+
+/** The end of a frame, in which the browser styles, lays out and paints the page; empty without it. */
+function pageDrawingOf({
+  startedAt,
+  milliseconds,
+  styleAndLayoutStartedAt,
+}: TypingRound["longFrames"][number]): { startedAt: number; milliseconds: number } {
+  const end = startedAt + milliseconds;
+  const drawingStartedAt = styleAndLayoutStartedAt ?? end;
+  return { startedAt: drawingStartedAt, milliseconds: end - drawingStartedAt };
+}
 
 const sharedMilliseconds = (
   first: { startedAt: number; milliseconds: number },
@@ -200,9 +214,11 @@ const sharedMilliseconds = (
   );
 
 /**
- * How much of a long task no script of the editor's own explains. All of that counts for the pictures,
+ * How much of a long task nothing of the editor's own explains: no script of it, and not the styling,
+ * layout and painting of the page, where no picture ever is. All the rest counts for the pictures,
  * also what has no script at all, such as the browser reading an SVG or clearing up after it; and so
- * does a message of the core that brings what a picture is drawn from.
+ * does a message of the core that brings what a picture is drawn from. While something is done for a
+ * picture, the drawing of the page counts too, since the browser may lay out an SVG meanwhile.
  */
 function unexplainedMilliseconds(
   task: TypingRound["longTasks"][number],
@@ -218,7 +234,14 @@ function unexplainedMilliseconds(
         !renderAnswers.some((answer) => sharedMilliseconds(answer, script) > 0),
     )
     .reduce((total, script) => total + sharedMilliseconds(task, script), 0);
-  return Math.round(task.milliseconds - explained);
+  const isDuringPictures = spans.some((span) => sharedMilliseconds(task, span) > 0);
+  const drawingThePage = isDuringPictures
+    ? 0
+    : longFrames.reduce(
+        (total, frame) => total + sharedMilliseconds(task, pageDrawingOf(frame)),
+        0,
+      );
+  return Math.round(task.milliseconds - explained - drawingThePage);
 }
 
 /** The most that any long task of the round has of the pictures. */

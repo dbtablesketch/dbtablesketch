@@ -8,7 +8,6 @@ import {
   discussionsUrl,
   featureRequestUrl,
   repositoryUrl,
-  supportAddress,
 } from "@/lib/community-links";
 import { loadShownRelease } from "@/lib/download/load-shown-release";
 import { examplesOverview } from "@/lib/examples/example-pages";
@@ -57,9 +56,7 @@ const footerColumns: { heading: string; links: FooterLink[] }[] = [
       { label: "Report an issue", href: bugReportUrl, isExternal: true },
       { label: "Request a feature", href: featureRequestUrl, isExternal: true },
       { label: "Star on GitHub", href: repositoryUrl, isExternal: true },
-      ...(supportAddress === null
-        ? []
-        : [{ label: "Support the project", href: supportAddress, isExternal: true }]),
+      { label: "Sponsor", href: "/sponsor" },
     ],
   },
 ];
