@@ -99,7 +99,7 @@ Run DBTableSketch on your own server, for yourself or for your team. It has ever
 docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/dbtablesketch/dbtablesketch:latest
 ```
 
-The tag `latest` is there from version 1.0.0 on. Before that release, write `beta` in its place. Version 1.0.0 also brings [a single file](https://dbtablesketch.com/docs/self-hosting/binaries/) for Linux, macOS and Windows, to run it without Docker.
+The tag `latest` is the newest stable release. Each stable release also has [a single file](https://dbtablesketch.com/docs/self-hosting/binaries/) for Linux, macOS and Windows, to run it without Docker.
 
 Then open `http://localhost:8080` and create the admin account. Until you do, anybody who can open the address can create it: [Run it with Docker](https://dbtablesketch.com/docs/self-hosting/docker/) shows how to protect it with a setup token, and has a Compose file.
 

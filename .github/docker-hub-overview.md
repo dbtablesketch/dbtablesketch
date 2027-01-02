@@ -15,11 +15,11 @@
 
 | Tag | What you get |
 | --- | --- |
-| `beta` | The newest beta |
-| `X.Y.Z-beta.N` | That beta, always |
-| `latest` | The newest stable release, from version 1.0.0 on |
-| `X` and `X.Y` | The newest stable release whose version starts with it, from version 1.0.0 on |
+| `latest` | The newest stable release |
+| `X` and `X.Y` | The newest stable release whose version starts with it |
 | `X.Y.Z` | That stable release, always |
+| `beta` | The newest beta. It does not move to a stable release, so it can be older than `latest` |
+| `X.Y.Z-beta.N` | That beta, always |
 
 What changed in each release is in the [changelog](https://dbtablesketch.com/changelog/).
 
@@ -36,7 +36,7 @@ What changed in each release is in the [changelog](https://dbtablesketch.com/cha
 ### Start a server
 
 ```sh
-docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data shibbirweb/dbtablesketch:beta
+docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data shibbirweb/dbtablesketch:latest
 ```
 
 Open `http://localhost:8080` and create the admin account.
@@ -52,7 +52,7 @@ name: dbtablesketch
 
 services:
   dbtablesketch:
-    image: shibbirweb/dbtablesketch:beta
+    image: shibbirweb/dbtablesketch:latest
     restart: unless-stopped
     ports:
       - "8080:8080"
