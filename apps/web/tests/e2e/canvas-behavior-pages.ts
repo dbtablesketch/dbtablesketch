@@ -83,26 +83,36 @@ export const tableNames = (page: Page) =>
  * before a click. Chromium does not need it: Playwright's click scrolls the canvas to the object for a
  * moment there. In Firefox the real canvas is scrolled back before the click, which then lands on
  * another table, and in WebKit it is not scrolled at all.
+ * `position` is where in the object the click goes, its middle unless it is given.
  */
-export async function uncoverFromRightPanel(target: Locator): Promise<void> {
+export async function uncoverFromRightPanel(
+  target: Locator,
+  position?: { x: number; y: number },
+): Promise<void> {
   const page = target.page();
   // The preview's canvas is an ordinary scroll area, which a click scrolls in Firefox as well.
   const isRealCanvas = (await page.locator(".svelte-flow").count()) > 0;
   if (!isWebKit(page) && !(isFirefox(page) && isRealCanvas)) {
     return;
   }
-  const isCovered = await target.evaluate((element, isOnRealCanvas) => {
-    const box = element.getBoundingClientRect();
-    const onTop = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-    if (!isOnRealCanvas) {
-      return onTop !== null && onTop.closest("[data-editor-region=right-panel]") !== null;
-    }
-    return (
-      onTop === null ||
-      onTop.closest("[data-editor-region=canvas]") === null ||
-      onTop.closest("[data-minimap], [role=toolbar]") !== null
-    );
-  }, isRealCanvas);
+  const isCovered = await target.evaluate(
+    (element, { isOnRealCanvas, clicked }) => {
+      const box = element.getBoundingClientRect();
+      const onTop = document.elementFromPoint(
+        box.x + (clicked?.x ?? box.width / 2),
+        box.y + (clicked?.y ?? box.height / 2),
+      );
+      if (!isOnRealCanvas) {
+        return onTop !== null && onTop.closest("[data-editor-region=right-panel]") !== null;
+      }
+      return (
+        onTop === null ||
+        onTop.closest("[data-editor-region=canvas]") === null ||
+        onTop.closest("[data-minimap], [role=toolbar]") !== null
+      );
+    },
+    { isOnRealCanvas: isRealCanvas, clicked: position },
+  );
   if (!isCovered) {
     return;
   }
@@ -124,8 +134,9 @@ export async function clickHeader(
 ) {
   // A limit of its own, so a header under something else fails here, by name, and not as a test
   // that ran out of time.
-  await uncoverFromRightPanel(header(page, tableId));
-  await header(page, tableId).click({ position: { x: 40, y: 12 }, modifiers, timeout: 10_000 });
+  const position = { x: 40, y: 12 };
+  await uncoverFromRightPanel(header(page, tableId), position);
+  await header(page, tableId).click({ position, modifiers, timeout: 10_000 });
 }
 
 /**
