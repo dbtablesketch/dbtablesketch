@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
 import { openSample } from "./canvas-behavior-pages";
+import { saveInBrowser } from "./diagram-files";
 import {
   lockDiagram,
   lockMark,
@@ -86,6 +87,8 @@ test("PG-11.5 DM-12.9 nothing overlaps in the real editor, locked and read-only"
   page,
 }) => {
   await openSample(page, "real");
+  // Locking saves at once, and a diagram that was never saved would ask where (DM-12.1).
+  await saveInBrowser(page);
   await lockDiagram(page);
   await expect(lockMark(page)).toBeVisible();
   await switchTabReadOnly(page);
