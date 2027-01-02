@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
-import { clickHeader, openSample, sides } from "./canvas-behavior-pages";
+import { clickHeader, openSample, sides, waitForMenuFocus } from "./canvas-behavior-pages";
 import { withoutFileSystemAccess } from "./diagram-files";
 
 const newerFileText = readFileSync(
@@ -161,6 +161,8 @@ for (const side of sides) {
     for (const name of [/^Copy/, /^Delete/, /^Group/, /^Add column/]) {
       await expect(menuItem(page, name)).toBeEnabled();
     }
+    // An Escape before that clears the selection, and nothing can be duplicated.
+    await waitForMenuFocus(page.getByRole("menu").last());
     await page.keyboard.press("Escape");
 
     await openMenu(page, "Edit");

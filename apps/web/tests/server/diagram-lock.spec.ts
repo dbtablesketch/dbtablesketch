@@ -143,6 +143,7 @@ test("DM-12.8 on a locked diagram a discussion is written and a thread is put on
   await expect(messageShown(page, "Is this final?")).toBeVisible();
 
   await threadTool(page).click();
+  await expect(threadTool(page)).toHaveAttribute("aria-pressed", "true");
   const spot = await screenPointOf(page, { x: 90, y: 130 });
   await page.mouse.click(spot.x, spot.y);
   await expect(newPin(page)).toBeVisible();
