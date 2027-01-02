@@ -2,6 +2,7 @@
 // preview and the server build: the online shop with its panels and menus, where nothing edits.
 import { expect, type Page } from "@playwright/test";
 
+import { idleBackspace } from "./browser-abilities";
 import { boxOf, card, clickHeader, emptyCanvasPoint, header } from "./canvas-behavior-pages";
 import { codeText, readOnlyBadge, showView, wholeCode } from "./code-mode-pages";
 import { drawnTables, historyTab, openHistoryTab, tagButton, versionRow } from "./version-pages";
@@ -51,7 +52,7 @@ export async function expectCanvasCannotBeEdited(page: Page): Promise<void> {
   await clickHeader(page, "orders");
   for (const key of [
     "Delete",
-    "Backspace",
+    ...idleBackspace(page),
     "ControlOrMeta+z",
     "ControlOrMeta+Shift+z",
     "ArrowRight",

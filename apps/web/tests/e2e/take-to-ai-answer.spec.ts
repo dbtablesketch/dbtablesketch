@@ -193,7 +193,9 @@ for (const side of sides) {
 
     await test.step("nested 100,000 levels deep", async () => {
       const levels = 100_000;
-      const patch = `{"version":1,"ops":[${"[".repeat(levels)}${"]".repeat(levels)}]}`;
+      // In lines, as an answer is: WebKit takes minutes to fill in one word of 200,000 characters.
+      const nested = (bracket: string) => `${bracket.repeat(100)}\n`.repeat(levels / 100);
+      const patch = `{"version":1,"ops":[${nested("[")}${nested("]")}]}`;
       await showChangesOf(page, `Here:\n\n\`\`\`json\n${patch}\n\`\`\`\n`);
       await expect(answerFinding(page)).toHaveText("The changes are nested too deep.");
     });

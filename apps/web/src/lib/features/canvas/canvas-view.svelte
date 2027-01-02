@@ -944,7 +944,10 @@
       showAll();
       return;
     }
-    if (countInArea <= nodesPerBatch) {
+    // While the note is there, what is left goes on in batches with it, also when another answer comes
+    // in between: it leaves with the last table (CV-16.2).
+    const isNoteShown = untrack(() => canvas.drawingProgress !== null);
+    if (countInArea <= nodesPerBatch && !isNoteShown) {
       isFillingIn = true;
       canvas.drawingProgress = null;
       areLinesWaiting = true;

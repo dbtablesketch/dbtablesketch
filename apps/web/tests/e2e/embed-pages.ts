@@ -2,6 +2,7 @@
 // embed is looked at on its own or inside another page, so the steps take the frame it is in.
 import { expect, type Frame, type Locator, type Page } from "@playwright/test";
 
+import { idleBackspace } from "./browser-abilities";
 import { readClipboardText } from "./clipboard-steps";
 import { shareButton, toastText } from "./manage-access-pages";
 import { expectFrameMessage, signInTitle } from "./private-embed-pages";
@@ -124,7 +125,7 @@ export async function checkEmbedCannotBeEdited(page: Page, frame: Frame): Promis
   await page.mouse.move(grip.x + 50, grip.y + 40, { steps: 5 });
   await page.mouse.up();
   await header.click();
-  for (const key of ["Delete", "Backspace", "t", "n", "ControlOrMeta+d", "F2"]) {
+  for (const key of ["Delete", ...idleBackspace(page), "t", "n", "ControlOrMeta+d", "F2"]) {
     await page.keyboard.press(key);
   }
   await header.click({ button: "right" });

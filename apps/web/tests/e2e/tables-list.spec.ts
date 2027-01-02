@@ -2,6 +2,7 @@
 // than 100 rows in the page, while scrolling, search, opening a table and keyboard use still work.
 import { expect, test, type Page } from "@playwright/test";
 
+import { pressTab } from "./browser-abilities";
 import { generateDiagram, openDiagramFile } from "./canvas-diagrams";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
@@ -38,7 +39,7 @@ test("PF-01.3 with 5,000 tables the Tables list keeps fewer than 100 rows in the
   await list.evaluate((element) => (element.scrollTop = 0));
   await list.locator("[data-group-folder] button[aria-expanded]").first().focus();
   for (let press = 0; press < 80; press++) {
-    await page.keyboard.press("Tab");
+    await pressTab(page);
   }
   const focusedRow = await page.evaluate(
     () =>

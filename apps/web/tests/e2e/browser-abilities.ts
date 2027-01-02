@@ -20,6 +20,12 @@ export async function pressTab(page: Page, direction: "forward" | "backward" = "
   await page.keyboard.press(`${option}${direction === "backward" ? "Shift+" : ""}Tab`);
 }
 
+/**
+ * Backspace, for a test that presses it where it does nothing. Playwright's WebKit then goes one page
+ * back, which Safari itself does not.
+ */
+export const idleBackspace = (page: Page): string[] => (isWebKit(page) ? [] : ["Backspace"]);
+
 /** For tests of linked files: the app offers This device only where the browser can write a file. */
 export function needsFilesOnDevice(page: Page): void {
   test.skip(

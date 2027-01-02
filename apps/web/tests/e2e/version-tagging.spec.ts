@@ -103,7 +103,8 @@ test("VH-01.2 a diagram never saved asks Save as first; cancelled, Tag a version
   await tagButton(page).click();
   await tagDialogName(page).fill("First version");
   await tagDialogNote(page).fill("Before the review");
-  await confirmTag(page).click();
+  // By key, since in Safari a clicked button has no focus to come back to.
+  await confirmTag(page).press("Enter");
 
   // Escape closes Save as alone, and the focus is back in Tag a version.
   await expect(saveAsDialog(page)).toBeVisible();

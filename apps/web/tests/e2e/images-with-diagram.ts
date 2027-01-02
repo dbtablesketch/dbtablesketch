@@ -37,6 +37,29 @@ export async function documentsInSvg(page: Page, svgText: string): Promise<Buffe
   return encodedTexts.map((encoded) => inflateSync(Buffer.from(encoded, "base64")));
 }
 
+/**
+ * Every chunk of a PNG that can hold words, and those of an empty picture of the same size: WebKit puts
+ * an `eXIf` chunk of its own into each picture it writes.
+ */
+export async function wordChunksBesideEmpty(page: Page, png: Buffer) {
+  const wordTypes = ["iTXt", "tEXt", "zTXt", "eXIf"];
+  const wordChunksOf = (picture: Buffer) =>
+    chunksOf(picture)
+      .filter(({ type }) => wordTypes.includes(type))
+      .map(({ type, data }) => `${type} ${Buffer.from(data).toString("hex")}`);
+  const { width, height } = pixelsOfPng(png);
+  const emptyPicture = await page.evaluate(
+    async (size) => {
+      const canvas = new OffscreenCanvas(size.width, size.height);
+      canvas.getContext("2d");
+      const blob = await canvas.convertToBlob({ type: "image/png" });
+      return [...new Uint8Array(await blob.arrayBuffer())];
+    },
+    { width, height },
+  );
+  return { ofPicture: wordChunksOf(png), ofEmpty: wordChunksOf(Buffer.from(emptyPicture)) };
+}
+
 /** The bytes unpacked, as far as they go; null when they are not zlib's. */
 function unpacked(bytes: Uint8Array): Buffer | null {
   try {

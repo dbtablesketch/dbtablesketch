@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { appOrigin, basePath } from "../../playwright.config";
+import { idleBackspace } from "./browser-abilities";
 import { hasRecoveryDraft } from "./browser-storage";
 import { card, clickHeader } from "./canvas-behavior-pages";
 import { coreWorkerOf, crashWorker } from "./core-worker-pages";
@@ -132,7 +133,7 @@ test("VH-05.4 keys, paste and a dropped file change nothing behind it", async ({
   for (const key of [
     "Enter",
     "Delete",
-    "Backspace",
+    ...idleBackspace(page),
     "ControlOrMeta+z",
     "ControlOrMeta+v",
     "ControlOrMeta+s",

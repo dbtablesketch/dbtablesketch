@@ -119,6 +119,8 @@ jobs:
           path: apps/web
       # Windows has Edge already. Only Linux lacks libraries that a browser needs.
       - name: Install the browser for Playwright
+        # Half a minute at most; once it hung until the job's own limit, and no test ran.
+        timeout-minutes: 10
         working-directory: apps/web
         run: |
           bunx playwright install ${{ matrix.system == 'linux' && '--with-deps' || '' }} "$BROWSER"

@@ -247,6 +247,8 @@ jobs:
           fi
       # Only Linux lacks libraries that the browser needs.
       - name: Install Chromium for Playwright
+        # Half a minute at most; once it hung until the job's own limit, and no test ran.
+        timeout-minutes: 10
         working-directory: apps/web
         run: bunx playwright install ${{ matrix.system == 'linux' && '--with-deps' || '' }} chromium
       - if: matrix.system == 'linux'
@@ -332,6 +334,8 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: Install Chromium for Playwright
+        # Half a minute at most; once it hung until the job's own limit, and no test ran.
+        timeout-minutes: 10
         working-directory: apps/web
         run: bunx playwright install --with-deps chromium
       - name: Playwright smoke spec against the image
