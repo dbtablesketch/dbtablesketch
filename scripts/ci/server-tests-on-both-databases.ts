@@ -65,6 +65,7 @@ export const databaseTestFiles = [
   "diagram_access_list",
   "diagram_api",
   "diagram_batches",
+  "diagram_dialects",
   "diagram_favorites",
   "diagram_grants",
   "diagram_invitations",

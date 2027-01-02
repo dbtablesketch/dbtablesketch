@@ -72,8 +72,8 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - [x] Part 1 The table of features and engines, and every type (2027-01-02; CI on its commit still open)
 - [x] Part 2 Every switch from one engine to another (2027-01-02; CI on its commit still open)
 - [x] Part 3 Out and in again (2027-01-02; the jobs `sql` of all six databases, `rust (ubuntu-latest)` and `js` passed on `2eb9f3b9`)
-- [x] Part 4 The same walk in the browser on each engine (2027-01-02; not run in CI yet)
-- [ ] Part 5 On a server, and ready (written 2027-01-02; CI, what it finds and `gh pr ready` are left)
+- [x] Part 4 The same walk in the browser on each engine (2027-01-02; passed in CI on `b97e101b`)
+- [x] Part 5 On a server, and ready (2027-01-02; every test job passed on `b97e101b`, CI on its last commit still open)
 
 ## Decisions
 
@@ -83,21 +83,16 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 
 ## Handoff
 
-- Done: parts 1 to 4, and everything of part 5 that is written here. Parts 4 and 5 are pushed up to `e81ddf22`, which run 53213853436 tests.
+- Done: all five parts. #1602 is ready for review with its description, and `origin/develop` (`967b88d8`, with #1617) is merged in.
   - `crates/dbtablesketch-server/tests/diagram_dialects.rs`, for a diagram of each database: made from DBML through `/v1`, read there as JSON, exported as SQL and DBML and made again from both; a column of its own type proposed at `/mcp` and applied, and one of another database's type, which the review lists as an issue and the person declines; and a version from before a switch restored after a switch to each of the other four.
   - `mcp_reading.rs` reads the online shop of all five databases.
-  - `docs/plans/engine-coverage.md` has no gap: 244 cells with tests, 26 that do not apply. The script and its test now refuse `none yet`.
-  - `docs/wiki/editor/databases.md` says what the SQL of a switched diagram leaves out. `import.md` had its part already.
-  - Nothing in the server had to be mended so far.
+  - `docs/plans/engine-coverage.md` has no gap: 244 cells with tests, 26 that do not apply. The script and its test refuse `none yet`.
+  - `docs/wiki/editor/databases.md` says what the SQL of a switched diagram leaves out.
+  - Nothing in the server had to be mended.
 - Differs from the part file: `/v1` answers JSON and Markdown alone, so SQL and DBML are read with the core's exporters, as the app does. A type of another database is refused neither by the app nor by the server: the review says that the database lacks it.
-- Run on the laptop, and passed: the test of the coverage table, rustfmt and prettier on the changed files. What `diagram_dialects.rs` expects of types, SQL, issues and restoring was compared with the WebAssembly modules that `worktrees/every-platform` has built, which are of another branch.
-- Proven by run 53213853436 on `e81ddf22`: all Rust compiles and its tests pass, `diagram_dialects.rs` too, in `rust tests (SQLite)` (2,994 tests) and on PostgreSQL 15; the jobs `sql`, `js`, `wasm` and `performance`, and every e2e job but app 3/6, the five `server e2e` too.
-- Not run yet: clippy and every later step of the job `rust (ubuntu-latest)`, which stopped at its format check, and the code mode test of `every-engine.spec.ts` behind the step that failed.
-- Mended from run 53213853436: `dbml/diagnostics_tests.rs` was not laid out as rustfmt wants, now all Rust files of the branch are checked; and CM-06.2 CM-05.4 in `every-engine.spec.ts` put the cursor in the comment that shows the syntax, which has the same `email` line as the blog, so it typed outside of a table, where no types are offered. The app was right; the test now looks for the line with the line break before it.
-- Mended from run 53205058243, job e2e (app 5/6), PG-09.8 in `saving-linked-folder-preview.spec.ts`: a closed dialog keeps the focus while it fades out, so a shortcut pressed then was lost, in both editors and on develop too. `isKeyOfMenuOrDialog` in `apps/web/src/lib/commands/shortcuts.ts` lets Ctrl/Cmd shortcuts through then. It is a commit of its own, which #1617 can take. Its unit tests passed on the laptop, and the browser test in run 53213853436 (app 5/6).
-- Mended from run 53205058243, job performance, `export-speed.spec.ts` with 2,000 tables: it was this branch, not the runner. SQL took 245 to 355 ms where green jobs took 103 to 263, while Markdown in the same job took the usual 145 to 170. Since part 2 the writer took out what PostgreSQL refuses too, by looking for each table in all relationships and for each relationship in all tables, and copied every table twice. On the laptop a module built from this branch during part 3 took 142 ms and one of `every-platform`, without the change, 56; without relationships it was not slower. Now each search is a lookup, the refused actions are worked out once and a diagram of which nothing is refused is not copied (`taken_by_database` in `export/refused_by_database.rs`). Run 53213853436 shows it: 112 to 137 ms, with Markdown at 135 to 161, and `export.wasm` has 288 kB with gzip.
-- CI: run 53205058243 on `418c58c5` was cancelled by the adviser, since it tested old code; the two failures above are all it showed. Run 53213853436 on `e81ddf22` ended with the two failures above alone. Then #1617 (`chore/repository-move`, `8dcd2a9b`) was merged into this branch, since it goes to develop first: its changelog with this branch's lines in its short style, and its `isKeyOfMenuOrDialog`, which does for a closed menu what this branch's did for a dialog. Run 53227535511 of that push was cancelled by the adviser, since #1617 got a fix of two tests (`7798f721`), which is merged in too. The run of the push with it is the first one that tests both.
-- Left: in this order, read the run of the push with the merge and mend what it finds; when every check on the head commit has passed, CodeQL too, set the description of #1602 from `~/prefetch/dbtablesketch/every-engine/pull-request.md` (add what CI still finds), run `gh pr ready 1602` and tick part 5.
+- Mended from CI in part 5: the SQL export of 2,000 tables, which part 2 had made slower (`taken_by_database` in `export/refused_by_database.rs`; 112 to 137 ms in run 53213853436); a shortcut pressed while a closed dialog fades out (now #1617's version, in develop); the code mode test of `every-engine.spec.ts`, which typed in the comment that shows the syntax; the layout of `dbml/diagnostics_tests.rs`.
+- CI: run 53231168555 on `b97e101b` passed every test job. Only `acceptance` failed, since `diagram_dialects` was in neither list of `scripts/ci/server-tests-on-both-databases.ts`; it opens the server's database, so it is in `databaseTestFiles` now. That script passes on the reports of that run, and `scripts/acceptance.ts` finds nothing else in them.
+- Left: the run of the last push, CodeQL too, and the merge, which are the adviser's.
 - Known limits: the export dialog has no Copy, so the browser test reads the SQL from the download. SQLite's `.schema` of plain tables has nothing that only SQLite writes, so the import takes the diagram's database, which the docs say. The dumps of MySQL and MariaDB are read by the TypeScript core alone in the job `sql`; the Rust core reads the recorded ones of `packages/core-protocol/fixtures/sql-import/`. A function in a check or a sample value that no list knows is kept as it is.
 - Decisions: D1 to D3.
 - Files: those above, `crates/dbtablesketch-server/tests/common/live_client.rs`, `performance-budgets.json` (D3).
