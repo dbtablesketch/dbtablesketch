@@ -41,6 +41,7 @@ import {
   openVersionPreview,
   readWholeBrowserStorage,
   tagVersion,
+  waitUntilViewIsStored,
 } from "./version-pages";
 
 test.use({
@@ -91,6 +92,7 @@ test("MC-08.3 the changes are shown and nothing is made, stored or undoable befo
 }) => {
   await openSavedBlog(page);
   const savedBefore = await savedState(page).innerText();
+  await waitUntilViewIsStored(page, blogId);
   const storageBefore = await readWholeBrowserStorage(page);
 
   const answer = await callTool(page, toolName, suggestion);

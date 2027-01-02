@@ -33,6 +33,7 @@ import {
   tagVersion,
   versionBar,
   versionRow,
+  waitUntilViewIsStored,
 } from "./version-pages";
 
 // Edits stay unsaved until the test saves.
@@ -99,6 +100,7 @@ test("VH-05.4 leaving brings the editor back as it was, with nothing stored and 
   await expect.poll(() => hasRecoveryDraft(page, blogId)).toBe(true);
   const view = page.locator(".svelte-flow__viewport");
   const viewBefore = await view.getAttribute("style");
+  await waitUntilViewIsStored(page, blogId);
   const storageBefore = await readWholeBrowserStorage(page);
 
   for (const leave of [

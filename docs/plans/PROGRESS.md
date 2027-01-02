@@ -552,3 +552,7 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2027-01-02: Undo right after quick arrow keys (#1626), branch `fix/undo-after-nudge`, for one more beta before 1.0.0: moves and
   width steps that wait their turn count as pending from the key press (`keepPending` in `core-session.svelte.ts`), so undo, redo,
   leaving and live editing wait for them. TH-04.3 on macOS (Platforms) has to show it once more.
+- 2027-01-02: MC-08.3 failed on macOS (Platforms 53301274694): the editor stores its view 300 ms after the canvas stops moving,
+  and a fast machine read the storage to compare with sooner. `waitUntilViewIsStored` (`version-pages.ts`) waits until the
+  stored view is the one on screen, in all seven tests that compare the whole storage; the design preview stores none and does
+  not wait. The app was right. Branch `test/view-saved-first` (#1603), for 1.0.0-beta.2; no browser has run it yet.

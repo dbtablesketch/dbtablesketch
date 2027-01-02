@@ -25,7 +25,7 @@ import {
   tableListButton,
 } from "./docs-pages";
 import { autosaveOffStorageState } from "./first-visit-answered";
-import { readWholeBrowserStorage } from "./version-pages";
+import { readWholeBrowserStorage, waitUntilViewIsStored } from "./version-pages";
 
 // Edits stay unsaved until the test saves.
 test.use({ storageState: autosaveOffStorageState(appOrigin) });
@@ -175,12 +175,7 @@ test("DC-01.4 the docs show the saved diagram and take nothing from the editor b
   await withoutFileSystemAccess(page);
   await openBlogFromTheList(page);
   await saveInBrowser(page);
-  // The editor saves its view shortly after it stops moving.
-  await expect
-    .poll(() =>
-      page.evaluate((key) => localStorage.getItem(key), `dbtablesketch.viewport.${blogId}`),
-    )
-    .not.toBeNull();
+  await waitUntilViewIsStored(page, blogId);
   const blogHeading = (docsPage: Page, diagramName: string) =>
     docsPage.getByRole("heading", { level: 1, name: diagramName, exact: true });
   const storageBefore = await readWholeBrowserStorage(page);

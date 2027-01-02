@@ -9,7 +9,12 @@ import { appOrigin, basePath } from "../../playwright.config";
 import { hasBrowserTools, idOf, textBetweenMarks } from "./agent-tools-pages";
 import { tableCount } from "./canvas-behavior-pages";
 import { changeReview, closeReview, expectReview, reviewCounts } from "./change-review-pages";
-import { openBlogFromTheList, saveInBrowser, withoutFileSystemAccess } from "./diagram-files";
+import {
+  blogId,
+  openBlogFromTheList,
+  saveInBrowser,
+  withoutFileSystemAccess,
+} from "./diagram-files";
 import { linkSql } from "./diagram-links-pages";
 import { autosaveOffStorageState } from "./first-visit-answered";
 import { expectTablesInStatusBar } from "./import-dialog-pages";
@@ -21,7 +26,7 @@ import {
   keepNewTool,
   newToolAnnotations,
 } from "./new-tool-names";
-import { readWholeBrowserStorage } from "./version-pages";
+import { readWholeBrowserStorage, waitUntilViewIsStored } from "./version-pages";
 
 test.use({
   viewport: { width: 1600, height: 1000 },
@@ -92,6 +97,7 @@ test("MC-08.3 suggest_changes opens the review under the new names and changes n
 }) => {
   await openSavedBlog(page);
   const schemaText = await callNewTool(page, "get_schema", { with_ids: true });
+  await waitUntilViewIsStored(page, blogId);
   const storageBefore = await readWholeBrowserStorage(page);
 
   const answer = await callNewTool(page, "suggest_changes", {
