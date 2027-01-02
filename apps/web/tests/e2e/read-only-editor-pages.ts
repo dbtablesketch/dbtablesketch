@@ -9,7 +9,7 @@ import {
   clickHeader,
   emptyCanvasPoint,
   header,
-  objectCounts,
+  statusBarText,
 } from "./canvas-behavior-pages";
 import { codeText, readOnlyBadge, showView, wholeCode } from "./code-mode-pages";
 import { drawnTables, historyTab, openHistoryTab, tagButton, versionRow } from "./version-pages";
@@ -45,8 +45,7 @@ export async function expectCanvasCannotBeEdited(page: Page): Promise<void> {
   await page.keyboard.press("Shift+1");
   const tableCount = await drawnTables(page).count();
   const noteCount = await page.locator("[data-note-node]").count();
-  const countsBefore = await objectCounts(page).allTextContents();
-  expect(countsBefore).not.toEqual([]);
+  const statusBefore = await statusBarText(page);
   const offset = await ordersOffset(page);
 
   const headerBox = await boxOf(header(page, "orders"));
@@ -103,7 +102,7 @@ export async function expectCanvasCannotBeEdited(page: Page): Promise<void> {
 
   await expect(drawnTables(page)).toHaveCount(tableCount);
   await expect(page.locator("[data-note-node]")).toHaveCount(noteCount);
-  await expect(objectCounts(page)).toHaveText(countsBefore);
+  await expect.poll(() => statusBarText(page)).toBe(statusBefore);
   expect(await ordersOffset(page)).toEqual(offset);
 }
 

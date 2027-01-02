@@ -20,10 +20,16 @@ export const sides: Side[] = ["preview", "real"];
 export const tableCount = (page: Page) => page.getByTestId("status-bar");
 
 /**
- * The counts in the status bar, each on its own, to compare them with those of before: the memory
- * summary beside them changes all the time (PF-02.1).
+ * What the status bar says, without the memory summary, whose numbers change by themselves (PF-02.1).
+ * A test that compares the bar with what it said before reads it here and never the whole bar.
  */
-export const objectCounts = (page: Page) => page.getByTestId("status-bar").locator("> span");
+export const statusBarText = (page: Page): Promise<string> =>
+  page.getByTestId("status-bar").evaluate((bar) =>
+    [...bar.children]
+      .filter((part) => part.querySelector('[data-testid="memory-summary"]') === null)
+      .map((part) => part.textContent.trim())
+      .join("\n"),
+  );
 export const card = (page: Page, tableId: string) => page.locator(`[data-table-node="${tableId}"]`);
 
 /**

@@ -4,9 +4,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   emptyCanvasPoint,
-  objectCounts,
   openSample,
   sides,
+  statusBarText,
   tableCount,
 } from "./canvas-behavior-pages";
 import {
@@ -56,16 +56,16 @@ for (const side of sides) {
       await pasteCode(page, untidyTable);
       await expect(tableCount(page)).toContainText("18 tables");
       const untidyText = await wholeCode(page);
-      const countsBefore = await objectCounts(page).allTextContents();
+      const statusBefore = await statusBarText(page);
 
       await format(page);
       await expect.poll(() => wholeCode(page)).toMatch(tidyTable);
-      await expect(objectCounts(page)).toHaveText(countsBefore);
+      await expect.poll(() => statusBarText(page)).toBe(statusBefore);
 
       await codeText(page).focus();
       await page.keyboard.press("ControlOrMeta+z");
       await expect.poll(() => wholeCode(page)).toBe(untidyText);
-      await expect(objectCounts(page)).toHaveText(countsBefore);
+      await expect.poll(() => statusBarText(page)).toBe(statusBefore);
     });
   }
 

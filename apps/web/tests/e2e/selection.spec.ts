@@ -11,6 +11,7 @@ import {
   lines,
   openSample,
   selectedTables,
+  statusBarText,
   tableCount,
   tableNames,
   uncoverLowerRightTables,
@@ -135,7 +136,7 @@ test.describe("selection and editing on the real canvas", () => {
     // What a change shows: the table count, where users is and every drawn table's name.
     const shown = async () =>
       JSON.stringify([
-        await tableCount(page).innerText(),
+        await statusBarText(page),
         await boxOf(card(page, "users")),
         (await tableNames(page).allInnerTexts()).sort(),
       ]);

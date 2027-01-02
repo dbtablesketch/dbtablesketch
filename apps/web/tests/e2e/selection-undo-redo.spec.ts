@@ -13,6 +13,7 @@ import {
   openSample,
   selectedTables,
   sides,
+  statusBarText,
   tableCount,
   tableNames,
   uncoverLowerRightTables,
@@ -44,7 +45,7 @@ async function placeOf(page: Page, tableId: string): Promise<string> {
 /** What a table change shows: the status bar's counts and every drawn table's name. */
 async function shownTables(page: Page): Promise<string> {
   return JSON.stringify([
-    await tableCount(page).innerText(),
+    await statusBarText(page),
     (await tableNames(page).allInnerTexts()).sort(),
   ]);
 }
@@ -65,7 +66,7 @@ async function waitForAllTablesInView(page: Page): Promise<void> {
 /** What a column change shows: the status bar's counts and the orders card's rows. */
 async function shownOrdersColumns(page: Page): Promise<string> {
   return JSON.stringify([
-    await tableCount(page).innerText(),
+    await statusBarText(page),
     await card(page, "orders").locator("[data-column-row]").allInnerTexts(),
   ]);
 }
@@ -217,8 +218,7 @@ test.describe("undo and redo every change", () => {
       const giftCardRows = tablesList(page).getByRole("button", { name: /^gift_cards/ });
       await expectUndoAndRedo(
         page,
-        async () =>
-          JSON.stringify([await tableCount(page).innerText(), await giftCardRows.count()]),
+        async () => JSON.stringify([await statusBarText(page), await giftCardRows.count()]),
         async () => {
           await page.keyboard.press("ControlOrMeta+i");
           const dialog = page.getByRole("dialog", { name: "Import" });

@@ -546,3 +546,6 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   counts the links of the header or the sidebar.
 - 2027-01-02: PF-02.1's own test failed on #1624 at its first look: the summary's text begins with a space, and a pattern with
   `^` is not trimmed. The summary itself was right (`Core 1.4 MB, 60 fps`), and the five other tests of the file passed.
+- 2027-01-02: SE-04.1 failed on #1624 in three tests: they compare the status bar's whole text before and after, and the memory
+  summary in it changes by itself. `statusBarText` (`canvas-behavior-pages.ts`) reads the bar without it, and every test that
+  compares the bar uses it now, in place of `objectCounts` too; the others only read a number out of it. The app was right.
