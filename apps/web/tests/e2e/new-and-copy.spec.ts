@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 
 import { AxeBuilder } from "./axe-builder";
 import { basePath } from "../../playwright.config";
+import { objectCounts } from "./canvas-behavior-pages";
 import {
   blogId,
   chooseFileMenuItem,
@@ -54,7 +55,7 @@ test.describe("make a copy", () => {
   }) => {
     await withoutFileSystemAccess(page);
     await openBlogFromTheList(page);
-    const tableCount = await page.getByTestId("status-bar").textContent();
+    const countsBefore = await objectCounts(page).allTextContents();
 
     await chooseFileMenuItem(page, "Make a copy");
     const dialog = page.getByRole("dialog", { name: "Make a copy" });
@@ -64,7 +65,7 @@ test.describe("make a copy", () => {
     await expect(page.getByTestId("editor-title")).toHaveText("Copy of Blog");
     await expect(page).not.toHaveURL(new RegExp(`/d/${blogId}$`));
     await expect(page).toHaveURL(new RegExp(`${basePath}/d/[^/]+$`));
-    await expect(page.getByTestId("status-bar")).toHaveText(tableCount ?? "");
+    await expect(objectCounts(page)).toHaveText(countsBefore);
     await expect(page.getByTestId("saved-state")).not.toContainText("unsaved changes");
 
     await page.getByRole("link", { name: "Back to your diagrams" }).click();

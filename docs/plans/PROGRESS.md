@@ -538,3 +538,7 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   fade from disabled (50%) to enabled; no person sees it stay so. Every axe test of the app now uses `tests/e2e/axe-builder.ts`,
   which waits until nothing fades before each look: 46 of 49 files did not. The website's own axe tests are as they were. No
   browser has run it yet.
+- 2027-01-02: Memory and performance is on by default, as the owner asked (PF-02.1 reworded, D12). The old stored value is not
+  read, so it turns on once for everybody; the monitor rests after a second without input or change and in a hidden tab; the
+  summary shows from 768 px on. The pixel comparisons turn it off, since the preview has none, and seven tests compare the
+  counts of the status bar in place of its whole text. Browser tests and the speed budgets have not run with it yet.

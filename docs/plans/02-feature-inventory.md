@@ -720,7 +720,7 @@ Core
 Performance
 - PF-01 Large diagram rendering: viewport subscription, level of detail when
   zoomed out, virtualized lists (D11)
-- PF-02 Memory and performance panel, opt-in (D12)
+- PF-02 Memory and performance panel, on by default (D12)
 - PF-03 Performance budgets checked in CI (frame rate, import time, WASM
   size)
 - PF-04 The thumbnail and share image of a very large diagram are drawn

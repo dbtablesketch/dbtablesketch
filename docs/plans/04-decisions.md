@@ -432,9 +432,10 @@ import, layout and bundle targets wait for the Rust core.
 
 ## D12. Memory and performance monitor
 
-Decided 2026-11-29 (feature); details decided 2026-12-10 (owner).
+Decided 2026-11-29 (feature); details decided 2026-12-10 (owner). On by default
+since 2027-01-02 (owner); off by default before.
 
-An opt-in panel (off by default, turned on in settings) that shows how much
+A panel (on by default, turned off in View) that shows how much
 the browser is using, so users know how close they are to their limit.
 
 What it shows and where the numbers come from
@@ -463,6 +464,20 @@ Behavior
 Limits to keep in mind
 - WASM memory is capped at 4 GB per module with 32-bit WASM; browsers may
   allow less on some devices (verify current limits per browser)
+
+On by default (owner, 2027-01-02)
+- Everybody sees the summary at once, and View > Memory and performance turns
+  it off for good. The choice is kept under a new name
+  (`isMemorySummaryShown`): the old one (`isMemoryPanelShown`) was stored as
+  off for everybody who changed any other part of the layout, so it says
+  nothing and is not read
+- It costs nothing while nobody does anything: after one second without input
+  or change there is no timer, no frame and no question to the core, and none
+  in a tab in the background. Reason: a frame loop that never rests makes an
+  idle page draw 60 times a second
+- The status bar shows it from 768 px on. Below that the other parts need the
+  room, and nothing is measured. While presenting there is no status bar, so
+  nothing is measured either
 
 Where it shows and how it warns (owner, 2026-12-10)
 - When turned on, the status bar shows a short summary (core memory and

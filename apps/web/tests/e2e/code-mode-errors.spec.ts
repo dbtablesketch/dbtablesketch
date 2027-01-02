@@ -8,6 +8,7 @@ import {
   card,
   clickHeader,
   header,
+  objectCounts,
   openSample,
   sides,
   tableCount,
@@ -77,13 +78,13 @@ for (const side of sides) {
     }) => {
       await openSample(page, side);
       await showView(page, "Split");
-      const countsBefore = await tableCount(page).innerText();
+      const countsBefore = await objectCounts(page).allTextContents();
       await deleteClosingBrace(page);
       await expect(codeErrorCount(page)).toBeVisible();
       await page.keyboard.insertText("  parent_id int\n");
       // Longer than the pause: it was read, and the canvas stays.
       await page.waitForTimeout(700);
-      expect(await tableCount(page).innerText()).toBe(countsBefore);
+      expect(await objectCounts(page).allTextContents()).toEqual(countsBefore);
       await expect(card(page, "categories")).not.toContainText("parent_id");
       await page.keyboard.insertText("}");
       await expect(codeErrorCount(page)).toHaveCount(0);
@@ -178,7 +179,7 @@ test("CM-05.5 code saved with an error is there after a reload, with its error a
   await withoutFileSystemAccess(page);
   await openBlogFromTheList(page);
   await saveInBrowser(page);
-  const countsBefore = await tableCount(page).innerText();
+  const countsBefore = await objectCounts(page).allTextContents();
   await showView(page, "Split");
   await putCursorBehind(page, null);
   await page.keyboard.insertText("\nTable drafts {\n  id int\n");
@@ -189,5 +190,5 @@ test("CM-05.5 code saved with an error is there after a reload, with its error a
   await showView(page, "Split");
   await expect(codeErrorCount(page)).toHaveText("1 error");
   expect(await wholeCode(page)).toBe(typed);
-  expect(await tableCount(page).innerText()).toBe(countsBefore);
+  expect(await objectCounts(page).allTextContents()).toEqual(countsBefore);
 });

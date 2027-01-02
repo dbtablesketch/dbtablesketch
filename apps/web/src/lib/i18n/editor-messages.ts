@@ -181,7 +181,7 @@ export const editorMessages = {
   // The memory and performance panel (PF-02, D12)
   memory: {
     summary: (coreMemory: string | null, framesPerSecond: number | null) =>
-      `Core ${coreMemory ?? "n/a"}, ${framesPerSecond === null ? "fps n/a" : `${framesPerSecond} fps`}`,
+      `Core ${coreMemory ?? "n/a"}${framesPerSecond === null ? "" : `, ${framesPerSecond} fps`}`,
     summaryLabel: "Memory and performance: show every metric",
     title: "Memory and performance",
     notAvailable: "not available in this browser",

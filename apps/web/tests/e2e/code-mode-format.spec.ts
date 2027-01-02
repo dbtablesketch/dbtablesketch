@@ -2,7 +2,13 @@
 // the keys, the button and the command palette do the same, as one undo step of the editor.
 import { expect, test, type Page } from "@playwright/test";
 
-import { emptyCanvasPoint, openSample, sides, tableCount } from "./canvas-behavior-pages";
+import {
+  emptyCanvasPoint,
+  objectCounts,
+  openSample,
+  sides,
+  tableCount,
+} from "./canvas-behavior-pages";
 import {
   codeErrorCount,
   codeRegion,
@@ -50,16 +56,16 @@ for (const side of sides) {
       await pasteCode(page, untidyTable);
       await expect(tableCount(page)).toContainText("18 tables");
       const untidyText = await wholeCode(page);
-      const countsBefore = await tableCount(page).innerText();
+      const countsBefore = await objectCounts(page).allTextContents();
 
       await format(page);
       await expect.poll(() => wholeCode(page)).toMatch(tidyTable);
-      await expect(tableCount(page)).toHaveText(countsBefore, { useInnerText: true });
+      await expect(objectCounts(page)).toHaveText(countsBefore);
 
       await codeText(page).focus();
       await page.keyboard.press("ControlOrMeta+z");
       await expect.poll(() => wholeCode(page)).toBe(untidyText);
-      await expect(tableCount(page)).toHaveText(countsBefore, { useInnerText: true });
+      await expect(objectCounts(page)).toHaveText(countsBefore);
     });
   }
 

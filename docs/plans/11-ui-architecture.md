@@ -252,7 +252,7 @@ discussions, account) is not rendered in static mode.
   - Message text is drawn as elements from the parser's tree, never through
     `{@html}` (DS-10.3)
 - Status bar: dialect, object counts (from `changed.counts`), issue counts
-  (click opens Issues), memory panel summary when enabled (PF-02)
+  (click opens Issues), memory summary unless turned off, from 768 px on (PF-02)
 
 Panel sizes, open state and active tabs are remembered per user in browser
 storage.

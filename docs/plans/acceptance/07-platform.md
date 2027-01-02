@@ -87,7 +87,7 @@ Phase 1.
 
 Phase 1.
 
-- [x] PF-02.1 The panel is off by default and turned on in settings; the choice is remembered. When on, the status bar shows a short summary (core memory and frame rate), and clicking it opens a popover with every metric (D12, owner 2026-12-10). (#523)
+- [x] PF-02.1 The panel is on by default, also for a browser that kept the old default, and View > Memory and performance turns it off; the choice is remembered. While it is on, the status bar shows a short summary (core memory and frame rate) where a window is at least 768 pixels wide, and clicking it opens a popover with every metric. It measures nothing while nothing moves or the tab is in the background (D12, owner 2026-12-10 and 2027-01-02). (#523)
 - [x] PF-02.2 It shows diagram size counts, frame rate, storage used and quota, and core memory; JS heap and device memory only where the browser exposes them, otherwise "not available in this browser". (#523)
 - [x] PF-02.3 When memory or storage passes 80% of a known limit, the status bar summary turns amber and one toast per session suggests the simpler view or Save to file (D12, owner 2026-12-10). (#523)
 

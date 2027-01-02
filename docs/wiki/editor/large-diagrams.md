@@ -38,11 +38,15 @@ diagram, and the diagram itself does not change.
 
 ## Memory and performance
 
-**View > Memory and performance** adds a summary to the status bar at the
-bottom: the memory of the diagram engine (**Core**) and the frame rate. Click
-it for the rest, such as the browser's memory, its storage and the number of
-tables, columns and relationships. Some browsers do not tell a page all of
-these.
+The status bar at the bottom has a short summary: the memory of the diagram
+engine (**Core**) and the frame rate. Click it for the rest, such as the
+browser's memory, its storage and the number of tables, columns and
+relationships. Some browsers do not tell a page all of these.
+
+**View > Memory and performance** turns the summary off and on again, and your
+browser remembers it. A window narrower than 768 pixels, such as a phone's, has
+no room for it. It measures only while you work: when nothing moves, or the tab
+is in the background, it rests.
 
 While it is on, the summary turns amber when memory or storage passes 80% of
 its limit, and a message offers two ways out: **Names only** shows less on

@@ -18,6 +18,12 @@ export const sides: Side[] = ["preview", "real"];
 
 /** The table count in the status bar both editors share: the real canvas draws only what is in view. */
 export const tableCount = (page: Page) => page.getByTestId("status-bar");
+
+/**
+ * The counts in the status bar, each on its own, to compare them with those of before: the memory
+ * summary beside them changes all the time (PF-02.1).
+ */
+export const objectCounts = (page: Page) => page.getByTestId("status-bar").locator("> span");
 export const card = (page: Page, tableId: string) => page.locator(`[data-table-node="${tableId}"]`);
 
 /**

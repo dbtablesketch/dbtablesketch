@@ -51,7 +51,11 @@ type RememberedLayout = {
   isSnapToGridOn: boolean;
   gridStyle: GridStyle;
   areCanvasTipsHidden: boolean;
-  isMemoryPanelShown: boolean;
+  /**
+   * The choice of View > Memory and performance. Before it was on by default (2027-01-02) it was kept
+   * as `isMemoryPanelShown`, also for people who never chose it, so that one is not read any more.
+   */
+  isMemorySummaryShown: boolean;
   exportFormat: ExportFormatId;
 };
 
@@ -134,10 +138,11 @@ export class LayoutState {
   /** Whether a selected note shows its color, size and delete toolbar (SN-02, SN-03). */
   isNoteToolbarShown = $state(false);
   /**
-   * The memory and performance summary in the status bar (PF-02.1, D3): off by default, turned
-   * on from View > Memory and performance, remembered with the layout.
+   * Whether the memory and performance summary is on (PF-02.1, D12): it is by default, and View >
+   * Memory and performance turns it off, remembered with the layout. `isMemorySummaryVisible` says
+   * whether it is on the page.
    */
-  isMemoryPanelShown = $state(false);
+  isMemoryPanelShown = $state(true);
   /** Whether the export dialog is open (EX-01). */
   isExportDialogOpen = $state(false);
   /** Whether the import dialog is open (IM-01). */
@@ -173,8 +178,11 @@ export class LayoutState {
 
   readonly #isRemembered: boolean;
   readonly #rememberedValues: RememberedValues | null;
-  /** Whether the editor and the canvas fit beside each other: not on a phone. */
-  readonly #hasRoomForSplit =
+  /**
+   * Whether the editor and the canvas fit beside each other, and the memory summary beside the counts
+   * of the status bar: not on a phone.
+   */
+  readonly #isWide =
     typeof window === "undefined" ? { current: true } : new MediaQuery("min-width: 768px", true);
 
   /**
@@ -212,7 +220,7 @@ export class LayoutState {
     this.isSnapToGridOn = rememberedLayout.isSnapToGridOn ?? true;
     this.gridStyle = rememberedLayout.gridStyle === "dots" ? "dots" : "lines";
     this.areCanvasTipsHidden = rememberedLayout.areCanvasTipsHidden === true;
-    this.isMemoryPanelShown = rememberedLayout.isMemoryPanelShown ?? false;
+    this.isMemoryPanelShown = rememberedLayout.isMemorySummaryShown ?? true;
     this.exportFormat = isExportFormatId(rememberedLayout.exportFormat)
       ? rememberedLayout.exportFormat
       : defaultExportFormatId;
@@ -220,7 +228,12 @@ export class LayoutState {
 
   /** Whether Split is offered: a phone has no room for it. */
   get isSplitOffered(): boolean {
-    return this.#hasRoomForSplit.current;
+    return this.#isWide.current;
+  }
+
+  /** Whether the status bar shows the memory summary: on, with room for it, and not while presenting. */
+  get isMemorySummaryVisible(): boolean {
+    return this.isMemoryPanelShown && this.#isWide.current && !this.isPresenting;
   }
 
   /**
@@ -461,7 +474,7 @@ export class LayoutState {
       isSnapToGridOn: this.isSnapToGridOn,
       gridStyle: this.gridStyle,
       areCanvasTipsHidden: this.areCanvasTipsHidden,
-      isMemoryPanelShown: this.isMemoryPanelShown,
+      isMemorySummaryShown: this.isMemoryPanelShown,
       exportFormat: this.exportFormat,
     };
     try {

@@ -41,18 +41,45 @@ describe("layout state memory panel", () => {
     vi.unstubAllGlobals();
   });
 
-  test("PF-02.1 the memory panel is off by default", () => {
-    expect(new LayoutState().isMemoryPanelShown).toBe(false);
+  const layoutKey = "dbtablesketch.editor-layout";
+
+  test("PF-02.1 the memory summary is on by default", () => {
+    expect(new LayoutState().isMemoryPanelShown).toBe(true);
+    expect(new LayoutState().isMemorySummaryVisible).toBe(true);
   });
 
-  test("PF-02.1 turning the memory panel on is remembered for the next visit", () => {
+  test("PF-02.1 turning the memory summary off is remembered for the next visit, and on again too", () => {
     const layout = new LayoutState();
     layout.toggleMemoryPanel();
-    expect(layout.isMemoryPanelShown).toBe(true);
-    expect(new LayoutState().isMemoryPanelShown).toBe(true);
+    expect(layout.isMemoryPanelShown).toBe(false);
+    expect(new LayoutState().isMemoryPanelShown).toBe(false);
 
     layout.toggleMemoryPanel();
+    expect(new LayoutState().isMemoryPanelShown).toBe(true);
+  });
+
+  test("PF-02.1 a layout kept before it was on by default turns it on once, and keeps the rest", () => {
+    localStorage.setItem(
+      layoutKey,
+      JSON.stringify({ isMemoryPanelShown: false, gridStyle: "dots", leftPanelWidth: 420 }),
+    );
+    const layout = new LayoutState();
+    expect(layout.isMemoryPanelShown).toBe(true);
+    expect(layout.gridStyle).toBe("dots");
+    expect(layout.leftPanelWidth).toBe(420);
+
+    // What is chosen from then on counts.
+    layout.toggleMemoryPanel();
     expect(new LayoutState().isMemoryPanelShown).toBe(false);
+    expect(JSON.parse(localStorage.getItem(layoutKey)!)).not.toHaveProperty("isMemoryPanelShown");
+  });
+
+  test("PF-02.1 while presenting the summary is not on the page, and is there again after it", () => {
+    const layout = new LayoutState();
+    layout.isPresenting = true;
+    expect(layout.isMemorySummaryVisible).toBe(false);
+    layout.stopPresenting();
+    expect(layout.isMemorySummaryVisible).toBe(true);
   });
 });
 

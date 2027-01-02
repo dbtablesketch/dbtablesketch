@@ -3,7 +3,14 @@
 import { expect, type Page } from "@playwright/test";
 
 import { idleBackspace } from "./browser-abilities";
-import { boxOf, card, clickHeader, emptyCanvasPoint, header } from "./canvas-behavior-pages";
+import {
+  boxOf,
+  card,
+  clickHeader,
+  emptyCanvasPoint,
+  header,
+  objectCounts,
+} from "./canvas-behavior-pages";
 import { codeText, readOnlyBadge, showView, wholeCode } from "./code-mode-pages";
 import { drawnTables, historyTab, openHistoryTab, tagButton, versionRow } from "./version-pages";
 
@@ -38,7 +45,8 @@ export async function expectCanvasCannotBeEdited(page: Page): Promise<void> {
   await page.keyboard.press("Shift+1");
   const tableCount = await drawnTables(page).count();
   const noteCount = await page.locator("[data-note-node]").count();
-  const statusBar = await page.getByTestId("status-bar").textContent();
+  const countsBefore = await objectCounts(page).allTextContents();
+  expect(countsBefore).not.toEqual([]);
   const offset = await ordersOffset(page);
 
   const headerBox = await boxOf(header(page, "orders"));
@@ -95,7 +103,7 @@ export async function expectCanvasCannotBeEdited(page: Page): Promise<void> {
 
   await expect(drawnTables(page)).toHaveCount(tableCount);
   await expect(page.locator("[data-note-node]")).toHaveCount(noteCount);
-  await expect(page.getByTestId("status-bar")).toHaveText(statusBar ?? "");
+  await expect(objectCounts(page)).toHaveText(countsBefore);
   expect(await ordersOffset(page)).toEqual(offset);
 }
 

@@ -1,5 +1,5 @@
-// The memory and performance panel (PF-02): off by default, turned on from View > Memory and
-// performance and remembered; its popover shows every metric of D12 with "not available in this
+// The memory and performance panel (PF-02): on by default, turned off from View > Memory and
+// performance and remembered, and only where the status bar has room for it; its popover shows every metric of D12 with "not available in this
 // browser" where the browser hides one; past 80% of a known limit the summary turns amber and one
 // toast suggests the simpler view or Save to file. The design preview has no panel.
 import { expect, test, type Page } from "@playwright/test";
@@ -16,14 +16,15 @@ const memorySummary = (page: Page) => page.getByTestId("memory-summary");
 const warningToast = (page: Page) =>
   page.getByText("The browser is close to its memory or storage limit.");
 
-async function turnOnMemoryPanel(page: Page): Promise<void> {
+async function switchMemoryPanel(page: Page, isOn: boolean): Promise<void> {
   await viewMenuButton(page).click();
+  await expect(memoryPanelItem(page)).toHaveAttribute("aria-checked", String(!isOn));
   await memoryPanelItem(page).click();
   // A checked item keeps the menu open: it shows the new state, then Escape closes the menu.
-  await expect(memoryPanelItem(page)).toHaveAttribute("aria-checked", "true");
+  await expect(memoryPanelItem(page)).toHaveAttribute("aria-checked", String(isOn));
   await page.keyboard.press("Escape");
   await expect(memoryPanelItem(page)).toBeHidden();
-  await expect(memorySummary(page)).toBeVisible();
+  await expect(memorySummary(page)).toHaveCount(isOn ? 1 : 0);
 }
 
 /** The value beside a label in the popover. */
@@ -33,17 +34,59 @@ const memoryRow = (page: Page, label: string) =>
     .locator("dt", { hasText: new RegExp(`^${label}$`) })
     .locator("+ dd");
 
-test("PF-02.1 the memory panel is off by default, turned on from View and remembered after a reload", async ({
+test("PF-02.1 the memory summary is there from the start, and turning it off from View is remembered after a reload", async ({
   page,
 }) => {
   await openSavedShopEditor(page, "real");
+  await expect(memorySummary(page)).toHaveText(/^Core \d/);
+
+  await switchMemoryPanel(page, false);
+  await page.reload();
+  await waitForCanvas(page);
+  await expect(page.getByTestId("status-bar")).toContainText("tables");
   await expect(memorySummary(page)).toHaveCount(0);
 
-  await turnOnMemoryPanel(page);
-
+  await switchMemoryPanel(page, true);
   await page.reload();
   await waitForCanvas(page);
   await expect(memorySummary(page)).toBeVisible();
+});
+
+test("PF-02.1 it turns on once for somebody whose browser kept it as off before it was on by default", async ({
+  page,
+}) => {
+  await openSavedShopEditor(page, "real");
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "dbtablesketch.editor-layout",
+      JSON.stringify({ isMemoryPanelShown: false, isMinimapOpen: false }),
+    ),
+  );
+  await page.reload();
+  await waitForCanvas(page);
+  await expect(memorySummary(page)).toBeVisible();
+});
+
+test("PF-02.1 the status bar fits every width, and the summary is there from 768 px on", async ({
+  page,
+}) => {
+  await openDiagramFile(page, generateDiagram(1000));
+  const statusBar = page.getByTestId("status-bar");
+  for (const width of [360, 640, 767, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(memorySummary(page)).toHaveCount(width >= 768 ? 1 : 0);
+    await expect(statusBar.getByRole("button", { name: /^\d+ warnings?$/ })).toBeInViewport({
+      ratio: 1,
+    });
+    const tooWide = await statusBar.evaluate((bar) => {
+      const { height } = bar.getBoundingClientRect();
+      const isWrapped = [...bar.children].some(
+        (part) => part.getBoundingClientRect().height > height,
+      );
+      return bar.scrollWidth > bar.clientWidth || isWrapped;
+    });
+    expect(tooWide, `the status bar at ${width} px`).toBe(false);
+  }
 });
 
 test('PF-02.2 the popover shows every metric, with "not available in this browser" where the browser hides one', async ({
@@ -56,7 +99,6 @@ test('PF-02.2 the popover shows every metric, with "not available in this browse
     });
   });
   await openDiagramFile(page, generateDiagram(12));
-  await turnOnMemoryPanel(page);
   await memorySummary(page).click();
 
   await expect(memoryRow(page, "Tables")).toHaveText("12");
@@ -78,7 +120,6 @@ test("PF-02.3 past 80% of the storage quota the summary turns amber and one toas
     });
   });
   await openDiagramFile(page, generateDiagram(12));
-  await turnOnMemoryPanel(page);
 
   await expect(memorySummary(page)).toHaveAttribute("data-warning", "true");
   await expect(warningToast(page)).toBeVisible();
