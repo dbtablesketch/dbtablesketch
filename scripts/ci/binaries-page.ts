@@ -45,6 +45,7 @@ import {
 import { environmentWithoutSettings, PageServer } from "./page-server";
 
 const binariesPage = "binaries.md";
+const accountsPage = "accounts-and-settings.md";
 const versionInPage = "1.0.0";
 const linuxFileInPage = `dbtablesketch-${versionInPage}-x86_64-unknown-linux-musl.tar.gz`;
 const dataFolderName = "data";
@@ -85,6 +86,20 @@ export function readDownloadCommands(
   };
 }
 
+/** The page's lines that send a new password in a PowerShell script, for the person with this email. */
+export function readPowerShellReset(markdown: string, email: string): string {
+  const lines = findBlock(accountsPage, markdown, {
+    headings: ["A forgotten password"],
+    language: "powershell",
+    startsWith: "$OutputEncoding",
+  });
+  const [passwordInPage, emailInPage] = ["$newPassword", "ana@example.com"];
+  if (!lines.includes(`\n${passwordInPage} | `) || !lines.includes(` ${emailInPage} `)) {
+    throw new Error(`${accountsPage} does not send ${passwordInPage} for ${emailInPage}.`);
+  }
+  return lines.replace(passwordInPage, "$env:NEW_PASSWORD").replace(emailInPage, email);
+}
+
 /** Why what the check printed does not say that the file is whole, or null. */
 export function checkProblem(
   system: System,
@@ -114,13 +129,18 @@ export function targetOfArchive(archiveName: string): ReleaseTarget {
  * Runs a line as a person does in the system's terminal; gives what it printed. The line is printed
  * too, so a secret goes into a variable of its own.
  */
-function runLine(line: string, folder: string, variables: Record<string, string> = {}): string {
+function runLine(
+  line: string,
+  folder: string,
+  variables: Record<string, string> = {},
+  powerShell = "powershell",
+): string {
   const isWindows = process.platform === "win32";
   const system32 = join(process.env.SystemRoot ?? "C:\\Windows", "System32");
   const environment = { ...environmentWithoutSettings(), ...variables };
   const result = Bun.spawnSync(
     isWindows
-      ? ["powershell", "-NoProfile", "-Command", `${line}; exit $LASTEXITCODE`]
+      ? [powerShell, "-NoProfile", "-Command", `${line}; exit $LASTEXITCODE`]
       : ["bash", "-euo", "pipefail", "-c", line],
     {
       cwd: folder,
@@ -222,23 +242,38 @@ async function followPages(archivePath: string, version: string, secrets: string
     pass("a copy of the data folder brings back a changed and a deleted diagram");
 
     // accounts-and-settings.md, A forgotten password: in a script, and while the server runs.
-    const newPassword = `reset-${crypto.randomUUID()}`;
-    secrets.push(newPassword);
-    const resetLine = `${commands.start} reset-password --email ${content.member.email} --password-stdin`;
-    runLine(
+    const { email } = content.member;
+    // On Windows with both PowerShells, and with both kinds of console: only one in UTF-8 has Windows
+    // PowerShell send a byte order mark first.
+    const resets =
       system === "windows"
-        ? `$env:NEW_PASSWORD | ${resetLine}`
-        : `printf '%s\\n' "$NEW_PASSWORD" | ${resetLine}`,
-      folder,
-      { NEW_PASSWORD: newPassword },
-    );
+        ? ["powershell", "pwsh"].flatMap((powerShell) =>
+            [437, 65001].map((codePage) => ({
+              powerShell,
+              line: [
+                `[Console]::InputEncoding = [System.Text.Encoding]::GetEncoding(${codePage})`,
+                readPowerShellReset(readFileSync(join(pagesFolder, accountsPage), "utf8"), email),
+              ].join("\n"),
+            })),
+          )
+        : [
+            {
+              powerShell: undefined,
+              line: `printf '%s\\n' "$NEW_PASSWORD" | ${commands.start} reset-password --email ${email} --password-stdin`,
+            },
+          ];
     const signIn = (password: string, expectedStatus: number) =>
       new ApiClient(serverUrl).send("POST", "/api/auth/sign-in", expectedStatus, {
-        email: content.member.email,
+        email,
         password,
       });
+    for (const { line, powerShell } of resets) {
+      const newPassword = `réset-পাস-${crypto.randomUUID()}`;
+      secrets.push(newPassword);
+      runLine(line, folder, { NEW_PASSWORD: newPassword }, powerShell);
+      await signIn(newPassword, 200);
+    }
     await signIn(content.member.password, 401);
-    await signIn(newPassword, 200);
     await stopServer();
     pass("a new password is set while the server runs");
 

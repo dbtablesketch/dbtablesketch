@@ -204,6 +204,8 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 ### Fixed
 
 - On Windows, tables you copy with Ctrl+C are pasted with Ctrl+V again. Before, nothing happened, since Windows changes the line ends of copied text and the app did not know its own copy any more.
+- On a server on Windows, a new password that a PowerShell script sends to `reset-password --password-stdin` works at the sign-in. Before, an invisible mark that Windows PowerShell can send first became part of it.
+- On the Users page of a server, the keyboard goes on from the search when the account it was at is gone from the list. Before, it could start over at the top of the page.
 - On a Mac, the editor's top bar fits a window 768 pixels wide, such as a tablet held upright. Before, its last button was cut off there.
 - An arrow key pressed right after you dragged a table or a note goes on from where you dropped it. Before, on a slow computer, it could put it back to where the drag began.
 - Holding an arrow key on the divider beside the code moves it by every step. Before, a slow computer could lose some of them.

@@ -69,8 +69,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2027-01-02.
 - [x] Part 1 The app on Windows and macOS (2027-01-02; Platforms 53209968032 on f07fcc66 passed on Windows, two macOS jobs failed and are mended)
-- [ ] Part 2 Firefox and Safari (2027-01-02: written and joined with parts 3 and 4; the first run in both browsers is read and its known causes mended, not pushed)
-- [ ] Part 3 The server on each system (2027-01-02: written and joined here; the first run of `platforms-server.yml`, 53213399840, failed in the docs commands on Windows and in all server tests, mended; the second run is open)
+- [ ] Part 2 Firefox and Safari (2027-01-02: written and joined with parts 3 and 4; the first run in both browsers is read and its known causes mended; the next run has to show it)
+- [ ] Part 3 The server on each system (2027-01-02: written and joined here; the first run of `platforms-server.yml` failed in the docs commands on Windows and in all server tests, mended; the second run shows Ctrl+C and the restore at work on Windows, and found the byte order mark in a new password, the focus lost on the Users page and a time limit too tight for a shared Mac, mended (and a search for tokens in the log that met a file name); the third run has to show it)
 - [ ] Part 4 Held for the release, and ready (2027-01-02: written and joined here; the branch triggers, the times of the runs and the pull request's text are left)
 
 ## Decisions
@@ -83,7 +83,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Handoff
 
 - Done: part 1, but for a run that has passed; part 2 is written, and parts 3 and 4, built on `feat/every-platform-server`, are merged in here with `chore/repository-move` (#1617) and `fix/release-workflow-checks`. `platforms.yml` runs the app's browser tests on Windows and macOS on one build made on Linux, in Edge those of files and of the installed app, and now all in Firefox (Linux, three jobs) and WebKit (macOS, four jobs), with the installed app in both.
-- **Next in part 2:** everything of Platforms 53217619085 (on `7c5e70c3e`) that has a known cause is mended and committed, **not pushed**: the adviser says when. `chore/repository-move` (8dcd2a9b8) and `feat/every-platform-server` (c0893c847) are merged in. **No browser has run any of it.** The run has ended; its other runs on that commit (CI 53217624206, Docker 53217624164, Release 53217624205, Website 53217624142) were not read here.
+- **Next in part 2:** everything of Platforms 53217619085 (on `7c5e70c3e`) that has a known cause is mended and pushed. `chore/repository-move` (8dcd2a9b8) and `feat/every-platform-server` (c0893c847) are merged in. **No browser has run any of it.** The run has ended; its other runs on that commit (CI 53217624206, Docker 53217624164, Release 53217624205, Website 53217624142) were not read here.
 - **Causes of Platforms 53217619085.** "App" is a fault a person meets, "Test" is one of the test or of Playwright's browser.
 
   | Where | Tests | Cause | Whose | What was done |

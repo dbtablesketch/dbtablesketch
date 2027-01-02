@@ -338,8 +338,8 @@ async fn reset_password(
     Ok(())
 }
 
-/// The new password: the first line of standard input with `--password-stdin` (its line ending
-/// removed, nothing else trimmed), otherwise asked twice on the terminal without echo.
+/// The new password: the first line of standard input with `--password-stdin` (see
+/// [`password_of_line`]), otherwise asked twice on the terminal without echo.
 fn read_new_password(is_password_from_stdin: bool) -> Result<String, String> {
     if is_password_from_stdin {
         let mut line = String::new();
@@ -349,13 +349,7 @@ fn read_new_password(is_password_from_stdin: bool) -> Result<String, String> {
             .map_err(|error| {
                 format!("cannot read the new password from standard input: {error}")
             })?;
-        if let Some(without_newline) = line.strip_suffix('\n') {
-            let without_line_ending = without_newline
-                .strip_suffix('\r')
-                .unwrap_or(without_newline);
-            line.truncate(without_line_ending.len());
-        }
-        return Ok(line);
+        return Ok(password_of_line(&line).to_owned());
     }
     if !std::io::stdin().is_terminal() {
         return Err(
@@ -404,4 +398,45 @@ async fn shutdown_signal() {
         signal = signal_name,
         "shutting down: no new connections, finishing the requests in flight"
     );
+}
+
+/// A line of standard input without its line ending and without the byte order mark that Windows
+/// PowerShell puts before what it sends from a console in UTF-8. Nobody sees either, and with one of
+/// them kept the password would not work at the sign-in. Nothing else is trimmed.
+fn password_of_line(line: &str) -> &str {
+    let line = line.strip_prefix('\u{feff}').unwrap_or(line);
+    let Some(without_newline) = line.strip_suffix('\n') else {
+        return line;
+    };
+    without_newline
+        .strip_suffix('\r')
+        .unwrap_or(without_newline)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::password_of_line;
+
+    // AC: SV-04.15
+    #[test]
+    fn sv_04_15_the_line_ending_of_either_system_is_no_part_of_the_password() {
+        for line in ["new password", "new password\n", "new password\r\n"] {
+            assert_eq!(password_of_line(line), "new password", "{line:?}");
+        }
+    }
+
+    // AC: SV-04.15
+    #[test]
+    fn sv_04_15_the_byte_order_mark_of_windows_powershell_is_no_part_of_the_password() {
+        for line in ["\u{feff}new password\r\n", "\u{feff}new password"] {
+            assert_eq!(password_of_line(line), "new password", "{line:?}");
+        }
+    }
+
+    // AC: SV-04.15
+    #[test]
+    fn sv_04_15_spaces_and_letters_of_any_language_stay_in_the_password() {
+        assert_eq!(password_of_line(" pässwörd পাস \r\n"), " pässwörd পাস ");
+        assert_eq!(password_of_line("\n"), "");
+    }
 }
