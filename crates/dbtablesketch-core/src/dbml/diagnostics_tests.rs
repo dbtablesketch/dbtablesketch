@@ -151,7 +151,12 @@ fn every_invalid_fixture_has_its_messages() {
     for (file_name, messages) in expected {
         for dialect in Dialect::ALL {
             let found = told_in(&fixture(file_name), dialect);
-            assert_eq!(found, *messages, "{file_name} on {}", dialect.display_name());
+            assert_eq!(
+                found,
+                *messages,
+                "{file_name} on {}",
+                dialect.display_name()
+            );
         }
     }
     let invalid_fixture_count = fixture_texts()

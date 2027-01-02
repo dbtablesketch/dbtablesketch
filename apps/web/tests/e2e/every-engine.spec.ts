@@ -317,8 +317,9 @@ for (const engine of engineCases) {
       // The canvas draws only the tables in view, and it has half the room now.
       await page.keyboard.press("Shift+Digit1");
       await expect(tableNode(page, "users")).toBeVisible();
-      // The syntax by example above the tables is a comment, so its lines start with //.
-      const emailLine = /^ +email .*$/m.exec(await wholeCode(page))![0];
+      // The syntax by example above the tables has the same line behind its //, so the line break
+      // before it is looked for too.
+      const emailLine = /\n +email .*$/m.exec(await wholeCode(page))![0];
       await putCursorBehind(page, emailLine);
       await page.keyboard.press("Enter");
       await page.keyboard.type(`payload ${engine.ownTypeStart}`);
