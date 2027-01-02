@@ -19,6 +19,8 @@ import { onlineShopId, openOnlineShopFromServer, storedDocument } from "./diagra
 import { expect, test } from "./server-fixture";
 
 test("NV-10.3 a tour writes nothing on the server and nothing in the browser", async ({ page }) => {
+  // Every step of the tour is taken, which takes a Mac of the CI about 30 seconds.
+  test.setTimeout(90_000);
   await setUpThroughApi(page.request);
   await withoutFileSystemAccess(page);
   await page.goto("/");

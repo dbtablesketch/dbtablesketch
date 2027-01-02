@@ -4,6 +4,7 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 
 import { signedOutBanner, signedOutSentences } from "../e2e/access-ended-pages";
+import { paletteOptions } from "../e2e/switch-diagram-pages";
 import { removeLevel, shareShopWithMember } from "./access-steps";
 import { admin, signInPage } from "./account-steps";
 import { openOnlineShop } from "./diagram-steps";
@@ -249,7 +250,8 @@ test("PR-02.5 View > Proposals and the palette open and close the panel, whose c
   await page.keyboard.press("ControlOrMeta+k");
   const palette = page.getByRole("dialog", { name: "Command palette" });
   await palette.getByRole("combobox").fill("proposals");
-  await palette.getByRole("option", { name: "Proposals" }).click();
+  // The pages of the docs that the palette finds too come a moment later, or sooner.
+  await paletteOptions(page).filter({ hasText: "Proposals" }).click();
   await expect(proposalsPanel(page)).toBeVisible();
 });
 

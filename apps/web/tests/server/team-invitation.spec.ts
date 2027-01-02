@@ -13,6 +13,7 @@ import {
   signedInUser,
   signInPage,
 } from "./account-steps";
+import { skipWithoutDesignPreview } from "./design-preview-steps";
 import { expect, test } from "./server-fixture";
 import {
   invitationDetail,
@@ -197,7 +198,7 @@ test("TM-01.3 a link that opens nothing says so and is forgotten, and Not now fo
   expect(await placesKeeping(page, token)).toEqual([]);
 });
 
-test("TM-01.3 the page looks as in the design preview, and axe finds nothing on it", async ({
+test("TM-01.3 axe finds nothing on the page of somebody who is signed out", async ({
   page,
   request,
 }) => {
@@ -207,7 +208,13 @@ test("TM-01.3 the page looks as in the design preview, and axe finds nothing on 
   await page.goto(link);
   await expect(page.getByRole("button", { name: "Create account" })).toBeVisible();
   await expectNoAxeViolationsInBothThemes(page, "the invitation signed out");
+});
 
+test("TM-01.3 the page looks as in the design preview", async ({ page, request }) => {
+  skipWithoutDesignPreview();
+  await setUpThroughApi(request);
+  const { link } = await inviteThroughApi(request);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   // The server lets only a signed-in person open the preview, so the signed-in page is compared.
   await makeMemberAccount(page, request);
   for (const colorScheme of ["light", "dark"] as const) {

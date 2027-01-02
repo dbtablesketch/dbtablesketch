@@ -6,6 +6,7 @@ import type { Page } from "@playwright/test";
 import { card, clickHeader } from "../e2e/canvas-behavior-pages";
 import {
   applyChanges,
+  browserThatHandsOver,
   changeReview,
   closeReview,
   expectReview,
@@ -37,7 +38,7 @@ import {
 import { openShopForAdmin } from "./live-steps";
 import { expect, test } from "./server-fixture";
 
-test.use({ viewport: { width: 1600, height: 1000 } });
+test.use({ ...browserThatHandsOver, viewport: { width: 1600, height: 1000 } });
 
 /** What the model does, a turn for each request; the test fills it before it asks. */
 let turns: ModelTurn[] = [];

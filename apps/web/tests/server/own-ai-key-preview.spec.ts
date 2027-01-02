@@ -14,10 +14,11 @@ import {
   openAiMenu,
   openAssistantPreview,
 } from "./assistant-steps";
-import { openDesignPreview } from "./design-preview-steps";
+import { openDesignPreview, skipWithoutDesignPreview } from "./design-preview-steps";
 import { rightPanel } from "./discussion-steps";
 import { expect, test } from "./server-fixture";
 
+test.beforeEach(skipWithoutDesignPreview);
 // Until the server is set up every page leads to its setup, and then these pages lead to Sign in. The
 // page's own requests share its cookies, so the admin is signed in on it.
 test.beforeEach(({ page }) => setUpThroughApi(page.request));

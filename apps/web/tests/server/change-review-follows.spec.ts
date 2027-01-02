@@ -4,6 +4,7 @@ import type { Operation } from "@dbtablesketch/core-protocol";
 
 import { tableCount } from "../e2e/canvas-behavior-pages";
 import {
+  browserThatHandsOver,
   changeAsSomebodyElse,
   changeReview,
   closeReview,
@@ -18,7 +19,7 @@ import { openOnlineShop } from "./diagram-steps";
 import { openShopForAdmin } from "./live-steps";
 import { expect, test } from "./server-fixture";
 
-test.use({ viewport: { width: 1600, height: 1000 } });
+test.use({ ...browserThatHandsOver, viewport: { width: 1600, height: 1000 } });
 
 const renameEmail = (name: string): Operation => ({
   op: "column.update",
