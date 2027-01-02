@@ -520,3 +520,7 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2027-01-02: #1608 is merged as `0a97e6519`, and `develop` with it is in `docs/before-stable`, where all that goes onto the
   release branch of `1.0.0-beta.1` comes together. DM-01, SV-06 and DR-08 are in progress until the platform runs have passed:
   333 / 340, 1462 / 1469. The mends of #1603 that came after the merge, and `openidconnect` 4.1.1 (#1622), come next.
+- 2027-01-02: `openidconnect` 4.1.1 in place of 4.1.0 (#310), which brings `rsa` 0.10 with the timing fix of RUSTSEC-2023-0071
+  (Dependabot's alert 2). Nobody was at risk: the server only checks signatures with public keys. No code of ours changed.
+  A provider's RSA key may now have 1024 to 8192 bits, in place of up to 4096. The RSA check is tested by the sign-in with
+  Keycloak in `server e2e`; the fake provider of the Rust tests signs with ES256.
