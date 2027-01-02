@@ -1,5 +1,5 @@
-// A table let go where a guide lines it up with another one (CV-14.3): it stays there from that moment on,
-// on the real canvas, whose drags Svelte Flow ends on the grid.
+// A table that a guide lines up with another one (CV-14.3): it stays there while it is held and let go,
+// on the real canvas, where Svelte Flow itself drags on the grid.
 import { expect, test } from "@playwright/test";
 
 import { boxOf, header, openSample } from "./canvas-behavior-pages";
@@ -7,7 +7,7 @@ import { nodePosition } from "./canvas-diagrams";
 
 const gridStep = 12;
 
-test("CV-14.3 a table let go at a guide never shows at its place on the grid (real)", async ({
+test("CV-14.3 a table that a guide holds and that is let go there never shows at its place on the grid (real)", async ({
   page,
 }) => {
   await openSample(page, "real");
@@ -31,6 +31,10 @@ test("CV-14.3 a table let go at a guide never shows at its place on the grid (re
     return places;
   });
   const heldTransform = await users.evaluate((element) => (element as HTMLElement).style.transform);
+  // Across a step of the grid, still within the guide's reach.
+  for (let down = 59; down >= 51; down -= 1) {
+    await page.mouse.move(pointer.x + 60, pointer.y + down);
+  }
   await page.mouse.up();
   // The core has the move once there is something to undo.
   const controls = page.getByRole("toolbar", { name: "Canvas controls" });

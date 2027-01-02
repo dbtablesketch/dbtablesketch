@@ -27,6 +27,7 @@
     SvelteFlow,
     useSvelteFlow,
     ViewportPortal,
+    type NodeChangeset,
     type NodeTargetEventWithPointer,
     type OnConnectStartParams,
     type Viewport,
@@ -1160,6 +1161,24 @@
     pointer: { x: number; y: number };
   } | null = null;
 
+  /** Where the guides want the one dragged table, until what its drag has changed is drawn. */
+  let guidedPlace: { id: Id; x: number; y: number } | null = null;
+
+  /**
+   * Svelte Flow puts a dragged table on its own place on the grid, with each move and once more at the
+   * end. The guides' place comes after it in the same changes, so the one on the grid is never drawn.
+   * Not with `updateNode`, which leaves out a place that the table had before these changes.
+   */
+  function keepGuidedPlace(changes: NodeChangeset<CanvasNode>): void {
+    if (guidedPlace === null) {
+      return;
+    }
+    const { id, x, y } = guidedPlace;
+    if (changes.getForElement(id).some((change) => change.type === "position")) {
+      changes.add({ id, type: "position", position: { x, y } });
+    }
+  }
+
   function pointerOf(event: MouseEvent | TouchEvent): { clientX: number; clientY: number } | null {
     return "touches" in event ? (event.touches[0] ?? event.changedTouches[0] ?? null) : event;
   }
@@ -1173,6 +1192,7 @@
     event,
   }) => {
     heldNodes = { grabbedId: targetNode?.id ?? null, ids: draggedNodes.map((node) => node.id) };
+    guidedPlace = null;
     rememberDraggedBoxes(draggedNodes);
     if (
       targetNode &&
@@ -1234,10 +1254,8 @@
       (value) => layout.snap(value),
     );
     alignmentGuides = guided.guides;
-    if (guided.x !== node.position.x || guided.y !== node.position.y) {
-      flow.updateNode(node.id, { position: { x: guided.x, y: guided.y } });
-      localBoxes.set(node.id, { ...localBoxes.get(node.id), x: guided.x, y: guided.y });
-    }
+    guidedPlace = { id: node.id, x: guided.x, y: guided.y };
+    localBoxes.set(node.id, { ...localBoxes.get(node.id), x: guided.x, y: guided.y });
   }
 
   const handleDrag: NodeTargetEventWithPointer<MouseEvent | TouchEvent, CanvasNode> = ({
@@ -1279,12 +1297,8 @@
         const position = guided ?? internal?.internals.positionAbsolute ?? node.position;
         return { id: node.id, x: position.x, y: position.y };
       });
-    // Svelte Flow has just put a table that a guide held on its own place on the grid. Back at once, so
-    // that it does not jump there and back while the core takes the move.
-    const guidedPlace = moves.find((move) => move.id === guidedDrag?.id);
-    if (guidedPlace) {
-      flow.updateNode(guidedPlace.id, { position: { x: guidedPlace.x, y: guidedPlace.y } });
-    }
+    // After the changes of the drag's end, which Svelte Flow has queued just before.
+    queueMicrotask(() => (guidedPlace = null));
     await saveDraggedPlaces(moves);
   };
 
@@ -1330,6 +1344,7 @@
       }
       heldNodes = null;
       singleDrag = null;
+      guidedPlace = null;
       alignmentGuides = [];
       stopScrollAtEdge();
       void saveDraggedPlaces(
@@ -3014,6 +3029,7 @@
       }
       onEmptyCanvasClick?.();
     }}
+    onnodeschange={keepGuidedPlace}
     onnodedragstart={handleDragStart}
     onnodedrag={handleDrag}
     onnodedragstop={handleDragStop}
