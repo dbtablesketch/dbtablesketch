@@ -252,7 +252,7 @@ in [HISTORY.md](HISTORY.md).
 - Milestone 0.5.0 is out as `0.1.0-beta.4` (#1505, 2027-01-01). **Every feature of 1.0.0 is merged and every
   criterion is ticked.** Next, by The way of a
   stable release in `08-releases.md`: a last beta, its features Accepted, the dry run of `stable`, then 1.0.0.
-  The docs' sentences about the time before 1.0.0 are changed on `docs/after-stable` (local, not in `develop`).
+  The docs no longer speak of the time before 1.0.0 (`docs/after-stable`).
 - **Every feature is tested on each database engine** (#1602 for #1596, DR-08.7; plan in `archive/every-engine/`).
   A new feature that depends on the database gets a row in `engine-coverage.md`, and its check refuses an empty cell.
 - **The repository is at `dbtablesketch/dbtablesketch`** since 2027-01-02 (D43, #1616). Old links lead on, as long
