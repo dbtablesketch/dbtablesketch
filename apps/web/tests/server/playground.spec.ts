@@ -2,9 +2,9 @@
 // diagram list and editor for everyone, apart from the server's diagrams, and closed by the
 // admin's setting. Each test starts its own fresh server (server-fixture.ts) and sets it up
 // through `request`, whose cookies are the admin's own, so the page starts signed out.
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
+import { AxeBuilder } from "../e2e/axe-builder";
 import {
   blogFile,
   blogFileText,

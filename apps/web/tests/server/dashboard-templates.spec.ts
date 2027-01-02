@@ -1,9 +1,9 @@
 // The dashboard's templates (TP-01.7) and tools (IM-12.5) on the server build: without a team one
 // click makes the diagram in Personal, and a person in a team is asked where, with the place shown
 // chosen first. Each test starts its own fresh server (server-fixture.ts).
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
+import { AxeBuilder } from "../e2e/axe-builder";
 import { waitForCanvas } from "../e2e/canvas-diagrams";
 import {
   chooseTemplate,

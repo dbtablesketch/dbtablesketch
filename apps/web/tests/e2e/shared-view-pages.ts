@@ -1,7 +1,7 @@
 // Steps of the shared view (SH-01.5), shared by the design preview and the server build.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { clickHeader, header } from "./canvas-behavior-pages";
 import {
   drawnTables,

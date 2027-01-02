@@ -563,7 +563,7 @@
   const isSchemaEditable = () => isEditable() && schemaPause() === null;
   const index = provideDiagramIndex(new DiagramIndex());
   const renderCache = new RenderCache();
-  // The memory panel (PF-02, D12) measures only while it is shown and a diagram is open.
+  // The memory summary (PF-02, D12) measures only while it is on the page and a diagram is open.
   const memoryMonitor = provideMemoryMonitor(
     new MemoryMonitor(
       () => session.readStats(),
@@ -571,7 +571,7 @@
     ),
   );
   $effect(() => {
-    const isMeasuring = layout.isMemoryPanelShown && session.documentId !== null;
+    const isMeasuring = layout.isMemorySummaryVisible && session.documentId !== null;
     untrack(() => {
       if (isMeasuring) {
         memoryMonitor.start();
@@ -581,7 +581,7 @@
     });
   });
   const passedLimits = $derived(
-    layout.isMemoryPanelShown ? passedMemoryLimits(memoryMonitor.snapshot) : [],
+    layout.isMemorySummaryVisible ? passedMemoryLimits(memoryMonitor.snapshot) : [],
   );
   $effect(() => {
     if (passedLimits.length > 0 && takeSessionWarning()) {
@@ -595,6 +595,11 @@
   );
   // svelte-ignore state_referenced_locally
   viewport.opensWhole = isUnchangedTemplateDiagram(diagramId, place, rememberedValues);
+  // Also without input here: a change of somebody else, and a view that follows a person.
+  $effect(() => {
+    void [session.revision, viewport.x, viewport.y, viewport.zoom];
+    untrack(() => memoryMonitor.noteActivity());
+  });
   const codeJump = new CodeJump(
     codePaneState.sync,
     sessionJumpCanvas({ session, index, selection, viewport, layout }),
@@ -3365,7 +3370,7 @@
         columnCount={session.counts.columns}
         relationshipCount={session.counts.relationships}
         warningCount={issues.length}
-        memorySummary={layout.isMemoryPanelShown ? memorySummary : undefined}
+        memorySummary={layout.isMemorySummaryVisible ? memorySummary : undefined}
       >
         {#snippet dialectControl()}
           {#if dialectActions.canChangeDialect}

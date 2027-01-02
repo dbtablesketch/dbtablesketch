@@ -39,6 +39,8 @@ export function baseOptions(starCount: number | null): BaseLayoutProps {
     links: [
       { text: "Docs", url: "/docs" },
       { text: "Changelog", url: "/changelog" },
+      // D43: the site's own page, in both versions, as every Sponsor link.
+      { text: "Sponsor", url: "/sponsor" },
       // The app is a separate build: an external link is a plain anchor, not a Next route.
       { text: "Open the app", url: appUrl, external: true },
       {

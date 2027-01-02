@@ -1,9 +1,9 @@
 // Schemas, the same steps on the design preview and on the real editor (CV-19): the Schema field in
 // the Inspector picks, adds, renames and deletes them (DB-09.1, DB-09.2), a table outside the
 // default schema has it before its name (DB-09.3), and MySQL hides both (DB-09.7).
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { card, clickHeader, openSample, selectedTables, sides } from "./canvas-behavior-pages";
 import { issueAbout, openIssuesPanel, undo } from "./issues-pages";
 import {

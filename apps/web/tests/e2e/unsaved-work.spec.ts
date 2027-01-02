@@ -1,8 +1,8 @@
 // Work that was never saved is on the start page (PG-08.11), and the save status has an icon where its
 // words have no room (PG-11.5). The playground's half is in tests/server/playground-unsaved-work.spec.ts.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { basePath } from "../../playwright.config";
 
 import { staticBuildDiagrams } from "./browser-diagrams";

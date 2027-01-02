@@ -47,11 +47,11 @@ lettre = { version = "=0.11.26", default-features = false, features = ["builder"
 ring = "=0.17.14"
 # Signing in through an OpenID Connect provider (D25), without its default features: they bring a
 # second HTTP client, whose CA roots have a license the allow list does not take. The server gives it
-# the client it has. It brings `rsa`, which has the open advisory RUSTSEC-2023-0071 about the timing
-# of private keys: this server only checks signatures with public keys and never holds an RSA key.
+# the client it has. It brings `rsa`, never older than 0.10, which mends the timing of private keys
+# (RUSTSEC-2023-0071). This server only checks signatures with public keys and never holds an RSA key.
 # Some providers write `email_verified` or `updated_at` as a text: without the two features nobody
 # could sign in there.
-openidconnect = { version = "=4.1.0", default-features = false, features = ["accept-rfc3339-timestamps", "accept-string-booleans"] }
+openidconnect = { version = "=4.1.1", default-features = false, features = ["accept-rfc3339-timestamps", "accept-string-booleans"] }
 # The Model Context Protocol at `/mcp` (D31): the server's part over HTTP alone, without the macros,
 # since the tools are written in a file (MC-07.1).
 rmcp = { version = "=3.17.1", default-features = false, features = ["server", "transport-streamable-http-server"] }

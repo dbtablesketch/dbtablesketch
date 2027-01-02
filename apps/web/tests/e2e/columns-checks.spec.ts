@@ -1,9 +1,9 @@
 // Check constraints, the same steps on the design preview and on the real editor (CV-19): a
 // column's checks in its attributes row (CO-20.1), a table's in their section (CO-20.2), the CK
 // badge on the canvas (CO-20.3) and their issues in the Issues panel (CO-20.6, CO-20.7).
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { card, openSample, sides, uncoverFromRightPanel } from "./canvas-behavior-pages";
 import {
   attributesToggle,

@@ -1752,7 +1752,6 @@ for (const side of sides) {
         }
         await canvasControls(page).getByRole("button", { name: "Zoom out" }).click();
       }
-      await waitUntilStill(firstTable);
       await expect(zoomLevel(page)).toHaveText(/^25%/);
       await expect(page.locator("[data-table-node]")).toHaveCount(17);
     }
@@ -1861,6 +1860,7 @@ for (const side of sides) {
       // A hand-shaped line of the sample offers Reset line before.
       const shapedLineId = "shipments.order_id->orders.id";
       await page.keyboard.press("Shift+1");
+      await waitUntilStill(page.locator("[data-table-node]").first());
       const shapedSpot = await exposedLinePoint(page, shapedLineId);
       await page.mouse.click(shapedSpot.x, shapedSpot.y, { button: "right" });
       await expect(menu.getByRole("menuitem", { name: /^Reset line/ })).toBeVisible();
@@ -1985,10 +1985,14 @@ for (const side of sides) {
       await openSample(page, side);
       const shapedLineId = "shipments.order_id->orders.id";
       const controls = page.getByRole("toolbar", { name: "Canvas controls" });
-      /** Every table's place from users, in diagram units, with every table drawn. */
+      /**
+       * Every table's place from users, in diagram units, in the view that `offersResetLine` has just
+       * fitted. The preview draws every table at any zoom, and the real canvas only those near the view.
+       */
       const placesFromUsers = async () => {
-        await fitToView(page);
-        await showEveryTable(page);
+        if (side === "real") {
+          await showEveryTable(page);
+        }
         const boxes = await tableBoxes(page);
         const zoom = boxes.users!.width / sampleWidth("users");
         return Object.fromEntries(
@@ -2004,26 +2008,27 @@ for (const side of sides) {
       const placesBefore = await placesFromUsers();
       expect(Object.keys(placesBefore)).toHaveLength(17);
 
-      // The buttons say when a step is done. Then one look at every table is enough, which fits the
-      // view and zooms out, and takes seconds on a slow computer.
+      // The buttons say when a step is done. Then one look at the line and one at every table are
+      // enough. Each moves the view as little as it can, which takes seconds on a slow computer.
       await resetAllPositions(page);
       await expect(controls.getByRole("button", { name: "Undo" })).toBeEnabled();
-      const placesLaidOut = await placesFromUsers();
-      expect(placesLaidOut).not.toEqual(placesBefore);
       expect(await offersResetLine()).toBe(false);
+      const placesLaidOut = await placesFromUsers();
+      expect(Object.keys(placesLaidOut)).toHaveLength(17);
+      expect(placesLaidOut).not.toEqual(placesBefore);
 
       // One undo puts every table and the hand-shaped line back, and there is nothing left to
       // undo: the reset was one step.
       await controls.getByRole("button", { name: "Undo" }).click();
       await expect(controls.getByRole("button", { name: "Undo" })).toBeDisabled();
-      expect(await placesFromUsers()).toEqual(placesBefore);
       expect(await offersResetLine()).toBe(true);
+      expect(await placesFromUsers()).toEqual(placesBefore);
 
       // Redo lays it out again, the same way, in one step.
       await controls.getByRole("button", { name: "Redo" }).click();
       await expect(controls.getByRole("button", { name: "Redo" })).toBeDisabled();
-      expect(await placesFromUsers()).toEqual(placesLaidOut);
       expect(await offersResetLine()).toBe(false);
+      expect(await placesFromUsers()).toEqual(placesLaidOut);
     });
 
     test(`CV-17.1 Fit to view shows the whole diagram with a margin, and stops at 45% for a larger one, centred (${side})`, async ({

@@ -73,7 +73,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - [x] Part 2 Every switch from one engine to another (2027-01-02; CI on its commit still open)
 - [x] Part 3 Out and in again (2027-01-02; the jobs `sql` of all six databases, `rust (ubuntu-latest)` and `js` passed on `2eb9f3b9`)
 - [x] Part 4 The same walk in the browser on each engine (2027-01-02; passed in CI on `b97e101b`)
-- [x] Part 5 On a server, and ready (2027-01-02; every test job passed on `b97e101b`, CI on its last commit still open)
+- [x] Part 5 On a server, and ready (2027-01-02; every test job passed on `b97e101b`, every check passed on `4a4349e1`, merged as `a30a4ef96`)
 
 ## Decisions
 
@@ -92,7 +92,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - Differs from the part file: `/v1` answers JSON and Markdown alone, so SQL and DBML are read with the core's exporters, as the app does. A type of another database is refused neither by the app nor by the server: the review says that the database lacks it.
 - Mended from CI in part 5: the SQL export of 2,000 tables, which part 2 had made slower (`taken_by_database` in `export/refused_by_database.rs`; 112 to 137 ms in run 53213853436); a shortcut pressed while a closed dialog fades out (now #1617's version, in develop); the code mode test of `every-engine.spec.ts`, which typed in the comment that shows the syntax; the layout of `dbml/diagnostics_tests.rs`.
 - CI: run 53231168555 on `b97e101b` passed every test job. Only `acceptance` failed, since `diagram_dialects` was in neither list of `scripts/ci/server-tests-on-both-databases.ts`; it opens the server's database, so it is in `databaseTestFiles` now. That script passes on the reports of that run, and `scripts/acceptance.ts` finds nothing else in them.
-- Left: the run of the last push, CodeQL too, and the merge, which are the adviser's.
+- Left: nothing. CI run 53241447393 and CodeQL passed on `4a4349e1`, and #1602 is merged (`a30a4ef96`).
 - Known limits: the export dialog has no Copy, so the browser test reads the SQL from the download. SQLite's `.schema` of plain tables has nothing that only SQLite writes, so the import takes the diagram's database, which the docs say. The dumps of MySQL and MariaDB are read by the TypeScript core alone in the job `sql`; the Rust core reads the recorded ones of `packages/core-protocol/fixtures/sql-import/`. A function in a check or a sample value that no list knows is kept as it is.
 - Decisions: D1 to D3.
 - Files: those above, `crates/dbtablesketch-server/tests/common/live_client.rs`, `performance-budgets.json` (D3).

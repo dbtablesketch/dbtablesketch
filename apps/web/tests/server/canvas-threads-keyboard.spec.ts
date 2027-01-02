@@ -1,9 +1,9 @@
 // Canvas threads without a mouse (DS-11.5, DS-12.1 to DS-12.3), as DS-02.7 has it for the panel, against
 // the real binary: from the table to a resolved thread, where the focus is after each step, what a screen
 // reader hears, and axe on the pins, the bubble and the new field.
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
+import { AxeBuilder } from "../e2e/axe-builder";
 import { shareShopWithMember } from "./access-steps";
 import { admin } from "./account-steps";
 import { waitUntilStill } from "./api-token-steps";

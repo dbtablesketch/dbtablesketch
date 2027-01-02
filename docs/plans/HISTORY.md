@@ -11,6 +11,63 @@ Phase 0: W1 to W10 merged; the website, its wordmark, the phone performance fix 
 
 ## Finished work
 
+- The landing, download and changelog pages are new (#1383 for #280, 2026-12-30, the
+  owner's own work with a session). In its comparison of Browser and Self-Hosted the
+  Browser picture names nobody and the other one has User 1 to User 3 (owner,
+  2026-12-30: real names look too personal).
+- The criteria of 0.5.0 and 1.0.0 merged and folded (#1254 for #1247, part
+  issues #1248 to #1253; plan in `archive/phase-4-criteria/`): 51 features, 285
+  criteria, D29 to D34 and 22 tasks in two lanes. What the owner may want to
+  change, nothing waits for an answer (the whole list is in that plan's
+  Handoff): an API token, MCP and the assistant only propose, and a person
+  applies; the assistant is on servers only; an exported PNG or SVG holds the
+  diagram, but not for a private diagram on a server; ChatGPT cannot connect
+  before 1.0.0, since it wants OAuth; the lock of a diagram guards against slips
+  only; from 1.0.0 on the newest work is at `/next/`.
+- The Rust tests have a CI job of their own, `rust tests (SQLite)` (#1384), since the
+  lints, the release builds and 184 test programs filled one runner's disk. Each Rust
+  job prints the room left on its disk. When `rust tests (SQLite)` or `server tests
+  (PostgreSQL 15)` runs short again, it is split by package next. `server e2e` took 46
+  minutes on one runner: `server e2e build` builds the app and the binary once, and five
+  jobs run the tests with them (owner, 2026-12-30). Next, if the packed test programs
+  are small enough: the same for the Rust tests. Once merged: the
+  required checks (`sync-required-checks.ts`), and `develop` into every open branch.
+- Tools for an agent in the browser (WebMCP) merged and folded (#1339 for #1311,
+  part issues #1334 to #1338; plan in `archive/webmcp/`): the open page lets an
+  agent open a schema, read the diagram and suggest changes that a person
+  applies; a switch in Preferences and the admin's `api_open` turn it off. **For
+  the owner**, nothing waits for it: register `https://dbtablesketch.com` for WebMCP at
+  Chrome's origin trials and put the token into the repository variable
+  `ORIGIN_TRIAL_TOKEN`; until then the tools need WebMCP turned on in
+  `chrome://flags`.
+  Not looked at: a dialog that is open while an agent suggests changes.
+  `export.wasm` has about 1,600 bytes left of its budget.
+- E2E in CI only (2026-12-04, owner, #428 merged: the laptop hung while
+  part sessions ran Playwright): sessions never run Playwright locally;
+  the e2e job runs as nine shards at once (`e2e (app 1/6)` to
+  `e2e (app 6/6)`, `e2e (parity 1/3)` to `e2e (parity 3/3)`, about 5
+  minutes each instead of 12 in one job), required by the ruleset; CI
+  artifacts are kept 1 day. Every task's pull request opens as a draft
+  when its branch is created, so CI checks each part's push; the last
+  part marks it ready (AGENTS.md, `tasks/README.md`). Temp files go in
+  `~/prefetch/dbtablesketch/<task>/` (owner), which the owner clears.
+  New e2e tests go in small spec files per feature (owner, 2026-12-04;
+  AGENTS.md, Small e2e files), and `design-parity-*.spec.ts` files join
+  the parity shards.
+- Small parts (2026-12-03, owner): sessions ran out of context on whole
+  features, so every task is now split into parts in a plan folder
+  (`docs/plans/tasks/<feature>/` since 2026-12-05), each done by a fresh headless session the adviser
+  starts in an Orca tab in the feature's worktree. All parts share one
+  branch and only the last part opens the pull request, so develop never
+  gets a half-done feature (owner, 2026-12-03, replacing one pull request
+  per part); part sessions commit and push without asking. Done so far
+  this way: groups pan speed (#424), tables and view (#426), lines and
+  layout (#429) and columns and dialects (#431). The adviser
+  launches parts with `~/.local/bin/orca-run-part` and checks first that
+  no session already runs in the worktree: Orca sometimes reports a
+  failed tab creation ("Timed out waiting for terminal handle") and
+  starts the session anyway, up to a minute later; the script waits 3
+  minutes for such a tab before reporting a failure.
 - Findings and quick actions of the assistant merged and folded (#1490 for #194, part issues
   #1459 to #1464 and #1489; plan in `archive/assistant-findings/`): a review of the schema
   comes as cards that are applied one by one or together, a suggestion says first what gets
@@ -2912,3 +2969,46 @@ Phase 0: W1 to W10 merged; the website, its wordmark, the phone performance fix 
   14 criteria ticked, 1164 / 1397; archived.
 - 2026-12-29: Planned threads pinned on the canvas (DS-11 to DS-13, D36), as the
   owner asked: 17 criteria, 1164 / 1414.
+- 2026-12-30: Merged the tools for an agent in the browser (#1339, five parts):
+  8 criteria ticked, 1172 / 1414; archived.
+- 2026-12-30: The top bar gets a button AI, as the owner asked, since nobody finds AI in
+  the Edit menu: AI-10.8, one criterion more. The assistant's panel becomes the first
+  item of its menu (AI-01.7).
+- 2026-12-30: Planned a person's own AI key (AI-13, D37), as the owner asked: 8
+  criteria, 1173 / 1423.
+- 2026-12-30: The license changes from AGPL-3.0 to Apache-2.0, as the owner decided
+  (#1388, D38).
+- 2026-12-30: The app opens at its start page and no longer at the diagram that was
+  open last, as the owner asked (#1355, #1356): PG-08.9 dropped, PG-08.10 in its place.
+- 2026-12-30: Small fixes (#1369): warnings name a relationship without a name by
+  its tables, key marks in the docs view do not break, ids in links are encoded.
+- 2026-12-30: The Rust tests get a CI job with a disk of their own, and the server's
+  Playwright tests run on five runners from one build, as the owner asked (#1384).
+- 2026-12-30: A README with a banner, the features that work today, Self-Hosted, a
+  quick start and links to the docs, as the owner asked (#1371).
+- 2026-12-30: The README's banner shows a table open in the left panel, as the owner
+  asked (#1371).
+- 2026-12-30: The README and the contributing guide ask people for issues, features
+  and security reports, as the owner decided (#1371).
+- 2026-12-30: Merged making a diagram through `/v1` (#1347, six parts):
+  13 criteria ticked, 1186 / 1423; archived.
+- 2026-12-30: Merged the assistant on the server (#1366, nine parts):
+  18 criteria ticked, 1204 / 1423; archived.
+- 2026-12-30: Merged proposals on the server (#1381, eight parts):
+  32 criteria ticked, 1236 / 1423; archived.
+- 2026-12-30: Demo users in place of names in the landing page's comparison of
+  Browser and Self-Hosted (#280, the owner's wish).
+- 2026-12-30: Merged the MCP server (#1412, ten parts):
+  38 criteria ticked, 1274 / 1423; archived.
+- 2026-12-30: Merged the assistant's panel (#1400, ten parts):
+  20 criteria ticked, 1294 / 1423; archived.
+- 2026-12-30: The speed of hostile messages (DS-10.5) is measured in the `performance`
+  job, and the AI tab is compared with gray text edges: both tests failed by chance.
+- 2026-12-30: The test of a long answer (AI-03.4) waits for its end with a script, since
+  Playwright's own waiting kept a slow page from drawing it; it failed on `c7984835` and
+  twice on #1422. Its speed is measured until all of it is drawn, not only until it ended.
+- 2026-12-30: Merged Connect an agent and the reference pages (#1420, five parts):
+  12 criteria ticked, 1306 / 1423; archived.
+- 2026-12-30: Small fixes on `fix/index-expressions` (#1386): expressions of an
+  index in the Tables list, the license in the website's structured data, and
+  less work in each frame of a long answer (AI-03.4).

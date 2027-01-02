@@ -1,8 +1,8 @@
 // Steps of Share and Manage access (SH-02, DM-09), shared by the design preview and the server
 // build: the same screens on a diagram that starts private.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { allowClipboard as allowClipboardOf, readClipboardText } from "./clipboard-steps";
 import { chooseFileMenuItem } from "./diagram-files";
 

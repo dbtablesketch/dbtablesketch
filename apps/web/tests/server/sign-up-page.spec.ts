@@ -2,9 +2,9 @@
 // the page half of SV-05.6). Each test starts its own fresh server (server-fixture.ts) and sets it
 // up through the API with `request`, whose cookies are the admin's own, so the page starts
 // signed out and the admin can open sign-up beside it.
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
+import { AxeBuilder } from "../e2e/axe-builder";
 import { admin, openSignUpThroughApi, setUpThroughApi, signedInUser } from "./account-steps";
 import { expect, test } from "./server-fixture";
 

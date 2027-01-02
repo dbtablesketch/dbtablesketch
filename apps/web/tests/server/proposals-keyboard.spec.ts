@@ -2,9 +2,9 @@
 // and its questions, where the focus is after each, what a screen reader hears of what arrives, and axe on
 // the list and a review in both themes. The question before Apply without a live connection (PR-04.8) is
 // asked in the editor and in the design preview.
-import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 
+import { AxeBuilder } from "../e2e/axe-builder";
 import { previewChanges } from "../../src/lib/features/design-preview/preview-change-operations";
 import {
   applyChanges,

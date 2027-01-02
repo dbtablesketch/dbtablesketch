@@ -9,6 +9,7 @@ import {
   browserDatabaseVersion,
   storeNames,
 } from "../../src/lib/storage/browser-database.ts";
+import { isWebKit } from "./browser-abilities";
 import { card } from "./canvas-behavior-pages";
 import { openDiagramFile, tableNode } from "./canvas-diagrams";
 import { readFixture } from "./design-parity-pages";
@@ -110,6 +111,19 @@ export async function readShownSettings(dialog: Locator): Promise<ShownSettings>
   };
 }
 
+/**
+ * Types the description, the one field of the dialog whose spelling is checked. WebKit asks the system's
+ * spell checker for each text and the page stands still until it answers, which most likely took GitHub's
+ * Macs seconds, and then half a minute in the test after it. So it is not asked there.
+ */
+async function fillDescription(dialog: Locator, description: string): Promise<void> {
+  const field = dialog.getByRole("textbox", { name: "Description" });
+  if (isWebKit(dialog.page())) {
+    await field.evaluate((element) => element.setAttribute("spellcheck", "false"));
+  }
+  await field.fill(description);
+}
+
 /** Changes every field of the open dialog to the given values and applies them. */
 export async function applySettings(
   page: Page,
@@ -117,7 +131,7 @@ export async function applySettings(
   settings: ShownSettings,
 ): Promise<void> {
   await dialog.getByRole("textbox", { name: "Name" }).fill(settings.name);
-  await dialog.getByRole("textbox", { name: "Description" }).fill(settings.description);
+  await fillDescription(dialog, settings.description);
   await dialog
     .getByRole("group", { name: "Line notation" })
     .getByRole("radio", { name: settings.lineNotation === "Labels" ? /^Labels/ : "Crow's foot" })
@@ -170,7 +184,7 @@ export async function expectBlankNameRefused(dialog: Locator): Promise<void> {
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await expect(name).toHaveAccessibleDescription(/A diagram needs a name\./);
   await expect(apply).toBeDisabled();
-  await dialog.getByRole("textbox", { name: "Description" }).fill("Still no name");
+  await fillDescription(dialog, "Still no name");
   await expect(apply).toBeDisabled();
   await name.fill("Named again");
   await expect(dialog.getByText("A diagram needs a name.", { exact: true })).toHaveCount(0);

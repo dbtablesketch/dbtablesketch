@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | 1.0.0, the first stable one, after `stable-release`; the adviser publishes it (owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://dbtablesketch.com/ (`shibbir.me/dbtablesketch/` and `shibbirweb.github.io/dbtablesketch/` redirect there) |
-| **Feature acceptance** | 318 / 340 features accepted, 1463 / 1465 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 337 / 340 features accepted, 1469 / 1469 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/dbtablesketch/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 366 issues (354 features, 12 tasks and spikes) in 7 milestones on the organization's [project board](https://github.com/orgs/dbtablesketch/projects/1) (#1619), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358) |
 
@@ -249,17 +249,19 @@ in [HISTORY.md](HISTORY.md).
   six searches (#1592; plans in `archive/landing-seo/` and `archive/search-pages/`). Search Console has
   the sitemap; some weeks later it shows which further pages are worth it. The support block stays
   hidden until the repository variable `SUPPORT_ADDRESS` is set (the Handoff of `archive/landing-seo/`).
-- Milestone 0.5.0 is out as `0.1.0-beta.4` (#1505, 2027-01-01). **Every feature of 1.0.0 is merged
-  and every criterion ticked** (1453 / 1453); the plans are in `archive/`. Next, by The way of a stable
-  release in `08-releases.md`: a last beta, its features Accepted, the dry run of `stable`, then
-  1.0.0.
+- Milestone 0.5.0 is out as `0.1.0-beta.4` (#1505, 2027-01-01). **Every feature of 1.0.0 is merged and every
+  criterion is ticked.** Next, by The way of a
+  stable release in `08-releases.md`: a last beta, its features Accepted, the dry run of `stable`, then 1.0.0.
+  The docs' sentences about the time before 1.0.0 are changed on `docs/after-stable` (local, not in `develop`).
+- **Every feature is tested on each database engine** (#1602 for #1596, DR-08.7; plan in `archive/every-engine/`).
+  A new feature that depends on the database gets a row in `engine-coverage.md`, and its check refuses an empty cell.
 - **The repository is at `dbtablesketch/dbtablesketch`** since 2027-01-02 (D43, #1616). Old links lead on, as long
   as nobody makes a repository at the old place. New images go to `ghcr.io/dbtablesketch/dbtablesketch`; those up
   to 0.1.0-beta.4 stay at `ghcr.io/shibbirweb/dbtablesketch`, and nobody deletes them. What is left of the
   checklist is in `08-releases.md`, The move to the organization.
-- **1.0.0 waits for two tasks** (owner, 2027-01-02): every feature tested on each database engine
-  (#1596, pull request #1602, `tasks/every-engine/`), and on Linux, macOS and Windows, with Firefox and
-  Safari's engine (#1603, pull request #1608, `tasks/every-platform/`). The last beta does not wait.
+- **Every feature is tested on Linux, macOS and Windows**, in Chromium, Firefox and Safari's engine (#1608 for #1603; plan
+  in `archive/every-platform/`). Publish stable waits for both platform workflows on `main` (DR-08.10). The way to 1.0.0 is
+  in `08-releases.md`, and from `1.0.0-beta.1` on no `feat:` or `fix:` commit goes into `develop` before it.
 - **For the owner, nothing waits**: a file ending of one part (such as `.dbts`) beside `.dbts.json`,
   since a double click on `orders.dbts.json` cannot open the installed app in Chromium (asked
   2027-01-01; proposed for after 1.0.0; the Handoff of `archive/offline-app/`).
@@ -292,47 +294,15 @@ in [HISTORY.md](HISTORY.md).
   what a move does to it (`places-and-folders`); what ends a session or changes a membership
   calls `access_changes.tell(...)` (`live-editor`); a changed template needs
   `bun run build:template-drawings` (`start-page-templates`).
-- For the beta after this one: its notes have 107,000 of the 125,000 characters a release may
-  have, since they hold everything since the beginning until 1.0.0. **For the owner**: once
-  `ORIGIN_TRIAL_TOKEN` is set, `docs/wiki/ai-and-programs/your-own-ai.md` has to stop saying
-  that WebMCP is turned on in `chrome://flags`.
-- The landing, download and changelog pages are new (#1383 for #280, 2026-12-30, the
-  owner's own work with a session). In its comparison of Browser and Self-Hosted the
-  Browser picture names nobody and the other one has User 1 to User 3 (owner,
-  2026-12-30: real names look too personal).
+- **For the owner, nothing waits**: register `https://dbtablesketch.com` for WebMCP at Chrome's origin trials and put
+  the token into the repository variable `ORIGIN_TRIAL_TOKEN`. Until then the tools need WebMCP turned on in
+  `chrome://flags`, and once it is set, `docs/wiki/ai-and-programs/your-own-ai.md` has to stop saying so.
 - **The files for Linux, macOS and Windows come last** (owner, 2026-12-29, #1349;
   D33): until 1.0.0 the server comes with Docker alone. No pull request and no
   push to `develop` tests on Windows, and no beta has server files.
   `stable-release` brings them back. `docs/wiki/self-hosting/binaries.md` is
   gone until then (#1498); the website leaves the binaries out by itself when the shown
   release has none (#1383).
-- The criteria of 0.5.0 and 1.0.0 merged and folded (#1254 for #1247, part
-  issues #1248 to #1253; plan in `archive/phase-4-criteria/`): 51 features, 285
-  criteria, D29 to D34 and 22 tasks in two lanes. What the owner may want to
-  change, nothing waits for an answer (the whole list is in that plan's
-  Handoff): an API token, MCP and the assistant only propose, and a person
-  applies; the assistant is on servers only; an exported PNG or SVG holds the
-  diagram, but not for a private diagram on a server; ChatGPT cannot connect
-  before 1.0.0, since it wants OAuth; the lock of a diagram guards against slips
-  only; from 1.0.0 on the newest work is at `/next/`.
-- The Rust tests have a CI job of their own, `rust tests (SQLite)` (#1384), since the
-  lints, the release builds and 184 test programs filled one runner's disk. Each Rust
-  job prints the room left on its disk. When `rust tests (SQLite)` or `server tests
-  (PostgreSQL 15)` runs short again, it is split by package next. `server e2e` took 46
-  minutes on one runner: `server e2e build` builds the app and the binary once, and five
-  jobs run the tests with them (owner, 2026-12-30). Next, if the packed test programs
-  are small enough: the same for the Rust tests. Once merged: the
-  required checks (`sync-required-checks.ts`), and `develop` into every open branch.
-- Tools for an agent in the browser (WebMCP) merged and folded (#1339 for #1311,
-  part issues #1334 to #1338; plan in `archive/webmcp/`): the open page lets an
-  agent open a schema, read the diagram and suggest changes that a person
-  applies; a switch in Preferences and the admin's `api_open` turn it off. **For
-  the owner**, nothing waits for it: register `https://dbtablesketch.com` for WebMCP at
-  Chrome's origin trials and put the token into the repository variable
-  `ORIGIN_TRIAL_TOKEN`; until then the tools need WebMCP turned on in
-  `chrome://flags`.
-  Not looked at: a dialog that is open while an agent suggests changes.
-  `export.wasm` has about 1,600 bytes left of its budget.
 - Tests run only in CI, never on the laptop (owner, 2026-12-27; `AGENTS.md`,
   Keep the laptop responsive).
 - The owner answered every open question up to 1.0.0 (2026-12-24), so
@@ -357,32 +327,6 @@ in [HISTORY.md](HISTORY.md).
   mode with sync (draft pull request, CI on every part, part issues), so
   `tasks/README.md` keeps only this project's steps. Usage on the presentation task: one Opus part cost about 1% of the
   weekly limit (owner's `/usage` readings).
-- E2E in CI only (2026-12-04, owner, #428 merged: the laptop hung while
-  part sessions ran Playwright): sessions never run Playwright locally;
-  the e2e job runs as nine shards at once (`e2e (app 1/6)` to
-  `e2e (app 6/6)`, `e2e (parity 1/3)` to `e2e (parity 3/3)`, about 5
-  minutes each instead of 12 in one job), required by the ruleset; CI
-  artifacts are kept 1 day. Every task's pull request opens as a draft
-  when its branch is created, so CI checks each part's push; the last
-  part marks it ready (AGENTS.md, `tasks/README.md`). Temp files go in
-  `~/prefetch/dbtablesketch/<task>/` (owner), which the owner clears.
-  New e2e tests go in small spec files per feature (owner, 2026-12-04;
-  AGENTS.md, Small e2e files), and `design-parity-*.spec.ts` files join
-  the parity shards.
-- Small parts (2026-12-03, owner): sessions ran out of context on whole
-  features, so every task is now split into parts in a plan folder
-  (`docs/plans/tasks/<feature>/` since 2026-12-05), each done by a fresh headless session the adviser
-  starts in an Orca tab in the feature's worktree. All parts share one
-  branch and only the last part opens the pull request, so develop never
-  gets a half-done feature (owner, 2026-12-03, replacing one pull request
-  per part); part sessions commit and push without asking. Done so far
-  this way: groups pan speed (#424), tables and view (#426), lines and
-  layout (#429) and columns and dialects (#431). The adviser
-  launches parts with `~/.local/bin/orca-run-part` and checks first that
-  no session already runs in the worktree: Orca sometimes reports a
-  failed tab creation ("Timed out waiting for terminal handle") and
-  starts the session anyway, up to a minute later; the script waits 3
-  minutes for such a tab before reporting a failure.
 - Left open: the preview badges 6 sample tables with issues (and one
   selected card differs by the hidden "foreign key without an index"
   badge), the real canvas none until the validation rules are built;
@@ -479,55 +423,12 @@ in [HISTORY.md](HISTORY.md).
 
 Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 
-- 2026-12-30: Merged the tools for an agent in the browser (#1339, five parts):
-  8 criteria ticked, 1172 / 1414; archived.
-- 2026-12-30: The top bar gets a button AI, as the owner asked, since nobody finds AI in
-  the Edit menu: AI-10.8, one criterion more. The assistant's panel becomes the first
-  item of its menu (AI-01.7).
-- 2026-12-30: Planned a person's own AI key (AI-13, D37), as the owner asked: 8
-  criteria, 1173 / 1423.
-- 2026-12-30: The license changes from AGPL-3.0 to Apache-2.0, as the owner decided
-  (#1388, D38).
-- 2026-12-30: The app opens at its start page and no longer at the diagram that was
-  open last, as the owner asked (#1355, #1356): PG-08.9 dropped, PG-08.10 in its place.
-- 2026-12-30: Small fixes (#1369): warnings name a relationship without a name by
-  its tables, key marks in the docs view do not break, ids in links are encoded.
-- 2026-12-30: The Rust tests get a CI job with a disk of their own, and the server's
-  Playwright tests run on five runners from one build, as the owner asked (#1384).
-- 2026-12-30: A README with a banner, the features that work today, Self-Hosted, a
-  quick start and links to the docs, as the owner asked (#1371).
-- 2026-12-30: The README's banner shows a table open in the left panel, as the owner
-  asked (#1371).
-- 2026-12-30: The README and the contributing guide ask people for issues, features
-  and security reports, as the owner decided (#1371).
-- 2026-12-30: Merged making a diagram through `/v1` (#1347, six parts):
-  13 criteria ticked, 1186 / 1423; archived.
-- 2026-12-30: Merged the assistant on the server (#1366, nine parts):
-  18 criteria ticked, 1204 / 1423; archived.
-- 2026-12-30: Merged proposals on the server (#1381, eight parts):
-  32 criteria ticked, 1236 / 1423; archived.
-- 2026-12-30: Demo users in place of names in the landing page's comparison of
-  Browser and Self-Hosted (#280, the owner's wish).
-- 2026-12-30: Merged the MCP server (#1412, ten parts):
-  38 criteria ticked, 1274 / 1423; archived.
-- 2026-12-30: Merged the assistant's panel (#1400, ten parts):
-  20 criteria ticked, 1294 / 1423; archived.
-- 2026-12-30: The speed of hostile messages (DS-10.5) is measured in the `performance`
-  job, and the AI tab is compared with gray text edges: both tests failed by chance.
-- 2026-12-30: The test of a long answer (AI-03.4) waits for its end with a script, since
-  Playwright's own waiting kept a slow page from drawing it; it failed on `c7984835` and
-  twice on #1422. Its speed is measured until all of it is drawn, not only until it ended.
-- 2026-12-30: Merged Connect an agent and the reference pages (#1420, five parts):
-  12 criteria ticked, 1306 / 1423; archived.
 - 2026-12-31: The pointer of each tool and the laser's size while presenting (#1443):
   2 criteria ticked. Planned RT-08 and RT-09 (D39). An avatar with a menu in the
   corner of the dashboard and the settings (#1445, AC-01.9): 1309 / 1441.
 - 2026-12-31: Its first checks after GitHub gave runners again (#1444): the button of the
   account menu is named by its content, as axe asks, and a test knows that the laser starts
   thick.
-- 2026-12-30: Small fixes on `fix/index-expressions` (#1386): expressions of an
-  index in the Tables list, the license in the website's structured data, and
-  less work in each frame of a long answer (AI-03.4).
 - 2026-12-31: Merged the small fixes (#1438) and the owner's findings (#1444); planned
   a photo for the avatar (AC-07, D40) and wrote the plan of `follow-and-draw-together`.
 - 2026-12-31: A Move tool for drawings while presenting (#1484, CV-20.12): 1310 / 1442.
@@ -605,3 +506,46 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   `dbtablesketch.untouched-diagrams`, goes through `storageName` as the others do, and was missing in the list of
   `storage-names.test.ts`. `top-bar-fit.spec.ts`: it locked a diagram that was never saved, so Save as rightly asked where
   (DM-12.1, PG-11.4) and covered the menu; it saves first now, as every other test that locks. Playwright has not run on it.
+- 2027-01-02: Merged every feature tested on each database engine (#1602, five parts): DR-08.7 ticked; archived. PG-08.12
+  is ticked too, since its tests passed on `develop` (run 53239675311): 1465 / 1466. DR-04.5 waits for the next beta.
+- 2027-01-02: `0.1.0-beta.5` is out, so the 18 features that shipped in it with every criterion ticked are Accepted:
+  336 / 340, three more are dropped. Only DR-04 is open, for DR-04.5.
+- 2027-01-02: The conformance check of an import's progress and cancel (CR-04.3) no longer depends on the machine's speed
+  (#310). It failed once on #1622: it counted 500 timer turns, about half a second, and blamed the import when a busy worker
+  had not answered by then. It now waits for the event or the import's answer, and an import that ends before its `cancel`
+  arrives is tried again, five in all. No core changed: each posts its first `progress` before any work.
+- 2027-01-02: #1608 is merged as `0a97e6519`, and `develop` with it is in `docs/before-stable`, where all that goes onto the
+  release branch of `1.0.0-beta.1` comes together. DM-01, SV-06 and DR-08 are in progress until the platform runs have passed:
+  333 / 340, 1462 / 1469. The mends of #1603 that came after the merge, and `openidconnect` 4.1.1 (#1622), come next.
+- 2027-01-02: `openidconnect` 4.1.1 in place of 4.1.0 (#310), which brings `rsa` 0.10 with the timing fix of RUSTSEC-2023-0071
+  (Dependabot's alert 2). Nobody was at risk: the server only checks signatures with public keys. No code of ours changed.
+  A provider's RSA key may now have 1024 to 8192 bits, in place of up to 4096. The RSA check is tested by the sign-in with
+  Keycloak in `server e2e`; the fake provider of the Rust tests signs with ES256.
+- 2027-01-02: DM-12.1 (`diagram-lock.spec.ts`, a linked file) failed on Linux too, in both tries of #1622's `e2e (app 3/6)`.
+  The traces show what macOS showed: the one read right after the unlock answers null. `readDeviceFile` reads once more now,
+  and the test's poll asks again after a null, where a `TypeError` ended it before. No browser has run it yet.
+- 2027-01-02: `platforms.yml` no longer starts on a push to `feat/every-platform`: it is on `develop` now, so it can be
+  started by hand on any branch.
+- 2027-01-02: PF-04.1 failed in about one of five runs: the page unpacked the render data of a picture in one message, and the
+  garbage collector's steps came along (59 of 70 ms). The largest was the outline that `renderInParts` asks for first: 1.6 MB
+  for 2,000 tables and 4,000 lines. The core's worker now posts such an answer in parts of at most 123 KB, each a task of its
+  own, and `worker-transport.ts` hands on the whole (`render-answer-parts.ts`). The core, the protocol, the limit and what the
+  test counts are the same. Unit tests show the same data and SVG as in one message; the `performance` job has not run on it.
+- 2027-01-02: TM-08.6 failed on macOS in server run 53268008759: axe found a button at 51% of its color, the first moment of its
+  fade from disabled (50%) to enabled; no person sees it stay so. Every axe test of the app now uses `tests/e2e/axe-builder.ts`,
+  which waits until nothing fades before each look: 46 of 49 files did not. The website's own axe tests are as they were. No
+  browser has run it yet.
+- 2027-01-02: Memory and performance is on by default, as the owner asked (PF-02.1 reworded, D12). The old stored value is not
+  read, so it turns on once for everybody; the monitor rests after a second without input or change and in a hidden tab; the
+  summary shows from 768 px on. The pixel comparisons turn it off, since the preview has none, and seven tests compare the
+  counts of the status bar in place of its whole text. Browser tests and the speed budgets have not run with it yet.
+- 2027-01-02: Merged every feature tested on each platform (#1608); archived. What it opened is ticked, and the finished
+  features are Accepted in the release pull request of `1.0.0-beta.1`: 1469 / 1469, 337 / 340.
+- 2027-01-02: WS-03.2 failed in the website's build on #1624: the docs' sidebar has the top menu's links first, and Sponsor is
+  one of them since `972309b2a`. The test leaves both out by their addresses, Sponsor and the app. No other test lists or
+  counts the links of the header or the sidebar.
+- 2027-01-02: PF-02.1's own test failed on #1624 at its first look: the summary's text begins with a space, and a pattern with
+  `^` is not trimmed. The summary itself was right (`Core 1.4 MB, 60 fps`), and the five other tests of the file passed.
+- 2027-01-02: SE-04.1 failed on #1624 in three tests: they compare the status bar's whole text before and after, and the memory
+  summary in it changes by itself. `statusBarText` (`canvas-behavior-pages.ts`) reads the bar without it, and every test that
+  compares the bar uses it now, in place of `objectCounts` too; the others only read a number out of it. The app was right.

@@ -1,5 +1,7 @@
 // The address of a proposal (PR-02.3) against the real binary: signed in, after signing in first, and of
 // one that is not there. The page is a member of the shop's team; `request` is the team's owner.
+import type { Page } from "@playwright/test";
+
 import { newObjectId } from "../../src/lib/core/object-ids";
 import { header } from "../e2e/canvas-behavior-pages";
 import { applyChanges, changeReview, closeReview, expectReview } from "../e2e/change-review-pages";
@@ -24,6 +26,12 @@ const diagramPath = `/d/${onlineShopId}`;
 const proposalPath = (proposalId: string) => `${diagramPath}?proposal=${proposalId}`;
 const goneSentence = "This proposal does not exist anymore.";
 
+/** Opens an address of the shop, and waits for the app as `openOnlineShop` does on a shared Mac. */
+async function openShopAt(page: Page, address: string): Promise<void> {
+  await page.goto(address);
+  await expect(page.getByTestId("editor-title")).toBeAttached({ timeout: 15_000 });
+}
+
 test("PR-02.3 PR-07.3 the link opens the review and applies nothing, and a reload the diagram alone", async ({
   page,
   request,
@@ -32,7 +40,7 @@ test("PR-02.3 PR-07.3 the link opens the review and applies nothing, and a reloa
   await shareShopWithMember(page, request, "edit");
   const token = await makeProposingToken(request);
   const proposalId = await sendProposal(server.origin, token, "Add the day of birth");
-  await page.goto(proposalPath(proposalId));
+  await openShopAt(page, proposalPath(proposalId));
   await expectReview(page, "Add the day of birth");
   await expect(applyChanges(page)).toBeEnabled();
   await closeReview(page).click();
@@ -94,7 +102,7 @@ for (const kind of ["deleted", "unknown", "malformed"] as const) {
       }
     });
 
-    await page.goto(proposalPath(encodeURIComponent(proposalId)));
+    await openShopAt(page, proposalPath(encodeURIComponent(proposalId)));
     await expect(proposalsPanel(page)).toContainText(goneSentence);
     await expect(header(page, "orders")).toBeAttached();
     await expect(proposalHead(page)).toHaveCount(0);

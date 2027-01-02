@@ -1,8 +1,8 @@
 // The docs opened from the editor (DC-01.3, DC-07, CO-16), the same steps on the design preview and
 // on a diagram saved in this browser: the ways in, what is not saved yet, and the ways back.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { appOrigin, basePath } from "../../playwright.config";
 
 import { staticBuildDiagrams } from "./browser-diagrams";

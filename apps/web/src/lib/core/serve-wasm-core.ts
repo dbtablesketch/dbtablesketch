@@ -17,6 +17,7 @@ import {
   messageChannelTurns,
 } from "./import-module-host";
 import { coreModuleReceiver, isCoreModuleMessage } from "./core-module-loading";
+import { partsOfMessage } from "./render-answer-parts";
 import { transferablesOf } from "./transferables";
 import { createWasmCore, whenCoreLoaded, type WasmCoreInstance } from "./wasm-core";
 
@@ -62,9 +63,11 @@ export function serveWasmCore(
       return;
     }
     core(event.data as RequestMessage, (message) => {
-      self.postMessage(message, {
-        transfer: transferablesOf("result" in message ? message.result : undefined),
-      });
+      for (const part of partsOfMessage(message)) {
+        self.postMessage(part, {
+          transfer: transferablesOf("result" in part ? part.result : undefined),
+        });
+      }
     });
   });
 }

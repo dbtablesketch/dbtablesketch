@@ -2,9 +2,9 @@
 // (CV-19): the Identity checkbox and the types that offer it (CO-07.1), the seed and increment
 // fields (CO-07.2), the badge's tooltip (CO-07.3), a refused second identity (CO-07.4) and a
 // switch to another database and back (CO-07.6).
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { openSample, sides } from "./canvas-behavior-pages";
 import {
   autoIncrementBadge,

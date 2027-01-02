@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
 import { minutesAgo, saveDiagramsInBrowser } from "./browser-storage";
-import { openSample, tableCount } from "./canvas-behavior-pages";
+import { openSample, statusBarText, tableCount } from "./canvas-behavior-pages";
 import { blogFileText, chooseFileMenuItem } from "./diagram-files";
 import { goOfflineAfterPrefetch } from "./offline-pages";
 
@@ -70,7 +70,7 @@ test.describe("offline after load", () => {
   }) => {
     await openSample(page, "real");
     const failedRequestUrls = await goOfflineAfterPrefetch(page);
-    const tableCountText = await tableCount(page).textContent();
+    const statusBefore = await statusBarText(page);
 
     await chooseFileMenuItem(page, "Make a copy");
     const dialog = page.getByRole("dialog", { name: "Make a copy" });
@@ -78,7 +78,7 @@ test.describe("offline after load", () => {
     await dialog.getByRole("button", { name: "Make a copy" }).click();
 
     await expect(page.getByTestId("editor-title")).toHaveText(/^Copy of /);
-    await expect(tableCount(page)).toHaveText(tableCountText ?? "");
+    await expect.poll(() => statusBarText(page)).toBe(statusBefore);
     expect(failedRequestUrls).toEqual([]);
   });
 });

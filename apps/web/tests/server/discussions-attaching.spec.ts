@@ -1,8 +1,8 @@
 // Attaching a discussion to something else, and Detach (DS-05.3), against the real binary and in the
 // design preview: with the mouse, in the Tables list, by keyboard and with comment alone.
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
+import { AxeBuilder } from "../e2e/axe-builder";
 import {
   boxOf,
   card,

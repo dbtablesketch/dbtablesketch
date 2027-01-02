@@ -1,9 +1,9 @@
 // The docs' overview (DC-01) in the static build, of the design preview's sample and of a diagram
 // saved in this browser.
-import AxeBuilder from "@axe-core/playwright";
 import type { Diagram } from "@dbtablesketch/core-protocol";
 import { expect, test, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { appOrigin, basePath } from "../../playwright.config";
 
 import { sides, tableNames } from "./canvas-behavior-pages";

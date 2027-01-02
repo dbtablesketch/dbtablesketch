@@ -3,7 +3,7 @@
 // the real editor.
 import { expect, test } from "@playwright/test";
 
-import { clickHeader, openSample, sides, tableCount } from "./canvas-behavior-pages";
+import { clickHeader, openSample, sides, statusBarText, tableCount } from "./canvas-behavior-pages";
 import {
   codeRegion,
   codeText,
@@ -25,7 +25,7 @@ for (const side of sides) {
       await showView(page, "Split");
       await clickHeader(page, "users");
       await expect.poll(async () => (await textAroundCursor(page))[1]).toMatch(/^users /);
-      const countsBefore = await tableCount(page).innerText();
+      const statusBefore = await statusBarText(page);
       const textBefore = await wholeCode(page);
       const selectTool = page
         .getByRole("toolbar", { name: "Canvas controls" })
@@ -45,7 +45,7 @@ for (const side of sides) {
       await page.keyboard.press("Delete");
       await expect.poll(() => wholeCode(page)).toContain(`${firstLine} // thnv\n`);
       await expect(selectedTableNode(page)).toHaveCount(1);
-      await expect(tableCount(page)).toHaveText(countsBefore, { useInnerText: true });
+      await expect.poll(() => statusBarText(page)).toBe(statusBefore);
       await expect(undo).toBeDisabled();
       expect(await selectTool.getAttribute("aria-pressed")).toBe(toolBefore);
 
@@ -63,7 +63,7 @@ for (const side of sides) {
       await expect(codeText(page)).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(codeRegion(page)).toBeFocused();
-      await expect(tableCount(page)).toHaveText(countsBefore, { useInnerText: true });
+      await expect.poll(() => statusBarText(page)).toBe(statusBefore);
     });
 
     test(`CM-06.2 the list completes with Enter, and Escape closes it before it leaves the editor (${side})`, async ({

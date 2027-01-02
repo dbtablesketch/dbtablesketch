@@ -16,7 +16,13 @@ type FakeReadings = {
 function fakeSources(readings: FakeReadings) {
   const frames = new Map<number, (time: number) => void>();
   const repeats = new Map<number, { run: () => void; milliseconds: number }>();
+  const listeners = { input: new Set<() => void>(), visibility: new Set<() => void>() };
   let nextHandle = 1;
+  let isHidden = false;
+  const listen = (to: Set<() => void>, listener: () => void) => {
+    to.add(listener);
+    return () => void to.delete(listener);
+  };
   const sources: MemorySources = {
     readJsHeap: () => readings.jsHeap,
     readDeviceMemoryGigabytes: () => readings.deviceMemoryGigabytes,
@@ -37,6 +43,9 @@ function fakeSources(readings: FakeReadings) {
     clearRepeat: (handle) => {
       repeats.delete(handle);
     },
+    isHidden: () => isHidden,
+    listenToVisibility: (onChange) => listen(listeners.visibility, onChange),
+    listenToInput: (onInput) => listen(listeners.input, onInput),
   };
   /** Runs the frames waiting now at `time`, as the browser does once per frame. */
   function runFrame(time: number): void {
@@ -46,7 +55,18 @@ function fakeSources(readings: FakeReadings) {
       step(time);
     }
   }
-  return { sources, frames, repeats, runFrame };
+  /** Runs the frames of that many whole seconds from `startTime` on, as long as one is asked for. */
+  function runSeconds(startTime: number, seconds: number): void {
+    for (let frame = 0; frame <= seconds * 50 && frames.size > 0; frame += 1) {
+      runFrame(startTime + frame * 20);
+    }
+  }
+  const moveThePointer = () => listeners.input.forEach((onInput) => onInput());
+  const setHidden = (hidden: boolean) => {
+    isHidden = hidden;
+    listeners.visibility.forEach((onChange) => onChange());
+  };
+  return { sources, frames, repeats, listeners, runFrame, runSeconds, moveThePointer, setHidden };
 }
 
 function statsOf(
@@ -162,7 +182,7 @@ describe("MemoryMonitor", () => {
   });
 
   test("PF-02.2 it reads nothing until started and stops its timer and frame loop when stopped", async () => {
-    const { sources, frames, repeats } = fakeSources(chromiumReadings);
+    const { sources, frames, repeats, listeners } = fakeSources(chromiumReadings);
     let statsCalls = 0;
     const monitor = new MemoryMonitor(
       async () => {
@@ -184,6 +204,10 @@ describe("MemoryMonitor", () => {
       refreshMilliseconds,
     ]);
     expect(frames.size).toBe(1);
+    // A core that has not answered yet is not asked again.
+    [...repeats.values()][0]!.run();
+    expect(statsCalls).toBe(1);
+    await expect.poll(() => monitor.snapshot.tables).toBe(3);
     [...repeats.values()][0]!.run();
     expect(statsCalls).toBe(2);
 
@@ -191,5 +215,78 @@ describe("MemoryMonitor", () => {
     expect(monitor.isStarted).toBe(false);
     expect(repeats.size).toBe(0);
     expect(frames.size).toBe(0);
+    expect(listeners.input.size + listeners.visibility.size).toBe(0);
+  });
+
+  /** A started monitor that has measured the opening and rests. */
+  async function restingMonitor() {
+    const browser = fakeSources(chromiumReadings);
+    const calls = { stats: 0 };
+    const monitor = new MemoryMonitor(
+      async () => {
+        calls.stats += 1;
+        return statsOf({ wasm: 65_536 });
+      },
+      () => 0,
+      browser.sources,
+    );
+    monitor.start();
+    await expect.poll(() => monitor.snapshot.tables).toBe(3);
+    browser.runSeconds(1000, 5);
+    expect(browser.frames.size + browser.repeats.size).toBe(0);
+    await expect.poll(() => calls.stats).toBe(2);
+    return { ...browser, monitor, calls };
+  }
+
+  test("PF-02.1 after a second in which nothing moves it asks for no frame and runs no timer, and keeps its numbers", async () => {
+    const { monitor, frames, repeats, moveThePointer, runSeconds } = await restingMonitor();
+    expect(monitor.isStarted).toBe(true);
+    expect(monitor.snapshot).toMatchObject({ framesPerSecond: 50, coreMemoryBytes: 65_536 });
+
+    moveThePointer();
+    moveThePointer();
+    expect([frames.size, repeats.size]).toEqual([1, 1]);
+    // It goes on while the pointer moves.
+    for (let second = 0; second < 4; second += 1) {
+      runSeconds(10_000 + second * 1020, 1);
+      moveThePointer();
+      expect([frames.size, repeats.size]).toEqual([1, 1]);
+    }
+    runSeconds(20_000, 3);
+    expect([frames.size, repeats.size]).toEqual([0, 0]);
+
+    monitor.noteActivity();
+    expect([frames.size, repeats.size]).toEqual([1, 1]);
+    monitor.stop();
+    monitor.noteActivity();
+    expect([frames.size, repeats.size]).toEqual([0, 0]);
+  });
+
+  test("PF-02.1 in a tab in the background it measures nothing, and goes on when the tab is back", async () => {
+    const { monitor, calls, frames, repeats, moveThePointer, setHidden } = await restingMonitor();
+    moveThePointer();
+    setHidden(true);
+    expect([frames.size, repeats.size]).toEqual([0, 0]);
+    monitor.noteActivity();
+    expect([frames.size, repeats.size]).toEqual([0, 0]);
+    expect(calls.stats).toBe(2);
+    setHidden(false);
+    expect([frames.size, repeats.size]).toEqual([1, 1]);
+    monitor.stop();
+  });
+
+  test("PF-02.1 opened in the background, it reads for the first time when the tab is shown", async () => {
+    const { sources, frames, repeats, setHidden } = fakeSources(chromiumReadings);
+    setHidden(true);
+    const monitor = new MemoryMonitor(
+      async () => statsOf({ wasm: 65_536 }),
+      () => 0,
+      sources,
+    );
+    monitor.start();
+    expect([frames.size, repeats.size]).toEqual([0, 0]);
+    setHidden(false);
+    await expect.poll(() => monitor.snapshot.coreMemoryBytes).toBe(65_536);
+    monitor.stop();
   });
 });

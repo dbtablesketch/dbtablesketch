@@ -78,7 +78,7 @@
     title={memoryMessages.summaryLabel}
     data-warning={isWarning ? "true" : undefined}
     class={[
-      "flex items-center gap-1 hover:underline",
+      "flex items-center gap-1 whitespace-nowrap hover:underline",
       isWarning ? "text-warning" : "hover:text-foreground",
     ]}
   >

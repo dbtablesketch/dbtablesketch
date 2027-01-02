@@ -77,21 +77,30 @@ export async function putDeviceFile(page: Page, path: string, text: string): Pro
   );
 }
 
-/** The text of a file on the device; null when it is missing. */
+/**
+ * The text of a file on the device; null when it is missing. When the app's write ends between
+ * `getFile` and `text`, Chromium has put the new file in the place of the one being read, and the
+ * read fails, although the device had a whole file at every moment: the new one is read then.
+ */
 export async function readDeviceFile(page: Page, path: string): Promise<string | null> {
   return page.evaluate(async (path) => {
     const parts = path.split("/");
     const fileName = parts.pop() ?? path;
+    let handle: FileSystemFileHandle;
     try {
       let folder = await navigator.storage.getDirectory();
       for (const folderName of parts) {
         folder = await folder.getDirectoryHandle(folderName);
       }
-      const handle = await folder.getFileHandle(fileName);
-      return await (await handle.getFile()).text();
-    } catch {
-      return null;
+      handle = await folder.getFileHandle(fileName);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "NotFoundError") {
+        return null;
+      }
+      throw error;
     }
+    const readText = async () => (await handle.getFile()).text();
+    return readText().catch(readText);
   }, path);
 }
 

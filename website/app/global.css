@@ -542,3 +542,16 @@ figure.shiki code .line:empty::before {
 #nd-nav {
   top: var(--fd-banner-height, 0px);
 }
+
+/* The header's text links stay on one line. On a small tablet, where they just fit beside the name and
+   the menu button, they stand closer together. */
+#nd-nav nav > ul {
+  white-space: nowrap;
+}
+
+@media (width >= 40rem) and (width < 48rem) {
+  #nd-nav nav > ul {
+    gap: 0;
+    padding-inline: 0.5rem;
+  }
+}

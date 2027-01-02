@@ -1,8 +1,8 @@
 // TH-04.4: axe, with every default rule, finds no violations on the diagram list, the editor
 // (both pages, in several states) and every dialog, in light and dark.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { basePath } from "../../playwright.config";
 import { minutesAgo, saveDiagramsInBrowser } from "./browser-storage";
 import { card, openSample, sides, waitUntilStill } from "./canvas-behavior-pages";

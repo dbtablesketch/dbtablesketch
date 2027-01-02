@@ -57,8 +57,11 @@ async function openLinkedFile(page: Page, fileText: string): Promise<void> {
   await expect(page.locator("[data-table-node]").first()).toBeVisible();
 }
 
-const linkedFileNow = async (page: Page) =>
-  lockedAndNamed(await readDeviceFile(page, "blog.dbts.json"));
+/** The linked file; null while it cannot be read, so that a poll asks again and does not end. */
+const linkedFileNow = async (page: Page) => {
+  const fileText = await readDeviceFile(page, "blog.dbts.json");
+  return fileText === null ? null : lockedAndNamed(fileText);
+};
 
 for (const side of sides) {
   test(`DM-12.1 DM-12.3 the File menu and the mark beside the save status lock and unlock (${side})`, async ({
@@ -219,7 +222,7 @@ test("DM-12.3 a locked diagram's file is locked in another browser, which unlock
   await expectFileMenu(otherPage, { enabled: [/^Export/], disabled: [/^Import/] });
   await unlockButton(otherPage).click();
   await expect(lockMark(otherPage)).toHaveCount(0);
-  await expect.poll(async () => (await linkedFileNow(otherPage)).isLocked).toBe(false);
+  await expect.poll(async () => (await linkedFileNow(otherPage))?.isLocked).toBe(false);
   await renameDiagram(otherPage, "Company blog");
   await otherContext.close();
 });

@@ -125,7 +125,7 @@ export const saveAsDialog = (page: Page) => page.getByRole("dialog", { name: "Sa
 
 /**
  * Save (Mod+S) in this browser. A diagram never saved opens Save as first (PG-11.3), where Browser
- * is chosen.
+ * is chosen. Done is what the save status says: the message can still be that of a save just before.
  */
 export async function saveInBrowser(page: Page) {
   await page.keyboard.press("ControlOrMeta+s");
@@ -137,6 +137,7 @@ export async function saveInBrowser(page: Page) {
     await expect(saveAsDialog(page)).toBeHidden();
   }
   await expect(savedMessage.first()).toBeVisible();
+  await expect(page.getByTestId("saved-state")).toHaveText(/^saved/);
 }
 
 /**

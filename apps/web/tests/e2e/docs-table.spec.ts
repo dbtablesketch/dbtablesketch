@@ -2,10 +2,10 @@
 // design preview's sample and of a diagram saved in this browser.
 import { readFileSync } from "node:fs";
 
-import AxeBuilder from "@axe-core/playwright";
 import type { Diagram } from "@dbtablesketch/core-protocol";
 import { expect, test, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { appOrigin } from "../../playwright.config";
 
 import { pressTab } from "./browser-abilities";

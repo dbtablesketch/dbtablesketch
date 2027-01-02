@@ -541,6 +541,15 @@ export async function openFixtureFile(
   await expect(page.getByTestId("drawing-progress")).toHaveCount(0);
 }
 
+/** The preview has no memory summary (PF-02.1), so the real editor is compared without its own. */
+async function withoutMemorySummary(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const layoutKey = "dbtablesketch.editor-layout";
+    const layout = JSON.parse(localStorage.getItem(layoutKey) ?? "{}") as object;
+    localStorage.setItem(layoutKey, JSON.stringify({ ...layout, isMemorySummaryShown: false }));
+  });
+}
+
 /**
  * Opens the real editor on the sample's fixture with the view the preview has: the same zoom,
  * and the diagram's origin at the same fraction of a pixel, so every rectangle maps to the
@@ -560,6 +569,7 @@ export async function openRealEditor(
     await withOptimizedView(page);
   }
   await withoutFileSystemAccess(page);
+  await withoutMemorySummary(page);
   await openFixtureFile(page, sampleId);
   await closeIssuesPanel(page);
   await page.waitForTimeout(300);

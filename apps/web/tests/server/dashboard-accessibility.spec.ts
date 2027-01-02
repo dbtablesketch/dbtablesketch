@@ -3,9 +3,9 @@
 // visible; the menu opens with Enter or Shift+F10 and works with the arrow keys; and axe finds no
 // violations on the dashboard, its first-use state, its menus and its dialogs, in light and dark
 // (as TH-04.4). Each test starts its own fresh server (server-fixture.ts).
-import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 
+import { AxeBuilder } from "../e2e/axe-builder";
 import { setUpThroughApi } from "./account-steps";
 import { cardGrid, cardOf, storeDiagram } from "./dashboard-pages";
 import { expect, test } from "./server-fixture";

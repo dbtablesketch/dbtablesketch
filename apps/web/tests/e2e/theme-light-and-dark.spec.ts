@@ -1,9 +1,9 @@
 // TH-01.1 (follows the system theme, View > Theme, remembered) and TH-01.2 (contrast in both
 // themes, measured with axe's color-contrast rule). The unit test `lib/theme/theme-contrast.test.ts`
 // computes every palette pair's ratio; these tests check what the browser draws.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { AxeBuilder } from "./axe-builder";
 import { basePath } from "../../playwright.config";
 import { generateDiagram, openDiagramFile, tableNode } from "./canvas-diagrams";
 import { minutesAgo, saveDiagramsInBrowser } from "./browser-storage";

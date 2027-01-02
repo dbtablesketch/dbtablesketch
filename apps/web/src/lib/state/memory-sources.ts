@@ -20,6 +20,12 @@ export type MemorySources = {
   setRepeat(run: () => void, milliseconds: number): number;
   /** `clearInterval`. */
   clearRepeat(handle: number): void;
+  /** Whether the tab is in the background. */
+  isHidden(): boolean;
+  /** Calls back when the tab goes to the background or comes back; returns what stops it. */
+  listenToVisibility(onChange: () => void): () => void;
+  /** Calls back when the person moves the pointer, scrolls or presses a key; returns what stops it. */
+  listenToInput(onInput: () => void): () => void;
 };
 
 /** `performance.memory` and `navigator.deviceMemory` are not in the standard types. */
@@ -62,6 +68,26 @@ async function estimateStorage(): Promise<StorageReading | null> {
   }
 }
 
+function listenToVisibility(onChange: () => void): () => void {
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+}
+
+const inputEvents = ["pointerdown", "pointermove", "wheel", "keydown"] as const;
+
+function listenToInput(onInput: () => void): () => void {
+  // While capturing, since the canvas and the dialogs keep some of them for themselves.
+  const options = { capture: true, passive: true };
+  for (const name of inputEvents) {
+    window.addEventListener(name, onInput, options);
+  }
+  return () => {
+    for (const name of inputEvents) {
+      window.removeEventListener(name, onInput, options);
+    }
+  };
+}
+
 export const browserMemorySources: MemorySources = {
   readJsHeap,
   readDeviceMemoryGigabytes,
@@ -70,4 +96,7 @@ export const browserMemorySources: MemorySources = {
   cancelFrame: (handle) => cancelAnimationFrame(handle),
   setRepeat: (run, milliseconds) => window.setInterval(run, milliseconds),
   clearRepeat: (handle) => window.clearInterval(handle),
+  isHidden: () => document.hidden,
+  listenToVisibility,
+  listenToInput,
 };
