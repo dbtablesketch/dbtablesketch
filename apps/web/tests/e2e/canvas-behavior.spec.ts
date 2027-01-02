@@ -1860,6 +1860,7 @@ for (const side of sides) {
       // A hand-shaped line of the sample offers Reset line before.
       const shapedLineId = "shipments.order_id->orders.id";
       await page.keyboard.press("Shift+1");
+      await waitUntilStill(page.locator("[data-table-node]").first());
       const shapedSpot = await exposedLinePoint(page, shapedLineId);
       await page.mouse.click(shapedSpot.x, shapedSpot.y, { button: "right" });
       await expect(menu.getByRole("menuitem", { name: /^Reset line/ })).toBeVisible();
