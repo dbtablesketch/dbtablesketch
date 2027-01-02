@@ -529,3 +529,8 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   and the test's poll asks again after a null, where a `TypeError` ended it before. No browser has run it yet.
 - 2027-01-02: `platforms.yml` no longer starts on a push to `feat/every-platform`: it is on `develop` now, so it can be
   started by hand on any branch.
+- 2027-01-02: PF-04.1 failed in about one of five runs: the page unpacked the render data of a picture in one message, and the
+  garbage collector's steps came along (59 of 70 ms). The largest was the outline that `renderInParts` asks for first: 1.6 MB
+  for 2,000 tables and 4,000 lines. The core's worker now posts such an answer in parts of at most 123 KB, each a task of its
+  own, and `worker-transport.ts` hands on the whole (`render-answer-parts.ts`). The core, the protocol, the limit and what the
+  test counts are the same. Unit tests show the same data and SVG as in one message; the `performance` job has not run on it.

@@ -212,6 +212,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - In Safari, a pinch on the trackpad zooms the canvas around the pointer. Before, it zoomed the whole page.
 - Tab from a table that has just come into view always reaches its comment icon. Before, it could skip it on a Mac.
 - When you open a very large diagram, the note about drawing stays until the last table in view is there.
+- On a server, typing in a very large diagram no longer stops for a moment while the app prepares its picture.
 - In Safari, a click on the mark of folded code opens it again.
 - In Safari, a text you write while presenting stays where you typed it. Before, it jumped up a line, and a double-click or the Move tool missed it.
 - In Safari, Option+Tab goes from table to table in reading order, as Tab does in other browsers, and leaves out none that is out of view.
