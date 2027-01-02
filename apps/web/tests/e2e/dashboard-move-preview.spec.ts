@@ -3,6 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { openMenuWithEnter } from "./browser-abilities";
 import { expectNoAxeViolationsInBothThemes } from "./shared-view-pages";
 
 const previewAddress = `${basePath}/design-preview/places`;
@@ -10,7 +11,7 @@ const card = (page: Page, position: number) =>
   page.locator(`[data-dashboard-diagram="sample-${position}"]`);
 
 async function openCardMenu(page: Page, position: number): Promise<void> {
-  await card(page, position).getByRole("button", { name: "Diagram actions" }).press("Enter");
+  await openMenuWithEnter(card(page, position).getByRole("button", { name: "Diagram actions" }));
   await expect(page.getByRole("menu")).toBeVisible();
 }
 

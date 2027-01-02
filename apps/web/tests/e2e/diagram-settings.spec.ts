@@ -172,6 +172,9 @@ test("DM-05.1 the real editor's dialog shows the same fields as the preview", as
 test("DM-05.2 Apply writes every field as one undo step, unsaved until saved, and back after a reload", async ({
   page,
 }) => {
+  // One story: each step needs the values the one before it wrote. On a busy Mac of GitHub's, where every
+  // step took a second or more, 30 seconds were over at the first Apply.
+  test.slow();
   await openSavedShopEditor(page, "real");
   const title = page.getByTestId("editor-title");
   // Autosave off (PG-17.2), so the unsaved state stays until Save.

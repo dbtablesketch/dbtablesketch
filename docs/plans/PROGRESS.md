@@ -562,3 +562,8 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   check holds complete), axe on the tour's steps (90 of 90 s), the tour that keeps nothing, the locked diagram and the
   read-only tab, axe on the list of changes, and Show other cursors. Three that are one story each have more time (RT-02.4
   twice, RT-07.7). Branch `test/long-tests` (#1603), for 1.0.0; no browser and no type check has run on it yet.
+- 2027-01-02: The two WebKit timeouts of Platforms 53287762286, read from their traces. DM-06.5: the test pressed Enter in the
+  same moment as the card's button got the focus; WebKit scrolls to it a moment later, and not once the menu has the focus, so
+  the menu opened below the window. A person's button is in view first. `openMenuWithEnter` (`browser-abilities.ts`) waits for
+  that, in TM-06.4 too. DM-05.2: nothing hung; every step took a second or more on a busy Mac, and its retry 6.5 s in all. It
+  has more time now. Branch `test/long-tests` (#1603); no browser and no type check has run on it yet.

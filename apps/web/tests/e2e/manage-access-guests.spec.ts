@@ -3,6 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { openMenuWithEnter } from "./browser-abilities";
 import {
   checkGuestsWithAxe,
   checkRefusedEmail,
@@ -73,14 +74,14 @@ test("TM-06.4 the preview's Shared with me has Leave, which asks first", async (
 
   const menuButton = cards.first().getByRole("button", { name: "Diagram actions" });
   const question = page.getByRole("dialog", { name: "Leave Billing?" });
-  await menuButton.press("Enter");
+  await openMenuWithEnter(menuButton);
   await page.getByRole("menuitem", { name: "Leave" }).click();
   await expectNoAxeViolationsInBothThemes(page, "the question before leaving");
   await question.getByRole("button", { name: "Cancel" }).click();
   await expect(question).toHaveCount(0);
   await expect(menuButton).toBeFocused();
 
-  await menuButton.press("Enter");
+  await openMenuWithEnter(menuButton);
   await page.getByRole("menuitem", { name: "Leave" }).click();
   await question.getByRole("button", { name: "Leave" }).click();
   await expect(cards.locator("[data-diagram-name]")).toHaveText(["Online shop"], {
