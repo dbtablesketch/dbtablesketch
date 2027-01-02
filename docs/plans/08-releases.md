@@ -241,6 +241,10 @@ Each step ends with what shows that it worked.
 2. **The fold.** The features that were in that beta become Accepted in
    `docs/plans/acceptance/README.md`, on a `docs/*` branch merged into
    `develop`. `bun scripts/release/release.ts finished-features` says what is left
+   **Shorter, when everything but the beta is done:** the same commit goes onto the beta's own branch
+   `release/vX.Y.Z-beta.N` before its checks start, so one CI run on `develop` does for both. The
+   table is then some hours ahead of the release. Prepare release refuses `stable` until the beta
+   has its tag, and `scripts/roadmap/sync.ts` waits for it too
 3. **Prepare release.** `gh workflow run release-prepare.yml --ref develop -f bump=stable -f dry_run=true`,
    once CI on `develop` has passed. It refuses with the list of unfinished
    features, or prints the version, the notes and the pull request. Then with

@@ -264,7 +264,7 @@ in [HISTORY.md](HISTORY.md).
   Firefox and Safari's engine (#1603, pull request #1608, `tasks/every-platform/`). It has `fix:` commits, and a stable is
   refused while a `feat:` or `fix:` commit came after the newest beta. So the last beta is the one that has #1608 in it;
   a beta before that is not the last. It is made with
-  `major`, so that it is `1.0.0-beta.1` and not one more of 0.1.0. #1608 also opens DM-01 and SV-06 again and adds DR-08.8 to DR-08.10.
+  `major`, so that it is `1.0.0-beta.1` and not one more of 0.1.0. This branch goes onto that release's branch. #1608 also opens DM-01 and SV-06 again and adds DR-08.8 to DR-08.10.
 - **For the owner, nothing waits**: a file ending of one part (such as `.dbts`) beside `.dbts.json`,
   since a double click on `orders.dbts.json` cannot open the installed app in Chromium (asked
   2027-01-01; proposed for after 1.0.0; the Handoff of `archive/offline-app/`).
