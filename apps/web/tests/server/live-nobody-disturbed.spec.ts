@@ -60,6 +60,22 @@ async function deleteTable(page: Page, tableId: string): Promise<void> {
   await expect(card(page, tableId)).toHaveCount(0);
 }
 
+/** Where it comes to rest: a dropped table can snap to the grid a frame after the pointer is released. */
+async function restingBoxOf(locator: Locator) {
+  let box = { x: Number.NaN, y: Number.NaN };
+  await expect
+    .poll(
+      async () => {
+        const earlierBox = box;
+        box = await boxOf(locator);
+        return box.x === earlierBox.x && box.y === earlierBox.y;
+      },
+      { intervals: [100] },
+    )
+    .toBe(true);
+  return box;
+}
+
 async function storedColumnName(page: Page, columnId: string): Promise<string | undefined> {
   const { document } = await storedDocument(page);
   const columns = document.schema.tables.flatMap((table) => table.columns);
@@ -144,7 +160,7 @@ test("RT-01.8 a table being dragged goes on and ends where the person lets go", 
 
   await page.mouse.move(pointer.x + 48, pointer.y - 120, { steps: 5 });
   await page.mouse.up();
-  const released = await boxOf(card(page, "archived_orders"));
+  const released = await restingBoxOf(card(page, "archived_orders"));
   expect(released.y).toBeLessThan(held.y - 30);
   await expect
     .poll(async () => {

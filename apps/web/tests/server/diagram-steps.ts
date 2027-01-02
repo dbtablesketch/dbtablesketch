@@ -32,7 +32,8 @@ export async function storeOnlineShop(page: Page): Promise<void> {
 /** Opens the stored online shop in the page's editor, saved. */
 export async function openOnlineShop(page: Page, diagramName = "Online shop"): Promise<void> {
   await page.goto(`/d/${onlineShopId}`);
-  await expect(page.getByTestId("editor-title")).toHaveText(diagramName);
+  // A shared Mac that runs other tests beside it can take more than the usual 5 seconds to start the app.
+  await expect(page.getByTestId("editor-title")).toHaveText(diagramName, { timeout: 15_000 });
   await expect(page.getByTestId("saved-state")).toHaveText(/^saved /);
 }
 
