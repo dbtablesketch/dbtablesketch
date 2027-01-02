@@ -552,3 +552,27 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2027-01-02: Undo right after quick arrow keys (#1626), branch `fix/undo-after-nudge`, for one more beta before 1.0.0: moves and
   width steps that wait their turn count as pending from the key press (`keepPending` in `core-session.svelte.ts`), so undo, redo,
   leaving and live editing wait for them. TH-04.3 on macOS (Platforms) has to show it once more.
+- 2027-01-02: MC-08.3 failed on macOS (Platforms 53301274694): the editor stores its view 300 ms after the canvas stops moving,
+  and a fast machine read the storage to compare with sooner. `waitUntilViewIsStored` (`version-pages.ts`) waits until the
+  stored view is the one on screen, in all seven tests that compare the whole storage; the design preview stores none and does
+  not wait. The app was right. Branch `test/view-saved-first` (#1603), for 1.0.0-beta.2; no browser has run it yet.
+- 2027-01-02: DM-12.3, a locked diagram exported in every format, ran into its 30 s twice in Firefox on Linux (Platforms
+  53301274694). Nothing hung: 14 exports in one test are too many for a slow machine. Every test over 70% of its limit in the
+  platform runs is split, without dropping a check: the exports (`formatParts`, five formats each, from a list that the type
+  check holds complete), axe on the tour's steps (90 of 90 s), the tour that keeps nothing, the locked diagram and the
+  read-only tab, axe on the list of changes, and Show other cursors. Three that are one story each have more time (RT-02.4
+  twice, RT-07.7). Branch `test/long-tests` (#1603), for 1.0.0; no browser and no type check has run on it yet.
+- 2027-01-02: The two WebKit timeouts of Platforms 53287762286, read from their traces. DM-06.5: the test pressed Enter in the
+  same moment as the card's button got the focus; WebKit scrolls to it a moment later, and not once the menu has the focus, so
+  the menu opened below the window. A person's button is in view first. `openMenuWithEnter` (`browser-abilities.ts`) waits for
+  that, in TM-06.4 too. DM-05.2: nothing hung; every step took a second or more on a busy Mac, and its retry 6.5 s in all. It
+  has more time now. Branch `test/long-tests` (#1603); no browser and no type check has run on it yet.
+- 2027-01-02: The list of types in Diagram settings shrank to a strip beside the length field of a type such as `varchar`
+  (#1629), in every beta: the field had `w-28` and, from the dialog's shared classes, `w-full`, which won. Each field has its
+  own width now, in the one component that the preview and the real editor share. A search of the app and the website found the same mistake
+  nowhere else. DM-05.1 has a test for it on both, at 1280 and 360 px. Branch `test/long-tests`, for 1.0.0-beta.2; no
+  browser and no type check has run on it yet.
+- 2027-01-02: NV-10.4 at 360 px failed twice on macOS (Platforms 53307507007): the canvas glided back after the relationship
+  step, and the code step, which takes the canvas away on a phone, cut the glide off (#1630). It goes back at once now,
+  with no wait, and `showView` notes the view also while the canvas is away. Branch `fix/tour-zoom`, for 1.0.0-beta.2; its unit
+  tests pass here, and no browser and no type check has run on it yet.

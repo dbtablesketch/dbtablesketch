@@ -26,6 +26,7 @@ import {
   replaceVersionDocument,
   tagVersion,
   versionBar,
+  waitUntilViewIsStored,
 } from "./version-pages";
 
 // Edits stay unsaved until the test saves.
@@ -74,12 +75,7 @@ test("VH-03.2 the page stores nothing, and the diagram stays editable in its own
   page,
 }) => {
   await openTaggedBlog(page);
-  // The editor saves its view shortly after it stops moving.
-  await expect
-    .poll(() =>
-      page.evaluate((key) => localStorage.getItem(key), `dbtablesketch.viewport.${blogId}`),
-    )
-    .not.toBeNull();
+  await waitUntilViewIsStored(page, blogId);
   const storageBefore = await readWholeBrowserStorage(page);
   const versionPage = await openVersionPreview(page, "First draft");
   await expectVersionCanBeLookedAt(versionPage, usersTable);

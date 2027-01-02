@@ -230,7 +230,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - The text of a red button, such as Delete, is easier to read while the pointer is on it.
 - A redo pressed right after an undo is no longer lost when the undo has not finished yet.
 - Undo pressed right after quick arrow keys takes back the whole move, and the same for the steps of a table's width. Before, on a slow computer, the table could stay where the last key put it.
-- After Take the tour the canvas is at the zoom it had before. On a slow computer with a small window it could be a little larger.
+- After Take the tour the canvas is where it was before, at the same zoom, however quickly you go through the steps. Before, in a small window, it could stay at another place and zoom.
 - SQL of a PostgreSQL diagram that you switched to MySQL or MariaDB runs there: defaults for UUIDs, foreign keys over several columns, sample times and checks are written as those databases take them.
 - SQL of a diagram that you switched between any other two databases runs there too. What the new database does not take is left out, and a comment says why.
 - SQL export for MySQL puts the defaults of `text` and `json` columns, `CURRENT_DATE` and `CURRENT_TIME` in parentheses, which MySQL needs. Laravel and AdonisJS migrations do too.
@@ -245,3 +245,4 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - A new name from the list of diagrams is no longer undone by another tab that has the diagram open.
 - While presenting, the view scrolls when you draw or move a drawing near its edge.
 - In the browser app, the logo on the list of diagrams and on the Tools pages leads back to the website.
+- In Diagram settings, the list of types under Default column type keeps its width when you choose a type with a length, such as `varchar`. Before, it shrank to a narrow strip, and the field for the length took the whole row.

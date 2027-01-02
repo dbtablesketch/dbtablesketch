@@ -1,6 +1,6 @@
 // What not every browser has. A test that needs it skips itself through these, so the report of
 // platforms.yml names it with the reason.
-import { test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 export function browserNameOf(context: BrowserContext): string {
   // A context with a profile of its own has no browser; only Chromium's tests open one.
@@ -18,6 +18,17 @@ export const isWebKit = (page: Page) => browserNameOf(page.context()) === "webki
 export async function pressTab(page: Page, direction: "forward" | "backward" = "forward") {
   const option = isWebKit(page) ? "Alt+" : "";
   await page.keyboard.press(`${option}${direction === "backward" ? "Shift+" : ""}Tab`);
+}
+
+/**
+ * Opens a menu with Enter on its button, once the button is in view as it is for a person. WebKit scrolls
+ * to what got the focus a moment later, and not at all when a menu has taken the focus by then: the menu
+ * then opens at its button below the window and stays there.
+ */
+export async function openMenuWithEnter(menuButton: Locator): Promise<void> {
+  await menuButton.focus();
+  await expect(menuButton).toBeInViewport();
+  await menuButton.press("Enter");
 }
 
 /**

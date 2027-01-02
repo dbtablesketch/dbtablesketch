@@ -28,7 +28,7 @@ import {
   withoutFileSystemAccess,
 } from "./diagram-files";
 import { autosaveOffStorageState } from "./first-visit-answered";
-import { readWholeBrowserStorage } from "./version-pages";
+import { readWholeBrowserStorage, waitUntilViewIsStored } from "./version-pages";
 
 test.use({
   viewport: { width: 1600, height: 1000 },
@@ -86,6 +86,7 @@ test("PR-03.6 AI-07.3 nothing is changed or stored while it is open, and Close b
   const view = page.locator(".svelte-flow__viewport");
   const viewBefore = await view.getAttribute("style");
   const savedBefore = await savedState(page).innerText();
+  await waitUntilViewIsStored(page, blogId);
   const storageBefore = await readWholeBrowserStorage(page);
 
   for (const leave of [() => closeReview(page).click(), () => page.keyboard.press("Escape")]) {

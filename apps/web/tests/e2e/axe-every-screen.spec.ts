@@ -395,6 +395,15 @@ test.describe("axe on every screen", () => {
     await compareView(page, "List").click();
     await expect(changeList(page)).toBeVisible();
     await inBothThemes(page, () => expectNoAxeViolations(page, "the list of changes"));
+  });
+
+  test("TH-04.4 the list of changes with unchanged tables on the design preview", async ({
+    page,
+  }) => {
+    await page.goto(`${basePath}/d/online-shop?compare=first-draft`);
+    await expectComparison(page, "First draft");
+    await compareView(page, "List").click();
+    await expect(changeList(page)).toBeVisible();
     await showUnchanged(page).check();
     await inBothThemes(page, () => expectNoAxeViolations(page, "the list with unchanged tables"));
   });

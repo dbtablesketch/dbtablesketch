@@ -306,10 +306,18 @@ export class ViewportState {
     this.followArea(area);
   }
 
-  /** Goes back to a view of `viewToKeep`, whatever size the canvas had then. */
+  /**
+   * Goes back at once to a view of `viewToKeep`, whatever size the canvas had then. It is noted here
+   * too: a canvas that is away, or leaves the page before it has moved, comes back at this view.
+   */
   showView(view: Viewport): void {
     this.noteOwnMove();
-    this.#goTo(view);
+    this.update(view);
+    if (this.#driver === null) {
+      clearTimeout(this.#saveTimer ?? undefined);
+      this.#save();
+    }
+    this.#jump(view);
   }
 
   /** Shows all of what the followed person sees, as large as it fits, in the middle (RT-08.2). */

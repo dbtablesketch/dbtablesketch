@@ -4,7 +4,7 @@
 // hides comments for everyone who opens the diagram.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { openSample, sides } from "./canvas-behavior-pages";
+import { boxOf, openSample, sides } from "./canvas-behavior-pages";
 import { tableNode } from "./canvas-diagrams";
 import {
   addColumnTo,
@@ -169,9 +169,41 @@ test("DM-05.1 the real editor's dialog shows the same fields as the preview", as
   expect(await readShownSettings(dialog)).toEqual(savedShopSettings);
 });
 
+for (const side of sides) {
+  test(`DM-05.1 the list of column types is wider than the params field beside it, and takes the mouse (${side})`, async ({
+    page,
+  }) => {
+    await openSample(page, side);
+    const dialog = await openDiagramSettings(page);
+    const columnType = dialog.getByRole("combobox", { name: "Default column type" });
+    const params = dialog.getByRole("textbox", { name: "Default column type params" });
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      await columnType.selectOption("varchar");
+      await expect(params).toBeVisible();
+      // The mouse reaches the list where a person aims, at the type's name, once the dialog stands still;
+      // the open list itself is the system's.
+      await columnType.click({ trial: true, position: { x: 40, y: 18 } });
+      const listBox = await boxOf(columnType);
+      const paramsBox = await boxOf(params);
+      expect(listBox.width, `at ${width} px`).toBeGreaterThan(paramsBox.width);
+      // Beside each other, the list first.
+      expect(listBox.x + listBox.width).toBeLessThanOrEqual(paramsBox.x);
+      expect(Math.abs(listBox.y - paramsBox.y)).toBeLessThanOrEqual(1);
+
+      await columnType.selectOption("bigint");
+      await expect(columnType).toHaveValue("bigint");
+      await expect(params).toHaveCount(0);
+    }
+  });
+}
+
 test("DM-05.2 Apply writes every field as one undo step, unsaved until saved, and back after a reload", async ({
   page,
 }) => {
+  // One story: each step needs the values the one before it wrote. On a busy Mac of GitHub's, where every
+  // step took a second or more, 30 seconds were over at the first Apply.
+  test.slow();
   await openSavedShopEditor(page, "real");
   const title = page.getByTestId("editor-title");
   // Autosave off (PG-17.2), so the unsaved state stays until Save.

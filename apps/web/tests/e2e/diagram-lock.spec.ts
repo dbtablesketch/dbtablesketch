@@ -102,16 +102,25 @@ test("DM-12.1 DM-12.3 a browser diagram is locked with its unsaved changes, and 
   await lockAndReload(page);
 });
 
-test("DM-12.1 DM-12.3 a locked diagram is only looked at, on the canvas and in the code", async ({
-  page,
-}) => {
+/** The online shop, saved in this browser and locked. */
+async function openLockedShop(page: Page): Promise<void> {
   await openSample(page, "real");
   await saveInBrowser(page);
   await lockDiagram(page);
   await expect(unlockButton(page)).toBeVisible();
   // The message of the save lies over the canvas for a while.
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15_000 });
+}
+
+test("DM-12.1 DM-12.3 a locked diagram is only looked at on the canvas", async ({ page }) => {
+  await openLockedShop(page);
   await expectCanvasCannotBeEdited(page);
+});
+
+test("DM-12.1 DM-12.3 a locked diagram is only looked at in the code and the File menu, and axe finds nothing", async ({
+  page,
+}) => {
+  await openLockedShop(page);
   await expectCodeCannotBeTyped(page);
   await expectFileMenu(page, {
     enabled: [/^Save as/, /^Export/, /^Make a copy/, /^Tag a version/, /^Version history/],

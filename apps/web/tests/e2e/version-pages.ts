@@ -11,6 +11,7 @@ import {
 
 import { idleBackspace } from "./browser-abilities";
 import { boxOf, card, clickHeader, emptyCanvasPoint, header } from "./canvas-behavior-pages";
+import { canvasViewport } from "./canvas-diagrams";
 import { chooseFileMenuItem } from "./diagram-files";
 
 export const historyTab = (page: Page) => page.getByRole("tabpanel", { name: "History" });
@@ -201,6 +202,36 @@ export async function expectVersionCannotBeEdited(
   await expect(versionPage.getByTestId("zoom-level")).toHaveText(zoomLevel ?? "");
   await expect(drawnTables(versionPage)).toHaveCount(tableCount);
   expect(await tableOffset(versionPage, tableIds)).toEqual(offset);
+}
+
+/**
+ * Waits until the real editor has stored where its canvas looks, which it does shortly after the
+ * canvas stops moving. A view stored before a later move is not enough, so the stored one is compared
+ * with the one on screen. For a test that compares the whole storage, before it is read the first time.
+ */
+export async function waitUntilViewIsStored(page: Page, diagramId: string): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const storedText = await page.evaluate(
+          (key) => localStorage.getItem(key),
+          `dbtablesketch.viewport.${diagramId}`,
+        );
+        if (storedText === null) {
+          return false;
+        }
+        const stored = JSON.parse(storedText) as { x: number; y: number; zoom: number };
+        const shown = await canvasViewport(page);
+        // The browser rounds the numbers of a transform.
+        return (
+          Math.abs(stored.x - shown.x) < 0.1 &&
+          Math.abs(stored.y - shown.y) < 0.1 &&
+          Math.abs(stored.zoom - shown.zoom) < 0.0001
+        );
+      },
+      { message: "the view on screen is stored" },
+    )
+    .toBe(true);
 }
 
 /**

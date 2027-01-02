@@ -44,6 +44,8 @@ test("RT-02.4 a cursor has its person's name, which goes after a while until the
   browser,
   server,
 }) => {
+  // Two editors with their code open and the wait until the name goes, which is what the test is about.
+  test.slow();
   const { ada, bea } = await openCodeForBoth({ page, request, browser, origin: server.origin });
   const ordersLine = await tableLine(ada.page, "orders");
   // Nobody has a cursor before they were in the code.
@@ -94,6 +96,8 @@ test("RT-02.4 a cursor in code that is only typed is where that is typed, and be
   browser,
   server,
 }) => {
+  // Two editors with their code open, and every step needs the one before it.
+  test.slow();
   const { ada, bea } = await openCodeForBoth({ page, request, browser, origin: server.origin });
   const ordersLine = await tableLine(ada.page, "orders");
   await putCursorBehind(bea.page, ordersLine);
@@ -176,6 +180,21 @@ test("RT-02.9 Show other cursors hides pointers and cursors in this browser, not
   await expect(codeCursors(bea.page)).toHaveCount(0);
   await expect(avatarNamed(bea.page, `${admin.name}, editing`)).toBeVisible();
   await expect(bea.page.locator("[data-other-selection]")).toHaveCount(outlineCount);
+  await ada.page.context().close();
+});
+
+test("RT-02.9 Show other cursors stays off after a reload, until it is turned on again", async ({
+  page,
+  request,
+  browser,
+  server,
+}) => {
+  const { ada, bea } = await openCodeForBoth({ page, request, browser, origin: server.origin });
+  await selectTable(ada.page, "users");
+  await putCursorBehind(ada.page, await tableLine(ada.page, "orders"));
+  await expect(codeCursors(bea.page)).toHaveCount(1);
+  await toggleOtherCursors(bea.page);
+  await expect(codeCursors(bea.page)).toHaveCount(0);
 
   await bea.page.reload();
   await expect(avatarNamed(bea.page, `${admin.name}, editing`)).toBeVisible();

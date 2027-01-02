@@ -17,6 +17,8 @@ import { expectNoAxeViolationsInBothThemes } from "./shared-view-pages";
 import { chooseTemplate } from "./start-page-pages";
 
 const stepTotal = 9;
+/** How many steps one axe test looks at: all of them in one come close to its time limit. */
+const stepsInAxeTest = 3;
 
 /**
  * A collapsed table of the editor behind the tour: it shows "9 cols" and is named "9 columns", which axe
@@ -154,26 +156,33 @@ test("NV-10.6 with reduced motion no step moves: the canvas is at its place at o
 });
 
 for (const width of [360, 1440]) {
-  test(`NV-10.6 axe finds no violations on any step in both themes at ${width} px`, async ({
-    page,
-  }) => {
-    // Eighteen looks at a page with an editor on it.
-    test.slow();
-    await page.setViewportSize({ width, height: 800 });
-    await openTour(page);
-    for (let stepIndex = 0; stepIndex < stepTotal; stepIndex++) {
-      await expectStepAtItsControl(page, stepIndex, stepTotal);
-      await expectNoAxeViolationsInBothThemes(
-        page,
-        `the step "${stepTitles[stepIndex]}"`,
-        false,
-        collapsedTable,
-      );
-      await tourButton(page, stepIndex === stepTotal - 1 ? "Finish" : "Next").click();
-    }
-    await expect(tourEnd(page)).toBeVisible();
-    await expectNoAxeViolationsInBothThemes(page, "the end of the tour", false, collapsedTable);
-  });
+  for (let firstStep = 0; firstStep < stepTotal; firstStep += stepsInAxeTest) {
+    const stepAfter = Math.min(firstStep + stepsInAxeTest, stepTotal);
+    test(`NV-10.6 axe finds no violations on the steps ${firstStep + 1} to ${stepAfter} in both themes at ${width} px`, async ({
+      page,
+    }) => {
+      // Six looks at a page with an editor on it, and two more at the tour's end.
+      test.slow();
+      await page.setViewportSize({ width, height: 800 });
+      await openTour(page);
+      for (let stepIndex = 0; stepIndex < stepAfter; stepIndex++) {
+        await expectStepAtItsControl(page, stepIndex, stepTotal);
+        if (stepIndex >= firstStep) {
+          await expectNoAxeViolationsInBothThemes(
+            page,
+            `the step "${stepTitles[stepIndex]}"`,
+            false,
+            collapsedTable,
+          );
+        }
+        await tourButton(page, stepIndex === stepTotal - 1 ? "Finish" : "Next").click();
+      }
+      if (stepAfter === stepTotal) {
+        await expect(tourEnd(page)).toBeVisible();
+        await expectNoAxeViolationsInBothThemes(page, "the end of the tour", false, collapsedTable);
+      }
+    });
+  }
 }
 
 test("NV-10.6 the start page and the editor load no file with the tour's code, which comes with its page", async ({

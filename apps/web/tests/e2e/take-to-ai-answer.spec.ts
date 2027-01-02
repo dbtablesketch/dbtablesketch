@@ -22,6 +22,7 @@ import {
   reviewCounts,
 } from "./change-review-pages";
 import { allowClipboard } from "./clipboard-steps";
+import { readFixture } from "./design-parity-pages";
 import { autosaveOffStorageState } from "./first-visit-answered";
 import {
   expectStep,
@@ -44,7 +45,7 @@ import {
   showChangesOf,
   takeToAiDialog,
 } from "./take-to-ai-pages";
-import { readWholeBrowserStorage } from "./version-pages";
+import { readWholeBrowserStorage, waitUntilViewIsStored } from "./version-pages";
 
 test.use({
   viewport: { width: 1600, height: 1000 },
@@ -173,6 +174,10 @@ for (const side of sides) {
     await openShop(page, side);
     const savedState = page.getByTestId("saved-state");
     const savedBefore = (await savedState.innerText()).split(" ")[0];
+    // The design preview stores no view.
+    if (side === "real") {
+      await waitUntilViewIsStored(page, readFixture("online-shop").diagram.id);
+    }
     const storageBefore = await readWholeBrowserStorage(page);
     await openTakeToAi(page);
     const textBefore = await readTakenText(page);
