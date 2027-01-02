@@ -605,3 +605,7 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   `dbtablesketch.untouched-diagrams`, goes through `storageName` as the others do, and was missing in the list of
   `storage-names.test.ts`. `top-bar-fit.spec.ts`: it locked a diagram that was never saved, so Save as rightly asked where
   (DM-12.1, PG-11.4) and covered the menu; it saves first now, as every other test that locks. Playwright has not run on it.
+- 2027-01-02: `openidconnect` 4.1.1 in place of 4.1.0 (#310), which brings `rsa` 0.10 with the timing fix of RUSTSEC-2023-0071
+  (Dependabot's alert 2). Nobody was at risk: the server only checks signatures with public keys. No code of ours changed.
+  A provider's RSA key may now have 1024 to 8192 bits, in place of up to 4096. The RSA check is tested by the sign-in with
+  Keycloak in `server e2e`; the fake provider of the Rust tests signs with ES256.
