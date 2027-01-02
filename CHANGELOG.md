@@ -6,6 +6,8 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ## [Unreleased]
 
+## [1.0.0] - 2027-01-02
+
 ### In short
 
 - **Draw a database or write it.** Tables, columns, relationships, groups and notes on a canvas, or the same diagram as DBML beside it. Each side follows the other.
