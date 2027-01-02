@@ -572,3 +572,7 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   own width now, in the one component that the preview and the real editor share. A search of the app and the website found the same mistake
   nowhere else. DM-05.1 has a test for it on both, at 1280 and 360 px. Branch `test/long-tests`, for 1.0.0-beta.2; no
   browser and no type check has run on it yet.
+- 2027-01-02: NV-10.4 at 360 px failed twice on macOS (Platforms 53307507007): the canvas glided back after the relationship
+  step, and the code step, which takes the canvas away on a phone, cut the glide off (#1630). It goes back at once now,
+  with no wait, and `showView` notes the view also while the canvas is away. Branch `fix/tour-zoom`, for 1.0.0-beta.2; its unit
+  tests pass here, and no browser and no type check has run on it yet.

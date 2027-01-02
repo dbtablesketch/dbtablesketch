@@ -37,9 +37,8 @@ export function createEditorTourStage({
   index,
 }: OpenEditor): TourStage {
   /**
-   * Where the canvas was before the tour moved it; kept until it is back there. Not the area it showed:
-   * right after another step the canvas may not have heard of its new size yet, and the area of the old
-   * size comes back at another zoom.
+   * Where the canvas was before the tour moved it; null while the tour has not. Not the area it showed,
+   * which comes back at another zoom once the canvas has another size.
    */
   let viewBefore: ReturnType<ViewportState["viewToKeep"]> | null = null;
   let latestMove = 0;
@@ -79,7 +78,6 @@ export function createEditorTourStage({
     },
 
     showRelationship() {
-      viewBefore ??= viewport.viewToKeep();
       return {
         ready: moveCanvas(() => {
           const linkedTableIds = index.tables
@@ -87,16 +85,17 @@ export function createEditorTourStage({
             .map(({ id }) => id);
           // At once: the bubble waits for it, and a glide would only keep it waiting.
           if (linkedTableIds.length > 0) {
+            viewBefore = viewport.viewToKeep();
             viewport.fitTo(index.boundsOf(linkedTableIds), true);
           }
         }),
         putBack() {
-          void moveCanvas(() => {
-            if (viewBefore !== null) {
-              viewport.showView(viewBefore);
-              viewBefore = null;
-            }
-          });
+          // At once, with no wait for the canvas's size: the next step may take the canvas away.
+          latestMove += 1;
+          if (viewBefore !== null) {
+            viewport.showView(viewBefore);
+            viewBefore = null;
+          }
         },
       };
     },

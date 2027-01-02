@@ -7,6 +7,7 @@ import { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
 import { LayoutState } from "#lib/state/layout-state.svelte.ts";
 import { SelectionState } from "#lib/state/selection-state.svelte.ts";
 import { ViewportState, type Viewport } from "#lib/state/viewport-state.svelte.ts";
+import type { RememberedValues } from "#lib/storage/remembered-values.ts";
 
 import { createEditorTourStage } from "./editor-tour-stage.ts";
 
@@ -16,14 +17,18 @@ const tableEntry = (name: string, x: number) =>
 const startView: Viewport = { x: 30, y: -40, zoom: 0.5 };
 
 /** An editor on a window of this width, whose canvas is at `startView`. */
-function openEditor(windowWidth: number, tables = ["customers", "orders", "payments"]) {
+function openEditor(
+  windowWidth: number,
+  tables = ["customers", "orders", "payments"],
+  rememberedValues: RememberedValues | null = null,
+) {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: windowWidth >= Number(/min-width: (\d+)px/.exec(query)?.[1]),
   }));
   const layout = new LayoutState({ rememberedValues: null });
   layout.isLeftPanelOpen = windowWidth >= 768;
   layout.isRightPanelOpen = windowWidth >= 1024;
-  const viewport = new ViewportState(null);
+  const viewport = new ViewportState(rememberedValues && "online-shop", null, rememberedValues);
   viewport.attach({
     setViewport: (view) => viewport.update(view),
     isLargeDiagram: () => false,
@@ -135,6 +140,65 @@ test("NV-10.4 the canvas goes back to its zoom when it hears of its size only af
   stage.restore();
   await waitForMoves();
   expect(viewOf(viewport)).toEqual(startView);
+});
+
+describe("a next step that takes the canvas away, as the code does on a phone", () => {
+  const viewBefore = { x: -500, y: 20, zoom: 0.25 };
+
+  /** An editor that remembers its view, on a canvas that glides: halfway after the first frame. */
+  function openGlidingEditor() {
+    const stored = new Map<string, string>();
+    const editor = openEditor(360, undefined, {
+      getItem: (name) => stored.get(name) ?? null,
+      setItem: (name, value) => void stored.set(name, value),
+      removeItem: (name) => void stored.delete(name),
+    });
+    const { viewport } = editor;
+    viewport.attach({
+      setViewport: (view, duration) => {
+        if (duration === 0) {
+          viewport.update(view);
+          return;
+        }
+        viewport.update({
+          x: (viewport.x + view.x) / 2,
+          y: (viewport.y + view.y) / 2,
+          zoom: (viewport.zoom + view.zoom) / 2,
+        });
+      },
+      isLargeDiagram: () => false,
+    });
+    viewport.update(viewBefore);
+    return editor;
+  }
+
+  test("NV-10.4 the canvas comes back where it was when it leaves right after the step", async () => {
+    const { viewport, stage } = openGlidingEditor();
+    await stage.show("relationship");
+    expect(viewport.zoom).not.toBeCloseTo(viewBefore.zoom, 5);
+    stage.restore();
+    viewport.attach(null);
+    await waitForMoves();
+    expect(viewport.restore()).toEqual(viewBefore);
+  });
+
+  test("NV-10.4 the canvas comes back where it was when it leaves a little later", async () => {
+    const { viewport, stage } = openGlidingEditor();
+    await stage.show("relationship");
+    stage.restore();
+    await waitForMoves();
+    viewport.attach(null);
+    expect(viewport.restore()).toEqual(viewBefore);
+  });
+
+  test("NV-10.4 the canvas comes back where it was when it had left before the step ended", async () => {
+    const { viewport, stage } = openGlidingEditor();
+    await stage.show("relationship");
+    viewport.attach(null);
+    stage.restore();
+    await waitForMoves();
+    expect(viewport.restore()).toEqual(viewBefore);
+  });
 });
 
 test("NV-10.4 a diagram whose tables were deleted has nothing to select or to move to", async () => {

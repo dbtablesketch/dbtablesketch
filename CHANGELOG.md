@@ -230,7 +230,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - The text of a red button, such as Delete, is easier to read while the pointer is on it.
 - A redo pressed right after an undo is no longer lost when the undo has not finished yet.
 - Undo pressed right after quick arrow keys takes back the whole move, and the same for the steps of a table's width. Before, on a slow computer, the table could stay where the last key put it.
-- After Take the tour the canvas is at the zoom it had before. On a slow computer with a small window it could be a little larger.
+- After Take the tour the canvas is where it was before, at the same zoom, however quickly you go through the steps. Before, in a small window, it could stay at another place and zoom.
 - SQL of a PostgreSQL diagram that you switched to MySQL or MariaDB runs there: defaults for UUIDs, foreign keys over several columns, sample times and checks are written as those databases take them.
 - SQL of a diagram that you switched between any other two databases runs there too. What the new database does not take is left out, and a comment says why.
 - SQL export for MySQL puts the defaults of `text` and `json` columns, `CURRENT_DATE` and `CURRENT_TIME` in parentheses, which MySQL needs. Laravel and AdonisJS migrations do too.
