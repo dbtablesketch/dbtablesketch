@@ -1,6 +1,8 @@
 // Steps of /settings/users (SV-10), shared by the design preview and the server build.
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { pressTab } from "./browser-abilities";
+
 export const userRows = (page: Page): Locator =>
   page.getByRole("list", { name: "Accounts" }).getByRole("listitem");
 export const userRow = (page: Page, name: string): Locator =>
@@ -72,7 +74,7 @@ export async function reachEndOf500ByKeyboard(
   expect(await userRows(page).count()).toBeLessThan(60);
 
   await expect(userMenuButton(page, people.first)).toBeFocused();
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(userMenuButton(page, people.second)).toBeFocused();
   await expect(userMenuButton(page, people.second)).toBeInViewport();
 }

@@ -2,6 +2,7 @@
 // works signed out, its links are the server's own, and only Save creates a diagram there.
 import type { Page } from "@playwright/test";
 
+import { readClipboardText } from "../e2e/clipboard-steps";
 import { readBrowserStorageText, watchRequestTexts } from "../e2e/diagram-links-pages";
 import { expectTablesInStatusBar } from "../e2e/import-dialog-pages";
 import { expectNoAxeViolations } from "../e2e/manage-access-pages";
@@ -63,9 +64,7 @@ test("AL-01.1 AL-01.2 AL-01.6 signed out, the page gives prompts for this server
     expect(link.startsWith(linkStart), link).toBe(true);
     await copyPromptButton(page).click();
     await expect(copyPromptButton(page)).toHaveText("Copied");
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      await promptText(page).inputValue(),
-    );
+    expect(await readClipboardText(page)).toBe(await promptText(page).inputValue());
   }
   expect(requestTexts).toEqual([]);
   for (const colorScheme of ["light", "dark"] as const) {

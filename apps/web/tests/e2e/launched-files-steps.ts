@@ -2,10 +2,13 @@
 // `launchWithFiles` named, as real handles of the browser's own file system (device-files.ts).
 import type { Page } from "@playwright/test";
 
+import { needsLaunchQueue } from "./browser-abilities";
+
 const launchedFilesKey = "e2e.launchedFiles";
 
 /** Gives every page of this tab the queue. Like the browser, it hands the files over after a reload too. */
 export async function useLaunchQueue(page: Page): Promise<void> {
+  needsLaunchQueue(page);
   await page.addInitScript((key) => {
     const counter = window as Window & { launchConsumerCount?: number };
     Object.defineProperty(window, "launchQueue", {

@@ -15,7 +15,7 @@ import {
   withOptimizedView,
 } from "./canvas-diagrams";
 import { basePath } from "../../playwright.config";
-import { exposedLinePoint, openSample } from "./canvas-behavior-pages";
+import { exposedLinePoint, openSample, waitUntilStill } from "./canvas-behavior-pages";
 import {
   downloadWithSaveAs,
   openBlogFromTheList,
@@ -496,6 +496,8 @@ test.describe("canvas", () => {
     await page.mouse.move(shipmentsHeader.x + 40, shipmentsHeader.y + 52, { steps: 8 });
     await page.mouse.up();
     await expect(line).not.toHaveAttribute("d", shapedPath!);
+    // The line follows the table, whose last steps may still be on their way.
+    await waitUntilStill(tableNode(page, "shipments"));
     const movedPath = (await line.getAttribute("d"))!;
 
     const savedText = await downloadWithSaveAs(page);

@@ -4,6 +4,7 @@
 import { expect, test } from "@playwright/test";
 
 import { clickHeader, groupHeaderPoint, openSample, sides } from "./canvas-behavior-pages";
+import { allowClipboard } from "./clipboard-steps";
 import {
   copyTaken,
   expectTakenText,
@@ -115,7 +116,7 @@ for (const side of sides) {
     page,
     context,
   }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await allowClipboard(context);
     await openSample(page, side);
     await openTakeToAi(page);
     await questionField(page).fill("Which tables do I need\nfor gift cards?");

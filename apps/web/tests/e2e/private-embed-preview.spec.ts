@@ -49,7 +49,8 @@ test("SH-05.3 the preview's private embed shows the diagram with the public embe
 test("SH-05.3 the preview's Sign in shows that a window is open", async ({ page }) => {
   await page.goto(previewAddress);
   await expectFrameMessage(page.mainFrame(), signInTitle);
-  await frameButton(page.mainFrame(), "Sign in").click();
+  // By key, since in Safari a clicked button has no focus that could go on.
+  await frameButton(page.mainFrame(), "Sign in").press("Enter");
   await expect(page.getByRole("status")).toHaveText("Go on in the window that opened.");
   await expect(frameButton(page.mainFrame(), "Show the window")).toBeFocused();
 });

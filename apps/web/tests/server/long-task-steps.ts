@@ -1,6 +1,13 @@
 // How long the main thread of a page was busy at a time, for the tests of what may not make it wait.
 import type { Page } from "@playwright/test";
 
+/**
+ * How long a task may be where no work shall be felt. Linux measures it, on every pull request too. The
+ * machines that CI has for the other systems are shared and run two browsers at once, and the same page has
+ * no long task there in one run and some of 100 ms in the next, so they only find what is far off.
+ */
+export const longestTaskMilliseconds = process.platform === "linux" ? 50 : 200;
+
 /** When a long task began, in the page's own time, and how long it took. */
 type LongTaskSpan = { startTime: number; duration: number };
 type LongFrame = { duration: number; description: string };

@@ -2,6 +2,7 @@
 // server build: the online shop in a team, seen by somebody who manages its access.
 import { expect, type Page } from "@playwright/test";
 
+import { pressTab } from "./browser-abilities";
 import { accessDialog, expectNoAxeViolations } from "./manage-access-pages";
 
 export type LevelName = "view" | "comment" | "edit" | "manage access";
@@ -84,7 +85,7 @@ export async function checkPeopleByKeyboard(page: Page, name: string): Promise<v
   await page.keyboard.press("Enter");
   await expect(levelChoice(page, name, "comment")).toBeFocused();
 
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(removeAccessButton(page, name)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(accessEntry(page, name)).toHaveCount(0);

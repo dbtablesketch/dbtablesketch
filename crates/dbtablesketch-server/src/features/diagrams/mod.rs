@@ -8,3 +8,4 @@ pub mod place;
 pub mod repository;
 pub mod routes;
 pub mod service;
+pub mod thumbnail_format;

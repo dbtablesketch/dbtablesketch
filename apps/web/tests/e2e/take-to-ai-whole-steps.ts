@@ -5,6 +5,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { readAnswerText } from "./answer-fixtures";
 import { nodePosition, tableNode } from "./canvas-diagrams";
+import { allowClipboard } from "./clipboard-steps";
 import {
   applyChanges,
   changeReview,
@@ -50,7 +51,7 @@ function idsNamedInAnswer(): string[] {
 
 /** Copies the text with a question, which has every id the answer needs, and pastes the answer. */
 export async function askAndPaste(page: Page): Promise<void> {
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(page.context());
   await openTakeToAi(page);
   await questionField(page).fill(question);
   await copyTaken(page).click();

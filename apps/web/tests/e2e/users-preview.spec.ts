@@ -127,6 +127,7 @@ test("SV-10.1 a next page that fails says so, and Try again brings it", async ({
     await expect(page.getByText("Could not load more accounts.")).toBeVisible({ timeout: 250 });
   }).toPass();
   await page.getByRole("button", { name: "Try again" }).press("Enter");
-  await expect(userCount(page)).toHaveText(/^\d{3} accounts loaded, more follow\.$/);
+  // 50 before; from there the list may go on to its end by itself.
+  await expect(userCount(page)).toHaveText(/^\d{3} accounts/);
   await expect(page.getByText("Could not load more accounts.")).toHaveCount(0);
 });

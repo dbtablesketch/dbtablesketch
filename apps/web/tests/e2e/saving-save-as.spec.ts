@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
 
+import { needsFilesOnDevice } from "./browser-abilities";
 import { readSavedDocumentText } from "./browser-storage";
 import { sides } from "./canvas-behavior-pages";
 import { putDeviceFile, readDeviceFile, useDeviceFiles } from "./device-files";
@@ -32,6 +33,8 @@ for (const side of sides) {
     test(`PG-11.1 File > Save as and Mod+Shift+S open the Save as dialog with the diagram's name (${side})`, async ({
       page,
     }) => {
+      // The next test is of a browser without them.
+      needsFilesOnDevice(page);
       await openSavedShopEditor(page, side);
       await chooseMenuItem(page, "File", /^Save as/);
       const dialog = saveAsDialog(page);

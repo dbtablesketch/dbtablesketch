@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { appOrigin, basePath } from "../../playwright.config";
+import { pressTab } from "./browser-abilities";
 import { card, clickHeader } from "./canvas-behavior-pages";
 import {
   blogFileText,
@@ -220,15 +221,19 @@ test("VH-08.2 the keyboard chooses a side and swaps, and Escape on a selector le
 }) => {
   await openPreviewComparison(page);
   await olderSide(page).focus();
-  // On Linux and Windows an arrow key changes a closed selector.
-  await page.keyboard.press("ArrowUp");
+  if (process.platform === "darwin") {
+    // On a Mac an arrow key opens the selector; typing the beginning of a name chooses it.
+    await page.keyboard.type("Rev");
+  } else {
+    await page.keyboard.press("ArrowUp");
+  }
   await expectSides(page, "Reviewed with the team", currentName);
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(swapSides(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expectSides(page, currentName, "Reviewed with the team");
   await expect(swapSides(page)).toBeFocused();
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(newerSide(page)).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(comparedCanvas(page)).toHaveCount(0);

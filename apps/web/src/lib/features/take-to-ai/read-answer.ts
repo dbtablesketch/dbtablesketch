@@ -40,12 +40,20 @@ const languages: Record<SchemaLanguage, { table: RegExp; statement: RegExp }> = 
   },
 };
 
-export function readAnswer(text: string): ReadAnswer {
-  if (
+export const tooLargeAnswer = { kind: "refused", reason: labels.tooLarge } as const;
+
+export function isTooLarge(text: string): boolean {
+  // A character has at most 3 bytes, so most texts need no counting.
+  return (
     text.length > largestTextBytes ||
-    new TextEncoder().encode(text).byteLength > largestTextBytes
-  ) {
-    return { kind: "refused", reason: labels.tooLarge };
+    (text.length * 3 > largestTextBytes &&
+      new TextEncoder().encode(text).byteLength > largestTextBytes)
+  );
+}
+
+export function readAnswer(text: string): ReadAnswer {
+  if (isTooLarge(text)) {
+    return tooLargeAnswer;
   }
   const blocks = codeBlocks(text);
   const patches = [blocks, looseObjects(text)]

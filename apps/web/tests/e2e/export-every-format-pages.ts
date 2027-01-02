@@ -4,7 +4,12 @@ import { readFileSync } from "node:fs";
 
 import { expect, type Page } from "@playwright/test";
 
-import { exportDialog, openExportWithFormat } from "./export-images-pages";
+import {
+  canWriteImage,
+  expectFormatRefused,
+  exportDialog,
+  openExportWithFormat,
+} from "./export-images-pages";
 
 type WrittenFormat = {
   formatLabel: string;
@@ -105,6 +110,13 @@ export async function downloadEveryFormat(
   const files = new Map<string, Buffer>();
   for (const format of writtenFormats) {
     if (isOffline && format.loadsWithFirstFile) {
+      continue;
+    }
+    if (format.mediaType === "image/webp" && !(await canWriteImage(page, format.mediaType))) {
+      await expectFormatRefused(
+        await openExportWithFormat(page, format.formatLabel),
+        format.formatLabel,
+      );
       continue;
     }
     files.set(format.formatLabel, await downloadFormat(page, format));

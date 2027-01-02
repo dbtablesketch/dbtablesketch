@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
 
+import { isChromium } from "./browser-abilities";
 import {
   hasRecoveryDraft,
   minutesAgo,
@@ -185,13 +186,15 @@ test.describe("first visit", () => {
     await expect(preferences.getByRole("checkbox", { name: /^Ask where/ })).toHaveCount(0);
     const place = preferences.getByLabel("New diagrams are saved", { exact: true });
     await expect(place).toHaveValue("later");
-    await place.selectOption("device");
+    // Firefox and Safari cannot write files on the device.
+    const chosenPlace = isChromium(page) ? "device" : "browser";
+    await place.selectOption(chosenPlace);
     await preferences.getByRole("button", { name: "Done" }).click();
     await expect(preferences).toBeHidden();
 
     // The list's Preferences shows the change.
     await page.getByRole("link", { name: "Back to your diagrams" }).click();
     await page.getByRole("button", { name: "Preferences", exact: true }).click();
-    await expect(place).toHaveValue("device");
+    await expect(place).toHaveValue(chosenPlace);
   });
 });

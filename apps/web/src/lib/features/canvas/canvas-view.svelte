@@ -944,7 +944,10 @@
       showAll();
       return;
     }
-    if (countInArea <= nodesPerBatch) {
+    // While the note is there, what is left goes on in batches with it, also when another answer comes
+    // in between: it leaves with the last table (CV-16.2).
+    const isNoteShown = untrack(() => canvas.drawingProgress !== null);
+    if (countInArea <= nodesPerBatch && !isNoteShown) {
       isFillingIn = true;
       canvas.drawingProgress = null;
       areLinesWaiting = true;
@@ -1285,11 +1288,13 @@
       const entry = index.get(move.id);
       return entry && (Math.round(move.x) !== entry.x || Math.round(move.y) !== entry.y);
     });
-    const [noteMove] = moves;
-    const isMoved =
-      noteMove && places.every((place) => index.get(place.id)?.kind === "note")
-        ? await notesAndGroups.moveNote(noteMove.id, noteMove)
-        : await actions.moveTables(moves, messages.tableEditing.labels.dragged(moves.length));
+    const isOnlyNotes = places.every((place) => index.get(place.id)?.kind === "note");
+    const isMoved = await actions.moveTables(
+      moves,
+      isOnlyNotes
+        ? messages.groupAndNoteLabels.noteMoved
+        : messages.tableEditing.labels.dragged(moves.length),
+    );
     for (const place of places) {
       localBoxes.delete(place.id);
     }
@@ -2712,15 +2717,36 @@
     const pixels = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * 16 : event.deltaY;
     // Pinch deltas are small and frequent; wheel notches are large. Both scale smoothly.
     const sensitivity = isPinchOrZoomKey ? 0.01 : 0.0025;
-    const zoom = clampZoom(view.zoom * Math.exp(-pixels * sensitivity));
+    zoomAroundPointer(view.zoom * Math.exp(-pixels * sensitivity), event);
+  }
+
+  function zoomAroundPointer(wishedZoom: number, pointer: { clientX: number; clientY: number }) {
+    const view = flow.getViewport();
+    const zoom = clampZoom(wishedZoom);
     const bounds = container!.getBoundingClientRect();
-    const pointerX = event.clientX - bounds.left;
-    const pointerY = event.clientY - bounds.top;
+    const pointerX = pointer.clientX - bounds.left;
+    const pointerY = pointer.clientY - bounds.top;
     void flow.setViewport({
       x: pointerX - ((pointerX - view.x) * zoom) / view.zoom,
       y: pointerY - ((pointerY - view.y) * zoom) / view.zoom,
       zoom,
     });
+  }
+
+  // Safari reports a trackpad pinch as gesture events with a running scale, and zooms the whole page
+  // unless they are taken, as on the design preview.
+  let gestureStartZoom = 1;
+
+  function handleGestureStart(event: Event) {
+    event.preventDefault();
+    gestureStartZoom = flow.getViewport().zoom;
+  }
+
+  function handleGestureChange(event: Event) {
+    event.preventDefault();
+    viewport.noteOwnMove();
+    const gesture = event as Event & { scale: number; clientX: number; clientY: number };
+    zoomAroundPointer(gestureStartZoom * gesture.scale, gesture);
   }
 
   // --- Hold Space to pan (CV-17.3) ---
@@ -2769,6 +2795,8 @@
   onMount(() => {
     const element = container!;
     element.addEventListener("wheel", handleWheel, { passive: false, capture: true });
+    element.addEventListener("gesturestart", handleGestureStart);
+    element.addEventListener("gesturechange", handleGestureChange);
     const resizeObserver = new ResizeObserver(() => {
       viewport.resize(element.clientWidth, element.clientHeight);
       viewSize = { width: element.clientWidth, height: element.clientHeight };
@@ -2804,6 +2832,8 @@
     return () => {
       stopKeepingFocusInView();
       element.removeEventListener("wheel", handleWheel, { capture: true });
+      element.removeEventListener("gesturestart", handleGestureStart);
+      element.removeEventListener("gesturechange", handleGestureChange);
       document.removeEventListener("keydown", handleTableKeys, { capture: true });
       resizeObserver.disconnect();
       viewport.attach(null);

@@ -5,6 +5,7 @@ import type { APIRequestContext, Page } from "@playwright/test";
 
 import { attackTexts } from "../../src/lib/features/discussions/message-text/attack-texts";
 import { emptyCanvasPoint } from "../e2e/canvas-behavior-pages";
+import { readClipboardText } from "../e2e/clipboard-steps";
 import { shareShopWithMember, type Level } from "./access-steps";
 import { admin, member } from "./account-steps";
 import { followAttacks, imageText, readTracesOfAttacks } from "./attack-steps";
@@ -176,7 +177,7 @@ test("DS-12.2 everything of a thread is done in the bubble, and shows in the Thr
 
   await bubbleButton(page, "Copy link").click();
   await expect
-    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .poll(() => readClipboardText(page))
     .toContain(`/d/${onlineShopId}?discussion=${threadId}`);
 
   await chooseForAnswer("Delete");

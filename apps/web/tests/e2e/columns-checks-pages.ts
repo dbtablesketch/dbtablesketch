@@ -2,7 +2,7 @@
 // and the pixel comparisons (design-parity-checks.spec.ts): the same steps on both pages.
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { card } from "./canvas-behavior-pages";
+import { card, uncoverFromRightPanel } from "./canvas-behavior-pages";
 
 export const tablesList = (page: Page) => page.getByRole("tabpanel", { name: "Tables" });
 
@@ -21,6 +21,7 @@ export const checkSection = (page: Page, tableName: string) =>
 /** Opens a column's attributes row, from a double-click on its canvas row. */
 export async function openColumnChecks(page: Page, tableId: string, columnName: string) {
   const columnId = `${tableId}.${columnName}`;
+  await uncoverFromRightPanel(canvasRow(page, tableId, columnId));
   await canvasRow(page, tableId, columnId).dblclick();
   await attributesToggle(page, columnId).click();
   const attributesRow = page.getByRole("group", { name: `Attributes of ${columnName}` });

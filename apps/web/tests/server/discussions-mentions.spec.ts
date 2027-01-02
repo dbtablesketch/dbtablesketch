@@ -175,9 +175,10 @@ test("DS-09.1 a mention follows a rename, stays in a changed message, and says w
   expect(changes).toEqual([]);
 
   await chooseInMessageMenu(page, "about it", "Change");
-  await changeField(page).press("ControlOrMeta+Home");
+  const isOnMac = process.platform === "darwin";
+  await changeField(page).press(isOnMac ? "Meta+ArrowUp" : "Control+Home");
   await page.keyboard.type("Please: ");
-  await changeField(page).press("ControlOrMeta+End");
+  await changeField(page).press(isOnMac ? "Meta+ArrowDown" : "Control+End");
   await page.keyboard.type(", or @ada");
   await offeredPerson(page, admin.name).click();
   await panelButton(page, "Save").click();

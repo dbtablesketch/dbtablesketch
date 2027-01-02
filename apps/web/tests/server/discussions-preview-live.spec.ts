@@ -1,6 +1,7 @@
 // Others at work in the open discussion of the design preview (`?show=live-discussions`, RT-03.4), on a
 // pretend server in the page.
 import { setUpThroughApi } from "./account-steps";
+import { openDesignPreview } from "./design-preview-steps";
 import {
   answerField,
   discussionsPanel,
@@ -21,7 +22,7 @@ test("RT-03.4 the preview shows New messages, and a deleted discussion with what
 }) => {
   // Somebody writes every 4 seconds.
   test.setTimeout(60_000);
-  await page.goto("/draw/d/online-shop?show=live-discussions");
+  await openDesignPreview(page, "?show=live-discussions");
   await openDiscussion(page, "Notes from moving the catalog");
   const list = discussionsPanel(page).getByRole("group", { name: "Messages", exact: true });
   await list.evaluate((element) => (element.scrollTop = 0));

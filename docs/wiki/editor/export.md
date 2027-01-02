@@ -184,6 +184,9 @@ that the PDF cannot show.
 - **Scale**, not for SVG: **Standard (1.25x)** or **Large (2x)**.
 - **Background**, for PNG and SVG: transparent, or not.
 
+Safari cannot write WebP, and the app says so when you click **Download**. Choose
+PNG or JPG there.
+
 The image shows every table in full, also those outside the view.
 
 An image can have up to 25 megapixels, and 16,384 pixels on each side. The

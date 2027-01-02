@@ -1,6 +1,7 @@
 // Mentions in the design preview (DS-09.1): messages with them and the list of people at the field, on a
 // pretend server in the page.
 import { setUpThroughApi } from "./account-steps";
+import { openDesignPreview } from "./design-preview-steps";
 import {
   answerField,
   discussionsPanel,
@@ -21,7 +22,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     page,
   }) => {
     await page.emulateMedia({ colorScheme });
-    await page.goto("/draw/d/online-shop?show=discussions");
+    await openDesignPreview(page, "?show=discussions");
     await discussionsTab(page).click();
     await openDiscussion(page, "The order total");
     const mentions = messageShown(page, "finance answers by Friday").locator("[data-mention]");

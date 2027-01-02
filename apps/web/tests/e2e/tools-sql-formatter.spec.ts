@@ -2,6 +2,7 @@
 import { expect, test } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { allowClipboard, readClipboardText } from "./clipboard-steps";
 import {
   linkMarker,
   linkSql,
@@ -147,7 +148,8 @@ test("TL-01.5 an unclosed string shows its place instead of an output", async ({
     return value.slice(selectionStart, selectionEnd);
   });
   expect(selectedText).toBe("'");
-  await page.keyboard.press("End");
+  // On a Mac the key End scrolls and leaves the cursor where it is.
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowRight" : "End");
   await page.keyboard.type("';");
   await expect(toolProblem(page)).toHaveCount(0);
   await expect(sqlOutput(page)).toHaveValue(/'one';\n$/);
@@ -157,14 +159,14 @@ test("TL-01.6 Copy puts exactly the output on the clipboard and says so", async 
   page,
   context,
 }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(context);
   await page.goto(`${basePath}/tools/sql-formatter`);
   await toolText(page).fill(sqlToFormat);
   await expect(sqlOutput(page)).toHaveValue(formattedSql);
   await copyButton(page).click();
   await expect(copyButton(page)).toHaveText("Copied");
   await expect(page.locator("[data-copy-status]")).toHaveText("Copied");
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(formattedSql);
+  expect(await readClipboardText(page)).toBe(formattedSql);
   await expect(copyButton(page)).toHaveText("Copy");
 });
 

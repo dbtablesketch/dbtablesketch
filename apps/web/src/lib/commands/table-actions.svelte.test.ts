@@ -72,6 +72,32 @@ const alignmentEdges: Record<Alignment, (box: Box) => number> = {
   bottom: (box) => box.y + box.h,
 };
 
+describe("arrow keys right after a drag (SE-11.1)", () => {
+  test("SE-04.2 they go on from where the drag put the table, also before the core has it", async () => {
+    const { session, actions, tableIds, boxes } = await openThreeTables();
+    const [tableId] = tableIds;
+    const before = (await boxes()).get(tableId!)!;
+    // None is waited for: on a slow computer the keys come before the drag's answer.
+    const drag = actions.moveTables(
+      [{ id: tableId!, x: before.x + 100, y: before.y + 40 }],
+      "drag",
+    );
+    const nudges = Array.from({ length: 5 }, () => actions.nudgeTables([tableId!], 12, 0));
+    await Promise.all([drag, ...nudges]);
+    expect((await boxes()).get(tableId!)).toMatchObject({ x: before.x + 160, y: before.y + 40 });
+
+    // The run of keys is one undo step, and the drag is one.
+    await session.undo();
+    expect((await boxes()).get(tableId!)).toMatchObject({ x: before.x + 100, y: before.y + 40 });
+    await session.undo();
+    expect((await boxes()).get(tableId!)).toMatchObject({ x: before.x, y: before.y });
+
+    // Nothing of them is left for a later key.
+    await actions.nudgeTables([tableId!], 12, 0);
+    expect((await boxes()).get(tableId!)).toMatchObject({ x: before.x + 12, y: before.y });
+  });
+});
+
 describe("arrange tables on the real actions", () => {
   test("SE-10.1 each align is one undo step named N tables aligned, and undo puts every table back", async () => {
     const { session, actions, tableIds, boxes } = await openThreeTables();

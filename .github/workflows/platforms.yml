@@ -1,0 +1,176 @@
+# The app's browser tests on Windows and macOS, and in Firefox and WebKit, the engine of Safari
+# (docs/plans/08-releases.md, Before 1.0.0; DR-08.8).
+# Every pull request runs them on Linux (ci.yml, e2e); this workflow runs the same tests, on one
+# build of the app, where the keys, files and fonts are those of another system. It is started by
+# hand and for a stable release, never on a pull request, since GitHub may be short of Macs (owner,
+# 2026-12-24). The pixel comparisons (the parity project) stay on Linux: they compare two pages in
+# one browser. Firefox runs on Linux and WebKit on macOS, whose build is the closest to Safari; what only
+# Chromium has is named in apps/web/tests/other-browsers.ts and by the tests that skip themselves.
+#
+# Follows the gate rules (scripts/ci/workflow-gates.ts): no path filters, no job-level if but on the
+# gate, and a `passed` gate that waits for every other job.
+name: Platforms
+
+on:
+  workflow_dispatch:
+  # A stable release needs a run that passed on its commit (stable-publish.yml, DR-08.10). The other
+  # branch is there until this file is on the default branch, since nobody can start it by hand before.
+  push:
+    branches: [main, feat/every-platform]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platforms-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Everything the other jobs test, built once: the app, and the versions of it for the tests of the
+  # installed app.
+  build:
+    name: build the app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Install the pinned wasm-bindgen CLI, sha256 checked (CR-04.1)
+        run: bun scripts/ci/install-wasm-bindgen.ts "$RUNNER_TEMP/wasm-bindgen"
+      - name: The core's WebAssembly modules
+        working-directory: apps/web
+        run: bun run build:wasm
+      # First, since each build takes the place of the one before in build/ and .svelte-kit/.
+      - name: The versions of the installed app
+        working-directory: apps/web
+        run: bun run build:offline-versions
+      - name: The app, as apps/web/playwright.config.ts builds it
+        working-directory: apps/web
+        run: bun run build
+        env:
+          PUBLIC_BASE_PATH: /dbtablesketch/app
+          PUBLIC_APP_CHANNEL: dev
+          PUBLIC_DESIGN_PREVIEW: "true"
+      # Their common folder is apps/web, so the other jobs unpack them there.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built-app
+          path: |
+            apps/web/.svelte-kit/output/
+            apps/web/dist/offline-app/
+            apps/web/src/lib/core/wasm-modules/
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
+
+  app:
+    name: app (${{ matrix.system }}, ${{ matrix.suite }} ${{ matrix.shard }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [windows, macos]
+        suite: [app]
+        # One browser at a time on each (apps/web/playwright.config.ts). GitHub gives five Macs at a
+        # time: four for these and one for the installed app.
+        shard: [1/4, 2/4, 3/4, 4/4]
+        include:
+          - { system: windows, suite: edge, shard: 1/1 }
+          - { system: windows, suite: installed-app, shard: 1/1 }
+          - { system: macos, suite: installed-app, shard: 1/1 }
+          # Two browsers at a time on Linux, where each has a clipboard of its own.
+          - { system: linux, suite: firefox, shard: 1/3 }
+          - { system: linux, suite: firefox, shard: 2/3 }
+          - { system: linux, suite: firefox, shard: 3/3 }
+          - { system: linux, suite: installed-app-firefox, shard: 1/1 }
+          - { system: macos, suite: webkit, shard: 1/4 }
+          - { system: macos, suite: webkit, shard: 2/4 }
+          - { system: macos, suite: webkit, shard: 3/4 }
+          - { system: macos, suite: webkit, shard: 4/4 }
+          - { system: macos, suite: installed-app-webkit, shard: 1/1 }
+    # ubuntu-24.04 as in ci.yml, e2e: Playwright's fonts are missing on a newer one (#548).
+    runs-on: ${{ matrix.system == 'linux' && 'ubuntu-24.04' || format('{0}-latest', matrix.system) }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: bun install --frozen-lockfile
+      # The app's tsconfig extends one that SvelteKit writes, and Playwright reads it.
+      - working-directory: apps/web
+        run: bunx --bun svelte-kit sync
+      - name: The app from the job build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: built-app
+          path: apps/web
+      # Windows has Edge already. Only Linux lacks libraries that a browser needs.
+      - name: Install the browser for Playwright
+        # Half a minute at most; once it hung until the job's own limit, and no test ran.
+        timeout-minutes: 10
+        working-directory: apps/web
+        run: |
+          bunx playwright install ${{ matrix.system == 'linux' && '--with-deps' || '' }} "$BROWSER"
+        env:
+          BROWSER: ${{ endsWith(matrix.suite, 'firefox') && 'firefox' || endsWith(matrix.suite, 'webkit') && 'webkit' || 'chromium' }}
+      - name: Playwright tests
+        working-directory: apps/web
+        run: |
+          if [[ "$SUITE" == installed-app* ]]; then
+            bunx playwright test -c playwright.offline.config.ts
+          else
+            bunx playwright test --project="$SUITE" --shard="$SHARD"
+          fi
+        env:
+          SUITE: ${{ matrix.suite }}
+          SHARD: ${{ matrix.shard }}
+          E2E_IS_BUILT: "true"
+          # Empty for Chromium and Edge.
+          E2E_BROWSER: ${{ endsWith(matrix.suite, 'firefox') && 'firefox' || endsWith(matrix.suite, 'webkit') && 'webkit' || '' }}
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-results-${{ matrix.system }}-${{ matrix.suite }}-${{ strategy.job-index }}
+          path: apps/web/test-results/
+          retention-days: 3
+      # The folder's name tells the report the system and the suite.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-${{ matrix.system }}-${{ matrix.suite }}-${{ strategy.job-index }}
+          path: apps/web/test-results/*-junit.xml
+          retention-days: 7
+          if-no-files-found: ignore
+
+  passed:
+    name: platforms passed
+    if: always()
+    needs: [build, app]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: junit-*
+          path: reports
+      - name: What failed and what was skipped on each system
+        run: bun scripts/ci/platform-report.ts reports | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: bun scripts/ci/gate.ts
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}

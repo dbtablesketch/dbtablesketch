@@ -168,7 +168,8 @@ test.describe("loading export.wasm", () => {
     await openOnlineShopOnWasmCore(page);
     await chooseBlueprint(page);
     const downloadPromise = page.waitForEvent("download");
-    await clickDownload(page);
+    // By key, since in Safari a clicked button has no focus to keep.
+    await exportDialog(page).getByRole("button", { name: "Download" }).press("Enter");
     const preparingButton = exportDialog(page).getByRole("button", { name: "Preparing the file…" });
     await expect(preparingButton).toBeDisabled();
     await expect(preparingButton).toBeFocused();

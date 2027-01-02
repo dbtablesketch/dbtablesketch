@@ -34,11 +34,11 @@ import { imageName, imageNameBeforeMove, imageNameOf } from "../release/docker-t
 import { readReleaseFileNames } from "../release/release-files";
 import { parseVersion } from "../version";
 
-const pagesFolder = join(import.meta.dir, "..", "..", "docs", "wiki", "self-hosting");
-const imageInPage = `${imageName}:latest`;
+export const pagesFolder = join(import.meta.dir, "..", "..", "docs", "wiki", "self-hosting");
+export const imageInPage = `${imageName}:latest`;
 /** What people can pull today is the first of these that is there. */
 const publishedImages = [imageInPage, `${imageName}:beta`, `${imageNameBeforeMove}:beta`];
-const serverUrl = "http://127.0.0.1:8080";
+export const serverUrl = "http://127.0.0.1:8080";
 const composeFileName = "compose.yaml";
 const composeProject = "dbtablesketch";
 const passwordInPage = "change-me";
@@ -218,7 +218,7 @@ export function restoreDifferences(before: ServerAnswers, after: ServerAnswers):
 // Running the commands
 
 /** Runs commands as a person pastes them, in the folder; gives what they wrote to the output. */
-function runShell(commands: string, folder: string): string {
+export function runShell(commands: string, folder: string): string {
   const result = Bun.spawnSync(["bash", "-euo", "pipefail", "-c", commands], {
     cwd: folder,
     stdout: "pipe",
@@ -233,7 +233,7 @@ function runShell(commands: string, folder: string): string {
   return result.stdout.toString().trim();
 }
 
-function docker(...dockerArguments: string[]): string {
+export function docker(...dockerArguments: string[]): string {
   const result = Bun.spawnSync(["docker", ...dockerArguments], { stdout: "pipe", stderr: "pipe" });
   if (!result.success) {
     throw new Error(`docker ${dockerArguments[0]} failed: ${result.stderr.toString().trim()}`);
@@ -275,7 +275,7 @@ function readBuild(imageOrContainer: string): { version: string; revision: strin
   };
 }
 
-async function waitUntilHealthy(): Promise<void> {
+export async function waitUntilHealthy(): Promise<void> {
   const startedAt = Date.now();
   while (Date.now() - startedAt < healthyWithinMilliseconds) {
     const response = await fetch(`${serverUrl}/api/health`, {
@@ -290,7 +290,7 @@ async function waitUntilHealthy(): Promise<void> {
 }
 
 /** Changes one diagram and deletes the other, the one with a version and a share link. */
-async function damageServer(content: MadeContent): Promise<void> {
+export async function damageServer(content: MadeContent): Promise<void> {
   const [changedId = "", deletedId = ""] = content.diagramIds;
   const adminClient = new ApiClient(serverUrl, content.admin.sessionCookie);
   const stored = await adminClient.read<{ revision: number; document: Record<string, unknown> }>(
@@ -309,7 +309,7 @@ async function damageServer(content: MadeContent): Promise<void> {
   await adminClient.send("GET", `/api/diagrams/${deletedId}`, 404);
 }
 
-function requireNoDifferences(differences: string[], occasion: string): void {
+export function requireNoDifferences(differences: string[], occasion: string): void {
   if (differences.length > 0) {
     throw new Error(`${occasion} the server is not as it was: ${differences.join("; ")}.`);
   }
@@ -482,7 +482,7 @@ function lastLogLines(setup: ServerSetup, folder: string): string {
 }
 
 /** The names a real server on this machine would have too, which the commands would replace. */
-function existingServerParts(): string[] {
+export function existingServerParts(): string[] {
   const composeFilter = `label=com.docker.compose.project=${composeProject}`;
   const lines = [
     docker("ps", "--all", "--filter", "name=^dbtablesketch$", "--format", "container {{.Names}}"),

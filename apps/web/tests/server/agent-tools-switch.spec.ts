@@ -9,7 +9,6 @@ import {
   giveTestTool,
   hasBrowserTools,
   listedToolNames,
-  testToolName,
   whenPrefetched,
 } from "../e2e/agent-tools-pages";
 import { expectEmbed } from "../e2e/embed-pages";
@@ -57,7 +56,7 @@ test("MC-08.7 with the API turned off by the admin a signed-in person gets no to
 
   await setApiOpen(page.request, true);
   await openOnlineShop(page);
-  await expectTool(page, testToolName);
+  await expectTool(page, "get_schema");
 });
 
 test("MC-08.7 with the API turned off by the admin a visitor gets no tool, and with it on again they do", async ({
@@ -72,7 +71,7 @@ test("MC-08.7 with the API turned off by the admin a visitor gets no tool, and w
 
   await setApiOpen(page.request, true);
   await visitor.goto("/draw");
-  await expectTool(visitor, testToolName);
+  await expectTool(visitor, "open_schema");
   await visitor.context().close();
 });
 

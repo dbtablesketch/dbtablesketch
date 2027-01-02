@@ -4,6 +4,7 @@
 // look.
 import { expect, test, type Page } from "@playwright/test";
 
+import { pressTab, withinWindow } from "./browser-abilities";
 import { boxOf, card, openSample, sides, waitUntilStill } from "./canvas-behavior-pages";
 import {
   canvasRegion,
@@ -53,7 +54,8 @@ async function dragDividerBy(page: Page, distance: number): Promise<void> {
   const middle = { x: x + width / 2, y: y + height / 2 };
   await page.mouse.move(middle.x, middle.y);
   await page.mouse.down();
-  await page.mouse.move(middle.x + distance, middle.y, { steps: 5 });
+  const end = withinWindow(page, { x: middle.x + distance, y: middle.y });
+  await page.mouse.move(end.x, end.y, { steps: 5 });
   await page.mouse.up();
 }
 
@@ -141,6 +143,17 @@ for (const side of sides) {
       expect((await boxOf(divider(page))).x).toBeLessThan(dividerBefore);
       await divider(page).press("Shift+ArrowRight");
       expect(await codeWidth(page)).toBe(318);
+      // A key that is held down repeats faster than a slow page draws: no step is lost.
+      await divider(page).evaluate((element) => {
+        for (let press = 0; press < 3; press += 1) {
+          element.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }),
+          );
+        }
+      });
+      await expect.poll(() => codeWidth(page)).toBe(366);
+      await divider(page).press("Shift+ArrowRight");
+      await expect.poll(() => codeWidth(page)).toBe(318);
 
       await openSample(page, side);
       await expectEditorSide(page, "Right");
@@ -173,7 +186,7 @@ for (const side of sides) {
       // Behind the canvas come the divider, at the editor's left edge, and then the editor.
       await page.keyboard.press("Tab");
       await expect(divider(page)).toBeFocused();
-      await page.keyboard.press("Tab");
+      await pressTab(page);
       await expect(codeRegion(page).locator("button:focus")).toHaveCount(1);
       await divider(page).focus();
       await page.keyboard.press("F6");

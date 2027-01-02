@@ -80,7 +80,13 @@ export class CodeActions {
   }
 
   async copyLink(): Promise<void> {
-    await this.#withCode(async (code) => {
+    await copyText(this.#linkOfCode(), labels.link);
+  }
+
+  /** A link that opens the code, or null once it is said why there is none. */
+  async #linkOfCode(): Promise<string | null> {
+    let link: string | null = null;
+    await this.#withCode((code) => {
       const dialect = this.#page.dialect();
       // A link opens nothing for a text that cannot be read (PG-04.5).
       if (this.#sync.errorCount > 0) {
@@ -91,7 +97,7 @@ export class CodeActions {
         toast(labels.nothingToLink);
         return;
       }
-      const link = dbmlLinkOf(code, dialect, this.#page.appAddress());
+      link = dbmlLinkOf(code, dialect, this.#page.appAddress());
       if (link === null) {
         const saveToFile = { label: labels.saveToFile, onClick: () => this.#page.saveToFile() };
         const openSnapshotLink = this.#page.snapshotLink();
@@ -105,10 +111,9 @@ export class CodeActions {
                 action: { label: labels.snapshotLink, onClick: () => openSnapshotLink() },
               },
         );
-        return;
       }
-      await copyText(link, labels.link);
     });
+    return link;
   }
 
   /** Gives the code with everything typed so far, or says why it cannot be read. */

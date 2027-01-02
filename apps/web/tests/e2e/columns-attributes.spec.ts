@@ -3,7 +3,7 @@
 // number type (CO-04.3), and which attributes the row offers for each type (CO-08.1).
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { card, openSample, sides } from "./canvas-behavior-pages";
+import { card, openSample, sides, uncoverFromRightPanel } from "./canvas-behavior-pages";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -17,6 +17,7 @@ async function showsWholeText(locator: Locator): Promise<boolean> {
 
 /** Opens a column's attributes row in the Tables list, from a double-click on its canvas row. */
 async function openAttributesRow(page: Page, tableId: string, columnId: string, name: string) {
+  await uncoverFromRightPanel(canvasRow(page, tableId, columnId));
   await canvasRow(page, tableId, columnId).dblclick();
   await page.locator(`[data-column-attributes-toggle="${columnId}"]`).click();
   const attributesRow = page.getByRole("group", { name: `Attributes of ${name}` });

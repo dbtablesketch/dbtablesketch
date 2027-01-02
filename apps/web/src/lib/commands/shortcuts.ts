@@ -195,6 +195,14 @@ export function isKeyOfMenuOrDialog(event: KeyboardEvent): boolean {
   return isInMenuOrDialog(event.target);
 }
 
+/**
+ * As `isTyping`, for a key press that may be an editor shortcut: the text field of a dialog that has
+ * closed, such as the command palette's, keeps the focus while it fades out, and nobody types in it.
+ */
+export function isTypingKey(event: KeyboardEvent): boolean {
+  return isTyping(event.target) && !isInClosingMenuOrDialog(event.target);
+}
+
 /** Whether this is in a menu or dialog that fades out, with no dialog open behind it. */
 function isInClosingMenuOrDialog(target: EventTarget | null): boolean {
   return (

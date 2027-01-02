@@ -23,6 +23,7 @@ import { canvasRegion, codeRegion, selectedTableNode, showView } from "../e2e/co
 import { tablesList } from "../e2e/columns-checks-pages";
 import { grantLevel, shareShopWithMember } from "./access-steps";
 import { setUpThroughApi } from "./account-steps";
+import { openDesignPreview } from "./design-preview-steps";
 import { storeOnlineShop } from "./diagram-steps";
 import {
   openWholeShop,
@@ -309,7 +310,7 @@ test("DS-05.3 a pan that begins on a table drawn as a rectangle chooses nothing,
 
 test("DS-05.3 the preview attaches a discussion as the editor does", async ({ page }) => {
   await setUpThroughApi(page.request);
-  await page.goto("/draw/d/online-shop?show=discussions");
+  await openDesignPreview(page, "?show=discussions");
   await discussionsTab(page).click();
   await openDiscussion(page, "Do we need this table at all?");
   await expect(discussedObject(page)).toHaveText("Deleted table coupons");

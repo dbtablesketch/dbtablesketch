@@ -2,6 +2,9 @@
 import type { Operation } from "@dbtablesketch/core-protocol";
 import { expect, type Page } from "@playwright/test";
 
+import { isServerPublished } from "../published-server";
+import { browserWithTools, callTool, expectTool } from "./agent-tools-pages";
+
 export const changeReview = (page: Page) => page.locator("[data-change-review]");
 export const reviewBar = (page: Page) => page.getByRole("banner", { name: "Review changes" });
 export const reviewTitle = (page: Page) => page.getByTestId("change-review-title");
@@ -44,8 +47,21 @@ type ReviewWindow = {
   reviewOutcome?: Promise<unknown>;
 };
 
-/** Hands changes to the open editor as any code in it can (review-hook.ts), and does not wait. */
+/** For `test.use` of a spec that hands changes over to a server: the browser that can (MC-08). */
+export const browserThatHandsOver = isServerPublished ? { launchOptions: browserWithTools } : {};
+
+/**
+ * Hands changes to the open editor as any code in it can (review-hook.ts), and does not wait. A
+ * published server has no such hook, so there they come from an agent in the browser, who may suggest
+ * to whoever can edit (MC-08.3).
+ */
 export async function handOverChanges(page: Page, request: ReviewRequest): Promise<void> {
+  if (isServerPublished) {
+    await expectTool(page, "suggest_changes");
+    const { title, operations } = request;
+    await callTool(page, "suggest_changes", { title, patch: { version: 1, ops: operations } });
+    return;
+  }
   await page.evaluate((handedOver) => {
     const reviewWindow = window as unknown as ReviewWindow;
     if (reviewWindow.reviewChanges === undefined) {
@@ -55,9 +71,23 @@ export async function handOverChanges(page: Page, request: ReviewRequest): Promi
   }, request);
 }
 
-/** What the last handed over changes came to, once it is known. */
+/** The name that the undo step of handed over changes has: an agent cannot choose it. */
+export const nameOfHandedOverStep = (undoLabel: string): string =>
+  isServerPublished ? "Apply changes from an agent" : undoLabel;
+
+/** What the last handed over changes came to, once it is known; a published server cannot say it. */
 export const reviewOutcome = (page: Page): Promise<unknown> =>
   page.evaluate(() => (window as unknown as ReviewWindow).reviewOutcome);
+
+/** What they came to in a spec that runs on a published server too, where an agent is not told. */
+export async function expectReviewOutcome(
+  page: Page,
+  outcome: "applied" | "closed",
+): Promise<void> {
+  if (!isServerPublished) {
+    expect(await reviewOutcome(page)).toEqual({ outcome });
+  }
+}
 
 /** Hands over one change of somebody else and applies it at once, as an edit of its own. */
 export async function changeAsSomebodyElse(page: Page, change: Operation): Promise<void> {

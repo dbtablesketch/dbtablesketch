@@ -3,6 +3,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { pressTab } from "./browser-abilities";
+import { allowClipboard, readClipboardText } from "./clipboard-steps";
 import { downloadWithSaveAs, withoutFileSystemAccess } from "./diagram-files";
 import { readBrowserStorageText, watchRequestTexts } from "./diagram-links-pages";
 import { expectTablesInStatusBar } from "./import-dialog-pages";
@@ -69,7 +71,7 @@ test("AL-01.1 /tools lists the page, and Copy puts exactly the shown prompt on t
   page,
   context,
 }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(context);
   await page.goto(`${basePath}/tools`);
   await page.getByRole("link", { name: "AI prompts" }).click();
   await expect(page).toHaveURL(`${basePath}/tools/ai-prompts`);
@@ -78,9 +80,7 @@ test("AL-01.1 /tools lists the page, and Copy puts exactly the shown prompt on t
     await copyPromptButton(page).click();
     await expect(copyPromptButton(page)).toHaveText("Copied");
     await expect(promptCopyStatus(page)).toHaveText(/^The prompt is copied\./);
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      await promptText(page).inputValue(),
-    );
+    expect(await readClipboardText(page)).toBe(await promptText(page).inputValue());
   }
   await expect(copyPromptButton(page)).toHaveText("Copy");
 });
@@ -102,7 +102,7 @@ test("AL-01.1 without a clipboard the prompt is selected to copy by hand", async
 });
 
 test("AL-01.1 choosing and copying send nothing and store nothing", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(context);
   await openPromptsPage(page);
   await whenPrefetched(page);
   const storedBefore = await readBrowserStorageText(page);
@@ -170,26 +170,24 @@ test("AL-01.5 a link of another kind, or with two parts, opens nothing", async (
 });
 
 test("AL-01.6 the page works by keyboard", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(context);
   await openPromptsPage(page);
   await promptKind(page, "SQL").focus();
   await page.keyboard.press("ArrowDown");
   await expect(promptKind(page, "JSON")).toBeChecked();
   await expect(promptText(page)).toHaveValue(/\nThis JSON:\n/);
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(toolDialect(page)).toBeFocused();
   await page.keyboard.type("Post");
   await expect(toolDialect(page)).toHaveValue("postgresql");
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(copyPromptButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(promptCopyStatus(page)).toHaveText(/^The prompt is copied\./);
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
-    /^Design a PostgreSQL database /,
-  );
-  await page.keyboard.press("Tab");
+  expect(await readClipboardText(page)).toMatch(/^Design a PostgreSQL database /);
+  await pressTab(page);
   await expect(promptText(page)).toBeFocused();
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(page.getByRole("link", { name: "Open a new PostgreSQL diagram" })).toBeFocused();
 });
 

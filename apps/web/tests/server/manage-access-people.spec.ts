@@ -206,8 +206,15 @@ for (const levelLeft of ["edit", "view"] as const) {
     // With a connection it closes before anything can be refused (live-access.spec.ts).
     await refuseLiveConnections(page);
     const memberId = await openAsDiagramAdmin(page, request, browser, server.origin);
+    // The page asks for the list again after each change. A refusal of that closes the dialog too, so
+    // the level stays until the list is there.
+    const listAgain = page.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" && new URL(response.url()).pathname === accessAddress,
+    );
     await addToAccess(page, "cleo", cleo.name, "comment");
-    await expect.poll(async () => (await storedLevels(request))[cleo.name]).toBe("comment");
+    await listAgain;
+    expect((await storedLevels(request))[cleo.name]).toBe("comment");
     await grantLevel(request, memberId, levelLeft);
 
     await chooseLevel(page, cleo.name, "comment", "edit");

@@ -228,6 +228,8 @@
         // A focused header is a button, and the preview deletes nothing from a button other than
         // a table or note (owner, 2026-12-03: match the preview).
         event.stopPropagation();
+        // Some browsers built on WebKit go one page back at Backspace, and the editor would be gone.
+        event.preventDefault();
       }
     },
   }}

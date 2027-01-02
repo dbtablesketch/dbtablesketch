@@ -3,6 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
+import { allowClipboard as allowClipboardOf, readClipboardText } from "./clipboard-steps";
 import { chooseFileMenuItem } from "./diagram-files";
 
 export const shareButton = (page: Page) => page.getByRole("button", { name: "Share", exact: true });
@@ -31,11 +32,9 @@ export async function shownLink(page: Page): Promise<string> {
   return linkField(page).inputValue();
 }
 
-export async function allowClipboard(page: Page): Promise<void> {
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-}
+export const allowClipboard = (page: Page) => allowClipboardOf(page.context());
 
-export const clipboardText = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+export const clipboardText = readClipboardText;
 const clearClipboard = (page: Page) => page.evaluate(() => navigator.clipboard.writeText("-"));
 
 const publicFirst = "Make the diagram public to copy its link or Markdown.";

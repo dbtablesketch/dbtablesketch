@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { pressTab } from "./browser-abilities";
 import { accessEntry } from "./manage-access-people-pages";
 import { openManageAccess, shareButton } from "./manage-access-pages";
 import { expectNoAxeViolationsInBothThemes } from "./shared-view-pages";
@@ -176,7 +177,7 @@ test("AC-07.1 a chosen file shows round before Save, then in the account menu to
   await expect(menuPhoto(page)).toHaveAttribute("src", /^blob:/);
   await expect(button(page, "Change photo")).toBeFocused();
 
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(button(page, "Remove photo")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(section(page).getByRole("status")).toHaveText("Your photo is removed.");

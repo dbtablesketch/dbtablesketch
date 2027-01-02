@@ -1,11 +1,10 @@
 // File > Export as Laravel migrations on the real editor (EX-03): the zip the core writes, for the
-// whole diagram and for the selected tables. `unzip` reads it, as it is on GitHub's runners.
-import { execFileSync } from "node:child_process";
-
+// whole diagram and for the selected tables.
 import { expect, test, type Page } from "@playwright/test";
 
 import { clickHeader, openSample } from "./canvas-behavior-pages";
 import { readFixture } from "./design-parity-pages";
+import { pathsInZip, textInZip } from "./zip-steps";
 
 const exportDialog = (page: Page) => page.getByRole("dialog", { name: "Export" });
 
@@ -19,7 +18,7 @@ async function downloadMigrations(page: Page, scopeName: "Whole diagram" | "Sele
   await dialog.getByRole("button", { name: "Download" }).click();
   const download = await downloadPromise;
   const zipPath = await download.path();
-  const paths = execFileSync("unzip", ["-Z1", zipPath], { encoding: "utf8" }).trim().split("\n");
+  const paths = pathsInZip(zipPath);
   return { fileName: download.suggestedFilename(), zipPath, paths };
 }
 
@@ -48,7 +47,7 @@ test.describe("Laravel migrations export", () => {
     expect([...created].sort()).toEqual([...tableNames].sort());
     expect(created.indexOf("users")).toBeLessThan(created.indexOf("orders"));
     const ordersPath = zip.paths.find((path) => path.endsWith("_create_orders_table.php"))!;
-    const ordersFile = execFileSync("unzip", ["-p", zip.zipPath, ordersPath], { encoding: "utf8" });
+    const ordersFile = textInZip(zip.zipPath, ordersPath);
     expect(ordersFile).toContain("return new class extends Migration");
     expect(ordersFile).toContain("Schema::create('orders'");
     expect(ordersFile).toContain("Schema::dropIfExists('orders')");

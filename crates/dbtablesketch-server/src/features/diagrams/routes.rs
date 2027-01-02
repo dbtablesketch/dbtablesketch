@@ -19,7 +19,7 @@ use crate::state::AppState;
 /// instance-settings-and-accounts plan).
 pub const DEFAULT_MAX_DIAGRAM_BYTES: usize = 64 * 1024 * 1024;
 
-/// The largest thumbnail the upload takes: 256 KiB of WebP (SV-06.13).
+/// The largest thumbnail the upload takes: 256 KiB (SV-06.13).
 pub const THUMBNAIL_BODY_LIMIT_BYTES: usize = 256 * 1024;
 
 /// The largest body that names a place: far more than a team's id needs.

@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 
 import { encodeLinkText } from "../../../../packages/core-protocol/src/link-prompts/link-rules";
 import { basePath } from "../../playwright.config";
+import { allowClipboard, readClipboardText } from "./clipboard-steps";
 import { saveInBrowser } from "./diagram-files";
 import { readBrowserStorageText } from "./diagram-links-pages";
 import { expectRelationshipsInStatusBar, expectTablesInStatusBar } from "./import-dialog-pages";
@@ -61,12 +62,12 @@ for (const { kind, text } of [
     page,
     context,
   }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await allowClipboard(context);
     await page.goto(`${basePath}/tools/ai-prompts`);
     await choosePrompt(page, kind, "PostgreSQL");
     await copyPromptButton(page).click();
     await expect(copyPromptButton(page)).toHaveText("Copied");
-    const prompt = await page.evaluate(() => navigator.clipboard.readText());
+    const prompt = await readClipboardText(page);
 
     // Step 2 of the prompt: the encoded text directly behind the address in the line of its own.
     const linkStart = /^\S+#(?:ddl|patch)=$/m.exec(prompt)?.[0] ?? "";

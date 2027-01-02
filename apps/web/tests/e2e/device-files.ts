@@ -4,6 +4,8 @@
 // Paths such as "Projects/orders.dbts.json" are folders and a file under that file system's root.
 import type { Page } from "@playwright/test";
 
+import { needsFilesOnDevice } from "./browser-abilities";
+
 /** The sessionStorage keys the faked pickers read, so a test chooses a file before a click. */
 const chosenPathKeys = {
   open: "e2e.openFile",
@@ -17,6 +19,7 @@ const chosenPathKeys = {
  * "Projects" unless another was chosen.
  */
 export async function useDeviceFiles(page: Page): Promise<void> {
+  needsFilesOnDevice(page);
   await page.addInitScript((keys) => {
     async function fileHandleAt(path: string, options: { create: boolean }) {
       const parts = path.split("/");

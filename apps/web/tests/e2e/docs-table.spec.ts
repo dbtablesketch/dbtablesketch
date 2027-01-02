@@ -8,6 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { appOrigin } from "../../playwright.config";
 
+import { pressTab } from "./browser-abilities";
 import { sides } from "./canvas-behavior-pages";
 import {
   docsAddress,
@@ -204,12 +205,12 @@ for (const side of sides) {
     await expect(tableButton).toHaveCSS("opacity", "0");
     await tableButton.focus();
     // Show on canvas is between the two (DC-07.3).
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
+    await pressTab(page);
+    await pressTab(page);
     await expect(copyLinkButton(page, "id")).toBeFocused();
     await expect(copyLinkButton(page, "id")).toHaveCSS("opacity", "1");
-    await page.keyboard.press("Shift+Tab");
-    await page.keyboard.press("Shift+Tab");
+    await pressTab(page, "backward");
+    await pressTab(page, "backward");
     await expect(tableButton).toHaveCSS("opacity", "1");
     await page.keyboard.press("Enter");
     await expect.poll(() => clipboardText(page)).toBe(`${appOrigin}${address}/users`);

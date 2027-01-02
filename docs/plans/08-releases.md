@@ -107,14 +107,16 @@ bun scripts/version.ts notes 0.4.0
 | Workflow | Trigger | Does |
 | --- | --- | --- |
 | `ci.yml` | push to `develop` / `main`, pull requests | Rust (fmt, clippy, tests on Linux, and on Windows and macOS on `main` only), WASM build and size budget, app and website (lint, typecheck, unit, Playwright, build), version check, docs check, acceptance check |
-| `release-prepare.yml` (Prepare release) | manual on `develop`: `bump`, `dry_run` (default `true`, prints the version and notes only) | Refuses while CI on `develop` is not green, a code scanning alert is open or a release is in progress, and `stable` while a feature of Phase 0 to Phase 4b is neither Accepted nor Dropped (DR-08.4); works out the version, writes it everywhere, dates the changelog for a stable, adds the diagram file of the release (`packages/file-format/fixtures/releases/`, DR-08.3); opens `chore:[REL-N] release X.Y.Z[-beta.N]` from `release/vX.Y.Z[-beta.N]` with the notes as description, or, when they are longer than the 65,536 characters a description may have, with a line that says where they are (2026-12-26); it refuses notes past the 125,000 characters of a release. An optional `RELEASE_TOKEN` secret lets CI start on that pull request; without it the workflow asks to close and reopen it once |
+| `release-prepare.yml` (Prepare release) | manual on `develop`: `bump`, `dry_run` (default `true`, prints the version and notes only) | Refuses while CI on `develop` is not green, a code scanning alert is open or a release is in progress, and `stable` while a feature of Phase 0 to Phase 4b is neither Accepted nor Dropped (DR-08.4); works out the version, writes it everywhere, dates the changelog for a stable, adds the diagram file of the release (`packages/file-format/fixtures/releases/`, DR-08.3); opens `chore:[REL-N] release X.Y.Z[-beta.N]` from `release/vX.Y.Z[-beta.N]` with the notes as description, or, when they are longer than the 65,536 characters a description may have, with a line that says where they are (2026-12-26); where the notes name an AI service the description alone says "a hosted AI service", and the dry run too stops when the `pr` check would refuse the title or the description (2027-01-02); it refuses notes past the 125,000 characters of a release. An optional `RELEASE_TOKEN` secret lets CI start on that pull request; without it the workflow asks to close and reopen it once |
 | `beta-publish.yml` (Publish beta) | CI finished on `develop`; by hand is a dry run | Unpublished beta version on `develop`, CI passed on a push, no open code scanning alert: GitHub pre-release with `[Unreleased]` as body, checked word for word; then calls `release.yml`, which attaches the server archives, `SHA256SUMS` and `release-manifest.json` and calls `docker.yml` for the image (DR-05.7) |
 | `stable-promote.yml` (Promote stable) | CI finished on `develop`; by hand is a dry run | Untagged stable version on `develop`: opens the `develop` to `main` pull request (merge commit, never squash) |
-| `stable-publish.yml` (Publish stable) | CI finished on `main`; by hand is a dry run | Untagged stable on `main`, CI passed on a push, no open code scanning alert, the Rust tests passed on a macOS and on a Windows runner in that CI run (DR-08.5): GitHub release marked latest with its dated changelog section; then calls `release.yml`, which attaches the server archives, `SHA256SUMS` and `release-manifest.json` and calls `docker.yml` for the image (DR-05.7) |
+| `stable-publish.yml` (Publish stable) | CI, Platforms or Platforms server finished on `main`; by hand is a dry run | Untagged stable on `main`, CI passed on a push, no open code scanning alert, the Rust tests passed on a macOS and on a Windows runner in that CI run (DR-08.5), Platforms and Platforms server passed on that commit (DR-08.10): GitHub release marked latest with its dated changelog section; then calls `release.yml`, which attaches the server archives, `SHA256SUMS` and `release-manifest.json` and calls `docker.yml` for the image (DR-05.7) |
 | `release.yml` | called by the publish workflows, or by hand to rebuild; a dry run on pull requests that change it | Builds server binaries for every target (Linux `x86_64` and `aarch64` musl, macOS `aarch64` and `x86_64`, Windows `x86_64`; not for a beta, which comes as the Docker image alone; a run by hand for its tag adds them; a stable without all of them is refused, DR-08.5), `openapi-v1.json` and `mcp-tools.json` (the server's own descriptions of its API and tools, in every release, WS-08.1), `SHA256SUMS`, `release-manifest.json`, build provenance attestations and Docker images; runs the binary tests on every platform before anything is published; the version must match the tag; then starts `website.yml` so `/download/` and the reference pages show the release (DR-05, WS-07, WS-08). No code signing before the extra channels are decided |
 | `docker.yml` | push to `develop`, pull requests, release | Builds and tests the image every time; publishes tags only from a release |
 | `docker-hub.yml` (Docker Hub) | Publish beta or Publish stable finished; by hand | Copies to Docker Hub each tag of the newest beta and the newest stable image that it lacks or has differently, without building; does nothing while `DOCKERHUB_USERNAME` or `DOCKERHUB_TOKEN` is not set. A failure holds no release back, and the next run makes up for it (D42) |
 | `website.yml` | see `07-site.md` | Builds every docs version (each with its `/app/`) and deploys GitHub Pages |
+| `platforms.yml` (Platforms) | push to `main`; by hand | The app's browser tests on Windows and macOS, on one build made on Linux, and in Edge on Windows the tests of files and of the installed app; the same tests in Firefox on Linux and in WebKit, the engine of Safari, on macOS (DR-08.8). Never on a pull request, since GitHub may be short of Macs. A stable release needs it (DR-08.10) |
+| `platforms-server.yml` (Platforms server) | push to `main`; by hand | Builds the server's file for every target as `release.yml` does, runs the docs' commands with each on its own system, and the server's browser tests against those for Linux, Windows and macOS on ARM; tests the image for ARM (DR-08.9). Never on a pull request. A stable release needs it (DR-08.10) |
 
 Only a push to this repository publishes: Publish beta, Promote stable and
 Publish stable ask for it in their first step, before they check anything out
@@ -211,7 +213,8 @@ Checked in CI
 - The site has the stable release at `/` and the beta at `/next/` (WS-04)
 - The design preview is in no build but `bun run dev` (DR-08.6)
 - Every feature that depends on the database is tested on each of the five engines (owner,
-  2027-01-02, #1596), and the app and the server on Linux, macOS and Windows (owner, 2027-01-02, #1603)
+  2027-01-02, #1596), and the app and the server on Linux, macOS and Windows (owner, 2027-01-02, #1603):
+  Publish stable refuses a commit on which Platforms and Platforms server have not both passed (DR-08.10)
 
 Only a person can check these. The release does not wait for them, and what was
 not looked at is said in the adviser's report of the release
@@ -251,11 +254,18 @@ Each step ends with what shows that it worked.
    `dry_run=false`, and its pull request is merged like the beta's
 4. **Promote.** Once CI has passed on `develop`, Promote stable opens
    `chore:[REL-N] promote X.Y.Z to main` by itself (close and reopen it once
-   without the secret). It is merged with a merge commit
-5. **Publish.** CI runs on `main`, there with the Rust tests on macOS and
-   Windows. When it has passed, Publish stable looks at the runners of those two
-   jobs, creates the release and calls `release.yml` for the files and the
-   images. Done when `release verify` has passed and the website's Download page
+   without the secret). Before it is merged, both platform workflows are tried on `develop`, so
+   that a fault is found while nothing waits for it: `gh workflow run platforms.yml --ref develop`
+   and the same with `platforms-server.yml`. They do not count for the release, which needs them on
+   its own commit. It is merged with a merge commit
+5. **Publish.** The merge starts three workflows on `main`: CI, there with the Rust
+   tests on macOS and Windows, Platforms and Platforms server. Each starts Publish stable when it
+   ends. The first two times it refuses, in red, and names what is still missing: that is
+   no fault, and nobody has to do anything. After the last one it finds all three
+   passed, looks at the runners of the two Rust jobs, creates the release and calls
+   `release.yml` for the files and the images. Until then it takes about one to two hours
+   when Macs are free (verify: no full run of both has ended yet; GitHub gives five Macs at
+   a time, and both workflows and CI share them), and as long as it takes when none is. Done when `release verify` has passed and the website's Download page
    shows the version. Docker Hub follows by itself (D42). After the first stable
    release its page's commands change from `beta` to `latest`, and the owner pastes it again
 6. **The default branch.** `main` becomes the default branch, in the
@@ -270,6 +280,9 @@ What to do after a failure:
 | What failed | What to do |
 | --- | --- |
 | No Mac was free for `rust (macos-latest)` on `main`, or a known flake there | `gh run rerun <CI run> --failed`. When it ends, Publish stable starts again by itself, with no new commit |
+| No Mac was free for a job of Platforms or Platforms server on `main`, or a known flake there | While the run is queued, nothing: it goes on when a Mac is free. Once it has ended, `gh run rerun <run> --failed` within a day, as long as what it built is kept, and later the whole run, `gh run rerun <run>`. When it ends, Publish stable starts again by itself, with no new commit |
+| Publish stable says that Platforms or Platforms server has not run on the commit | `gh workflow run platforms.yml --ref main`, or `platforms-server.yml`, as long as the release's commit is the newest on `main` |
+| A test really fails on one system or in one browser | As in the next row. The run's summary lists what failed on each system |
 | A Rust test really fails on macOS or Windows | A fix into `develop`. The version still has no tag, so Promote stable opens the next pull request into `main` |
 | Publish stable refuses, and nothing is published yet | Mend what it names, then `gh run rerun <Publish stable run>` |
 | A job of `release.yml` fails or finds no Mac, after the release was created | `gh run rerun <Publish stable run> --failed`, within seven days, as long as the built app is kept. Not the whole run: it finds the tag, says that it is published and builds nothing. Until it has passed, the release page is there without its files |

@@ -71,6 +71,34 @@ test("DM-01.6 a saved change uploads a WebP thumbnail of its revision, at most 6
   expect(size.height).toBeLessThanOrEqual(400);
 });
 
+test("DM-01.6 DM-01.7 a browser that writes no WebP, as Safari, sends a PNG, which the card shows", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const prototype = OffscreenCanvas.prototype;
+    const convertToBlob = prototype.convertToBlob;
+    prototype.convertToBlob = function (options) {
+      const isWebp = options?.type === "image/webp";
+      return convertToBlob.call(this, isWebp ? { ...options, type: "image/png" } : options);
+    };
+  });
+  await openOnlineShopFromServer(page);
+  const uploadAnswer = page.waitForResponse((response) => isThumbnailUpload(response.request()));
+
+  await renameAndSave(page, "Corner shop");
+  const upload = await uploadAnswer;
+  expect(upload.status()).toBe(204);
+  expect(upload.request().headers()["content-type"]).toBe("image/png");
+
+  await goBackThroughTheLogo(page);
+  const thumbnail = cardOf(page, onlineShopId).locator("[data-diagram-thumbnail] img");
+  await expect
+    .poll(() => thumbnail.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+  const answer = await page.request.get(thumbnailPath);
+  expect(answer.headers()["content-type"]).toBe("image/png");
+});
+
 test("DM-01.6 while editing goes on, at most one upload every 60 seconds, and one more on leaving", async ({
   page,
 }) => {

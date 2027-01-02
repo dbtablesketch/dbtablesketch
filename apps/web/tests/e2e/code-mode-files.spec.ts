@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
 import { emptyCanvasPoint, openSample, sides, tableCount } from "./canvas-behavior-pages";
+import { allowClipboard, readClipboardText } from "./clipboard-steps";
 import {
   codeErrorCount,
   codeRegion,
@@ -26,8 +27,8 @@ import { snapshotDialog, snapshotLinkField } from "./snapshot-link-pages";
 
 test.use({
   viewport: { width: 2300, height: 1000 },
-  permissions: ["clipboard-read", "clipboard-write"],
 });
+test.beforeEach(({ context }) => allowClipboard(context));
 
 const comment = "// Gift cards: 100% & more, é 😀 #1\n";
 const giftCards = `${comment}Table gift_cards {\n  id int [pk]\n}\n`;
@@ -67,7 +68,7 @@ async function copyLinkFromMenu(page: Page): Promise<void> {
   await page.getByRole("menuitem", { name: "Copy DBML link" }).click();
 }
 
-const clipboardText = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+const clipboardText = readClipboardText;
 
 for (const side of sides) {
   test.describe(`the code in and out of the ${side} page`, () => {
@@ -115,7 +116,11 @@ for (const side of sides) {
       await putCursorBehind(page, null);
       await pasteCode(page, giftCards);
       const typed = await wholeCode(page);
-      // At once: what was typed is sent first.
+      // At once: what was typed is sent first. The design preview's own export does not wait for
+      // that, and a quick browser asks before the pause in typing is over.
+      if (side === "preview") {
+        await expect(tableCount(page)).toContainText("18 tables");
+      }
       expect((await exportDbml(page)).text).toBe(typed);
       await expect(tableCount(page)).toContainText("18 tables");
       await showView(page, "Canvas");
@@ -187,6 +192,8 @@ for (const side of sides) {
       await showView(page, "Split");
       await putCursorBehind(page, null);
       await pasteCode(page, `// ${"long ".repeat(13_000)}\n`);
+      // On Windows and macOS the clipboard is the system's own and keeps what a test before copied.
+      await page.evaluate(() => navigator.clipboard.writeText(""));
       await copyLinkFromMenu(page);
       await expect(toastText(page, "This diagram is too large for a link.")).toBeVisible();
       expect(await clipboardText(page)).not.toContain("#dbml=");

@@ -440,6 +440,9 @@ pub fn respaced_library() -> String {
     respaced
 }
 
+/// Text that starts like a WebP file. The server never decodes it.
+pub const FAKE_WEBP: &str = "RIFF\0\0\0\0WEBPVP8 a small image";
+
 /// Bytes that start like a PNG file, `length` long in all, filled with `fill` so two images tell
 /// apart. The server never decodes them.
 pub fn fake_png(length: usize, fill: u8) -> Vec<u8> {

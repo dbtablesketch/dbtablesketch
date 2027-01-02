@@ -64,6 +64,20 @@ machine you run it on. Whoever runs the server is responsible for its
 
 If you import a schema from GitHub, your browser asks GitHub for that file.
 
+## Systems and browsers
+
+You need a browser of today on Windows, macOS or Linux. Before a stable release comes out,
+these have to pass the tests:
+
+- **The app** in Chromium, the browser that Chrome and Edge are built on, on all three
+  systems. On Windows, working with files and the installed app also in Edge itself.
+- **The app** in Firefox on Linux, and on macOS in WebKit, the engine of Safari.
+- **The server** as a file on Windows, macOS and Linux, and as a Docker image for
+  `amd64` and `arm64`.
+
+Firefox and Safari cannot do a few things, such as [saving into a file on your
+computer](./editor/saving.md). The pages of these docs say where that is so.
+
 ## Free, with every feature
 
 Every feature is there for everyone. There are no plans and no paid tiers,

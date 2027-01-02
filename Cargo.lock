@@ -675,7 +675,7 @@ checksum = "4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06"
 
 [[package]]
 name = "dbtablesketch-core"
-version = "0.1.0-beta.4"
+version = "0.1.0-beta.5"
 dependencies = [
  "base64 0.22.1",
  "logos",
@@ -691,7 +691,7 @@ dependencies = [
 
 [[package]]
 name = "dbtablesketch-core-harness"
-version = "0.1.0-beta.4"
+version = "0.1.0-beta.5"
 dependencies = [
  "base64 0.22.1",
  "dbtablesketch-core",
@@ -700,7 +700,7 @@ dependencies = [
 
 [[package]]
 name = "dbtablesketch-server"
-version = "0.1.0-beta.4"
+version = "0.1.0-beta.5"
 dependencies = [
  "argon2",
  "async-trait",
@@ -745,7 +745,7 @@ dependencies = [
 
 [[package]]
 name = "dbtablesketch-wasm"
-version = "0.1.0-beta.4"
+version = "0.1.0-beta.5"
 dependencies = [
  "dbtablesketch-core",
  "serde_json",

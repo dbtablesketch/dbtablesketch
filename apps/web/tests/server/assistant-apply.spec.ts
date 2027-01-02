@@ -6,6 +6,7 @@ import type { Locator, Page } from "@playwright/test";
 import { card, header } from "../e2e/canvas-behavior-pages";
 import {
   applyChanges,
+  browserThatHandsOver,
   changeReview,
   expectReview,
   handOverChanges,
@@ -33,7 +34,7 @@ import {
 import { openShopForAdmin, refuseLiveConnections } from "./live-steps";
 import { expect, test } from "./server-fixture";
 
-test.use({ viewport: { width: 1600, height: 1000 } });
+test.use({ ...browserThatHandsOver, viewport: { width: 1600, height: 1000 } });
 
 const stepName = "Apply the assistant's changes";
 

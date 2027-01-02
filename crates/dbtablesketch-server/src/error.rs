@@ -135,7 +135,7 @@
 //!   handshake (RT-04.1).
 //! - `too_many_connections` (429): one more live connection of somebody who has as many as one may
 //!   have (RT-04.10).
-//! - `unsupported_media_type` (415): a thumbnail upload whose body is not a WebP image
+//! - `unsupported_media_type` (415): a thumbnail upload whose body is not a WebP or PNG image
 //!   (SV-06.13), a share image upload whose body is not a PNG image (SH-04.2), or a body sent to `/v1`
 //!   that is not said to be JSON (AP-09.3).
 //! - `thumbnail_outdated` (409): a thumbnail upload for an older revision than the stored

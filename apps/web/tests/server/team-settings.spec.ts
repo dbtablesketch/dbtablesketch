@@ -3,8 +3,10 @@
 // signs in as the person who looks.
 import type { Locator, Page } from "@playwright/test";
 
+import { readClipboardText } from "../e2e/clipboard-steps";
 import { expectNoAxeViolationsInBothThemes } from "../e2e/shared-view-pages";
 import { admin, member, setUpThroughApi, signInPage } from "./account-steps";
+import { skipWithoutDesignPreview } from "./design-preview-steps";
 import { onlineShopText } from "./diagram-steps";
 import { expect, test } from "./server-fixture";
 import { teamName } from "./team-invitation-steps";
@@ -127,7 +129,7 @@ test("TM-02.6 TM-01.2 an admin invites by keyboard, copies the link shown once a
   await expect(linkInput).toHaveValue(link);
   await dialog.getByRole("button", { name: "Copy link" }).press("Enter");
   await expect(dialog.getByText("Link copied.")).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  expect(await readClipboardText(page)).toBe(link);
   await expectNoAxeViolationsInBothThemes(page, "the dialog with the link");
   await dialog.getByRole("button", { name: "Done" }).press("Enter");
   await expect(dialog).toHaveCount(0);
@@ -322,6 +324,7 @@ test("TM-02.1 the page of a team one is not in is the page of no team", async ({
 
 for (const role of ["member", "admin", "owner"] as const) {
   test(`TM-02.6 the ${role}'s page looks as in the design preview`, async ({ page, request }) => {
+    skipWithoutDesignPreview();
     const teamId = await makeTeamOfThree(page, request);
     const invited = await request.post(`/api/teams/${teamId}/invitations`, {
       data: { email: "dan@example.com", role: "member" },

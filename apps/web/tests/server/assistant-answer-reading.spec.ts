@@ -3,6 +3,7 @@
 import type { Page } from "@playwright/test";
 
 import { card } from "../e2e/canvas-behavior-pages";
+import { readClipboardText } from "../e2e/clipboard-steps";
 import {
   announcement,
   askAssistant,
@@ -39,7 +40,7 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(() => provider.close());
 
 const chatText = (page: Page) => lastAnswer(page).locator("[data-chat-text]");
-const readClipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+const readClipboard = (page: Page) => readClipboardText(page);
 
 // A script's search only selects what it finds; that the search bar scrolls to it is the browser's own.
 test("AI-03.4 a search finds a word far up in a long answer, and the chat stays where it is", async ({

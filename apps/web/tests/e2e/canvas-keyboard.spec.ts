@@ -9,7 +9,14 @@
 // shipments, warehouses, supplier_warehouses, suppliers; customer_loyalty_program_memberships.
 import { expect, test, type Page } from "@playwright/test";
 
-import { boxOf, card, openSample, selectedTables, sides } from "./canvas-behavior-pages";
+import {
+  boxOf,
+  card,
+  openSample,
+  selectedTables,
+  sides,
+  waitUntilStill,
+} from "./canvas-behavior-pages";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -184,6 +191,8 @@ for (const side of sides) {
       await pressAndExpectTable(page, "Tab", "products");
       await page.keyboard.press("Enter");
       await expect(card(page, "products")).toHaveClass(/ring-2/);
+      // Tab glides the view to the table, and has the focus there before the glide ends.
+      await waitUntilStill(card(page, "products"));
       const before = await boxOf(card(page, "products"));
       // Screen pixels per diagram unit: products is 250 units wide (the preview opens fitted).
       const scale = before.width / 250;

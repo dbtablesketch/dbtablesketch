@@ -31,7 +31,8 @@ export function tableKeyStep(event: KeyboardEvent, stops: CanvasTableStops): Tab
   if (
     event.ctrlKey ||
     event.metaKey ||
-    event.altKey ||
+    // Option+Tab is how Safari reaches every control, so it goes the way of Tab.
+    (event.altKey && event.key !== "Tab") ||
     !(target instanceof HTMLElement) ||
     target.closest("[role=dialog], [role=alertdialog], [role=menu]") !== null
   ) {
@@ -80,14 +81,15 @@ function tabFromTable(
   tabbables: readonly HTMLElement[],
   stops: CanvasTableStops,
 ): TableKeyStep | null {
-  // A table's own stops (its comment icons) come right after it, as the browser orders them.
-  const hasOwnStopAfter = tabbables.some(
-    (element) =>
-      element !== tableStop &&
-      tableStop.contains(element) &&
-      (target.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
-  );
-  if ((direction === 1 && hasOwnStopAfter) || (direction === -1 && target !== tableStop)) {
+  // A table's own stops (its comment icons) come right after it, as the browser orders them. Not left
+  // to the browser: in a table drawn a moment ago, while the view glides to it, Chrome went past them.
+  const ownStops = tabbables.filter((element) => tableStop.contains(element));
+  const position = ownStops.indexOf(target);
+  const ownStop = position === -1 ? undefined : ownStops[position + direction];
+  if (ownStop) {
+    return { kind: "focus-element", element: ownStop };
+  }
+  if (direction === -1 && target !== tableStop) {
     return null;
   }
   const nextTableId = nextInTabOrder(stops.tabOrder(), stops.tableIdOf(tableStop), direction);

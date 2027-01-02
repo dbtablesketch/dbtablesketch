@@ -4,6 +4,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { isFirefox, isWebKit } from "./browser-abilities";
 import {
   closeIssuesPanel,
   openFixtureFile,
@@ -64,6 +65,10 @@ export async function uncoverLowerRightTables(page: Page): Promise<void> {
   await page.keyboard.press("Alt+m");
   await expect(page.locator("[data-minimap]")).toHaveCount(0);
   await closeIssuesPanel(page);
+  // The canvas takes the panel's room. Playwright tries a click on a table that moves again after it
+  // has scrolled the preview's view until the table is in its corner, and the boxes measured then
+  // change with the next click.
+  await waitUntilStill(card(page, "audit_events"));
 }
 
 export const header = (page: Page, tableId: string) => card(page, tableId).locator(".table-header");
@@ -73,6 +78,59 @@ export const lines = (page: Page) =>
 export const tableNames = (page: Page) =>
   page.locator("[data-table-node] [data-testid=table-name]");
 
+/**
+ * Moves the canvas until an object that is covered or out of view is in its middle, as a person would
+ * before a click. Chromium does not need it: Playwright's click scrolls the canvas to the object for a
+ * moment there. In Firefox the real canvas is scrolled back before the click, which then lands on
+ * another table, and in WebKit it is not scrolled at all.
+ * `position` is where in the object the click goes, its middle unless it is given. Playwright counts it
+ * from inside the object's border.
+ */
+export async function uncoverFromRightPanel(
+  target: Locator,
+  position?: { x: number; y: number },
+): Promise<void> {
+  const page = target.page();
+  // The preview's canvas is an ordinary scroll area, which a click scrolls in Firefox as well.
+  const isRealCanvas = (await page.locator(".svelte-flow").count()) > 0;
+  if (!isWebKit(page) && !(isFirefox(page) && isRealCanvas)) {
+    return;
+  }
+  // A menu that fades out still keeps the pointer from the whole page. What is under a point is then
+  // wrong: the status bar lets it through to the table behind it, and a turn of the wheel is lost.
+  await expect(page.locator("body")).not.toHaveCSS("pointer-events", "none");
+  const isCovered = await target.evaluate(
+    (element, { isOnRealCanvas, clicked }) => {
+      const box = element.getBoundingClientRect();
+      const onTop = document.elementFromPoint(
+        box.x + (clicked ? element.clientLeft + clicked.x : box.width / 2),
+        box.y + (clicked ? element.clientTop + clicked.y : box.height / 2),
+      );
+      if (!isOnRealCanvas) {
+        return onTop !== null && onTop.closest("[data-editor-region=right-panel]") !== null;
+      }
+      return (
+        onTop === null ||
+        onTop.closest("[data-editor-region=canvas]") === null ||
+        onTop.closest("[data-minimap], [role=toolbar]") !== null
+      );
+    },
+    { isOnRealCanvas: isRealCanvas, clicked: position },
+  );
+  if (!isCovered) {
+    return;
+  }
+  const canvasMiddle = await centerOf(page.getByRole("region", { name: "Diagram canvas" }));
+  const targetMiddle = await centerOf(target);
+  const start = await emptyCanvasPoint(page);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.wheel(
+    Math.round(targetMiddle.x - canvasMiddle.x),
+    isRealCanvas ? Math.round(targetMiddle.y - canvasMiddle.y) : 0,
+  );
+  await waitUntilStill(target);
+}
+
 export async function clickHeader(
   page: Page,
   tableId: string,
@@ -80,7 +138,9 @@ export async function clickHeader(
 ) {
   // A limit of its own, so a header under something else fails here, by name, and not as a test
   // that ran out of time.
-  await header(page, tableId).click({ position: { x: 40, y: 12 }, modifiers, timeout: 10_000 });
+  const position = { x: 40, y: 12 };
+  await uncoverFromRightPanel(header(page, tableId), position);
+  await header(page, tableId).click({ position, modifiers, timeout: 10_000 });
 }
 
 /**
@@ -170,7 +230,10 @@ export async function exposedLinePoint(
   relationshipId: string,
 ): Promise<{ x: number; y: number }> {
   for (let share = 0.1; share < 0.95; share += 0.05) {
-    const point = await linePoint(page, relationshipId, share);
+    const { x: lineX, y: lineY } = await linePoint(page, relationshipId, share);
+    // A whole pixel, as a mouse has it: Firefox and WebKit cut a fraction off, and the pixel before
+    // may be a table's.
+    const point = { x: Math.round(lineX), y: Math.round(lineY) };
     const isOnTop = await lineHitPath(page, relationshipId).evaluate(
       (element, { x, y }) => document.elementFromPoint(x, y) === element,
       point,
@@ -221,13 +284,28 @@ export async function groupHeaderPoint(
 /** Waits until an element stops moving (a view that glides to a located object). */
 export async function waitUntilStill(locator: Locator): Promise<void> {
   let last = "";
+  let sameReadings = 0;
   await expect
-    .poll(async () => {
-      const now = JSON.stringify(await locator.boundingBox());
-      const isStill = now === last;
-      last = now;
-      return isStill;
-    })
+    .poll(
+      async () => {
+        const now = JSON.stringify(await locator.boundingBox());
+        sameReadings = now === last ? sameReadings + 1 : 0;
+        last = now;
+        // Twice in a row: on a slow system a view begins to move only after a moment.
+        return sameReadings >= 2;
+      },
+      { intervals: [100] },
+    )
+    .toBe(true);
+}
+
+/**
+ * A menu takes the focus a frame after it opens. An Escape before that can also reach the canvas,
+ * which clears the selection, so a test waits for it before it presses one.
+ */
+export async function waitForMenuFocus(menu: Locator): Promise<void> {
+  await expect
+    .poll(() => menu.evaluate((element) => element.contains(document.activeElement)))
     .toBe(true);
 }
 

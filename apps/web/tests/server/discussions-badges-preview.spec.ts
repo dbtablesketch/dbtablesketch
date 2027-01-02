@@ -13,6 +13,7 @@ import {
 } from "../e2e/canvas-behavior-pages";
 import { withOptimizedView } from "../e2e/canvas-diagrams";
 import { setUpThroughApi } from "./account-steps";
+import { openDesignPreview } from "./design-preview-steps";
 import {
   badgeOf,
   badges,
@@ -35,7 +36,7 @@ test.use({ viewport: { width: 1600, height: 1000 } });
 test.beforeEach(({ request }) => setUpThroughApi(request));
 
 async function openPreview(page: Page, search = "?show=discussion-badges"): Promise<void> {
-  await page.goto(`/draw/d/online-shop${search}`);
+  await openDesignPreview(page, search);
   await expect(card(page, "orders")).toBeVisible();
 }
 

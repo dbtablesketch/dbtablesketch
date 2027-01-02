@@ -1,13 +1,13 @@
 // The export dialog's formats on both editors (EX-11.1), and AdonisJS migrations (EX-05): the
 // version choice, and on the real editor the zip the core writes. `unzip` reads it, as it is on
 // GitHub's runners.
-import { execFileSync } from "node:child_process";
 
 import { expect, test, type Page } from "@playwright/test";
 
 import { openSample, sides } from "./canvas-behavior-pages";
 import { readFixture } from "./design-parity-pages";
 import { exportDialog, openExportWithFormat } from "./export-images-pages";
+import { pathsInZip, textInZip } from "./zip-steps";
 
 /** Every format by category, with how its description starts. */
 const listedFormats: Record<string, [label: string, descriptionStart: string][]> = {
@@ -88,14 +88,14 @@ test("EX-05.1 EX-05.2 the sample downloads as a zip with one migration per table
     await expect(dialog).toBeHidden();
 
     expect(fileName).toBe("online-shop-adonis-migrations.zip");
-    const paths = execFileSync("unzip", ["-Z1", zipPath], { encoding: "utf8" }).trim().split("\n");
+    const paths = pathsInZip(zipPath);
     const createdTables = paths.flatMap((path) => {
       const match = /^database\/migrations\/\d+_create_(\w+)_table\.ts$/.exec(path);
       return match ? [match[1]!] : [];
     });
     expect(createdTables.sort()).toEqual(schema.tables.map((table) => table.id).sort());
     const ordersPath = paths.find((path) => path.endsWith("_create_orders_table.ts"))!;
-    const ordersFile = execFileSync("unzip", ["-p", zipPath, ordersPath], { encoding: "utf8" });
+    const ordersFile = textInZip(zipPath, ordersPath);
     expect(ordersFile).toContain(`AdonisJS ${version}`);
     expect(ordersFile).toContain("extends BaseSchema");
   }
