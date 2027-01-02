@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import { newestReleaseCount, olderPageSize } from "../../lib/changelog/changelog-pages";
 import { loadChangelog, type ShownChangelogRelease } from "../../lib/changelog/load-changelog";
@@ -31,6 +31,37 @@ function secondLevelHeadings(docsUrlPath: string): string[] {
   const markdown = readFileSync(join(wikiFolder, `${slug === "" ? "index" : slug}.md`), "utf8");
   const withoutCode = markdown.replace(/```[\s\S]*?```/g, "");
   return [...withoutCode.matchAll(/^## (.+)$/gm)].map((match) => (match[1] ?? "").trim());
+}
+
+/**
+ * The first entry of the changelog whose text is cut off at this width. An entry just over the
+ * length that gives it a button can fit into its two lines, and the newest releases may have short
+ * entries alone, so the browser is asked, and older releases are loaded until there is one.
+ */
+async function findCutOffEntry(page: Page): Promise<Locator> {
+  const releaseSections = page.getByTestId("changelog-release");
+  const showOlder = page.getByRole("button", { name: "Show older releases" });
+  await expect(releaseSections.first()).toBeVisible();
+  for (;;) {
+    // Every entry counts here, the ones behind Show more too: those have no height, so none is cut off.
+    const entries = releaseSections.locator("li");
+    const position = await entries.evaluateAll(async (listItems) => {
+      await document.fonts.ready;
+      return listItems.findIndex((listItem) => {
+        const clampedText = listItem.querySelector(".changelog-clamped");
+        return clampedText !== null && clampedText.scrollHeight > clampedText.clientHeight;
+      });
+    });
+    if (position !== -1) {
+      return entries.nth(position);
+    }
+    if ((await showOlder.count()) === 0) {
+      throw new Error("No entry of the changelog is cut off at this width, so none can be opened.");
+    }
+    const sectionCount = await releaseSections.count();
+    await showOlder.click();
+    await expect.poll(() => releaseSections.count()).toBeGreaterThan(sectionCount);
+  }
 }
 
 test.describe("Pages site", () => {
@@ -194,7 +225,7 @@ test.describe("Pages site", () => {
   }) => {
     await page.goto(`${checkoutPath}/changelog/`);
     const entries = page.getByTestId("changelog-release").getByRole("listitem");
-    const longEntry = entries.filter({ has: page.getByRole("button") }).first();
+    const longEntry = await findCutOffEntry(page);
     const closedHeight = (await longEntry.boundingBox())!.height;
     await longEntry.getByRole("button", { name: "Show all of it" }).click();
     await expect(longEntry.getByRole("button", { name: "Show less" })).toHaveAttribute(

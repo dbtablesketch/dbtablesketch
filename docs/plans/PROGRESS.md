@@ -576,3 +576,6 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   step, and the code step, which takes the canvas away on a phone, cut the glide off (#1630). It goes back at once now,
   with no wait, and `showView` notes the view also while the canvas is away. Branch `fix/tour-zoom`, for 1.0.0-beta.2; its unit
   tests pass here, and no browser and no type check has run on it yet.
+- 2027-01-02: WS-06.1 failed on the notes of 1.0.0-beta.2 (Website 53324852743): its one long entry has the button, but
+  its text fits into the two lines. The test now opens the first entry that the browser says is cut off, and loads
+  older releases until there is one (#1270). Tests only, on `release/v1.0.0`; no browser has run it yet.
