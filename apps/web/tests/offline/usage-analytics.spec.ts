@@ -19,6 +19,7 @@ import { linkHash } from "../e2e/diagram-links-pages";
 import { downloadBytes, openExportWithFormat } from "../e2e/export-images-pages";
 import { choosePastedText, importReading } from "../e2e/import-dialog-pages";
 import { closePreferences, openPreferences, preferencesDialog } from "../e2e/preferences-pages";
+import { pressTab } from "../e2e/browser-abilities";
 import { appBasePath, appVersions } from "./app-versions";
 import { expect, test } from "./offline-app-test";
 
@@ -192,9 +193,9 @@ test("WS-11.2 in the editor the question covers no control, and the keyboard ans
   }
 
   await questionOf(page).getByRole("link", { name: "What is counted" }).focus();
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(answerButton(page, "Accept")).toBeFocused();
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(answerButton(page, "No thanks")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(questionOf(page)).toHaveCount(0);

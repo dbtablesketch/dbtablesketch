@@ -1,10 +1,12 @@
 // What the service worker keeps (PG-18.3): the files of its build, all or none, and nothing else.
+import { isWebKit } from "../e2e/browser-abilities";
 import { createEmptyDiagram, saveInBrowser } from "../e2e/diagram-files";
 import {
   expectStep,
   expectTablesInStatusBar,
   importButton,
   importDialog,
+  pasteAndGoNext,
   showReview,
 } from "../e2e/import-dialog-pages";
 import { answerGithub, enterGithubAddress } from "../e2e/import-github-pages";
@@ -43,7 +45,12 @@ end
   await page.keyboard.press("ControlOrMeta+i");
   const dialog = importDialog(page);
   await expectStep(dialog, "Source");
-  await enterGithubAddress(dialog, "https://github.com/octocat/shop");
+  if (isWebKit(page)) {
+    // There Playwright sees no request that goes through a worker, and GitHub itself would answer.
+    await pasteAndGoNext(dialog, "CREATE TABLE gift_cards (code varchar(20));");
+  } else {
+    await enterGithubAddress(dialog, "https://github.com/octocat/shop");
+  }
   await expectStep(dialog, "Options");
   await showReview(dialog);
   await importButton(dialog).click();

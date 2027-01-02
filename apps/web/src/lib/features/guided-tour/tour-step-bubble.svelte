@@ -54,7 +54,8 @@
   }
 
   function handleKeys(event: KeyboardEvent & { currentTarget: HTMLElement }) {
-    if (event.altKey || event.ctrlKey || event.metaKey) {
+    // Option+Tab is how Safari reaches every control, so it stays inside as Tab does.
+    if ((event.altKey && event.key !== "Tab") || event.ctrlKey || event.metaKey) {
       return;
     }
     if (event.key === "Tab") {

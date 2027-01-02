@@ -3,6 +3,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { appOrigin } from "../../playwright.config";
+import { pressTab } from "./browser-abilities";
 import { openBlogFromTheList, saveInBrowser, withoutFileSystemAccess } from "./diagram-files";
 import {
   endReadOnlyButton,
@@ -35,7 +36,7 @@ test.beforeEach(async ({ page }) => {
 async function tabTo(page: Page, button: Locator): Promise<void> {
   await topBar(page).getByRole("link").first().focus();
   for (let stepCount = 0; stepCount < 20; stepCount += 1) {
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     if (await button.evaluate((element) => element === document.activeElement)) {
       return;
     }

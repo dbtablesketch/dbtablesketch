@@ -3,6 +3,7 @@
 // code is loaded when it is first opened.
 import { expect, test, type Page } from "@playwright/test";
 
+import { pressTab } from "./browser-abilities";
 import { openSample, sides } from "./canvas-behavior-pages";
 import { allowClipboard } from "./clipboard-steps";
 import { expectNoAxeViolations } from "./manage-access-pages";
@@ -76,21 +77,21 @@ for (const side of sides) {
     await openTakeToAi(page);
     await expect(questionField(page)).toBeFocused();
     await page.keyboard.type("What is missing?");
-    await page.keyboard.press("Shift+Tab");
+    await pressTab(page, "backward");
     await expect(scopeChoice(page, "Selection")).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(scopeChoice(page, "Whole diagram")).toBeChecked();
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await expect(questionField(page)).toBeFocused();
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await expect(takenText(page)).toBeFocused();
     await expect(copyTaken(page)).toBeEnabled();
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await expect(answerField(page)).toBeFocused();
     // Show changes is off while there is no answer.
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await expect(takeToAiDialog(page).getByRole("button", { name: "Close" }).first()).toBeFocused();
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await expect(copyTaken(page)).toBeFocused();
     const text = await readTakenText(page);
     await page.keyboard.press("Enter");

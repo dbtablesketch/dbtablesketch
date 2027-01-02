@@ -4,6 +4,7 @@
 // look.
 import { expect, test, type Page } from "@playwright/test";
 
+import { pressTab } from "./browser-abilities";
 import { boxOf, card, openSample, sides, waitUntilStill } from "./canvas-behavior-pages";
 import {
   canvasRegion,
@@ -184,7 +185,7 @@ for (const side of sides) {
       // Behind the canvas come the divider, at the editor's left edge, and then the editor.
       await page.keyboard.press("Tab");
       await expect(divider(page)).toBeFocused();
-      await page.keyboard.press("Tab");
+      await pressTab(page);
       await expect(codeRegion(page).locator("button:focus")).toHaveCount(1);
       await divider(page).focus();
       await page.keyboard.press("F6");

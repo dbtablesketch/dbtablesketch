@@ -8,7 +8,17 @@ export function browserNameOf(context: BrowserContext): string {
 }
 
 export const isChromium = (page: Page) => browserNameOf(page.context()) === "chromium";
+export const isFirefox = (page: Page) => browserNameOf(page.context()) === "firefox";
 export const isWebKit = (page: Page) => browserNameOf(page.context()) === "webkit";
+
+/**
+ * Tab, or Shift+Tab, to the next button or other control. Safari's Tab goes to text fields alone, and
+ * Option+Tab to every control, unless the person turned that around in its settings.
+ */
+export async function pressTab(page: Page, direction: "forward" | "backward" = "forward") {
+  const option = isWebKit(page) ? "Alt+" : "";
+  await page.keyboard.press(`${option}${direction === "backward" ? "Shift+" : ""}Tab`);
+}
 
 /** For tests of linked files: the app offers This device only where the browser can write a file. */
 export function needsFilesOnDevice(page: Page): void {

@@ -5,6 +5,7 @@
 // components (`features/canvas-ui/`), so the same selectors work on both.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { isWebKit } from "./browser-abilities";
 import {
   boxOf,
   card,
@@ -209,9 +210,12 @@ function expectRightAngles(points: Point[]): void {
 
 /** Presses at a point and drags by a distance on screen, in small steps. */
 async function dragBy(page: Page, start: Point, distance: Point): Promise<void> {
-  await page.mouse.move(start.x, start.y);
+  // Whole pixels, as a mouse has them: WebKit cuts a fraction off.
+  await page.mouse.move(Math.round(start.x), Math.round(start.y));
   await page.mouse.down();
-  await page.mouse.move(start.x + distance.x, start.y + distance.y, { steps: 8 });
+  await page.mouse.move(Math.round(start.x + distance.x), Math.round(start.y + distance.y), {
+    steps: 8,
+  });
   await page.mouse.up();
 }
 
@@ -347,6 +351,7 @@ for (const side of sides) {
       await expect(selectedTables(page).getByRole("heading")).toHaveText("17 tables selected");
       const users = await boxOf(card(page, "users"));
       const reviewsBefore = await boxOf(card(page, "reviews"));
+      const reviewsPlace = await rectangleOf(page.locator('[data-minimap-table="reviews"]'));
       await page.mouse.move(users.x + 40, users.y + 12);
       await page.mouse.down();
       await page.mouse.move(users.x + 40, users.y + 92, { steps: 8 });
@@ -356,9 +361,10 @@ for (const side of sides) {
         .toBeLessThan(12);
       await expect(selectedTables(page).getByRole("heading")).toHaveText("17 tables selected");
       await page.keyboard.press("ControlOrMeta+z");
+      // In diagram units: the preview scrolls by whole pixels, so on screen it may be a little off.
       await expect
-        .poll(async () => Math.abs((await boxOf(card(page, "reviews"))).y - reviewsBefore.y))
-        .toBeLessThan(2);
+        .poll(() => rectangleOf(page.locator('[data-minimap-table="reviews"]')))
+        .toEqual(reviewsPlace);
       // A click without moving selects only that table.
       await clickHeader(page, "users");
       await expect(selectedTables(page)).toHaveCount(0);
@@ -1629,7 +1635,9 @@ for (const side of sides) {
       await openSample(page, side);
       await uncoverLowerRightTables(page);
       await lockFromMenu(page, "products");
-      const productsBefore = await boxOf(card(page, "products"));
+      // In diagram units, since the view may move on the way.
+      const placeOfProducts = () => rectangleOf(page.locator('[data-minimap-table="products"]'));
+      const productsBefore = await placeOfProducts();
       await clickHeader(page, "users");
       await clickHeader(page, "products", ["Shift"]);
       await clickHeader(page, "reviews", ["Shift"]);
@@ -1652,17 +1660,17 @@ for (const side of sides) {
         .poll(() => bottomOf("users"))
         .not.toBe(Math.round(usersBefore.y + usersBefore.height));
       expect(await bottomOf("users")).toBe(await bottomOf("reviews"));
-      expect(await boxOf(card(page, "products"))).toEqual(productsBefore);
+      expect(await placeOfProducts()).toEqual(productsBefore);
       await arrange.getByRole("button", { name: "Equal gaps across" }).click();
       await page.waitForTimeout(300);
-      expect(await boxOf(card(page, "products"))).toEqual(productsBefore);
+      expect(await placeOfProducts()).toEqual(productsBefore);
       await page.keyboard.press("Escape");
       await page.keyboard.press("ControlOrMeta+z");
       await page.keyboard.press("ControlOrMeta+z");
       await expect
         .poll(async () => JSON.stringify(await boxOf(card(page, "users"))))
         .toBe(JSON.stringify(usersBefore));
-      expect(await boxOf(card(page, "products"))).toEqual(productsBefore);
+      expect(await placeOfProducts()).toEqual(productsBefore);
     });
 
     test(`CV-05.1 Reset all positions in the canvas menu asks first, and Cancel or Escape changes nothing (${side})`, async ({
@@ -1987,23 +1995,26 @@ for (const side of sides) {
       const placesBefore = await placesFromUsers();
       expect(Object.keys(placesBefore)).toHaveLength(17);
 
+      // The buttons say when a step is done. Then one look at every table is enough, which fits the
+      // view and zooms out, and takes seconds on a slow computer.
       await resetAllPositions(page);
-      await expect.poll(placesFromUsers).not.toEqual(placesBefore);
+      await expect(controls.getByRole("button", { name: "Undo" })).toBeEnabled();
       const placesLaidOut = await placesFromUsers();
+      expect(placesLaidOut).not.toEqual(placesBefore);
       expect(await offersResetLine()).toBe(false);
 
       // One undo puts every table and the hand-shaped line back, and there is nothing left to
       // undo: the reset was one step.
       await controls.getByRole("button", { name: "Undo" }).click();
-      await expect.poll(placesFromUsers).toEqual(placesBefore);
-      expect(await offersResetLine()).toBe(true);
       await expect(controls.getByRole("button", { name: "Undo" })).toBeDisabled();
+      expect(await placesFromUsers()).toEqual(placesBefore);
+      expect(await offersResetLine()).toBe(true);
 
       // Redo lays it out again, the same way, in one step.
       await controls.getByRole("button", { name: "Redo" }).click();
-      await expect.poll(placesFromUsers).toEqual(placesLaidOut);
-      expect(await offersResetLine()).toBe(false);
       await expect(controls.getByRole("button", { name: "Redo" })).toBeDisabled();
+      expect(await placesFromUsers()).toEqual(placesLaidOut);
+      expect(await offersResetLine()).toBe(false);
     });
 
     test(`CV-17.1 Fit to view shows the whole diagram with a margin, and stops at 45% for a larger one, centred (${side})`, async ({
@@ -2237,11 +2248,16 @@ for (const side of sides) {
     async function minimapMiddleOf(locator: Locator) {
       const box = await boxOf(locator);
       const rectangle = await rectangleOf(locator);
+      const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      // A whole pixel, as a mouse has them (WebKit cuts a fraction off), and the point it is at: one
+      // pixel of the minimap is about ten diagram units.
+      const screen = { x: Math.round(middle.x), y: Math.round(middle.y) };
+      const unitsPerPixel = rectangle.width / box.width;
       return {
-        screen: { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+        screen,
         diagram: {
-          x: rectangle.x + rectangle.width / 2,
-          y: rectangle.y + rectangle.height / 2,
+          x: rectangle.x + rectangle.width / 2 + (screen.x - middle.x) * unitsPerPixel,
+          y: rectangle.y + rectangle.height / 2 + (screen.y - middle.y) * unitsPerPixel,
         },
       };
     }
@@ -2300,15 +2316,17 @@ for (const side of sides) {
       await expect.poll(() => isViewCenteredOn(page, orders.diagram)).toBe(true);
       // Half way, the view is half way.
       const halfWay = {
-        x: (orders.screen.x + reviews.screen.x) / 2,
-        y: (orders.screen.y + reviews.screen.y) / 2,
+        x: Math.round((orders.screen.x + reviews.screen.x) / 2),
+        y: Math.round((orders.screen.y + reviews.screen.y) / 2),
       };
+      const unitsPerPixel =
+        (reviews.diagram.x - orders.diagram.x) / (reviews.screen.x - orders.screen.x);
       await page.mouse.move(halfWay.x, halfWay.y, { steps: 4 });
       await expect
         .poll(() =>
           isViewCenteredOn(page, {
-            x: (orders.diagram.x + reviews.diagram.x) / 2,
-            y: (orders.diagram.y + reviews.diagram.y) / 2,
+            x: orders.diagram.x + (halfWay.x - orders.screen.x) * unitsPerPixel,
+            y: orders.diagram.y + (halfWay.y - orders.screen.y) * unitsPerPixel,
           }),
         )
         .toBe(true);
@@ -2855,7 +2873,8 @@ for (const side of sides) {
       expect(await isRowHighlighted(page, "user_profiles", "user_profiles.user_id")).toBe(false);
 
       // It follows the pointer along the line.
-      const along = await linePoint(page, relationshipId, 0.4);
+      const pointAlong = await linePoint(page, relationshipId, 0.4);
+      const along = { x: Math.round(pointAlong.x), y: Math.round(pointAlong.y) };
       await page.mouse.move(along.x, along.y, { steps: 3 });
       if (
         await lineHitPath(page, relationshipId).evaluate(
@@ -3294,7 +3313,11 @@ for (const side of sides) {
       await selectGroup(page, "sales");
       await expect(groupHeader(page, "sales")).toBeFocused();
       await page.keyboard.press("Delete");
-      await page.keyboard.press("Backspace");
+      // Playwright's WebKit goes one page back at Backspace, which Safari itself does not. The real
+      // canvas keeps that away; the preview is left as it is.
+      if (side === "real" || !isWebKit(page)) {
+        await page.keyboard.press("Backspace");
+      }
       await expect(groupRegion(page, "sales")).toBeVisible();
       await panGroupControlsIntoView(page, "sales");
       await page.locator('button[data-group-controls="sales"]').click();

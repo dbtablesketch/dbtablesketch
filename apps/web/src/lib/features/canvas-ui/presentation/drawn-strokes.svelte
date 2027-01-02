@@ -43,6 +43,7 @@
   {#if stroke.tool === "text"}
     {#if stroke.id !== editingStrokeId}
       {@const [anchor] = stroke.points}
+      <!-- WebKit, Safari's engine, reads the baseline of the tspan alone, not of the text around it. -->
       <text
         data-drawing="text"
         x={anchor?.x ?? 0}
@@ -54,8 +55,10 @@
         class="font-sans"
       >
         {#each (stroke.text ?? "").split("\n") as line, lineIndex (lineIndex)}
-          <tspan x={anchor?.x ?? 0} dy={lineIndex === 0 ? 0 : stroke.width * textLineHeight}
-            >{line || " "}</tspan
+          <tspan
+            x={anchor?.x ?? 0}
+            dy={lineIndex === 0 ? 0 : stroke.width * textLineHeight}
+            dominant-baseline="hanging">{line || " "}</tspan
           >
         {/each}
       </text>

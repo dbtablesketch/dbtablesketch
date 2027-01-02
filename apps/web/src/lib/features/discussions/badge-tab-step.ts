@@ -54,7 +54,6 @@ export function tabPressOf(
     event.key !== "Tab" ||
     event.ctrlKey ||
     event.metaKey ||
-    event.altKey ||
     !(target instanceof HTMLElement) ||
     target.closest("[role=dialog], [role=alertdialog], [role=menu]") !== null
   ) {

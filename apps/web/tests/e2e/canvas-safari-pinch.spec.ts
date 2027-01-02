@@ -42,6 +42,8 @@ for (const side of sides) {
     expect(Math.abs(after.x - (pointer.x - 20 * 1.25))).toBeLessThan(2);
 
     await pinch(page, pointer, [5]);
-    await expect.poll(widthFactor).toBeCloseTo(2, 1);
+    // The preview opens fitted to the view, below 100%, so it can grow by more than twice.
+    const openedZoom = before.width / 240;
+    await expect.poll(widthFactor).toBeCloseTo(2 / openedZoom, 1);
   });
 }

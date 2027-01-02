@@ -76,8 +76,10 @@ test("the tests' server answers a deep link as GitHub Pages does, and changes it
   appServer,
   page,
 }) => {
-  const answer = await page.goto(`${appBasePath}/tools/sql-formatter`);
-  expect(answer?.status()).toBe(404);
+  // The page goes on to the app at once, and Firefox then has no answer for the first address.
+  const firstAnswer = page.waitForResponse(`**${appBasePath}/tools/sql-formatter`);
+  await page.goto(`${appBasePath}/tools/sql-formatter`);
+  expect((await firstAnswer).status()).toBe(404);
   await expect(page).toHaveURL(`${appServer.appAddress}tools/sql-formatter`);
 
   const versionFile = `${appBasePath}/_app/version.json`;

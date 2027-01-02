@@ -2,6 +2,7 @@
 // same steps on the design preview and the real editor.
 import { expect, test, type Page } from "@playwright/test";
 
+import { isWebKit } from "./browser-abilities";
 import {
   boxOf,
   card,
@@ -119,6 +120,10 @@ for (const side of sides) {
       await page.mouse.move(grip.x + 40, grip.y + 72, { steps: 8 });
       await page.mouse.up();
       await expect.poll(async () => (await boxOf(card(page, "users"))).y).not.toBe(before.y);
+      if (side === "preview" && isWebKit(page)) {
+        // There a press on a table leaves the focus in the code; on the real canvas it does not.
+        await card(page, "users").focus();
+      }
       await page.keyboard.press("Alt+ArrowRight");
       await expect
         .poll(async () => (await boxOf(card(page, "users"))).width)

@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { pressTab } from "./browser-abilities";
 import { codeText, showView } from "./code-mode-pages";
 import { expectNoAxeViolationsInBothThemes } from "./shared-view-pages";
 
@@ -71,11 +72,11 @@ test.describe("on a wide screen", () => {
     await open(page, "many-people");
     await avatars(page).first().focus();
     for (const name of ["Omar Sample, viewing", "Lina Guest, viewing", "Finn, editing"]) {
-      await page.keyboard.press("Tab");
+      await pressTab(page);
       await expect(page.getByRole("button", { name })).toBeFocused();
     }
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
+    await pressTab(page);
+    await pressTab(page);
     await expect(page.getByRole("button", { name: "+3 more people here" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("menuitem").first()).toBeFocused();

@@ -5,7 +5,8 @@
 // enum (CO-09.3, PostgreSQL side).
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { card, openSample, sides } from "./canvas-behavior-pages";
+import { pasteText } from "./paste-steps";
+import { card, openSample, sides, uncoverFromRightPanel } from "./canvas-behavior-pages";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -20,6 +21,7 @@ const enumNameField = (page: Page, columnName: string) =>
 
 /** Opens a column in the Tables list from a double-click on its canvas row. */
 async function editColumn(page: Page, tableId: string, columnId: string) {
+  await uncoverFromRightPanel(card(page, tableId).locator(`[data-column-row="${columnId}"]`));
   await card(page, tableId).locator(`[data-column-row="${columnId}"]`).dblclick();
   await expect(page.locator(`[data-column-type="${columnId}"]`)).toBeVisible();
 }
@@ -35,17 +37,6 @@ async function typeColumnType(page: Page, columnId: string, typeText: string) {
 async function renameEnum(field: Locator, enumName: string) {
   await field.fill(enumName);
   await field.press("Tab");
-}
-
-/** Pastes text into a field as the clipboard would. */
-async function pasteInto(field: Locator, text: string) {
-  await field.evaluate((element, pastedText) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData("text/plain", pastedText);
-    element.dispatchEvent(
-      new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
-    );
-  }, text);
 }
 
 /** Undoes the last change with the keyboard, from outside any field or chip. */
@@ -170,7 +161,7 @@ for (const side of sides) {
       await valueField.fill("cash");
       await valueField.press(",");
       await expect(chips).toHaveText(["card", "bank_transfer", "wallet", "cash"]);
-      await pasteInto(valueField, "voucher, crypto");
+      await pasteText(valueField, "voucher, crypto");
       await expect(chips).toHaveText([
         "card",
         "bank_transfer",

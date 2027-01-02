@@ -4,6 +4,7 @@
 // src/lib/core/ts-core/column-acceptance.test.ts.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { waitForMenuFocus } from "./canvas-behavior-pages";
 import { chooseMenuItem, openDiagramFile, tableNode, waitForCanvas } from "./canvas-diagrams";
 import { blogFileText, downloadWithSaveAs, saveInBrowser } from "./diagram-files";
 
@@ -158,6 +159,7 @@ test.describe("columns", () => {
       "Index",
       "No key",
     ]);
+    await waitForMenuFocus(page.getByRole("menu"));
     await page.keyboard.press("Escape");
     await row.getByRole("textbox", { name: "Name of column email" }).fill("login");
     await row.getByRole("textbox", { name: "Name of column email" }).press("Enter");

@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { appOrigin, basePath } from "../../playwright.config";
+import { pressTab } from "./browser-abilities";
 import { card, clickHeader } from "./canvas-behavior-pages";
 import {
   blogFileText,
@@ -227,12 +228,12 @@ test("VH-08.2 the keyboard chooses a side and swaps, and Escape on a selector le
     await page.keyboard.press("ArrowUp");
   }
   await expectSides(page, "Reviewed with the team", currentName);
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(swapSides(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expectSides(page, currentName, "Reviewed with the team");
   await expect(swapSides(page)).toBeFocused();
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(newerSide(page)).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(comparedCanvas(page)).toHaveCount(0);

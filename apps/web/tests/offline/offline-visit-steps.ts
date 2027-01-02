@@ -3,18 +3,21 @@
 // server still knows what was asked of it, which a stopped one could not say.
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 
-import { isChromium } from "../e2e/browser-abilities";
+import { isChromium, isFirefox } from "../e2e/browser-abilities";
 import { withoutFileSystemAccess } from "../e2e/diagram-files";
 import { isInMemoryUrl } from "../e2e/offline-pages";
 import { appBasePath } from "./app-versions";
 import { waitForWorker } from "./offline-app-steps";
 import type { VersionedAppServer } from "./versioned-app-server";
 
-/** Forgets the files the browser itself keeps, apart from those of the worker. Chromium alone can. */
+/** Forgets the files the browser itself keeps, apart from those of the worker, or goes past them. */
 export async function emptyBrowserCache(page: Page): Promise<void> {
   if (isChromium(page)) {
     const devTools = await page.context().newCDPSession(page);
     await devTools.send("Network.clearBrowserCache");
+  } else if (isFirefox(page)) {
+    // Playwright turns the browser's cache off for a page whose requests it is asked to see.
+    await page.route("**/*", (route) => route.continue());
   }
 }
 

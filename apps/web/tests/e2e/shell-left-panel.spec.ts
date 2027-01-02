@@ -53,6 +53,9 @@ for (const side of sides) {
       String(Math.round(startWidth + 120)),
     );
 
+    // Later than a double click, which puts the width back: Firefox takes two quick presses at one
+    // place for one, also with a drag between them.
+    await page.waitForTimeout(600);
     const widenedBox = await boxOf(resizeHandle(page));
     await page.mouse.move(widenedBox.x + widenedBox.width / 2, handleY);
     await page.mouse.down();

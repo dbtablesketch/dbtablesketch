@@ -4,6 +4,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { isWebKit } from "./browser-abilities";
 import {
   closeIssuesPanel,
   openFixtureFile,
@@ -77,6 +78,32 @@ export const lines = (page: Page) =>
 export const tableNames = (page: Page) =>
   page.locator("[data-table-node] [data-testid=table-name]");
 
+/**
+ * Moves the canvas until an object that the right panel covers is in its middle, as a person would
+ * before a click. Only WebKit needs it: with the others Playwright's click scrolls the canvas to the
+ * object for a moment.
+ */
+export async function uncoverFromRightPanel(target: Locator): Promise<void> {
+  const page = target.page();
+  if (!isWebKit(page)) {
+    return;
+  }
+  const isCovered = await target.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const onTop = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return onTop !== null && onTop.closest("[data-editor-region=right-panel]") !== null;
+  });
+  if (!isCovered) {
+    return;
+  }
+  const canvasMiddle = await centerOf(page.getByRole("region", { name: "Diagram canvas" }));
+  const targetMiddle = await centerOf(target);
+  const start = await emptyCanvasPoint(page);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.wheel(Math.round(targetMiddle.x - canvasMiddle.x), 0);
+  await waitUntilStill(target);
+}
+
 export async function clickHeader(
   page: Page,
   tableId: string,
@@ -84,6 +111,7 @@ export async function clickHeader(
 ) {
   // A limit of its own, so a header under something else fails here, by name, and not as a test
   // that ran out of time.
+  await uncoverFromRightPanel(header(page, tableId));
   await header(page, tableId).click({ position: { x: 40, y: 12 }, modifiers, timeout: 10_000 });
 }
 

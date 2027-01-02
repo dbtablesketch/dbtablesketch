@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { pressTab } from "./browser-abilities";
 import { expectNoAxeViolationsInBothThemes } from "./shared-view-pages";
 
 const previewAddress = `${basePath}/design-preview/invitation`;
@@ -51,7 +52,7 @@ test("TM-01.3 TM-01.5 the preview's Create account leads to Join with the keyboa
   await page.keyboard.type("Bea Member");
   await page.keyboard.press("Enter");
   await expect(page.getByText("You are signed in as bea@example.com.")).toBeFocused();
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(page.getByRole("button", { name: "Join", exact: true })).toBeFocused();
 });
 

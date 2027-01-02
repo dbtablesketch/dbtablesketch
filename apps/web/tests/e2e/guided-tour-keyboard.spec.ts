@@ -3,6 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { pressTab } from "./browser-abilities";
 import { whenPrefetched } from "./agent-tools-pages";
 import {
   expectStepAtItsControl,
@@ -53,16 +54,16 @@ test("NV-10.6 the whole tour goes by keyboard, and each step takes the focus and
   for (let stepIndex = 0; stepIndex < stepTotal; stepIndex++) {
     await expectStepReadOut(page, stepIndex);
     // Back from the bubble itself is its last button: Next, and Finish at the last step.
-    await page.keyboard.press("Shift+Tab");
+    await pressTab(page, "backward");
     await expect(tourButton(page, stepIndex === stepTotal - 1 ? "Finish" : "Next")).toBeFocused();
     await page.keyboard.press("Enter");
   }
 
   const title = tourEnd(page).getByRole("heading", { name: "Ready for your own diagram?" });
   await expect(title).toBeFocused();
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(tourEnd(page).getByRole("link", { name: "Go to the start page" })).toBeFocused();
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(tourEnd(page).getByRole("button", { name: "New diagram" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "New diagram" })).toBeVisible();
@@ -73,11 +74,11 @@ test("NV-10.6 Tab stays among the step's buttons, both ways", async ({ page }) =
   await page.keyboard.press("ArrowRight");
   await expectStepReadOut(page, 1);
   for (const name of ["Skip tour", "Back", "Next", "Skip tour"]) {
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await expect(tourButton(page, name)).toBeFocused();
   }
   for (const name of ["Next", "Back", "Skip tour"]) {
-    await page.keyboard.press("Shift+Tab");
+    await pressTab(page, "backward");
     await expect(tourButton(page, name)).toBeFocused();
   }
   await page.keyboard.press("Enter");

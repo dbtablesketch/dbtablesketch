@@ -4,7 +4,7 @@
 // one change, selecting nothing, and the suggestion goes; one undo brings it back.
 import { expect, test, type Page } from "@playwright/test";
 
-import { card, lines, openSample, sides } from "./canvas-behavior-pages";
+import { card, lines, openSample, sides, uncoverFromRightPanel } from "./canvas-behavior-pages";
 import { undo } from "./issues-pages";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
@@ -25,6 +25,9 @@ for (const side of sides) {
     }) => {
       // Both pages open at 100%, where the reviews card draws its rows.
       await openSample(page, side);
+      await uncoverFromRightPanel(
+        card(page, "reviews").locator('[data-column-row="reviews.rating"]'),
+      );
       await card(page, "reviews").locator('[data-column-row="reviews.rating"]').dblclick();
       await expect(userIdRow(page)).toBeVisible();
       await expect(suggestion(page)).toBeVisible();

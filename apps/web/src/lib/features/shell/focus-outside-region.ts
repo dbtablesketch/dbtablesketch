@@ -61,14 +61,16 @@ export function focusOutside(region: HTMLElement, direction: 1 | -1): boolean {
   return target !== undefined;
 }
 
-/** The region's own keydown: Tab and Shift+Tab with focus on the region itself leave it. */
+/**
+ * The region's own keydown: Tab and Shift+Tab with focus on the region itself leave it, also with Option,
+ * as Safari reaches every control.
+ */
 export function leaveRegionOnTab(event: KeyboardEvent): void {
   const region = event.currentTarget;
   if (
     event.key !== "Tab" ||
     event.ctrlKey ||
     event.metaKey ||
-    event.altKey ||
     !(region instanceof HTMLElement) ||
     event.target !== region
   ) {

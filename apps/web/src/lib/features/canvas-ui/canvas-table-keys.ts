@@ -31,7 +31,8 @@ export function tableKeyStep(event: KeyboardEvent, stops: CanvasTableStops): Tab
   if (
     event.ctrlKey ||
     event.metaKey ||
-    event.altKey ||
+    // Option+Tab is how Safari reaches every control, so it goes the way of Tab.
+    (event.altKey && event.key !== "Tab") ||
     !(target instanceof HTMLElement) ||
     target.closest("[role=dialog], [role=alertdialog], [role=menu]") !== null
   ) {

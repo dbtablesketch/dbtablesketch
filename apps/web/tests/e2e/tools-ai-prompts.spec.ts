@@ -3,6 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { pressTab } from "./browser-abilities";
 import { allowClipboard, readClipboardText } from "./clipboard-steps";
 import { downloadWithSaveAs, withoutFileSystemAccess } from "./diagram-files";
 import { readBrowserStorageText, watchRequestTexts } from "./diagram-links-pages";
@@ -175,18 +176,18 @@ test("AL-01.6 the page works by keyboard", async ({ page, context }) => {
   await page.keyboard.press("ArrowDown");
   await expect(promptKind(page, "JSON")).toBeChecked();
   await expect(promptText(page)).toHaveValue(/\nThis JSON:\n/);
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(toolDialect(page)).toBeFocused();
   await page.keyboard.type("Post");
   await expect(toolDialect(page)).toHaveValue("postgresql");
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(copyPromptButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(promptCopyStatus(page)).toHaveText(/^The prompt is copied\./);
   expect(await readClipboardText(page)).toMatch(/^Design a PostgreSQL database /);
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(promptText(page)).toBeFocused();
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(page.getByRole("link", { name: "Open a new PostgreSQL diagram" })).toBeFocused();
 });
 

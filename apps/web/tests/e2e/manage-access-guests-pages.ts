@@ -45,7 +45,8 @@ export async function checkRefusedEmail(page: Page): Promise<void> {
   await expect(dialog).toContainText("To edit together, use a team.");
   await dialog.getByLabel("Email").fill("gus");
   await dialog.getByText("Can comment", { exact: true }).click();
-  await page.keyboard.press("Enter");
+  // In the field, since in Safari a click on a choice does not give it the focus.
+  await dialog.getByLabel("Email").press("Enter");
   await expect(dialog).toContainText("Enter an email address like name@example.com.");
   await expect(dialog.getByLabel("Email")).toBeFocused();
   await expect(dialog.getByLabel("Email")).toHaveValue("gus");

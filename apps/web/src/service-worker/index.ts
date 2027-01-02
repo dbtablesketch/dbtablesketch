@@ -12,6 +12,7 @@ import { workerMessages } from "#lib/features/offline-app/worker-messages.ts";
 
 import { KeptFiles } from "./kept-files.ts";
 import { deleteOldVersions } from "./old-versions.ts";
+import { OwnWorker } from "./own-worker.ts";
 
 const keptFiles = new KeptFiles({
   basePath: __APP_BASE_PATH__,
@@ -27,13 +28,10 @@ async function keepFilesOfThisVersion(): Promise<void> {
   await self.navigator.locks.request(lockName, { mode: "shared" }, () => keptFiles.keepAll());
 }
 
-function isNewestVersion(): boolean {
-  const { installing, waiting } = self.registration;
-  const isAnswering = ["activating", "activated"].includes(self.serviceWorker.state);
-  return isAnswering && installing === null && waiting === null;
-}
+const ownWorker = new OwnWorker(self);
 
 async function deleteUnusedVersions(): Promise<void> {
+  ownWorker.rememberAsActive();
   try {
     await deleteOldVersions({
       basePath: __APP_BASE_PATH__,
@@ -41,7 +39,7 @@ async function deleteUnusedVersions(): Promise<void> {
       caches: self.caches,
       locks: self.navigator.locks,
       readOpenPages: () => self.clients.matchAll({ type: "window", includeUncontrolled: true }),
-      isNewestVersion,
+      isNewestVersion: () => ownWorker.isNewestVersion(),
     });
   } catch {
     // They only take room: the next page that starts tries again.

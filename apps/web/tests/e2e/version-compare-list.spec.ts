@@ -4,7 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { appOrigin, basePath } from "../../playwright.config";
-import { needsChromiumMeasurements } from "./browser-abilities";
+import { needsChromiumMeasurements, pressTab } from "./browser-abilities";
 import { card, clickHeader } from "./canvas-behavior-pages";
 import { generateDiagram, openDiagramFile } from "./canvas-diagrams";
 import {
@@ -111,7 +111,7 @@ test("VH-08.1 the keyboard reaches the rows, and Show on canvas goes to the obje
     changeList(page),
     changeList(page).getByRole("button").first(),
   ]) {
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await expect(target).toBeFocused();
   }
 

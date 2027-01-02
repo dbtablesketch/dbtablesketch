@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { basePath } from "../../playwright.config";
 import type { DiagramSummary } from "../../src/lib/storage/storage-adapter.ts";
 
+import { isChromium } from "./browser-abilities";
 import { minutesAgo, saveDiagramsInBrowser } from "./browser-storage";
 import { firstVisitAnswered } from "./first-visit-answered";
 import { fakeFolderWindow } from "./folder-window";
@@ -84,7 +85,7 @@ test.describe("first visit on the design preview", () => {
     await expect(saveStatus(page)).toHaveText("not saved yet");
   });
 
-  test("PG-11.4 Preferences has the three places and no switch for a question", async ({
+  test("PG-11.4 Preferences has the places the browser can save in and no switch for a question", async ({
     page,
   }) => {
     await openEditor(page);
@@ -95,17 +96,19 @@ test.describe("first visit on the design preview", () => {
     await expect(preferences.getByRole("checkbox", { name: /^Ask where/ })).toHaveCount(0);
     const place = preferences.getByLabel("New diagrams are saved", { exact: true });
     await expect(place).toHaveValue("later");
+    // Firefox and Safari cannot write files on the device.
     await expect(place.locator("option")).toHaveText([
-      "On this device",
+      ...(isChromium(page) ? ["On this device"] : []),
       "In this browser",
       "Decide each time",
     ]);
 
-    await place.selectOption("device");
+    const chosenPlace = isChromium(page) ? "device" : "browser";
+    await place.selectOption(chosenPlace);
     await preferences.getByRole("button", { name: "Done" }).click();
     await expect(preferences).toBeHidden();
     expect(await storedPreferences(page)).toEqual({
-      newDiagramPlace: "device",
+      newDiagramPlace: chosenPlace,
       isAutosaveOn: true,
       lastSavePlace: null,
     });

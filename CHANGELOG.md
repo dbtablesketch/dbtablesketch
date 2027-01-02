@@ -208,6 +208,10 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - An arrow key pressed right after you dragged a table or a note goes on from where you dropped it. Before, on a slow computer, it could put it back to where the drag began.
 - Holding an arrow key on the divider beside the code moves it by every step. Before, a slow computer could lose some of them.
 - In Safari, a pinch on the trackpad zooms the canvas around the pointer. Before, it zoomed the whole page.
+- In Safari, a click on the mark of folded code opens it again.
+- In Safari, a text you write while presenting stays where you typed it. Before, it jumped up a line, and a double-click or the Move tool missed it.
+- In Safari, Option+Tab goes from table to table in reading order, as Tab does in other browsers, and leaves out none that is out of view.
+- In Firefox, the app deletes the files of its old versions once no tab uses them. Before, each new version took more room in the browser.
 - On a server, a diagram saved from Safari gets its picture on the card in the list too. Before, Safari could not write the picture in the one format the server took.
 - In Safari, tables you copy are also on the clipboard as DBML, for a text editor or a chat, and Copy DBML link copies the link. Before, Safari could refuse both.
 - A redo pressed right after an undo is no longer lost when the undo has not finished yet.

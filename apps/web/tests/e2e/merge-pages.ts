@@ -6,6 +6,7 @@ import type { Diagram } from "@dbtablesketch/core-protocol";
 
 import { browserDatabaseVersion, storeNames } from "../../src/lib/storage/browser-database.ts";
 
+import { pressTab } from "./browser-abilities";
 import { staticBuildDiagrams } from "./browser-diagrams";
 import { readSavedDocumentText } from "./browser-storage";
 import { chooseDeviceFile, putDeviceFile, readDeviceFile, useDeviceFiles } from "./device-files";
@@ -33,7 +34,7 @@ export const pressSave = (page: Page) => page.keyboard.press("ControlOrMeta+s");
 /** Presses Tab until the element has the focus. */
 export async function tabTo(page: Page, target: Locator): Promise<void> {
   await expect(async () => {
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await expect(target).toBeFocused({ timeout: 100 });
   }).toPass({ intervals: [0] });
 }

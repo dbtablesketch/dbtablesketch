@@ -5,6 +5,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { pressTab } from "./browser-abilities";
 import { minutesAgo, saveDiagramsInBrowser } from "./browser-storage";
 import { card, clickHeader, openSample, sides } from "./canvas-behavior-pages";
 
@@ -127,7 +128,7 @@ test.describe("keyboard reach on the diagram list", () => {
     const reached: string[] = [];
     const withoutRing: string[] = [];
     for (let press = 0; press < 80; press += 1) {
-      await page.keyboard.press("Tab");
+      await pressTab(page);
       const stop = await focusStop(page);
       if (!stop || reached.includes(stop.description)) {
         break;
@@ -157,7 +158,7 @@ for (const side of sides) {
       const withoutRing: string[] = [];
       let hasReachedCanvasToolbar = false;
       for (let press = 0; press < 600 && !regionsReached.has("status-bar"); press += 1) {
-        await page.keyboard.press("Tab");
+        await pressTab(page);
         const stop = await focusStop(page);
         if (!stop) {
           continue;
@@ -270,7 +271,7 @@ for (const side of sides) {
 
       let presses = 0;
       while (presses < 300 && (await focusStop(page))?.region !== "status-bar") {
-        await page.keyboard.press("Tab");
+        await pressTab(page);
         presses += 1;
       }
       expect((await focusStop(page))?.region).toBe("status-bar");

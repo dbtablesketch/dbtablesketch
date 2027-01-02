@@ -5,6 +5,7 @@ import type { Dialect } from "@dbtablesketch/core-protocol";
 import { expect, test, type Page } from "@playwright/test";
 
 import { appOrigin, basePath } from "../../playwright.config";
+import { pressTab } from "./browser-abilities";
 import {
   faultyAnswers,
   goldenAnswers,
@@ -235,7 +236,7 @@ for (const side of sides) {
     await openTakeToAi(page);
     await expect(showChanges(page)).toBeDisabled();
     await answerField(page).fill(readAnswerText("faulty/sql.md"));
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await expect(showChanges(page)).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(answerFinding(page)).toHaveText("This answer has SQL in place of changes.");
