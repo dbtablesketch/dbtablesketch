@@ -123,6 +123,16 @@
     const row = event.target instanceof Element ? event.target.closest("[data-user-id]") : null;
     keptUserId = row instanceof HTMLElement ? (row.dataset.userId ?? null) : null;
   }
+
+  /**
+   * Brings a button the keyboard went to into view at once. Safari does it a moment later, and not at all
+   * while the page still scrolls, as it does after End.
+   */
+  function revealFocusedButton(event: FocusEvent) {
+    if (event.target instanceof HTMLElement && event.target.matches(":focus-visible")) {
+      event.target.scrollIntoView({ block: "nearest" });
+    }
+  }
 </script>
 
 <ul
@@ -134,7 +144,10 @@
   style:height="{offsets[users.length]! + 2}px"
   aria-label={labels.list}
   aria-busy={usersState.isReading}
-  onfocusin={keepFocusedRow}
+  onfocusin={(event) => {
+    keepFocusedRow(event);
+    revealFocusedButton(event);
+  }}
   {@attach observed}
 >
   {#each listWindow.positions as position (users[position]!.id)}
