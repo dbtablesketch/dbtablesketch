@@ -601,3 +601,7 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   typed in the code (`DIV.oninput`, nine tasks of earlier logs), and the page's own styling and painting. Neither counts now;
   the limit and the tries are the same. What the 59 ms were is not known: the log did not keep it, and if they were the
   browser clearing up after a picture they still count. The log now names the page's drawing and the garbage collections.
+- 2027-01-02: Two failures of run 53226383500 on `8dcd2a9b8`, both in tests. WS-04.2: the stored name of PG-08.12,
+  `dbtablesketch.untouched-diagrams`, goes through `storageName` as the others do, and was missing in the list of
+  `storage-names.test.ts`. `top-bar-fit.spec.ts`: it locked a diagram that was never saved, so Save as rightly asked where
+  (DM-12.1, PG-11.4) and covered the menu; it saves first now, as every other test that locks. Playwright has not run on it.
