@@ -135,13 +135,15 @@ None: the output is the code and its tests. Handoff carries what the next part n
   | Firefox 1/3 | CR-04.7 | **Firefox says `InternalError: too much recursion` for a full stack, no `RangeError`**, so the message was the raw one | App | `import-module-host.ts`, with a unit test |
   | Firefox 1/3 | RL-12.2, RL-12.3 on the preview | **a drag from a line's handle selected the page on its way, and Firefox takes the next press on a selected handle for a drag of it**: reasoned from which handles failed, not seen | App | `select-none` on the handles, which looks the same |
   | Firefox 3/3 | TM-05.6 | **red on red was 4.29 to 1 under the pointer in a dialog's footer**, and 4.5 is needed | App | the red button's hover is 15% in place of 20% (`packages/ui`), 4.69 to 1; the preview uses the same button. `button-hover-contrast.spec.ts` tests it |
-  | Firefox 1/3, 3/3, WebKit 4/4 | 13, clicks on a row or header | Firefox: the real canvas is scrolled back before Playwright's click lands. WebKit: the table is under the minimap or below the window | Test | `uncoverFromRightPanel` works in Firefox too, and for whatever covers the table |
+  | Firefox, all, WebKit 4/4 | 20, clicks on a row or header | Firefox: the real canvas is scrolled back before Playwright's click lands. WebKit: the table is under the minimap or below the window | Test | `uncoverFromRightPanel` works in Firefox too, and for whatever covers the table |
   | WebKit 4/4 | AI-10.5, 100,000 levels | WebKit takes over 90 seconds for 200,000 brackets in a text field, in lines too | Test | 1,000 levels there (the limit is 64); the unit test reads all 100,000 |
   | Firefox 1/3, 3/3 | CM-01.2, CM-01.6, NV-01.1, CO-13.3 | Playwright's Firefox reports a mouse outside the window at another place | Test | `withinWindow` |
   | Firefox 1/3, WebKit 1/4 | RL-04.3, CV-05.2 | a point with a fraction is cut to the pixel before, a table's | Test | `exposedLinePoint` answers whole pixels |
   | Firefox 1/3 | CR-02.4 | the helper most likely crashed the import worker: both start from a Blob URL | Test | the core is found by its name |
   | WebKit 3/4 | TH-04.1 | the ring of a template is drawn by its card, and the test looked at the button alone | Test | looks at the card too |
   | WebKit 1/4 | TH-04.4, compare mode | eight looks with axe in 30 seconds (14 to 21 elsewhere) | Test | two tests |
+  | Firefox 2/3 | DM-12.4 | **Ctrl/Cmd+Z right after the command palette closed was lost**: its text field keeps the focus while it fades out, and counted as typing | App | `isTypingKey` in `commands/shortcuts.ts`, with a unit test. The design preview still loses it |
+  | Firefox 1/3, 2/3 | PG-10.2, DM-12.3, EX-07.1, EX-11.2 | Firefox opens a downloaded WebP in a tab, which is its default for that kind of file, and Playwright hears of no download | Test | a setting of the browser: it saves every file |
   | macOS 4/4 | SE-05.4 | the arrow key came before the menu had the focus | Test | `waitForMenuFocus` |
 
 - **Only a run can tell:** whether all of the above holds in the browsers; what Firefox 1/3 finds; whether three Firefox jobs and four of WebKit (up to 55 minutes) stay below their 60 minutes; whether Playwright 1.66.1 changes anything in the other jobs; DM-05.3 in WebKit (a single slow try, every step took a second).

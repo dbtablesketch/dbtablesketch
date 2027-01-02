@@ -11,7 +11,12 @@ const desktopFirefox = {
   launchOptions: {
     // Firefox asks the person with a small menu before a page reads the clipboard, and Playwright has
     // no permission for it. A test reads it to see what was copied; the app itself never does.
-    firefoxUserPrefs: { "dom.events.testing.asyncClipboard": true },
+    firefoxUserPrefs: {
+      "dom.events.testing.asyncClipboard": true,
+      // Firefox opens a downloaded WebP in a new tab unless the person set it to save the file, and
+      // Playwright then hears of no download. Here it saves every kind of file.
+      "browser.download.viewableInternally.enabledTypes": "",
+    },
   },
 };
 
