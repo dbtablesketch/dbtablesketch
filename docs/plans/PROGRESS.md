@@ -584,3 +584,7 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   source each step of such a scroll cancels the scroll to the focused control that is due a moment later. The list now brings
   the button the keyboard went to into view itself, at once, as the dashboard's cards do. Branch `fix/users-focus`, for 1.0.0;
   no browser and no type check has run on it yet.
+- 2027-01-03: The new test of #1633 failed in Firefox (Platforms 53352729942), and the test was at fault, not the app. It sets
+  the focus by script, and Firefox did not take that for a focus by keyboard: its pictures show no focus ring, so the list
+  rightly scrolled nothing. The test now asks for it (`focusVisible`), which Chromium, Firefox and WebKit know, and checks that
+  it took. Branch `fix/users-focus-firefox`, for 1.0.0; no browser and no type check has run on it yet.
