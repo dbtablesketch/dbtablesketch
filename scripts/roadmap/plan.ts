@@ -1,12 +1,15 @@
 // Builds the list of roadmap issues from the plan docs: every feature ID in
-// 02-feature-inventory.md and 05-code-mode.md, its phase from 03-feature-scope.md, plus the
-// task issues from config.ts. Pure: reads files, returns data, changes nothing.
+// 02-feature-inventory.md and 05-code-mode.md, its phase from 03-feature-scope.md and its board
+// Status from the acceptance status table, plus the task issues from config.ts. Pure: reads
+// files, returns data, changes nothing.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { parseReadmeStatus } from "../acceptance";
 import {
   type Area,
   areas,
+  boardStatusForAcceptance,
   docsBaseUrl,
   phaseMilestones,
   phaseNames,
@@ -23,6 +26,10 @@ export type RoadmapIssue = {
   milestone: string;
   area: string;
   phase: string;
+  /** The board Status the item should have; null leaves the Status as it is. */
+  status: string | null;
+  /** False for a dropped feature: it keeps its issue, and the board does not get it. */
+  isOnBoard: boolean;
 };
 
 type Feature = { id: string; text: string; source: string };
@@ -36,9 +43,9 @@ export function parseFeatures(markdown: string, source: string): Feature[] {
   const features: Feature[] = [];
   let current: Feature | null = null;
   for (const line of markdown.split("\n")) {
-    const match = /^- ([A-Z]{2}-\d{2}) (.*)$/.exec(line);
-    if (match) {
-      current = { id: match[1], text: match[2].trim(), source };
+    const [, id, text] = /^- ([A-Z]{2}-\d{2}) (.*)$/.exec(line) ?? [];
+    if (id && text !== undefined) {
+      current = { id, text: text.trim(), source };
       features.push(current);
       continue;
     }
@@ -56,9 +63,9 @@ export function parsePhases(scopeMarkdown: string): Map<string, string> {
   const phases = new Map<string, string>();
   let phase: string | null = null;
   for (const line of scopeMarkdown.split("\n")) {
-    const heading = /^## (Phase \w+)/.exec(line);
-    if (heading) {
-      phase = phaseNames.includes(heading[1]) ? heading[1] : null;
+    const heading = /^## (Phase \w+)/.exec(line)?.[1];
+    if (heading !== undefined) {
+      phase = phaseNames.includes(heading) ? heading : null;
       continue;
     }
     if (/^## /.test(line)) {
@@ -69,13 +76,17 @@ export function parsePhases(scopeMarkdown: string): Map<string, string> {
       continue;
     }
     const seen = new Set<string>();
-    for (const range of line.matchAll(/([A-Z]{2})-(\d{2}) to (?:[A-Z]{2}-)?(\d{2})/g)) {
-      for (let number = Number(range[2]); number <= Number(range[3]); number += 1) {
-        seen.add(`${range[1]}-${String(number).padStart(2, "0")}`);
+    for (const [, prefix, first, last] of line.matchAll(
+      /([A-Z]{2})-(\d{2}) to (?:[A-Z]{2}-)?(\d{2})/g,
+    )) {
+      for (let number = Number(first); number <= Number(last); number += 1) {
+        seen.add(`${prefix}-${String(number).padStart(2, "0")}`);
       }
     }
-    for (const single of line.matchAll(/\b([A-Z]{2}-\d{2})\b/g)) {
-      seen.add(single[1]);
+    for (const [, single] of line.matchAll(/\b([A-Z]{2}-\d{2})\b/g)) {
+      if (single) {
+        seen.add(single);
+      }
     }
     for (const id of seen) {
       if (!phases.has(id)) {
@@ -97,7 +108,7 @@ export function areaFor(id: string): Area {
 
 /** A short title from the feature text: up to the first ": ", "; " or " (". */
 export function shortName(text: string): string {
-  let name = text.split(/: |; | \(/)[0].replace(/\.$/, "").trim();
+  let name = (text.split(/: |; | \(/)[0] ?? "").replace(/\.$/, "").trim();
   if (name.length > 80) {
     name = `${name.slice(0, 77).trimEnd()}...`;
   }
@@ -110,14 +121,21 @@ export type AcceptanceEntry = { file: string; anchor: string; criteria: string[]
 export function parseAcceptance(): Map<string, AcceptanceEntry> {
   const folder = join(plansFolder, "acceptance");
   const entries = new Map<string, AcceptanceEntry>();
-  for (const file of readdirSync(folder).filter((name) => /^\d\d-.*\.md$/.test(name)).sort()) {
+  for (const file of readdirSync(folder)
+    .filter((name) => /^\d\d-.*\.md$/.test(name))
+    .sort()) {
     let current: AcceptanceEntry | null = null;
     for (const line of readFileSync(join(folder, file), "utf8").split("\n")) {
-      const heading = /^## ([A-Z]{2}-\d{2}) (.+)$/.exec(line);
-      if (heading) {
-        const anchor = line.slice(3).toLowerCase().replace(/[^a-z0-9 -]/g, "").trim().replaceAll(" ", "-");
+      const featureId = /^## ([A-Z]{2}-\d{2}) (.+)$/.exec(line)?.[1];
+      if (featureId !== undefined) {
+        const anchor = line
+          .slice(3)
+          .toLowerCase()
+          .replace(/[^a-z0-9 -]/g, "")
+          .trim()
+          .replaceAll(" ", "-");
         current = { file, anchor, criteria: [] };
-        entries.set(heading[1], current);
+        entries.set(featureId, current);
         continue;
       }
       if (current && /^- \[[ x]\] [A-Z]{2}-\d{2}\.\d+ /.test(line)) {
@@ -163,21 +181,124 @@ function featureBody(feature: Feature, phase: string, milestone: string): string
   ].join("\n");
 }
 
-export function buildRoadmap(): RoadmapIssue[] {
-  const features = [
-    ...parseFeatures(readPlan("02-feature-inventory.md"), "02-feature-inventory.md"),
-    ...parseFeatures(readPlan("05-code-mode.md"), "05-code-mode.md"),
+function milestoneFor(phase: string): string {
+  const milestone = phaseMilestones[phase];
+  if (!milestone) {
+    throw new Error(`No milestone for ${phase} in config.ts`);
+  }
+  return milestone;
+}
+
+/**
+ * The plan docs the roadmap is built from. Without the acceptance README every feature is
+ * Not started.
+ */
+export type PlanDocs = {
+  inventory: string;
+  codeMode: string;
+  scope: string;
+  acceptanceReadme?: string;
+};
+
+export function readPlanDocs(): PlanDocs {
+  return {
+    inventory: readPlan("02-feature-inventory.md"),
+    codeMode: readPlan("05-code-mode.md"),
+    scope: readPlan("03-feature-scope.md"),
+    acceptanceReadme: readPlan(join("acceptance", "README.md")),
+  };
+}
+
+/** Feature ID -> its acceptance status from the README's status table. */
+function acceptanceStatuses(docs: PlanDocs): Map<string, string> {
+  const rows = parseReadmeStatus(docs.acceptanceReadme ?? "").rows;
+  return new Map(rows.map((row) => [row.id, row.status]));
+}
+
+/** The board Status for an acceptance status, or undefined when the status is unknown. */
+export function boardStatusFor(acceptanceStatus: string): string | null | undefined {
+  const known = Object.keys(boardStatusForAcceptance).find((status) =>
+    acceptanceStatus.startsWith(status),
+  );
+  return known === undefined ? undefined : boardStatusForAcceptance[known];
+}
+
+function featuresOf(docs: PlanDocs): Feature[] {
+  return [
+    ...parseFeatures(docs.inventory, "02-feature-inventory.md"),
+    ...parseFeatures(docs.codeMode, "05-code-mode.md"),
   ];
-  const phases = parsePhases(readPlan("03-feature-scope.md"));
+}
+
+/** Feature IDs listed under "## Not building" in the scope doc. */
+export function parseNotBuilding(scopeMarkdown: string): Set<string> {
+  const start = scopeMarkdown.search(/^## Not building/m);
+  if (start < 0) {
+    return new Set();
+  }
+  const rest = scopeMarkdown.slice(start).split("\n").slice(1).join("\n");
+  const next = rest.search(/^## /m);
+  const section = next < 0 ? rest : rest.slice(0, next);
+  return new Set([...section.matchAll(/\b([A-Z]{2}-\d{2})\b/g)].map(([, id]) => id ?? ""));
+}
+
+/**
+ * Problems that would make the roadmap wrong (DR-07.1): a feature ID used twice, an ID whose
+ * prefix has no area, a feature in no phase that is not listed under "Not building", or a
+ * task key that clashes with a feature.
+ */
+export function roadmapProblems(docs: PlanDocs): string[] {
+  const problems: string[] = [];
+  const features = featuresOf(docs);
+  const phases = parsePhases(docs.scope);
+  const notBuilding = parseNotBuilding(docs.scope);
+  const seen = new Map<string, string>();
+  for (const feature of features) {
+    const earlier = seen.get(feature.id);
+    if (earlier) {
+      problems.push(`${feature.id} is listed twice (${earlier} and ${feature.source})`);
+    }
+    seen.set(feature.id, feature.source);
+    if (!areas.some((area) => area.prefixes.includes(feature.id.slice(0, 2)))) {
+      problems.push(`${feature.id} has no area in config.ts`);
+    }
+    if (!phases.has(feature.id) && !notBuilding.has(feature.id)) {
+      problems.push(
+        `${feature.id} is in no phase of 03-feature-scope.md and not under "Not building"`,
+      );
+    }
+  }
+  for (const task of taskIssues) {
+    if (seen.has(task.key)) {
+      problems.push(`task key ${task.key} clashes with a feature ID`);
+    }
+  }
+  for (const [id, status] of acceptanceStatuses(docs)) {
+    if (boardStatusFor(status) === undefined) {
+      problems.push(`${id} has the acceptance status "${status}", which has no board Status`);
+    }
+  }
+  return problems;
+}
+
+export function buildRoadmap(docs: PlanDocs = readPlanDocs()): RoadmapIssue[] {
+  const problems = roadmapProblems(docs);
+  if (problems.length > 0) {
+    throw new Error(`The plan docs do not make a valid roadmap:\n${problems.join("\n")}`);
+  }
+  const features = featuresOf(docs);
+  const phases = parsePhases(docs.scope);
+  const statuses = acceptanceStatuses(docs);
   const issues: RoadmapIssue[] = [];
   for (const feature of features) {
     const phase = phases.get(feature.id);
     if (!phase) {
-      // Not in any phase: listed under "Not building" (for example AC-03, AC-04).
+      // Listed under "Not building" (for example AC-03, AC-04); roadmapProblems checked it.
       continue;
     }
     const area = areaFor(feature.id);
-    const milestone = phaseMilestones[phase];
+    const milestone = milestoneFor(phase);
+    const acceptanceStatus = statuses.get(feature.id) ?? "Not started";
     issues.push({
       key: feature.id,
       title: `${area.name}: ${shortName(feature.text)} (${feature.id})`,
@@ -186,6 +307,8 @@ export function buildRoadmap(): RoadmapIssue[] {
       milestone,
       area: area.name,
       phase,
+      status: boardStatusFor(acceptanceStatus) ?? null,
+      isOnBoard: !acceptanceStatus.startsWith("Dropped"),
     });
   }
   for (const task of taskIssues) {
@@ -196,9 +319,11 @@ export function buildRoadmap(): RoadmapIssue[] {
       title: task.title,
       body: `${task.body}\n\n<!-- roadmap: managed by scripts/roadmap/sync.ts -->`,
       labels: task.labels,
-      milestone: phaseMilestones[task.phase],
+      milestone: milestoneFor(task.phase),
       area: area?.name ?? "",
       phase: task.phase,
+      status: null,
+      isOnBoard: true,
     });
   }
   const keys = new Set<string>();
@@ -212,6 +337,13 @@ export function buildRoadmap(): RoadmapIssue[] {
 }
 
 if (import.meta.main) {
+  if (process.argv.includes("--check")) {
+    const problems = roadmapProblems(readPlanDocs());
+    if (problems.length > 0) {
+      console.error(`Roadmap problems:\n${problems.join("\n")}`);
+      process.exit(1);
+    }
+  }
   const issues = buildRoadmap();
   const byMilestone = new Map<string, number>();
   for (const issue of issues) {

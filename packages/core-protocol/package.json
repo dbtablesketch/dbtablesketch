@@ -1,0 +1,25 @@
+{
+  "name": "@dbtablesketch/core-protocol",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Messages between the DBTableSketch UI and its core, and the conformance suite every core must pass",
+  "exports": {
+    ".": "./src/index.ts",
+    "./agent-setup-texts": "./src/agent-setup/agent-setup-texts.ts",
+    "./link-prompts": "./src/link-prompts/index.ts",
+    "./link-rules": "./src/link-prompts/link-rules.ts",
+    "./conformance": "./conformance/index.ts",
+    "./proposal-limits.json": "./proposal-limits.json",
+    "./schema-patch-contract.json": "./schema-patch-contract.json"
+  },
+  "scripts": {
+    "test": "bunx --bun vitest run",
+    "typecheck": "bunx --bun tsc --noEmit -p tsconfig.json && bunx --bun tsc --noEmit -p tsconfig.test.json"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "vitest": "5.1.0"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "about": "Every field of the check changed in the other file alone",
+  "mine": [],
+  "other": [
+    ["set", "/schema/tables/0/columns/1/checks/0/expression", "length(email) > 3"],
+    ["set", "/schema/tables/0/columns/1/checks/0/name", "email_long"]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [],
+    "other_text_changed": false
+  }
+}

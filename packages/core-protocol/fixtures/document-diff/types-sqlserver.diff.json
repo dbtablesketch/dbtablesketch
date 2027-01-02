@@ -1,0 +1,104 @@
+{
+  "added": [],
+  "changed": [
+    {
+      "kind": "table",
+      "id": "t-products",
+      "name": "products",
+      "changes": []
+    },
+    {
+      "kind": "column",
+      "id": "c-products-id",
+      "name": "id",
+      "table_id": "t-products",
+      "changes": [
+        {
+          "field": "identity",
+          "before": null,
+          "after": {
+            "seed": 100,
+            "increment": 5
+          }
+        }
+      ]
+    },
+    {
+      "kind": "column",
+      "id": "c-products-title",
+      "name": "title",
+      "table_id": "t-products",
+      "changes": [
+        {
+          "field": "type",
+          "before": {
+            "name": "nvarchar",
+            "params": [
+              200
+            ],
+            "array_dims": 0
+          },
+          "after": {
+            "name": "nvarchar",
+            "params": [
+              "max"
+            ],
+            "array_dims": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": "column",
+      "id": "c-products-is_active",
+      "name": "is_active",
+      "table_id": "t-products",
+      "changes": [
+        {
+          "field": "default",
+          "before": {
+            "kind": "number",
+            "value": 0
+          },
+          "after": {
+            "kind": "number",
+            "value": 1
+          }
+        }
+      ]
+    },
+    {
+      "kind": "column",
+      "id": "c-products-changed_at",
+      "name": "changed_at",
+      "table_id": "t-products",
+      "changes": [
+        {
+          "field": "default",
+          "before": {
+            "kind": "expression",
+            "value": "getdate()"
+          },
+          "after": {
+            "kind": "expression",
+            "value": "sysdatetime()"
+          }
+        },
+        {
+          "field": "type",
+          "before": {
+            "name": "datetime",
+            "params": [],
+            "array_dims": 0
+          },
+          "after": {
+            "name": "datetime2",
+            "params": [],
+            "array_dims": 0
+          }
+        }
+      ]
+    }
+  ],
+  "removed": []
+}

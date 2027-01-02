@@ -1,0 +1,92 @@
+[package]
+name = "dbtablesketch-server"
+description = "DBTableSketch self-hosted server: the app and its API from one binary"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "dbtablesketch"
+path = "src/main.rs"
+
+# Every server dependency is pinned exactly (D3: "versions are pinned exactly when the server crate
+# starts"), with only the features it needs.
+[dependencies]
+argon2 = { version = "=0.6.0", default-features = false, features = ["alloc", "getrandom", "password-hash"] }
+async-trait = "=0.1.92"
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "json", "original-uri", "query", "tokio", "ws"] }
+# Reads the claims of an ID token that `openidconnect` has checked. Already here with it.
+base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }
+# The clock for `openidconnect`, whose times are this crate's. Already here with it.
+chrono = { version = "=0.4.46", default-features = false }
+clap = { version = "=4.6.10", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
+# The core reads each stored document (decision D4 of the server-storage plan): with its imports, which
+# make a diagram from what a program sends to `/v1` (AP-06, D29), the DBML reader among them, which also
+# keeps the text of a live diagram (RT-06), and with the exporters, for the Markdown that `/v1` answers
+# (AP-04.3).
+# A path crate of this workspace, so not pinned.
+dbtablesketch-core = { path = "../dbtablesketch-core", default-features = false, features = ["dbml-import", "file-exports", "import", "live"] }
+# Splits a live connection, so that one who reads slowly is still heard, and streams the export of the
+# audit log in pages (SV-12.8). Already here for axum.
+futures-util = { version = "=0.3.34", default-features = false, features = ["alloc", "sink", "std"] }
+http-body-util = "=0.1.5"
+hyper = { version = "=1.12.0", default-features = false, features = ["client", "http1"] }
+hyper-rustls = { version = "=0.27.11", default-features = false, features = ["http1", "native-tokio", "ring", "tls12"] }
+hyper-util = { version = "=0.1.21", default-features = false, features = ["client-legacy", "http1", "tokio"] }
+getrandom = { version = "=0.4.4", default-features = false }
+# Email over SMTP (D25). Never `webpki-roots`, whose license the allow list does not take, and never
+# `tracing`, so that nothing of a mail or a sign-in reaches the log.
+lettre = { version = "=0.11.26", default-features = false, features = ["builder", "ring", "rustls-native-certs", "smtp-transport", "tokio1", "tokio1-rustls"] }
+# Encrypts the secrets an admin enters on a page (D25); already here for TLS.
+ring = "=0.17.14"
+# Signing in through an OpenID Connect provider (D25), without its default features: they bring a
+# second HTTP client, whose CA roots have a license the allow list does not take. The server gives it
+# the client it has. It brings `rsa`, never older than 0.10, which mends the timing of private keys
+# (RUSTSEC-2023-0071). This server only checks signatures with public keys and never holds an RSA key.
+# Some providers write `email_verified` or `updated_at` as a text: without the two features nobody
+# could sign in there.
+openidconnect = { version = "=4.1.1", default-features = false, features = ["accept-rfc3339-timestamps", "accept-string-booleans"] }
+# The Model Context Protocol at `/mcp` (D31): the server's part over HTTP alone, without the macros,
+# since the tools are written in a file (MC-07.1).
+rmcp = { version = "=3.17.1", default-features = false, features = ["server", "transport-streamable-http-server"] }
+rpassword = "=7.5.5"
+# The update check's TLS provider is ring (Apache-2.0 AND ISC); aws-lc-rs carries an OpenSSL license
+# the allow list does not take. CA roots come from the system (`rustls-native-certs`).
+rustls = { version = "=0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+rust-embed = { version = "=8.14.0", default-features = false }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = { version = "=1.0.157", features = ["raw_value"] }
+sha2 = { version = "=0.11.3", default-features = false }
+# TLS to PostgreSQL uses the update check's provider and CA roots, for the same reason: the roots
+# built into a binary (`webpki-roots`) have a license the allow list does not take.
+sqlx = { version = "=0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-native-roots", "sqlite-bundled", "postgres", "migrate", "macros"] }
+thiserror = "=2.0.21"
+time = { version = "=0.3.55", default-features = false, features = ["std", "formatting", "parsing"] }
+tokio = { version = "=1.54.2", default-features = false, features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+# The assistant's connections (AI-11): with the two, a failure to connect and a refused certificate are
+# told apart. Already here with `hyper-rustls` and `hyper-util`.
+tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }
+tower-service = "=0.3.3"
+toml = { version = "=1.2.3", default-features = false, features = ["std", "serde", "parse"] }
+tower-http = { version = "=0.7.1", default-features = false, features = ["compression-br", "compression-gzip", "set-header"] }
+# Tells a message that is too large from a lost connection; the version axum has.
+tungstenite = { version = "=0.29.0", default-features = false }
+tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["fmt", "json", "std"] }
+uuid = { version = "=1.29.3", default-features = false, features = ["std", "v7"] }
+
+[dev-dependencies]
+# Checks the description of `/v1` and the answers with JSON Schema (AP-11.1), without the features that
+# would let it fetch a schema: CI's tests have no network for one.
+jsonschema = { version = "=0.68.0", default-features = false }
+# The fake mail server of the email tests makes a certificate for each run.
+rcgen = { version = "=0.14.12", default-features = false, features = ["ring"] }
+# The editor's end of a live connection, in the version axum has.
+tokio-tungstenite = { version = "=0.29.0", default-features = false, features = ["handshake"] }
+tower = { version = "=0.5.3", default-features = false, features = ["util"] }

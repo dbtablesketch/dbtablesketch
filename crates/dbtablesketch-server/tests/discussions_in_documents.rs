@@ -1,0 +1,116 @@
+//! Discussions are in nothing made from the document, and stay with their objects when these get
+//! another name (DS-01.4, DS-01.5), over the real router and a real database (SQLite, or PostgreSQL
+//! when `DBTABLESKETCH_TEST_DATABASE_URL` is set). No assertion message prints a text, a name or an
+//! id.
+
+mod common;
+
+use axum::http::StatusCode;
+use dbtablesketch_server::features::access::level::AccessLevel;
+use serde_json::{Value, json};
+
+use common::discussion_steps::{
+    change_library, discuss_library, numbered_id, owner_user_id, read_discussions,
+    start_discussing, start_thread,
+};
+use common::document_answers::{answers_from_the_document, upload_thumbnail, version_document};
+use common::sharing_server::LIBRARY_DOCUMENT;
+
+const GROUP_ID: &str = "lending";
+const NOTE_ID: &str = "reminder";
+
+// AC: DS-01.5
+#[tokio::test]
+async fn ds_01_5_five_threads_are_in_nothing_made_from_the_document() {
+    let server = start_discussing("documents", AccessLevel::Comment).await;
+    upload_thumbnail(&server).await;
+    let version_id = server.tag_version("Before", "", 1).await;
+    let answers_before = answers_from_the_document(&server, &version_id).await;
+
+    discuss_library(&server).await;
+
+    let answers_after = answers_from_the_document(&server, &version_id).await;
+    for ((name, before), (_, after)) in answers_before.iter().zip(&answers_after) {
+        assert!(after.headers == before.headers, "{name}: the headers");
+        assert!(after.body == before.body, "{name}: the body");
+    }
+
+    // A version tagged while there are threads has the same document as the one from before.
+    let later_version_id = server.tag_version("After", "", 1).await;
+    let later_document = version_document(&server, &later_version_id).await;
+    assert!(later_document == version_document(&server, &version_id).await);
+}
+
+/// The library with a group and a note, in which the table `books`, the group and the note have these
+/// names.
+fn library_with_names([table_name, group_name, note_name]: [&str; 3]) -> String {
+    let mut library: Value = serde_json::from_str(LIBRARY_DOCUMENT).expect("the library is JSON");
+    let schema = &mut library["schema"];
+    let table = schema["tables"]
+        .as_array_mut()
+        .expect("the library has tables")
+        .iter_mut()
+        .find(|table| table["id"] == "books")
+        .expect("the library has the table");
+    table["name"] = json!(table_name);
+    schema["groups"] =
+        json!([{ "id": GROUP_ID, "name": group_name, "color": "#2563eb", "comment": "" }]);
+    schema["notes"] = json!([{ "id": NOTE_ID, "name": note_name, "content": "Ask about fees",
+        "color": "yellow", "font_size": "m", "group_id": null }]);
+    let layout = &mut library["layout"];
+    layout["groups"][GROUP_ID] =
+        json!({ "x": 20, "y": 800, "width": 280, "height": 234, "collapsed": false });
+    layout["notes"][NOTE_ID] = json!({ "x": 640, "y": 800, "width": 300, "height": 120 });
+    library.to_string()
+}
+
+// AC: DS-01.4
+#[tokio::test]
+async fn ds_01_4_a_renamed_table_group_and_note_keep_their_threads() {
+    let server = start_discussing("renamed", AccessLevel::Comment).await;
+    let owner_token = &server.owner_token;
+    let first_names = library_with_names(["books", "Lending", "Reminder"]);
+    server.save(1, &first_names).await;
+    for (number, anchor) in (1..).zip(renamed_anchors()) {
+        let thread_id = numbered_id(number);
+        let message_id = numbered_id(number + 0x10);
+        let text = "Is this name right?";
+        let started =
+            start_thread(&server, owner_token, &thread_id, &message_id, &anchor, text).await;
+        assert_eq!(started.status, StatusCode::CREATED);
+    }
+    let list_before = read_discussions(&server, owner_token, "").await;
+    let listed_anchors: Vec<_> = list_before["threads"]
+        .as_array()
+        .expect("the list has threads")
+        .iter()
+        .map(|thread| thread["anchor"].clone())
+        .rev()
+        .collect();
+    assert!(listed_anchors == renamed_anchors(), "one thread for each");
+
+    // All three get other names, first in a save and then in a live batch.
+    let saved_names = library_with_names(["titles", "Loans", "Fees"]);
+    server.save(2, &saved_names).await;
+    let list_after_save = read_discussions(&server, owner_token, "").await;
+    assert!(list_after_save == list_before, "after a save");
+
+    let owner_user_id = owner_user_id(&server).await;
+    let renames = json!([
+        { "op": "table.update", "id": "books", "set": { "name": "volumes" } },
+        { "op": "group.update", "id": GROUP_ID, "set": { "name": "Desk" } },
+        { "op": "note.update", "id": NOTE_ID, "set": { "name": "Charges" } },
+    ]);
+    change_library(&server, &owner_user_id, renames).await;
+    let list_after_batch = read_discussions(&server, owner_token, "").await;
+    assert!(list_after_batch == list_before, "after a batch");
+}
+
+/// What gets another name, as the threads name it.
+fn renamed_anchors() -> [Value; 3] {
+    [
+        json!({ "kind": "table", "id": "books" }),
+        json!({ "kind": "group", "id": GROUP_ID }),
+        json!({ "kind": "note", "id": NOTE_ID }),
+    ]
+}

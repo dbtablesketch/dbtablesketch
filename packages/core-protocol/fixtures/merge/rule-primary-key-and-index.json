@@ -1,0 +1,102 @@
+{
+  "about": "The primary key is an index here and another column in the other file",
+  "mine": [
+    ["set", "/schema/tables/1/columns/0/primary_key", false],
+    [
+      "add",
+      "/schema/tables/1/indexes/2",
+      {
+        "id": "i-posts-key",
+        "name": null,
+        "kind": "primary",
+        "method": null,
+        "parts": [
+          {
+            "column_id": "c-posts-id",
+            "order": "asc"
+          },
+          {
+            "column_id": "c-posts-user",
+            "order": "asc"
+          }
+        ],
+        "comment": ""
+      }
+    ]
+  ],
+  "other": [
+    ["set", "/schema/tables/1/columns/0/primary_key", false],
+    ["set", "/schema/tables/1/columns/1/primary_key", true],
+    ["set", "/schema/notes/0/content", "Launched"]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [
+      {
+        "key": "table t-posts multiple_primary_keys",
+        "kind": "table",
+        "id": "t-posts",
+        "name": "posts",
+        "table_name": null,
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": null,
+        "rule": "multiple_primary_keys",
+        "also": [
+          {
+            "change": "changed",
+            "by": "other",
+            "kind": "column",
+            "id": "c-posts-user",
+            "name": "user_id",
+            "fields": ["primary_key"]
+          },
+          {
+            "change": "added",
+            "by": "mine",
+            "kind": "index",
+            "id": "i-posts-key",
+            "name": null,
+            "fields": []
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  },
+  "results": {
+    "mine": [
+      ["set", "/schema/tables/1/columns/0/primary_key", false],
+      [
+        "add",
+        "/schema/tables/1/indexes/2",
+        {
+          "id": "i-posts-key",
+          "name": null,
+          "kind": "primary",
+          "method": null,
+          "parts": [
+            {
+              "column_id": "c-posts-id",
+              "order": "asc"
+            },
+            {
+              "column_id": "c-posts-user",
+              "order": "asc"
+            }
+          ],
+          "comment": ""
+        }
+      ],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ],
+    "other": [
+      ["set", "/schema/tables/1/columns/0/primary_key", false],
+      ["set", "/schema/tables/1/columns/1/primary_key", true],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ]
+  }
+}

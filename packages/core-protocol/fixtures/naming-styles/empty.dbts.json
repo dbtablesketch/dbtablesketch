@@ -1,0 +1,41 @@
+{
+  "format": "dbtablesketch",
+  "format_version": 9,
+  "id": "01a2291d-7571-7999-9fe5-38a9bf9a5005",
+  "name": "Nothing yet",
+  "description": "",
+  "dialect": "postgresql",
+  "settings": {
+    "default_table_color": "auto",
+    "default_column_type": {
+      "name": "bigint",
+      "params": [],
+      "array_dims": 0
+    },
+    "comments_collapsed": false,
+    "autosave_seconds": 20,
+    "relationship_style": "labels",
+    "code_relationships": "separate",
+    "locked": false
+  },
+  "schema": {
+    "schemas": [],
+    "enums": [],
+    "tables": [],
+    "relationships": [],
+    "groups": [],
+    "notes": []
+  },
+  "layout": {
+    "tables": {},
+    "groups": {},
+    "notes": {},
+    "relationships": {}
+  },
+  "dbml_text": null,
+  "meta": {
+    "created_at": "2026-12-30T10:00:00Z",
+    "updated_at": "2026-12-30T10:00:00Z",
+    "app_version": "0.1.0"
+  }
+}

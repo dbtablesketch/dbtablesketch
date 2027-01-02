@@ -1,0 +1,30 @@
+# The ci profile writes a JUnit report for the acceptance check (W3, W5):
+# target/nextest/ci/rust-junit.xml. Its file name places it in the rust suite.
+[profile.ci]
+fail-fast = false
+
+[profile.ci.junit]
+path = "rust-junit.xml"
+
+# Tests that measure time against a budget run alone, so the other tests (the server's among them)
+# do not share the CPU with them. The ci profile reads these overrides after its own. The list,
+# from `grep -rn "Instant::now" crates/*/tests crates/*/src`: the auto layout budget (CR-03.10)
+# and the SQL formatter's, which compares two times.
+[[profile.default.overrides]]
+filter = "package(dbtablesketch-core) & test(=auto_layout_lays_out_the_budget_table_count_within_the_budget)"
+threads-required = "num-test-threads"
+
+[[profile.default.overrides]]
+filter = "package(dbtablesketch-core) & test(=sql_format::tests::the_time_grows_with_the_text_and_not_with_its_square)"
+threads-required = "num-test-threads"
+
+# Asks for health again and again while two imports of 1 MB run (AP-10.6).
+[[profile.default.overrides]]
+filter = "package(dbtablesketch-server) & test(=ap_10_6_health_answers_within_a_second_while_ten_large_imports_wait)"
+threads-required = "num-test-threads"
+
+# Judges no time and only prints it (DS-03.7), so a run shows what it printed.
+[[profile.default.overrides]]
+filter = "package(dbtablesketch-server) & test(=ds_03_7_the_summary_of_500_threads_with_20_messages_each)"
+threads-required = "num-test-threads"
+success-output = "immediate"

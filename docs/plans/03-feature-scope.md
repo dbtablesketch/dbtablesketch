@@ -21,17 +21,17 @@ storage, and server mode as a self-hosted Rust binary.
 | Selection, undo, panels, shortcuts (9-11) | yes | yes |
 | Diagram management (12) | local list in browser storage, open/upload file, Save, Save to file | dashboard, folders, server save, autosave |
 | Playground (13) | static mode is the playground | also at `/draw` without login |
-| Import (14) | yes, parsed in WASM; GitHub source from public repos (verify browser CORS) | yes |
+| Import (14) | yes, parsed in WASM; GitHub source (IM-16) from public repos, fetched by the browser from `raw.githubusercontent.com` (CORS checked 2026-12-19) | yes, the same: the browser fetches |
 | Export (15) | yes, in browser | yes |
 | Docs / data dictionary (16) | local view only | shareable, embeddable |
 | Version history (17) | local snapshots in browser storage | full, shared with team |
 | Sharing and embeds (18) | share by URL-encoded link, file download | public/private, embeds |
 | Teams and permissions (19) | no | yes |
 | Real-time (20), discussions (21), proposals (22) | no | yes |
-| AI assistant (23) | user's own API key from the browser (verify provider CORS) | admin-configured provider |
+| AI assistant (23) | only Take to your AI (AI-10): copy the schema, paste the answer; no key in the browser (D32) | admin-configured provider, and AI-10 |
 | AI links (24) | yes (URL-encoded links) | yes |
 | REST API (25), MCP (26) | no | yes |
-| Templates (27) | bundled with the build | bundled, plus team templates |
+| Templates (27) | five, part of the build (TP-01) | the same five; the diagram goes to Personal or a team |
 | SQL formatter (28) | yes | yes |
 | Accounts (29) | no | yes |
 
@@ -57,27 +57,36 @@ Before the UI work (`08-releases.md`, Roadmap placement):
 Goal: one person can open or upload a file, design a schema, save it locally,
 import SQL and export SQL and images, on GitHub Pages.
 
-- Canvas: CV-01, CV-02, CV-07 to CV-18 (snap to grid, fullscreen,
-  batched loading, fit to view, zoom keys)
-- Tables: TB-01 to TB-12 (incl. resizing)
-- Columns: CO-01 to CO-06, CO-08 to CO-15, CO-17 to CO-19 (SQL Server
-  identity arrives with SQL Server in Phase 2)
-- Databases: DB-01 (MySQL, PostgreSQL), DB-03 to DB-08 (our own type lists)
+- Canvas: CV-01, CV-02, CV-04 (minimap, moved from Phase 2 by the owner on
+  2026-12-01), CV-05 (as Reset all positions) and CV-07 to CV-25 (snap to
+  grid, fullscreen, batched loading, fit to view, zoom keys, design preview
+  parity, presentation mode, focus mode, column display, issue badges,
+  first-run tips, optimized view). Every feature the design preview has is in Phase 1
+  (owner, 2026-12-02)
+- Tables: TB-01 to TB-14 (incl. resizing, collapse and lock)
+- Columns: CO-01 to CO-06, CO-08 to CO-15, CO-17 to CO-19, CO-21 column
+  templates (SQL Server identity arrives with SQL Server in Phase 2)
+- Databases: DB-01 (MySQL, PostgreSQL), DB-03 to DB-08 (our own type lists),
+  DB-14 dialect change between MySQL and PostgreSQL (owner, 2026-12-02)
 - Indexes: IX-01 to IX-05
 - Relationships: RL-01 to RL-09 (RL-07 on delete / on update), RL-10
-  notation choice
-- Groups and notes: GR-01 to GR-08, SN-01 to SN-05
-- Selection and history: SE-01 to SE-09
-- Panels: NV-01, NV-02, NV-05, NV-06, NV-07, NV-09
+  notation choice, RL-12 lines shaped by hand, RL-13 line colors (owner,
+  2026-12-18)
+- Groups and notes: GR-01 to GR-10, SN-01 to SN-05
+- Selection and history: SE-01 to SE-11
+- Panels: NV-01, NV-02, NV-03 command palette, NV-05, NV-06, NV-07, NV-09,
+  NV-11 keyboard shortcuts sheet
 - Theme: TH-01 light and dark mode, TH-04 keyboard and screen reader
   support
 - Shortcuts: everything in section 11 that maps to a Phase 1 feature
 - Diagrams: PG-08 browser storage and local list, PG-09 open, upload and
-  save to file, DM-04 make a copy
+  save to file (linked files), PG-11 Save as dialog, PG-17 autosave in
+  static mode (D20), DM-04 make a copy
 - Import: IM-01 (paste and upload), IM-02 to IM-07 for MySQL and PostgreSQL,
   with a simple built-in layout that places imported tables as one block
-  beside the existing ones (the Auto layout command and placement for
-  every source stay in Phase 2)
+  beside the existing ones (placement for every source stays in Phase 2,
+  listed there; the Auto layout command is in Phase 1 as Reset all
+  positions)
 - Export: EX-01, EX-02, EX-06, EX-07, EX-08 (no watermark)
 - Core: CR-02 temporary TypeScript core in a worker, CR-05 conformance
   tests, CR-06 file format; schema checks EX-12
@@ -106,22 +115,22 @@ Goal: the same editor, self-hosted, with accounts and server storage.
 
 ## Phase 2: sharing, history, formats
 
-- Databases: SQL Server (DB-01, CO-07), MariaDB (DB-02, DB-11), SQLite
-  (DB-10), schemas (DB-09), dialect change (DB-14), CHECK constraints (CO-20)
+- Databases: SQL Server (DB-15, CO-07), MariaDB (DB-02, DB-11), SQLite
+  (DB-10), schemas (DB-09), CHECK constraints (CO-20)
 - Sharing: SH-01, SH-02, SH-03 (embeds), SH-04, DM-09 visibility badge
 - Version history: VH-01 to VH-06, VH-08 version compare; NV-04 right
   panel
-- Import: IM-01 GitHub source, IM-08, IM-09 DBML, IM-10 Rails, IM-11 JSON,
-  IM-12 quick tools pages, IM-13, IM-14
+- Import: IM-16 GitHub source (IM-01's), IM-08, IM-09 DBML, IM-10 Rails,
+  IM-11 JSON, IM-12 quick tools pages, IM-13, IM-14
 - Export: EX-03 Laravel, EX-04 Blueprint, EX-05 Adonis, EX-10 Markdown for
   AI, EX-11 full export list, DBML (CM-10)
-- Canvas: CV-04 minimap, CV-05 auto layout, CV-06
-- Navigation: NV-03 command palette, NV-08 diagram switching
+- Canvas: CV-06
+- Navigation: NV-08 diagram switching
 - Docs site: DC-01 to DC-07, EX-09, CO-16
 - Playground: PG-01, PG-03, PG-04, PG-06, PG-07 (caps optional, PG-02 and PG-05 as
   instance settings)
 - Tools: TL-01 SQL formatter
-- Code mode (`05-code-mode.md`): CM-01 to CM-12 with Phase 2 DBML coverage
+- Code mode (`05-code-mode.md`): CM-01 to CM-14 with Phase 2 DBML coverage
   (tables, columns, indexes, checks, refs with names, optional sides and
   delete / update actions, enums, notes, sticky notes, groups, records,
   schemas)
@@ -130,39 +139,253 @@ Goal: the same editor, self-hosted, with accounts and server storage.
 
 ## Phase 3: teams and real-time
 
-- Teams and permissions: TM-01 to TM-07, plus instance admin role
+- Teams and permissions: TM-01 to TM-07, plus the instance admin's user
+  management (SV-10); the rights matrix is D24
+- Private embeds: SH-05 (moved from Phase 5 on 2026-12-25, D24)
 - Folders: DM-02; multiple teams: DM-06
-- Real-time: RT-01 to RT-03; autosave rules from DM-03
-- Discussions: DS-01 to DS-08
-- Auth: OIDC and SAML SSO (TM-08), audit trail (TM-08)
-- Postgres as optional app database
-- Email: invites, notifications (SMTP settings)
+- Real-time: RT-01 to RT-07 (D26); autosave rules from DM-03
+- Discussions: DS-01 to DS-10 (D27)
+- Auth: OpenID Connect sign-in (TM-08; SAML not in this milestone, D25),
+  teams from a claim (TM-10), audit log (SV-12)
+- Start page: TP-01 five templates of common apps, and the tools as cards
+  (IM-12.5), in place of the design previews (owner, 2026-12-27, D28)
+- Export: EX-15 the diagram as a PDF that looks like the canvas (owner,
+  2026-12-27), built before `email-sending`
+- Email: SMTP settings (SV-11), invites (TM-09), notifications (AC-06) and
+  password reset by email (AC-05; D6, D25; PostgreSQL as the app database moved to Phase 1b,
+  SV-07)
+
+### Building order of Phase 3
+
+Written 2026-12-25 (phase-3-criteria part 5). Each row is one task with its
+own plan folder, branch and pull request, and leaves `develop` ready for a
+beta. The two lanes run side by side, one task of each at a time; within a
+lane the tasks follow each other. Every task that changes the canvas or the
+right panel is in lane B, so there are never two of those at once. The parts
+are an estimate.
+
+| Lane | Task | Criteria | Needs | Parts |
+| --- | --- | --- | --- | --- |
+| A1 | `teams-and-levels`: teams, roles, invitations, the one function for levels with its route table test, the place switcher | TM-01, TM-02, TM-03.1 to TM-03.3, TM-03.7, TM-03.8, TM-04.1, TM-05.1 to TM-05.5, DM-06.1 to DM-06.3 | | 10 |
+| A2 | `people-and-guests`: Manage access, the groups page, guests, the read-only editor | TM-03.4 to TM-03.6, TM-04.2 to TM-04.7, TM-05.6, TM-06, TM-07 | A1 | 8 |
+| A3 | `audit-log` | SV-12 | A2 | 4 |
+| A4 | `places-and-folders`: moving a diagram, folders | DM-02, DM-06.4 to DM-06.7 | A2 | 5 |
+| A5 | `user-management` | SV-10 | A1 | 4 |
+| A6 | `private-embeds` | SH-05 | A2, A5 | 3 |
+| A7 | `email-notifications`: invitations by email, confirmed addresses, notifications | TM-09, AC-06 | A2, A5, B2 | 5 |
+| A8 | `discussions-server`: threads, rights, read marks, nothing in public answers | DS-01.1 to DS-01.3, DS-01.7, DS-03.5, DS-03.6, DS-04.3, DS-05.4, DS-06.1, DS-06.3, DS-06.4, DS-07.1 to DS-07.3, DS-07.5 | A2, A6 | 5 |
+| A9 | `single-sign-on`: the provider, then teams from its claim | TM-08, TM-10 | A5, A7 | 8 |
+| B1 | `own-undo`: undo steps as data, in the core; serves static mode too | RT-05 | | 5 |
+| B2 | `email-sending`: SMTP and password reset | SV-11, AC-05 | | 5 |
+| B3 | `live-server`: the order of batches, the connection, storing; no editor connects yet | RT-01.1, RT-01.7, RT-04.1, RT-04.7, RT-04.9, RT-04.10, RT-07.3, RT-07.4 | A1, B1 | 7 |
+| B4 | `live-code`: the server's DBML text, still without an editor | RT-06.3, RT-06.4, RT-06.6 to RT-06.8 | B3 | 5 |
+| B5 | `live-editor`: every diagram on a server is live | RT-01.2 to RT-01.6, RT-01.8, RT-01.9, RT-04.2 to RT-04.6, RT-04.8, RT-06.1, RT-06.2, RT-06.5, RT-07.1, RT-07.2, RT-07.5, RT-07.7, RT-07.8 | A2, A5, B4 | 10 |
+| B6 | `presence` | RT-02, RT-07.6 | B5 | 5 |
+| B7 | `discussions-panel` | DS-01.4 to DS-01.6, DS-02, DS-04.1, DS-04.2, DS-04.4, DS-06.2, DS-06.5 to DS-06.7, DS-07.4, DS-07.6, DS-10 | A4, A8 | 9 |
+| B8 | `discussion-badges`: badges, deleted objects | DS-03.1 to DS-03.4, DS-03.7, DS-05.1 to DS-05.3, DS-05.5, DS-08 | B1, B7 | 5 |
+| B9 | `discussions-live-and-mails` | RT-03, DS-09 | A7, B5, B8 | 7 |
+
+- When a lane waits for the other, it takes the next task whose needs are met
+- `live-editor` is one task, not two, because an editor that is live but does
+  not save, or not in Code mode, must not reach `develop`. The two before it
+  change nothing a person can see
+- What is unknown is measured in the first part of its task, before anything
+  is built on it: the time and memory of a live diagram of 2,000 tables
+  (RT-01.9) in `live-server`, reading its text (RT-06.8) in `live-code`, the
+  time of undo with the new recorder (RT-05.7) in `own-undo`, a provider's
+  container in CI in `single-sign-on`
+- The lanes still share a few files: the server's `routes.rs` and `state.rs`,
+  and the migrations. The task that merges second takes the next migration
+  number. `teams-and-levels` makes all the tables of D24 in its migration
+- The route table test of TM-03.1 and TM-02.1 fails for a route without a
+  row, and from `audit-log` on SV-12.1's for a write without a kind, so every
+  later task adds its own
+
+A few criteria name something that comes later. They are built in their
+task, and ticked once the task named here has added the rest:
+
+| Criterion | Waits for | Ticked after |
+| --- | --- | --- |
+| TM-01.7 | invitations to a diagram | `people-and-guests` |
+| TM-01.8, TM-05.4 | folders; moving a diagram into the team | `places-and-folders` |
+| TM-01.6, SV-12.1 | a suspended account; the writes of row C2 | `user-management` |
+| AC-05.5 | the notice of AC-06.7 | `email-notifications` |
+| RT-05.1, RT-05.5 | another person's changes in the editor | `live-editor` |
+| RT-05.6 | a connection that can be lost | `live-editor` |
+| RT-06.3, RT-06.4 | their tests in the browser, with an editor that is live | `live-editor` |
 
 ## Phase 4: API, agents and AI
 
 - REST API: AP-01 to AP-11 (OpenAPI spec)
 - Website: WS-08 REST API and MCP reference pages
 - MCP server: MC-01 to MC-07
+- Tools for an agent in the browser (WebMCP): MC-08 (owner, 2026-12-29)
 - Proposals: PR-01 to PR-07, VH-07
-- AI assistant with bring-your-own provider: AI-01 to AI-11
+- AI assistant with the admin's own provider: AI-01 to AI-11; with a person's
+  own key: AI-13 (owner, 2026-12-30), in milestone 1.0.0
 - AI links: AL-01 to AL-03
+- Accounts: AC-07 a photo for the avatar (D40, owner 2026-12-31)
+- Speed: PF-04 the pictures of a very large diagram are drawn without stopping
+  the page (#1245)
+
+The building order is under Phase 4b, for both.
+
+## Phase 4b: stable release
+
+Goal: polish for the first stable release (1.0.0), built last, once every
+feature before 1.0 exists.
+
+- Onboarding: NV-10 optional guided tour for new users (owner request
+  2026-11-30)
+- Saving (D20, owner 2026-12-03): PG-18 install the app and use it
+  offline, PG-19 merge changes made elsewhere, DM-12 lock a diagram and a
+  read-only view, EX-13 editable PNG and SVG, EX-14 diagram HTML file
+- User docs: every feature written in `docs/wiki/` for 1.0.0 (WS-03.4,
+  owner 2026-12-03); before it, feature pull requests leave the docs as
+  they are
+- Threads pinned on the canvas: DS-11 to DS-13 (D36, owner 2026-12-29)
+- Working together: RT-08 follow a person, RT-09 draw together while presenting
+  (D39, owner 2026-12-31)
+- Docs in the command palette (NV-12, from NV-08, D23)
+- Site: WS-04 the stable release at `/` and the beta at `/next/` (moved from
+  Phase 5, D33: without it every merge into `develop` changes the stable app)
+- Site: WS-11 usage analytics of the website and its app (D41, owner 2027-01-01)
+- Release: DR-08 upgrades from every beta, a restored backup and the checks
+  that hold a stable back (`08-releases.md`, Before 1.0.0)
+
+### Building order of Phase 4 and Phase 4b
+
+Written 2026-12-28 (phase-4-criteria part 6, D34). As in Phase 3, each row is
+one task with its own plan folder, branch and pull request, two lanes run side
+by side, and the parts are an estimate. Lane A is the server's doors, the site
+and files; every task that changes the canvas, the right panel or how a diagram
+is saved is in lane B, with one exception named below. What is left of Phase 3
+(`discussion-badges`, `discussions-live-and-mails`) is lane B's and goes first;
+A1 needs nothing of it and can start beside it.
+
+Milestone 0.5.0:
+
+| Lane | Task | Criteria | Needs | Parts |
+| --- | --- | --- | --- | --- |
+| A1 | `patch-contract-and-prompts`: the published patch format, the page of prompts, `/agents.md` | AL-01, AL-02.1, AL-02.4, AL-03 | | 5 |
+| A2 | `api-tokens`: tokens and their page, the first two routes, errors, the OpenAPI document | AP-01, AP-02, AP-03, AP-09, AP-10.8, AP-11.1, AP-11.2 | | 9 |
+| A3 | `api-reading`: schema, whole document, types, entity tags, the admin's limit | AP-04, AP-05, AP-08, AP-10.1 to AP-10.4, AP-11.3, AP-11.4 | A1, A2 | 6 |
+| A4 | `api-creating`: the import on the server and its bounds | AP-06, AP-10.5 to AP-10.7 | A3 | 6 |
+| A5 | `proposals-server`: sending, applying and declining, without the panel | AP-07, PR-01, PR-04.1, PR-04.2, PR-04.5 to PR-04.7, PR-05.1, PR-05.3, PR-05.4, PR-06, PR-07.1, PR-07.2, PR-07.5, VH-07.1, VH-07.2 | A4, B3 | 8 |
+| A6 | `mcp-server`: the endpoint and its eight tools | MC-01, MC-02, MC-03, MC-04, MC-05.1, MC-05.2, MC-06, MC-07 | A5, B3 | 10 |
+| A7 | `mcp-setup-and-reference`: Connect an agent, the website's `/api/` and `/mcp/` | MC-05.3 to MC-05.5, WS-08, AL-02.2, AL-02.3 | A6 | 5 |
+| A13 | `profile-photo`: a photo for the avatar, on a server | AC-07 | | 4 |
+| B1 | `large-diagram-pictures` (#1245) | PF-04 | | 3 |
+| B2 | `release-upgrades`: every published release upgraded, a backup restored, its files opened | DR-08.1 to DR-08.3 | | 4 |
+| B3 | `change-review`: a patch drawn on the canvas before it is applied, the text with ids, Take to your AI; serves static mode too | AI-08, AI-10, PR-03.5 | A1 | 9 |
+| B4 | `assistant-server`: the provider, the settings, checked answers; no panel yet | AI-01.1 to AI-01.3, AI-03.2, AI-03.3, AI-03.5, AI-03.6, AI-05.1, AI-05.4, AI-06.1 to AI-06.5, AI-09.2, AI-11 | A1, B3 | 9 |
+| B5 | `assistant-panel` | AI-01.4 to AI-01.8, AI-03.1, AI-03.4, AI-06.6, AI-07, AI-09.1, AI-09.3 to AI-09.5 | A2, B4 | 10 |
+| B6 | `proposals-panel` | PR-02, PR-03.1 to PR-03.4, PR-03.6, PR-03.7, PR-04.3, PR-04.4, PR-04.8, PR-05.2, PR-07.3, PR-07.4, VH-07.3 | A5, B1, B3 | 8 |
+| B7 | `assistant-findings`: quick actions, cards, badges, what gets lost | AI-02, AI-04, AI-05.2, AI-05.3, AI-06.7 | B5 | 6 |
+| B11 | `webmcp`: the open page's own tools for an agent in the browser, in static mode too | MC-08 | A2, B3 | 5 |
+
+Milestone 1.0.0:
+
+| Lane | Task | Criteria | Needs | Parts |
+| --- | --- | --- | --- | --- |
+| A8 | `stable-and-beta-site` | WS-04 | A7 | 5 |
+| A9 | `docs-in-the-palette` | NV-12 | A8 | 3 |
+| A10 | `files-with-the-diagram`: images and an HTML file | EX-13, EX-14 | A8 | 7 |
+| A11 | `offline-app` | PG-18 | A9, B9 | 6 |
+| A12 | `stable-release`: the docs of every feature, the checks that hold a stable back, the files for Linux, macOS and Windows (D33), the design preview out of the builds | WS-03.4, DR-08.4 to DR-08.6 | all others | 6 |
+| B12 | `canvas-threads`: threads pinned on the canvas, beside the discussions | DS-11, DS-12, DS-13 | B6, B7 | 7 |
+| B14 | `follow-and-draw-together`: following a person, and drawings shared while presenting | RT-08, RT-09 | B6 | 6 |
+| B13 | `own-ai-key`: a person's own key for the assistant | AI-13 | B5, B7 | 5 |
+| B8 | `diagram-lock` | DM-12 | B6, B7 | 6 |
+| B9 | `merge-changes` | PG-19 | B8 | 8 |
+| B10 | `guided-tour` | NV-10 | A10, A11, B9 | 4 |
+
+- When a lane waits for the other, it takes the next task whose needs are met,
+  but a task of 1.0.0 is merged only once 0.5.0 is released
+- The exception: `offline-app` changes how the static app starts and stores, as
+  `diagram-lock` and `merge-changes` do. So it needs `merge-changes` and never
+  runs beside the two
+- Where a criterion says that the design preview gets something first, that is
+  the task's first part. Nothing waits for the owner's look
+- `assistant-server` keeps its section on the settings page out of the build
+  until `assistant-panel`, so no beta offers a provider that nothing uses. From
+  `proposals-server` until `proposals-panel` had merged no beta was released,
+  since an agent could send what nobody could see. With `proposals-panel` merged
+  betas may be released again
+- The function that gives made objects their ids, the text of a schema with ids
+  and `patch.review` are made once, in `change-review`; the marks around a
+  diagram's texts and the 48,000 characters (MC-07.5, MC-07.6) once, in
+  `assistant-server` or `mcp-server`, whichever comes first
+- `webmcp` is built right after `change-review`, whose review it opens, and
+  before `assistant-server`: any agent should be able to make a diagram (owner,
+  2026-12-29); its
+  number is the order it was planned in (D35)
+- `canvas-threads` was planned last and is built first in lane B's part of
+  1.0.0: it changes the canvas and the right panel, as `proposals-panel` and
+  `assistant-panel` do, so it runs after them and beside no other task that does
+- `follow-and-draw-together` is the first of lane B after `proposals-panel`
+  (owner, 2026-12-31). It may run beside `assistant-findings`, which changes the
+  assistant's panel, and not beside `canvas-threads`
+- `own-ai-key` runs after the panel and the findings, whose settings, panel and
+  menu it changes. `assistant-server` leaves room for it: whatever asks a
+  provider gets the provider, model and key as a value for that question, and
+  never reads the instance's settings itself (D37)
+- `release-upgrades` is early because its job reads the list of releases: each
+  beta after it is checked with no further work, and nothing is left for the end
+- The lanes still share the server's `routes.rs`, `state.rs`, the instance
+  settings and the migrations. The task that merges second takes the next
+  migration number
+- After each milestone a docs task brings `docs/wiki/` up to date; it proves no
+  criterion but WS-03.4 at the end
+
+What is unknown is measured in the first part of its task, before anything is
+built on it:
+
+| Task | Measured first |
+| --- | --- |
+| `large-diagram-pictures` | whether a worker can draw what the image export draws, fonts included, in each browser |
+| `patch-contract-and-prompts` | whether the contract fits into 48,000 characters (MC-07.6) |
+| `change-review` | what the `digest` adds to `core.wasm` (CR-04.10) |
+| `webmcp` | the API as the newest Chrome has it, and whether Playwright's Chromium can turn it on |
+| `api-creating`, `mcp-server` | what the SQL parser and `rmcp` add to the image (SV-02.9) |
+| `docs-in-the-palette` | the size of the docs file |
+| `files-with-the-diagram` | how WebKit treats a `file://` page that goes to the app |
+| `merge-changes` | what the merge adds to `core.wasm` |
+
+A few criteria name something that comes later. They are built in their task,
+and ticked once the task named here has added the rest:
+
+| Criterion | Waits for | Ticked after |
+| --- | --- | --- |
+| AL-03.1, AL-03.4 | the route of AP-08.3; a patch sent to `/v1` | `api-reading`; `api-creating` |
+| AP-01.3, AP-01.4, AP-09.1, AP-10.1, AP-11.3 | the routes of T3, T5 and T6 | `proposals-server` |
+| AP-05.2, AP-09.3 | `POST /v1/diagrams`, the first route that reads a body | `api-creating` |
+| AP-01.5, AP-10.8, PR-07.2 | `/mcp` | `mcp-server` |
+| MC-04.3, PR-05.2 | the panel | `proposals-panel` |
+| AI-01.4 to AI-01.6, AI-03.3 to AI-03.6, AI-11.4, AI-11.6 | the panel | `assistant-panel` |
+| AI-06.2 | a proposal in the test's data | `proposals-server` |
+| AI-01.8, AI-07.2, AI-09.1 | findings and their cards | `assistant-findings` |
 
 ## Phase 5: beyond the basics
 
-- Template gallery: TP-01 to TP-06 (our own templates from open source
-  schemas, license checked), WS-09 template pages
 - Advanced DBML: TablePartial, DiagramView, custom properties, module
   imports, data lineage, system architecture (`05-code-mode.md`)
 - Generate a migration from the diff between two versions (VH-09)
 - Native many-to-many with auto join table (RL-11)
 - Views (DB-13), Oracle (DB-12)
 - Localization (TH-02) and touch support (TH-03)
-- Private embeds (SH-05), AI chat history sync (AI-12)
-- Versioned docs (WS-04) if not done earlier
+- AI chat history sync (AI-12)
+- Signing in with OAuth for the API and MCP, which some chat apps need (a Later
+  line of AP-01 and MC-05)
+- The site of older stable versions at `/vX.Y/` (a Later line of the stable
+  and beta site)
 - Credential-free import via one query on the user's database (IM-15)
 - More dialects: Oracle; more framework exports: Prisma, Django, Rails,
   TypeORM, Drizzle
 - VS Code extension (TL-02)
+- Cloud storage (D19, after the stable release, owner 2026-12-02): cloud
+  places in the PG-11 Save as dialog, PG-12 Google Drive, PG-13 OneDrive and SharePoint, PG-14
+  Dropbox, PG-15 GitHub, PG-16 opt-in providers
 - AI chat history synced to the server
 
 ## Not building
@@ -175,6 +398,12 @@ self-hosted app:
 - Watermarks on free exports (EX-07)
 - Table, diagram, user and playground caps (PG-02, PG-05): available as
   optional instance settings, off by default
+
+Dropped by the owner on 2026-12-27 (D28), since five templates are enough and
+more would waste storage:
+- The gallery of 200 and more templates with its tabs, tags, detail pages,
+  search and counts (TP-02, TP-04, TP-06) and its website pages (WS-09).
+  TP-03 and TP-05 are part of TP-01 in Phase 3
 
 Out of scope for now:
 - Connecting to live databases with stored credentials, running migrations,

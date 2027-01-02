@@ -1,0 +1,17 @@
+{
+  "about": "A color and a place are no reason to keep a deleted table",
+  "mine": [
+    ["set", "/schema/tables/1/color", "#22c55e"],
+    ["set", "/layout/tables/t-posts/x", 900]
+  ],
+  "other": [
+    ["remove", "/schema/relationships/0"],
+    ["remove", "/schema/tables/1"],
+    ["remove", "/layout/tables/t-posts"]
+  ],
+  "answer": {
+    "merged": 2,
+    "conflicts": [],
+    "other_text_changed": false
+  }
+}

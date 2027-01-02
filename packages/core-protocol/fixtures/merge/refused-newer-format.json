@@ -1,0 +1,6 @@
+{
+  "about": "A file of a newer app",
+  "mine": [],
+  "other": [["set", "/format_version", 99]],
+  "refused": "newer_format"
+}

@@ -1,0 +1,202 @@
+// The words of the assistant's panel (AI-01, AI-03, AI-07, AI-11), loaded with it only. Those that only the
+// cards of an answer have are in `answer-card-messages.ts`, so that the panel comes sooner.
+const counted = (count: number, [one, several]: [string, string]) =>
+  `${count.toLocaleString("en")} ${count === 1 ? one : several}`;
+
+const schemaOrSelected = (selectedCount: number) =>
+  selectedCount === 0
+    ? "this schema"
+    : selectedCount === 1
+      ? "the selected table"
+      : `the ${selectedCount.toLocaleString("en")} selected tables`;
+
+export const assistantMessages = {
+  panel: "Assistant",
+  chat: "Chat with the assistant",
+  you: "You",
+  assistant: "Assistant",
+  emptyHeading: "Ask about this diagram",
+  emptyText:
+    "Ask a question, or say what to add or change. You see every change before it is applied.",
+
+  consent: {
+    heading: (host: string) => `Your messages go to ${host}`,
+    changedHeading: (host: string) => `Your messages now go to ${host}`,
+    provider: (model: string) => `The admin of this instance chose it, with the model ${model}.`,
+    ownProvider: (model: string) =>
+      `You chose it in your settings, with the model ${model}. Your own key pays for your questions.`,
+    sentHeading: "Each message sends:",
+    sent: [
+      "the messages of this chat, yours and the assistant's",
+      "the diagram's name, description and database",
+      "its tables, relationships, enums, groups and notes, with their comments",
+      "which tables you have selected",
+      "the issues of the diagram and how its names are written, when you ask for a review",
+      "the changes suggested so far, when you continue an answer",
+    ] as readonly string[],
+    agree: "Continue",
+    /** Under a quick action that waits for Continue (AI-02.2). */
+    alsoSends: (message: string) => `Continue also sends your message: ${message}`,
+  },
+
+  /** What the quick actions send, or begin in the field (AI-02.1). They are the person's messages. */
+  quickActions: {
+    beginnings: { generate: "Make a schema for ", add: "Add tables for " },
+    wholeMessages: {
+      review: (selectedCount: number) =>
+        `Review ${schemaOrSelected(selectedCount)}. What is wrong, missing or risky?`,
+      explain: (selectedCount: number) =>
+        `Explain ${schemaOrSelected(selectedCount)}. ${
+          selectedCount > 1
+            ? "What are they for, and how do they fit into the rest?"
+            : "What is it for, and how does it fit together?"
+        }`,
+    },
+  },
+
+  field: "Message",
+  fieldHint: "Enter sends, Shift+Enter starts a new line.",
+  send: "Send",
+  stop: "Stop",
+  tryAgain: "Try again",
+  characterCount: (count: number, longest: number) =>
+    `${count.toLocaleString("en")} of ${longest.toLocaleString("en")} characters`,
+  provider: (host: string, model: string) => `${model} at ${host}`,
+  /** Whose key asks, before the provider (AI-13.4). */
+  keyOwners: { own: "Your own key:", instance: "The server's AI:" },
+  changeKey: "Change",
+  messagesLeft: (count: number) => `${counted(count, ["message", "messages"])} left today`,
+  limitReached: (endsAt: Date | null) =>
+    endsAt === null
+      ? "You have no messages left today."
+      : `You have no messages left today. You can ask again at ${new Intl.DateTimeFormat("en", {
+          timeStyle: "short",
+        }).format(endsAt)}.`,
+
+  writing: "Writing...",
+  tablesSoFar: (count: number) => `${counted(count, ["table", "tables"])} so far`,
+  stopped: "You stopped this answer.",
+  cutOff: "The answer was cut off.",
+  continueAnswer: "Continue",
+  brokeOff: "This answer is not complete.",
+  /** In place of the cards of an answer. */
+  cardsNotLoaded: "What this answer offers could not be loaded.",
+  leftOut: "Part of this answer did not fit your diagram and was left out.",
+  copyCode: "Copy",
+  codeCopy: {
+    copied: "Code copied",
+    notCopied: "The code was not copied",
+    copyByHand: "Select it and copy it by hand.",
+  },
+  showOnCanvas: "Show on canvas",
+
+  /** What went wrong with a finding. The other words of its card are in `answer-card-messages.ts`. */
+  findings: {
+    notRead: "The changes could not be shown. Close this finding and open it to try again.",
+    notApplied: "The changes could not be applied. Try again.",
+    diagramChanged:
+      "Nothing was applied, because the diagram has changed. This is what the finding changes now.",
+    notReviewed: "The changes could not be shown. Try again.",
+  },
+  arranging: {
+    /** The undo step's name. */
+    undoLabel: "Tables arranged",
+  },
+
+  /** When the core gave no answer at all. */
+  notCounted: "The changes could not be counted. Open them to try again.",
+  isContinued: "The answer is being continued, and these changes will be part of it.",
+  isInLaterAnswer: "The answer that goes on from this one has these changes too.",
+  /** Of a large chat only the newest changes are stored. */
+  isNotStored: "These changes were too large to keep in this browser. Ask for them again.",
+  isAppliedInPart: "You applied some of these changes already. Undo those first.",
+  /** Above the review of changes. */
+  reviewTitle: "Changes the assistant suggests",
+  /** The undo step's name (AI-07.4). */
+  undoLabel: "Apply the assistant's changes",
+  /** Replaces the last answer by a new one (AI-07.6). */
+  askAgain: "Ask again",
+  undoBeforeAskingAgain: "Undo the changes before you ask again.",
+  undoProblems: {
+    changedSince: "You made other changes since. Undo those first.",
+    historyGone: "The undo history ended when the diagram was opened again.",
+    otherTab: "You applied these in another tab, and only that tab can undo them as a whole.",
+    refused: "Somebody else has changed some of this since, so it cannot be undone as a whole.",
+  },
+
+  /** What a screen reader hears: that an answer began and how it ended, not its words (AI-01.7). */
+  announcements: {
+    writing: "The assistant is answering.",
+    finished: "The answer is finished.",
+    stopped: "The answer was stopped.",
+    cut_off: "The answer was cut off.",
+    failed: "The answer failed.",
+  },
+
+  newChat: "New chat",
+  newChatHint: "Deletes this chat. /new in the message field does the same.",
+  newChatStarted: "A new chat began.",
+  /** Between the messages that a question no longer has and those it has (AI-09.4). */
+  noLongerSeen: "The assistant no longer sees the messages above.",
+  notKept:
+    "This browser cannot store the chat, since its storage is full or not allowed. The chat is gone once you close this tab.",
+
+  notSaved: "Save the diagram to use the assistant.",
+  readOnly: "You can no longer change this diagram, so you cannot ask the assistant about it.",
+
+  /** What to do and who can, by the server's code (AI-11.3). */
+  problems: {
+    assistant_key_refused:
+      "The assistant's provider refused the key of this instance. Tell the admin of this instance.",
+    assistant_out_of_credit:
+      "The assistant's account at its provider is out of credit or at its limit. Tell the admin of this instance.",
+    assistant_busy: "The assistant's provider is busy. Try again in a few minutes.",
+    assistant_model_missing:
+      "The assistant's provider does not have the model that is set. Tell the admin of this instance.",
+    assistant_request_refused:
+      "The assistant's provider did not take this request. Start a new chat and ask for less at once. If that does not help, tell the admin of this instance.",
+    assistant_declined: "The assistant declined to answer this. Ask in another way.",
+    assistant_timeout: "The assistant took too long to answer. Try again, or ask for less at once.",
+    assistant_unreachable:
+      "This server got no answer from the assistant's provider. Try again later. If that does not help, tell the admin of this instance.",
+  },
+
+  /** Those that say something else with a key of one's own, which the person can help (AI-13.4). */
+  ownKeyProblems: {
+    assistant_key_refused:
+      "The provider refused your own key. Check or replace it in your settings.",
+    assistant_out_of_credit:
+      "Your account at the provider is out of credit or at its limit. Add credit there, or change your settings.",
+    assistant_model_missing:
+      "The provider does not have the model you chose, or not for your key. Change it in your settings.",
+    assistant_request_refused:
+      "The provider did not take this request. Start a new chat and ask for less at once. If that does not help, choose another model in your settings.",
+    not_found:
+      "Your own key is not used any more, or you can no longer open this diagram. Your settings say why.",
+  },
+
+  /** The same for what this server refuses or cannot do, by its code. */
+  refusals: {
+    unauthenticated: "You are signed out. Sign in again to ask the assistant.",
+    forbidden: "You can no longer change this diagram, so you cannot ask the assistant about it.",
+    not_found:
+      "The assistant is turned off, or you can no longer open this diagram. Load the page again to see which.",
+    body_too_large: "This chat is too large to send. Start a new chat and ask for less at once.",
+    assistant_answering:
+      "Your last message is still being answered, maybe in another tab. Wait for that answer or stop it, then try again.",
+    busy: "The assistant is answering too many people right now. Try again in a minute.",
+    revision_conflict: "The server has an older version of this diagram. Try again in a moment.",
+    suggestion_does_not_fit:
+      "The diagram has changed, so the answer cannot go on from its changes. Ask for the rest in a new message.",
+    message_too_long: "This message is too long. Make it shorter and try again.",
+    internal:
+      "Something went wrong on this server. Try again. If that does not help, tell its admin.",
+    unreachable: "The server could not be reached. Check your connection and try again.",
+    answer_broke_off: "The connection was lost before the answer was complete. Try again.",
+    changes_not_stored:
+      "Your last changes are not on the server yet, so the assistant would not see them. Try again once they are saved.",
+  },
+  /** For a code this version of the app does not know. */
+  unknownProblem:
+    "The assistant could not answer. Load the page again. If that does not help, tell the admin of this instance.",
+};

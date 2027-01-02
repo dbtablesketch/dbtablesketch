@@ -1,0 +1,171 @@
+# DBTableSketch server settings: an example file with every setting.
+#
+# Pass the file with `--config <file>` or `DBTABLESKETCH_CONFIG=<file>`. A setting on the command
+# line wins over its environment variable, which wins over this file, which wins over the default.
+# Every setting below is commented out at its default, so copying this file changes nothing;
+# remove the `# ` in front of a key to set it. An unknown key stops the server.
+
+# The address to listen on (an IP address).
+# Environment variable: DBTABLESKETCH_HOST. Default: 127.0.0.1.
+# host = "127.0.0.1"
+
+# The port to listen on (1 to 65535).
+# Environment variable: DBTABLESKETCH_PORT. Default: 8080.
+# port = 8080
+
+# The address people open the server at (http:// or https://); https:// makes the session cookie Secure.
+# Environment variable: DBTABLESKETCH_PUBLIC_URL. Default: not set, so the session cookie has no Secure.
+# public_url = "https://dbtablesketch.example.com"
+
+# Where a modified build's source code is (http:// or https://); every source link points there.
+# Set it when you run a changed copy, so its users can get that copy's source.
+# Environment variable: DBTABLESKETCH_SOURCE_URL. Default: not set, so the source link points at this build's own source.
+# source_url = "https://git.example.com/dbtablesketch-fork"
+
+# A secret first-run setup asks for, so only people who know it can create the admin.
+# Environment variable: DBTABLESKETCH_SETUP_TOKEN. Default: not set, so setup needs no token.
+# setup_token = "a-long-random-secret"
+
+# Whether this server is behind a reverse proxy that sets X-Forwarded-For: true or false.
+# Environment variable: DBTABLESKETCH_TRUST_PROXY. Default: false.
+# trust_proxy = false
+
+# The data folder, created when missing: the app database and everything else the server keeps.
+# Environment variable: DBTABLESKETCH_DATA_DIR. Default: data.
+# data_dir = "data"
+
+# The app database's URL: sqlite://<path>, or postgres:// or postgresql:// for PostgreSQL.
+# For example postgres://dbtablesketch:<password>@db.example.com:5432/dbtablesketch; the startup
+# line shows the password as ***.
+# Environment variable: DBTABLESKETCH_DATABASE_URL. Default: dbtablesketch.sqlite3 in the data folder.
+# database_url = "sqlite://data/dbtablesketch.sqlite3"
+
+# How long startup waits for a PostgreSQL database to answer, in seconds (1 or more).
+# Environment variable: DBTABLESKETCH_DATABASE_CONNECT_SECONDS. Default: 30.
+# database_connect_seconds = 30
+
+# The largest diagram document the server takes, in bytes (1 or more): a safety bound well above
+# the largest supported diagram, not a feature limit. A larger save answers 413. 64 MiB is
+# 67108864 bytes.
+# Environment variable: DBTABLESKETCH_MAX_DIAGRAM_BYTES. Default: 67108864.
+# max_diagram_bytes = 67108864
+
+# The key that encrypts the passwords an admin enters on a page: 64 hexadecimal characters, for example from openssl rand -hex 32.
+# Keep it: with another key those passwords must be entered again.
+# Environment variable: DBTABLESKETCH_SECRET_KEY. Default: secret.key in the data folder, made at the first start.
+# secret_key = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+# The mail server's host; setting it turns email on and needs a public URL.
+# The settings below win over the instance settings page, which then only shows them.
+# Environment variable: DBTABLESKETCH_SMTP_HOST. Default: not set, so email is set up on the instance settings page.
+# smtp_host = "smtp.example.com"
+
+# The mail server's port (1 to 65535).
+# Environment variable: DBTABLESKETCH_SMTP_PORT. Default: 587 for starttls, 465 for tls, 25 for none.
+# smtp_port = 587
+
+# How the connection to the mail server is protected: starttls, tls or none.
+# Environment variable: DBTABLESKETCH_SMTP_SECURITY. Default: starttls.
+# smtp_security = "starttls"
+
+# The username at the mail server; it needs starttls or tls.
+# Environment variable: DBTABLESKETCH_SMTP_USERNAME. Default: not set, so the server does not sign in to the mail server.
+# smtp_username = "diagrams"
+
+# The password at the mail server; with it, host, port and security are read from here only.
+# Environment variable: DBTABLESKETCH_SMTP_PASSWORD. Default: not set.
+# smtp_password = "a-mail-password"
+
+# The address mails come from.
+# Environment variable: DBTABLESKETCH_SMTP_SENDER_ADDRESS. Default: not set.
+# smtp_sender_address = "diagrams@example.com"
+
+# The name mails come from.
+# Environment variable: DBTABLESKETCH_SMTP_SENDER_NAME. Default: not set.
+# smtp_sender_name = "Diagrams"
+
+# The issuer of the OpenID Connect provider people sign in at; setting it turns single sign-on on and needs a public URL.
+# The settings below win over the instance settings page, which then only shows them.
+# Environment variable: DBTABLESKETCH_SSO_ISSUER. Default: not set, so single sign-on is set up on the instance settings page.
+# sso_issuer = "https://id.example.com/realms/shop"
+
+# The client id the provider gave this server.
+# Environment variable: DBTABLESKETCH_SSO_CLIENT_ID. Default: not set.
+# sso_client_id = "dbtablesketch"
+
+# The client secret of that client; with it, issuer and client id are read from here only.
+# Environment variable: DBTABLESKETCH_SSO_CLIENT_SECRET. Default: not set.
+# sso_client_secret = "a-client-secret"
+
+# What the login page calls the provider: Continue with this name.
+# Environment variable: DBTABLESKETCH_SSO_BUTTON_NAME. Default: single sign-on.
+# sso_button_name = "Example"
+
+# Whether signing in at the provider makes an account for somebody who has none: true or false.
+# Environment variable: DBTABLESKETCH_SSO_CREATES_ACCOUNTS. Default: false.
+# sso_creates_accounts = true
+
+# A claim everybody needs to sign in, with the value below.
+# Environment variable: DBTABLESKETCH_SSO_REQUIRED_CLAIM. Default: not set, so everybody the provider lets in may try.
+# sso_required_claim = "groups"
+
+# The value the required claim must have.
+# Environment variable: DBTABLESKETCH_SSO_REQUIRED_CLAIM_VALUE. Default: not set.
+# sso_required_claim_value = "diagrams"
+
+# The claim whose values teams can take their members from.
+# Environment variable: DBTABLESKETCH_SSO_GROUPS_CLAIM. Default: not set, so teams take nobody from the provider.
+# sso_groups_claim = "groups"
+
+# How many hours somebody stays signed in after signing in at the provider (1 to 720).
+# Environment variable: DBTABLESKETCH_SSO_SESSION_HOURS. Default: 24.
+# sso_session_hours = 12
+
+# Whether people can also sign in with a password: true or false; instance admins always can.
+# Environment variable: DBTABLESKETCH_SSO_PASSWORD_SIGN_IN. Default: true.
+# sso_password_sign_in = true
+
+# How the assistant's provider is spoken to: openai_compatible (Chat Completions) or anthropic.
+# The settings below win over the instance settings page, which then only shows them.
+# Environment variable: DBTABLESKETCH_ASSISTANT_KIND. Default: openai_compatible.
+# assistant_kind = "openai_compatible"
+
+# The address of the assistant's provider, usually with /v1 at its end (always for Anthropic) and without /chat/completions or /messages; setting it turns the assistant on.
+# Environment variable: DBTABLESKETCH_ASSISTANT_ADDRESS. Default: not set, so the assistant is set up on the instance settings page.
+# assistant_address = "https://api.example.com/v1"
+
+# The model the assistant's provider is asked for.
+# Environment variable: DBTABLESKETCH_ASSISTANT_MODEL. Default: not set.
+# assistant_model = "example-model"
+
+# The key of the assistant's provider; with it, kind and address are read from here only.
+# Environment variable: DBTABLESKETCH_ASSISTANT_KEY. Default: not set, as for a local model that needs none.
+# assistant_key = "a-provider-key"
+
+# The longest answer of the assistant in tokens (1000 to 128000).
+# Environment variable: DBTABLESKETCH_ASSISTANT_MAX_ANSWER_TOKENS. Default: 16000.
+# assistant_max_answer_tokens = 32000
+
+# The reasoning effort an openai_compatible provider is asked for, such as none or low; not every provider knows it.
+# Environment variable: DBTABLESKETCH_ASSISTANT_REASONING_EFFORT. Default: not set, so none is sent.
+# assistant_reasoning_effort = "low"
+
+# How many messages each person can send to the assistant in a day (1 to 10000).
+# Environment variable: DBTABLESKETCH_ASSISTANT_MESSAGES_PER_DAY. Default: not set, so nobody is limited.
+# assistant_messages_per_day = 200
+
+# Whether people can use an AI key of their own: true or false.
+# Environment variable: DBTABLESKETCH_ASSISTANT_OWN_KEYS_ALLOWED. Default: true.
+# assistant_own_keys_allowed = false
+
+# The addresses people can choose for their own AI key beside the public providers, each as name | kind | address, with a ; between two.
+# Environment variable: DBTABLESKETCH_ASSISTANT_OWN_KEY_ADDRESSES. Default: not set, so the list is on the instance settings page.
+# assistant_own_key_addresses = "Company models | openai_compatible | https://models.example.com/v1"
+
+# How log lines are written: text or json (one JSON object per line).
+# Environment variable: DBTABLESKETCH_LOG_FORMAT. Default: text.
+# log_format = "text"
+
+# The lowest level that is logged: trace, debug, info, warn or error.
+# Environment variable: DBTABLESKETCH_LOG_LEVEL. Default: info.
+# log_level = "info"

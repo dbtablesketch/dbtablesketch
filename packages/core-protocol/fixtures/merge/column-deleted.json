@@ -1,0 +1,46 @@
+{
+  "about": "The column changed here and deleted in the other file",
+  "mine": [["set", "/schema/tables/1/columns/2/nullable", true]],
+  "other": [
+    ["remove", "/schema/tables/1/indexes/1"],
+    ["remove", "/schema/tables/1/columns/2"]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "column c-posts-status deleted",
+        "kind": "column",
+        "id": "c-posts-status",
+        "name": "status",
+        "table_name": "posts",
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "rule": "missing_reference",
+        "also": [
+          {
+            "change": "changed",
+            "by": "mine",
+            "kind": "column",
+            "id": "c-posts-status",
+            "name": "status",
+            "fields": ["nullable"]
+          },
+          {
+            "change": "removed",
+            "by": "other",
+            "kind": "index",
+            "id": "i-posts-pair",
+            "name": "posts_pair",
+            "fields": []
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  }
+}

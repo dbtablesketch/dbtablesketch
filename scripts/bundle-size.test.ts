@@ -1,0 +1,445 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import {
+  assistantPanel,
+  bundleProblems,
+  bundleSizes,
+  discussionsPanel,
+  guidedTourProblems,
+  liveCoreProblems,
+  liveCoreSizeProblems,
+  proposalsPanel,
+  serverPanelGzipBytes,
+  serverPanelSizeProblems,
+  serverPanelTraces,
+  usageAnalyticsTraces,
+  wasmProblems,
+  wasmSizes,
+} from "./bundle-size";
+
+const scratchFolder = mkdtempSync(join(tmpdir(), "bundle-size-"));
+
+afterAll(() => rmSync(scratchFolder, { recursive: true, force: true }));
+
+/** A small static build: files by their path in the build folder. */
+function writeBuild(buildName: string, builtFiles: Record<string, string>): string {
+  const buildFolder = join(scratchFolder, buildName);
+  for (const [builtPath, text] of Object.entries(builtFiles)) {
+    const file = join(buildFolder, builtPath);
+    mkdirSync(join(file, ".."), { recursive: true });
+    writeFileSync(file, text);
+  }
+  return buildFolder;
+}
+
+function gzipBytesOf(text: string): number {
+  return Bun.gzipSync(Buffer.from(text), { level: 9 }).length;
+}
+
+const startEntry = 'import{a}from"../chunks/shared.js";export const start=a;';
+const appEntry =
+  'import{a}from"../chunks/shared.js";const nodes=[()=>import(`../nodes/0.layout.js`),()=>import(`../nodes/1.page.js`)];const dictionary={"/":[1],"/d/[id]":[2]};export{nodes,dictionary};';
+const sharedChunk = 'import"./side-effect.js";export const a=1;';
+const sideEffectChunk = "globalThis.loaded=true;";
+const layoutNode = "export const layout=1;";
+const startPageNode = 'import{a}from"../chunks/shared.js";export const page=a;';
+const otherPageNode = 'import{lazy}from"../chunks/lazy.js";export const other=lazy;';
+const editorHostChunk = 'import("./code-editor.js");export const host=1;';
+const codeEditorChunk =
+  'import{a}from"./shared.js";import{g}from"./grammar.js";export const editor="cm-lineNumbers"+a+g;';
+const grammarChunk = "export const g=" + "2,".repeat(100) + "2;";
+const lazyChunk = "export const lazy=" + "1,".repeat(200) + "1;";
+
+const fakeBuild = {
+  "index.html": [
+    '<link href="/_app/immutable/chunks/shared.js" rel="modulepreload">',
+    '<link href="/_app/immutable/entry/app.page.js" rel="modulepreload">',
+    "<script>",
+    'import("/_app/immutable/entry/start.page.js").then(() => import("/_app/immutable/entry/app.page.js"));',
+    "</script>",
+  ].join("\n"),
+  "_app/immutable/entry/start.page.js": startEntry,
+  "_app/immutable/entry/app.page.js": appEntry,
+  "_app/immutable/chunks/shared.js": sharedChunk,
+  "_app/immutable/chunks/side-effect.js": sideEffectChunk,
+  "_app/immutable/chunks/lazy.js": lazyChunk,
+  "_app/immutable/chunks/editor-host.js": editorHostChunk,
+  "_app/immutable/chunks/code-editor.js": codeEditorChunk,
+  "_app/immutable/chunks/grammar.js": grammarChunk,
+  "_app/immutable/nodes/0.layout.js": layoutNode,
+  "_app/immutable/nodes/1.page.js": startPageNode,
+  "_app/immutable/nodes/2.page.js": otherPageNode,
+  "_app/immutable/assets/style.css": "body{margin:0}",
+};
+
+describe("bundleSizes", () => {
+  test("PF-03.1 the first load is what index.html loads and preloads, the start page's node and their static imports", () => {
+    const buildFolder = writeBuild("first-load", fakeBuild);
+    const sizes = bundleSizes(buildFolder);
+    expect(sizes.firstLoadFiles).toEqual([
+      "_app/immutable/chunks/shared.js",
+      "_app/immutable/chunks/side-effect.js",
+      "_app/immutable/entry/app.page.js",
+      "_app/immutable/entry/start.page.js",
+      "_app/immutable/nodes/1.page.js",
+    ]);
+    expect(sizes.firstLoadGzipBytes).toBe(
+      [startEntry, appEntry, sharedChunk, sideEffectChunk, startPageNode]
+        .map(gzipBytesOf)
+        .reduce((total, bytes) => total + bytes, 0),
+    );
+  });
+
+  test("PF-03.1 the total is every JavaScript file of the build, gzip", () => {
+    const buildFolder = writeBuild("total", fakeBuild);
+    const allScripts = Object.entries(fakeBuild)
+      .filter(([builtPath]) => builtPath.endsWith(".js"))
+      .map(([, text]) => text);
+    expect(bundleSizes(buildFolder).totalGzipBytes).toBe(
+      allScripts.map(gzipBytesOf).reduce((total, bytes) => total + bytes, 0),
+    );
+  });
+
+  test("CM-01.4 the code editor is the scripts only it loads, not what a page has loaded", () => {
+    expect(bundleSizes(writeBuild("code-editor", fakeBuild)).codeEditorGzipBytes).toBe(
+      gzipBytesOf(codeEditorChunk) + gzipBytesOf(grammarChunk),
+    );
+  });
+
+  test("CM-01.4 a build that loads the code editor with a page, or has none, fails loudly", () => {
+    const withPage = writeBuild("code-editor-with-page", {
+      ...fakeBuild,
+      "_app/immutable/chunks/lazy.js": 'import"./code-editor.js";export const lazy=1;',
+    });
+    expect(() => bundleSizes(withPage)).toThrow("is loaded with a page");
+    const withoutEditor = writeBuild("no-code-editor", {
+      ...fakeBuild,
+      "_app/immutable/chunks/code-editor.js": "export const editor=1;",
+    });
+    expect(() => bundleSizes(withoutEditor)).toThrow("No script of the build has the code editor");
+  });
+
+  test("PF-03.1 a build with source maps measures the same scripts, never a map", () => {
+    const withMaps = Object.fromEntries(
+      Object.entries(fakeBuild).flatMap(([builtPath, text]) =>
+        builtPath.endsWith(".js")
+          ? [
+              [builtPath, text],
+              [`${builtPath}.map`, '{"version":3,"sources":[],"mappings":""}'],
+            ]
+          : [[builtPath, text]],
+      ),
+    );
+    const sizes = bundleSizes(writeBuild("with-maps", withMaps));
+    expect(sizes).toEqual(bundleSizes(writeBuild("without-maps", fakeBuild)));
+  });
+
+  test("PF-03.1 a build whose app entry has no start route fails loudly", () => {
+    const buildFolder = writeBuild("no-start-route", {
+      ...fakeBuild,
+      "_app/immutable/entry/app.page.js": 'const dictionary={"/d/[id]":[2]};',
+    });
+    expect(() => bundleSizes(buildFolder)).toThrow('no route for "/"');
+  });
+});
+
+describe("bundleProblems", () => {
+  const sizes = {
+    firstLoadGzipBytes: 1000,
+    codeEditorGzipBytes: 2000,
+    totalGzipBytes: 5000,
+    firstLoadFiles: [],
+  };
+
+  test("PF-03.1 sizes within budget are no problem", () => {
+    const budget = {
+      firstLoadGzipBytes: 1000,
+      codeEditorGzipBytes: 2000,
+      totalGzipBytes: 5000,
+    };
+    expect(bundleProblems(sizes, budget)).toEqual([]);
+  });
+
+  test("PF-03.1 each budget exceeded is one problem with the measured and budget bytes", () => {
+    const budget = { firstLoadGzipBytes: 999, codeEditorGzipBytes: 1999, totalGzipBytes: 4000 };
+    expect(bundleProblems(sizes, budget)).toEqual([
+      "First load: 1000 bytes gzip, over its budget of 999 bytes",
+      "Code editor: 2000 bytes gzip, over its budget of 1999 bytes",
+      "Total: 5000 bytes gzip, over its budget of 4000 bytes",
+    ]);
+  });
+});
+
+test("PF-03.1 CM-01.4 performance-budgets.json has every bundle budget", () => {
+  const budgets = JSON.parse(
+    readFileSync(join(import.meta.dir, "..", "performance-budgets.json"), "utf8"),
+  ) as { bundle: Record<string, unknown> };
+  expect(budgets.bundle.firstLoadGzipBytes).toBeNumber();
+  expect(budgets.bundle.codeEditorGzipBytes).toBeNumber();
+  expect(budgets.bundle.totalGzipBytes).toBeNumber();
+  expect(budgets.bundle.discussionsPanelGzipBytes).toBeNumber();
+  expect(budgets.bundle.assistantPanelGzipBytes).toBeNumber();
+  expect(budgets.bundle.proposalsPanelGzipBytes).toBeNumber();
+});
+
+for (const { panel, sizeCriterion, staticCriterion, attribute, requestPath } of [
+  {
+    panel: discussionsPanel,
+    sizeCriterion: "DS-10.6",
+    staticCriterion: "DS-07.6",
+    attribute: "data-discussions-panel",
+    requestPath: "discussions",
+  },
+  {
+    panel: assistantPanel,
+    sizeCriterion: "AI-01.7",
+    staticCriterion: "AI-01.4",
+    attribute: "data-assistant-panel",
+    requestPath: "assistant/answers",
+  },
+]) {
+  describe(`the ${panel.name}`, () => {
+    const panelChunk = `import{a}from"./shared.js";import{r}from"./requests.js";export const panel="${attribute} thematicBreak"+a+r;`;
+    const requestsChunk = `export const r=(id)=>\`/api/diagrams/\${id}/${requestPath}\`;`;
+    const serverBuild = {
+      ...fakeBuild,
+      "_app/immutable/chunks/editor.js": 'import("./panel.js");export const editor=1;',
+      "_app/immutable/chunks/panel.js": panelChunk,
+      "_app/immutable/chunks/requests.js": requestsChunk,
+    };
+    const buildName = (name: string) => `${name}-${sizeCriterion}`;
+
+    test(`${sizeCriterion} its size is its scripts without what a page has loaded`, () => {
+      expect(serverPanelGzipBytes(writeBuild(buildName("with-panel"), serverBuild), panel)).toBe(
+        gzipBytesOf(panelChunk) + gzipBytesOf(requestsChunk),
+      );
+    });
+
+    test(`${sizeCriterion} a build that loads a part of it with a page, or has none, fails loudly`, () => {
+      const loadedWithPage = writeBuild(buildName("panel-with-page"), {
+        ...serverBuild,
+        "_app/immutable/chunks/shared.js": `${sharedChunk}export const parser="thematicBreak";`,
+      });
+      expect(() => serverPanelGzipBytes(loadedWithPage, panel)).toThrow("is loaded with a page");
+      const withoutPanel = writeBuild(buildName("no-panel"), fakeBuild);
+      expect(() => serverPanelGzipBytes(withoutPanel, panel)).toThrow(
+        `No script of the build has the ${panel.name}: panel`,
+      );
+    });
+
+    test(`${sizeCriterion} over its budget it is one problem`, () => {
+      expect(serverPanelSizeProblems(panel, 500, 500)).toEqual([]);
+      expect(serverPanelSizeProblems(panel, 501, 500)).toEqual([
+        `${panel.name}: 501 bytes gzip, over its budget of 500 bytes`,
+      ]);
+    });
+
+    test(`${staticCriterion} a static build with any part of it is a problem for each file`, () => {
+      const without = writeBuild(buildName("static-without-panel"), fakeBuild);
+      expect(serverPanelTraces(without, panel)).toEqual([]);
+      const withPanel = writeBuild(buildName("static-with-panel"), serverBuild);
+      expect(serverPanelTraces(withPanel, panel)).toEqual([
+        `_app/immutable/chunks/panel.js: the static build has the ${panel.name}: panel`,
+        `_app/immutable/chunks/requests.js: the static build has the ${panel.name}: requests`,
+        `_app/immutable/chunks/panel.js: the static build has the ${panel.name}: parser`,
+      ]);
+    });
+  });
+}
+
+describe("the Proposals panel", () => {
+  const serverBuild = {
+    ...fakeBuild,
+    "_app/immutable/chunks/panel.js": 'export const panel="data-proposals-panel";',
+    "_app/immutable/chunks/requests.js": "export const r=(id)=>`/api/diagrams/${id}/proposals`;",
+    "_app/immutable/chunks/state.js":
+      'import"./requests.js";export const p="Nobody is signed in to read proposals.";',
+  };
+
+  test("PR-02.5 its size is its panel, its requests and its state, and none is loaded with a page", () => {
+    expect(serverPanelGzipBytes(writeBuild("with-proposals", serverBuild), proposalsPanel)).toBe(
+      ["panel", "requests", "state"].reduce(
+        (bytes, name) =>
+          bytes +
+          gzipBytesOf(
+            serverBuild[`_app/immutable/chunks/${name}.js` as keyof typeof serverBuild] as string,
+          ),
+        0,
+      ),
+    );
+    const loadedWithPage = writeBuild("proposals-with-page", {
+      ...serverBuild,
+      "_app/immutable/chunks/shared.js": `${sharedChunk}export const panel="data-proposals-panel";`,
+    });
+    expect(() => serverPanelGzipBytes(loadedWithPage, proposalsPanel)).toThrow("PR-02.5");
+  });
+
+  test("PR-02.5 a static build with any part of it is a problem for each file", () => {
+    expect(serverPanelTraces(writeBuild("no-proposals", fakeBuild), proposalsPanel)).toEqual([]);
+    const withPanel = writeBuild("static-with-proposals", serverBuild);
+    expect(serverPanelTraces(withPanel, proposalsPanel)).toHaveLength(3);
+  });
+});
+
+test("WS-11.1 a build without the IDs has no script of the usage analytics", () => {
+  expect(usageAnalyticsTraces(writeBuild("not-counted", fakeBuild))).toEqual([]);
+  const counted = writeBuild("counted", {
+    ...fakeBuild,
+    "_app/immutable/chunks/usage.js": 'export const a="https://www.googletagmanager.com/gtm.js";',
+  });
+  expect(usageAnalyticsTraces(counted)).toEqual([
+    "_app/immutable/chunks/usage.js: the build has the usage analytics (WS-11.1)",
+  ]);
+});
+
+describe("the guided tour", () => {
+  const tourBuild = {
+    ...fakeBuild,
+    "_app/immutable/entry/app.page.js":
+      'import"../chunks/shared.js";const dictionary={"/":[1],"/d/[id]":[2],"/tour":[3,[4]]};',
+    "_app/immutable/nodes/3.page.js": 'import"../chunks/tour.js";export const page=1;',
+    "_app/immutable/nodes/4.layout.js": 'export const storage="There is no store ";',
+    "_app/immutable/chunks/tour.js":
+      'export const tour="data-tour-step",end="Ready for your own diagram?";',
+  };
+
+  test("NV-10.6 a build in which only its own page loads it is no problem", () => {
+    expect(guidedTourProblems(writeBuild("tour-apart", tourBuild))).toEqual([]);
+  });
+
+  test("NV-10.6 a part that another page loads is a problem", () => {
+    const withEditor = writeBuild("tour-with-editor", {
+      ...tourBuild,
+      "_app/immutable/chunks/lazy.js": 'import"./tour.js";export const lazy=1;',
+    });
+    expect(guidedTourProblems(withEditor)).toEqual(
+      ["steps", "words"].map(
+        (partName) =>
+          `_app/immutable/chunks/tour.js has the guided tour: ${partName}, and is loaded with another page than /tour (NV-10.6)`,
+      ),
+    );
+  });
+
+  test("NV-10.6 a build without the tour or a part of it fails loudly", () => {
+    expect(() => guidedTourProblems(writeBuild("no-tour", fakeBuild))).toThrow(
+      'no route for "/tour"',
+    );
+    const withoutWords = writeBuild("tour-without-words", {
+      ...tourBuild,
+      "_app/immutable/chunks/tour.js": 'export const tour="data-tour-step";',
+    });
+    expect(() => guidedTourProblems(withoutWords)).toThrow("the guided tour: words");
+  });
+});
+
+const coreModuleBytes = "core module " + "a".repeat(400);
+const importModuleBytes = "import module " + "b,".repeat(900);
+const dbmlModuleBytes = "dbml module " + "c;".repeat(300);
+const exportModuleBytes = "export module " + "d.".repeat(200);
+
+describe("wasmSizes", () => {
+  test("CR-04.10 the WASM sizes are each module's gzip at level 9 and the sum of core and import", () => {
+    const buildFolder = writeBuild("wasm-sizes", {
+      ...fakeBuild,
+      "_app/immutable/assets/core_bg.Ab12.wasm": coreModuleBytes,
+      "_app/immutable/assets/import_bg.Cd34.wasm": importModuleBytes,
+      "_app/immutable/assets/dbml_bg.Gh78.wasm": dbmlModuleBytes,
+      "_app/immutable/assets/export_bg.Ij90.wasm": exportModuleBytes,
+    });
+    expect(wasmSizes(buildFolder)).toEqual({
+      coreGzipBytes: gzipBytesOf(coreModuleBytes),
+      importGzipBytes: gzipBytesOf(importModuleBytes),
+      dbmlGzipBytes: gzipBytesOf(dbmlModuleBytes),
+      exportGzipBytes: gzipBytesOf(exportModuleBytes),
+      totalGzipBytes: gzipBytesOf(coreModuleBytes) + gzipBytesOf(importModuleBytes),
+    });
+  });
+
+  test("CR-04.10 a build missing a module fails loudly", () => {
+    const buildFolder = writeBuild("wasm-missing-import", {
+      ...fakeBuild,
+      "_app/immutable/assets/core_bg.Ab12.wasm": coreModuleBytes,
+    });
+    expect(() => wasmSizes(buildFolder)).toThrow("Expected one import_bg.*.wasm");
+    const twiceFolder = writeBuild("wasm-core-twice", {
+      ...fakeBuild,
+      "_app/immutable/assets/core_bg.Ab12.wasm": coreModuleBytes,
+      "_app/immutable/assets/core_bg.Ef56.wasm": coreModuleBytes,
+      "_app/immutable/assets/import_bg.Cd34.wasm": importModuleBytes,
+      "_app/immutable/assets/dbml_bg.Gh78.wasm": dbmlModuleBytes,
+      "_app/immutable/assets/export_bg.Ij90.wasm": exportModuleBytes,
+    });
+    expect(() => wasmSizes(twiceFolder)).toThrow("Expected one core_bg.*.wasm");
+  });
+});
+
+describe("wasmProblems", () => {
+  const sizes = {
+    coreGzipBytes: 300,
+    importGzipBytes: 700,
+    dbmlGzipBytes: 200,
+    exportGzipBytes: 100,
+    totalGzipBytes: 1000,
+  };
+
+  test("CR-04.10 WASM sizes within budget are no problem", () => {
+    expect(wasmProblems(sizes, sizes)).toEqual([]);
+  });
+
+  test("CR-04.10 each WASM budget exceeded is one problem with the measured and budget bytes", () => {
+    expect(
+      wasmProblems(sizes, {
+        coreGzipBytes: 299,
+        importGzipBytes: 600,
+        dbmlGzipBytes: 199,
+        exportGzipBytes: 99,
+        totalGzipBytes: 999,
+      }),
+    ).toEqual([
+      "core.wasm: 300 bytes gzip, over its budget of 299 bytes",
+      "import.wasm: 700 bytes gzip, over its budget of 600 bytes",
+      "dbml.wasm: 200 bytes gzip, over its budget of 199 bytes",
+      "export.wasm: 100 bytes gzip, over its budget of 99 bytes",
+      "WebAssembly total: 1000 bytes gzip, over its budget of 999 bytes",
+    ]);
+  });
+});
+
+describe("the core with live editing", () => {
+  test("a static build without it is no problem, and each file that is it or names it is one", () => {
+    expect(liveCoreProblems(writeBuild("without-live-core", fakeBuild))).toEqual([]);
+    const buildFolder = writeBuild("with-live-core", {
+      ...fakeBuild,
+      "_app/immutable/assets/live-core_bg.Kl12.wasm": coreModuleBytes,
+      "_app/immutable/chunks/start.Mn34.js": 'new URL("../assets/live-core_bg.Kl12.wasm")',
+    });
+    expect(liveCoreProblems(buildFolder)).toEqual([
+      "_app/immutable/assets/live-core_bg.Kl12.wasm: the static build has the core with live editing",
+      "_app/immutable/chunks/start.Mn34.js: the static build has the core with live editing",
+    ]);
+  });
+
+  test("CR-04.10 live-core.wasm has a budget of its own", () => {
+    expect(liveCoreSizeProblems(500, 500)).toEqual([]);
+    expect(liveCoreSizeProblems(501, 500)).toEqual([
+      "live-core.wasm: 501 bytes gzip, over its budget of 500 bytes",
+    ]);
+  });
+});
+
+test("CR-04.10 performance-budgets.json has the wasm budgets, every module together at most 2,000,000", () => {
+  const budgets = JSON.parse(
+    readFileSync(join(import.meta.dir, "..", "performance-budgets.json"), "utf8"),
+  ) as { wasm: Record<string, unknown> };
+  expect(budgets.wasm.coreGzipBytes).toBeNumber();
+  expect(budgets.wasm.liveCoreGzipBytes).toBeNumber();
+  expect(budgets.wasm.importGzipBytes).toBeNumber();
+  expect(budgets.wasm.dbmlGzipBytes).toBeNumber();
+  expect(budgets.wasm.exportGzipBytes).toBeNumber();
+  expect(budgets.wasm.totalGzipBytes).toBeNumber();
+  const { totalGzipBytes, dbmlGzipBytes, exportGzipBytes } = budgets.wasm as Record<string, number>;
+  expect(totalGzipBytes! + dbmlGzipBytes! + exportGzipBytes!).toBeLessThanOrEqual(2_000_000);
+});

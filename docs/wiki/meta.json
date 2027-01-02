@@ -1,0 +1,15 @@
+{
+  "title": "Docs",
+  "pages": [
+    "---Getting started---",
+    "index",
+    "getting-started",
+    "editor",
+    "sharing",
+    "working-together",
+    "ai-and-programs",
+    "self-hosting",
+    "reference",
+    "[Changelog](/changelog)"
+  ]
+}

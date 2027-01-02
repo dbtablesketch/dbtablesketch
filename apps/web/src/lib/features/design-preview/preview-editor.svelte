@@ -1,0 +1,2422 @@
+<script lang="ts">
+  // The sample diagram's editor: the design preview on its in-memory sample (PreviewDiagram),
+  // never saved and with no core. It keeps the preview's canvas, panels and history until
+  // relationships, groups and notes have their real slices (owner, 2026-11-30); real diagrams
+  // open in DiagramEditor (features/shell/diagram-editor.svelte).
+  import { onDestroy, onMount, tick, untrack, type Snippet } from "svelte";
+
+  import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
+
+  import { goto, replaceState } from "$app/navigation";
+  import { resolve } from "$app/paths";
+  import { page } from "$app/state";
+
+  import { docsUrl, isServerMode } from "#lib/app-info.ts";
+  import {
+    CommandRegistry,
+    provideCommandRegistry,
+    type CommandId,
+    type EditorCommand,
+  } from "#lib/commands/command-registry.ts";
+  import { createCodeViewCommands } from "#lib/commands/code-view-commands.ts";
+  import { withSchemaPause } from "#lib/commands/schema-pause.ts";
+  import {
+    formatCodeShortcut,
+    isKeyOfMenuOrDialog,
+    isTyping,
+    isUsedByCodeEditor,
+    matchesShortcut,
+  } from "#lib/commands/shortcuts.ts";
+  import { agentToolsPreference } from "#lib/features/agent-tools/agent-tools-preference.svelte.ts";
+  import CodePane from "#lib/features/code-mode/code-pane.svelte";
+  import { CodeActions, createCodeCommands } from "#lib/features/code-mode/code-actions.ts";
+  import { CodeJump } from "#lib/features/code-mode/code-jump.svelte.ts";
+  import { CodePaneState } from "#lib/features/code-mode/code-pane-state.svelte.ts";
+  import { withCanvasShown } from "#lib/features/code-mode/show-canvas-beside-code.ts";
+  import CodeSplit from "#lib/features/code-mode/code-split.svelte";
+  import type { DiagramSwitch } from "#lib/features/diagrams/diagram-switch.ts";
+  import { sampleDiagrams } from "#lib/features/diagrams/sample-diagrams.ts";
+  import { createDiagramCommands } from "#lib/features/diagrams/create-diagram-commands.ts";
+  import {
+    dismissFileChangedNotice,
+    dismissMergedNotice,
+    showFileChangedNotice,
+    showMergedNotice,
+    type FileChangedNotice,
+  } from "#lib/features/diagrams/file-changed-notice.ts";
+  import FileChangedDialog from "#lib/features/diagrams/file-changed-dialog.svelte";
+  import FileDropTarget from "#lib/features/diagrams/file-drop-target.svelte";
+  import MakeCopyDialog, {
+    type MakeCopyChoice,
+  } from "#lib/features/diagrams/make-copy-dialog.svelte";
+  import OpenWithUnsavedChangesDialog from "#lib/features/diagrams/open-with-unsaved-changes-dialog.svelte";
+  import { useOpenedFileHandOff } from "#lib/features/diagrams/opened-files.ts";
+  import PreferencesDialog from "#lib/features/diagrams/preferences-dialog.svelte";
+  import SaveAsDialog from "#lib/features/diagrams/save-as-dialog.svelte";
+  import SavedDiagramsDialog, {
+    type SavedDiagramChoice,
+  } from "#lib/features/diagrams/saved-diagrams-dialog.svelte";
+  import ReplaceFileDialog from "#lib/features/diagrams/replace-file-dialog.svelte";
+  import {
+    describeSaveStatus,
+    linkedFilePath,
+    type SavePlace,
+  } from "#lib/features/diagrams/save-places.ts";
+  import { currentTimeIso } from "#lib/features/diagrams/saved-time.ts";
+  import { SavingPreferences } from "#lib/features/diagrams/saving-preferences.svelte.ts";
+  import { ViewPreferences } from "#lib/features/diagrams/view-preferences.svelte.ts";
+  import { startShortSession } from "#lib/features/diagrams/start-short-session.ts";
+  import IssuesPanel from "#lib/features/issues/issues-panel.svelte";
+  import { useEditorHost } from "#lib/features/shell/editor-host.svelte.ts";
+  import EditorStatusBar from "#lib/features/shell/editor-status-bar.svelte";
+  import EditorTopBar from "#lib/features/shell/editor-top-bar.svelte";
+  import LeftPanel from "#lib/features/shell/left-panel.svelte";
+  import RightPanel from "#lib/features/shell/right-panel.svelte";
+  import { followShowOnCanvas } from "#lib/features/shell/show-on-canvas.svelte.ts";
+  import {
+    loadManageAccessDialog,
+    loadShareControls,
+    loadSnapshotShare,
+  } from "#lib/features/sharing/load-share-controls.ts";
+  import {
+    loadHistoryPanel,
+    loadVersionDialogs,
+  } from "#lib/features/version-history/load-history-panel.ts";
+  import { loadCompareMode } from "#lib/features/version-history/compare/load-compare-mode.ts";
+  import {
+    compareSearchParameter,
+    openVersionPage,
+  } from "#lib/features/version-history/version-addresses.ts";
+  import type { VersionDialog } from "#lib/features/version-history/version-dialog.ts";
+  import { focusCanvasRegionFromInside } from "#lib/features/shell/focus-outside-region.ts";
+  import { focusNextRegion, focusRegion } from "#lib/features/shell/region-cycle.ts";
+  import { editorMessages } from "#lib/i18n/editor-messages.ts";
+  import { codeModeMessages } from "#lib/i18n/code-mode-messages.ts";
+  import { messages } from "#lib/i18n/en.ts";
+  import RevisionConflictDialog from "#lib/features/diagrams/revision-conflict-dialog.svelte";
+  import { liveMessages } from "#lib/i18n/live-messages.ts";
+  import { showConflictNotice, type Conflict } from "#lib/features/live/conflict-notice.ts";
+  import { showUnavailableNotice } from "#lib/features/live/unavailable-notice.ts";
+  import { installAppCommand } from "#lib/features/offline-app/install-app.svelte.ts";
+  import { showNewVersionMessage } from "#lib/features/offline-app/new-version-message.ts";
+  import {
+    loadAppUpdatedBanner,
+    loadRefusedChangesDialog,
+    loadSignedOutBanner,
+    loadUnplacedCodeDialog,
+  } from "#lib/features/live/load-live-saving.ts";
+  import { showRemovalNotice } from "#lib/features/live/removal-notice.ts";
+  import { loadPresenceViews } from "#lib/features/presence/load-presence.ts";
+  import { presenceMessages } from "#lib/features/presence/presence-messages.ts";
+  import {
+    listOtherPointers,
+    listOtherSelections,
+    listPresentPeople,
+    namesOfEditors,
+    type PresentPerson,
+  } from "#lib/features/presence/present-people-list.ts";
+  import { followActions } from "#lib/features/presence/follow-actions.ts";
+  import { otherCursorsCommand } from "#lib/features/presence/other-cursors-command.ts";
+  import { peopleMessages } from "#lib/i18n/people-messages.ts";
+  import { saveToAccountMessages } from "#lib/i18n/save-to-account-messages.ts";
+  import { documentBytes } from "#lib/storage/diagram-document.ts";
+  import type { VersionInput, VersionSummary } from "#lib/storage/version-storage.ts";
+  import type { OpenedFile } from "#lib/storage/file-storage.ts";
+  import { useAppStorage, useDiagramPlace } from "#lib/storage/storage-context.ts";
+
+  import PresentationIcon from "@lucide/svelte/icons/presentation";
+
+  import PreviewCanvas from "./canvas/preview-canvas.svelte";
+  import { tableContentWidth, tableMinimumWidthFor } from "./canvas/table-geometry.ts";
+  import {
+    addColumnToSelectedTable,
+    addIndexToSelectedTable,
+    addNoteAtViewCenter,
+    addTableAtViewCenter,
+    deleteSelection,
+    copySelection,
+    cutSelection,
+    duplicateSelection,
+    groupSelection,
+    nudgeSelection,
+    pasteClipboard,
+    selectAllTables,
+  } from "./editor-actions.ts";
+  import { showUndoMessage } from "#lib/features/canvas-ui/undo-message.ts";
+  import ImportDialog from "#lib/features/canvas-ui/import-dialog/import-dialog.svelte";
+  import DocsLinkButton from "#lib/features/canvas-ui/docs-link-button.svelte";
+  import SaveToAccountButton from "#lib/features/canvas-ui/save-to-account-button.svelte";
+  import { ImportFlow } from "#lib/features/canvas-ui/import-dialog/import-flow.svelte.ts";
+
+  import type { EndedAccess } from "#lib/features/diagrams/diagram-storage-controller.svelte.ts";
+  import type { AttachMode } from "#lib/features/discussions/attach-mode.svelte.ts";
+  import type { DiscussionSummary } from "#lib/features/discussions/discussion-summary.svelte.ts";
+  import {
+    createPreviewAssistantAccess,
+    createPreviewOwnKeyCommand,
+  } from "./load-preview-assistant.ts";
+  import { createPreviewCanvasThreadsAccess } from "./load-preview-canvas-threads.ts";
+  import { createPreviewDiscussionsAccess } from "./load-preview-discussions.ts";
+  import { createPreviewProposalsAccess } from "./load-preview-proposals.ts";
+  import type { PreviewCanvasView } from "./preview-canvas-view.ts";
+  import { createPreviewAccess } from "./preview-access.ts";
+  import { provideEditorPreviewState, snapStep } from "./editor-preview-state.svelte.ts";
+  import ExportDialog from "#lib/features/canvas-ui/export-dialog/export-dialog.svelte";
+  import { previewDocument } from "./preview-code-document.ts";
+  import { PreviewCodeSource } from "./preview-code-source.ts";
+  import { previewJumpCanvas } from "./preview-jump-canvas.ts";
+  import { createPreviewExportSource } from "./preview-export-source.ts";
+  import { createPreviewImportSource } from "./preview-import-source.ts";
+  import type { PreviewAssistantChat } from "./preview-assistant-chat.svelte.ts";
+  import type { PreviewReview } from "./preview-changes.ts";
+  import {
+    createPreviewAnswerPorts,
+    createPreviewTakeToAiSource,
+    previewSelectionToTake,
+  } from "./preview-take-to-ai.ts";
+  import { TakeToAiOpening } from "#lib/features/take-to-ai/take-to-ai-opening.svelte.ts";
+  import DiagramSettingsDialog from "./diagram-settings-dialog.svelte";
+  import ResetPositionsDialog from "./reset-positions-dialog.svelte";
+  import CommandPalette from "./command-palette.svelte";
+  import AboutDialog from "#lib/features/canvas-ui/about-dialog.svelte";
+  import ShortcutsDialog from "./shortcuts-dialog.svelte";
+  import InspectorPanel from "./inspector/inspector-panel.svelte";
+  import { providePreviewDiagram } from "./preview-diagram.svelte.ts";
+  import { documentFromSample } from "./preview-document.ts";
+  import { PreviewCodeCursors } from "./preview-code-cursors.ts";
+  import {
+    previewEverybodyHere,
+    previewOwnUserId,
+    previewPeopleElsewhere,
+  } from "./preview-people-here.ts";
+  import {
+    previewFollowersOf,
+    previewPlaceAway,
+    previewViewOf,
+    whyNotFollowedInPreview,
+  } from "./preview-following.ts";
+  import {
+    previewMostSharedDrawings,
+    previewOthersDrawings,
+    previewStillMilliseconds,
+  } from "./preview-others-drawings.ts";
+  import { choosePreviewFolder } from "./preview-folder.ts";
+  import { previewPhotoOf } from "./preview-photos.ts";
+  import { previewChangedFile, withPreviewFileChanges } from "./preview-merge.ts";
+  import { PreviewSaving } from "./preview-saving.svelte.ts";
+  import { previewPlaygroundLinkMaker } from "./preview-snapshots.ts";
+  import { readPreviewSide } from "./preview-comparison.ts";
+  import { PreviewVersions } from "./preview-versions.svelte.ts";
+  import { dialectNames } from "./preview-dialects.ts";
+  import { diagramIssues } from "./preview-issues.ts";
+  import DialectSwitch from "./dialect-switch.svelte";
+  import TablesPanel from "./tables-panel/tables-panel.svelte";
+
+  let { diagramId, diagramName }: { diagramId: string; diagramName: string } = $props();
+
+  const storage = useAppStorage();
+  const place = useDiagramPlace();
+  const handOff = useOpenedFileHandOff();
+  const diagramCommands = createDiagramCommands({
+    controller: null,
+    session: null,
+    startSession: startShortSession,
+    gridStep: () => editor.gridStep,
+    diagrams: storage.diagrams,
+    files: storage.files,
+    handOff,
+    // svelte-ignore state_referenced_locally
+    diagramId,
+    isReadOnly: () => diagram.isReadOnly,
+    openSettings: () => openDiagramSettings(),
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
+    openDiagram: (copyId) => goto(place.diagramPath(copyId)),
+    now: currentTimeIso,
+    place,
+  });
+
+  /** The guided tour (NV-10), which changes no setting of the editor. */
+  const isTourShown = ["tour", "tour-end"].includes(page.url.searchParams.get("show") ?? "");
+  const editor = provideEditorPreviewState({ isRemembered: !isTourShown });
+  // svelte-ignore state_referenced_locally
+  const diagram = providePreviewDiagram(diagramId, diagramName);
+
+  // Behind the docs, which show the diagram as it is here (DC-01.3), and back from them (DC-07.3).
+  const host = useEditorHost();
+  // svelte-ignore state_referenced_locally
+  const docsAddress = place.docsPath(diagramId);
+  $effect(() => {
+    host.openDiagram = {
+      diagramId,
+      get documentVersion() {
+        return String(diagram.changeCount);
+      },
+      readDocument: async () => {
+        const copy = diagram.copyDiagram();
+        return documentFromSample(copy, { ...copy.settings, id: diagramId });
+      },
+    };
+  });
+  followShowOnCanvas({
+    isReady: () => !host.isBehindDocs,
+    show: ({ tableId, columnId }) => {
+      if (diagram.table(tableId) === undefined) {
+        return;
+      }
+      void withCanvasShown(editor, () => {
+        if (columnId === null) {
+          editor.locateTable(tableId);
+        } else {
+          editor.showColumn(tableId, columnId);
+        }
+      });
+    },
+  });
+
+  /** File > Diagram settings (DM-05.1): the preview's own dialog, never the sample's notice. */
+  function openDiagramSettings() {
+    editor.isDiagramSettingsDialogOpen = true;
+  }
+  /** File > Import (IM-01): read with a real core, on the preview's current diagram. */
+  const exportGroups = $derived(
+    diagram.groups.map((group) => ({
+      id: group.id,
+      name: group.name,
+      tableCount: diagram.tables.filter((table) => table.groupId === group.id).length,
+    })),
+  );
+  const importFlow = new ImportFlow(createPreviewImportSource(diagram, startShortSession, editor));
+  /** Code and Split (CM-01): the preview's diagram, written as DBML by a real core. */
+  const codeSource = new PreviewCodeSource(diagram, startShortSession, editor);
+  const codePaneState = new CodePaneState(codeSource, {
+    onRewritten: (message) => toast.warning(message),
+  });
+  onDestroy(() => codeSource.stop());
+  /** File > Export (EX-01): the preview writes JSON itself, and DBML is its code (CM-10.1). */
+  const appAddress = () => new URL(resolve("/"), location.origin).href;
+  const exportSource = createPreviewExportSource(diagram, codeSource, appAddress);
+  /** Share where it gives a snapshot link; a DBML link that is too long offers that (CM-11.2). */
+  let snapshotShare = $state.raw<{ openDialog: () => Promise<void> } | null>(null);
+  const codeActions = new CodeActions(codePaneState.sync, {
+    diagramName: () => diagram.settings.name,
+    dialect: () => diagram.dialect,
+    isEditable: () => !editor.isPresenting && !diagram.isReadOnly,
+    appAddress,
+    saveToFile: () => saving.openSaveAs(),
+    snapshotLink: () => snapshotShare?.openDialog ?? null,
+  });
+  const codeJump = new CodeJump(codePaneState.sync, previewJumpCanvas(editor, diagram));
+  codeJump.followCanvas();
+  // A change on the preview is sent once it is made; an edit of the code is one too, and the core
+  // has that already.
+  $effect(() => {
+    if (diagram.changeCount > 0) {
+      untrack(() => codeSource.followDiagram());
+    }
+  });
+  /** While the code has errors the schema waits (CM-04.7). */
+  $effect(() => {
+    diagram.schemaPauseReason =
+      codePaneState.sync.errorCount > 0 ? codeModeMessages.schemaPaused : null;
+  });
+  const issues = $derived(diagramIssues(diagram));
+
+  /**
+   * States the preview cannot reach on its own, for the owner's review (D3 of the saving plan):
+   * `?show=file-changed` pretends a linked file changed on disk, `?show=newer-file` opens the
+   * diagram with its linked file changed since, `?show=opened-file` starts linked to a file opened
+   * from the computer, which has no folder (D10), `?show=playground` is a server's playground, with Save to
+   * account (PG-03.1) and its snapshot links (PG-07.3), `?show=sharing` is a diagram on a server,
+   * with Share (SH-02), `?show=sharing-team` is one in a team, with its people and groups in Manage
+   * access (TM-04), and `?show=view-only` and `?show=can-comment` are somebody else's diagram on
+   * a server, which this person may not change (TM-03.4), and `?show=access-lowered` and
+   * `?show=access-ended` are a diagram whose last save was refused (TM-03.5), `?show=diagram-deleted`
+   * is one that somebody deleted meanwhile (RT-04.3), `?show=signed-out` and `?show=other-account` are
+   * one whose person was signed out (RT-04.4), `?show=offline` is one whose changes wait for the network
+   * (RT-04.5), `?show=refused-changes` lists what was refused after that, `?show=changed-while-away` asks
+   * after more than a day (RT-04.6), `?show=app-updated` is one after an update of the server (RT-04.8), and
+   * `?show=code-errors` is one whose typed code has errors (RT-06.2), `?show=unplaced-code` shows code of
+   * an earlier page that has no place any more,
+   * `?show=deleted-by-others` has the notices about what somebody else deleted (RT-01.8), and
+   * `?show=conflicts` those about changes made at the same moment (RT-01.4, RT-01.5), and
+   * `?show=live-unavailable` the one that there is no live editing (RT-07.7), and `?show=people` has
+   * three others at work, also in the code, and `?show=many-people` eight, whose pointers `&still` stops (RT-02).
+   * `?show=following` follows one of the eight, two of whom follow this person (RT-08), and
+   * `?show=drawing-together` presents while others share their drawings (RT-09), with `&following` also
+   * inside the frame of following; `&still` stops both.
+   * `?show=discussions` opens the Discussions tab (DS-02), in a build for a server, and
+   * `?show=discussion-badges` has more discussions and their badges on the canvas (DS-03), with
+   * `&people` beside the three others, and `?show=live-discussions` has others who answer the open
+   * discussion and delete it once something is typed (RT-03.4). `?show=changes` reviews changes
+   * before they are applied (AI-08). `?show=assistant`, and the names that begin with it in
+   * `fake-chats.ts`, open the AI tab, which only they have, in a build for a server (AI-01.7),
+   * `?show=own-ai-key` has Use your own AI key in the AI menu in place of an assistant (AI-13.6), and
+   * `?show=proposals` and those in `fake-proposals.ts` the Proposals tab (PR-02).
+   * `?show=threads` has threads pinned on the canvas and their tab (DS-11 to DS-13), and
+   * `?show=threads-connecting` one of them held over a table. `&view-only` gives view on it, and `&badges` puts the discussion badges beside
+   * them. `?show=locked` is a locked diagram and `?show=read-only` a tab that is read-only for
+   * itself (DM-12), with `&level=view` for somebody who may only look. `?show=tour` takes the guided
+   * tour and `?show=tour-end` is its end (NV-10), with `&sharing` as on a server. `?show=merge` asks
+   * about the conflicts with a linked file that changed elsewhere (PG-19), `?show=merge-many` about
+   * 60, `?show=merge-refused` says why such a file cannot be merged, with `&reason=newer_format`,
+   * `unreadable` or `other_is_locked` for the other reasons, and `?show=file-changed-status` is the
+   * save status after autosave left it alone, whose click merges without a question.
+   * `?show=new-version` says that a new version of the app is ready (PG-18.4), and
+   * `?show=install-app` has Help > Install app, as where the browser offers to install (PG-18.6).
+   * Read once, when the preview opens.
+   */
+  const shownOnOpen = page.url.searchParams.get("show");
+
+  // The message about a new version goes while presenting, as in the editor (PG-18.4).
+  $effect(() => {
+    if (shownOnOpen === "new-version" && !editor.isPresenting) {
+      return showNewVersionMessage({ onReload: () => location.reload() });
+    }
+  });
+
+  /** Who else is here (RT-02): only the pointers move. */
+  const isDrawingTogether = shownOnOpen === "drawing-together";
+  const isFollowingShown =
+    shownOnOpen === "following" || (isDrawingTogether && page.url.searchParams.has("following"));
+  const hasManyPeople = shownOnOpen === "many-people" || shownOnOpen === "following";
+  const arePeopleShown =
+    shownOnOpen === "people" ||
+    hasManyPeople ||
+    isDrawingTogether ||
+    page.url.searchParams.has("people");
+  const everybodyAtFirst = arePeopleShown ? previewEverybodyHere(0, hasManyPeople) : [];
+  const otherPeople = listPresentPeople(everybodyAtFirst, previewOwnUserId).map((person) => ({
+    ...person,
+    photoAddress: previewPhotoOf(person.userId),
+  }));
+  const otherSelections = listOtherSelections(everybodyAtFirst, otherPeople);
+  let otherPointers = $state.raw(listOtherPointers(everybodyAtFirst, otherPeople));
+  /** Their cursors in the code (RT-02.4). */
+  const codeCursors = arePeopleShown ? new PreviewCodeCursors(otherPeople) : null;
+  $effect(() => codeCursors?.setShown(editor.areOtherCursorsShown));
+  /** How long the others have been at it, 10 times a second; what they look at comes from it. */
+  let elapsedMilliseconds = $state(previewStillMilliseconds);
+  onMount(() => {
+    if (!arePeopleShown || page.url.searchParams.has("still")) {
+      return;
+    }
+    const startedAt = performance.now();
+    // As often as an editor sends where its pointer is (RT-02.7).
+    const pointerTimer = setInterval(() => {
+      elapsedMilliseconds = performance.now() - startedAt;
+      const everybody = previewEverybodyHere(elapsedMilliseconds, hasManyPeople);
+      otherPointers = listOtherPointers(everybody, otherPeople);
+    }, 100);
+    return () => clearInterval(pointerTimer);
+  });
+
+  /** A click on an avatar (RT-02.5): the preview knows no view of theirs, so it shows their table. */
+  function showPerson({ userId }: PresentPerson) {
+    const selection = otherSelections.find(
+      ({ objectId, people }) =>
+        diagram.table(objectId) !== undefined && people.some((person) => person.userId === userId),
+    );
+    if (selection) {
+      editor.panToTable(selection.objectId);
+    }
+  }
+
+  /** Following (RT-08), at first the first of them. */
+  let followedPerson = $state.raw<PresentPerson | null>(
+    isFollowingShown ? (otherPeople[0] ?? null) : null,
+  );
+  const followers = isFollowingShown ? previewFollowersOf(otherPeople) : [];
+  const followedView = $derived(
+    followedPerson ? previewViewOf(followedPerson.userId, elapsedMilliseconds) : null,
+  );
+
+  function stopFollowing() {
+    followedPerson = null;
+  }
+
+  /** Escape and Stop presenting end following too (RT-08.4). */
+  function stopPresenting() {
+    stopFollowing();
+    editor.stopPresenting();
+  }
+
+  /** Drawing together (RT-09): the page opens presenting, and one's own drawings go nowhere. */
+  if (isDrawingTogether) {
+    editor.isPresenting = true;
+  }
+  /** The same with each frame, as the editor plays what the others draw (RT-09.9). */
+  let drawnMilliseconds = $state(previewStillMilliseconds);
+  $effect(() => {
+    if (!isDrawingTogether || !editor.isPresenting || page.url.searchParams.has("still")) {
+      return;
+    }
+    const startedAt = performance.now();
+    let frame = requestAnimationFrame(function draw() {
+      drawnMilliseconds = performance.now() - startedAt;
+      frame = requestAnimationFrame(draw);
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+  let areOwnDrawingsShared = $state(false);
+  // Off whenever presenting starts (RT-09.1).
+  $effect(() => {
+    if (!editor.isPresenting) {
+      areOwnDrawingsShared = false;
+    }
+  });
+  const othersDrawings = $derived(
+    isDrawingTogether ? previewOthersDrawings(drawnMilliseconds, otherPeople) : [],
+  );
+  /** Not reactive to what they draw, only to who does. */
+  const drawingConnections = $derived(
+    othersDrawings.map(({ connectionId }) => connectionId).join(" "),
+  );
+  const sharerNames = $derived.by(() => {
+    const connectionIds = drawingConnections.split(" ");
+    return untrack(() => othersDrawings)
+      .filter(({ connectionId }) => connectionIds.includes(connectionId))
+      .map(({ person }) => person.name);
+  });
+  const drawingSharing = $derived(
+    isDrawingTogether
+      ? {
+          isOn: areOwnDrawingsShared,
+          onToggle: () => (areOwnDrawingsShared = !areOwnDrawingsShared),
+          sharerNames,
+          tooManyDrawings:
+            areOwnDrawingsShared && editor.presentation.strokes.length > previewMostSharedDrawings,
+        }
+      : undefined,
+  );
+  /** Whose drawings show has no pointer besides: their pen or laser is where they are. */
+  const shownPointers = $derived(
+    !editor.areOtherCursorsShown
+      ? []
+      : editor.isPresenting && drawingConnections !== ""
+        ? otherPointers.filter(
+            ({ connectionId }) => !drawingConnections.split(" ").includes(connectionId),
+          )
+        : otherPointers,
+  );
+
+  /** Save to account (PG-03.1): on /draw, and where `?show=playground` asks for it. */
+  const canSaveToAccount =
+    shownOnOpen === "playground" || (isServerMode && place.kind === "browser");
+  /** Share (SH-02): where the server keeps the diagrams, and where `?show=sharing` asks for it. */
+  const endedAccess: EndedAccess | null =
+    shownOnOpen === "access-lowered"
+      ? "lowered"
+      : shownOnOpen === "access-ended"
+        ? "gone"
+        : shownOnOpen === "diagram-deleted"
+          ? "deleted"
+          : null;
+  const signedOut =
+    shownOnOpen === "signed-out"
+      ? "signed_out"
+      : shownOnOpen === "other-account"
+        ? "other_account"
+        : null;
+  const shownLevel =
+    shownOnOpen === "view-only" ||
+    endedAccess === "lowered" ||
+    page.url.searchParams.get("level") === "view"
+      ? "view"
+      : shownOnOpen === "can-comment"
+        ? "comment"
+        : "admin";
+  const access =
+    shownOnOpen === "sharing" ||
+    shownOnOpen === "sharing-team" ||
+    (isTourShown && page.url.searchParams.has("sharing")) ||
+    shownLevel !== "admin" ||
+    endedAccess !== null ||
+    (isServerMode && place.kind === "server")
+      ? createPreviewAccess(shownLevel, shownOnOpen === "sharing-team")
+      : null;
+  if (endedAccess === "gone" || endedAccess === "deleted") {
+    access?.end();
+  }
+  /** The Discussions tab and what opens it, in a build that has it. */
+  const areBadgesShown = shownOnOpen === "discussion-badges" || page.url.searchParams.has("badges");
+  const discussions = createPreviewDiscussionsAccess?.(editor, diagram, shownLevel, areBadgesShown);
+  let discussionSummary = $state.raw<DiscussionSummary | null>(null);
+  if (areBadgesShown) {
+    void discussions?.loadSummary().then((summary) => (discussionSummary = summary));
+  }
+  /** How an object is chosen for a discussion (DS-05.3), once somebody began to. */
+  let attachMode = $state.raw<AttachMode | null>(null);
+  // Without the tab, in the static build, the panel shows Issues.
+  const areOthersWriting = shownOnOpen === "live-discussions";
+  if (shownOnOpen === "discussions" || areOthersWriting) {
+    editor.showRightPanelTab("discussions");
+  }
+  /** The AI tab, only where it is asked for, in a build that has it. */
+  const assistant =
+    shownOnOpen !== null && /^assistant(-|$)/.test(shownOnOpen)
+      ? createPreviewAssistantAccess?.(shownOnOpen, editor, {
+          diagram,
+          startSession: startShortSession,
+          gridStep: () => editor.gridStep,
+          areCommentsShown: () => editor.areCommentsShown,
+          // Once the moved tables are drawn, as after Reset all positions.
+          fitToView: () =>
+            void tick().then(() => withCanvasShown(editor, () => editor.fitToView())),
+          reviewChanges: (onEnd) => {
+            onAssistantReviewEnd = onEnd;
+            isReviewOpen = true;
+          },
+          showReview: (review) => {
+            answerReview = review;
+            isReviewOpen = true;
+          },
+        })
+      : undefined;
+  /** Use your own AI key in the AI menu, where the admin has no provider (AI-13.6). */
+  const ownKeyCommand =
+    shownOnOpen === "own-ai-key"
+      ? createPreviewOwnKeyCommand?.(
+          () => void goto(resolve("/design-preview/own-ai-key/[[state]]", { state: "none" })),
+        )
+      : undefined;
+  /** The chat of the AI tab, whose findings have badges on the canvas (AI-04.2). */
+  let assistantChat = $state.raw<PreviewAssistantChat | null>(null);
+  if (assistant) {
+    editor.showRightPanelTab("assistant");
+    void assistant.loadTab().then(({ chat }) => (assistantChat = chat));
+  }
+  const tablesWithFindings = $derived(assistantChat?.tablesWithFindings ?? []);
+  /** The Proposals tab, only where it is asked for, in a build that has it. */
+  const proposals =
+    shownOnOpen !== null && /^proposals(-|$)/.test(shownOnOpen)
+      ? createPreviewProposalsAccess?.(shownOnOpen)
+      : undefined;
+  let openProposalCount = $state.raw<() => number>(() => 0);
+  if (proposals) {
+    editor.showRightPanelTab("proposals");
+    void proposals
+      .loadTab()
+      .then((loadedTab) => (openProposalCount = () => loadedTab.proposals.openCount));
+  }
+  /** The threads on the canvas, only where they are asked for, in a build that has them. */
+  const threads =
+    shownOnOpen !== null && /^threads(-|$)/.test(shownOnOpen)
+      ? createPreviewCanvasThreadsAccess?.(
+          editor,
+          diagram,
+          page.url.searchParams.has("view-only") ? "view" : shownLevel,
+          shownOnOpen === "threads-connecting",
+          () => attachMode?.cancel(),
+        )
+      : undefined;
+  let loadedThreads = $state.raw<Awaited<NonNullable<typeof threads>["loaded"]> | null>(null);
+  void threads?.loaded.then((loaded) => (loadedThreads = loaded));
+  /** The threads while a table or a group is chosen for a pin (DS-13.3), else null. */
+  const connectingThreads = $derived(
+    loadedThreads?.threads.pinMoves.isConnecting ? loadedThreads.threads : null,
+  );
+  const copyThreadLink = (threadId: string) =>
+    void import("#lib/features/discussions/copy-discussion-link.ts").then(
+      ({ copyDiscussionLink }) =>
+        copyDiscussionLink(new URL(place.diagramPath(diagramId), location.origin), threadId),
+    );
+  diagram.isLevelBelowEdit = access !== null && !access.allowed.change;
+  diagram.isDiagramLocked = shownOnOpen === "locked";
+  diagram.isTabReadOnly = shownOnOpen === "read-only";
+  /** Why the diagram cannot be changed, in the app's words; what lasts longest comes first. */
+  const readOnlyReason = $derived.by(() => {
+    if (endedAccess !== null) {
+      return peopleMessages.accessEnded[endedAccess];
+    }
+    if (diagram.isLevelBelowEdit) {
+      return peopleMessages.cannotChange;
+    }
+    return diagram.isDiagramLocked
+      ? editorMessages.diagramLock.diagramIsLocked
+      : editorMessages.diagramLock.tabIsReadOnly;
+  });
+  /** The sign-in page a signed-out visitor passes; signing in there only pretends. */
+  let isSignInStepShown = $state(false);
+
+  function finishSignInStep(isSignedIn: boolean) {
+    isSignInStepShown = false;
+    if (isSignedIn) {
+      toast.success(saveToAccountMessages.saved);
+    }
+  }
+
+  /** A linked file that changed elsewhere and can be merged, or says why not (PG-19). */
+  const isMergeShown =
+    shownOnOpen !== null &&
+    ["merge", "merge-many", "merge-refused", "file-changed-status"].includes(shownOnOpen);
+  /** Save, Save as and the save status pretend to save (D3 of the saving plan): nothing is written. */
+  const saving = new PreviewSaving({
+    canWriteFiles: storage.files.canWriteFiles,
+    isFileChangedOnDisk:
+      shownOnOpen === "file-changed" || shownOnOpen === "newer-file" || isMergeShown,
+    chooseFolder: choosePreviewFolder,
+    onFileChanged: tellFileChanged,
+    changedFile: previewChangedFile(shownOnOpen, page.url.searchParams.get("reason")),
+    takeFileChanges: () =>
+      diagram.replaceDiagram(
+        withPreviewFileChanges(diagram.copyDiagram()),
+        messages.fileChanged.mergeStep(saving.fileName ?? ""),
+      ),
+    onMerged: (count) =>
+      showMergedNotice(
+        { count, fileName: saving.fileName ?? "" },
+        { onView: viewMergedChanges, onUndo: () => diagram.undo() },
+      ),
+  });
+  if (shownOnOpen === "opened-file" || shownOnOpen === "newer-file" || isMergeShown) {
+    saving.place = "device";
+    saving.fileName = "orders.dbts.json";
+    saving.folderName = null;
+  }
+  saving.hasUnsavedChanges = isMergeShown;
+  /** A change that was refused, with what was written in it, and one that another one replaced. */
+  function previewConflicts(): [refused: Conflict, replaced: Conflict] {
+    const { conflicts } = liveMessages;
+    const typeOfEmail = conflicts.fieldOf(conflicts.otherField("type"), "users.email");
+    const replaced = conflicts.yoursReplaced("Omar", typeOfEmail, "text", "varchar(255)");
+    const reason = conflicts.deleted("Omar", conflicts.named("table", "users"));
+    const step = conflicts.step(messages.columnEditing.labels.comment("added to", "users.email"));
+    const lostText = "Every address a customer had";
+    return [
+      { text: conflicts.notApplied(step, reason), lostText, isLostTextUnsaid: true },
+      { text: replaced, lostText: null },
+    ];
+  }
+  let refusedChanges = $state.raw<readonly Conflict[]>(
+    shownOnOpen === "refused-changes" ? previewConflicts() : [],
+  );
+  let unplacedCode = $state.raw<readonly string[]>(
+    shownOnOpen === "unplaced-code"
+      ? ["  status order_status [not null, default: 'new'", "Ref: orders.coupon_id > coupons."]
+      : [],
+  );
+  let isAwayQuestionOpen = $state(shownOnOpen === "changed-while-away");
+  function closeAwayQuestion(notice: string) {
+    isAwayQuestionOpen = false;
+    toast(notice);
+  }
+  onMount(() => {
+    if (shownOnOpen === "deleted-by-others") {
+      showRemovalNotice({ person: "Omar", kind: "table", count: 1, typedText: null });
+      const typedText = "Every address a customer had";
+      showRemovalNotice({ person: "Omar", kind: "column", count: 1, typedText });
+    }
+    if (shownOnOpen === "live-unavailable") {
+      showUnavailableNotice();
+    }
+    if (shownOnOpen === "conflicts") {
+      const [refused, replaced] = previewConflicts();
+      showConflictNotice([replaced]);
+      showConflictNotice([refused, replaced]);
+    }
+    if (shownOnOpen === "file-changed-status") {
+      saving.leaveChangedFile();
+    } else if (isMergeShown) {
+      void saving.save();
+    } else {
+      saving.tellFileChanged("opening");
+    }
+    return () => {
+      dismissFileChangedNotice();
+      dismissMergedNotice();
+    };
+  });
+  /** Where new diagrams are saved and autosave, remembered in this browser (PG-11.4, PG-17.2). */
+  const preferences = new SavingPreferences();
+  // Without a place for new diagrams the pretend diagram is one nobody saved yet, so its first Save opens
+  // Save as. The states for the owner's review and the tour keep the place they pretend.
+  if (shownOnOpen === null && (preferences.newDiagramPlace ?? "later") === "later") {
+    saving.place = null;
+  }
+  /** Optimized view (CV-25.1), remembered in this browser; the canvas follows it at once. */
+  const viewPreferences = new ViewPreferences();
+  // File > Autosave and Preferences change the same answer (D6).
+  $effect(() => {
+    saving.isAutosaveOn = preferences.isAutosaveOn;
+  });
+  $effect(() => {
+    if (diagram.changeCount > 0) {
+      dismissMergedNotice();
+      untrack(() => saving.noteChange());
+    }
+  });
+  let now = $state(new Date());
+  onMount(() => {
+    const clock = setInterval(() => (now = new Date()), 30_000);
+    return () => clearInterval(clock);
+  });
+  const savedState = $derived(
+    describeSaveStatus(
+      shownOnOpen === "offline"
+        ? { kind: "offline", place: "server", fileName: null, waitingCount: 3 }
+        : shownOnOpen === "code-errors"
+          ? { kind: "code_waits", hasErrors: true }
+          : endedAccess === null
+            ? saving.status
+            : { kind: "not_saved", place: "server", fileName: null, reason: readOnlyReason },
+      now,
+    ),
+  );
+
+  /** Says where the preview saved, in the real editor's words. */
+  function announceSave(place: SavePlace) {
+    const fileName = saving.fileName ?? "";
+    if (place === "browser") {
+      toast(messages.saving.savedInBrowser);
+    } else if (place === "device") {
+      toast(messages.saving.savedToFile(fileName));
+    } else {
+      toast(messages.saving.downloaded(fileName));
+    }
+  }
+
+  async function saveFromPreview() {
+    const place = await saving.save();
+    if (place !== null) {
+      announceSave(place);
+    }
+  }
+
+  /** What was not saved yet can still be saved on a locked diagram and in a read-only tab (DM-12). */
+  const canSave = $derived(
+    !diagram.isLevelBelowEdit &&
+      (!diagram.isReadOnly || saving.hasUnsavedChanges || saving.place === null),
+  );
+
+  /** File > Lock diagram and Unlock diagram (DM-12.1): no undo step, and saved at once. */
+  function setDiagramLocked(isDiagramLocked: boolean) {
+    const { announced } = editorMessages.diagramLock;
+    diagram.isDiagramLocked = isDiagramLocked;
+    diagram.announcement = isDiagramLocked ? announced.locked : announced.unlocked;
+    saving.noteChange();
+    void saving.save();
+  }
+
+  async function saveAsFromPreview(choice: { place: SavePlace; fileName: string }) {
+    // A cancelled folder window or the Replace question leaves Save as open, so no toast yet.
+    if ((await saving.saveAs(choice)) === "saved") {
+      announceSave(choice.place);
+    }
+  }
+
+  /** Replace in the question (D9): the file name already in the folder is taken over. */
+  async function replaceFileFromPreview() {
+    await saving.replaceFile();
+    announceSave("device");
+  }
+
+  /** Overwrite in the changed file question (PG-09.7): the pretend file takes this version. */
+  async function overwriteChangedFile() {
+    dismissFileChangedNotice();
+    await saving.overwriteChangedFile();
+    toast(messages.saving.savedToFile(saving.fileName ?? ""));
+  }
+
+  /** The notice about the pretend file, with the real editor's words and buttons. */
+  function tellFileChanged(notice: FileChangedNotice) {
+    showFileChangedNotice(notice, () => {
+      if (notice.foundBy === "opening" && !saving.hasUnsavedChanges) {
+        openFileVersion();
+      } else {
+        saving.askAboutChangedFile();
+      }
+    });
+  }
+
+  /** Save as a copy, in place of Overwrite for a locked file (PG-19.8): the question is answered. */
+  function saveCopyOfChangedFile() {
+    saving.cancelFileChanged();
+    toast(messages.makeCopy.made);
+  }
+
+  function openFileVersion() {
+    dismissFileChangedNotice();
+    saving.openFileVersion();
+    toast(messages.fileChanged.opened(saving.fileName ?? ""));
+  }
+
+  let isPreferencesOpen = $state(false);
+
+  /** File > Make a copy (DM-04.1, DM-04.2): a new diagram or a saved one; nothing is written. */
+  let isMakeCopyOpen = $state(false);
+  let copyTargets = $state<SavedDiagramChoice[]>([]);
+
+  async function openMakeCopy() {
+    copyTargets = (await storage.diagrams.list()).map((summary) => ({
+      ...summary,
+      linkedFileName: null,
+    }));
+    isMakeCopyOpen = true;
+  }
+
+  function makeCopyFromPreview(choice: MakeCopyChoice) {
+    isMakeCopyOpen = false;
+    if (choice.target === "new") {
+      toast(messages.makeCopy.made);
+      return;
+    }
+    const targetName = copyTargets.find((diagram) => diagram.id === choice.diagramId)?.name ?? "";
+    toast(messages.makeCopyDialog.addedTo(targetName));
+  }
+
+  function unlinkFileFromPreview() {
+    const fileName = saving.unlinkFile();
+    if (fileName !== null) {
+      toast(messages.saving.unlinked(fileName));
+    }
+  }
+
+  /**
+   * Opening another diagram with unsaved changes asks this window or a new window (PG-09.10);
+   * without unsaved changes it opens here at once.
+   */
+  let pendingOpen = $state<{ openHere: () => void; openInNewWindow: () => void } | null>(null);
+
+  function whenSaved(openHere: () => void, openInNewWindow: () => void) {
+    if (!saving.hasUnsavedChanges) {
+      openHere();
+      return;
+    }
+    pendingOpen = { openHere, openInNewWindow };
+  }
+
+  async function saveAndOpen() {
+    const open = pendingOpen;
+    pendingOpen = null;
+    await saveFromPreview();
+    open?.openHere();
+  }
+
+  function discardAndOpen() {
+    const open = pendingOpen;
+    pendingOpen = null;
+    open?.openHere();
+  }
+
+  function openInNewWindow() {
+    const open = pendingOpen;
+    pendingOpen = null;
+    open?.openInNewWindow();
+  }
+
+  /** File > Open > This device... (Mod+O): the file picker; a new window comes with part 10. */
+  function openFromDevice() {
+    whenSaved(
+      () => void diagramCommands.open(),
+      () => toast(messages.openChoice.newWindowLater),
+    );
+  }
+
+  /** File > Open > Browser... (D7): the diagrams saved in this browser. */
+  let isSavedDiagramsDialogOpen = $state(false);
+  let savedDiagrams = $state<SavedDiagramChoice[]>([]);
+
+  async function openFromBrowser() {
+    savedDiagrams = (await storage.diagrams.list()).map((summary) => ({
+      ...summary,
+      linkedFileName: null,
+    }));
+    isSavedDiagramsDialogOpen = true;
+  }
+
+  function openSavedDiagram(savedDiagramId: string) {
+    isSavedDiagramsDialogOpen = false;
+    const diagramPath = place.diagramPath(savedDiagramId);
+    whenSaved(
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
+      () => void goto(diagramPath),
+      () => window.open(diagramPath, "_blank"),
+    );
+  }
+
+  /** File > Switch diagram and the palette's Diagrams (NV-08), on the samples. */
+  const diagramSwitch: DiagramSwitch = {
+    readOthers: async () =>
+      sampleDiagrams
+        .filter((sample) => sample.id !== diagramId)
+        .map(({ id, name, dialect }) => ({ id, name, detail: dialect })),
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
+    open: (sampleId) => void goto(place.diagramPath(sampleId)),
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
+    openList: () => void goto(place.listPath),
+  };
+
+  /** Version history (VH-01, VH-02, VH-04) on versions kept in memory. */
+  const versions = new PreviewVersions(diagram);
+  /** The dialogs are loaded when one is first opened, and then stay on the page. */
+  let areVersionDialogsNeeded = $state(false);
+
+  function openVersionDialog(dialog: VersionDialog) {
+    areVersionDialogsNeeded = true;
+    versions.openDialog = dialog;
+  }
+
+  async function tagVersion(input: VersionInput): Promise<null> {
+    versions.tag(input);
+    versions.openDialog = null;
+    toast(editorMessages.versionHistory.tagged(input.name));
+    return null;
+  }
+
+  async function restoreVersion(
+    version: VersionSummary,
+    isCurrentTaggedFirst: boolean,
+  ): Promise<null> {
+    // The selected objects may not be in the version.
+    editor.select(null);
+    versions.restore(version, isCurrentTaggedFirst);
+    versions.openDialog = null;
+    toast(editorMessages.versionHistory.restored(version.name));
+    return null;
+  }
+
+  async function deleteVersion(version: VersionSummary): Promise<null> {
+    versions.remove(version);
+    versions.openDialog = null;
+    toast(editorMessages.versionHistory.deleted(version.name));
+    return null;
+  }
+
+  /**
+   * The version compare mode shows (VH-05), over the editor, which stays as it was behind it. It
+   * always draws the online shop pair, any version as the older shop. A version's page asks for it with `?compare=`.
+   */
+  let comparedVersion = $state.raw<VersionSummary | null>(
+    versions.versions.find(
+      (version) => version.id === page.url.searchParams.get(compareSearchParameter),
+    ) ?? null,
+  );
+
+  /** The review of changes before they are applied (AI-08), over the editor as compare mode is. */
+  let isReviewOpen = $state(shownOnOpen === "changes");
+  /** The changes of an answer (AI-10.4) while they are reviewed; null for the preview's own. */
+  let answerReview = $state.raw<PreviewReview | null>(null);
+  if (proposals) {
+    void proposals.loadTab().then(({ proposals: panelState, tryPreviewProposal }) => {
+      panelState.versionAddress = (versionId) => place.versionPath(diagramId, versionId);
+      panelState.showReview = async (proposal) => {
+        const tried = await tryPreviewProposal(
+          diagram,
+          proposal,
+          startShortSession,
+          editor.gridStep,
+        );
+        if ("problem" in tried) {
+          return tried.problem;
+        }
+        panelState.endReview = () => void endReview("closed");
+        const focusedBefore = document.activeElement;
+        answerReview = {
+          ...tried,
+          proposal: {
+            about: proposalReviewHead,
+            isApplyOffered: () => panelState.isApplyOffered,
+            askBeforeApplying: () => panelState.askBeforeApplying(),
+          },
+          onEnd: (outcome) => {
+            panelState.endReview = () => {};
+            if (outcome === "applied") {
+              panelState.takeApplied();
+            }
+            if (focusedBefore instanceof HTMLElement && focusedBefore.isConnected) {
+              focusedBefore.focus();
+            }
+          },
+        };
+        isReviewOpen = true;
+        return null;
+      };
+    });
+  }
+  /** Told how the review ended that the AI tab opened. */
+  let onAssistantReviewEnd: ((outcome: "applied" | "closed") => void) | null = null;
+  /** Whether a screen of its own is over the editor, whose keys and dialogs then wait. */
+  const isEditorCovered = $derived(comparedVersion !== null || isReviewOpen);
+
+  async function endReview(outcome: "applied" | "closed"): Promise<void> {
+    const endedReview = answerReview;
+    const tellAssistant = onAssistantReviewEnd;
+    onAssistantReviewEnd = null;
+    isReviewOpen = false;
+    answerReview = null;
+    await tick();
+    // The page opened with the review, or from a dialog that is closed by now.
+    const canvasRegion = document.querySelector<HTMLElement>("[data-editor-region=canvas]");
+    if (canvasRegion) {
+      focusRegion(canvasRegion);
+    }
+    endedReview?.onEnd(outcome);
+    tellAssistant?.(outcome);
+  }
+
+  /** View after a merge (PG-19.2): compare mode, which always draws the same pair here. */
+  function viewMergedChanges(): void {
+    comparedVersion = versions.versions[0] ?? null;
+  }
+
+  async function exitCompare(): Promise<void> {
+    const versionId = comparedVersion?.id;
+    comparedVersion = null;
+    if (page.url.searchParams.has(compareSearchParameter)) {
+      const address = new URL(page.url.href);
+      address.searchParams.delete(compareSearchParameter);
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own address, already resolved
+      replaceState(address, page.state);
+    }
+    await tick();
+    const versionRow = document.getElementById(`version-row-${versionId}`);
+    if (versionRow) {
+      versionRow.focus();
+      return;
+    }
+    // Compare mode was opened by View after a merge, whose message is gone.
+    const canvasRegion = document.querySelector<HTMLElement>("[data-editor-region=canvas]");
+    if (canvasRegion) {
+      focusRegion(canvasRegion);
+    }
+  }
+
+  // Undo feedback (feature 21): a toast says what undo or redo changed, with the opposite action.
+  $effect(() => {
+    const event = diagram.historyEvent;
+    if (!event) {
+      return;
+    }
+    untrack(() =>
+      showUndoMessage(event.kind, event.label, () =>
+        event.kind === "undo" ? diagram.redo() : diagram.undo(),
+      ),
+    );
+  });
+  const columnCount = $derived(
+    diagram.tables.reduce((total, table) => total + table.columns.length, 0),
+  );
+  const hasSelection = $derived(editor.hasAnySelection);
+  /** Tables, a group or a note can be copied (feature 16). */
+  const canCopy = $derived(
+    editor.selectedTableIds.length > 0 ||
+      editor.selection?.kind === "group" ||
+      editor.selection?.kind === "note",
+  );
+  const hasTableSelected = $derived(editor.selectedTableId !== null);
+  const labels = messages.menus;
+
+  // The menu bar reads these; the preview's own shortcuts stay in handleShortcut below.
+  /** Edit > Take to your AI (AI-10): the text for a chat, written by a real core. */
+  const takeToAi = new TakeToAiOpening();
+  const takeToAiSource = createPreviewTakeToAiSource(diagram, startShortSession);
+  const selectionToTake = $derived(previewSelectionToTake(editor, diagram));
+  const answerPorts = createPreviewAnswerPorts({
+    diagram,
+    startSession: startShortSession,
+    gridStep: () => editor.gridStep,
+    dialog: takeToAi,
+    showReview: (review) => {
+      answerReview = review;
+      isReviewOpen = true;
+    },
+    openImport: (text) => {
+      editor.openImport();
+      void importFlow.readPastedText(text);
+    },
+  });
+
+  const commands = provideCommandRegistry(new CommandRegistry());
+  const previewCommands: EditorCommand[] = [
+    { id: "file.new", label: labels.newDiagram, shortcut: "Mod+Alt+N" },
+    {
+      id: "file.linkedFile",
+      get label() {
+        return labels.linkedFile(saving.linkedFile ? linkedFilePath(saving.linkedFile) : "");
+      },
+      isAvailable: () => saving.isLinked,
+    },
+    {
+      id: "file.open",
+      label: labels.openFromDevice,
+      shortcut: "Mod+O",
+      run: openFromDevice,
+    },
+    {
+      id: "file.openFromBrowser",
+      label: labels.openFromBrowser,
+      run: () => void openFromBrowser(),
+    },
+    { id: "file.import", label: labels.import, shortcut: "Mod+I", run: () => editor.openImport() },
+    { id: "file.export", label: labels.export, run: () => editor.openExport() },
+    {
+      id: "file.save",
+      label: labels.save,
+      shortcut: "Mod+S",
+      run: () => void saveFromPreview(),
+    },
+    {
+      id: "file.saveAs",
+      label: labels.saveAs,
+      shortcut: "Mod+Shift+S",
+      run: () => saving.openSaveAs(),
+    },
+    ...(canSaveToAccount
+      ? [
+          {
+            id: "file.saveToAccount",
+            label: editorMessages.saveToAccount.save,
+            run: () => (isSignInStepShown = true),
+          } satisfies EditorCommand,
+        ]
+      : []),
+    {
+      id: "file.autosave",
+      label: labels.autosave,
+      isChecked: () => preferences.isAutosaveOn,
+      run: () => preferences.update({ isAutosaveOn: !preferences.isAutosaveOn }),
+    },
+    {
+      id: "file.unlinkFile",
+      label: labels.unlinkFile,
+      isAvailable: () => saving.isLinked,
+      run: unlinkFileFromPreview,
+    },
+    {
+      id: "file.makeCopy",
+      label: labels.makeCopy,
+      isAvailable: () => true,
+      run: () => void openMakeCopy(),
+    },
+    {
+      id: "file.tagVersion",
+      label: editorMessages.versionHistory.tagVersion,
+      run: () => openVersionDialog({ kind: "tag" }),
+    },
+    {
+      // Opens the right panel at History (NV-04.2).
+      id: "file.versionHistory",
+      label: labels.versionHistory,
+      run: () => editor.showRightPanelTab("history"),
+    },
+    {
+      id: "file.settings",
+      label: labels.diagramSettings,
+      shortcut: "Mod+,",
+      run: () => openDiagramSettings(),
+    },
+    {
+      // Not there for somebody who may only look (DM-12.5).
+      id: "file.lockDiagram",
+      get label() {
+        const { lock, unlock } = editorMessages.diagramLock;
+        return diagram.isDiagramLocked ? unlock : lock;
+      },
+      isOffered: () => !diagram.isLevelBelowEdit,
+      run: () => setDiagramLocked(!diagram.isDiagramLocked),
+    },
+    {
+      id: "file.preferences",
+      label: labels.preferences,
+      run: () => (isPreferencesOpen = true),
+    },
+    {
+      id: "edit.undo",
+      label: labels.undo,
+      shortcut: "Mod+Z",
+      isAvailable: () => diagram.canUndo,
+      run: () => diagram.undo(),
+    },
+    {
+      id: "edit.redo",
+      label: labels.redo,
+      shortcut: "Mod+Shift+Z",
+      isAvailable: () => diagram.canRedo,
+      run: () => diagram.redo(),
+    },
+    {
+      id: "edit.addTable",
+      label: labels.addTable,
+      shortcut: "T",
+      run: () => addTableAtViewCenter(editor, diagram),
+    },
+    {
+      id: "edit.addColumn",
+      label: labels.addColumn,
+      shortcut: "Mod+Enter",
+      isAvailable: () => hasTableSelected,
+      run: () => addColumnToSelectedTable(editor, diagram),
+    },
+    {
+      id: "edit.addIndex",
+      label: labels.addIndex,
+      shortcut: "Mod+'",
+      isAvailable: () => hasTableSelected,
+      run: () => addIndexToSelectedTable(editor, diagram),
+    },
+    {
+      id: "edit.addNote",
+      label: labels.addNote,
+      shortcut: "N",
+      run: () => addNoteAtViewCenter(editor, diagram),
+    },
+    {
+      id: "edit.group",
+      label: labels.group,
+      shortcut: "Mod+G",
+      isAvailable: () => editor.selectedTableIds.length > 0,
+      run: () => groupSelection(editor, diagram),
+    },
+    {
+      id: "edit.cut",
+      label: labels.cut,
+      shortcut: "Mod+X",
+      isAvailable: () => canCopy,
+      run: () => cutSelection(editor, diagram),
+    },
+    {
+      id: "edit.copy",
+      label: labels.copy,
+      shortcut: "Mod+C",
+      isAvailable: () => canCopy,
+      run: () => void copySelection(editor, diagram),
+    },
+    {
+      id: "edit.paste",
+      label: labels.paste,
+      shortcut: "Mod+V",
+      isAvailable: () => editor.clipboard !== null,
+      run: () => pasteClipboard(editor, diagram),
+    },
+    {
+      id: "edit.duplicate",
+      label: labels.duplicate,
+      shortcut: "Mod+D",
+      isAvailable: () => canCopy,
+      run: () => duplicateSelection(editor, diagram),
+    },
+    {
+      id: "edit.search",
+      label: labels.search,
+      shortcut: "Mod+F",
+      run: () => editor.focusTableSearch(),
+    },
+    {
+      id: "edit.takeToAi",
+      label: labels.takeToAi,
+      shortcut: "Alt+K",
+      run: () => void takeToAi.open(),
+    },
+    {
+      id: "edit.delete",
+      label: labels.delete,
+      shortcut: "Delete",
+      isAvailable: () => hasSelection,
+      run: () => deleteSelection(editor, diagram),
+    },
+    ...createCodeCommands(codeActions),
+    ...createCodeViewCommands(editor),
+    {
+      id: "view.docs",
+      label: editorMessages.docs.open,
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
+      run: () => void goto(docsAddress),
+    },
+    { id: "view.zoomIn", label: messages.zoomIn, shortcut: "=", run: () => editor.zoomIn() },
+    { id: "view.zoomOut", label: messages.zoomOut, shortcut: "-", run: () => editor.zoomOut() },
+    {
+      id: "view.resetZoom",
+      label: messages.resetZoom,
+      shortcut: "Mod+0",
+      run: () => editor.resetZoom(),
+    },
+    {
+      id: "view.fitToView",
+      label: messages.fitToView,
+      shortcut: "Shift+1",
+      run: () => editor.fitToView(),
+    },
+    {
+      id: "view.snapToGrid",
+      get label() {
+        return editor.isSnapToGridOn ? labels.turnSnapOff : labels.turnSnapOn;
+      },
+      run: () => editor.toggleSnapToGrid(),
+    },
+    {
+      // The grid (CV-02.3): blueprint lines, or dots; remembered in this browser.
+      id: "view.gridStyle",
+      get label() {
+        return editor.gridStyle === "lines" ? labels.useDotGrid : labels.useLineGrid;
+      },
+      run: () => editor.setGridStyle(editor.gridStyle === "lines" ? "dots" : "lines"),
+    },
+    {
+      id: "view.comments",
+      get label() {
+        return editor.areCommentsShown ? labels.hideComments : labels.showComments;
+      },
+      run: () => editor.toggleComments(),
+    },
+    {
+      id: "view.minimap",
+      get label() {
+        return editor.isMinimapOpen ? labels.hideMinimap : labels.showMinimap;
+      },
+      shortcut: "Alt+M",
+      run: () => editor.toggleMinimap(),
+    },
+    {
+      id: "view.fullscreen",
+      label: labels.fullscreen,
+      shortcut: "F11",
+      run: () => void document.documentElement.requestFullscreen?.(),
+    },
+    {
+      id: "view.readOnly",
+      label: editorMessages.diagramLock.readOnly,
+      isOffered: () => !diagram.isLevelBelowEdit,
+      isChecked: () => diagram.isTabReadOnly,
+      run: () => (diagram.isTabReadOnly = !diagram.isTabReadOnly),
+    },
+    {
+      id: "view.leftPanel",
+      label: messages.toggleLeftPanel,
+      shortcut: "Mod+Shift+\\",
+      run: () => editor.toggleLeftPanel(),
+    },
+    {
+      id: "view.rightPanel",
+      label: messages.toggleRightPanel,
+      run: () => editor.setRightPanelOpen(!editor.isRightPanelOpen),
+    },
+    {
+      id: "help.keyboardShortcuts",
+      label: labels.keyboardShortcuts,
+      shortcut: "Mod+/",
+      run: () => (editor.isShortcutsDialogOpen = true),
+    },
+    {
+      id: "help.docs",
+      label: labels.docs,
+      run: () => window.open(docsUrl, "_blank", "noopener"),
+    },
+    {
+      id: "help.tour",
+      label: labels.tour,
+      run: () => window.open(resolve("/tour"), "_blank", "noopener"),
+    },
+    ...(shownOnOpen === "install-app"
+      ? [
+          installAppCommand({
+            isOffered: true,
+            install: async () => void toast(messages.notBuiltYet),
+          }),
+        ]
+      : []),
+    { id: "help.about", label: labels.about, run: () => (editor.isAboutDialogOpen = true) },
+    ...(discussions?.commands ?? []),
+    ...(threads?.commands ?? []),
+    ...(assistant?.commands ?? []),
+    ...(ownKeyCommand === undefined ? [] : [ownKeyCommand]),
+  ];
+  /** The commands that change the diagram: not where it is read-only (TM-03.4, DM-12). */
+  const changingCommandIds: ReadonlySet<CommandId> = new Set<CommandId>([
+    "file.import",
+    "file.settings",
+    "edit.addTable",
+    "edit.addColumn",
+    "edit.addIndex",
+    "edit.addNote",
+    "edit.group",
+    "edit.cut",
+    "edit.paste",
+    "edit.duplicate",
+    "edit.delete",
+  ]);
+  /** Those that keep it as it is, which a lock leaves, but not a level below edit. */
+  const keepingCommandIds: ReadonlySet<CommandId> = new Set<CommandId>([
+    "file.saveAs",
+    "file.tagVersion",
+  ]);
+  function isAllowedNow(commandId: CommandId): boolean {
+    if (commandId === "file.save") {
+      return canSave;
+    }
+    if (keepingCommandIds.has(commandId)) {
+      return !diagram.isLevelBelowEdit;
+    }
+    return !diagram.isReadOnly;
+  }
+  for (const command of previewCommands) {
+    const { id, isAvailable } = command;
+    if (id === "file.save" || keepingCommandIds.has(id) || changingCommandIds.has(id)) {
+      command.isAvailable = () => isAllowedNow(id) && (isAvailable?.() ?? true);
+    }
+  }
+  if (arePeopleShown) {
+    commands.register(otherCursorsCommand(editor));
+  }
+  commands.register(...withSchemaPause(previewCommands, () => diagram.schemaPauseReason));
+
+  /** A file dropped on the open editor goes to the import dialog, read at once (IM-01.2, D15). */
+  function importDroppedFile(file: OpenedFile | null) {
+    if (!file || editor.isPresenting) {
+      return;
+    }
+    if (diagram.isReadOnly) {
+      toast.error(
+        diagram.isLevelBelowEdit ? editorMessages.importDialog.readOnlyDiagram : readOnlyReason,
+      );
+      return;
+    }
+    editor.openImport();
+    void importFlow.readFileBytes(file.name, file.bytes);
+  }
+
+  // Editor shortcuts (02-feature-inventory.md section 11). Canvas keys do nothing while typing
+  // or in a menu (NV-09); the panel toggle, search, export, add column and add index work everywhere.
+  /**
+   * Shift+1 by the key's place, as the real canvas matches it: the character it types depends on
+   * the keyboard layout (`!` on US keyboards, `1` on some others and in automated browsers).
+   */
+  function isFitToViewKey(event: KeyboardEvent): boolean {
+    return event.shiftKey && event.code === "Digit1";
+  }
+
+  /**
+   * While presenting the diagram is read-only: Escape stops, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z undo
+   * and redo drawings, and the zoom keys still zoom.
+   */
+  function handlePresentationShortcut(event: KeyboardEvent) {
+    const hasModifier = event.metaKey || event.ctrlKey;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      stopPresenting();
+    } else if (hasModifier && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      if (event.shiftKey) {
+        editor.presentation.redo();
+      } else {
+        editor.presentation.undo();
+      }
+    } else if (!hasModifier && (event.key === "=" || event.key === "+")) {
+      editor.zoomIn();
+    } else if (!hasModifier && event.key === "-") {
+      editor.zoomOut();
+    } else if (!hasModifier && isFitToViewKey(event)) {
+      editor.fitToView();
+    } else if (hasModifier && !["c", "f"].includes(event.key.toLowerCase())) {
+      // Other editor shortcuts (save, open, add column, ...) do nothing while presenting.
+      event.preventDefault();
+    }
+  }
+
+  function handleShortcut(event: KeyboardEvent) {
+    // Compare mode and the docs have their own keys, and nothing behind them changes (VH-05.4).
+    if (isEditorCovered || isSignInStepShown || host.isBehindDocs || isUsedByCodeEditor(event)) {
+      return;
+    }
+    if (editor.isPresenting) {
+      handlePresentationShortcut(event);
+      return;
+    }
+    const hasModifier = event.metaKey || event.ctrlKey;
+    const isTypingNow = isTyping(event.target);
+    if (isKeyOfMenuOrDialog(event)) {
+      return;
+    }
+    // F6 and Shift+F6 move between the regions (TH-04.5), from text fields too.
+    if (event.key === "F6" && !hasModifier && !event.altKey) {
+      event.preventDefault();
+      focusNextRegion(event.shiftKey ? -1 : 1);
+      return;
+    }
+    const ownShortcuts = [
+      formatCodeShortcut,
+      ...(discussions?.shortcutSection.shortcuts.map(([keys]) => keys) ?? []),
+    ];
+    if (ownShortcuts.some((keys) => matchesShortcut(event, keys))) {
+      commands.runShortcut(event);
+      return;
+    }
+    // Open, Save and Save as work while typing too.
+    if (hasModifier && !event.altKey && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      commands.run(event.shiftKey ? "file.saveAs" : "file.save");
+      return;
+    }
+    if (hasModifier && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "o") {
+      event.preventDefault();
+      openFromDevice();
+      return;
+    }
+    if (hasModifier && !event.shiftKey && !event.altKey && event.key === ",") {
+      event.preventDefault();
+      if (!diagram.isReadOnly) {
+        openDiagramSettings();
+      }
+      return;
+    }
+    if (hasModifier && event.shiftKey && event.code === "Backslash") {
+      event.preventDefault();
+      editor.toggleLeftPanel();
+      return;
+    }
+    if (hasModifier && !event.shiftKey && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      editor.isCommandPaletteOpen = true;
+      return;
+    }
+    if (hasModifier && event.key === "/") {
+      event.preventDefault();
+      editor.isShortcutsDialogOpen = true;
+      return;
+    }
+    if (hasModifier && !event.shiftKey && event.key.toLowerCase() === "f") {
+      event.preventDefault();
+      editor.focusTableSearch();
+      return;
+    }
+    if (hasModifier && !event.shiftKey && event.key.toLowerCase() === "e") {
+      event.preventDefault();
+      editor.openExport();
+      return;
+    }
+    if (hasModifier && !event.shiftKey && event.key.toLowerCase() === "i") {
+      event.preventDefault();
+      if (!diagram.isReadOnly) {
+        editor.openImport();
+      }
+      return;
+    }
+    if (hasModifier && event.key === "Enter" && !isTypingNow) {
+      event.preventDefault();
+      addColumnToSelectedTable(editor, diagram);
+      return;
+    }
+    if (hasModifier && event.key === "'") {
+      event.preventDefault();
+      addIndexToSelectedTable(editor, diagram);
+      return;
+    }
+    if (isTypingNow) {
+      return;
+    }
+    if (hasModifier && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      if (event.shiftKey) {
+        diagram.redo();
+      } else {
+        diagram.undo();
+      }
+      return;
+    }
+    if (hasModifier && event.key.toLowerCase() === "y") {
+      event.preventDefault();
+      diagram.redo();
+      return;
+    }
+    if (hasModifier && !event.shiftKey && !event.altKey) {
+      const clipboardKeys: Record<string, () => void> = {
+        c: () => void copySelection(editor, diagram),
+        x: () => cutSelection(editor, diagram),
+        v: () => pasteClipboard(editor, diagram),
+        d: () => duplicateSelection(editor, diagram),
+      };
+      const runClipboardKey = clipboardKeys[event.key.toLowerCase()];
+      if (runClipboardKey) {
+        event.preventDefault();
+        runClipboardKey();
+        return;
+      }
+    }
+    if (hasModifier && !event.shiftKey && event.key.toLowerCase() === "a") {
+      event.preventDefault();
+      selectAllTables(editor, diagram);
+      return;
+    }
+    if (hasModifier && event.key.toLowerCase() === "g") {
+      event.preventDefault();
+      groupSelection(editor, diagram);
+      return;
+    }
+    if (hasModifier && event.key === "0") {
+      event.preventDefault();
+      editor.resetZoom();
+      return;
+    }
+    // By the key's place, since Option+K types a character on a Mac.
+    if (event.altKey && !hasModifier && !event.shiftKey && event.code === "KeyK") {
+      event.preventDefault();
+      void takeToAi.open();
+      return;
+    }
+    if (event.altKey && event.code === "KeyM") {
+      event.preventDefault();
+      editor.toggleMinimap();
+      return;
+    }
+    if (event.altKey && !hasModifier && isWidthKey(event)) {
+      changeSelectedTableWidth(event);
+      return;
+    }
+    if (hasModifier || event.altKey) {
+      return;
+    }
+    const arrowSteps: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    };
+    if (isFitToViewKey(event)) {
+      event.preventDefault();
+      editor.fitToView();
+      return;
+    }
+    if (event.shiftKey && event.code === "Digit2") {
+      event.preventDefault();
+      editor.zoomToSelection();
+      return;
+    }
+    const arrowStep = arrowSteps[event.key];
+    if (arrowStep) {
+      const distance = snapStep * (event.shiftKey ? 4 : 1);
+      if (nudgeSelection(editor, diagram, arrowStep[0] * distance, arrowStep[1] * distance)) {
+        event.preventDefault();
+      }
+      return;
+    }
+    runCanvasKey(event);
+  }
+
+  function isWidthKey(event: KeyboardEvent): boolean {
+    return event.key === "ArrowLeft" || event.key === "ArrowRight";
+  }
+
+  /**
+   * Alt+ArrowLeft and Alt+ArrowRight narrow and widen the selected table a grid step,
+   * Alt+Shift+ArrowRight fits it to its content (TH-04.1, D8), on the canvas or the page only.
+   */
+  function changeSelectedTableWidth(event: KeyboardEvent) {
+    const target = event.target;
+    const isOnCanvas =
+      !(target instanceof HTMLElement) ||
+      target === document.body ||
+      target.closest("[data-editor-region=canvas]") !== null;
+    const table = editor.selectedTableId ? diagram.table(editor.selectedTableId) : undefined;
+    if (!isOnCanvas || !table) {
+      return;
+    }
+    event.preventDefault();
+    if (event.shiftKey) {
+      if (event.key === "ArrowRight") {
+        diagram.fitTableWidth(
+          table.id,
+          tableContentWidth(table, diagram.dialect === "mysql", diagram.schemaNameOf(table)),
+        );
+      }
+      return;
+    }
+    const deltaWidth = event.key === "ArrowRight" ? snapStep : -snapStep;
+    diagram.stepTableWidth(table.id, deltaWidth, tableMinimumWidthFor(table));
+  }
+
+  function runCanvasKey(event: KeyboardEvent) {
+    const canvasKeys: Record<string, () => void> = {
+      "=": () => editor.zoomIn(),
+      "+": () => editor.zoomIn(),
+      "-": () => editor.zoomOut(),
+      t: () => addTableAtViewCenter(editor, diagram),
+      n: () => addNoteAtViewCenter(editor, diagram),
+      v: () => (editor.tool = "select"),
+      h: () => (editor.tool = "pan"),
+      ...(threads?.tool ? { c: threads.chooseTool } : {}),
+      f: () => (editor.isFocusModeOn = !editor.isFocusModeOn),
+      Delete: () => deleteSelection(editor, diagram),
+      Backspace: () => deleteSelection(editor, diagram),
+      Escape: () => {
+        if (loadedThreads?.threads.isBubbleOpen) {
+          loadedThreads.threads.close();
+          return;
+        }
+        if (editor.tool === "thread") {
+          editor.tool = "select";
+          return;
+        }
+        if (editor.selection?.kind === "relationship") {
+          editor.closeRelationship();
+        } else if (followedPerson && editor.selection === null) {
+          stopFollowing();
+        } else {
+          editor.select(null);
+        }
+        // From inside the canvas, Escape also focuses the canvas region (TH-04.5).
+        focusCanvasRegionFromInside();
+      },
+      F2: () => {
+        if (diagram.isReadOnly) {
+          return;
+        }
+        if (editor.selection?.kind === "group") {
+          editor.groupToRename = editor.selection.id;
+          return;
+        }
+        if (editor.selectedTableId) {
+          editor.tableToRename = editor.selectedTableId;
+          editor.showLeftPanelTab("tables");
+        }
+      },
+    };
+    const isInsideButton =
+      event.target instanceof HTMLElement && event.target.closest("button, [role=button]") !== null;
+    if (isInsideButton && (event.key === "Delete" || event.key === "Backspace")) {
+      // A focused table or note on the canvas still deletes; other buttons do not.
+      const isCanvasObject = (event.target as HTMLElement).closest(
+        "[data-table-node], [data-note-node]",
+      );
+      if (!isCanvasObject) {
+        return;
+      }
+    }
+    const runKey = canvasKeys[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+    if (runKey) {
+      event.preventDefault();
+      runKey();
+    }
+  }
+</script>
+
+<svelte:head>
+  {#if !host.isBehindDocs}
+    <title>{diagram.settings.name} | {messages.appName}</title>
+  {/if}
+</svelte:head>
+
+<svelte:window onkeydown={handleShortcut} />
+
+<FileDropTarget
+  onFile={importDroppedFile}
+  dropMessage={editorMessages.importDialog.dropToImport}
+  isIgnored={isEditorCovered || host.isBehindDocs}
+/>
+
+{#if comparedVersion}
+  {#await loadCompareMode() then { default: CompareMode }}
+    <CompareMode
+      class="fixed inset-0 z-50"
+      versions={versions.versions}
+      startSides={{
+        base: { kind: "version", versionId: comparedVersion.id },
+        other: { kind: "current" },
+      }}
+      readSide={readPreviewSide}
+      onExit={() => void exitCompare()}
+    />
+  {/await}
+{/if}
+
+{#snippet proposalReviewHead()}
+  {#await proposals?.loadTab() then loadedTab}
+    {#if loadedTab}
+      <loadedTab.ProposalReviewHead
+        proposals={loadedTab.proposals}
+        reader={loadedTab.proposals.reader}
+      />
+    {/if}
+  {/await}
+{/snippet}
+
+{#if isReviewOpen}
+  {#await import("./preview-change-review.svelte") then { default: PreviewChangeReview }}
+    <PreviewChangeReview
+      {diagram}
+      gridStep={editor.gridStep}
+      {answerReview}
+      onEnd={(outcome) => void endReview(outcome)}
+    />
+  {/await}
+{/if}
+
+{#if isSignInStepShown}
+  {#await import("./preview-sign-in-step.svelte") then { default: PreviewSignInStep }}
+    <PreviewSignInStep
+      onSignIn={() => finishSignInStep(true)}
+      onBack={() => finishSignInStep(false)}
+    />
+  {/await}
+{/if}
+
+<div
+  class="flex h-dvh flex-col overflow-hidden {isEditorCovered || isSignInStepShown
+    ? 'invisible'
+    : ''}"
+  inert={isEditorCovered || isSignInStepShown}
+>
+  {#if !editor.isPresenting}
+    <EditorTopBar
+      diagramName={diagram.settings.name}
+      {savedState}
+      saveStatusKind={saving.status.kind}
+      linkedFile={saving.linkedFile}
+      saveProblem={endedAccess === null ? undefined : readOnlyReason}
+      saveStatusTip={saving.status.kind === "changed_elsewhere"
+        ? messages.saveStatus.clickToMerge
+        : saving.status.kind === "never_saved"
+          ? messages.saveStatus.clickToChoosePlace
+          : undefined}
+      onSaveStatusClick={canSave ? () => void saveFromPreview() : undefined}
+      documentLock={{
+        isDiagramLocked: diagram.isDiagramLocked,
+        onUnlock: diagram.isLevelBelowEdit ? undefined : () => setDiagramLocked(false),
+        isTabReadOnly: diagram.isTabReadOnly && !diagram.isLevelBelowEdit,
+        onEndReadOnly: () => (diagram.isTabReadOnly = false),
+      }}
+      {diagramSwitch}
+    >
+      {#snippet afterName()}
+        {#if access && loadShareControls}
+          {#await loadShareControls() then { LevelBadge, PublicBadge }}<PublicBadge
+              {access}
+            /><LevelBadge {access} />{/await}
+        {/if}
+      {/snippet}
+      {#snippet peopleHere()}
+        {#if arePeopleShown && loadPresenceViews}
+          {#await loadPresenceViews() then { PeopleAvatars }}
+            <PeopleAvatars
+              people={otherPeople}
+              onShowPerson={showPerson}
+              whyNotShown={({ userId }) =>
+                previewPeopleElsewhere.includes(userId) ? presenceMessages.notAtCanvas : null}
+              onFollow={isFollowingShown ? (person) => (followedPerson = person) : undefined}
+              onStopFollowing={stopFollowing}
+              followedUserId={followedPerson?.userId}
+              whyNotFollowed={(person) => whyNotFollowedInPreview(person, otherPeople)}
+              {followers}
+            />
+          {/await}
+        {/if}
+      {/snippet}
+      {#snippet afterViewSwitch()}
+        <DocsLinkButton {docsAddress} />
+        {#if canSaveToAccount}
+          <SaveToAccountButton onclick={() => (isSignInStepShown = true)} />
+        {/if}
+        <button
+          type="button"
+          class="hidden items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none md:flex lg:mr-1"
+          title={editorMessages.presentation.presentHint}
+          onclick={() => editor.startPresenting()}
+        >
+          <PresentationIcon aria-hidden="true" class="size-3.5" /><span class="max-lg:sr-only"
+            >{editorMessages.presentation.present}</span
+          >
+        </button>
+        {#if access && loadShareControls}
+          {#await loadShareControls() then { ShareMenu }}<ShareMenu
+              {access}
+              {diagramId}
+              diagramName={diagram.settings.name}
+              embedPreviewAddresses={{
+                public: resolve("/design-preview/shared-view/[[state]]", { state: "embed" }),
+                private: resolve("/design-preview/private-embed/[[state]]", {
+                  state: "signed-out",
+                }),
+              }}
+            />{/await}
+        {/if}
+        {#if access === null}
+          {#await loadSnapshotShare() then SnapshotShare}<SnapshotShare
+              bind:this={snapshotShare}
+              readDocument={async () => documentBytes(previewDocument(diagram))}
+              saveToFile={() => saving.openSaveAs()}
+              loadLinkMaker={canSaveToAccount ? async () => previewPlaygroundLinkMaker : undefined}
+            />{/await}
+        {/if}
+      {/snippet}
+    </EditorTopBar>
+  {/if}
+
+  {#if endedAccess !== null && loadShareControls && !editor.isPresenting}
+    {#await loadShareControls() then { AccessEndedBanner }}
+      <AccessEndedBanner
+        {endedAccess}
+        onSaveAsCopy={() => toast.success(messages.revisionConflict.copySaved)}
+        onExport={() => editor.openExport()}
+      />
+    {/await}
+  {/if}
+
+  {#if signedOut !== null && loadSignedOutBanner && !editor.isPresenting}
+    {#await loadSignedOutBanner() then SignedOutBanner}
+      <SignedOutBanner
+        {signedOut}
+        hasUnsavedChanges
+        onReload={() => toast(messages.revisionConflict.reloaded)}
+        onSaveAsCopy={() => toast.success(messages.revisionConflict.copySaved)}
+      />
+    {/await}
+  {/if}
+
+  {#if shownOnOpen === "app-updated" && loadAppUpdatedBanner && !editor.isPresenting}
+    {#await loadAppUpdatedBanner() then AppUpdatedBanner}
+      <AppUpdatedBanner hasUnsavedChanges onReload={() => location.reload()} />
+    {/await}
+  {/if}
+
+  {#if refusedChanges.length > 0 && loadRefusedChangesDialog}
+    {#await loadRefusedChangesDialog() then RefusedChangesDialog}
+      <RefusedChangesDialog changes={refusedChanges} onClose={() => (refusedChanges = [])} />
+    {/await}
+  {/if}
+  {#if unplacedCode.length > 0 && loadUnplacedCodeDialog}
+    {#await loadUnplacedCodeDialog() then UnplacedCodeDialog}
+      <UnplacedCodeDialog texts={unplacedCode} onClose={() => (unplacedCode = [])} />
+    {/await}
+  {/if}
+  <RevisionConflictDialog
+    isOpen={isAwayQuestionOpen}
+    isBusy={false}
+    words={liveMessages.changedWhileAway}
+    onReload={() => closeAwayQuestion(messages.revisionConflict.reloaded)}
+    onSaveAsCopy={() => closeAwayQuestion(messages.revisionConflict.copySaved)}
+    onClose={() => (isAwayQuestionOpen = false)}
+  />
+
+  <div class="relative flex min-h-0 flex-1">
+    {#if editor.isLeftPanelOpen && !editor.isPresenting}
+      <LeftPanel>
+        {#snippet tablesTab()}
+          <TablesPanel />
+        {/snippet}
+        {#snippet inspectorTab()}
+          <InspectorPanel />
+        {/snippet}
+      </LeftPanel>
+    {/if}
+
+    <main class="flex min-w-0 flex-1">
+      <CodeSplit layout={editor} editorSide={viewPreferences.codeEditorSide}>
+        {#snippet codePane(divider: Snippet)}
+          <CodePane
+            {divider}
+            editorSide={viewPreferences.codeEditorSide}
+            code={codePaneState}
+            jump={codeJump}
+            actions={codeActions}
+            follower={codeCursors}
+            documentVersion={1}
+            isReadOnly={diagram.isReadOnly}
+            isResting={host.isBehindDocs}
+            onCollapse={() => editor.setView("canvas")}
+          />
+        {/snippet}
+        {#snippet canvas()}
+          {#snippet discussionBadges(canvasView: PreviewCanvasView)}
+            {#await discussions?.loadBadges() then PreviewDiscussionBadges}
+              {#if PreviewDiscussionBadges}
+                <PreviewDiscussionBadges.default
+                  canvas={canvasView}
+                  level={shownLevel}
+                  hasDiscussions={areBadgesShown}
+                  findingCounts={new Map(
+                    tablesWithFindings.map(({ tableId, findingCount }) => [tableId, findingCount]),
+                  )}
+                  onOpenFindings={(tableId) => {
+                    const found = tablesWithFindings.find((table) => table.tableId === tableId);
+                    if (found) {
+                      assistant?.opening.showFinding(found.first);
+                    }
+                  }}
+                  pinBoxes={loadedThreads?.threads.pinBoxesOn(canvasView) ?? []}
+                />
+              {/if}
+            {/await}
+          {/snippet}
+          {#snippet layerOverObjects(canvasView: PreviewCanvasView)}
+            {#if areBadgesShown || tablesWithFindings.length > 0}
+              {@render discussionBadges(canvasView)}
+            {/if}
+            {#if loadedThreads}
+              <loadedThreads.ThreadPins canvas={canvasView} threads={loadedThreads.threads} />
+            {/if}
+          {/snippet}
+          {#snippet threadBubble(canvasView: PreviewCanvasView)}
+            {#if loadedThreads}
+              <loadedThreads.ThreadBubble
+                canvas={canvasView}
+                threads={loadedThreads.threads}
+                {now}
+                onCopyLink={copyThreadLink}
+              />
+            {/if}
+          {/snippet}
+          {#snippet choosingLine()}
+            {#await discussions?.loadChoosingLine() then PreviewChoosingLine}
+              {@const choosingMode = connectingThreads?.state.attachMode ?? attachMode}
+              {#if PreviewChoosingLine && choosingMode}
+                <!-- Another mode takes the input anew. -->
+                {#key choosingMode}
+                  <PreviewChoosingLine.default
+                    attachMode={choosingMode}
+                    level={connectingThreads?.reader.level ?? shownLevel}
+                    pinMoves={connectingThreads?.pinMoves}
+                  />
+                {/key}
+              {/if}
+            {/await}
+          {/snippet}
+          {#snippet followingFrame()}
+            {#if followedPerson && loadPresenceViews}
+              {@const { userId, name, colorNumber } = followedPerson}
+              {#await loadPresenceViews() then { FollowingFrame }}
+                <FollowingFrame
+                  {name}
+                  {colorNumber}
+                  whereTheyAre={previewPlaceAway(userId)}
+                  onStop={stopFollowing}
+                  isBelowToolbar={!editor.isPresenting}
+                />
+              {/await}
+            {/if}
+          {/snippet}
+          {#snippet followersInBar()}
+            {#if followers.length > 0 && loadPresenceViews}
+              {#await loadPresenceViews() then { FollowersCount }}
+                <FollowersCount {followers} side="top" />
+              {/await}
+            {/if}
+          {/snippet}
+          <PreviewCanvas
+            isOptimizedViewOn={viewPreferences.isOptimizedViewOn}
+            onShowInCode={(tableId) => codeJump.showInCode(tableId)}
+            findDiscussMenuItem={discussions?.findMenuItem}
+            otherPointers={shownPointers}
+            {followedView}
+            onOwnMove={stopFollowing}
+            frameAroundCanvas={isFollowingShown ? followingFrame : undefined}
+            {followersInBar}
+            onStopPresenting={stopPresenting}
+            othersDrawings={isDrawingTogether
+              ? { drawings: othersDrawings, now: drawnMilliseconds }
+              : undefined}
+            sharing={drawingSharing}
+            {otherSelections}
+            layerOverObjects={areBadgesShown || tablesWithFindings.length > 0 || threads
+              ? layerOverObjects
+              : undefined}
+            threadTool={threads?.tool && {
+              ...threads.tool,
+              choose: threads.chooseTool,
+              placeAt: (spot, canvasView) => loadedThreads?.threads.placeAt(spot, canvasView),
+            }}
+            threadsSwitch={threads?.showSwitch}
+            bubbleOverCanvas={threads ? threadBubble : undefined}
+            onEmptyCanvasClick={() => loadedThreads?.threads.close()}
+            lineOverCanvas={(attachMode?.thread || connectingThreads) &&
+            !editor.isPresenting &&
+            !comparedVersion
+              ? choosingLine
+              : undefined}
+          />
+        {/snippet}
+      </CodeSplit>
+    </main>
+
+    {#if editor.isRightPanelOpen && !editor.isPresenting}
+      {#snippet issuesTab()}
+        <IssuesPanel {issues} onLocateTable={(tableId) => editor.locateTable(tableId)} />
+      {/snippet}
+      {#snippet historyTab()}
+        {#await loadHistoryPanel() then { default: HistoryPanel }}
+          <HistoryPanel
+            versions={versions.versions}
+            readOnlyReason={diagram.isReadOnly ? readOnlyReason : null}
+            isTaggingKept={!diagram.isLevelBelowEdit}
+            onTag={() => openVersionDialog({ kind: "tag" })}
+            onOpenPreview={(version) => openVersionPage(place.versionPath(diagramId, version.id))}
+            onRestore={(version) => openVersionDialog({ kind: "restore", version })}
+            onCompare={(version) => (comparedVersion = version)}
+            onDelete={(version) => openVersionDialog({ kind: "delete", version })}
+          />
+        {/await}
+      {/snippet}
+      {#snippet discussionsContent()}
+        {#await discussions?.loadTab() then PreviewDiscussionsTab}
+          {#if PreviewDiscussionsTab}
+            <PreviewDiscussionsTab.default
+              {diagramId}
+              level={shownLevel}
+              {now}
+              hasBadges={areBadgesShown}
+              {areOthersWriting}
+              onStartChoosing={(startedMode) => {
+                loadedThreads?.threads.state.attachMode.cancel();
+                attachMode = startedMode;
+              }}
+            />
+          {/if}
+        {/await}
+      {/snippet}
+      {#snippet threadsContent()}
+        {#if loadedThreads}
+          <loadedThreads.ThreadsTab
+            threads={loadedThreads.threads}
+            {now}
+            onCopyLink={copyThreadLink}
+          />
+        {/if}
+      {/snippet}
+      {#snippet assistantContent()}
+        {#await assistant?.loadTab() then loadedTab}
+          {#if loadedTab}
+            <loadedTab.PreviewAssistantTab chat={loadedTab.chat} opening={loadedTab.opening} />
+          {/if}
+        {/await}
+      {/snippet}
+      {#snippet proposalsContent()}
+        {#await proposals?.loadTab() then loadedTab}
+          {#if loadedTab}
+            <loadedTab.ProposalsPanel
+              proposals={loadedTab.proposals}
+              reader={loadedTab.proposals.reader}
+              end={loadedTab.proposals.end}
+            />
+          {/if}
+        {/await}
+      {/snippet}
+      <RightPanel
+        tabs={[
+          {
+            id: "issues",
+            label: messages.issues,
+            count: issues.length,
+            content: issuesTab,
+            isKeptWhileHidden: true,
+          },
+          { id: "history", label: messages.historyTab, content: historyTab },
+          ...(discussions
+            ? [
+                {
+                  id: "discussions" as const,
+                  label: discussions.label,
+                  ...(discussionSummary !== null && discussionSummary.unreadCount > 0
+                    ? { count: discussionSummary.unreadCount, countNote: discussions.unreadNote }
+                    : {}),
+                  content: discussionsContent,
+                },
+              ]
+            : []),
+          ...(threads
+            ? [
+                {
+                  id: "threads" as const,
+                  label: threads.label,
+                  ...(loadedThreads !== null && loadedThreads.threads.unreadCount > 0
+                    ? {
+                        count: loadedThreads.threads.unreadCount,
+                        countNote: threads.unreadNote,
+                      }
+                    : {}),
+                  content: threadsContent,
+                },
+              ]
+            : []),
+          ...(proposals
+            ? [
+                {
+                  id: "proposals" as const,
+                  label: proposals.label,
+                  ...(openProposalCount() > 0
+                    ? { count: openProposalCount(), countNote: proposals.openNote }
+                    : {}),
+                  content: proposalsContent,
+                },
+              ]
+            : []),
+          ...(assistant
+            ? [{ id: "assistant" as const, label: assistant.label, content: assistantContent }]
+            : []),
+        ]}
+      />
+    {/if}
+  </div>
+
+  {#if !editor.isPresenting}
+    <EditorStatusBar
+      dialect={dialectNames[diagram.dialect]}
+      tableCount={diagram.tables.length}
+      {columnCount}
+      relationshipCount={diagram.relationships.length}
+      warningCount={issues.length}
+      isDesignPreview
+    >
+      {#snippet dialectControl()}
+        <DialectSwitch />
+      {/snippet}
+    </EditorStatusBar>
+  {/if}
+
+  <ExportDialog
+    source={exportSource}
+    diagramName={diagram.settings.name}
+    tableTotal={diagram.tables.length}
+    groups={exportGroups}
+    selectedTableIds={editor.selectedTableIds}
+    formatId={editor.exportFormat}
+    onChooseFormat={(formatId) => editor.chooseExportFormat(formatId)}
+    isOpen={editor.isExportDialogOpen}
+    onOpenChange={(isOpen) => {
+      if (!isOpen) {
+        editor.closeExport();
+      }
+    }}
+  />
+  {#if takeToAi.Dialog}
+    <takeToAi.Dialog
+      source={takeToAiSource}
+      selection={selectionToTake}
+      tableTotal={diagram.tables.length}
+      revision={diagram.changeCount}
+      answerPorts={diagram.isReadOnly ? null : answerPorts}
+      isOpen={takeToAi.isOpen}
+      onClose={takeToAi.close}
+    />
+  {/if}
+  <ImportDialog
+    flow={importFlow}
+    diagramDialect={diagram.dialect}
+    isOpen={editor.isImportDialogOpen}
+    onOpenChange={(isOpen) => {
+      if (!isOpen) {
+        void importFlow.close();
+        editor.closeImport();
+      }
+    }}
+  />
+  <SaveAsDialog
+    isOpen={saving.isSaveAsOpen}
+    onOpenChange={(isOpen) => (saving.isSaveAsOpen = isOpen)}
+    diagramName={diagram.settings.name}
+    places={saving.places}
+    lastPlace={saving.lastPlace}
+    onSave={(choice) => void saveAsFromPreview(choice)}
+  />
+  <SavedDiagramsDialog
+    isOpen={isSavedDiagramsDialogOpen}
+    onOpenChange={(isOpen) => (isSavedDiagramsDialogOpen = isOpen)}
+    diagrams={savedDiagrams}
+    {now}
+    currentDiagramId={diagramId}
+    onOpen={openSavedDiagram}
+  />
+  <OpenWithUnsavedChangesDialog
+    isOpen={pendingOpen !== null}
+    diagramName={diagram.settings.name}
+    canSave={saving.place !== null}
+    onCancel={() => (pendingOpen = null)}
+    onOpenInNewWindow={openInNewWindow}
+    onDiscardAndOpen={discardAndOpen}
+    onSaveAndOpen={() => void saveAndOpen()}
+  />
+  <PreferencesDialog
+    isOpen={isPreferencesOpen}
+    onOpenChange={(isOpen) => (isPreferencesOpen = isOpen)}
+    {preferences}
+    canWriteFiles={storage.files.canWriteFiles}
+    {viewPreferences}
+    {agentToolsPreference}
+  />
+  <FileChangedDialog
+    isOpen={saving.isFileChangedOpen}
+    fileName={saving.fileName ?? ""}
+    refusal={saving.mergeRefusal}
+    onOverwrite={() => void overwriteChangedFile()}
+    onOpenFileVersion={openFileVersion}
+    onSaveAsCopy={saveCopyOfChangedFile}
+    onCancel={() => saving.cancelFileChanged()}
+  />
+  {#if saving.mergeConflicts.length > 0}
+    {#await import("#lib/features/diagrams/merge-dialog.svelte") then { default: MergeDialog }}
+      <MergeDialog
+        isOpen={saving.isMergeOpen}
+        fileName={saving.fileName ?? ""}
+        mergedCount={saving.mergedWithoutQuestionCount}
+        conflicts={saving.mergeConflicts}
+        choices={saving.mergeChoices}
+        onChoose={(conflictKey, side) => saving.chooseMergeSide(conflictKey, side)}
+        onChooseAll={(side) => saving.chooseMergeSideForAll(side)}
+        onMerge={() => void saving.mergeChangedFile()}
+        onOverwrite={() => void overwriteChangedFile()}
+        onOpenFileVersion={openFileVersion}
+        onCancel={() => saving.cancelMerge()}
+      />
+    {/await}
+  {/if}
+  <ReplaceFileDialog
+    isOpen={saving.replaceQuestion !== null}
+    fileName={saving.replaceQuestion?.fileName ?? ""}
+    folderName={saving.replaceQuestion?.folderName ?? ""}
+    onReplace={() => void replaceFileFromPreview()}
+    onCancel={() => saving.cancelReplace()}
+  />
+  <MakeCopyDialog
+    isOpen={isMakeCopyOpen}
+    onOpenChange={(isOpen) => (isMakeCopyOpen = isOpen)}
+    diagramName={diagram.settings.name}
+    diagrams={copyTargets}
+    currentDiagramId={diagramId}
+    onMakeCopy={makeCopyFromPreview}
+  />
+  {#if areVersionDialogsNeeded}
+    {#await loadVersionDialogs() then { default: VersionDialogs }}
+      <VersionDialogs
+        openDialog={versions.openDialog}
+        onClose={() => (versions.openDialog = null)}
+        onTag={tagVersion}
+        onRestore={restoreVersion}
+        onDelete={deleteVersion}
+        otherEditors={namesOfEditors(otherPeople)}
+      />
+    {/await}
+  {/if}
+  <ResetPositionsDialog />
+  <DiagramSettingsDialog access={access?.allowed.manageAccess ? access : null} />
+  {#if access?.hasOpenedDialog && loadManageAccessDialog}
+    {#await loadManageAccessDialog() then { default: ManageAccessDialog }}
+      <ManageAccessDialog {access} />
+    {/await}
+  {/if}
+  <ShortcutsDialog addedSection={discussions?.shortcutSection} />
+  <AboutDialog
+    isOpen={editor.isAboutDialogOpen}
+    onOpenChange={(isOpen) => (editor.isAboutDialogOpen = isOpen)}
+  />
+  <CommandPalette
+    commands={previewCommands}
+    {diagramSwitch}
+    followActions={isFollowingShown
+      ? followActions({
+          people: otherPeople,
+          followedUserId: followedPerson?.userId ?? null,
+          onFollow: (person) => (followedPerson = person),
+          onStop: stopFollowing,
+          whyNotFollowed: (person) => whyNotFollowedInPreview(person, otherPeople),
+        })
+      : []}
+  />
+
+  <p class="sr-only" aria-live="polite">{diagram.announcement}</p>
+</div>
+
+{#if isTourShown}
+  {#await import("./preview-tour.svelte") then { default: PreviewTour }}
+    <PreviewTour
+      isAtEnd={shownOnOpen === "tour-end"}
+      isOnServer={access !== null}
+      startPagePath={place.listPath}
+    />
+  {/await}
+{/if}

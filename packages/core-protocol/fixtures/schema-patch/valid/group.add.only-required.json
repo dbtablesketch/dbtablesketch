@@ -1,0 +1,12 @@
+{
+  "ops": [
+    {
+      "op": "group.add",
+      "group": {
+        "id": "content",
+        "name": "Content"
+      },
+      "member_ids": []
+    }
+  ]
+}

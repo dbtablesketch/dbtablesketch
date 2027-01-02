@@ -1,0 +1,500 @@
+{
+  "diagram": [
+    {
+      "op": "schema.add",
+      "schema": {
+        "id": "id-of-archive",
+        "name": "archive"
+      }
+    },
+    {
+      "op": "enum.add",
+      "enum": {
+        "id": "id-of-order_status",
+        "name": "order_status",
+        "values": [
+          {
+            "name": "new",
+            "comment": ""
+          },
+          {
+            "name": "paid",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "op": "enum.add",
+      "enum": {
+        "id": "id-of-currency",
+        "name": "currency"
+      }
+    },
+    {
+      "op": "table.add",
+      "table": {
+        "id": "id-of-customers",
+        "name": "customers",
+        "columns": [
+          {
+            "id": "id-of-customers.id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "primary_key": true
+          },
+          {
+            "id": "id-of-customers.nickname",
+            "name": "nickname",
+            "type": {
+              "name": "varchar",
+              "params": [255],
+              "array_dims": 0
+            },
+            "nullable": true
+          }
+        ]
+      },
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "op": "table.add",
+      "table": {
+        "id": "id-of-orders",
+        "name": "orders",
+        "columns": [
+          {
+            "id": "id-of-orders.id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "primary_key": true
+          },
+          {
+            "id": "id-of-orders.customer_id",
+            "name": "customer_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            }
+          },
+          {
+            "id": "id-of-orders.referrer_id",
+            "name": "referrer_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": true
+          },
+          {
+            "id": "id-of-orders.total",
+            "name": "total",
+            "type": {
+              "name": "decimal",
+              "params": [10, 2],
+              "array_dims": 0
+            }
+          },
+          {
+            "id": "id-of-orders.status",
+            "name": "status",
+            "type": {
+              "enum_id": "id-of-order_status",
+              "array_dims": 0
+            }
+          }
+        ],
+        "indexes": [
+          {
+            "id": "id-of-orders_status_index",
+            "name": "orders_status_index",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "id-of-orders.status",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [
+          {
+            "id": "id-of-total_check",
+            "name": "total_check",
+            "expression": "total > 0"
+          }
+        ]
+      },
+      "position": {
+        "x": 400,
+        "y": 0
+      }
+    },
+    {
+      "op": "relationship.add",
+      "relationship": {
+        "id": "id-of-orders-to-customers",
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "id-of-orders",
+          "column_ids": ["id-of-orders.customer_id"]
+        },
+        "to": {
+          "table_id": "id-of-customers",
+          "column_ids": ["id-of-customers.id"]
+        }
+      }
+    },
+    {
+      "op": "group.add",
+      "group": {
+        "id": "id-of-Shop",
+        "name": "Shop"
+      },
+      "member_ids": ["id-of-customers"]
+    },
+    {
+      "op": "note.add",
+      "note": {
+        "id": "id-of-a-note",
+        "content": "Totals are without tax."
+      },
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    }
+  ],
+  "operations": [
+    {
+      "op": "table.add",
+      "table": {
+        "id": "new_tags",
+        "name": "tags",
+        "columns": [
+          {
+            "id": "new_tags_id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "primary_key": true
+          },
+          {
+            "id": "new_tags_name",
+            "name": "name",
+            "type": {
+              "name": "varchar",
+              "params": [255],
+              "array_dims": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "table.update",
+      "id": "id-of-orders",
+      "set": {
+        "name": "purchases"
+      }
+    },
+    {
+      "op": "table.delete",
+      "id": "id-of-orders"
+    },
+    {
+      "op": "column.add",
+      "table_id": "id-of-orders",
+      "column": {
+        "id": "new_orders_note",
+        "name": "note",
+        "type": {
+          "name": "varchar",
+          "params": [255],
+          "array_dims": 0
+        },
+        "nullable": true
+      },
+      "index": 2
+    },
+    {
+      "op": "column.update",
+      "id": "id-of-customers.nickname",
+      "set": {
+        "name": "display_name",
+        "nullable": false
+      }
+    },
+    {
+      "op": "column.move",
+      "id": "id-of-orders.status",
+      "index": 1
+    },
+    {
+      "op": "column.delete",
+      "id": "id-of-orders.referrer_id"
+    },
+    {
+      "op": "index.add",
+      "table_id": "id-of-orders",
+      "index": {
+        "id": "new_orders_index",
+        "name": null,
+        "kind": "unique",
+        "method": null,
+        "parts": [
+          {
+            "column_id": "id-of-orders.customer_id",
+            "order": "asc"
+          },
+          {
+            "column_id": "id-of-orders.id",
+            "order": "desc"
+          }
+        ],
+        "comment": ""
+      }
+    },
+    {
+      "op": "index.update",
+      "id": "id-of-orders_status_index",
+      "set": {
+        "kind": "unique"
+      }
+    },
+    {
+      "op": "index.delete",
+      "id": "id-of-orders_status_index"
+    },
+    {
+      "op": "check.add",
+      "parent_id": "id-of-orders",
+      "check": {
+        "id": "new_orders_check",
+        "name": null,
+        "expression": "total < 100000"
+      }
+    },
+    {
+      "op": "check.update",
+      "id": "id-of-total_check",
+      "set": {
+        "expression": "total >= 0"
+      }
+    },
+    {
+      "op": "check.delete",
+      "id": "id-of-total_check"
+    },
+    {
+      "op": "relationship.add",
+      "relationship": {
+        "id": "new_orders_to_referrers",
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "id-of-orders",
+          "column_ids": ["id-of-orders.referrer_id"]
+        },
+        "to": {
+          "table_id": "id-of-customers",
+          "column_ids": ["id-of-customers.id"]
+        },
+        "to_optional": true
+      }
+    },
+    {
+      "op": "relationship.update",
+      "id": "id-of-orders-to-customers",
+      "set": {
+        "on_delete": "cascade"
+      }
+    },
+    {
+      "op": "relationship.swap",
+      "id": "id-of-orders-to-customers"
+    },
+    {
+      "op": "relationship.delete",
+      "id": "id-of-orders-to-customers"
+    },
+    {
+      "op": "group.add",
+      "group": {
+        "id": "new_sales",
+        "name": "Sales"
+      },
+      "member_ids": ["id-of-orders", "id-of-a-note"]
+    },
+    {
+      "op": "group.update",
+      "id": "id-of-Shop",
+      "set": {
+        "name": "Store"
+      }
+    },
+    {
+      "op": "group.set_members",
+      "id": "id-of-Shop",
+      "member_ids": ["id-of-customers", "id-of-orders"]
+    },
+    {
+      "op": "group.delete",
+      "id": "id-of-Shop",
+      "members": "keep_members"
+    },
+    {
+      "op": "note.add",
+      "note": {
+        "id": "new_note",
+        "content": "Orders are kept for ten years."
+      }
+    },
+    {
+      "op": "note.update",
+      "id": "id-of-a-note",
+      "set": {
+        "content": "Totals are with tax."
+      }
+    },
+    {
+      "op": "note.delete",
+      "id": "id-of-a-note"
+    },
+    {
+      "op": "objects.recolor",
+      "ids": ["id-of-orders"],
+      "color": "#3b82f6"
+    },
+    {
+      "op": "enum.add",
+      "enum": {
+        "id": "new_channel",
+        "name": "channel",
+        "values": [
+          {
+            "name": "web",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "op": "enum.update",
+      "id": "id-of-order_status",
+      "set": {
+        "values": [
+          {
+            "name": "new",
+            "comment": ""
+          },
+          {
+            "name": "paid",
+            "comment": ""
+          },
+          {
+            "name": "sent",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "op": "enum.delete",
+      "id": "id-of-currency"
+    },
+    {
+      "op": "schema.add",
+      "schema": {
+        "id": "new_billing",
+        "name": "billing"
+      }
+    },
+    {
+      "op": "schema.update",
+      "id": "id-of-archive",
+      "set": {
+        "name": "old"
+      }
+    },
+    {
+      "op": "schema.delete",
+      "id": "id-of-archive"
+    }
+  ],
+  "example": {
+    "version": 1,
+    "ops": [
+      {
+        "op": "column.update",
+        "id": "id-of-customers.nickname",
+        "set": {
+          "name": "display_name"
+        }
+      },
+      {
+        "op": "table.add",
+        "table": {
+          "id": "new_invoices",
+          "name": "invoices",
+          "columns": [
+            {
+              "id": "new_invoices_id",
+              "name": "id",
+              "type": {
+                "name": "bigint",
+                "params": [],
+                "array_dims": 0
+              },
+              "primary_key": true,
+              "auto_increment": true
+            },
+            {
+              "id": "new_invoices_order_id",
+              "name": "order_id",
+              "type": {
+                "name": "bigint",
+                "params": [],
+                "array_dims": 0
+              },
+              "unique": true
+            }
+          ]
+        }
+      },
+      {
+        "op": "relationship.add",
+        "relationship": {
+          "id": "new_invoices_to_orders",
+          "kind": "one_to_one",
+          "from": {
+            "table_id": "new_invoices",
+            "column_ids": ["new_invoices_order_id"]
+          },
+          "to": {
+            "table_id": "id-of-orders",
+            "column_ids": ["id-of-orders.id"]
+          },
+          "on_delete": "cascade"
+        }
+      }
+    ]
+  }
+}

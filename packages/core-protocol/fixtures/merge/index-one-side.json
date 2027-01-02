@@ -1,0 +1,25 @@
+{
+  "about": "Every field of the index changed in the other file alone",
+  "mine": [],
+  "other": [
+    ["set", "/schema/tables/1/indexes/1/comment", "For the feed"],
+    ["set", "/schema/tables/1/indexes/1/kind", "primary"],
+    ["set", "/schema/tables/1/indexes/1/method", "hash"],
+    ["set", "/schema/tables/1/indexes/1/name", "posts_second"],
+    [
+      "set",
+      "/schema/tables/1/indexes/1/parts",
+      [
+        {
+          "expression": "lower(status)",
+          "order": "asc"
+        }
+      ]
+    ]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [],
+    "other_text_changed": false
+  }
+}

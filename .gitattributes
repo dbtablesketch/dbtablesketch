@@ -3,5 +3,13 @@
 *.jpg binary
 *.webp binary
 *.wasm binary
+# DBML test cases, some with Windows line ends, kept byte for byte.
+crates/dbtablesketch-core/src/dbml/fixtures/**/*.dbml -text
+# Scripts for SQL Server, some with Windows line ends, kept byte for byte.
+apps/web/src/lib/core/ts-core/import/sql/fixtures/sqlserver-scripts/*.sql -text
 Cargo.lock linguist-generated=true
 bun.lock linguist-generated=true
+# Mastodon's schema.rb, a test fixture kept byte for byte (packages/core-protocol/fixtures/rails-import/).
+packages/core-protocol/fixtures/rails-import/mastodon/** -text linguist-vendored
+# Published DBML files, test fixtures kept byte for byte.
+packages/core-protocol/fixtures/dbml-import/published/** -text linguist-vendored

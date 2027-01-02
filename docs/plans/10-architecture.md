@@ -151,25 +151,26 @@ infrastructure   infrastructure/: sqlx repositories, SMTP, AI   (implements the 
 dbtablesketch/
 ├── crates/                      Rust (Cargo workspace)
 │   ├── dbtablesketch-core/      pure logic, no I/O (shared by browser and server)
-│   ├── dbtablesketch-wasm/      WASM wrapper around the core (builds core.wasm and import.wasm)
+│   ├── dbtablesketch-wasm/      WASM wrapper around the core (builds core.wasm, import.wasm, dbml.wasm and export.wasm)
 │   └── dbtablesketch-server/    Axum server (server mode)
 ├── apps/
 │   └── web/                     Svelte 5 app (static mode and server mode UI)
-├── website/                     SvelteKit landing page and docs (GitHub Pages)
+├── website/                     Next.js landing page and docs with Fumadocs (GitHub Pages)
 ├── packages/
 │   ├── ui/                      shadcn-svelte components and theme tokens (shared)
-│   └── core-protocol/           UI to core message types and conformance tests
+│   ├── core-protocol/           UI to core message types and conformance tests
+│   └── file-format/             .dbts.json reading, upgrades and writing; JSON Schema and fixtures
 ├── docs/
 │   ├── plans/                   planning docs, PROGRESS.md, acceptance/
 │   └── wiki/                    user docs (source of the website docs)
-├── scripts/                     roadmap/, version.ts, acceptance.ts, ci/
+├── scripts/                     roadmap/, version.ts, acceptance.ts, ci/, assistant/ (a trial with a real provider, never run by CI)
 ├── .github/                     workflows, templates, dependabot, CONTRIBUTING, CODE_OF_CONDUCT,
 │                                SECURITY, SUPPORT, CODEOWNERS
 ├── Cargo.toml                   Rust workspace
 ├── package.json                 Bun workspaces (apps/web, website, packages/*)
 ├── rust-toolchain.toml
 ├── Dockerfile
-├── README.md, LICENSE (AGPL-3.0), CHANGELOG.md
+├── README.md, LICENSE (Apache-2.0), NOTICE, CHANGELOG.md
 ├── AGENTS.md                    rules for contributors and coding agents (CLAUDE.md points here)
 └── .editorconfig, .gitignore, .gitattributes
 ```
@@ -190,7 +191,8 @@ export/         Exporter trait + registry: sql, laravel, blueprint, adonis, json
 layout/         auto layout
 search.rs       fuzzy search over tables and columns
 dbml/           lossless DBML syntax tree and code-to-canvas sync (Phase 2)
-format/         file format versions and upgrade steps
+format/         file format versions and upgrade steps (same schema and fixtures as
+                packages/file-format, see File format below)
 ```
 
 ### Rust WASM wrapper: `crates/dbtablesketch-wasm/`
@@ -199,16 +201,18 @@ format/         file format versions and upgrade steps
 src/lib.rs      wasm-bindgen entry: receives protocol messages, posts events
 ```
 
-Built twice with cargo features: without `import` for `core.wasm`, with
-only the import parsers for `import.wasm`.
+Built four times with cargo features: without any for `core.wasm`, with
+`import` (the import parsers) for `import.wasm`, with `dbml-import` (the
+DBML parser) for `dbml.wasm`, and with `export` (every export but our own
+file and DBML) for `export.wasm`.
 
 ### Rust server: `crates/dbtablesketch-server/`
 
 ```
 src/
-├── main.rs                 command line (clap), starts the server
+├── main.rs                 command line (clap): starts the server, `healthcheck` for Docker
 ├── lib.rs                  build_router(state), used by main and tests
-├── config.rs               settings from environment and file
+├── config.rs               settings: flags, environment, TOML file, defaults
 ├── state.rs                AppState with Arc<dyn ...> ports, FromRef sub-states
 ├── error.rs                AppError: IntoResponse
 ├── routes.rs               merges feature routers, serves the embedded app
@@ -221,22 +225,83 @@ src/
 │   │   ├── service.rs
 │   │   ├── repository.rs   trait DiagramRepository (the port)
 │   │   └── dto.rs
+│   ├── diagram_making/     a document made from SQL, DBML or a patch, and the review of a patch for proposals and the assistant, on threads of its own, Phase 4 (D29, D30)
 │   ├── versions/
-│   ├── auth/               sessions, login, first-run setup
+│   ├── auth/               sessions, sign-in, rate limit, first-run setup
 │   ├── accounts/
 │   ├── settings/           instance settings, update check
 │   ├── teams/              Phase 3
-│   ├── realtime/           WebSocket + yrs, Phase 3
-│   └── api/                REST API and MCP, Phase 4
+│   ├── single_sign_on/     OpenID Connect: settings, sign-in, connected accounts, teams from a claim, Phase 3 (D25)
+│   ├── realtime/           WebSocket, one ordered document per open diagram, presence, Phase 3 (D26)
+│   ├── discussions/        threads, messages, read marks, Phase 3 (D27)
+│   ├── proposals/          sending, reviewing and applying proposed changes, Phase 4 (D30)
+│   ├── api_tokens/         making, checking and revoking tokens, Phase 4 (D29)
+│   ├── api/                `/v1`: its routes, answers and entity tags over the services above, Phase 4 (D29)
+│   │   ├── route_rules.rs  every route with its row T1 to T6; V1Router builds none without one
+│   │   ├── token_bearer.rs the check in front of each route, and the person a handler gets
+│   │   ├── json_body.rs    a JSON body with its refusals, and its hash
+│   │   ├── creating.rs     `POST /v1/diagrams`
+│   │   ├── idempotency.rs  `Idempotency-Key`: the header, the service and its port
+│   │   ├── routes.rs
+│   │   ├── handlers.rs
+│   │   └── dto.rs          the `data` envelope and the promised answers
+│   ├── mcp/                `/mcp`: the tools over the same services, with `rmcp`, Phase 4 (D31)
+│   │   ├── routes.rs       the one path, and how `rmcp` is set up: no session, no stream
+│   │   ├── revisions.rs    the revisions that are spoken, and the refusal of every other one
+│   │   ├── server_handler.rs  what the server says of itself, and what answers a request
+│   │   ├── tool_list.rs    trait McpTool, the tools of tools.json by scope, and the call of one
+│   │   ├── arguments.rs    reading a tool's arguments; tool_answer.rs, what it answers or refuses
+│   │   ├── marked_text.rs  marks around what a person typed
+│   │   ├── equal_calls.rs  the same call twice is one, over the keys of `Idempotency-Key`
+│   │   ├── schema_link.rs  the link `visualize_schema` gives
+│   │   └── tools/          one file for each tool, and what several share
+│   └── assistant/          one question with its requests, checks and limits, Phase 4 (D32)
+│       ├── settings.rs     the provider of the page or the environment, and `AskedProvider`, the one a question goes to
+│       ├── provider.rs     trait AssistantProvider (the port), its events and failures
+│       ├── test_request.rs Send a test request, with its six steps
+│       ├── instructions.md what every model is told; instructions.rs adds the contract of a patch
+│       ├── schema_for_a_model.rs  the diagram between marks, as the core writes it
+│       ├── question.rs     the chat and the diagram as one request
+│       ├── tools.rs        the model's four tools; findings.rs and suggestion.rs hold what it calls them with
+│       ├── answering.rs    the loop of one question, and answer_events.rs, what the browser hears of it
+│       ├── open_answers.rs one answer at a time for a person, 20 on the server
+│       ├── usage.rs        messages and tokens of a day; daily_clean_up.rs
+│       └── routes.rs, handlers.rs, service.rs, repository.rs, dto.rs
 └── infrastructure/         adapters that implement the ports
     ├── db/                 sqlx pool, migrations, SQLite and PostgreSQL repositories
     ├── mailer/             SMTP
-    └── ai/                 OpenAI-compatible and Anthropic providers, Phase 4
+    ├── openid_provider.rs  the organization's provider: discovery document, keys, tokens
+    └── assistant_providers/ the two adapters of AssistantProvider: OpenAI-compatible and Anthropic, Phase 4 (D32)
+openapi/v1.json             the REST API's description, written by hand and checked against the tests' answers and the last stable release (AP-11, D29)
+mcp/tools.json              the MCP tools' names, inputs and texts, written by hand (MC-07, D31)
 migrations/
 ├── sqlite/
 └── postgres/
 tests/                      API tests: real router, test state
 ```
+
+#### A diagram for a model
+
+The assistant (D32) and the MCP tools (D31) give a model the same text of a
+diagram, and the core writes all of it:
+
+- `write_export(&MarkdownAiExporter, &diagram, Some(&scope), &options, 0)`,
+  with the options `with_ids: true`, `revision`, `mark` and `tables`. `mark` is
+  16 to 64 letters and digits, new and random for each request
+  (`RequestMark::random`): the text then stands between two marks, after the
+  sentence that says it is data. `tables` is the list of names for reading only
+  some tables, or null
+- The answer has at most `LONGEST_AGENT_TEXT` (48,000) characters. A schema
+  that would be longer comes as the names of its tables, which
+  `is_table_names_answer` tells. A name that fits no table, or tables of two
+  schemas, is `invalid_request`, with a message a model can use
+- `text_between_marks` puts the same marks around any other text that people
+  typed, such as the reason why a patch does not fit, which can hold names
+- `AskedDiagram` and `RequestMark` (`features/assistant/schema_for_a_model.rs`)
+  wrap this for one question. When `mcp` needs them they move to a place both
+  features use; neither feature imports the other
+- Reading and writing a large diagram takes many milliseconds, so both run in
+  `spawn_blocking`
 
 ### Svelte app: `apps/web/src/`
 
@@ -263,7 +328,9 @@ lib/
 └── components/             app-wide components built on packages/ui
 tests/
 ├── unit/                   Vitest
-└── e2e/                    Playwright
+├── e2e/                    Playwright
+└── server/                 Playwright against the real server binary
+    └── real-provider/      the realm and the steps of Keycloak, which CI runs in a container
 ```
 
 The app is a SvelteKit app in single-page mode (`adapter-static`, no
@@ -288,7 +355,41 @@ tests/                      Playwright, axe, Lighthouse
 ```
 packages/ui/                shadcn-svelte components, theme tokens (CSS variables), Tailwind preset
 packages/core-protocol/     message types, CoreClient contract, conformance test suite
+packages/file-format/       .dbts.json files: read, upgrade, validate, write (TypeScript)
+├── schema/                 dbtablesketch.schema.json, the published JSON Schema
+├── fixtures/               documents every implementation is tested against
+└── src/                    reader, writer, upgrade steps registry, file names
 ```
+
+## File format (decided 2026-11-30, CR-06)
+
+The file format (`06-data-model.md`, File format) is specified by
+language-neutral files, so the TypeScript reader now and the Rust reader
+later are proven against the same thing, the way the conformance suite
+proves the two cores:
+
+- `packages/file-format/schema/dbtablesketch.schema.json`: the JSON Schema
+  of the current `format_version`. Its `properties` order is the stable key
+  order of saved files, so the writer and the schema cannot drift apart
+- `packages/file-format/fixtures/`: `valid/` documents (each must validate
+  and be written back byte for byte), `upgrade/` (a synthetic version 0
+  document and its expected result), `newer/` (opens read-only) and
+  `invalid/` (each must be refused). The folder's README lists them
+
+Phase 1 runs on the temporary TypeScript core (D14), so files are read and
+written in TypeScript first: `packages/file-format` (pure functions, no
+I/O) is used by the temporary core for `open` and `serialize`, and by the
+app where it needs a file name or a quick check before sending bytes to
+the core. It validates with Ajv against the schema; Ajv compiles
+validators with `new Function`, so a future Content Security Policy for
+the app needs Ajv's standalone code instead (verify then).
+
+Upgrade steps follow the registry rule: each is its own module with
+`fromVersion` and a pure `upgrade(document)`, listed in one array; the
+reader picks steps by version, never through a growing `match`. The Rust
+core's `format/` module follows with the Rust core (Phase 1b): serde types
+in the same key order, the same upgrade steps, and Rust tests that read
+the same fixtures and compare its output with theirs byte for byte.
 
 ## Mapping
 

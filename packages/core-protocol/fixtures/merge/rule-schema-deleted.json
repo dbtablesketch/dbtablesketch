@@ -1,0 +1,58 @@
+{
+  "about": "A table moved here into a schema that the other file deleted",
+  "mine": [["set", "/schema/tables/1/schema_id", "s-auth"]],
+  "other": [
+    ["set", "/schema/tables/0/schema_id", null],
+    ["remove", "/schema/schemas/0"],
+    ["set", "/schema/notes/0/content", "Launched"]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [
+      {
+        "key": "schema s-auth deleted",
+        "kind": "schema",
+        "id": "s-auth",
+        "name": "auth",
+        "table_name": null,
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "rule": "missing_reference",
+        "also": [
+          {
+            "change": "changed",
+            "by": "other",
+            "kind": "table",
+            "id": "t-users",
+            "name": "users",
+            "fields": ["schema_id"]
+          },
+          {
+            "change": "changed",
+            "by": "mine",
+            "kind": "table",
+            "id": "t-posts",
+            "name": "posts",
+            "fields": ["schema_id"]
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  },
+  "results": {
+    "mine": [
+      ["set", "/schema/tables/1/schema_id", "s-auth"],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ],
+    "other": [
+      ["set", "/schema/tables/0/schema_id", null],
+      ["remove", "/schema/schemas/0"],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ]
+  }
+}

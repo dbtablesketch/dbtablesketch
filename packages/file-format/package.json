@@ -1,0 +1,28 @@
+{
+  "name": "@dbtablesketch/file-format",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Reads, upgrades, validates and writes DBTableSketch diagram files (.dbts.json), with the format's JSON Schema and fixtures",
+  "exports": {
+    ".": "./src/index.ts",
+    "./both-sides": "./src/both-sides.ts",
+    "./format": "./src/format.ts",
+    "./known-parts": "./src/known-parts.ts",
+    "./schema-names": "./src/schema-names.ts",
+    "./schema": "./schema/dbtablesketch.schema.json"
+  },
+  "scripts": {
+    "test": "bunx --bun vitest run",
+    "typecheck": "bunx --bun tsc --noEmit -p tsconfig.json && bunx --bun tsc --noEmit -p tsconfig.test.json"
+  },
+  "dependencies": {
+    "@dbtablesketch/core-protocol": "workspace:*",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  },
+  "devDependencies": {
+    "vitest": "5.1.0"
+  }
+}

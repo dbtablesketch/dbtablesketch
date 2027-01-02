@@ -1,0 +1,71 @@
+{
+  "ops": [
+    {
+      "op": "table.add",
+      "table": {
+        "id": "users",
+        "name": "users",
+        "columns": [
+          {
+            "id": "users.id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "primary_key": true
+          },
+          {
+            "id": "users.email",
+            "name": "email",
+            "type": {
+              "name": "varchar",
+              "params": [120],
+              "array_dims": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "index.add",
+      "table_id": "users",
+      "index": {
+        "id": "users-email",
+        "name": "users_email",
+        "kind": "unique",
+        "method": null,
+        "parts": [
+          {
+            "column_id": "users.email",
+            "order": "asc"
+          }
+        ],
+        "comment": ""
+      }
+    },
+    {
+      "op": "index.add",
+      "table_id": "users",
+      "index": {
+        "id": "users-email-first",
+        "name": "users_email_first",
+        "kind": "index",
+        "method": null,
+        "parts": [
+          {
+            "column_id": "users.email",
+            "order": "desc"
+          }
+        ],
+        "comment": ""
+      }
+    },
+    {
+      "op": "index.move",
+      "id": "users-email-first",
+      "index": 0
+    }
+  ]
+}

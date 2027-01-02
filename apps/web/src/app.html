@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
+    <title>DBTableSketch</title>
+    <script>
+      // Deep links on GitHub Pages (11-ui-architecture.md): the website's 404 page sends
+      // <app>/d/abc to <app>/?route=d/abc, keeping the hash. Restore the real path before the
+      // router starts. The app root is the current path, since the redirect lands on it.
+      (function restoreRoute() {
+        var params = new URLSearchParams(window.location.search);
+        var route = params.get("route");
+        if (route === null) {
+          return;
+        }
+        params.delete("route");
+        var query = params.toString();
+        var appRoot = window.location.pathname.replace(/[^/]*$/, "");
+        var path = appRoot + route.replace(/^\/+/, "");
+        window.history.replaceState(
+          null,
+          "",
+          path + (query ? "?" + query : "") + window.location.hash,
+        );
+      })();
+    </script>
+    <script>
+      // An embed (SH-03) keeps nothing in the browser and reads nothing from it: its theme is the
+      // visitor's system's, and in a frame of another site the browser may refuse local storage
+      // with an error, also to libraries that do not expect one. Its storage is this page's memory.
+      (function keepEmbedStorageInMemory() {
+        // In the docs of a diagram "embed" can be the name of a schema or a table.
+        var path = window.location.pathname.replace(/\/docs\/.*$/, "/docs");
+        if (!/\/embed\/|\/shared-view\/embed$|\/design-preview\/private-embed(\/|$)/.test(path)) {
+          return;
+        }
+        var entries = new Map();
+        Object.defineProperty(window, "localStorage", {
+          configurable: true,
+          value: {
+            get length() {
+              return entries.size;
+            },
+            key: function (position) {
+              return Array.from(entries.keys())[position] ?? null;
+            },
+            getItem: function (key) {
+              return entries.get(String(key)) ?? null;
+            },
+            setItem: function (key, value) {
+              entries.set(String(key), String(value));
+            },
+            removeItem: function (key) {
+              entries.delete(String(key));
+            },
+            clear: function () {
+              entries.clear();
+            },
+          },
+        });
+        // What the app changes in another tab is not this page's either.
+        window.addEventListener("storage", function (event) {
+          event.stopImmediatePropagation();
+        });
+      })();
+    </script>
+    %sveltekit.head%
+  </head>
+  <body data-sveltekit-preload-data="hover">
+    <div style="display: contents">%sveltekit.body%</div>
+  </body>
+</html>

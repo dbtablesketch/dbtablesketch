@@ -1,0 +1,37 @@
+@import "tailwindcss";
+@import "@dbtablesketch/ui/theme.css";
+
+/* Tailwind scans the shared components for the classes they use. */
+@source "../../../packages/ui/src";
+
+/* A selected relationship shows its direction with a flowing dash (RL-04); still with reduced
+   motion on. */
+@keyframes relationship-flow {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+
+.relationship-line-selected {
+  stroke-dasharray: 7 4;
+  animation: relationship-flow 1.2s linear infinite;
+}
+
+/* The popup's flow arrow turns the selected line's flowing dashes around (RL-04.2). */
+.relationship-flow-reversed {
+  animation-direction: reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .relationship-line-selected {
+    animation: none;
+  }
+}
+
+/* Presenting (CV-20.10): the chosen tool's cursor (presentation-cursors.ts) over every part of the
+   canvas, and over the layer on which Svelte Flow shows a hand. */
+.presentation-cursor,
+.presentation-cursor *,
+.presentation-cursor *::before {
+  cursor: var(--presentation-cursor) !important;
+}

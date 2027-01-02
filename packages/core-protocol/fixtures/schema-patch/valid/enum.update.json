@@ -1,0 +1,40 @@
+{
+  "ops": [
+    {
+      "op": "schema.add",
+      "schema": {
+        "id": "sales",
+        "name": "sales",
+        "comment": ""
+      }
+    },
+    {
+      "op": "enum.add",
+      "enum": {
+        "id": "status",
+        "name": "status",
+        "values": [
+          {
+            "name": "new",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "op": "enum.update",
+      "id": "status",
+      "set": {
+        "schema_id": "sales",
+        "name": "order_status",
+        "values": [
+          {
+            "name": "paid",
+            "comment": ""
+          }
+        ],
+        "comment": "Where an order is"
+      }
+    }
+  ]
+}

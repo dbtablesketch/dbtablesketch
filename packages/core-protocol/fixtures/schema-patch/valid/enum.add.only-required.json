@@ -1,0 +1,11 @@
+{
+  "ops": [
+    {
+      "op": "enum.add",
+      "enum": {
+        "id": "status",
+        "name": "status"
+      }
+    }
+  ]
+}

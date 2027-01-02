@@ -1,0 +1,289 @@
+# Builds the GitHub Pages site (docs/plans/07-site.md, 12-phase-0.md W9): the website at
+# the root of https://dbtablesketch.com and the app in static mode at /app/, built by
+# scripts/build-pages-site.ts and tested with Playwright as it is served.
+#
+# Pull requests build and test the site without deploying (WS-01.2). Pushes to develop and runs
+# by hand also deploy it, then test the live site (WS-01.1). Once a stable tag exists,
+# that release is at the root and develop at /next/ (WS-04).
+#
+# Set up once (done): Settings > Pages > Source: GitHub Actions, and the github-pages
+# environment allows deployments from develop.
+#
+# Follows the gate rules (scripts/ci/workflow-gates.ts): no path filters and no job-level if,
+# so every job always reports; steps run only when the `changes` job says the site changed.
+name: Website
+
+on:
+  pull_request:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  changes:
+    name: website changes
+    runs-on: ubuntu-latest
+    outputs:
+      website: ${{ steps.areas.outputs.website }}
+      is_deploy: ${{ steps.deploy.outputs.is_deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - id: areas
+        run: bun scripts/ci/changes.ts
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      - id: deploy
+        name: Deploy only from develop, never from a pull request
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ] && [ "$GIT_REF" = "refs/heads/develop" ]; then
+            echo "is_deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GIT_REF: ${{ github.ref }}
+
+  # Builds the site and runs the Playwright tests against it, served as GitHub Pages serves it.
+  build:
+    name: website build
+    needs: changes
+    outputs:
+      changed_addresses: ${{ steps.changed_pages.outputs.addresses }}
+    env:
+      # The repository variable OFFLINE_APP=false takes a broken service worker back, in the stable
+      # app and the beta (PG-18.8; 08-releases.md, Taking the service worker back).
+      PUBLIC_OFFLINE_APP: ${{ vars.OFFLINE_APP }}
+    # ubuntu-24.04, not ubuntu-latest (26.04): Playwright's --with-deps fonts are missing there (#548).
+    runs-on: ubuntu-24.04
+    steps:
+      - if: needs.changes.outputs.website != 'true'
+        run: echo "No changes to the site, nothing to build."
+      - if: needs.changes.outputs.website == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The site's versions come from the git tags (scripts/site-versions.ts).
+          fetch-depth: 0
+      - if: needs.changes.outputs.website == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: needs.changes.outputs.website == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - if: needs.changes.outputs.website == 'true'
+        run: bun install --frozen-lockfile
+      # The app imports the core's WebAssembly modules (CR-04.2), built from Rust with the pinned
+      # toolchain and the checksum-checked wasm-bindgen CLI, as ci.yml's wasm job builds them.
+      - if: needs.changes.outputs.website == 'true'
+        name: Install the pinned Rust toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - if: needs.changes.outputs.website == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: needs.changes.outputs.website == 'true'
+        name: Install the pinned wasm-bindgen CLI, sha256 checked
+        run: bun scripts/ci/install-wasm-bindgen.ts "$RUNNER_TEMP/wasm-bindgen"
+      - if: needs.changes.outputs.website == 'true'
+        name: Build the core's WebAssembly modules for the app
+        working-directory: apps/web
+        run: bun run build:wasm
+      # The app of the newest stable release (WS-04.2), built from its tag with the tag's own
+      # packages and Rust. It never changes, so it is kept by the tag's commit and the base path.
+      # Without a stable tag there is no key, and nothing of this runs.
+      - if: needs.changes.outputs.website == 'true'
+        id: tagged_app
+        name: Name the stable release's app
+        run: bun scripts/build-tagged-app.ts --cache-keys
+        env:
+          PAGES_BASE_PATH: /
+          PUBLIC_ORIGIN_TRIAL_TOKEN: ${{ needs.changes.outputs.is_deploy == 'true' && vars.ORIGIN_TRIAL_TOKEN || '' }}
+          GOOGLE_TAG_MANAGER_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_TAG_MANAGER_ID || '' }}
+          GOOGLE_ANALYTICS_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_ANALYTICS_ID || '' }}
+      - if: needs.changes.outputs.website == 'true' && steps.tagged_app.outputs.key != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tagged-apps
+          key: ${{ steps.tagged_app.outputs.key }}
+          restore-keys: ${{ steps.tagged_app.outputs.fallback_key }}
+      - if: needs.changes.outputs.website == 'true' && steps.tagged_app.outputs.key != ''
+        name: Build the stable release's app, unless it is kept
+        run: bun scripts/build-tagged-app.ts
+        env:
+          PAGES_BASE_PATH: /
+          PUBLIC_ORIGIN_TRIAL_TOKEN: ${{ needs.changes.outputs.is_deploy == 'true' && vars.ORIGIN_TRIAL_TOKEN || '' }}
+          GOOGLE_TAG_MANAGER_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_TAG_MANAGER_ID || '' }}
+          GOOGLE_ANALYTICS_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_ANALYTICS_ID || '' }}
+          TAGGED_APP_CACHE: ${{ runner.temp }}/tagged-apps
+      - if: needs.changes.outputs.website == 'true'
+        name: Install Chromium for Playwright
+        working-directory: website
+        run: bunx playwright install --with-deps chromium
+      - if: needs.changes.outputs.website == 'true'
+        name: Build the site and test it
+        working-directory: website
+        run: bun run test:e2e
+        env:
+          PUBLIC_APP_CHANNEL: ${{ needs.changes.outputs.is_deploy == 'true' && 'beta' || 'dev' }}
+          # The token of Chrome's origin trial for the tools of an agent (decision D35), which the
+          # owner registers for the website's address. Without the variable the page has none.
+          PUBLIC_ORIGIN_TRIAL_TOKEN: ${{ needs.changes.outputs.is_deploy == 'true' && vars.ORIGIN_TRIAL_TOKEN || '' }}
+          # The usage analytics (WS-11.1): only a deploy has the IDs, and `not-set` counts as none.
+          GOOGLE_TAG_MANAGER_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_TAG_MANAGER_ID || '' }}
+          GOOGLE_ANALYTICS_ID: ${{ needs.changes.outputs.is_deploy == 'true' && vars.GOOGLE_ANALYTICS_ID || '' }}
+          # Where the project can be supported with money. Without the variable the site says nothing of it.
+          NEXT_PUBLIC_SUPPORT_ADDRESS: ${{ needs.changes.outputs.is_deploy == 'true' && vars.SUPPORT_ADDRESS || '' }}
+          # The build reads the shown release from the Releases API (WS-07.1).
+          GITHUB_TOKEN: ${{ github.token }}
+          TAGGED_APP_CACHE: ${{ runner.temp }}/tagged-apps
+      # On the files that are uploaded below, /next/app/ among them once there is a stable release.
+      - if: needs.changes.outputs.website == 'true'
+        name: No design preview in the site's apps (DR-08.6)
+        run: bun scripts/design-preview-flag.ts --site website/out
+      # D4 of the acceptance-test-results plan: the website's own e2e results, checked here since
+      # artifacts stay in their workflow run; ci.yml's acceptance job checks the docs.
+      - if: always() && needs.changes.outputs.website == 'true'
+        name: Acceptance criteria against the website's test results
+        run: bun scripts/acceptance.ts --reports website/test-results --run-results-only
+      - if: failure() && needs.changes.outputs.website == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: website-playwright-results
+          path: website/test-results/
+          retention-days: 1
+      # The question whether visits may be counted (WS-11.2), for a person to look at.
+      - if: always() && needs.changes.outputs.website == 'true'
+        name: Pictures of the website's usage question
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: usage-question-pictures-website
+          path: website/test-results/**/usage-question-*.png
+          if-no-files-found: ignore
+          retention-days: 3
+      # For IndexNow in the job `live`, while the live site still has the old pages. The sitemap has
+      # the pages of the stable or only site alone.
+      - if: needs.changes.outputs.is_deploy == 'true' && needs.changes.outputs.website == 'true'
+        id: changed_pages
+        name: Find the pages that this deploy changes
+        continue-on-error: true
+        run: bun scripts/index-now.ts --find-changed website/out
+      - if: needs.changes.outputs.is_deploy == 'true' && needs.changes.outputs.website == 'true'
+        name: Upload the site for GitHub Pages
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: website/out
+
+  deploy:
+    name: website deploy
+    needs: [changes, build]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    # No environment unless this run deploys: pull requests may not use github-pages.
+    environment:
+      name: ${{ needs.changes.outputs.is_deploy == 'true' && 'github-pages' || '' }}
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - if: needs.changes.outputs.is_deploy != 'true'
+        run: echo "Not a push to develop, nothing to deploy."
+      - if: needs.changes.outputs.is_deploy == 'true'
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # The same Playwright tests against the deployed site (WS-01.1).
+  live:
+    name: website live
+    needs: [changes, build, deploy]
+    # ubuntu-24.04, not ubuntu-latest (26.04): Playwright's --with-deps fonts are missing there (#548).
+    runs-on: ubuntu-24.04
+    steps:
+      - if: needs.changes.outputs.is_deploy != 'true'
+        run: echo "Nothing was deployed, nothing to test live."
+      - if: needs.changes.outputs.is_deploy == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: needs.changes.outputs.is_deploy == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: needs.changes.outputs.is_deploy == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - if: needs.changes.outputs.is_deploy == 'true'
+        run: bun install --frozen-lockfile
+      - if: needs.changes.outputs.is_deploy == 'true'
+        name: Install Chromium for Playwright
+        working-directory: website
+        run: bunx playwright install --with-deps chromium
+      - if: needs.changes.outputs.is_deploy == 'true'
+        id: live_site
+        name: Wait until the deployed site answers and find its final address
+        run: |
+          # Pages may report the address with http, which redirects to https. The tests'
+          # stored preferences belong to one origin, so they test the address the redirects end at.
+          for attempt in $(seq 1 30); do
+            if final_url=$(curl --silent --fail --location --output /dev/null --write-out '%{url_effective}' "$SITE_URL"); then
+              echo "Testing $final_url"
+              echo "url=$final_url" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::$SITE_URL did not answer within five minutes"
+          exit 1
+        env:
+          SITE_URL: ${{ needs.deploy.outputs.page_url }}
+      # A failure is a warning: the site is up, and search engines find the pages later by themselves.
+      - if: needs.changes.outputs.is_deploy == 'true' && needs.build.outputs.changed_addresses != ''
+        name: Tell search engines which pages changed (IndexNow)
+        continue-on-error: true
+        run: bun scripts/index-now.ts --send
+        env:
+          CHANGED_ADDRESSES: ${{ needs.build.outputs.changed_addresses }}
+      - if: needs.changes.outputs.is_deploy == 'true'
+        name: Test the live site
+        working-directory: website
+        run: bun run test:e2e
+        env:
+          SITE_URL: ${{ steps.live_site.outputs.url }}
+      - if: failure() && needs.changes.outputs.is_deploy == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: live-site-playwright-results
+          path: website/test-results/
+          retention-days: 1
+
+  passed:
+    name: website passed
+    if: always()
+    needs: [changes, build, deploy, live]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun scripts/ci/gate.ts
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}

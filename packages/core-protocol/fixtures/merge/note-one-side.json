@@ -1,0 +1,14 @@
+{
+  "about": "Every field of the note changed in the other file alone",
+  "mine": [],
+  "other": [
+    ["set", "/schema/notes/0/content", "Forget the tags"],
+    ["set", "/schema/notes/0/group_id", "g-content"],
+    ["set", "/schema/notes/0/name", "Later"]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [],
+    "other_text_changed": false
+  }
+}

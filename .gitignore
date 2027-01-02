@@ -7,13 +7,27 @@ node_modules/
 dist/
 build/
 .svelte-kit/
-website/src/content/docs/
+website/content/
+website/.next/
+website/out/
+website/out-*/
+website/.source/
+website/next-env.d.ts
+website/lib/download/shown-release.generated.json
+website/lib/reference/reference-files.generated.json
+website/lib/community/star-count.generated.json
+website/lib/changelog/release-notes.generated.json
 coverage/
 playwright-report/
 test-results/
 
 # WASM build output
 pkg/
+# The core's WebAssembly modules for the app (bun run build:wasm in apps/web).
+apps/web/src/lib/core/wasm-modules/
+
+# The user docs as one file for the app (scripts/user-docs-file.ts, written by apps/web/vite.config.ts).
+apps/web/src/lib/features/docs-search/user-docs.generated.json
 
 # Environment and secrets
 .env
@@ -26,3 +40,13 @@ pkg/
 .vscode/*
 !.vscode/extensions.json
 *.swp
+
+# CI test reports
+test-reports/
+*.tsbuildinfo
+
+# Git worktrees for parallel work (git worktree add worktrees/<name> ...).
+/worktrees/
+
+# Reports of Vitest
+.vitest/

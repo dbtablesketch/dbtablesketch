@@ -1,0 +1,142 @@
+AI-08.1 patch.review tries a patch on a copy of the open diagram, places and lists what it does, and its operations give the same again
+AI-08.3 patch.apply with a review's digest gives the diagram the review showed as one undo step, and nothing once the changes are others
+CM-03.7 a diagram keeps its code mode text through moving a table, undo, redo and saving, a new one has none, and a part exported as JSON goes without it
+CM-03.7 diff does not compare the code mode texts
+DB-14.2 dialect.change converts types, defaults and enums both ways, reports columns without an exact match and is one undo step
+DM-12.2 a locked diagram refuses every change with locked and stays as it is; reading and saving go on
+DM-12.4 a batch may lock what it changed, and a document that takes the place of another is unlocked
+DM-12.4 diagram.lock locks and unlocks without an undo step, and undo and redo work again after unlocking
+EX-12.4 validate warns about a one-to-one key that is not unique, a foreign key without an index and an unlinked <name>_id column with its suggested link
+IX-02.2 a second primary key definition in a table fails with conflict and changes nothing
+PG-04.3 patch.apply gives a link's objects new ids and places them as one undo step, and a failing operation names its index
+PG-19.3 merge.review counts what the open diagram would take, lists what needs a choice and changes nothing
+PG-19.5 merge.apply takes the chosen sides as one step, and its undo gives my diagram back
+PG-19.8 merge.review refuses another diagram, a newer app's file, one it cannot read and a locked one, each with its reason
+PR-03.5 patch.review lists named schemas, looks, issues and what was edited since, and its digest is the same in every core
+RT-05.2 changes.revert puts back the fields that still have the value of the change, and undo and redo take the revert as one step
+VH-04.2 document.replace announces what went, what came and the index in the diagram's order, and so does its undo
+VH-04.2 document.replace takes everything but the diagram's id from the other document as one undo step
+VH-04.4 document.replace upgrades an older format version and refuses a newer one or a damaged document, changing nothing
+a batch is all or nothing: a failing operation takes back the ones before it
+a layout change is not a schema change, and a deleted object is listed in removed
+a new change after undo clears redo, and history labels name the next steps
+a new table without a color takes the default table color: auto gives the next palette color in turn
+a newer format_version opens read-only with a warning; apply, undo, redo and serialize fail with unsupported
+a read-only diagram parses imports but refuses import.apply with unsupported; it exports as SQL, not as JSON that would drop its newer fields
+a running import reports progress with a job id; cancel stops it with cancelled; cancel of an unknown job fails with not_found
+a table's schema is in the index and the render data outside the default one only, follows a rename and a change of dialect, and schemas.get lists the schemas
+a type the catalog does not know is kept as typed and flagged by unknown_type; aliases and named enums are known
+adding an object with an id that is taken fails with conflict and changes nothing
+after viewport.set, changed carries render data for changed objects on screen only
+an input over the size limit is refused with too_large before parsing
+an operation on an id that does not exist fails with not_found and changes nothing
+an unknown operation or an invalid field fails with invalid_op and changes nothing
+an unknown request type is refused with invalid_request
+another protocol version is refused with invalid_request
+apply announces changed, history and dirty before its response, one revision per change
+apply without operations fails with invalid_request
+batches with the same merge_key are one undo step
+catalog.get lists a dialect's types with aliases, params, families and attributes, and its default functions, without a document
+check.add adds a check to a column; undo restores the diagram and redo applies it again
+check.delete deletes a column check; undo restores the diagram and redo applies it again
+check.update changes a check's expression; undo restores the diagram and redo applies it again
+clipboard.copy gives our JSON and DBML text, with relationships only between copied tables
+close ends the session, so later requests fail with no_document
+column render data carries enum values: a named enum's, an inline enum's own, null for other types
+column.add gives a column without a type the diagram's default column type (CO-18.2); undo restores the diagram and redo applies it again
+column.add inserts a column at an index, filling defaults; undo restores the diagram and redo applies it again
+column.delete deletes a column with its index parts and relationships; undo restores the diagram and redo applies it again
+column.move moves a column to another index; undo restores the diagram and redo applies it again
+column.update changes a column's fields; undo restores the diagram and redo applies it again
+concurrent requests are answered with their own ids
+deleting an enum that columns still use fails with conflict and changes nothing
+diagram.summary gives the name, dialect, read-only state and object counts, and follows renames
+diagram.update refuses a name that is empty after trimming spaces with invalid_op and changes nothing
+diagram.update renames the diagram; undo restores the diagram and redo applies it again
+diff leaves the open document, its undo history and its revision as they are and announces nothing
+diff lists what was added, changed and removed between two files, a newer app's too, without an open document
+enum.add adds an enum with its values; undo restores the diagram and redo applies it again
+enum.delete deletes an unused enum; undo restores the diagram and redo applies it again
+enum.update changes an enum's values; undo restores the diagram and redo applies it again
+enums.get lists every named enum in full with the number of columns using it
+export json writes the document that opens as the same diagram; sql writes DDL; a format the core lacks fails with unsupported
+export of some tables leaves out relationships to tables outside the scope; an unknown id fails with not_found
+group.add adds a group around its members; undo restores the diagram and redo applies it again
+group.delete deletes a group and keeps its members; undo restores the diagram and redo applies it again
+group.delete deletes a group with its members; undo restores the diagram and redo applies it again
+group.move moves a group to another place in the list of groups; undo restores the diagram and redo applies it again
+group.set_members replaces a group's members; undo restores the diagram and redo applies it again
+group.update recolors and renames a group; undo restores the diagram and redo applies it again
+hello answers with the protocol version, the core kind and its capabilities
+import.apply with override replaces the clashing tables and keeps the others
+import.discard forgets a parsed import; an unknown import id fails with not_found
+import.parse detects DBML and reads its tables in the diagram's dialect
+import.parse detects a Rails schema.rb: dialect, counts and skipped calls; Ruby it cannot follow fails with parse_error and its place
+import.parse of our JSON lists counts and clashing names and changes nothing; import.apply with keep_both adds renamed copies beside the diagram as one undo step
+import.parse reads SQL DDL: dialect, counts, warnings and skipped statements with line numbers
+index.add adds an index; undo restores the diagram and redo applies it again
+index.delete deletes an index; undo restores the diagram and redo applies it again
+index.get lists every table, group and note with its name, position and size
+index.move moves an index to another position; undo restores the diagram and redo applies it again
+index.update makes an index unique and names it; undo restores the diagram and redo applies it again
+layout.auto lays every table out as one change; undo restores every position and redo applies it again
+layout.bend sets a relationship line's bend point (RL-09.2); undo restores the diagram and redo applies it again
+layout.collapse collapses tables; undo restores the diagram and redo applies it again
+layout.flow puts the flow back; an entry left with nothing is removed (RL-04.2); undo restores the diagram and redo applies it again
+layout.flow reverses a relationship line's flow and keeps its bend (RL-04.2); undo restores the diagram and redo applies it again
+layout.lock locks tables in place (TB-14); undo restores the diagram and redo applies it again
+layout.lock unlocks a table and leaves the others locked (TB-14); undo restores the diagram and redo applies it again
+layout.move moves tables; undo restores the diagram and redo applies it again
+layout.resize changes a table's width; undo restores the diagram and redo applies it again
+layout.route shapes a relationship line by hand and removes its bend (RL-12); undo restores the diagram and redo applies it again
+layout.route with null puts the line back on its automatic route (RL-12.6); undo restores the diagram and redo applies it again
+new refuses an unknown dialect with invalid_request
+new starts an empty diagram in our file format with the dialect's defaults
+new without settings draws lines with crow's foot ends, as the design preview does (RL-10)
+note.add adds a note at a position, filling defaults; undo restores the diagram and redo applies it again
+note.delete deletes a note and its layout; undo restores the diagram and redo applies it again
+note.update changes a note's text and size; undo restores the diagram and redo applies it again
+object.get returns a table, relationship, group or note in full and refuses other ids with not_found
+objects.delete deletes a mixed selection, skipping what an earlier delete already removed; undo restores the diagram and redo applies it again
+objects.paste recreates the copy with new ids at a position; undo removes it and redo brings back the same ids
+objects.paste refuses JSON that is not a clipboard payload with invalid_op
+objects.paste with name_copies names every copy users_copy, then users_copy_2, also when the name is free (SE-03.1)
+objects.recolor recolors tables, groups and relationships; undo restores the diagram and redo applies it again
+open reads SQL into a new diagram in the detected dialect, with the import log as warnings
+open reads our file, and saving it twice gives the same bytes
+open refuses a diagram file that breaks the format with parse_error
+open refuses bytes that are not JSON with parse_error
+records.set sets a table's sample data; undo restores the diagram and redo applies it again
+records.update_cells changes sample data cells; undo restores the diagram and redo applies it again
+relationship render data carries the bend point, columns carry indexed, and diagram.summary the line notation
+relationship.add adds a relationship, filling defaults; undo restores the diagram and redo applies it again
+relationship.delete deletes a relationship; undo restores the diagram and redo applies it again
+relationship.swap swaps the ends of a relationship; undo restores the diagram and redo applies it again
+relationship.update changes a relationship's actions; undo restores the diagram and redo applies it again
+render data carries comment text; view.set with show_comments adds a comment line to the height of tables with comments
+render data carries the expressions of a column's own checks, in order, and none of the table's
+render.get renders a scope at the asked detail without culling or stubs
+requests that need a diagram fail with no_document before new or open
+responses carry the protocol version, the request id and a revision
+schema.add adds a schema; undo restores the diagram and redo applies it again
+schema.add and schema.update refuse the default schema's name and one that is taken with conflict, and a dialect without schemas lists the tables outside the default one
+schema.delete deletes a schema and moves its tables to the default schema; undo restores the diagram and redo applies it again
+schema.update renames a schema; undo restores the diagram and redo applies it again
+search finds tables and columns, best matches first, within the limit
+search with the qualified rule matches table.column text in diagram order, with column types
+serialize clears dirty, and the next change sets it again
+serialize with mark_saved false returns the bytes for a draft and leaves dirty set
+settings.update changes the line notation; undo restores the diagram and redo applies it again
+sql.format lays SQL out without an open document, with the options and their defaults
+stats counts tables, columns and relationships
+table render data names the table's group at every level of detail, stubs included
+table.add adds a table with its columns at a position, filling defaults; undo restores the diagram and redo applies it again
+table.delete deletes a table with its relationships and layout; undo restores the diagram and redo applies it again
+table.duplicate copies a table with new ids for its columns, indexes, checks and sample data; undo restores the diagram and redo applies it again
+table.update renames and recolors a table; undo restores the diagram and redo applies it again
+undo and redo with nothing to take back or apply again fail with invalid_request
+validate finds relationship type mismatches, targets that are not unique and duplicate primary keys
+validate reports errors and warnings with object ids, and every change that alters them pushes issues
+viewport.set refuses an unknown detail or a bad rectangle with invalid_request
+viewport.set renders the rectangle at the asked detail, with relationships and stubs for far ends
+viewport.set sends a line crossing the rectangle with both its tables outside it, the two tables as stubs (CV-03.3)

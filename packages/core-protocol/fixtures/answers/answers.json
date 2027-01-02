@@ -1,0 +1,240 @@
+[
+  {
+    "file": "changes/new-tables.mysql.md",
+    "dialects": ["mysql"],
+    "patches": 1,
+    "added": {
+      "table": 2,
+      "column": 6,
+      "index": 1,
+      "relationship": 3
+    },
+    "changed": {},
+    "removed": {}
+  },
+  {
+    "file": "changes/new-column.mysql.md",
+    "dialects": ["mysql"],
+    "patches": 1,
+    "added": {
+      "column": 1
+    },
+    "changed": {
+      "table": 1
+    },
+    "removed": {}
+  },
+  {
+    "file": "changes/new-tables.mariadb.md",
+    "dialects": ["mariadb"],
+    "patches": 1,
+    "added": {
+      "table": 2,
+      "column": 6,
+      "index": 1,
+      "relationship": 3
+    },
+    "changed": {},
+    "removed": {}
+  },
+  {
+    "file": "changes/new-column.mariadb.md",
+    "dialects": ["mariadb"],
+    "patches": 1,
+    "added": {
+      "column": 1
+    },
+    "changed": {
+      "table": 1
+    },
+    "removed": {}
+  },
+  {
+    "file": "changes/new-tables.postgresql.md",
+    "dialects": ["postgresql"],
+    "patches": 1,
+    "added": {
+      "table": 2,
+      "column": 6,
+      "index": 1,
+      "relationship": 3
+    },
+    "changed": {},
+    "removed": {}
+  },
+  {
+    "file": "changes/new-column.postgresql.md",
+    "dialects": ["postgresql"],
+    "patches": 1,
+    "added": {
+      "column": 1,
+      "enum": 1
+    },
+    "changed": {
+      "table": 1
+    },
+    "removed": {}
+  },
+  {
+    "file": "changes/new-tables.sqlite.md",
+    "dialects": ["sqlite"],
+    "patches": 1,
+    "added": {
+      "table": 2,
+      "column": 6,
+      "index": 1,
+      "relationship": 3
+    },
+    "changed": {},
+    "removed": {}
+  },
+  {
+    "file": "changes/new-column.sqlite.md",
+    "dialects": ["sqlite"],
+    "patches": 1,
+    "added": {
+      "column": 1,
+      "check": 1
+    },
+    "changed": {
+      "table": 1
+    },
+    "removed": {}
+  },
+  {
+    "file": "changes/new-tables.sqlserver.md",
+    "dialects": ["sqlserver"],
+    "patches": 1,
+    "added": {
+      "table": 2,
+      "column": 6,
+      "index": 1,
+      "relationship": 3
+    },
+    "changed": {},
+    "removed": {}
+  },
+  {
+    "file": "changes/new-column.sqlserver.md",
+    "dialects": ["sqlserver"],
+    "patches": 1,
+    "added": {
+      "column": 1,
+      "check": 1
+    },
+    "changed": {
+      "table": 1
+    },
+    "removed": {}
+  },
+  {
+    "file": "changes/rename.md",
+    "dialects": ["mysql", "mariadb", "postgresql", "sqlite", "sqlserver"],
+    "patches": 1,
+    "added": {},
+    "changed": {
+      "table": 1,
+      "column": 1
+    },
+    "removed": {}
+  },
+  {
+    "file": "changes/removal.md",
+    "dialects": ["mysql", "mariadb", "postgresql", "sqlite", "sqlserver"],
+    "patches": 1,
+    "added": {},
+    "changed": {
+      "table": 1
+    },
+    "removed": {
+      "table": 1,
+      "column": 1
+    }
+  },
+  {
+    "file": "changes/group-with-note.md",
+    "dialects": ["mysql", "mariadb", "postgresql", "sqlite", "sqlserver"],
+    "patches": 1,
+    "added": {
+      "note": 1,
+      "group": 1
+    },
+    "changed": {
+      "table": 2
+    },
+    "removed": {}
+  },
+  {
+    "file": "changes/two-patches.md",
+    "dialects": ["mysql", "mariadb", "postgresql", "sqlite", "sqlserver"],
+    "patches": 2,
+    "added": {
+      "note": 1,
+      "group": 1
+    },
+    "changed": {
+      "table": 1
+    },
+    "removed": {}
+  },
+  {
+    "file": "faulty/no-patch.md",
+    "dialects": ["mysql", "mariadb", "postgresql", "sqlite", "sqlserver"],
+    "problem": "no_patch"
+  },
+  {
+    "file": "faulty/sql.md",
+    "dialects": ["mysql", "mariadb", "postgresql", "sqlite", "sqlserver"],
+    "problem": "sql"
+  },
+  {
+    "file": "faulty/dbml.md",
+    "dialects": ["mysql", "mariadb", "postgresql", "sqlite", "sqlserver"],
+    "problem": "dbml"
+  },
+  {
+    "file": "faulty/broken-json.md",
+    "dialects": ["mysql", "mariadb", "postgresql", "sqlite", "sqlserver"],
+    "problem": "broken_json"
+  },
+  {
+    "file": "faulty/later-version.md",
+    "dialects": ["mysql", "mariadb", "postgresql", "sqlite", "sqlserver"],
+    "problem": "version"
+  },
+  {
+    "file": "faulty/object-is-gone.md",
+    "dialects": ["mysql", "mariadb", "postgresql", "sqlite", "sqlserver"],
+    "problem": "refused",
+    "code": "not_found",
+    "op_index": 1
+  },
+  {
+    "file": "faulty/another-diagram.md",
+    "dialects": ["mysql", "mariadb", "postgresql", "sqlite", "sqlserver"],
+    "problem": "refused",
+    "code": "not_found",
+    "op_index": 0
+  },
+  {
+    "file": "faulty/unknown-field.md",
+    "dialects": ["mysql", "mariadb", "postgresql", "sqlite", "sqlserver"],
+    "problem": "refused",
+    "code": "invalid_op",
+    "op_index": 1
+  },
+  {
+    "file": "faulty/refused-operation.md",
+    "dialects": ["mysql", "mariadb", "postgresql", "sqlite", "sqlserver"],
+    "problem": "refused",
+    "code": "invalid_request",
+    "op_index": 0
+  },
+  {
+    "file": "faulty/same-id-twice.md",
+    "dialects": ["mysql", "mariadb", "postgresql", "sqlite", "sqlserver"],
+    "problem": "refused",
+    "code": "conflict",
+    "op_index": 1
+  }
+]

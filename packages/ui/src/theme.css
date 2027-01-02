@@ -1,0 +1,249 @@
+/*
+ * DBTableSketch theme tokens (decision D13, 11-ui-architecture.md, Theming). Every color in the
+ * app comes from these variables, in the blueprint palette the website uses (D16); light and dark follow the system by default (mode-watcher
+ * sets the `dark` class). Token names and structure follow shadcn-svelte (MIT).
+ * Import after tailwindcss: @import "@dbtablesketch/ui/theme.css";
+ */
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Blueprint palette, the same as the website (website/app/global.css, D16): paper and blue ink
+   in light mode, a navy drafting board in dark mode. Every text colour passes WCAG AA. */
+:root {
+  --radius: 0.5rem;
+  --background: #f6f8fc;
+  --foreground: #0b1324;
+  --card: #ffffff;
+  --card-foreground: #0b1324;
+  --popover: #ffffff;
+  --popover-foreground: #0b1324;
+  --primary: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --secondary: #eef3fb;
+  --secondary-foreground: #0b1324;
+  --muted: #eaf0f9;
+  --muted-foreground: #46546b;
+  --accent: #e3ecfa;
+  --accent-foreground: #0b1324;
+  --destructive: #b91c1c;
+  --border: #d3deee;
+  --input: #d3deee;
+  --ring: #3b82f6;
+
+  /* Diagram tokens: blueprint ink, the primary key colour, alternate table rows, canvas grid. */
+  --blueprint: #1d4ed8;
+  --blueprint-soft: #dbe7fb;
+  --key: #a3530a;
+  --warning: #975406;
+  --row-alternate: #f3f7fd;
+  --grid-line: rgb(29 78 216 / 0.06);
+  --grid-line-strong: rgb(29 78 216 / 0.12);
+  --grid-dot: rgb(29 78 216 / 0.2);
+  --canvas: #f6f8fc;
+  /* Sticky notes (SN-02): 8 pale papers with dark ink in light mode; deep tints with light
+     ink in dark mode. Yellow is the default; --note is kept as its alias. */
+  --note-yellow: #fdf4c8;
+  --note-orange: #fde3c8;
+  --note-pink: #fbdbe6;
+  --note-purple: #e9defb;
+  --note-blue: #dbe8fb;
+  --note-teal: #d3f1ec;
+  --note-green: #dcf2d3;
+  --note-gray: #e7ebf1;
+  --note: var(--note-yellow);
+  --note-border: rgb(43 34 8 / 0.18);
+  --note-foreground: #2b2208;
+
+  /* Table header colours (11-ui-architecture.md, Theming; TB-04): 12 stripes for the tinted
+     header. A diagram stores the light value as the table's hex color. */
+  --table-blue: #2563eb;
+  --table-sky: #0284c7;
+  --table-cyan: #0891b2;
+  --table-teal: #0d9488;
+  --table-green: #16a34a;
+  --table-lime: #65a30d;
+  --table-amber: #d97706;
+  --table-orange: #ea580c;
+  --table-rose: #e11d48;
+  --table-pink: #db2777;
+  --table-violet: #7c3aed;
+  --table-slate: #475569;
+  /* Compare mode (VH-05.2): what was added, changed and removed. */
+  --change-added: #146c38;
+  --change-changed: #854d0e;
+  --change-removed: #991b1b;
+  /* Who else has the diagram open (RT-02.9): a color for each person, with the text on it. The
+     ones that look alike to somebody who sees red and green alike come late, and a name always
+     stands beside the color. None is near --blueprint, which is one's own selection. */
+  --person-1: #0f766e;
+  --person-1-text: #ffffff;
+  --person-2: #be185d;
+  --person-2-text: #ffffff;
+  --person-3: #c2410c;
+  --person-3-text: #ffffff;
+  --person-4: #475569;
+  --person-4-text: #ffffff;
+  --person-5: #4d7c0f;
+  --person-5-text: #ffffff;
+  --person-6: #a21caf;
+  --person-6-text: #ffffff;
+  --person-7: #0e7490;
+  --person-7-text: #ffffff;
+  --person-8: #7e22ce;
+  --person-8-text: #ffffff;
+  /* The code editor (CM-06.1): what each part of a DBML text is. */
+  --code-keyword: #1d4ed8;
+  --code-name: #0b1324;
+  --code-type: #0f6674;
+  --code-string: #146c38;
+  --code-number: #92480a;
+  --code-setting: #6d28d9;
+  --code-comment: #46546b;
+}
+
+/* Dark: a neutral near-black canvas with no blue cast, dark grey cards with clearly visible
+   borders and row lines, soft white text (owner, 2026-12-02: easier to tell tables from the
+   background). */
+.dark {
+  --background: #141518;
+  --foreground: #e8e8eb;
+  --card: #242528;
+  --card-foreground: #e8e8eb;
+  --popover: #26272b;
+  --popover-foreground: #e8e8eb;
+  --primary: #6ea8ff;
+  --primary-foreground: #0e1420;
+  --secondary: #2b2c30;
+  --secondary-foreground: #e8e8eb;
+  --muted: #2b2c30;
+  --muted-foreground: #a2a3aa;
+  --accent: #303136;
+  --accent-foreground: #e8e8eb;
+  --destructive: #fca5a5;
+  --border: #3d3e44;
+  --input: #3d3e44;
+  --ring: #6ea8ff;
+
+  --blueprint: #6ea8ff;
+  --blueprint-soft: #22314b;
+  --key: #fbbf24;
+  --warning: #fbbf24;
+  --row-alternate: #28292d;
+  --grid-line: rgb(205 207 215 / 0.045);
+  --grid-line-strong: rgb(205 207 215 / 0.09);
+  --grid-dot: rgb(205 207 215 / 0.22);
+  --canvas: #16171a;
+  --note-yellow: #2b2610;
+  --note-orange: #33230f;
+  --note-pink: #361b26;
+  --note-purple: #271e3a;
+  --note-blue: #15243c;
+  --note-teal: #10302c;
+  --note-green: #182c15;
+  --note-gray: #1d232e;
+  --note: var(--note-yellow);
+  --note-border: rgb(243 236 216 / 0.16);
+  --note-foreground: #f3ecd8;
+
+  --table-blue: #60a5fa;
+  --table-sky: #38bdf8;
+  --table-cyan: #22d3ee;
+  --table-teal: #2dd4bf;
+  --table-green: #4ade80;
+  --table-lime: #a3e635;
+  --table-amber: #fbbf24;
+  --table-orange: #fb923c;
+  --table-rose: #fb7185;
+  --table-pink: #f472b6;
+  --table-violet: #a78bfa;
+  --table-slate: #94a3b8;
+  --change-added: #4ade80;
+  --change-changed: #fbbf24;
+  --change-removed: #fca5a5;
+  --person-1: #2dd4bf;
+  --person-1-text: #141518;
+  --person-2: #f472b6;
+  --person-2-text: #141518;
+  --person-3: #fb923c;
+  --person-3-text: #141518;
+  --person-4: #cbd5e1;
+  --person-4-text: #141518;
+  --person-5: #a3e635;
+  --person-5-text: #141518;
+  --person-6: #e879f9;
+  --person-6-text: #141518;
+  --person-7: #22d3ee;
+  --person-7-text: #141518;
+  --person-8: #c084fc;
+  --person-8-text: #141518;
+  --code-keyword: #6ea8ff;
+  --code-name: #e8e8eb;
+  --code-type: #5cc8d8;
+  --code-string: #7bd88f;
+  --code-number: #fbbf24;
+  --code-setting: #c4a7fa;
+  --code-comment: #a2a3aa;
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-blueprint: var(--blueprint);
+  --color-blueprint-soft: var(--blueprint-soft);
+  --color-key: var(--key);
+  --color-warning: var(--warning);
+  --color-row-alternate: var(--row-alternate);
+  --color-grid-line: var(--grid-line);
+  --color-grid-line-strong: var(--grid-line-strong);
+  --color-canvas: var(--canvas);
+  --color-note: var(--note);
+  --color-note-border: var(--note-border);
+  --color-note-foreground: var(--note-foreground);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+@layer utilities {
+  /* The canvas grid: a fine line every 24px and a stronger one every 120px. */
+  .blueprint-grid {
+    background-image:
+      linear-gradient(var(--grid-line-strong) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line-strong) 1px, transparent 1px),
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size:
+      120px 120px,
+      120px 120px,
+      24px 24px,
+      24px 24px;
+    background-position: -1px -1px;
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "about": "A new column has the type of an enum that the other file deleted",
+  "mine": [
+    [
+      "add",
+      "/schema/tables/0/columns/2",
+      {
+        "id": "c-users-status",
+        "name": "status",
+        "type": {
+          "enum_id": "e-status",
+          "array_dims": 0
+        },
+        "nullable": true,
+        "primary_key": false,
+        "unique": false,
+        "auto_increment": false,
+        "identity": null,
+        "unsigned": false,
+        "default": null,
+        "checks": [],
+        "comment": ""
+      }
+    ]
+  ],
+  "other": [
+    [
+      "set",
+      "/schema/tables/1/columns/2/type",
+      {
+        "name": "text",
+        "params": [],
+        "array_dims": 0
+      }
+    ],
+    ["remove", "/schema/enums/0"],
+    ["set", "/schema/notes/0/content", "Launched"]
+  ],
+  "answer": {
+    "merged": 1,
+    "conflicts": [
+      {
+        "key": "enum e-status deleted",
+        "kind": "enum",
+        "id": "e-status",
+        "name": "post_status",
+        "table_name": null,
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "rule": "missing_reference",
+        "also": [
+          {
+            "change": "added",
+            "by": "mine",
+            "kind": "column",
+            "id": "c-users-status",
+            "name": "status",
+            "fields": []
+          },
+          {
+            "change": "changed",
+            "by": "other",
+            "kind": "column",
+            "id": "c-posts-status",
+            "name": "status",
+            "fields": ["type"]
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  },
+  "results": {
+    "mine": [
+      [
+        "add",
+        "/schema/tables/0/columns/2",
+        {
+          "id": "c-users-status",
+          "name": "status",
+          "type": {
+            "enum_id": "e-status",
+            "array_dims": 0
+          },
+          "nullable": true,
+          "primary_key": false,
+          "unique": false,
+          "auto_increment": false,
+          "identity": null,
+          "unsigned": false,
+          "default": null,
+          "checks": [],
+          "comment": ""
+        }
+      ],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ],
+    "other": [
+      [
+        "set",
+        "/schema/tables/1/columns/2/type",
+        {
+          "name": "text",
+          "params": [],
+          "array_dims": 0
+        }
+      ],
+      ["remove", "/schema/enums/0"],
+      ["set", "/schema/notes/0/content", "Launched"]
+    ]
+  }
+}

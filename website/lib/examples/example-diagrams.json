@@ -1,0 +1,697 @@
+[
+  {
+    "id": "online-shop",
+    "name": "Online shop",
+    "dialect": "postgresql",
+    "picture": {
+      "width": 1980,
+      "height": 1384
+    },
+    "tables": [
+      {
+        "name": "shop.customer_preferences",
+        "group": "Customers",
+        "comment": "At most one row per customer"
+      },
+      {
+        "name": "shop.customers",
+        "group": "Customers",
+        "comment": "Everybody who has ordered or signed up"
+      },
+      {
+        "name": "shop.addresses",
+        "group": "Customers",
+        "comment": ""
+      },
+      {
+        "name": "shop.orders",
+        "group": "Orders",
+        "comment": "One row per checkout"
+      },
+      {
+        "name": "shop.coupons",
+        "group": "Orders",
+        "comment": ""
+      },
+      {
+        "name": "shop.payments",
+        "group": "Orders",
+        "comment": "Every attempt to pay, the failed ones too"
+      },
+      {
+        "name": "shop.order_items",
+        "group": "Orders",
+        "comment": "The lines of an order"
+      },
+      {
+        "name": "shop.reviews",
+        "group": "Catalog",
+        "comment": "One review per customer and product"
+      },
+      {
+        "name": "shop.categories",
+        "group": "Catalog",
+        "comment": "A tree: a category can be in another one"
+      },
+      {
+        "name": "shop.tags",
+        "group": "Catalog",
+        "comment": ""
+      },
+      {
+        "name": "shop.products",
+        "group": "Catalog",
+        "comment": "What the shop shows; what is bought is a variant of it"
+      },
+      {
+        "name": "shop.product_variants",
+        "group": "Catalog",
+        "comment": "A size or a color of a product, with its price"
+      },
+      {
+        "name": "stock.shipments",
+        "group": "Warehouse",
+        "comment": "A parcel; a large order can have several"
+      },
+      {
+        "name": "stock.stock_levels",
+        "group": "Warehouse",
+        "comment": "How many of a variant are in a warehouse"
+      },
+      {
+        "name": "stock.suppliers",
+        "group": "Warehouse",
+        "comment": "Who the goods come from. The table is collapsed: open it with the arrow in its header."
+      },
+      {
+        "name": "stock.shipment_events",
+        "group": "Warehouse",
+        "comment": "What the carrier reports on the way"
+      },
+      {
+        "name": "stock.warehouses",
+        "group": "Warehouse",
+        "comment": "The table is locked, so it stays where it is."
+      },
+      {
+        "name": "stock.deliveries",
+        "group": "Warehouse",
+        "comment": "Goods that come in"
+      }
+    ],
+    "relationships": [
+      {
+        "kind": "one_to_one",
+        "from": "shop.customer_preferences",
+        "to": "shop.customers"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "shop.addresses",
+        "to": "shop.customers"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "shop.orders",
+        "to": "shop.customers"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "shop.orders",
+        "to": "shop.addresses"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "shop.orders",
+        "to": "shop.coupons"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "shop.payments",
+        "to": "shop.orders"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "shop.order_items",
+        "to": "shop.orders"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "shop.order_items",
+        "to": "shop.product_variants"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "shop.reviews",
+        "to": "shop.products"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "shop.reviews",
+        "to": "shop.customers"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "shop.categories",
+        "to": "shop.categories"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "shop.products",
+        "to": "shop.categories"
+      },
+      {
+        "kind": "many_to_many",
+        "from": "shop.products",
+        "to": "shop.tags"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "shop.product_variants",
+        "to": "shop.products"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "stock.shipments",
+        "to": "shop.orders"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "stock.shipments",
+        "to": "stock.warehouses"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "stock.stock_levels",
+        "to": "stock.warehouses"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "stock.stock_levels",
+        "to": "shop.product_variants"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "stock.shipment_events",
+        "to": "stock.shipments"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "stock.deliveries",
+        "to": "stock.warehouses"
+      }
+    ],
+    "sql": {
+      "postgresql": "-- Online shop\n-- SQL for postgresql, exported from DBTableSketch\n\nCREATE SCHEMA IF NOT EXISTS shop;\nCREATE SCHEMA IF NOT EXISTS stock;\n\nCREATE TYPE shop.product_status AS ENUM ('draft', 'active', 'retired');\n\nCREATE TYPE shop.order_status AS ENUM ('pending', 'paid', 'shipped', 'completed', 'cancelled');\n\nCREATE TYPE shop.payment_method AS ENUM ('card', 'bank_transfer', 'gift_card');\n\nCREATE TYPE shop.payment_status AS ENUM ('open', 'succeeded', 'failed', 'refunded');\n\nCREATE TYPE stock.shipment_status AS ENUM ('packing', 'on_the_way', 'delivered', 'returned');\n\nCREATE TABLE shop.customer_preferences (\n  customer_id bigint NOT NULL,\n  language varchar(5) NOT NULL DEFAULT 'en',\n  currency char(3) NOT NULL DEFAULT 'EUR',\n  wants_newsletter boolean NOT NULL DEFAULT FALSE,\n  PRIMARY KEY (customer_id)\n);\nCOMMENT ON TABLE shop.customer_preferences IS 'At most one row per customer';\n\nCREATE TABLE shop.customers (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  public_id uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE,\n  email varchar(255) NOT NULL,\n  full_name varchar(120) NOT NULL,\n  phone varchar(30),\n  is_active boolean NOT NULL DEFAULT TRUE,\n  created_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (id)\n);\nCREATE UNIQUE INDEX customers_email_key ON shop.customers ((lower(email)));\nCOMMENT ON TABLE shop.customers IS 'Everybody who has ordered or signed up';\nCOMMENT ON COLUMN shop.customers.public_id IS 'Shown in links, so nobody can count the customers';\n\nCREATE TABLE shop.addresses (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  customer_id bigint NOT NULL,\n  recipient varchar(120) NOT NULL,\n  street varchar(160) NOT NULL,\n  extra_line varchar(160),\n  postal_code varchar(12) NOT NULL,\n  city varchar(80) NOT NULL,\n  country_code char(2) NOT NULL,\n  is_default boolean NOT NULL DEFAULT FALSE,\n  PRIMARY KEY (id)\n);\nCREATE UNIQUE INDEX addresses_customer_id_id_key ON shop.addresses (customer_id, id);\nCOMMENT ON COLUMN shop.addresses.country_code IS 'Two capital letters, such as DE';\n\nCREATE TABLE shop.orders (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  order_number varchar(20) NOT NULL UNIQUE,\n  customer_id bigint NOT NULL,\n  shipping_address_id bigint NOT NULL,\n  coupon_id bigint,\n  status shop.order_status NOT NULL DEFAULT 'pending',\n  total_amount numeric(10, 2) NOT NULL DEFAULT 0 CHECK (total_amount >= 0),\n  customer_note text,\n  placed_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (id)\n);\nCREATE INDEX orders_customer_id_placed_at_idx ON shop.orders (customer_id, placed_at DESC);\nCREATE INDEX orders_shipping_address_id_idx ON shop.orders (shipping_address_id);\nCREATE INDEX orders_coupon_id_idx ON shop.orders (coupon_id);\nCOMMENT ON TABLE shop.orders IS 'One row per checkout';\nCOMMENT ON COLUMN shop.orders.order_number IS 'The number on the invoice';\n\nCREATE TABLE shop.coupons (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  code varchar(30) NOT NULL UNIQUE,\n  percent_off smallint NOT NULL DEFAULT 10 CHECK (percent_off BETWEEN 1 AND 100),\n  starts_on date NOT NULL,\n  ends_on date,\n  PRIMARY KEY (id),\n  CONSTRAINT coupons_end_after_start CHECK (ends_on IS NULL OR ends_on >= starts_on)\n);\nCOMMENT ON COLUMN shop.coupons.ends_on IS 'Empty for a coupon without an end';\n\nCREATE TABLE shop.payments (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  order_id bigint NOT NULL,\n  method shop.payment_method NOT NULL,\n  status shop.payment_status NOT NULL DEFAULT 'open',\n  amount numeric(10, 2) NOT NULL CHECK (amount > 0),\n  paid_at timestamptz,\n  PRIMARY KEY (id)\n);\nCREATE INDEX payments_order_id_idx ON shop.payments (order_id);\nCOMMENT ON TABLE shop.payments IS 'Every attempt to pay, the failed ones too';\n\nCREATE TABLE shop.order_items (\n  order_id bigint NOT NULL,\n  line_number smallint NOT NULL,\n  product_variant_id bigint NOT NULL,\n  quantity integer NOT NULL DEFAULT 1 CHECK (quantity > 0),\n  unit_price numeric(10, 2) NOT NULL,\n  CONSTRAINT order_items_pkey PRIMARY KEY (order_id, line_number)\n);\nCREATE INDEX order_items_product_variant_id_idx ON shop.order_items (product_variant_id);\nCOMMENT ON TABLE shop.order_items IS 'The lines of an order';\nCOMMENT ON COLUMN shop.order_items.unit_price IS 'The price on the day of the order';\n\nCREATE TABLE shop.reviews (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  product_id bigint NOT NULL,\n  customer_id bigint NOT NULL,\n  rating smallint NOT NULL CHECK (rating BETWEEN 1 AND 5),\n  body text,\n  created_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (id)\n);\nCREATE UNIQUE INDEX reviews_product_id_customer_id_key ON shop.reviews (product_id, customer_id);\nCOMMENT ON TABLE shop.reviews IS 'One review per customer and product';\nCOMMENT ON COLUMN shop.reviews.rating IS 'One to five stars';\n\nCREATE TABLE shop.categories (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  parent_id bigint,\n  name varchar(80) NOT NULL,\n  slug varchar(80) NOT NULL UNIQUE,\n  PRIMARY KEY (id)\n);\nCREATE INDEX categories_parent_id_idx ON shop.categories (parent_id);\nCOMMENT ON TABLE shop.categories IS 'A tree: a category can be in another one';\nCOMMENT ON COLUMN shop.categories.parent_id IS 'Empty for a category at the top';\n\nCREATE TABLE shop.tags (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  name varchar(50) NOT NULL UNIQUE,\n  PRIMARY KEY (id)\n);\n\nCREATE TABLE shop.products (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  category_id bigint,\n  name varchar(160) NOT NULL,\n  slug varchar(180) NOT NULL UNIQUE,\n  description text,\n  status shop.product_status NOT NULL DEFAULT 'draft',\n  keywords text[] NOT NULL DEFAULT '{}',\n  details jsonb NOT NULL DEFAULT '{}',\n  created_at timestamptz NOT NULL DEFAULT now(),\n  updated_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (id)\n);\nCREATE INDEX products_category_id_idx ON shop.products (category_id);\nCREATE INDEX products_lower_name_idx ON shop.products ((lower(name)));\nCOMMENT ON TABLE shop.products IS 'What the shop shows; what is bought is a variant of it';\nCOMMENT ON COLUMN shop.products.details IS 'What only some products have, such as the material';\n\nCREATE TABLE shop.product_variants (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  product_id bigint NOT NULL,\n  sku varchar(40) NOT NULL UNIQUE,\n  name varchar(80) NOT NULL,\n  price numeric(10, 2) NOT NULL CHECK (price >= 0),\n  weight_grams integer,\n  PRIMARY KEY (id)\n);\nCREATE UNIQUE INDEX product_variants_product_id_name_key ON shop.product_variants (product_id, name);\nCOMMENT ON TABLE shop.product_variants IS 'A size or a color of a product, with its price';\nCOMMENT ON COLUMN shop.product_variants.sku IS 'The number on the shelf';\n\nCREATE TABLE stock.shipments (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  order_id bigint NOT NULL,\n  warehouse_id bigint NOT NULL,\n  status stock.shipment_status NOT NULL DEFAULT 'packing',\n  tracking_number varchar(60) UNIQUE,\n  shipped_at timestamptz,\n  PRIMARY KEY (id)\n);\nCREATE INDEX shipments_order_id_idx ON stock.shipments (order_id);\nCREATE INDEX shipments_warehouse_id_idx ON stock.shipments (warehouse_id);\nCOMMENT ON TABLE stock.shipments IS 'A parcel; a large order can have several';\n\nCREATE TABLE stock.stock_levels (\n  warehouse_id bigint NOT NULL,\n  product_variant_id bigint NOT NULL,\n  quantity integer NOT NULL DEFAULT 0 CHECK (quantity >= 0),\n  reorder_below integer NOT NULL DEFAULT 10,\n  CONSTRAINT stock_levels_pkey PRIMARY KEY (warehouse_id, product_variant_id)\n);\nCREATE INDEX stock_levels_product_variant_id_idx ON stock.stock_levels (product_variant_id);\nCOMMENT ON TABLE stock.stock_levels IS 'How many of a variant are in a warehouse';\n\nCREATE TABLE stock.suppliers (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  name varchar(120) NOT NULL,\n  email varchar(255) NOT NULL UNIQUE,\n  phone varchar(30),\n  PRIMARY KEY (id)\n);\nCOMMENT ON TABLE stock.suppliers IS 'Who the goods come from. The table is collapsed: open it with the arrow in its header.';\n\nCREATE TABLE stock.shipment_events (\n  shipment_id bigint NOT NULL,\n  happened_at timestamptz NOT NULL DEFAULT now(),\n  status stock.shipment_status NOT NULL,\n  city varchar(80)\n);\nCREATE INDEX shipment_events_shipment_id_idx ON stock.shipment_events (shipment_id, happened_at);\nCOMMENT ON TABLE stock.shipment_events IS 'What the carrier reports on the way';\n\nCREATE TABLE stock.warehouses (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  code varchar(10) NOT NULL UNIQUE,\n  name varchar(80) NOT NULL,\n  city varchar(80) NOT NULL,\n  PRIMARY KEY (id)\n);\nCOMMENT ON TABLE stock.warehouses IS 'The table is locked, so it stays where it is.';\n\nCREATE TABLE stock.deliveries (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  warehouse_id bigint NOT NULL,\n  supplier_id bigint NOT NULL,\n  expected_on date NOT NULL,\n  received_at timestamptz,\n  PRIMARY KEY (id)\n);\nCREATE INDEX deliveries_warehouse_id_idx ON stock.deliveries (warehouse_id);\nCREATE INDEX deliveries_supplier_id_idx ON stock.deliveries (supplier_id);\nCOMMENT ON TABLE stock.deliveries IS 'Goods that come in';\n\nALTER TABLE shop.customer_preferences ADD FOREIGN KEY (customer_id) REFERENCES shop.customers (id) ON DELETE CASCADE;\nALTER TABLE shop.addresses ADD FOREIGN KEY (customer_id) REFERENCES shop.customers (id) ON DELETE CASCADE;\nALTER TABLE shop.orders ADD FOREIGN KEY (customer_id) REFERENCES shop.customers (id) ON DELETE RESTRICT;\nALTER TABLE shop.orders ADD CONSTRAINT orders_shipping_address_fkey FOREIGN KEY (shipping_address_id, customer_id) REFERENCES shop.addresses (id, customer_id);\nALTER TABLE shop.orders ADD FOREIGN KEY (coupon_id) REFERENCES shop.coupons (id) ON DELETE SET NULL;\nALTER TABLE shop.payments ADD FOREIGN KEY (order_id) REFERENCES shop.orders (id) ON DELETE RESTRICT;\nALTER TABLE shop.order_items ADD FOREIGN KEY (order_id) REFERENCES shop.orders (id) ON DELETE CASCADE;\nALTER TABLE shop.order_items ADD FOREIGN KEY (product_variant_id) REFERENCES shop.product_variants (id) ON DELETE RESTRICT;\nALTER TABLE shop.reviews ADD FOREIGN KEY (product_id) REFERENCES shop.products (id) ON DELETE CASCADE;\nALTER TABLE shop.reviews ADD FOREIGN KEY (customer_id) REFERENCES shop.customers (id) ON DELETE CASCADE;\nALTER TABLE shop.categories ADD FOREIGN KEY (parent_id) REFERENCES shop.categories (id) ON DELETE SET NULL;\nALTER TABLE shop.products ADD FOREIGN KEY (category_id) REFERENCES shop.categories (id) ON DELETE SET NULL;\n-- products and tags are many-to-many: that needs a join table, so no foreign key is written\nALTER TABLE shop.product_variants ADD FOREIGN KEY (product_id) REFERENCES shop.products (id) ON DELETE CASCADE;\nALTER TABLE stock.shipments ADD FOREIGN KEY (order_id) REFERENCES shop.orders (id) ON DELETE RESTRICT;\nALTER TABLE stock.shipments ADD FOREIGN KEY (warehouse_id) REFERENCES stock.warehouses (id) ON DELETE RESTRICT;\nALTER TABLE stock.stock_levels ADD FOREIGN KEY (warehouse_id) REFERENCES stock.warehouses (id) ON DELETE CASCADE;\nALTER TABLE stock.stock_levels ADD FOREIGN KEY (product_variant_id) REFERENCES shop.product_variants (id) ON DELETE CASCADE;\nALTER TABLE stock.shipment_events ADD FOREIGN KEY (shipment_id) REFERENCES stock.shipments (id) ON DELETE CASCADE;\nALTER TABLE stock.deliveries ADD FOREIGN KEY (warehouse_id) REFERENCES stock.warehouses (id) ON DELETE RESTRICT;\n",
+      "mysql": "-- Online shop\n-- SQL for mysql, exported from DBTableSketch\n\nCREATE TABLE `customer_preferences` (\n  `customer_id` bigint NOT NULL,\n  `language` varchar(5) NOT NULL DEFAULT 'en',\n  `currency` char(3) NOT NULL DEFAULT 'EUR',\n  `wants_newsletter` boolean NOT NULL DEFAULT FALSE,\n  PRIMARY KEY (`customer_id`)\n) COMMENT='At most one row per customer';\n\nCREATE TABLE `customers` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `public_id` char(36) NOT NULL DEFAULT (uuid()) UNIQUE COMMENT 'Shown in links, so nobody can count the customers',\n  `email` varchar(255) NOT NULL,\n  `full_name` varchar(120) NOT NULL,\n  `phone` varchar(30),\n  `is_active` boolean NOT NULL DEFAULT TRUE,\n  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `customers_email_key` ((lower(email)))\n) COMMENT='Everybody who has ordered or signed up';\n\nCREATE TABLE `addresses` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `customer_id` bigint NOT NULL,\n  `recipient` varchar(120) NOT NULL,\n  `street` varchar(160) NOT NULL,\n  `extra_line` varchar(160),\n  `postal_code` varchar(12) NOT NULL,\n  `city` varchar(80) NOT NULL,\n  `country_code` char(2) NOT NULL COMMENT 'Two capital letters, such as DE',\n  `is_default` boolean NOT NULL DEFAULT FALSE,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `addresses_customer_id_id_key` (`customer_id`, `id`)\n);\n\nCREATE TABLE `orders` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `order_number` varchar(20) NOT NULL UNIQUE COMMENT 'The number on the invoice',\n  `customer_id` bigint NOT NULL,\n  `shipping_address_id` bigint NOT NULL,\n  `coupon_id` bigint,\n  `status` enum('pending', 'paid', 'shipped', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',\n  `total_amount` numeric(10, 2) NOT NULL DEFAULT 0 CHECK (total_amount >= 0),\n  `customer_note` text,\n  `placed_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`),\n  KEY `orders_customer_id_placed_at_idx` (`customer_id`, `placed_at` DESC),\n  KEY `orders_shipping_address_id_idx` (`shipping_address_id`),\n  KEY `orders_coupon_id_idx` (`coupon_id`)\n) COMMENT='One row per checkout';\n\nCREATE TABLE `coupons` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `code` varchar(30) NOT NULL UNIQUE,\n  `percent_off` smallint NOT NULL DEFAULT 10 CHECK (percent_off BETWEEN 1 AND 100),\n  `starts_on` date NOT NULL,\n  `ends_on` date COMMENT 'Empty for a coupon without an end',\n  PRIMARY KEY (`id`),\n  CONSTRAINT `coupons_end_after_start` CHECK (ends_on IS NULL OR ends_on >= starts_on)\n);\n\nCREATE TABLE `payments` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `order_id` bigint NOT NULL,\n  `method` enum('card', 'bank_transfer', 'gift_card') NOT NULL,\n  `status` enum('open', 'succeeded', 'failed', 'refunded') NOT NULL DEFAULT 'open',\n  `amount` numeric(10, 2) NOT NULL CHECK (amount > 0),\n  `paid_at` datetime,\n  PRIMARY KEY (`id`),\n  KEY `payments_order_id_idx` (`order_id`)\n) COMMENT='Every attempt to pay, the failed ones too';\n\nCREATE TABLE `order_items` (\n  `order_id` bigint NOT NULL,\n  `line_number` smallint NOT NULL,\n  `product_variant_id` bigint NOT NULL,\n  `quantity` int NOT NULL DEFAULT 1 CHECK (quantity > 0),\n  `unit_price` numeric(10, 2) NOT NULL COMMENT 'The price on the day of the order',\n  PRIMARY KEY (`order_id`, `line_number`),\n  KEY `order_items_product_variant_id_idx` (`product_variant_id`)\n) COMMENT='The lines of an order';\n\nCREATE TABLE `reviews` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `product_id` bigint NOT NULL,\n  `customer_id` bigint NOT NULL,\n  `rating` smallint NOT NULL CHECK (rating BETWEEN 1 AND 5) COMMENT 'One to five stars',\n  `body` text,\n  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `reviews_product_id_customer_id_key` (`product_id`, `customer_id`)\n) COMMENT='One review per customer and product';\n\nCREATE TABLE `categories` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `parent_id` bigint COMMENT 'Empty for a category at the top',\n  `name` varchar(80) NOT NULL,\n  `slug` varchar(80) NOT NULL UNIQUE,\n  PRIMARY KEY (`id`),\n  KEY `categories_parent_id_idx` (`parent_id`)\n) COMMENT='A tree: a category can be in another one';\n\nCREATE TABLE `tags` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `name` varchar(50) NOT NULL UNIQUE,\n  PRIMARY KEY (`id`)\n);\n\nCREATE TABLE `products` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `category_id` bigint,\n  `name` varchar(160) NOT NULL,\n  `slug` varchar(180) NOT NULL UNIQUE,\n  `description` text,\n  `status` enum('draft', 'active', 'retired') NOT NULL DEFAULT 'draft',\n  `keywords` json NOT NULL DEFAULT ('{}'),\n  `details` json NOT NULL DEFAULT ('{}') COMMENT 'What only some products have, such as the material',\n  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`),\n  KEY `products_category_id_idx` (`category_id`),\n  KEY `products_lower_name_idx` ((lower(name)))\n) COMMENT='What the shop shows; what is bought is a variant of it';\n\nCREATE TABLE `product_variants` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `product_id` bigint NOT NULL,\n  `sku` varchar(40) NOT NULL UNIQUE COMMENT 'The number on the shelf',\n  `name` varchar(80) NOT NULL,\n  `price` numeric(10, 2) NOT NULL CHECK (price >= 0),\n  `weight_grams` int,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `product_variants_product_id_name_key` (`product_id`, `name`)\n) COMMENT='A size or a color of a product, with its price';\n\nCREATE TABLE `shipments` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `order_id` bigint NOT NULL,\n  `warehouse_id` bigint NOT NULL,\n  `status` enum('packing', 'on_the_way', 'delivered', 'returned') NOT NULL DEFAULT 'packing',\n  `tracking_number` varchar(60) UNIQUE,\n  `shipped_at` datetime,\n  PRIMARY KEY (`id`),\n  KEY `shipments_order_id_idx` (`order_id`),\n  KEY `shipments_warehouse_id_idx` (`warehouse_id`)\n) COMMENT='A parcel; a large order can have several';\n\nCREATE TABLE `stock_levels` (\n  `warehouse_id` bigint NOT NULL,\n  `product_variant_id` bigint NOT NULL,\n  `quantity` int NOT NULL DEFAULT 0 CHECK (quantity >= 0),\n  `reorder_below` int NOT NULL DEFAULT 10,\n  PRIMARY KEY (`warehouse_id`, `product_variant_id`),\n  KEY `stock_levels_product_variant_id_idx` (`product_variant_id`)\n) COMMENT='How many of a variant are in a warehouse';\n\nCREATE TABLE `suppliers` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `name` varchar(120) NOT NULL,\n  `email` varchar(255) NOT NULL UNIQUE,\n  `phone` varchar(30),\n  PRIMARY KEY (`id`)\n) COMMENT='Who the goods come from. The table is collapsed: open it with the arrow in its header.';\n\nCREATE TABLE `shipment_events` (\n  `shipment_id` bigint NOT NULL,\n  `happened_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `status` enum('packing', 'on_the_way', 'delivered', 'returned') NOT NULL,\n  `city` varchar(80),\n  KEY `shipment_events_shipment_id_idx` (`shipment_id`, `happened_at`)\n) COMMENT='What the carrier reports on the way';\n\nCREATE TABLE `warehouses` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `code` varchar(10) NOT NULL UNIQUE,\n  `name` varchar(80) NOT NULL,\n  `city` varchar(80) NOT NULL,\n  PRIMARY KEY (`id`)\n) COMMENT='The table is locked, so it stays where it is.';\n\nCREATE TABLE `deliveries` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `warehouse_id` bigint NOT NULL,\n  `supplier_id` bigint NOT NULL,\n  `expected_on` date NOT NULL,\n  `received_at` datetime,\n  PRIMARY KEY (`id`),\n  KEY `deliveries_warehouse_id_idx` (`warehouse_id`),\n  KEY `deliveries_supplier_id_idx` (`supplier_id`)\n) COMMENT='Goods that come in';\n\nALTER TABLE `customer_preferences` ADD FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE CASCADE;\nALTER TABLE `addresses` ADD FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE CASCADE;\nALTER TABLE `orders` ADD FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE RESTRICT;\nALTER TABLE `orders` ADD CONSTRAINT `orders_shipping_address_fkey` FOREIGN KEY (`customer_id`, `shipping_address_id`) REFERENCES `addresses` (`customer_id`, `id`);\nALTER TABLE `orders` ADD FOREIGN KEY (`coupon_id`) REFERENCES `coupons` (`id`) ON DELETE SET NULL;\nALTER TABLE `payments` ADD FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE RESTRICT;\nALTER TABLE `order_items` ADD FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE;\nALTER TABLE `order_items` ADD FOREIGN KEY (`product_variant_id`) REFERENCES `product_variants` (`id`) ON DELETE RESTRICT;\nALTER TABLE `reviews` ADD FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE;\nALTER TABLE `reviews` ADD FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE CASCADE;\nALTER TABLE `categories` ADD FOREIGN KEY (`parent_id`) REFERENCES `categories` (`id`) ON DELETE SET NULL;\nALTER TABLE `products` ADD FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE SET NULL;\n-- products and tags are many-to-many: that needs a join table, so no foreign key is written\nALTER TABLE `product_variants` ADD FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE;\nALTER TABLE `shipments` ADD FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE RESTRICT;\nALTER TABLE `shipments` ADD FOREIGN KEY (`warehouse_id`) REFERENCES `warehouses` (`id`) ON DELETE RESTRICT;\nALTER TABLE `stock_levels` ADD FOREIGN KEY (`warehouse_id`) REFERENCES `warehouses` (`id`) ON DELETE CASCADE;\nALTER TABLE `stock_levels` ADD FOREIGN KEY (`product_variant_id`) REFERENCES `product_variants` (`id`) ON DELETE CASCADE;\nALTER TABLE `shipment_events` ADD FOREIGN KEY (`shipment_id`) REFERENCES `shipments` (`id`) ON DELETE CASCADE;\nALTER TABLE `deliveries` ADD FOREIGN KEY (`warehouse_id`) REFERENCES `warehouses` (`id`) ON DELETE RESTRICT;\n"
+    }
+  },
+  {
+    "id": "blog",
+    "name": "Blog",
+    "dialect": "postgresql",
+    "picture": {
+      "width": 2140,
+      "height": 890
+    },
+    "tables": [
+      {
+        "name": "profiles",
+        "group": "People",
+        "comment": "What a person shows in public"
+      },
+      {
+        "name": "users",
+        "group": "People",
+        "comment": "Everybody with an account"
+      },
+      {
+        "name": "reactions",
+        "group": null,
+        "comment": "One reaction per person and post"
+      },
+      {
+        "name": "comments",
+        "group": null,
+        "comment": "Comments, and answers to them"
+      },
+      {
+        "name": "posts",
+        "group": "Posts",
+        "comment": ""
+      },
+      {
+        "name": "post_tags",
+        "group": "Posts",
+        "comment": "Which post has which tag"
+      },
+      {
+        "name": "categories",
+        "group": "Posts",
+        "comment": "Each post is in one at most"
+      },
+      {
+        "name": "media",
+        "group": "Posts",
+        "comment": "Pictures that were uploaded"
+      },
+      {
+        "name": "tags",
+        "group": "Posts",
+        "comment": ""
+      }
+    ],
+    "relationships": [
+      {
+        "kind": "one_to_one",
+        "from": "profiles",
+        "to": "users"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "posts",
+        "to": "users"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "posts",
+        "to": "categories"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "posts",
+        "to": "media"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "post_tags",
+        "to": "posts"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "post_tags",
+        "to": "tags"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "comments",
+        "to": "comments"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "comments",
+        "to": "posts"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "comments",
+        "to": "users"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "reactions",
+        "to": "posts"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "reactions",
+        "to": "users"
+      }
+    ],
+    "sql": {
+      "postgresql": "-- Blog\n-- SQL for postgresql, exported from DBTableSketch\n\nCREATE TYPE user_role AS ENUM ('reader', 'author', 'editor', 'admin');\n\nCREATE TYPE post_status AS ENUM ('draft', 'in_review', 'published', 'archived');\n\nCREATE TYPE reaction_kind AS ENUM ('like', 'love', 'insightful');\n\nCREATE TABLE profiles (\n  user_id bigint NOT NULL,\n  display_name varchar(80) NOT NULL,\n  bio text,\n  website varchar(255),\n  avatar_url varchar(500),\n  PRIMARY KEY (user_id)\n);\nCOMMENT ON TABLE profiles IS 'What a person shows in public';\n\nCREATE TABLE users (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  email varchar(255) NOT NULL UNIQUE,\n  password_hash varchar(255) NOT NULL,\n  role user_role NOT NULL DEFAULT 'reader',\n  is_active boolean NOT NULL DEFAULT TRUE,\n  created_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (id)\n);\nCOMMENT ON TABLE users IS 'Everybody with an account';\nCOMMENT ON COLUMN users.email IS 'Used to sign in; stored in lowercase';\n\nCREATE TABLE reactions (\n  post_id bigint NOT NULL,\n  user_id bigint NOT NULL,\n  kind reaction_kind NOT NULL DEFAULT 'like',\n  created_at timestamptz NOT NULL DEFAULT now(),\n  CONSTRAINT reactions_pkey PRIMARY KEY (post_id, user_id)\n);\nCREATE INDEX reactions_user_id_idx ON reactions (user_id);\nCOMMENT ON TABLE reactions IS 'One reaction per person and post';\n\nCREATE TABLE comments (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  parent_id bigint,\n  post_id bigint NOT NULL,\n  author_id bigint NOT NULL,\n  body text NOT NULL,\n  is_approved boolean NOT NULL DEFAULT FALSE,\n  created_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (id),\n  CONSTRAINT comments_body_not_blank CHECK (length(body) > 0)\n);\nCREATE INDEX comments_parent_id_idx ON comments (parent_id);\nCREATE INDEX comments_post_id_created_at_idx ON comments (post_id, created_at);\nCREATE INDEX comments_author_id_idx ON comments (author_id);\nCOMMENT ON TABLE comments IS 'Comments, and answers to them';\nCOMMENT ON COLUMN comments.parent_id IS 'The comment this one answers';\n\nCREATE TABLE posts (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  author_id bigint NOT NULL,\n  category_id bigint,\n  cover_media_id bigint,\n  title varchar(200) NOT NULL,\n  slug varchar(220) NOT NULL UNIQUE,\n  excerpt varchar(300),\n  body text NOT NULL,\n  status post_status NOT NULL DEFAULT 'draft',\n  published_at timestamptz,\n  created_at timestamptz NOT NULL DEFAULT now(),\n  updated_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (id),\n  CONSTRAINT posts_published_has_date CHECK (status <> 'published' OR published_at IS NOT NULL)\n);\nCREATE INDEX posts_author_id_idx ON posts (author_id);\nCREATE INDEX posts_category_id_idx ON posts (category_id);\nCREATE INDEX posts_cover_media_id_idx ON posts (cover_media_id);\nCREATE INDEX posts_status_published_at_idx ON posts (status, published_at DESC);\nCOMMENT ON COLUMN posts.slug IS 'The last part of the post''s address';\n\nCREATE TABLE post_tags (\n  post_id bigint NOT NULL,\n  tag_id bigint NOT NULL,\n  CONSTRAINT post_tags_pkey PRIMARY KEY (post_id, tag_id)\n);\nCREATE INDEX post_tags_tag_id_idx ON post_tags (tag_id);\nCOMMENT ON TABLE post_tags IS 'Which post has which tag';\n\nCREATE TABLE categories (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  name varchar(80) NOT NULL,\n  slug varchar(80) NOT NULL UNIQUE,\n  description text,\n  PRIMARY KEY (id)\n);\nCOMMENT ON TABLE categories IS 'Each post is in one at most';\n\nCREATE TABLE media (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  file_path varchar(500) NOT NULL UNIQUE,\n  alt_text varchar(250) NOT NULL,\n  mime_type varchar(100) NOT NULL,\n  size_bytes integer NOT NULL CHECK (size_bytes > 0),\n  created_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (id)\n);\nCOMMENT ON TABLE media IS 'Pictures that were uploaded';\nCOMMENT ON COLUMN media.alt_text IS 'Read out by screen readers';\n\nCREATE TABLE tags (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  name varchar(50) NOT NULL,\n  slug varchar(50) NOT NULL UNIQUE,\n  PRIMARY KEY (id)\n);\n\nALTER TABLE profiles ADD FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;\nALTER TABLE posts ADD FOREIGN KEY (author_id) REFERENCES users (id) ON DELETE RESTRICT;\nALTER TABLE posts ADD FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE SET NULL;\nALTER TABLE posts ADD FOREIGN KEY (cover_media_id) REFERENCES media (id) ON DELETE SET NULL;\nALTER TABLE post_tags ADD FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE;\nALTER TABLE post_tags ADD FOREIGN KEY (tag_id) REFERENCES tags (id) ON DELETE CASCADE;\nALTER TABLE comments ADD FOREIGN KEY (parent_id) REFERENCES comments (id) ON DELETE CASCADE;\nALTER TABLE comments ADD FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE;\nALTER TABLE comments ADD FOREIGN KEY (author_id) REFERENCES users (id) ON DELETE CASCADE;\nALTER TABLE reactions ADD FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE;\nALTER TABLE reactions ADD FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;\n",
+      "mysql": "-- Blog\n-- SQL for mysql, exported from DBTableSketch\n\nCREATE TABLE `profiles` (\n  `user_id` bigint NOT NULL,\n  `display_name` varchar(80) NOT NULL,\n  `bio` text,\n  `website` varchar(255),\n  `avatar_url` varchar(500),\n  PRIMARY KEY (`user_id`)\n) COMMENT='What a person shows in public';\n\nCREATE TABLE `users` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `email` varchar(255) NOT NULL UNIQUE COMMENT 'Used to sign in; stored in lowercase',\n  `password_hash` varchar(255) NOT NULL,\n  `role` enum('reader', 'author', 'editor', 'admin') NOT NULL DEFAULT 'reader',\n  `is_active` boolean NOT NULL DEFAULT TRUE,\n  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`)\n) COMMENT='Everybody with an account';\n\nCREATE TABLE `reactions` (\n  `post_id` bigint NOT NULL,\n  `user_id` bigint NOT NULL,\n  `kind` enum('like', 'love', 'insightful') NOT NULL DEFAULT 'like',\n  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`post_id`, `user_id`),\n  KEY `reactions_user_id_idx` (`user_id`)\n) COMMENT='One reaction per person and post';\n\nCREATE TABLE `comments` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `parent_id` bigint COMMENT 'The comment this one answers',\n  `post_id` bigint NOT NULL,\n  `author_id` bigint NOT NULL,\n  `body` text NOT NULL,\n  `is_approved` boolean NOT NULL DEFAULT FALSE,\n  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`),\n  CONSTRAINT `comments_body_not_blank` CHECK (length(body) > 0),\n  KEY `comments_parent_id_idx` (`parent_id`),\n  KEY `comments_post_id_created_at_idx` (`post_id`, `created_at`),\n  KEY `comments_author_id_idx` (`author_id`)\n) COMMENT='Comments, and answers to them';\n\nCREATE TABLE `posts` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `author_id` bigint NOT NULL,\n  `category_id` bigint,\n  `cover_media_id` bigint,\n  `title` varchar(200) NOT NULL,\n  `slug` varchar(220) NOT NULL UNIQUE COMMENT 'The last part of the post''s address',\n  `excerpt` varchar(300),\n  `body` text NOT NULL,\n  `status` enum('draft', 'in_review', 'published', 'archived') NOT NULL DEFAULT 'draft',\n  `published_at` datetime,\n  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`),\n  CONSTRAINT `posts_published_has_date` CHECK (status <> 'published' OR published_at IS NOT NULL),\n  KEY `posts_author_id_idx` (`author_id`),\n  KEY `posts_category_id_idx` (`category_id`),\n  KEY `posts_cover_media_id_idx` (`cover_media_id`),\n  KEY `posts_status_published_at_idx` (`status`, `published_at` DESC)\n);\n\nCREATE TABLE `post_tags` (\n  `post_id` bigint NOT NULL,\n  `tag_id` bigint NOT NULL,\n  PRIMARY KEY (`post_id`, `tag_id`),\n  KEY `post_tags_tag_id_idx` (`tag_id`)\n) COMMENT='Which post has which tag';\n\nCREATE TABLE `categories` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `name` varchar(80) NOT NULL,\n  `slug` varchar(80) NOT NULL UNIQUE,\n  `description` text,\n  PRIMARY KEY (`id`)\n) COMMENT='Each post is in one at most';\n\nCREATE TABLE `media` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `file_path` varchar(500) NOT NULL UNIQUE,\n  `alt_text` varchar(250) NOT NULL COMMENT 'Read out by screen readers',\n  `mime_type` varchar(100) NOT NULL,\n  `size_bytes` int NOT NULL CHECK (size_bytes > 0),\n  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`)\n) COMMENT='Pictures that were uploaded';\n\nCREATE TABLE `tags` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `name` varchar(50) NOT NULL,\n  `slug` varchar(50) NOT NULL UNIQUE,\n  PRIMARY KEY (`id`)\n);\n\nALTER TABLE `profiles` ADD FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;\nALTER TABLE `posts` ADD FOREIGN KEY (`author_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT;\nALTER TABLE `posts` ADD FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE SET NULL;\nALTER TABLE `posts` ADD FOREIGN KEY (`cover_media_id`) REFERENCES `media` (`id`) ON DELETE SET NULL;\nALTER TABLE `post_tags` ADD FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`) ON DELETE CASCADE;\nALTER TABLE `post_tags` ADD FOREIGN KEY (`tag_id`) REFERENCES `tags` (`id`) ON DELETE CASCADE;\nALTER TABLE `comments` ADD FOREIGN KEY (`parent_id`) REFERENCES `comments` (`id`) ON DELETE CASCADE;\nALTER TABLE `comments` ADD FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`) ON DELETE CASCADE;\nALTER TABLE `comments` ADD FOREIGN KEY (`author_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;\nALTER TABLE `reactions` ADD FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`) ON DELETE CASCADE;\nALTER TABLE `reactions` ADD FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;\n"
+    }
+  },
+  {
+    "id": "project-tracker",
+    "name": "Team project tracker",
+    "dialect": "postgresql",
+    "picture": {
+      "width": 1570,
+      "height": 1112
+    },
+    "tables": [
+      {
+        "name": "members",
+        "group": "People",
+        "comment": "Everybody in the team"
+      },
+      {
+        "name": "project_members",
+        "group": "People",
+        "comment": "Which member is in which project"
+      },
+      {
+        "name": "comments",
+        "group": "Activity",
+        "comment": ""
+      },
+      {
+        "name": "time_entries",
+        "group": "Activity",
+        "comment": "Hours that were worked on a task"
+      },
+      {
+        "name": "attachments",
+        "group": "Activity",
+        "comment": "Files on a task"
+      },
+      {
+        "name": "projects",
+        "group": "Projects",
+        "comment": ""
+      },
+      {
+        "name": "tasks",
+        "group": "Projects",
+        "comment": "Tasks, and the subtasks under them"
+      },
+      {
+        "name": "milestones",
+        "group": "Projects",
+        "comment": "A date that several tasks work towards"
+      },
+      {
+        "name": "labels",
+        "group": "Projects",
+        "comment": "Each project has labels of its own"
+      },
+      {
+        "name": "task_labels",
+        "group": "Projects",
+        "comment": "Which task has which label"
+      }
+    ],
+    "relationships": [
+      {
+        "kind": "many_to_one",
+        "from": "project_members",
+        "to": "projects"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "project_members",
+        "to": "members"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "milestones",
+        "to": "projects"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "labels",
+        "to": "projects"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "tasks",
+        "to": "projects"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "tasks",
+        "to": "tasks"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "tasks",
+        "to": "milestones"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "tasks",
+        "to": "project_members"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "task_labels",
+        "to": "tasks"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "task_labels",
+        "to": "labels"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "comments",
+        "to": "tasks"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "comments",
+        "to": "members"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "time_entries",
+        "to": "tasks"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "time_entries",
+        "to": "members"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "attachments",
+        "to": "tasks"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "attachments",
+        "to": "members"
+      }
+    ],
+    "sql": {
+      "postgresql": "-- Team project tracker\n-- SQL for postgresql, exported from DBTableSketch\n\nCREATE TYPE project_role AS ENUM ('viewer', 'member', 'owner');\n\nCREATE TYPE task_status AS ENUM ('to_do', 'in_progress', 'in_review', 'done');\n\nCREATE TYPE task_priority AS ENUM ('low', 'normal', 'high', 'urgent');\n\nCREATE TABLE members (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  email varchar(255) NOT NULL UNIQUE,\n  full_name varchar(120) NOT NULL,\n  job_title varchar(80),\n  time_zone varchar(50) NOT NULL DEFAULT 'UTC',\n  joined_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (id)\n);\nCOMMENT ON TABLE members IS 'Everybody in the team';\nCOMMENT ON COLUMN members.time_zone IS 'Such as Europe/Berlin';\n\nCREATE TABLE project_members (\n  project_id bigint NOT NULL,\n  member_id bigint NOT NULL,\n  role project_role NOT NULL DEFAULT 'member',\n  added_at timestamptz NOT NULL DEFAULT now(),\n  CONSTRAINT project_members_pkey PRIMARY KEY (project_id, member_id)\n);\nCREATE INDEX project_members_member_id_idx ON project_members (member_id);\nCOMMENT ON TABLE project_members IS 'Which member is in which project';\n\nCREATE TABLE comments (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  task_id bigint NOT NULL,\n  author_id bigint NOT NULL,\n  body text NOT NULL,\n  created_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (id),\n  CONSTRAINT comments_body_not_blank CHECK (length(body) > 0)\n);\nCREATE INDEX comments_task_id_created_at_idx ON comments (task_id, created_at);\nCREATE INDEX comments_author_id_idx ON comments (author_id);\n\nCREATE TABLE time_entries (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  task_id bigint NOT NULL,\n  member_id bigint NOT NULL,\n  worked_on date NOT NULL,\n  minutes integer NOT NULL CHECK (minutes BETWEEN 1 AND 1440),\n  description varchar(250),\n  PRIMARY KEY (id)\n);\nCREATE INDEX time_entries_task_id_idx ON time_entries (task_id);\nCREATE INDEX time_entries_member_id_worked_on_idx ON time_entries (member_id, worked_on);\nCOMMENT ON TABLE time_entries IS 'Hours that were worked on a task';\nCOMMENT ON COLUMN time_entries.minutes IS 'A day has 1440 minutes';\n\nCREATE TABLE attachments (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  task_id bigint NOT NULL,\n  uploaded_by_id bigint NOT NULL,\n  file_name varchar(255) NOT NULL,\n  file_path varchar(500) NOT NULL UNIQUE,\n  size_bytes bigint NOT NULL CHECK (size_bytes > 0),\n  uploaded_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (id)\n);\nCREATE INDEX attachments_task_id_idx ON attachments (task_id);\nCREATE INDEX attachments_uploaded_by_id_idx ON attachments (uploaded_by_id);\nCOMMENT ON TABLE attachments IS 'Files on a task';\n\nCREATE TABLE projects (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  key varchar(10) NOT NULL UNIQUE,\n  name varchar(120) NOT NULL,\n  description text,\n  is_archived boolean NOT NULL DEFAULT FALSE,\n  created_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (id)\n);\nCOMMENT ON COLUMN projects.key IS 'Stands in front of a task''s number, as in WEB-12';\n\nCREATE TABLE tasks (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  project_id bigint NOT NULL,\n  parent_id bigint,\n  milestone_id bigint,\n  assignee_id bigint,\n  number integer NOT NULL,\n  title varchar(200) NOT NULL,\n  description text,\n  status task_status NOT NULL DEFAULT 'to_do',\n  priority task_priority NOT NULL DEFAULT 'normal',\n  estimate_hours numeric(5, 1) CHECK (estimate_hours > 0),\n  due_on date,\n  created_at timestamptz NOT NULL DEFAULT now(),\n  completed_at timestamptz,\n  PRIMARY KEY (id),\n  CONSTRAINT tasks_not_its_own_parent CHECK (parent_id <> id),\n  CONSTRAINT tasks_done_has_date CHECK (status <> 'done' OR completed_at IS NOT NULL)\n);\nCREATE UNIQUE INDEX tasks_project_id_number_key ON tasks (project_id, number);\nCREATE INDEX tasks_parent_id_idx ON tasks (parent_id);\nCREATE INDEX tasks_milestone_id_idx ON tasks (milestone_id);\nCREATE INDEX tasks_assignee_id_status_idx ON tasks (assignee_id, status);\nCOMMENT ON TABLE tasks IS 'Tasks, and the subtasks under them';\nCOMMENT ON COLUMN tasks.parent_id IS 'The task this one is a part of';\nCOMMENT ON COLUMN tasks.assignee_id IS 'A member of the same project';\nCOMMENT ON COLUMN tasks.number IS 'Counts from 1 in each project';\n\nCREATE TABLE milestones (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  project_id bigint NOT NULL,\n  name varchar(120) NOT NULL,\n  due_on date,\n  reached_at timestamptz,\n  PRIMARY KEY (id)\n);\nCREATE INDEX milestones_project_id_idx ON milestones (project_id);\nCOMMENT ON TABLE milestones IS 'A date that several tasks work towards';\n\nCREATE TABLE labels (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  project_id bigint NOT NULL,\n  name varchar(50) NOT NULL,\n  color char(7) NOT NULL DEFAULT '#64748b' CHECK (color LIKE '#______'),\n  PRIMARY KEY (id)\n);\nCREATE UNIQUE INDEX labels_project_id_name_key ON labels (project_id, name);\nCOMMENT ON TABLE labels IS 'Each project has labels of its own';\n\nCREATE TABLE task_labels (\n  task_id bigint NOT NULL,\n  label_id bigint NOT NULL,\n  CONSTRAINT task_labels_pkey PRIMARY KEY (task_id, label_id)\n);\nCREATE INDEX task_labels_label_id_idx ON task_labels (label_id);\nCOMMENT ON TABLE task_labels IS 'Which task has which label';\n\nALTER TABLE project_members ADD FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE;\nALTER TABLE project_members ADD FOREIGN KEY (member_id) REFERENCES members (id) ON DELETE CASCADE;\nALTER TABLE milestones ADD FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE;\nALTER TABLE labels ADD FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE;\nALTER TABLE tasks ADD FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE;\nALTER TABLE tasks ADD FOREIGN KEY (parent_id) REFERENCES tasks (id) ON DELETE CASCADE;\nALTER TABLE tasks ADD FOREIGN KEY (milestone_id) REFERENCES milestones (id) ON DELETE SET NULL;\nALTER TABLE tasks ADD CONSTRAINT tasks_assignee_fkey FOREIGN KEY (assignee_id, project_id) REFERENCES project_members (member_id, project_id);\nALTER TABLE task_labels ADD FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE;\nALTER TABLE task_labels ADD FOREIGN KEY (label_id) REFERENCES labels (id) ON DELETE CASCADE;\nALTER TABLE comments ADD FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE;\nALTER TABLE comments ADD FOREIGN KEY (author_id) REFERENCES members (id) ON DELETE RESTRICT;\nALTER TABLE time_entries ADD FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE;\nALTER TABLE time_entries ADD FOREIGN KEY (member_id) REFERENCES members (id) ON DELETE RESTRICT;\nALTER TABLE attachments ADD FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE;\nALTER TABLE attachments ADD FOREIGN KEY (uploaded_by_id) REFERENCES members (id) ON DELETE RESTRICT;\n",
+      "mysql": "-- Team project tracker\n-- SQL for mysql, exported from DBTableSketch\n\nCREATE TABLE `members` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `email` varchar(255) NOT NULL UNIQUE,\n  `full_name` varchar(120) NOT NULL,\n  `job_title` varchar(80),\n  `time_zone` varchar(50) NOT NULL DEFAULT 'UTC' COMMENT 'Such as Europe/Berlin',\n  `joined_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`)\n) COMMENT='Everybody in the team';\n\nCREATE TABLE `project_members` (\n  `project_id` bigint NOT NULL,\n  `member_id` bigint NOT NULL,\n  `role` enum('viewer', 'member', 'owner') NOT NULL DEFAULT 'member',\n  `added_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`project_id`, `member_id`),\n  KEY `project_members_member_id_idx` (`member_id`)\n) COMMENT='Which member is in which project';\n\nCREATE TABLE `comments` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `task_id` bigint NOT NULL,\n  `author_id` bigint NOT NULL,\n  `body` text NOT NULL,\n  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`),\n  CONSTRAINT `comments_body_not_blank` CHECK (length(body) > 0),\n  KEY `comments_task_id_created_at_idx` (`task_id`, `created_at`),\n  KEY `comments_author_id_idx` (`author_id`)\n);\n\nCREATE TABLE `time_entries` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `task_id` bigint NOT NULL,\n  `member_id` bigint NOT NULL,\n  `worked_on` date NOT NULL,\n  `minutes` int NOT NULL CHECK (minutes BETWEEN 1 AND 1440) COMMENT 'A day has 1440 minutes',\n  `description` varchar(250),\n  PRIMARY KEY (`id`),\n  KEY `time_entries_task_id_idx` (`task_id`),\n  KEY `time_entries_member_id_worked_on_idx` (`member_id`, `worked_on`)\n) COMMENT='Hours that were worked on a task';\n\nCREATE TABLE `attachments` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `task_id` bigint NOT NULL,\n  `uploaded_by_id` bigint NOT NULL,\n  `file_name` varchar(255) NOT NULL,\n  `file_path` varchar(500) NOT NULL UNIQUE,\n  `size_bytes` bigint NOT NULL CHECK (size_bytes > 0),\n  `uploaded_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`),\n  KEY `attachments_task_id_idx` (`task_id`),\n  KEY `attachments_uploaded_by_id_idx` (`uploaded_by_id`)\n) COMMENT='Files on a task';\n\nCREATE TABLE `projects` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `key` varchar(10) NOT NULL UNIQUE COMMENT 'Stands in front of a task''s number, as in WEB-12',\n  `name` varchar(120) NOT NULL,\n  `description` text,\n  `is_archived` boolean NOT NULL DEFAULT FALSE,\n  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`)\n);\n\n-- The check tasks_not_its_own_parent (parent_id <> id) names the AUTO_INCREMENT column id, which MySQL refuses, so it is not written\nCREATE TABLE `tasks` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `project_id` bigint NOT NULL,\n  `parent_id` bigint COMMENT 'The task this one is a part of',\n  `milestone_id` bigint,\n  `assignee_id` bigint COMMENT 'A member of the same project',\n  `number` int NOT NULL COMMENT 'Counts from 1 in each project',\n  `title` varchar(200) NOT NULL,\n  `description` text,\n  `status` enum('to_do', 'in_progress', 'in_review', 'done') NOT NULL DEFAULT 'to_do',\n  `priority` enum('low', 'normal', 'high', 'urgent') NOT NULL DEFAULT 'normal',\n  `estimate_hours` numeric(5, 1) CHECK (estimate_hours > 0),\n  `due_on` date,\n  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `completed_at` datetime,\n  PRIMARY KEY (`id`),\n  CONSTRAINT `tasks_done_has_date` CHECK (status <> 'done' OR completed_at IS NOT NULL),\n  UNIQUE KEY `tasks_project_id_number_key` (`project_id`, `number`),\n  KEY `tasks_parent_id_idx` (`parent_id`),\n  KEY `tasks_milestone_id_idx` (`milestone_id`),\n  KEY `tasks_assignee_id_status_idx` (`assignee_id`, `status`)\n) COMMENT='Tasks, and the subtasks under them';\n\nCREATE TABLE `milestones` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `project_id` bigint NOT NULL,\n  `name` varchar(120) NOT NULL,\n  `due_on` date,\n  `reached_at` datetime,\n  PRIMARY KEY (`id`),\n  KEY `milestones_project_id_idx` (`project_id`)\n) COMMENT='A date that several tasks work towards';\n\nCREATE TABLE `labels` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `project_id` bigint NOT NULL,\n  `name` varchar(50) NOT NULL,\n  `color` char(7) NOT NULL DEFAULT '#64748b' CHECK (color LIKE '#______'),\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `labels_project_id_name_key` (`project_id`, `name`)\n) COMMENT='Each project has labels of its own';\n\nCREATE TABLE `task_labels` (\n  `task_id` bigint NOT NULL,\n  `label_id` bigint NOT NULL,\n  PRIMARY KEY (`task_id`, `label_id`),\n  KEY `task_labels_label_id_idx` (`label_id`)\n) COMMENT='Which task has which label';\n\nALTER TABLE `project_members` ADD FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`) ON DELETE CASCADE;\nALTER TABLE `project_members` ADD FOREIGN KEY (`member_id`) REFERENCES `members` (`id`) ON DELETE CASCADE;\nALTER TABLE `milestones` ADD FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`) ON DELETE CASCADE;\nALTER TABLE `labels` ADD FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`) ON DELETE CASCADE;\nALTER TABLE `tasks` ADD FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`) ON DELETE CASCADE;\nALTER TABLE `tasks` ADD FOREIGN KEY (`parent_id`) REFERENCES `tasks` (`id`) ON DELETE CASCADE;\nALTER TABLE `tasks` ADD FOREIGN KEY (`milestone_id`) REFERENCES `milestones` (`id`) ON DELETE SET NULL;\nALTER TABLE `tasks` ADD CONSTRAINT `tasks_assignee_fkey` FOREIGN KEY (`project_id`, `assignee_id`) REFERENCES `project_members` (`project_id`, `member_id`);\nALTER TABLE `task_labels` ADD FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON DELETE CASCADE;\nALTER TABLE `task_labels` ADD FOREIGN KEY (`label_id`) REFERENCES `labels` (`id`) ON DELETE CASCADE;\nALTER TABLE `comments` ADD FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON DELETE CASCADE;\nALTER TABLE `comments` ADD FOREIGN KEY (`author_id`) REFERENCES `members` (`id`) ON DELETE RESTRICT;\nALTER TABLE `time_entries` ADD FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON DELETE CASCADE;\nALTER TABLE `time_entries` ADD FOREIGN KEY (`member_id`) REFERENCES `members` (`id`) ON DELETE RESTRICT;\nALTER TABLE `attachments` ADD FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON DELETE CASCADE;\nALTER TABLE `attachments` ADD FOREIGN KEY (`uploaded_by_id`) REFERENCES `members` (`id`) ON DELETE RESTRICT;\n"
+    }
+  },
+  {
+    "id": "booking",
+    "name": "Booking",
+    "dialect": "postgresql",
+    "picture": {
+      "width": 1550,
+      "height": 786
+    },
+    "tables": [
+      {
+        "name": "places",
+        "group": "Places",
+        "comment": "A hotel, a guest house or a holiday home"
+      },
+      {
+        "name": "room_type_amenities",
+        "group": "Places",
+        "comment": "What each type of room has"
+      },
+      {
+        "name": "amenities",
+        "group": "Places",
+        "comment": ""
+      },
+      {
+        "name": "room_types",
+        "group": "Places",
+        "comment": "Rooms of one type have the same beds and price"
+      },
+      {
+        "name": "rooms",
+        "group": "Places",
+        "comment": "The rooms themselves, each with a number on its door"
+      },
+      {
+        "name": "bookings",
+        "group": "Bookings",
+        "comment": ""
+      },
+      {
+        "name": "guests",
+        "group": "Bookings",
+        "comment": "The person who books, not everybody who stays"
+      },
+      {
+        "name": "payments",
+        "group": "Bookings",
+        "comment": "A deposit and the rest are two rows"
+      },
+      {
+        "name": "reviews",
+        "group": "Bookings",
+        "comment": "One review for each stay"
+      }
+    ],
+    "relationships": [
+      {
+        "kind": "many_to_one",
+        "from": "room_types",
+        "to": "places"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "room_type_amenities",
+        "to": "room_types"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "room_type_amenities",
+        "to": "amenities"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "rooms",
+        "to": "room_types"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "bookings",
+        "to": "rooms"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "bookings",
+        "to": "guests"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "payments",
+        "to": "bookings"
+      },
+      {
+        "kind": "one_to_one",
+        "from": "reviews",
+        "to": "bookings"
+      }
+    ],
+    "sql": {
+      "postgresql": "-- Booking\n-- SQL for postgresql, exported from DBTableSketch\n\nCREATE TYPE booking_status AS ENUM ('requested', 'confirmed', 'checked_in', 'checked_out', 'cancelled');\n\nCREATE TYPE payment_method AS ENUM ('card', 'bank_transfer', 'cash');\n\nCREATE TYPE payment_status AS ENUM ('open', 'paid', 'failed', 'refunded');\n\nCREATE TABLE places (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  name varchar(120) NOT NULL,\n  street varchar(160) NOT NULL,\n  city varchar(80) NOT NULL,\n  country_code char(2) NOT NULL,\n  check_in_from time NOT NULL DEFAULT '15:00',\n  check_out_until time NOT NULL DEFAULT '11:00',\n  PRIMARY KEY (id)\n);\nCREATE INDEX places_country_code_city_idx ON places (country_code, city);\nCOMMENT ON TABLE places IS 'A hotel, a guest house or a holiday home';\n\nCREATE TABLE room_type_amenities (\n  room_type_id bigint NOT NULL,\n  amenity_id bigint NOT NULL,\n  CONSTRAINT room_type_amenities_pkey PRIMARY KEY (room_type_id, amenity_id)\n);\nCREATE INDEX room_type_amenities_amenity_id_idx ON room_type_amenities (amenity_id);\nCOMMENT ON TABLE room_type_amenities IS 'What each type of room has';\n\nCREATE TABLE amenities (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  name varchar(60) NOT NULL UNIQUE,\n  PRIMARY KEY (id)\n);\n\nCREATE TABLE room_types (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  place_id bigint NOT NULL,\n  name varchar(80) NOT NULL,\n  description text,\n  maximum_guests smallint NOT NULL DEFAULT 2 CHECK (maximum_guests > 0),\n  price_per_night numeric(8, 2) NOT NULL CHECK (price_per_night >= 0),\n  is_bookable boolean NOT NULL DEFAULT TRUE,\n  PRIMARY KEY (id)\n);\nCREATE UNIQUE INDEX room_types_place_id_name_key ON room_types (place_id, name);\nCOMMENT ON TABLE room_types IS 'Rooms of one type have the same beds and price';\n\nCREATE TABLE rooms (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  room_type_id bigint NOT NULL,\n  room_number varchar(10) NOT NULL,\n  floor smallint NOT NULL DEFAULT 0,\n  is_out_of_order boolean NOT NULL DEFAULT FALSE,\n  PRIMARY KEY (id)\n);\nCREATE UNIQUE INDEX rooms_room_type_id_room_number_key ON rooms (room_type_id, room_number);\nCOMMENT ON TABLE rooms IS 'The rooms themselves, each with a number on its door';\n\nCREATE TABLE bookings (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  code varchar(12) NOT NULL UNIQUE,\n  room_id bigint NOT NULL,\n  guest_id bigint NOT NULL,\n  arrives_on date NOT NULL,\n  leaves_on date NOT NULL,\n  guest_count smallint NOT NULL DEFAULT 1 CHECK (guest_count > 0),\n  status booking_status NOT NULL DEFAULT 'requested',\n  total_amount numeric(10, 2) NOT NULL CHECK (total_amount >= 0),\n  special_request text,\n  booked_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (id),\n  CONSTRAINT bookings_at_least_one_night CHECK (leaves_on > arrives_on)\n);\nCREATE INDEX bookings_room_id_arrives_on_idx ON bookings (room_id, arrives_on);\nCREATE INDEX bookings_guest_id_idx ON bookings (guest_id);\nCOMMENT ON COLUMN bookings.code IS 'What the guest shows on arrival';\nCOMMENT ON COLUMN bookings.leaves_on IS 'The morning after the last night';\n\nCREATE TABLE guests (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  full_name varchar(120) NOT NULL,\n  email varchar(255) NOT NULL UNIQUE,\n  phone varchar(30),\n  country_code char(2),\n  created_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (id)\n);\nCOMMENT ON TABLE guests IS 'The person who books, not everybody who stays';\n\nCREATE TABLE payments (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  booking_id bigint NOT NULL,\n  method payment_method NOT NULL,\n  status payment_status NOT NULL DEFAULT 'open',\n  amount numeric(10, 2) NOT NULL CHECK (amount > 0),\n  paid_at timestamptz,\n  PRIMARY KEY (id)\n);\nCREATE INDEX payments_booking_id_idx ON payments (booking_id);\nCOMMENT ON TABLE payments IS 'A deposit and the rest are two rows';\n\nCREATE TABLE reviews (\n  id bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  booking_id bigint NOT NULL UNIQUE,\n  rating smallint NOT NULL CHECK (rating BETWEEN 1 AND 5),\n  body text,\n  created_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (id)\n);\nCOMMENT ON TABLE reviews IS 'One review for each stay';\nCOMMENT ON COLUMN reviews.rating IS 'One to five stars';\n\nALTER TABLE room_types ADD FOREIGN KEY (place_id) REFERENCES places (id) ON DELETE CASCADE;\nALTER TABLE room_type_amenities ADD FOREIGN KEY (room_type_id) REFERENCES room_types (id) ON DELETE CASCADE;\nALTER TABLE room_type_amenities ADD FOREIGN KEY (amenity_id) REFERENCES amenities (id) ON DELETE CASCADE;\nALTER TABLE rooms ADD FOREIGN KEY (room_type_id) REFERENCES room_types (id) ON DELETE RESTRICT;\nALTER TABLE bookings ADD FOREIGN KEY (room_id) REFERENCES rooms (id) ON DELETE RESTRICT;\nALTER TABLE bookings ADD FOREIGN KEY (guest_id) REFERENCES guests (id) ON DELETE RESTRICT;\nALTER TABLE payments ADD FOREIGN KEY (booking_id) REFERENCES bookings (id) ON DELETE RESTRICT;\nALTER TABLE reviews ADD FOREIGN KEY (booking_id) REFERENCES bookings (id) ON DELETE CASCADE;\n",
+      "mysql": "-- Booking\n-- SQL for mysql, exported from DBTableSketch\n\nCREATE TABLE `places` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `name` varchar(120) NOT NULL,\n  `street` varchar(160) NOT NULL,\n  `city` varchar(80) NOT NULL,\n  `country_code` char(2) NOT NULL,\n  `check_in_from` time NOT NULL DEFAULT '15:00',\n  `check_out_until` time NOT NULL DEFAULT '11:00',\n  PRIMARY KEY (`id`),\n  KEY `places_country_code_city_idx` (`country_code`, `city`)\n) COMMENT='A hotel, a guest house or a holiday home';\n\nCREATE TABLE `room_type_amenities` (\n  `room_type_id` bigint NOT NULL,\n  `amenity_id` bigint NOT NULL,\n  PRIMARY KEY (`room_type_id`, `amenity_id`),\n  KEY `room_type_amenities_amenity_id_idx` (`amenity_id`)\n) COMMENT='What each type of room has';\n\nCREATE TABLE `amenities` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `name` varchar(60) NOT NULL UNIQUE,\n  PRIMARY KEY (`id`)\n);\n\nCREATE TABLE `room_types` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `place_id` bigint NOT NULL,\n  `name` varchar(80) NOT NULL,\n  `description` text,\n  `maximum_guests` smallint NOT NULL DEFAULT 2 CHECK (maximum_guests > 0),\n  `price_per_night` numeric(8, 2) NOT NULL CHECK (price_per_night >= 0),\n  `is_bookable` boolean NOT NULL DEFAULT TRUE,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `room_types_place_id_name_key` (`place_id`, `name`)\n) COMMENT='Rooms of one type have the same beds and price';\n\nCREATE TABLE `rooms` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `room_type_id` bigint NOT NULL,\n  `room_number` varchar(10) NOT NULL,\n  `floor` smallint NOT NULL DEFAULT 0,\n  `is_out_of_order` boolean NOT NULL DEFAULT FALSE,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `rooms_room_type_id_room_number_key` (`room_type_id`, `room_number`)\n) COMMENT='The rooms themselves, each with a number on its door';\n\nCREATE TABLE `bookings` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `code` varchar(12) NOT NULL UNIQUE COMMENT 'What the guest shows on arrival',\n  `room_id` bigint NOT NULL,\n  `guest_id` bigint NOT NULL,\n  `arrives_on` date NOT NULL,\n  `leaves_on` date NOT NULL COMMENT 'The morning after the last night',\n  `guest_count` smallint NOT NULL DEFAULT 1 CHECK (guest_count > 0),\n  `status` enum('requested', 'confirmed', 'checked_in', 'checked_out', 'cancelled') NOT NULL DEFAULT 'requested',\n  `total_amount` numeric(10, 2) NOT NULL CHECK (total_amount >= 0),\n  `special_request` text,\n  `booked_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`),\n  CONSTRAINT `bookings_at_least_one_night` CHECK (leaves_on > arrives_on),\n  KEY `bookings_room_id_arrives_on_idx` (`room_id`, `arrives_on`),\n  KEY `bookings_guest_id_idx` (`guest_id`)\n);\n\nCREATE TABLE `guests` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `full_name` varchar(120) NOT NULL,\n  `email` varchar(255) NOT NULL UNIQUE,\n  `phone` varchar(30),\n  `country_code` char(2),\n  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`)\n) COMMENT='The person who books, not everybody who stays';\n\nCREATE TABLE `payments` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `booking_id` bigint NOT NULL,\n  `method` enum('card', 'bank_transfer', 'cash') NOT NULL,\n  `status` enum('open', 'paid', 'failed', 'refunded') NOT NULL DEFAULT 'open',\n  `amount` numeric(10, 2) NOT NULL CHECK (amount > 0),\n  `paid_at` datetime,\n  PRIMARY KEY (`id`),\n  KEY `payments_booking_id_idx` (`booking_id`)\n) COMMENT='A deposit and the rest are two rows';\n\nCREATE TABLE `reviews` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `booking_id` bigint NOT NULL UNIQUE,\n  `rating` smallint NOT NULL CHECK (rating BETWEEN 1 AND 5) COMMENT 'One to five stars',\n  `body` text,\n  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`)\n) COMMENT='One review for each stay';\n\nALTER TABLE `room_types` ADD FOREIGN KEY (`place_id`) REFERENCES `places` (`id`) ON DELETE CASCADE;\nALTER TABLE `room_type_amenities` ADD FOREIGN KEY (`room_type_id`) REFERENCES `room_types` (`id`) ON DELETE CASCADE;\nALTER TABLE `room_type_amenities` ADD FOREIGN KEY (`amenity_id`) REFERENCES `amenities` (`id`) ON DELETE CASCADE;\nALTER TABLE `rooms` ADD FOREIGN KEY (`room_type_id`) REFERENCES `room_types` (`id`) ON DELETE RESTRICT;\nALTER TABLE `bookings` ADD FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`) ON DELETE RESTRICT;\nALTER TABLE `bookings` ADD FOREIGN KEY (`guest_id`) REFERENCES `guests` (`id`) ON DELETE RESTRICT;\nALTER TABLE `payments` ADD FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE RESTRICT;\nALTER TABLE `reviews` ADD FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE;\n"
+    }
+  },
+  {
+    "id": "school",
+    "name": "School",
+    "dialect": "mysql",
+    "picture": {
+      "width": 1900,
+      "height": 824
+    },
+    "tables": [
+      {
+        "name": "departments",
+        "group": "Teaching",
+        "comment": ""
+      },
+      {
+        "name": "teachers",
+        "group": "Teaching",
+        "comment": ""
+      },
+      {
+        "name": "courses",
+        "group": "Teaching",
+        "comment": "What is taught; a class is a course in one term"
+      },
+      {
+        "name": "terms",
+        "group": "Classes",
+        "comment": ""
+      },
+      {
+        "name": "classes",
+        "group": "Classes",
+        "comment": "A course in one term, with its teacher and room"
+      },
+      {
+        "name": "assessments",
+        "group": "Classes",
+        "comment": "Everything in a class that gets a grade"
+      },
+      {
+        "name": "enrolments",
+        "group": "Students",
+        "comment": "Which student is in which class"
+      },
+      {
+        "name": "grades",
+        "group": "Students",
+        "comment": "The points of a student in one assessment"
+      },
+      {
+        "name": "students",
+        "group": "Students",
+        "comment": ""
+      },
+      {
+        "name": "guardians",
+        "group": "Students",
+        "comment": "Whom the school calls"
+      }
+    ],
+    "relationships": [
+      {
+        "kind": "many_to_one",
+        "from": "teachers",
+        "to": "departments"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "courses",
+        "to": "departments"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "classes",
+        "to": "courses"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "classes",
+        "to": "terms"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "classes",
+        "to": "teachers"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "assessments",
+        "to": "classes"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "enrolments",
+        "to": "students"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "enrolments",
+        "to": "classes"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "grades",
+        "to": "assessments"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "grades",
+        "to": "students"
+      },
+      {
+        "kind": "many_to_one",
+        "from": "guardians",
+        "to": "students"
+      }
+    ],
+    "sql": {
+      "postgresql": "-- School\n-- SQL for postgresql, exported from DBTableSketch\n\nCREATE TYPE classes_weekday AS ENUM ('monday', 'tuesday', 'wednesday', 'thursday', 'friday');\n\nCREATE TYPE assessments_kind AS ENUM ('test', 'essay', 'project', 'exam');\n\nCREATE TYPE enrolments_status AS ENUM ('active', 'completed', 'withdrawn');\n\nCREATE TYPE guardians_relation AS ENUM ('parent', 'grandparent', 'other');\n\nCREATE TABLE departments (\n  id integer NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  name varchar(80) NOT NULL UNIQUE,\n  office varchar(40),\n  PRIMARY KEY (id)\n);\n\nCREATE TABLE teachers (\n  id integer NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  department_id integer NOT NULL,\n  first_name varchar(60) NOT NULL,\n  last_name varchar(60) NOT NULL,\n  email varchar(255) NOT NULL UNIQUE,\n  hired_on date NOT NULL,\n  is_active boolean NOT NULL DEFAULT TRUE,\n  PRIMARY KEY (id)\n);\nCREATE INDEX teachers_department_id_index ON teachers (department_id);\n\nCREATE TABLE courses (\n  id integer NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  department_id integer NOT NULL,\n  code varchar(12) NOT NULL UNIQUE,\n  title varchar(120) NOT NULL,\n  description text,\n  credits smallint NOT NULL DEFAULT 3 CHECK (credits > 0),\n  PRIMARY KEY (id)\n);\nCREATE INDEX courses_department_id_index ON courses (department_id);\nCOMMENT ON TABLE courses IS 'What is taught; a class is a course in one term';\nCOMMENT ON COLUMN courses.code IS 'Such as BIO-1';\n\nCREATE TABLE terms (\n  id integer NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  name varchar(40) NOT NULL UNIQUE,\n  starts_on date NOT NULL,\n  ends_on date NOT NULL,\n  PRIMARY KEY (id),\n  CONSTRAINT terms_end_after_start CHECK (ends_on > starts_on)\n);\n\nCREATE TABLE classes (\n  id integer NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  course_id integer NOT NULL,\n  term_id integer NOT NULL,\n  teacher_id integer NOT NULL,\n  room varchar(20),\n  weekday classes_weekday NOT NULL,\n  starts_at time NOT NULL,\n  maximum_students smallint NOT NULL DEFAULT 25,\n  PRIMARY KEY (id)\n);\nCREATE INDEX classes_course_id_term_id_index ON classes (course_id, term_id);\nCREATE INDEX classes_term_id_index ON classes (term_id);\nCREATE INDEX classes_teacher_id_index ON classes (teacher_id);\nCOMMENT ON TABLE classes IS 'A course in one term, with its teacher and room';\n\nCREATE TABLE assessments (\n  id integer NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  class_id integer NOT NULL,\n  title varchar(120) NOT NULL,\n  kind assessments_kind NOT NULL DEFAULT 'test',\n  maximum_points decimal(5, 2) NOT NULL DEFAULT 100,\n  due_on date NOT NULL,\n  PRIMARY KEY (id)\n);\nCREATE INDEX assessments_class_id_index ON assessments (class_id);\nCOMMENT ON TABLE assessments IS 'Everything in a class that gets a grade';\n\nCREATE TABLE enrolments (\n  student_id integer NOT NULL,\n  class_id integer NOT NULL,\n  status enrolments_status NOT NULL DEFAULT 'active',\n  enrolled_at timestamptz NOT NULL DEFAULT now(),\n  CONSTRAINT enrolments_primary PRIMARY KEY (student_id, class_id)\n);\nCREATE INDEX enrolments_class_id_index ON enrolments (class_id);\nCOMMENT ON TABLE enrolments IS 'Which student is in which class';\n\nCREATE TABLE grades (\n  assessment_id integer NOT NULL,\n  student_id integer NOT NULL,\n  points decimal(5, 2) NOT NULL CHECK (points >= 0),\n  feedback text,\n  graded_at timestamptz NOT NULL DEFAULT now(),\n  CONSTRAINT grades_primary PRIMARY KEY (assessment_id, student_id)\n);\nCREATE INDEX grades_student_id_index ON grades (student_id);\nCOMMENT ON TABLE grades IS 'The points of a student in one assessment';\n\nCREATE TABLE students (\n  id integer NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  student_number varchar(12) NOT NULL UNIQUE,\n  first_name varchar(60) NOT NULL,\n  last_name varchar(60) NOT NULL,\n  email varchar(255) UNIQUE,\n  born_on date NOT NULL,\n  enrolled_on date NOT NULL,\n  PRIMARY KEY (id)\n);\nCREATE INDEX students_last_name_first_name_index ON students (last_name, first_name);\nCOMMENT ON COLUMN students.student_number IS 'The number on the student card';\n\nCREATE TABLE guardians (\n  id integer NOT NULL GENERATED BY DEFAULT AS IDENTITY,\n  student_id integer NOT NULL,\n  full_name varchar(120) NOT NULL,\n  relation guardians_relation NOT NULL DEFAULT 'parent',\n  phone varchar(30) NOT NULL,\n  email varchar(255),\n  PRIMARY KEY (id)\n);\nCREATE INDEX guardians_student_id_index ON guardians (student_id);\nCOMMENT ON TABLE guardians IS 'Whom the school calls';\n\nALTER TABLE teachers ADD FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE RESTRICT;\nALTER TABLE courses ADD FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE RESTRICT;\nALTER TABLE classes ADD FOREIGN KEY (course_id) REFERENCES courses (id) ON DELETE RESTRICT;\nALTER TABLE classes ADD FOREIGN KEY (term_id) REFERENCES terms (id) ON DELETE RESTRICT;\nALTER TABLE classes ADD FOREIGN KEY (teacher_id) REFERENCES teachers (id) ON DELETE RESTRICT;\nALTER TABLE assessments ADD FOREIGN KEY (class_id) REFERENCES classes (id) ON DELETE CASCADE;\nALTER TABLE enrolments ADD FOREIGN KEY (student_id) REFERENCES students (id) ON DELETE CASCADE;\nALTER TABLE enrolments ADD FOREIGN KEY (class_id) REFERENCES classes (id) ON DELETE RESTRICT;\nALTER TABLE grades ADD FOREIGN KEY (assessment_id) REFERENCES assessments (id) ON DELETE RESTRICT;\nALTER TABLE grades ADD FOREIGN KEY (student_id) REFERENCES students (id) ON DELETE CASCADE;\nALTER TABLE guardians ADD FOREIGN KEY (student_id) REFERENCES students (id) ON DELETE CASCADE;\n",
+      "mysql": "-- School\n-- SQL for mysql, exported from DBTableSketch\n\nCREATE TABLE `departments` (\n  `id` int UNSIGNED NOT NULL AUTO_INCREMENT,\n  `name` varchar(80) NOT NULL UNIQUE,\n  `office` varchar(40),\n  PRIMARY KEY (`id`)\n);\n\nCREATE TABLE `teachers` (\n  `id` int UNSIGNED NOT NULL AUTO_INCREMENT,\n  `department_id` int UNSIGNED NOT NULL,\n  `first_name` varchar(60) NOT NULL,\n  `last_name` varchar(60) NOT NULL,\n  `email` varchar(255) NOT NULL UNIQUE,\n  `hired_on` date NOT NULL,\n  `is_active` boolean NOT NULL DEFAULT TRUE,\n  PRIMARY KEY (`id`),\n  KEY `teachers_department_id_index` (`department_id`)\n);\n\nCREATE TABLE `courses` (\n  `id` int UNSIGNED NOT NULL AUTO_INCREMENT,\n  `department_id` int UNSIGNED NOT NULL,\n  `code` varchar(12) NOT NULL UNIQUE COMMENT 'Such as BIO-1',\n  `title` varchar(120) NOT NULL,\n  `description` text,\n  `credits` tinyint UNSIGNED NOT NULL DEFAULT 3 CHECK (credits > 0),\n  PRIMARY KEY (`id`),\n  KEY `courses_department_id_index` (`department_id`)\n) COMMENT='What is taught; a class is a course in one term';\n\nCREATE TABLE `terms` (\n  `id` int UNSIGNED NOT NULL AUTO_INCREMENT,\n  `name` varchar(40) NOT NULL UNIQUE,\n  `starts_on` date NOT NULL,\n  `ends_on` date NOT NULL,\n  PRIMARY KEY (`id`),\n  CONSTRAINT `terms_end_after_start` CHECK (ends_on > starts_on)\n);\n\nCREATE TABLE `classes` (\n  `id` int UNSIGNED NOT NULL AUTO_INCREMENT,\n  `course_id` int UNSIGNED NOT NULL,\n  `term_id` int UNSIGNED NOT NULL,\n  `teacher_id` int UNSIGNED NOT NULL,\n  `room` varchar(20),\n  `weekday` enum('monday', 'tuesday', 'wednesday', 'thursday', 'friday') NOT NULL,\n  `starts_at` time NOT NULL,\n  `maximum_students` smallint UNSIGNED NOT NULL DEFAULT 25,\n  PRIMARY KEY (`id`),\n  KEY `classes_course_id_term_id_index` (`course_id`, `term_id`),\n  KEY `classes_term_id_index` (`term_id`),\n  KEY `classes_teacher_id_index` (`teacher_id`)\n) COMMENT='A course in one term, with its teacher and room';\n\nCREATE TABLE `assessments` (\n  `id` int UNSIGNED NOT NULL AUTO_INCREMENT,\n  `class_id` int UNSIGNED NOT NULL,\n  `title` varchar(120) NOT NULL,\n  `kind` enum('test', 'essay', 'project', 'exam') NOT NULL DEFAULT 'test',\n  `maximum_points` decimal(5, 2) NOT NULL DEFAULT 100,\n  `due_on` date NOT NULL,\n  PRIMARY KEY (`id`),\n  KEY `assessments_class_id_index` (`class_id`)\n) COMMENT='Everything in a class that gets a grade';\n\nCREATE TABLE `enrolments` (\n  `student_id` int UNSIGNED NOT NULL,\n  `class_id` int UNSIGNED NOT NULL,\n  `status` enum('active', 'completed', 'withdrawn') NOT NULL DEFAULT 'active',\n  `enrolled_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`student_id`, `class_id`),\n  KEY `enrolments_class_id_index` (`class_id`)\n) COMMENT='Which student is in which class';\n\nCREATE TABLE `grades` (\n  `assessment_id` int UNSIGNED NOT NULL,\n  `student_id` int UNSIGNED NOT NULL,\n  `points` decimal(5, 2) NOT NULL CHECK (points >= 0),\n  `feedback` text,\n  `graded_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`assessment_id`, `student_id`),\n  KEY `grades_student_id_index` (`student_id`)\n) COMMENT='The points of a student in one assessment';\n\nCREATE TABLE `students` (\n  `id` int UNSIGNED NOT NULL AUTO_INCREMENT,\n  `student_number` varchar(12) NOT NULL UNIQUE COMMENT 'The number on the student card',\n  `first_name` varchar(60) NOT NULL,\n  `last_name` varchar(60) NOT NULL,\n  `email` varchar(255) UNIQUE,\n  `born_on` date NOT NULL,\n  `enrolled_on` date NOT NULL,\n  PRIMARY KEY (`id`),\n  KEY `students_last_name_first_name_index` (`last_name`, `first_name`)\n);\n\nCREATE TABLE `guardians` (\n  `id` int UNSIGNED NOT NULL AUTO_INCREMENT,\n  `student_id` int UNSIGNED NOT NULL,\n  `full_name` varchar(120) NOT NULL,\n  `relation` enum('parent', 'grandparent', 'other') NOT NULL DEFAULT 'parent',\n  `phone` varchar(30) NOT NULL,\n  `email` varchar(255),\n  PRIMARY KEY (`id`),\n  KEY `guardians_student_id_index` (`student_id`)\n) COMMENT='Whom the school calls';\n\nALTER TABLE `teachers` ADD FOREIGN KEY (`department_id`) REFERENCES `departments` (`id`) ON DELETE RESTRICT;\nALTER TABLE `courses` ADD FOREIGN KEY (`department_id`) REFERENCES `departments` (`id`) ON DELETE RESTRICT;\nALTER TABLE `classes` ADD FOREIGN KEY (`course_id`) REFERENCES `courses` (`id`) ON DELETE RESTRICT;\nALTER TABLE `classes` ADD FOREIGN KEY (`term_id`) REFERENCES `terms` (`id`) ON DELETE RESTRICT;\nALTER TABLE `classes` ADD FOREIGN KEY (`teacher_id`) REFERENCES `teachers` (`id`) ON DELETE RESTRICT;\nALTER TABLE `assessments` ADD FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`) ON DELETE CASCADE;\nALTER TABLE `enrolments` ADD FOREIGN KEY (`student_id`) REFERENCES `students` (`id`) ON DELETE CASCADE;\nALTER TABLE `enrolments` ADD FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`) ON DELETE RESTRICT;\nALTER TABLE `grades` ADD FOREIGN KEY (`assessment_id`) REFERENCES `assessments` (`id`) ON DELETE RESTRICT;\nALTER TABLE `grades` ADD FOREIGN KEY (`student_id`) REFERENCES `students` (`id`) ON DELETE CASCADE;\nALTER TABLE `guardians` ADD FOREIGN KEY (`student_id`) REFERENCES `students` (`id`) ON DELETE CASCADE;\n"
+    }
+  }
+]

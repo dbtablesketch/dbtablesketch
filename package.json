@@ -1,0 +1,45 @@
+{
+  "name": "dbtablesketch",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "packageManager": "bun@1.4.4",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "website"
+  ],
+  "scripts": {
+    "format": "bunx --bun prettier --write .",
+    "format:check": "bunx --bun prettier --check .",
+    "lint": "bunx --bun eslint .",
+    "typecheck": "bunx --bun tsc --noEmit -p tsconfig.json && bun run --filter \"*\" typecheck",
+    "check": "bun run format:check && bun run lint && bun run typecheck",
+    "test": "bun test --pass-with-no-tests ./scripts && bun run --filter \"*\" test"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/bun": "1.4.4",
+    "@types/mdast": "4.0.4",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "eslint": "10.15.0",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-svelte": "3.24.1",
+    "github-slugger": "2.0.0",
+    "globals": "17.14.0",
+    "mdast-util-from-markdown": "2.1.0",
+    "mdast-util-gfm-table": "2.0.1",
+    "micromark-extension-gfm-table": "2.1.2",
+    "prettier": "3.10.1",
+    "prettier-plugin-svelte": "4.1.1",
+    "svelte": "5.57.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.2"
+  },
+  "patchedDependencies": {
+    "@xyflow/svelte@2.0.3": "patches/@xyflow%2Fsvelte@2.0.3.patch",
+    "@xyflow/system@1.0.1": "patches/@xyflow%2Fsystem@1.0.1.patch"
+  }
+}

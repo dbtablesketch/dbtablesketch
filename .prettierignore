@@ -1,0 +1,98 @@
+# Hand-written docs keep their own wrapping and table layout.
+*.md
+LICENSE
+
+# Generated or vendored files.
+bun.lock
+Cargo.lock
+target/
+node_modules/
+dist/
+build/
+.svelte-kit/
+coverage/
+playwright-report/
+test-results/
+pkg/
+apps/web/src/lib/core/wasm-modules/
+website/content/
+website/.next/
+website/out/
+website/out-*/
+website/.source/
+website/next-env.d.ts
+
+# The published schemas of OpenAPI 3.1, kept exactly as downloaded.
+crates/dbtablesketch-server/tests/fixtures/openapi-3.1/
+
+# Written by scripts/roadmap/sync.ts.
+scripts/roadmap/roadmap-issue-numbers.json
+scripts/roadmap/roadmap-project.json
+
+# Vendored SchemaStore schemas, kept exactly as downloaded.
+scripts/ci/schemas/
+
+# SvelteKit and Playwright output.
+.svelte-kit/
+apps/web/test-results/
+apps/web/playwright-report/
+
+# Git worktrees: each checks itself.
+worktrees/
+
+# Diagram file fixtures are the writer's exact output (2-space JSON, one array item per line).
+packages/file-format/fixtures/
+apps/web/tests/design-parity/fixtures/
+
+# The online shop in each dialect, written by online-shop-fixtures.test.ts as diagram files.
+packages/core-protocol/fixtures/online-shop/
+
+# The start page's templates, diagram files as the file writer gives them.
+apps/web/src/lib/features/templates/files/
+
+# Pairs of diagram files and their difference, written by the file writer and document-diff-fixtures.test.ts.
+packages/core-protocol/fixtures/document-diff/
+
+# SQL import results, written by import-payloads-fixture.test.ts exactly as the importer returns them.
+packages/core-protocol/fixtures/sql-import/
+
+# Imports of our own files, written by our-files.test.ts exactly as the import leaves the diagram.
+packages/core-protocol/fixtures/import-our-files/
+
+# Where imports are placed, written by import-placement.test.ts as JSON.stringify gives them.
+packages/core-protocol/fixtures/import-placement/
+
+# Export answers, written by export-fixtures.test.ts exactly as the export request returns them.
+packages/core-protocol/fixtures/export/
+
+# Zips, table orders and Laravel migrations, written by the tests as JSON.stringify gives them.
+packages/core-protocol/fixtures/export-files/
+
+# The Laravel app the exported migrations run in: Composer writes its lock and packages.
+apps/web/tests/laravel/composer.lock
+apps/web/tests/laravel/vendor/
+
+# Schemas of the DBML fixtures, written by the Rust core's mapping_tests.rs as serde_json prints them.
+crates/dbtablesketch-core/src/dbml/fixtures/documents/
+
+# Catalogs, written by catalog-fixtures.test.ts exactly as typeCatalog returns them.
+packages/core-protocol/fixtures/catalog/
+
+# Conversions, written by conversion-fixtures.test.ts with one conversion on each line.
+packages/core-protocol/fixtures/dialect-conversion/
+
+# Auto layout cases, written by auto-layout-fixtures.test.ts exactly as autoLayoutOperations returns them.
+packages/core-protocol/fixtures/auto-layout/
+
+# Protocol types, written by ts-rs from the Rust core's types exactly as it generates them (CR-03.13).
+packages/core-protocol/src/generated/
+
+# The patch contract, written by the Rust core's patch_contract example with one definition on each line (AL-03.1).
+packages/core-protocol/schema-patch-contract.json
+
+# The code editor's DBML parser, written by lezer-generator from dbml.grammar.
+apps/web/src/lib/features/code-mode/grammar/dbml-parser.ts
+apps/web/src/lib/features/code-mode/grammar/dbml-parser.terms.ts
+
+# The split-plan-skill, vendored as its installer copies it (update with the installer, never by hand).
+.claude/skills/

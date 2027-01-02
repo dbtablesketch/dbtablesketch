@@ -1,0 +1,24 @@
+{
+  "about": "Every field of the settings changed in the other file alone",
+  "mine": [],
+  "other": [
+    ["set", "/settings/autosave_seconds", 60],
+    ["set", "/settings/code_relationships", "in_column"],
+    ["set", "/settings/comments_collapsed", true],
+    [
+      "set",
+      "/settings/default_column_type",
+      {
+        "name": "text",
+        "params": [],
+        "array_dims": 0
+      }
+    ],
+    ["set", "/settings/relationship_style", "crows_foot"]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [],
+    "other_text_changed": false
+  }
+}

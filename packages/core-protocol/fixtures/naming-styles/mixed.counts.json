@@ -1,0 +1,82 @@
+{
+  "tables": {
+    "snake_case": {
+      "count": 0,
+      "examples": []
+    },
+    "one_word": {
+      "count": 1,
+      "examples": ["users"]
+    },
+    "camel_case": {
+      "count": 1,
+      "examples": ["orderItems"]
+    },
+    "pascal_case": {
+      "count": 1,
+      "examples": ["core.Accounts"]
+    },
+    "other": {
+      "count": 2,
+      "examples": ["ORDER_LINES", "product categories"]
+    }
+  },
+  "columns": {
+    "snake_case": {
+      "count": 4,
+      "examples": ["users.line_2", "product categories.parent_id", "product categories.user_id"]
+    },
+    "one_word": {
+      "count": 7,
+      "examples": ["users.id", "users.address2", "core.Accounts.id"]
+    },
+    "camel_case": {
+      "count": 1,
+      "examples": ["ORDER_LINES.productCategoryId"]
+    },
+    "pascal_case": {
+      "count": 1,
+      "examples": ["core.Accounts.UserID"]
+    },
+    "other": {
+      "count": 3,
+      "examples": ["orderItems.order id", "ORDER_LINES._order_item_id", "product categories.名前"]
+    }
+  },
+  "foreign_keys": {
+    "snake_case": {
+      "count": 2,
+      "examples": ["product categories.parent_id", "product categories.user_id"]
+    },
+    "one_word": {
+      "count": 1,
+      "examples": ["orderItems.userid"]
+    },
+    "camel_case": {
+      "count": 1,
+      "examples": ["ORDER_LINES.productCategoryId"]
+    },
+    "pascal_case": {
+      "count": 1,
+      "examples": ["core.Accounts.UserID"]
+    },
+    "other": {
+      "count": 1,
+      "examples": ["ORDER_LINES._order_item_id"]
+    }
+  },
+  "foreign_key_names": {
+    "table_id": {
+      "count": 4,
+      "examples": [
+        "core.Accounts.UserID",
+        "ORDER_LINES._order_item_id",
+        "ORDER_LINES.productCategoryId"
+      ]
+    },
+    "other": {
+      "count": 2,
+      "examples": ["orderItems.userid", "product categories.parent_id"]
+    }
+  }
+}

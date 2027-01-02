@@ -1,0 +1,1658 @@
+[
+  {
+    "feature": "CV-01",
+    "page": "editor/canvas.md",
+    "heading": "Move around"
+  },
+  {
+    "feature": "CV-02",
+    "page": "editor/canvas.md",
+    "heading": "Grid and snapping"
+  },
+  {
+    "feature": "CV-03",
+    "noDocs": "The editor does this by itself to stay fast."
+  },
+  {
+    "feature": "CV-04",
+    "page": "editor/canvas.md",
+    "heading": "Minimap"
+  },
+  {
+    "feature": "CV-05",
+    "page": "editor/canvas.md",
+    "heading": "Lay out everything again"
+  },
+  {
+    "feature": "CV-06",
+    "page": "editor/import.md",
+    "heading": "Into a diagram that has tables"
+  },
+  {
+    "feature": "CV-07",
+    "noDocs": "A user sees this while working and has nothing to choose."
+  },
+  {
+    "feature": "CV-08",
+    "page": "editor/tables.md",
+    "heading": "The Tables list"
+  },
+  {
+    "feature": "CV-09",
+    "page": "editor/relationships.md",
+    "heading": "Read the lines"
+  },
+  {
+    "feature": "CV-10",
+    "noDocs": "A user sees this while working and has nothing to choose."
+  },
+  {
+    "feature": "CV-11",
+    "page": "editor/canvas.md",
+    "heading": "The canvas"
+  },
+  {
+    "feature": "CV-12",
+    "page": "editor/canvas.md",
+    "heading": "Choose what tables show"
+  },
+  {
+    "feature": "CV-13",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Change a group"
+  },
+  {
+    "feature": "CV-14",
+    "page": "editor/canvas.md",
+    "heading": "Grid and snapping"
+  },
+  {
+    "feature": "CV-15",
+    "page": "editor/canvas.md",
+    "heading": "Panels and fullscreen"
+  },
+  {
+    "feature": "CV-16",
+    "noDocs": "The editor does this by itself to stay fast."
+  },
+  {
+    "feature": "CV-17",
+    "page": "editor/canvas.md",
+    "heading": "Zoom"
+  },
+  {
+    "feature": "CV-18",
+    "noDocs": "A user sees this while working and has nothing to choose."
+  },
+  {
+    "feature": "CV-19",
+    "noDocs": "It is about how the editor is built, not about using it."
+  },
+  {
+    "feature": "CV-20",
+    "page": "editor/canvas.md",
+    "heading": "Present"
+  },
+  {
+    "feature": "CV-21",
+    "page": "editor/canvas.md",
+    "heading": "Choose what tables show"
+  },
+  {
+    "feature": "CV-22",
+    "page": "editor/canvas.md",
+    "heading": "Choose what tables show"
+  },
+  {
+    "feature": "CV-23",
+    "page": "editor/tables.md",
+    "heading": "The Tables list"
+  },
+  {
+    "feature": "CV-24",
+    "page": "editor/canvas.md",
+    "heading": "The canvas"
+  },
+  {
+    "feature": "CV-25",
+    "page": "editor/large-diagrams.md",
+    "heading": "Optimized view"
+  },
+  {
+    "feature": "TB-01",
+    "page": "editor/tables.md",
+    "heading": "Add a table"
+  },
+  {
+    "feature": "TB-02",
+    "page": "editor/tables.md",
+    "heading": "Add a table"
+  },
+  {
+    "feature": "TB-03",
+    "page": "editor/tables.md",
+    "heading": "Rename"
+  },
+  {
+    "feature": "TB-04",
+    "page": "editor/tables.md",
+    "heading": "Table settings"
+  },
+  {
+    "feature": "TB-05",
+    "page": "editor/tables.md",
+    "heading": "Table settings"
+  },
+  {
+    "feature": "TB-06",
+    "page": "editor/tables.md",
+    "heading": "Duplicate and delete"
+  },
+  {
+    "feature": "TB-07",
+    "page": "editor/tables.md",
+    "heading": "Duplicate and delete"
+  },
+  {
+    "feature": "TB-09",
+    "page": "editor/tables.md",
+    "heading": "Rename"
+  },
+  {
+    "feature": "TB-10",
+    "page": "editor/tables.md",
+    "heading": "The Tables list"
+  },
+  {
+    "feature": "TB-11",
+    "page": "editor/tables.md",
+    "heading": "Move and resize"
+  },
+  {
+    "feature": "TB-12",
+    "noDocs": "The editor gives a table without a name a new one by itself."
+  },
+  {
+    "feature": "TB-13",
+    "page": "editor/tables.md",
+    "heading": "Collapse and lock"
+  },
+  {
+    "feature": "TB-14",
+    "page": "editor/tables.md",
+    "heading": "Collapse and lock"
+  },
+  {
+    "feature": "CO-01",
+    "page": "editor/columns.md",
+    "heading": "Add a column"
+  },
+  {
+    "feature": "CO-02",
+    "page": "editor/columns.md",
+    "heading": "Nullable and keys"
+  },
+  {
+    "feature": "CO-03",
+    "page": "editor/columns.md",
+    "heading": "Types"
+  },
+  {
+    "feature": "CO-04",
+    "page": "editor/columns.md",
+    "heading": "Attributes"
+  },
+  {
+    "feature": "CO-05",
+    "page": "editor/columns.md",
+    "heading": "Attributes"
+  },
+  {
+    "feature": "CO-06",
+    "page": "editor/columns.md",
+    "heading": "Attributes"
+  },
+  {
+    "feature": "CO-07",
+    "page": "editor/columns.md",
+    "heading": "Identity on SQL Server"
+  },
+  {
+    "feature": "CO-08",
+    "page": "editor/columns.md",
+    "heading": "Attributes"
+  },
+  {
+    "feature": "CO-09",
+    "page": "editor/columns.md",
+    "heading": "Enum values"
+  },
+  {
+    "feature": "CO-10",
+    "page": "editor/columns.md",
+    "heading": "Enum values"
+  },
+  {
+    "feature": "CO-11",
+    "page": "editor/columns.md",
+    "heading": "Types"
+  },
+  {
+    "feature": "CO-12",
+    "page": "editor/columns.md",
+    "heading": "Comments"
+  },
+  {
+    "feature": "CO-13",
+    "page": "editor/columns.md",
+    "heading": "Order"
+  },
+  {
+    "feature": "CO-14",
+    "page": "editor/columns.md",
+    "heading": "Delete"
+  },
+  {
+    "feature": "CO-15",
+    "page": "editor/columns.md",
+    "heading": "Types"
+  },
+  {
+    "feature": "CO-16",
+    "page": "editor/columns.md",
+    "heading": "Links"
+  },
+  {
+    "feature": "CO-17",
+    "noDocs": "A user sees this while working and has nothing to choose."
+  },
+  {
+    "feature": "CO-18",
+    "page": "editor/databases.md",
+    "heading": "Diagram settings"
+  },
+  {
+    "feature": "CO-19",
+    "page": "editor/keyboard-shortcuts.md",
+    "heading": "Keyboard shortcuts"
+  },
+  {
+    "feature": "CO-20",
+    "page": "editor/columns.md",
+    "heading": "Attributes"
+  },
+  {
+    "feature": "CO-21",
+    "page": "editor/columns.md",
+    "heading": "Templates"
+  },
+  {
+    "feature": "DB-01",
+    "page": "editor/databases.md",
+    "heading": "Choose a database"
+  },
+  {
+    "feature": "DB-02",
+    "page": "editor/databases.md",
+    "heading": "Databases"
+  },
+  {
+    "feature": "DB-03",
+    "page": "editor/import.md",
+    "heading": "Hosted databases"
+  },
+  {
+    "feature": "DB-04",
+    "page": "editor/databases.md",
+    "heading": "Databases"
+  },
+  {
+    "feature": "DB-05",
+    "page": "editor/links-and-tools.md",
+    "heading": "Name the database"
+  },
+  {
+    "feature": "DB-06",
+    "page": "editor/columns.md",
+    "heading": "Types"
+  },
+  {
+    "feature": "DB-07",
+    "page": "editor/columns.md",
+    "heading": "Types"
+  },
+  {
+    "feature": "DB-08",
+    "page": "editor/databases.md",
+    "heading": "Choose a database"
+  },
+  {
+    "feature": "DB-09",
+    "page": "editor/tables.md",
+    "heading": "Schemas"
+  },
+  {
+    "feature": "DB-10",
+    "page": "editor/databases.md",
+    "heading": "Databases"
+  },
+  {
+    "feature": "DB-11",
+    "page": "editor/databases.md",
+    "heading": "Databases"
+  },
+  {
+    "feature": "DB-14",
+    "page": "editor/databases.md",
+    "heading": "Switch to another database"
+  },
+  {
+    "feature": "DB-15",
+    "page": "editor/databases.md",
+    "heading": "Databases"
+  },
+  {
+    "feature": "IX-01",
+    "page": "editor/indexes.md",
+    "heading": "On one column"
+  },
+  {
+    "feature": "IX-02",
+    "page": "editor/indexes.md",
+    "heading": "On several columns"
+  },
+  {
+    "feature": "IX-03",
+    "page": "editor/indexes.md",
+    "heading": "Change an index"
+  },
+  {
+    "feature": "IX-04",
+    "page": "editor/indexes.md",
+    "heading": "On several columns"
+  },
+  {
+    "feature": "IX-05",
+    "page": "editor/indexes.md",
+    "heading": "Change an index"
+  },
+  {
+    "feature": "RL-01",
+    "page": "editor/relationships.md",
+    "heading": "Link two columns"
+  },
+  {
+    "feature": "RL-02",
+    "page": "editor/relationships.md",
+    "heading": "Change a relationship"
+  },
+  {
+    "feature": "RL-03",
+    "page": "editor/relationships.md",
+    "heading": "Change a relationship"
+  },
+  {
+    "feature": "RL-04",
+    "page": "editor/relationships.md",
+    "heading": "Change a relationship"
+  },
+  {
+    "feature": "RL-05",
+    "page": "editor/relationships.md",
+    "heading": "Change a relationship"
+  },
+  {
+    "feature": "RL-06",
+    "page": "editor/import.md",
+    "heading": "SQL"
+  },
+  {
+    "feature": "RL-07",
+    "page": "editor/relationships.md",
+    "heading": "Change a relationship"
+  },
+  {
+    "feature": "RL-08",
+    "page": "editor/relationships.md",
+    "heading": "Change a relationship"
+  },
+  {
+    "feature": "RL-09",
+    "page": "editor/relationships.md",
+    "heading": "Shape a line"
+  },
+  {
+    "feature": "RL-10",
+    "page": "editor/relationships.md",
+    "heading": "Read the lines"
+  },
+  {
+    "feature": "RL-12",
+    "page": "editor/relationships.md",
+    "heading": "Shape a line"
+  },
+  {
+    "feature": "RL-13",
+    "page": "editor/relationships.md",
+    "heading": "Change a relationship"
+  },
+  {
+    "feature": "GR-01",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Make a group"
+  },
+  {
+    "feature": "GR-02",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Add or remove tables"
+  },
+  {
+    "feature": "GR-03",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Change a group"
+  },
+  {
+    "feature": "GR-04",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Make a group"
+  },
+  {
+    "feature": "GR-05",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Change a group"
+  },
+  {
+    "feature": "GR-06",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Groups and notes"
+  },
+  {
+    "feature": "GR-07",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Make a group"
+  },
+  {
+    "feature": "GR-09",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Change a group"
+  },
+  {
+    "feature": "GR-10",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Change a group"
+  },
+  {
+    "feature": "SN-01",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Notes"
+  },
+  {
+    "feature": "SN-02",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Notes"
+  },
+  {
+    "feature": "SN-03",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Notes"
+  },
+  {
+    "feature": "SN-04",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Notes"
+  },
+  {
+    "feature": "SN-05",
+    "page": "editor/groups-and-notes.md",
+    "heading": "Notes"
+  },
+  {
+    "feature": "SE-01",
+    "page": "editor/selecting-and-editing.md",
+    "heading": "Select"
+  },
+  {
+    "feature": "SE-02",
+    "page": "editor/selecting-and-editing.md",
+    "heading": "Select"
+  },
+  {
+    "feature": "SE-03",
+    "page": "editor/selecting-and-editing.md",
+    "heading": "Copy and paste"
+  },
+  {
+    "feature": "SE-04",
+    "page": "editor/selecting-and-editing.md",
+    "heading": "Undo and redo"
+  },
+  {
+    "feature": "SE-05",
+    "page": "editor/selecting-and-editing.md",
+    "heading": "Right-click menus"
+  },
+  {
+    "feature": "SE-06",
+    "page": "editor/selecting-and-editing.md",
+    "heading": "Select"
+  },
+  {
+    "feature": "SE-08",
+    "page": "editor/canvas.md",
+    "heading": "Zoom"
+  },
+  {
+    "feature": "SE-09",
+    "page": "editor/keyboard-shortcuts.md",
+    "heading": "Editing"
+  },
+  {
+    "feature": "SE-10",
+    "page": "editor/selecting-and-editing.md",
+    "heading": "Arrange and nudge"
+  },
+  {
+    "feature": "SE-11",
+    "page": "editor/selecting-and-editing.md",
+    "heading": "Arrange and nudge"
+  },
+  {
+    "feature": "NV-01",
+    "page": "editor/canvas.md",
+    "heading": "Panels and fullscreen"
+  },
+  {
+    "feature": "NV-02",
+    "page": "editor/tables.md",
+    "heading": "The Tables list"
+  },
+  {
+    "feature": "NV-03",
+    "page": "editor/canvas.md",
+    "heading": "Find a table"
+  },
+  {
+    "feature": "NV-04",
+    "page": "editor/canvas.md",
+    "heading": "Panels and fullscreen"
+  },
+  {
+    "feature": "NV-05",
+    "noDocs": "The pages name each menu command where they describe what it does."
+  },
+  {
+    "feature": "NV-06",
+    "noDocs": "A user sees this while working and has nothing to choose."
+  },
+  {
+    "feature": "NV-07",
+    "page": "editor/canvas.md",
+    "heading": "Find a table"
+  },
+  {
+    "feature": "NV-08",
+    "page": "editor/saving.md",
+    "heading": "Go to another diagram"
+  },
+  {
+    "feature": "NV-09",
+    "page": "editor/keyboard-shortcuts.md",
+    "heading": "Keyboard shortcuts"
+  },
+  {
+    "feature": "NV-10",
+    "page": "getting-started.md",
+    "heading": "Take the tour"
+  },
+  {
+    "feature": "NV-11",
+    "page": "editor/keyboard-shortcuts.md",
+    "heading": "Keyboard shortcuts"
+  },
+  {
+    "feature": "NV-12",
+    "page": "editor/canvas.md",
+    "heading": "Search these docs"
+  },
+  {
+    "feature": "DM-01",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "The dashboard"
+  },
+  {
+    "feature": "DM-02",
+    "page": "working-together/access.md",
+    "heading": "Folders"
+  },
+  {
+    "feature": "DM-03",
+    "page": "editor/saving.md",
+    "heading": "Without a live connection"
+  },
+  {
+    "feature": "DM-04",
+    "page": "editor/saving.md",
+    "heading": "Name, copy and delete"
+  },
+  {
+    "feature": "DM-05",
+    "page": "editor/databases.md",
+    "heading": "Diagram settings"
+  },
+  {
+    "feature": "DM-06",
+    "page": "working-together/teams.md",
+    "heading": "Make a team"
+  },
+  {
+    "feature": "DM-07",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "The dashboard"
+  },
+  {
+    "feature": "DM-08",
+    "page": "editor/saving.md",
+    "heading": "Name, copy and delete"
+  },
+  {
+    "feature": "DM-09",
+    "page": "sharing/public-link.md",
+    "heading": "Make a diagram public"
+  },
+  {
+    "feature": "DM-10",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "The dashboard"
+  },
+  {
+    "feature": "DM-11",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "The dashboard"
+  },
+  {
+    "feature": "DM-12",
+    "page": "ai-and-programs/proposals.md",
+    "heading": "While the diagram is locked"
+  },
+  {
+    "feature": "PG-01",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "The playground"
+  },
+  {
+    "feature": "PG-02",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "The playground"
+  },
+  {
+    "feature": "PG-03",
+    "page": "editor/saving.md",
+    "heading": "From the playground to your account"
+  },
+  {
+    "feature": "PG-04",
+    "page": "editor/links-and-tools.md",
+    "heading": "Links that open a diagram"
+  },
+  {
+    "feature": "PG-05",
+    "page": "sharing/snapshot-links.md",
+    "heading": "How long a link works"
+  },
+  {
+    "feature": "PG-06",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "The playground"
+  },
+  {
+    "feature": "PG-07",
+    "page": "sharing/snapshot-links.md",
+    "heading": "Snapshot links"
+  },
+  {
+    "feature": "PG-08",
+    "page": "editor/saving.md",
+    "heading": "Save"
+  },
+  {
+    "feature": "PG-09",
+    "page": "editor/saving.md",
+    "heading": "Linked files"
+  },
+  {
+    "feature": "PG-10",
+    "page": "index.md",
+    "heading": "Two ways to use it"
+  },
+  {
+    "feature": "PG-11",
+    "page": "editor/saving.md",
+    "heading": "Keep a diagram in a file"
+  },
+  {
+    "feature": "PG-17",
+    "page": "editor/saving.md",
+    "heading": "Autosave"
+  },
+  {
+    "feature": "PG-18",
+    "page": "editor/large-diagrams.md",
+    "heading": "Work offline"
+  },
+  {
+    "feature": "PG-19",
+    "page": "editor/saving.md",
+    "heading": "When the file changed on disk"
+  },
+  {
+    "feature": "VH-01",
+    "page": "editor/versions.md",
+    "heading": "Tag a version"
+  },
+  {
+    "feature": "VH-02",
+    "page": "editor/versions.md",
+    "heading": "The History tab"
+  },
+  {
+    "feature": "VH-03",
+    "page": "editor/versions.md",
+    "heading": "Look at a version"
+  },
+  {
+    "feature": "VH-04",
+    "page": "editor/versions.md",
+    "heading": "Restore"
+  },
+  {
+    "feature": "VH-05",
+    "page": "editor/versions.md",
+    "heading": "Compare"
+  },
+  {
+    "feature": "VH-06",
+    "page": "sharing/public-link.md",
+    "heading": "What visitors see"
+  },
+  {
+    "feature": "VH-07",
+    "page": "editor/versions.md",
+    "heading": "Versions"
+  },
+  {
+    "feature": "VH-08",
+    "page": "editor/versions.md",
+    "heading": "Compare"
+  },
+  {
+    "feature": "AC-01",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "Your account"
+  },
+  {
+    "feature": "AC-02",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "Delete your account"
+  },
+  {
+    "feature": "AC-05",
+    "page": "self-hosting/email.md",
+    "heading": "A new password by email"
+  },
+  {
+    "feature": "AC-06",
+    "page": "self-hosting/email.md",
+    "heading": "Which emails go out"
+  },
+  {
+    "feature": "AC-07",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "Your photo"
+  },
+  {
+    "feature": "IM-01",
+    "page": "editor/import.md",
+    "heading": "1. Source"
+  },
+  {
+    "feature": "IM-02",
+    "page": "editor/import.md",
+    "heading": "2. Options"
+  },
+  {
+    "feature": "IM-03",
+    "page": "editor/import.md",
+    "heading": "2. Options"
+  },
+  {
+    "feature": "IM-04",
+    "page": "editor/import.md",
+    "heading": "3. Review"
+  },
+  {
+    "feature": "IM-05",
+    "page": "editor/import.md",
+    "heading": "SQL"
+  },
+  {
+    "feature": "IM-06",
+    "page": "editor/import.md",
+    "heading": "SQL"
+  },
+  {
+    "feature": "IM-07",
+    "page": "editor/import.md",
+    "heading": "SQL"
+  },
+  {
+    "feature": "IM-08",
+    "page": "editor/import.md",
+    "heading": "Get the schema out of your database"
+  },
+  {
+    "feature": "IM-09",
+    "page": "editor/import.md",
+    "heading": "DBML"
+  },
+  {
+    "feature": "IM-10",
+    "page": "editor/import.md",
+    "heading": "Rails schema.rb"
+  },
+  {
+    "feature": "IM-11",
+    "page": "editor/import.md",
+    "heading": "A diagram file"
+  },
+  {
+    "feature": "IM-12",
+    "page": "editor/links-and-tools.md",
+    "heading": "SQL to diagram and DBML to diagram"
+  },
+  {
+    "feature": "IM-13",
+    "page": "editor/import.md",
+    "heading": "Into a diagram that has tables"
+  },
+  {
+    "feature": "IM-14",
+    "page": "editor/import.md",
+    "heading": "Import in three steps"
+  },
+  {
+    "feature": "IM-16",
+    "page": "editor/import.md",
+    "heading": "From GitHub"
+  },
+  {
+    "feature": "EX-01",
+    "page": "editor/export.md",
+    "heading": "Export"
+  },
+  {
+    "feature": "EX-02",
+    "page": "editor/export.md",
+    "heading": "SQL"
+  },
+  {
+    "feature": "EX-06",
+    "page": "editor/export.md",
+    "heading": "JSON"
+  },
+  {
+    "feature": "EX-07",
+    "page": "editor/export.md",
+    "heading": "Images"
+  },
+  {
+    "feature": "EX-08",
+    "page": "editor/export.md",
+    "heading": "Images"
+  },
+  {
+    "feature": "EX-03",
+    "page": "editor/export.md",
+    "heading": "Laravel migrations"
+  },
+  {
+    "feature": "EX-04",
+    "page": "editor/export.md",
+    "heading": "Laravel Blueprint"
+  },
+  {
+    "feature": "EX-05",
+    "page": "editor/export.md",
+    "heading": "AdonisJS migrations"
+  },
+  {
+    "feature": "EX-09",
+    "page": "editor/export.md",
+    "heading": "Data dictionary (PDF)"
+  },
+  {
+    "feature": "EX-15",
+    "page": "editor/export.md",
+    "heading": "PDF"
+  },
+  {
+    "feature": "EX-10",
+    "page": "editor/export.md",
+    "heading": "Markdown for AI"
+  },
+  {
+    "feature": "EX-11",
+    "page": "editor/export.md",
+    "heading": "Which format to choose"
+  },
+  {
+    "feature": "EX-12",
+    "page": "editor/issues.md",
+    "heading": "Issues"
+  },
+  {
+    "feature": "EX-13",
+    "page": "editor/export.md",
+    "heading": "The diagram in an image"
+  },
+  {
+    "feature": "EX-14",
+    "page": "editor/export.md",
+    "heading": "HTML file"
+  },
+  {
+    "feature": "DC-01",
+    "page": "editor/docs-view.md",
+    "heading": "What it has"
+  },
+  {
+    "feature": "DC-02",
+    "page": "editor/docs-view.md",
+    "heading": "What it has"
+  },
+  {
+    "feature": "DC-03",
+    "page": "editor/docs-view.md",
+    "heading": "Search"
+  },
+  {
+    "feature": "DC-04",
+    "page": "editor/docs-view.md",
+    "heading": "Link to a table or a column"
+  },
+  {
+    "feature": "DC-05",
+    "page": "editor/docs-view.md",
+    "heading": "Download as PDF"
+  },
+  {
+    "feature": "DC-06",
+    "page": "editor/docs-view.md",
+    "heading": "Link to a table or a column"
+  },
+  {
+    "feature": "DC-07",
+    "page": "editor/docs-view.md",
+    "heading": "Open it"
+  },
+  {
+    "feature": "TL-01",
+    "page": "editor/links-and-tools.md",
+    "heading": "SQL formatter"
+  },
+  {
+    "feature": "CM-01",
+    "page": "editor/code-mode.md",
+    "heading": "Three views"
+  },
+  {
+    "feature": "CM-02",
+    "page": "editor/code-mode.md",
+    "heading": "Three views"
+  },
+  {
+    "feature": "CM-03",
+    "page": "editor/code-mode.md",
+    "heading": "How code and canvas follow each other"
+  },
+  {
+    "feature": "CM-04",
+    "page": "editor/code-mode.md",
+    "heading": "How code and canvas follow each other"
+  },
+  {
+    "feature": "CM-05",
+    "page": "editor/code-mode.md",
+    "heading": "Errors"
+  },
+  {
+    "feature": "CM-06",
+    "page": "editor/code-mode.md",
+    "heading": "Help while you type"
+  },
+  {
+    "feature": "CM-07",
+    "page": "editor/code-mode.md",
+    "heading": "How code and canvas follow each other"
+  },
+  {
+    "feature": "CM-08",
+    "page": "editor/code-mode.md",
+    "heading": "Format, download and share"
+  },
+  {
+    "feature": "CM-09",
+    "page": "editor/code-mode.md",
+    "heading": "Import and DBML files"
+  },
+  {
+    "feature": "CM-10",
+    "page": "editor/code-mode.md",
+    "heading": "Format, download and share"
+  },
+  {
+    "feature": "CM-11",
+    "page": "editor/code-mode.md",
+    "heading": "Format, download and share"
+  },
+  {
+    "feature": "CM-12",
+    "page": "reference/dbml.md",
+    "heading": "Relationships"
+  },
+  {
+    "feature": "CM-13",
+    "page": "editor/code-mode.md",
+    "heading": "Where relationships are written"
+  },
+  {
+    "feature": "CM-14",
+    "page": "editor/code-mode.md",
+    "heading": "The syntax on top"
+  },
+  {
+    "feature": "SH-01",
+    "page": "sharing/public-link.md",
+    "heading": "Make a diagram public"
+  },
+  {
+    "feature": "SH-02",
+    "page": "sharing/public-link.md",
+    "heading": "Make a diagram public"
+  },
+  {
+    "feature": "SH-03",
+    "page": "sharing/embeds.md",
+    "heading": "A public diagram"
+  },
+  {
+    "feature": "SH-04",
+    "page": "sharing/public-link.md",
+    "heading": "Put it in a README or a pull request"
+  },
+  {
+    "feature": "SH-05",
+    "page": "sharing/embeds.md",
+    "heading": "A private diagram"
+  },
+  {
+    "feature": "TM-01",
+    "page": "working-together/teams.md",
+    "heading": "Invite people"
+  },
+  {
+    "feature": "TM-02",
+    "page": "working-together/teams.md",
+    "heading": "Roles"
+  },
+  {
+    "feature": "TM-03",
+    "page": "working-together/access.md",
+    "heading": "What each level allows"
+  },
+  {
+    "feature": "TM-04",
+    "page": "working-together/access.md",
+    "heading": "Manage access"
+  },
+  {
+    "feature": "TM-05",
+    "page": "working-together/teams.md",
+    "heading": "Groups"
+  },
+  {
+    "feature": "TM-06",
+    "page": "working-together/access.md",
+    "heading": "Guests"
+  },
+  {
+    "feature": "TM-07",
+    "page": "working-together/access.md",
+    "heading": "What each level allows"
+  },
+  {
+    "feature": "TM-08",
+    "page": "self-hosting/single-sign-on.md",
+    "heading": "Set it up"
+  },
+  {
+    "feature": "TM-09",
+    "page": "self-hosting/email.md",
+    "heading": "When an invitation did not arrive"
+  },
+  {
+    "feature": "TM-10",
+    "page": "self-hosting/single-sign-on.md",
+    "heading": "Fill teams from groups"
+  },
+  {
+    "feature": "RT-01",
+    "page": "working-together/live-editing.md",
+    "heading": "Two changes at the same moment"
+  },
+  {
+    "feature": "RT-02",
+    "page": "working-together/live-editing.md",
+    "heading": "Pointers and selections"
+  },
+  {
+    "feature": "RT-03",
+    "page": "working-together/discussions.md",
+    "heading": "New messages"
+  },
+  {
+    "feature": "RT-04",
+    "page": "working-together/live-editing.md",
+    "heading": "Without a network"
+  },
+  {
+    "feature": "RT-05",
+    "page": "working-together/live-editing.md",
+    "heading": "Undo"
+  },
+  {
+    "feature": "RT-06",
+    "page": "working-together/live-editing.md",
+    "heading": "Write code together"
+  },
+  {
+    "feature": "RT-07",
+    "page": "editor/saving.md",
+    "heading": "Saving on a server"
+  },
+  {
+    "feature": "RT-08",
+    "page": "working-together/live-editing.md",
+    "heading": "Follow somebody"
+  },
+  {
+    "feature": "RT-09",
+    "page": "editor/canvas.md",
+    "heading": "Draw together"
+  },
+  {
+    "feature": "DS-01",
+    "page": "working-together/discussions.md",
+    "heading": "Start a discussion"
+  },
+  {
+    "feature": "DS-02",
+    "page": "working-together/discussions.md",
+    "heading": "Find discussions"
+  },
+  {
+    "feature": "DS-03",
+    "page": "working-together/discussions.md",
+    "heading": "What is unread"
+  },
+  {
+    "feature": "DS-04",
+    "page": "working-together/discussions.md",
+    "heading": "Resolve"
+  },
+  {
+    "feature": "DS-05",
+    "page": "working-together/discussions.md",
+    "heading": "When the object is deleted"
+  },
+  {
+    "feature": "DS-06",
+    "page": "working-together/access.md",
+    "heading": "What each level allows"
+  },
+  {
+    "feature": "DS-07",
+    "page": "working-together/discussions.md",
+    "heading": "Where discussions do not show"
+  },
+  {
+    "feature": "DS-08",
+    "page": "working-together/discussions.md",
+    "heading": "Find discussions"
+  },
+  {
+    "feature": "DS-09",
+    "page": "working-together/discussions.md",
+    "heading": "Mention somebody"
+  },
+  {
+    "feature": "DS-10",
+    "page": "working-together/discussions.md",
+    "heading": "Write a message"
+  },
+  {
+    "feature": "DS-11",
+    "page": "working-together/discussions.md",
+    "heading": "Put a thread on the canvas"
+  },
+  {
+    "feature": "DS-12",
+    "page": "working-together/discussions.md",
+    "heading": "Read and answer a thread"
+  },
+  {
+    "feature": "DS-13",
+    "page": "working-together/discussions.md",
+    "heading": "Move and connect a pin"
+  },
+  {
+    "feature": "PR-01",
+    "page": "ai-and-programs/proposals.md",
+    "heading": "Proposals"
+  },
+  {
+    "feature": "PR-02",
+    "page": "ai-and-programs/proposals.md",
+    "heading": "Find a proposal"
+  },
+  {
+    "feature": "PR-03",
+    "page": "ai-and-programs/proposals.md",
+    "heading": "Look at it"
+  },
+  {
+    "feature": "PR-04",
+    "page": "ai-and-programs/proposals.md",
+    "heading": "Apply"
+  },
+  {
+    "feature": "PR-05",
+    "page": "ai-and-programs/proposals.md",
+    "heading": "Look at it"
+  },
+  {
+    "feature": "PR-06",
+    "page": "ai-and-programs/proposals.md",
+    "heading": "How long a proposal stays"
+  },
+  {
+    "feature": "PR-07",
+    "page": "ai-and-programs/proposals.md",
+    "heading": "Proposals"
+  },
+  {
+    "feature": "AP-01",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Make a token"
+  },
+  {
+    "feature": "AP-02",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "A first request"
+  },
+  {
+    "feature": "AP-03",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Read a schema"
+  },
+  {
+    "feature": "AP-04",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Read a schema"
+  },
+  {
+    "feature": "AP-05",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Read a schema"
+  },
+  {
+    "feature": "AP-06",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Make a diagram"
+  },
+  {
+    "feature": "AP-07",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Propose a change"
+  },
+  {
+    "feature": "AP-08",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Every request"
+  },
+  {
+    "feature": "AP-09",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "When a request fails"
+  },
+  {
+    "feature": "AP-10",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Limits"
+  },
+  {
+    "feature": "AP-11",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Every request"
+  },
+  {
+    "feature": "MC-01",
+    "page": "ai-and-programs/connect-an-agent.md",
+    "heading": "Connect it"
+  },
+  {
+    "feature": "MC-02",
+    "page": "ai-and-programs/connect-an-agent.md",
+    "heading": "Links without a token"
+  },
+  {
+    "feature": "MC-03",
+    "page": "ai-and-programs/connect-an-agent.md",
+    "heading": "What an agent can do"
+  },
+  {
+    "feature": "MC-04",
+    "page": "ai-and-programs/connect-an-agent.md",
+    "heading": "What an agent can do"
+  },
+  {
+    "feature": "MC-05",
+    "page": "ai-and-programs/connect-an-agent.md",
+    "heading": "Connect it"
+  },
+  {
+    "feature": "MC-06",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "Programs and agents"
+  },
+  {
+    "feature": "MC-07",
+    "page": "ai-and-programs/connect-an-agent.md",
+    "heading": "Every tool"
+  },
+  {
+    "feature": "MC-08",
+    "page": "ai-and-programs/your-own-ai.md",
+    "heading": "An agent in your browser"
+  },
+  {
+    "feature": "AL-01",
+    "page": "editor/links-and-tools.md",
+    "heading": "AI prompts"
+  },
+  {
+    "feature": "AL-02",
+    "page": "editor/links-and-tools.md",
+    "heading": "Links made by a program"
+  },
+  {
+    "feature": "AL-03",
+    "page": "editor/links-and-tools.md",
+    "heading": "Links made by a program"
+  },
+  {
+    "feature": "AI-01",
+    "page": "ai-and-programs/assistant.md",
+    "heading": "Ask"
+  },
+  {
+    "feature": "AI-02",
+    "page": "ai-and-programs/assistant.md",
+    "heading": "Quick actions"
+  },
+  {
+    "feature": "AI-03",
+    "page": "ai-and-programs/assistant.md",
+    "heading": "Quick actions"
+  },
+  {
+    "feature": "AI-04",
+    "page": "ai-and-programs/assistant.md",
+    "heading": "Findings of a review"
+  },
+  {
+    "feature": "AI-05",
+    "page": "ai-and-programs/assistant.md",
+    "heading": "Apply a suggestion"
+  },
+  {
+    "feature": "AI-06",
+    "page": "ai-and-programs/assistant.md",
+    "heading": "Where your messages go"
+  },
+  {
+    "feature": "AI-07",
+    "page": "ai-and-programs/assistant.md",
+    "heading": "Apply a suggestion"
+  },
+  {
+    "feature": "AI-08",
+    "page": "ai-and-programs/your-own-ai.md",
+    "heading": "The review"
+  },
+  {
+    "feature": "AI-09",
+    "page": "ai-and-programs/assistant.md",
+    "heading": "Where the chat is kept"
+  },
+  {
+    "feature": "AI-10",
+    "page": "ai-and-programs/your-own-ai.md",
+    "heading": "Take to your AI"
+  },
+  {
+    "feature": "AI-11",
+    "page": "self-hosting/assistant.md",
+    "heading": "Limits"
+  },
+  {
+    "feature": "AI-13",
+    "page": "ai-and-programs/assistant.md",
+    "heading": "With a key of your own"
+  },
+  {
+    "feature": "CR-01",
+    "noDocs": "It is about how the app is built and tested, not about using it."
+  },
+  {
+    "feature": "CR-02",
+    "noDocs": "It is about how the app is built and tested, not about using it."
+  },
+  {
+    "feature": "CR-03",
+    "noDocs": "It is about how the app is built and tested, not about using it."
+  },
+  {
+    "feature": "CR-04",
+    "noDocs": "It is about how the app is built and tested, not about using it."
+  },
+  {
+    "feature": "CR-05",
+    "noDocs": "It is about how the app is built and tested, not about using it."
+  },
+  {
+    "feature": "CR-06",
+    "page": "reference/file-format.md",
+    "heading": "Diagram file format"
+  },
+  {
+    "feature": "PF-01",
+    "page": "editor/large-diagrams.md",
+    "heading": "Optimized view"
+  },
+  {
+    "feature": "PF-02",
+    "page": "editor/large-diagrams.md",
+    "heading": "Memory and performance"
+  },
+  {
+    "feature": "PF-03",
+    "noDocs": "It is about how the app is built and tested, not about using it."
+  },
+  {
+    "feature": "PF-04",
+    "noDocs": "It is about how the app is built and tested, not about using it."
+  },
+  {
+    "feature": "TH-01",
+    "page": "getting-started.md",
+    "heading": "Pick a light or dark theme"
+  },
+  {
+    "feature": "TH-04",
+    "page": "editor/keyboard-shortcuts.md",
+    "heading": "Without a mouse"
+  },
+  {
+    "feature": "SV-01",
+    "page": "self-hosting/configuration.md",
+    "heading": "Three ways to set a value"
+  },
+  {
+    "feature": "SV-02",
+    "page": "self-hosting/docker.md",
+    "heading": "Start it"
+  },
+  {
+    "feature": "SV-03",
+    "page": "self-hosting/docker.md",
+    "heading": "Create the admin account"
+  },
+  {
+    "feature": "SV-04",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "Signing in"
+  },
+  {
+    "feature": "SV-05",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "Instance settings"
+  },
+  {
+    "feature": "SV-06",
+    "page": "editor/saving.md",
+    "heading": "Saving on a server"
+  },
+  {
+    "feature": "SV-07",
+    "page": "self-hosting/database.md",
+    "heading": "Database"
+  },
+  {
+    "feature": "SV-08",
+    "page": "self-hosting/accounts-and-settings.md",
+    "heading": "Updates"
+  },
+  {
+    "feature": "SV-09",
+    "page": "self-hosting/configuration.md",
+    "heading": "If you change the code"
+  },
+  {
+    "feature": "SV-10",
+    "page": "self-hosting/users.md",
+    "heading": "Users"
+  },
+  {
+    "feature": "SV-11",
+    "page": "self-hosting/email.md",
+    "heading": "Set it up in the app"
+  },
+  {
+    "feature": "SV-12",
+    "page": "self-hosting/audit-log.md",
+    "heading": "Audit log"
+  },
+  {
+    "feature": "TP-01",
+    "page": "editor/saving.md",
+    "heading": "Start from a template"
+  },
+  {
+    "feature": "DR-01",
+    "noDocs": "It is about how the project is built and released, not about using the app."
+  },
+  {
+    "feature": "DR-02",
+    "noDocs": "It is about how the project is built and released, not about using the app."
+  },
+  {
+    "feature": "DR-03",
+    "noDocs": "It is about how the project is built and released, not about using the app."
+  },
+  {
+    "feature": "DR-04",
+    "noDocs": "It is about how the project is built and released, not about using the app."
+  },
+  {
+    "feature": "DR-05",
+    "page": "self-hosting/binaries.md",
+    "heading": "Download"
+  },
+  {
+    "feature": "DR-06",
+    "noDocs": "It is about how the project is built and released, not about using the app."
+  },
+  {
+    "feature": "DR-07",
+    "noDocs": "It is about how the project is built and released, not about using the app."
+  },
+  {
+    "feature": "DR-08",
+    "noDocs": "It is about how the project is built and released, not about using the app."
+  },
+  {
+    "feature": "WS-01",
+    "noDocs": "It is about the website itself, which a reader sees without help."
+  },
+  {
+    "feature": "WS-02",
+    "noDocs": "It is about the website itself, which a reader sees without help."
+  },
+  {
+    "feature": "WS-03",
+    "noDocs": "It is about the website itself, which a reader sees without help."
+  },
+  {
+    "feature": "WS-04",
+    "page": "index.md",
+    "heading": "Stable and beta"
+  },
+  {
+    "feature": "WS-05",
+    "page": "getting-started.md",
+    "heading": "Run your own server"
+  },
+  {
+    "feature": "WS-06",
+    "page": "index.md",
+    "heading": "Stable and beta"
+  },
+  {
+    "feature": "WS-07",
+    "page": "getting-started.md",
+    "heading": "Run your own server"
+  },
+  {
+    "feature": "WS-08",
+    "page": "ai-and-programs/api-tokens.md",
+    "heading": "Every request"
+  },
+  {
+    "feature": "WS-10",
+    "noDocs": "It is about the website itself, which a reader sees without help."
+  },
+  {
+    "feature": "WS-11",
+    "noDocs": "It is about the website itself, which has a page of its own about it."
+  }
+]

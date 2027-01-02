@@ -1,0 +1,1139 @@
+# CI for every pull request and every push to develop and main (docs/plans/12-phase-0.md, W3).
+#
+# Rules (checked by scripts/ci/workflow-gates.test.ts):
+# - no path filters in the trigger: the `changes` job decides which areas run, and unaffected
+#   jobs run as fast no-ops, so every required check always reports;
+# - no job-level `if` except on the gate, so no job is ever skipped;
+# - the `passed` gate waits for every other job and fails unless all of them succeeded.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.areas.outputs.rust }}
+      js: ${{ steps.areas.outputs.js }}
+      canvas: ${{ steps.areas.outputs.canvas }}
+      # Whether the Rust tests run on Windows and macOS: on main always, whatever changed, since
+      # Publish stable refuses a commit without them (DR-08.5).
+      desktop: ${{ github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - id: areas
+        run: bun scripts/ci/changes.ts
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+  rust:
+    name: rust (${{ matrix.os }})
+    needs: changes
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+    # Without Rust changes the job still reports, as a no-op on Ubuntu.
+    runs-on: ${{ needs.changes.outputs.rust == 'true' && matrix.os || 'ubuntu-latest' }}
+    env:
+      # Each server test file is a program with the whole server in it. With full debug information they
+      # filled the runner's disk; a panic and a backtrace need no more than the lines.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - if: needs.changes.outputs.rust != 'true'
+        run: echo "No Rust changes, nothing to check."
+      - if: needs.changes.outputs.rust == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: needs.changes.outputs.rust == 'true'
+        name: Install the pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - if: needs.changes.outputs.rust == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        run: cargo fmt --all --check
+      - if: needs.changes.outputs.rust == 'true'
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: Core has no I/O crates (CR-03.11)
+        run: bun scripts/ci/core-has-no-io.ts
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: sqlparser, ts-rs and wasm-bindgen are pinned exactly (CR-03.12, CR-04.1)
+        run: bun scripts/ci/exact-crate-pins.ts
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: Core builds for WebAssembly (CR-03.11)
+        run: cargo build -p dbtablesketch-core --target wasm32-unknown-unknown --locked
+      # core.wasm leaves the importers out (D11), so the core must build and pass its tests without them;
+      # the crate builds of live-core.wasm, import.wasm, dbml.wasm and export.wasm are linted here too, since the workspace clippy
+      # leaves them out.
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: Core builds without the import feature (D11)
+        run: |
+          cargo build -p dbtablesketch-core --no-default-features --locked
+          cargo build -p dbtablesketch-core --target wasm32-unknown-unknown --no-default-features --locked
+          cargo clippy -p dbtablesketch-core --all-targets --no-default-features --locked -- -D warnings
+          cargo clippy -p dbtablesketch-wasm --all-targets --features live --locked -- -D warnings
+          cargo clippy -p dbtablesketch-wasm --all-targets --features import --locked -- -D warnings
+          cargo clippy -p dbtablesketch-wasm --all-targets --features dbml-import --locked -- -D warnings
+          cargo clippy -p dbtablesketch-wasm --all-targets --features export --locked -- -D warnings
+          cargo test -p dbtablesketch-core --no-default-features --locked --lib
+      # The WebAssembly modules (CR-04.1, D11): the wasm-bindgen CLI at the crate's exact
+      # version, installed only when its sha256 equals the committed one, then core.wasm,
+      # live-core.wasm, import.wasm, dbml.wasm and export.wasm with [profile.wasm-release] and no wasm-opt (the build prints their
+      # gzip sizes), and each loaded through their JavaScript glue.
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: Install the pinned wasm-bindgen CLI, sha256 checked (CR-04.1)
+        run: bun scripts/ci/install-wasm-bindgen.ts "$RUNNER_TEMP/wasm-bindgen"
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: Build core.wasm, live-core.wasm, import.wasm, dbml.wasm and export.wasm (CR-04.1)
+        run: bun scripts/build-wasm.ts
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: The WebAssembly modules answer through their glue (CR-04.1)
+        run: |
+          mkdir -p test-reports
+          bun test crates/dbtablesketch-wasm/tests/ --reporter=junit --reporter-outfile=test-reports/crates-wasm-junit.xml
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: Crate licenses
+        run: bun scripts/ci/crate-licenses.ts
+      # The TypeScript protocol types are generated from the Rust types with ts-rs (CR-03.13): a
+      # fresh generation must equal the committed files in packages/core-protocol/src/generated.
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: Protocol types match their Rust source (CR-03.13)
+        run: |
+          cargo clippy -p dbtablesketch-core --all-targets --features typescript --locked -- -D warnings
+          bun scripts/ci/generated-protocol-types.ts
+      # The published patch format is made from the operations' Rust types with schemars (AL-03.1): a
+      # fresh one must equal the committed packages/core-protocol/schema-patch-contract.json.
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: The patch contract matches its Rust source (AL-03.1)
+        run: |
+          cargo clippy -p dbtablesketch-core --all-targets --features patch-contract --locked -- -D warnings
+          bun scripts/ci/schema-patch-contract.ts
+      # The patches the last stable release took must still pass the contract and the core. It passes
+      # before the first stable release, and with a warning when GitHub does not give the tag.
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: Patches of the last stable release still work (AL-03.5)
+        run: bun scripts/ci/stable-patch-fixtures.ts
+      # What the last stable release's description of /v1 promised is still there, in the same way.
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: The API keeps what the last stable release promised (AP-11.4)
+        run: bun scripts/ci/openapi-breaks.ts
+      # Printed, not judged: the time to delete 2,000 tables and take it back depends on the runner.
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: Undo speed of the native core (RT-05.7)
+        run: cargo run --release -p dbtablesketch-core --example undo_speed --locked
+      # Judged, unlike the one above: the tests fail over their limits. Only an optimized build says
+      # something of the time; without link-time optimization it is built in a few minutes.
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: Batches and typed code on 2,000 tables within their times, on SQLite (RT-01.9, RT-06.8)
+        run: cargo test --release -p dbtablesketch-server --test live_code_speed --test live_batch_speed --test proposal_speed --locked -- --nocapture
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+      # The conformance suite against the native Rust core, through its harness binary (CR-03.3).
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: Conformance suite against the native Rust core (CR-03.3)
+        run: |
+          cargo build -p dbtablesketch-core-harness --profile conformance --locked
+          mkdir -p test-reports
+          bun test crates/dbtablesketch-core-harness/tests/ --reporter=junit --reporter-outfile=test-reports/crates-harness-junit.xml
+        env:
+          DBTABLESKETCH_CORE_HARNESS: target/conformance/dbtablesketch-core-harness
+      # The Bun tests in the crates have reports of their own, in an artifact of their own, so that
+      # rust-junit.xml stays at the root of its artifact.
+      - if: always() && needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: JUnit reports of the Bun tests in the crates
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-crates
+          path: test-reports/crates-*-junit.xml
+          retention-days: 1
+          if-no-files-found: ignore
+      - if: always() && needs.changes.outputs.rust == 'true'
+        name: Room left on the runner's disk
+        run: df -h /
+
+  # The tests have a runner of their own, so that their programs (one for each file in tests/, most
+  # with the whole server in it) do not share a disk with the lints, the WebAssembly modules and the
+  # release builds of the job above, which filled it.
+  rust-tests:
+    name: rust tests (SQLite)
+    needs: changes
+    runs-on: ubuntu-latest
+    env:
+      # Each server test file is a program with the whole server in it. With full debug information they
+      # filled the runner's disk; a panic and a backtrace need no more than the lines.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - if: needs.changes.outputs.rust != 'true'
+        run: echo "No Rust changes, nothing to test."
+      - if: needs.changes.outputs.rust == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: needs.changes.outputs.rust == 'true'
+        name: Install the pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - if: needs.changes.outputs.rust == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: needs.changes.outputs.rust == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: needs.changes.outputs.rust == 'true'
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with:
+          tool: cargo-nextest@0.9.152
+      - if: needs.changes.outputs.rust == 'true'
+        name: Tests with a JUnit report (cargo-nextest), and the doctests
+        run: |
+          export DBTABLESKETCH_V1_CODE_RECORD="$RUNNER_TEMP/v1-codes.txt"
+          export DBTABLESKETCH_MCP_CODE_RECORD="$RUNNER_TEMP/mcp-codes.txt"
+          cargo nextest run --locked --profile ci --no-tests=pass
+          cargo test --doc --locked
+      # Each answer is compared with the description where a test gets it; here the other way round.
+      - if: needs.changes.outputs.rust == 'true'
+        name: Every error code the API lists was met by a test (AP-11.3)
+        run: bun scripts/ci/openapi-codes-met.ts "$RUNNER_TEMP/v1-codes.txt"
+      - if: needs.changes.outputs.rust == 'true'
+        name: Every error code the agent's tools list was met by a test (MC-07.4)
+        run: bun scripts/ci/mcp-codes-met.ts "$RUNNER_TEMP/mcp-codes.txt"
+      # The JUnit report for the acceptance job; its file name marks it as the rust suite.
+      - if: always() && needs.changes.outputs.rust == 'true'
+        name: JUnit report for the acceptance check
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-rust
+          path: target/nextest/ci/rust-junit.xml
+          retention-days: 1
+          if-no-files-found: ignore
+      - if: always() && needs.changes.outputs.rust == 'true'
+        name: Room left on the runner's disk
+        run: df -h /
+
+  # Windows and macOS have a job of their own: Docker is how the server is hosted, so both are tested
+  # at the end, for a stable release (owner, 2026-12-29). It runs the tests only on main, where a
+  # failure or a missing Mac holds the stable release back, and reports from Ubuntu everywhere else.
+  # The macOS one is not a required check itself (scripts/ci/sync-required-checks.ts).
+  rust-desktop:
+    name: rust (${{ matrix.os }})
+    needs: changes
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ needs.changes.outputs.desktop == 'true' && matrix.os || 'ubuntu-latest' }}
+    env:
+      RUNS_ON_DESKTOP: ${{ needs.changes.outputs.desktop }}
+      # As in the job `rust tests (SQLite)`: full debug information fills the runner's disk.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - if: env.RUNS_ON_DESKTOP != 'true'
+        run: echo "Not on main, since only a stable release is tested on Windows and macOS."
+      - if: env.RUNS_ON_DESKTOP == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: env.RUNS_ON_DESKTOP == 'true'
+        name: Install the pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - if: env.RUNS_ON_DESKTOP == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: env.RUNS_ON_DESKTOP == 'true'
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - if: env.RUNS_ON_DESKTOP == 'true'
+        run: cargo test --locked --no-fail-fast
+
+  # The core's WebAssembly modules for every job that builds or type-checks the app (CR-04.2):
+  # built once with the pinned toolchain and the checksum-checked wasm-bindgen CLI, then passed
+  # to those jobs as the wasm-modules artifact, into the folder the app imports them from.
+  # Runs on every change: the acceptance job builds the app and runs its Vitest suites, the
+  # WebAssembly core's conformance in a Web Worker (CR-04.3) among them, even when no app file
+  # changed.
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Install the pinned wasm-bindgen CLI, sha256 checked (CR-04.1)
+        run: bun scripts/ci/install-wasm-bindgen.ts "$RUNNER_TEMP/wasm-bindgen"
+      - name: Build core.wasm, live-core.wasm, import.wasm, dbml.wasm and export.wasm for the app
+        working-directory: apps/web
+        run: bun run build:wasm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wasm-modules
+          path: apps/web/src/lib/core/wasm-modules/
+          retention-days: 1
+          if-no-files-found: error
+
+  js:
+    needs: [changes, wasm]
+    runs-on: ubuntu-latest
+    steps:
+      - if: needs.changes.outputs.js != 'true'
+        run: echo "No JavaScript or TypeScript changes, nothing to check."
+      - if: needs.changes.outputs.js == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: needs.changes.outputs.js == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: needs.changes.outputs.js == 'true'
+        run: bun install --frozen-lockfile
+      - if: needs.changes.outputs.js == 'true'
+        name: The core's WebAssembly modules from the wasm job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wasm-modules
+          path: apps/web/src/lib/core/wasm-modules
+      - if: needs.changes.outputs.js == 'true'
+        name: Prettier, ESLint and TypeScript
+        run: bun run check
+        env:
+          # The website's type check reads the shown release (WS-07.1); with the token the
+          # Releases API never answers with the unauthenticated rate limit.
+          GITHUB_TOKEN: ${{ github.token }}
+      - if: needs.changes.outputs.js == 'true'
+        name: Script tests
+        run: bun run test
+      # Hidden source maps leave the JavaScript as it is; the next check reads them.
+      - if: needs.changes.outputs.js == 'true'
+        name: Bundle and WebAssembly sizes against their budgets (PF-03.1, CR-04.10)
+        run: |
+          (cd apps/web && bunx --bun vite build --sourcemap hidden)
+          bun scripts/bundle-size.ts
+      - if: needs.changes.outputs.js == 'true'
+        name: The TypeScript core is not in the app build (CR-04.12)
+        run: bun scripts/ci/typescript-core-not-in-build.ts
+      - if: needs.changes.outputs.js == 'true'
+        name: Dependency licenses
+        run: bun scripts/ci/licenses.ts
+
+  # Fast enough to run on every change: the em-dash check covers every tracked file.
+  docs:
+    needs: changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: No em-dash characters
+        run: bun scripts/ci/no-em-dash.ts
+      - name: Markdown links resolve
+        run: bun scripts/ci/links.ts
+      - name: GitHub forms and dependabot.yml match their schemas
+        run: bun scripts/ci/schemas.ts
+
+  pr:
+    needs: changes
+    runs-on: ubuntu-latest
+    steps:
+      - if: github.event_name != 'pull_request'
+        run: echo "Not a pull request, nothing to check."
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - if: github.event_name == 'pull_request'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: github.event_name == 'pull_request'
+        name: Title, description and commits
+        run: bun scripts/ci/pr-check.ts
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+  # Fast, and any manifest can change a version copy, so it runs on every change (W4).
+  version:
+    needs: changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Every version copy matches the workspace version
+        run: bun scripts/version.ts check
+
+  # Runs on every change (W5): any acceptance file, test or README edit can break the rules.
+  # It runs the script tests and every package's and app's Vitest suite itself for JUnit
+  # reports, and reads the JUnit reports the e2e shards, the offline app job, the server e2e shards, the performance job,
+  # the Rust jobs and the server's PostgreSQL run upload, so it waits for them. A suite whose
+  # job was a no-op has no report, and its tests count as not run (scripts/acceptance.ts,
+  # criterionPassed).
+  acceptance:
+    needs:
+      [
+        changes,
+        wasm,
+        rust,
+        rust-tests,
+        e2e,
+        offline-app,
+        server-e2e,
+        server-postgres,
+        sql,
+        performance,
+      ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: The core's WebAssembly modules from the wasm job
+        # The script tests build the app, and the app's Vitest suites run the WebAssembly core in
+        # a Web Worker (CR-04.3, CR-04.4).
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wasm-modules
+          path: apps/web/src/lib/core/wasm-modules
+      - name: Script tests and the website's unit tests with JUnit reports
+        # Bun does not create the report folder itself. The repository settings tests (DR-01)
+        # read the real repository through the GitHub API with the read-only workflow token:
+        # the ruleset through REST, the merge settings (DR-01.4) through GraphQL.
+        run: |
+          mkdir -p test-reports
+          bun test --pass-with-no-tests ./scripts --reporter=junit --reporter-outfile=test-reports/scripts.xml
+          (cd website && bun test ./scripts ./lib --reporter=junit --reporter-outfile="$GITHUB_WORKSPACE/test-reports/website-unit.xml")
+        env:
+          CHECK_REPOSITORY_SETTINGS: "true"
+          GH_TOKEN: ${{ github.token }}
+      - name: Package and app tests (Vitest) with JUnit reports
+        # A SvelteKit app needs its generated tsconfig before Vite can load its tests.
+        run: |
+          for package_folder in packages/*/ apps/*/; do
+            if grep -q '"vitest"' "${package_folder}package.json"; then
+              package_name=$(basename "$package_folder")
+              if grep -q '"@sveltejs/kit"' "${package_folder}package.json"; then
+                (cd "$package_folder" && bunx --bun svelte-kit sync)
+              fi
+              (cd "$package_folder" && bunx --bun vitest run --reporter=default --reporter=junit --outputFile.junit="$GITHUB_WORKSPACE/test-reports/$package_name.xml")
+            fi
+          done
+      - name: Reports of the e2e shards, the server e2e, performance, Linux rust, server PostgreSQL and sql jobs
+        # Each artifact goes into a folder of its own (no merge-multiple: every shard's report is
+        # e2e-junit.xml). A pattern that matches nothing, when those jobs were no-ops, is no error.
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: junit-*
+          path: test-reports/artifacts
+      - name: The server tests ran on SQLite and on PostgreSQL (SV-07.5)
+        run: >-
+          bun scripts/ci/server-tests-on-both-databases.ts
+          --sqlite test-reports/artifacts/junit-rust/rust-junit.xml
+          --postgres test-reports/artifacts/junit-server-postgres/rust-junit.xml
+          --record test-reports/artifacts/junit-server-postgres/test-databases.txt
+      - name: Criteria, their tests and the README status
+        run: bun scripts/acceptance.ts --reports test-reports
+
+  # Runs on every change (W6): a plan doc edit that breaks the roadmap is caught in review.
+  roadmap:
+    needs: changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: The plan docs build a valid roadmap
+        run: bun scripts/roadmap/plan.ts --check
+
+  # Playwright against the built app under the GitHub Pages base path (W8). Playwright runs
+  # on Node from .nvmrc; it does not support the Bun runtime.
+  # Split into nine jobs that run at the same time (owner, 2026-12-04: the suite took about
+  # 11 minutes in one job, and part sessions no longer run it on the laptop). Playwright runs
+  # fullyParallel, so shards split by test, not by file. Shards split by test count, so the slow
+  # pixel comparisons (the parity project, design-parity.spec.ts) get their own three shards and
+  # every other test (the app project) six, which keeps each job near 4 minutes.
+  e2e:
+    name: e2e (${{ matrix.project }} ${{ matrix.shard }})
+    needs: [changes, wasm]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: app, shard: 1/6 }
+          - { project: app, shard: 2/6 }
+          - { project: app, shard: 3/6 }
+          - { project: app, shard: 4/6 }
+          - { project: app, shard: 5/6 }
+          - { project: app, shard: 6/6 }
+          - { project: parity, shard: 1/3 }
+          - { project: parity, shard: 2/3 }
+          - { project: parity, shard: 3/3 }
+    # ubuntu-24.04, not ubuntu-latest (26.04): Playwright's --with-deps fonts are missing there (#548).
+    runs-on: ubuntu-24.04
+    steps:
+      - if: needs.changes.outputs.js != 'true'
+        run: echo "No JavaScript or TypeScript changes, nothing to test end to end."
+      - if: needs.changes.outputs.js == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: needs.changes.outputs.js == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: needs.changes.outputs.js == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - if: needs.changes.outputs.js == 'true'
+        run: bun install --frozen-lockfile
+      - if: needs.changes.outputs.js == 'true'
+        name: The core's WebAssembly modules from the wasm job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wasm-modules
+          path: apps/web/src/lib/core/wasm-modules
+      - if: needs.changes.outputs.js == 'true'
+        name: Install Chromium for Playwright
+        working-directory: apps/web
+        run: bunx playwright install --with-deps chromium
+      - if: needs.changes.outputs.js == 'true'
+        name: Playwright tests of the app shell
+        working-directory: apps/web
+        run: bun run test:e2e --project=${{ matrix.project }} --shard=${{ matrix.shard }}
+      - if: failure() && needs.changes.outputs.js == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-results-${{ strategy.job-index }}
+          path: apps/web/test-results/
+          retention-days: 1
+      # Pictures a test takes for a person to look at (start-page-templates.spec.ts).
+      - if: always() && needs.changes.outputs.js == 'true'
+        name: Pictures to look at
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures-${{ matrix.project }}-${{ strategy.job-index }}
+          path: apps/web/test-results/pictures/
+          retention-days: 1
+          if-no-files-found: ignore
+      # The JUnit report for the acceptance job, on every run that ran the tests.
+      - if: always() && needs.changes.outputs.js == 'true'
+        name: JUnit report for the acceptance check
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-e2e-${{ matrix.project }}-${{ strategy.job-index }}
+          path: apps/web/test-results/e2e-junit.xml
+          retention-days: 1
+          if-no-files-found: ignore
+
+  # The installed app (PG-18): two builds of the app, and tests whose own server goes from one to the
+  # other and stops (apps/web/playwright.offline.config.ts). Every other run blocks service workers.
+  offline-app:
+    name: offline app
+    needs: [changes, wasm]
+    # ubuntu-24.04, not ubuntu-latest (26.04): Playwright's --with-deps fonts are missing there (#548).
+    runs-on: ubuntu-24.04
+    steps:
+      - if: needs.changes.outputs.js != 'true'
+        run: echo "No JavaScript or TypeScript changes, no installed app to test."
+      - if: needs.changes.outputs.js == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: needs.changes.outputs.js == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: needs.changes.outputs.js == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - if: needs.changes.outputs.js == 'true'
+        run: bun install --frozen-lockfile
+      - if: needs.changes.outputs.js == 'true'
+        name: The core's WebAssembly modules from the wasm job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wasm-modules
+          path: apps/web/src/lib/core/wasm-modules
+      - if: needs.changes.outputs.js == 'true'
+        name: Install Chromium for Playwright
+        working-directory: apps/web
+        run: bunx playwright install --with-deps chromium
+      - if: needs.changes.outputs.js == 'true'
+        name: Two versions of the app
+        working-directory: apps/web
+        run: bun run build:offline-versions
+      - if: needs.changes.outputs.js == 'true'
+        name: Playwright tests of the installed app
+        working-directory: apps/web
+        run: bun run test:offline
+      - if: failure() && needs.changes.outputs.js == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-results-offline-app
+          path: apps/web/test-results/
+          retention-days: 1
+      # What the app says where something needs a network (PG-18.2), for a person to look at.
+      - if: always() && needs.changes.outputs.js == 'true'
+        name: Pictures of the messages without a network
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: offline-app-pictures
+          path: apps/web/test-results/**/*-offline.png
+          if-no-files-found: ignore
+          retention-days: 3
+      # The question whether visits may be counted (WS-11.2), for a person to look at.
+      - if: always() && needs.changes.outputs.js == 'true'
+        name: Pictures of the app's usage question
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: usage-question-pictures-app
+          path: apps/web/test-results/**/usage-question-*.png
+          if-no-files-found: ignore
+          retention-days: 3
+      # The JUnit report for the acceptance job; its tests count among the app's end-to-end ones.
+      - if: always() && needs.changes.outputs.js == 'true'
+        name: JUnit report for the acceptance check
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-offline-app
+          path: apps/web/test-results/offline-app-junit.xml
+          retention-days: 1
+          if-no-files-found: ignore
+
+  # Playwright against the real `dbtablesketch` binary serving the app's server build
+  # (PUBLIC_APP_MODE=server, served from `/`; decision D2 of docs/plans/tasks/server-accounts/).
+  # The debug binary reads apps/web/build from disk, so the app is built before the binary runs.
+  # Every test starts its own server on a free port with a fresh data folder. The tests of the real
+  # sign-in provider share one Keycloak in a container (TM-08.2, TM-10). Runs when the server or the
+  # app changed.
+  server-e2e-build:
+    name: server e2e build
+    needs: [changes, wasm]
+    # The system of the jobs that run the binary.
+    runs-on: ubuntu-24.04
+    steps:
+      - if: needs.changes.outputs.rust != 'true' && needs.changes.outputs.js != 'true'
+        run: echo "No Rust, JavaScript or TypeScript changes, nothing to build."
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: Install the pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        run: bun install --frozen-lockfile
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: The core's WebAssembly modules from the wasm job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wasm-modules
+          path: apps/web/src/lib/core/wasm-modules
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: The app's server build
+        working-directory: apps/web
+        run: bun run build:server
+        # Tests of the jobs below open the design preview. The image that docker.yml builds and tests
+        # has none, as every published build (DR-08.6).
+        env:
+          PUBLIC_DESIGN_PREVIEW: "true"
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: The panels of a server against their budgets (DS-10.6, AI-01.7)
+        run: bun scripts/bundle-size.ts --server
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: The server binary (debug build)
+        run: cargo build -p dbtablesketch-server --locked
+        # The commit the app's build reads from git, so both link the same source (SV-09.2).
+        env:
+          # Smaller to hand on; a backtrace needs no more than the lines.
+          CARGO_PROFILE_DEV_DEBUG: line-tables-only
+          DBTABLESKETCH_COMMIT: ${{ github.sha }}
+      # In a tar file, since an artifact does not keep that the binary can be run.
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: Pack the binary and the app for the jobs that test them
+        run: |
+          tar --create --zstd --file "$RUNNER_TEMP/server-build.tar.zst" target/debug/dbtablesketch apps/web/build
+          ls -lh "$RUNNER_TEMP/server-build.tar.zst"
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-build
+          path: ${{ runner.temp }}/server-build.tar.zst
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  # Five runners share the tests (Playwright's shards, split by test). None of them compiles anything:
+  # they unpack what the job above has built.
+  server-e2e:
+    name: server e2e (${{ matrix.shard }})
+    needs: [changes, wasm, server-e2e-build]
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/5, 2/5, 3/5, 4/5, 5/5]
+    # ubuntu-24.04, not ubuntu-latest (26.04): Playwright's --with-deps fonts are missing there (#548).
+    runs-on: ubuntu-24.04
+    steps:
+      - if: needs.changes.outputs.rust != 'true' && needs.changes.outputs.js != 'true'
+        run: echo "No Rust, JavaScript or TypeScript changes, nothing to test against the server."
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: Passwords for Keycloak, made for this run
+        run: |
+          for name in KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_PERSON_PASSWORD KEYCLOAK_CLIENT_SECRET; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: Start Keycloak, the real sign-in provider (TM-08.2); it starts up during the steps below
+        run: |
+          docker run --detach --name keycloak --publish 127.0.0.1:8080:8080 \
+            --env KC_BOOTSTRAP_ADMIN_USERNAME=admin \
+            --env KC_BOOTSTRAP_ADMIN_PASSWORD="$KEYCLOAK_ADMIN_PASSWORD" \
+            --env KEYCLOAK_PERSON_PASSWORD --env KEYCLOAK_CLIENT_SECRET \
+            --volume "$PWD/apps/web/tests/server/real-provider/realm.json:/opt/keycloak/data/import/realm.json:ro" \
+            quay.io/keycloak/keycloak:26.8.4 start-dev --import-realm
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        run: bun install --frozen-lockfile
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: The core's WebAssembly modules from the wasm job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wasm-modules
+          path: apps/web/src/lib/core/wasm-modules
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: The binary and the app from the job server-e2e-build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: server-build
+          path: ${{ runner.temp }}
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: Unpack them where a build puts them
+        run: tar --extract --zstd --file "$RUNNER_TEMP/server-build.tar.zst"
+      # The app's tsconfig extends one that SvelteKit writes, and Playwright reads it.
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        working-directory: apps/web
+        run: bunx --bun svelte-kit sync
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: Install Chromium for Playwright
+        working-directory: apps/web
+        run: bunx playwright install --with-deps chromium
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: Keycloak answers with its discovery document
+        run: |
+          curl --silent --show-error --fail --output /dev/null \
+            --retry 60 --retry-delay 2 --retry-all-errors \
+            "$KEYCLOAK_ADDRESS/realms/office/.well-known/openid-configuration" \
+            || { docker logs keycloak; exit 1; }
+        env:
+          KEYCLOAK_ADDRESS: http://127.0.0.1:8080
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: Playwright tests against the server
+        working-directory: apps/web
+        run: bun run test:server-e2e --shard=${{ matrix.shard }}
+        env:
+          KEYCLOAK_ADDRESS: http://127.0.0.1:8080
+      - if: failure() && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-results-server-e2e-${{ strategy.job-index }}
+          path: apps/web/test-results/
+          retention-days: 1
+      # Pictures of the canvas that a person looks at; nothing compares them.
+      - if: always() && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures-server-e2e-${{ strategy.job-index }}
+          path: apps/web/test-results/pictures/
+          retention-days: 3
+          if-no-files-found: ignore
+      # The JUnit report for the acceptance job; its file name marks it as the server suite.
+      - if: always() && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true')
+        name: JUnit report for the acceptance check
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-server-e2e-${{ strategy.job-index }}
+          path: apps/web/test-results/server-e2e-junit.xml
+          retention-days: 1
+          if-no-files-found: ignore
+
+  # The server's tests a second time on PostgreSQL (SV-07.5, D6): the oldest major version still
+  # supported, each test on a database of its own; the record file lists which database each
+  # opened. The acceptance job compares this run with the SQLite run of the job `rust-tests`
+  # (scripts/ci/server-tests-on-both-databases.ts). The password is not a word the tests' output
+  # holds anyway, so the tests that check it is shown nowhere can find it.
+  server-postgres:
+    name: server tests (PostgreSQL 15)
+    needs: changes
+    runs-on: ubuntu-latest
+    env:
+      # As in the job `rust-tests`: the same programs, on a disk of the same size.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    services:
+      database:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: server-tests-${{ github.run_id }}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready --username=postgres" --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - if: needs.changes.outputs.rust != 'true'
+        run: echo "No Rust changes, nothing to test on PostgreSQL."
+      - if: needs.changes.outputs.rust == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: needs.changes.outputs.rust == 'true'
+        name: Install the pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - if: needs.changes.outputs.rust == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: needs.changes.outputs.rust == 'true'
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with:
+          tool: cargo-nextest@0.9.152
+      - if: needs.changes.outputs.rust == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      # A second PostgreSQL that lets only TLS connections in, with a certificate made here, for
+      # tests/postgres_tls.rs.
+      - if: needs.changes.outputs.rust == 'true'
+        name: Start a PostgreSQL that accepts only TLS (SV-07.2)
+        run: bun scripts/ci/tls-only-postgres.ts "$RUNNER_TEMP/tls-only-postgres" >> "$GITHUB_ENV"
+      - if: needs.changes.outputs.rust == 'true'
+        name: Server tests on PostgreSQL 15 with a JUnit report (SV-07.5)
+        run: cargo nextest run --locked --profile ci -p dbtablesketch-server
+        env:
+          DBTABLESKETCH_TEST_DATABASE_URL: postgres://postgres:server-tests-${{ github.run_id }}@localhost:5432/postgres
+          DBTABLESKETCH_TEST_DATABASE_RECORD: ${{ runner.temp }}/test-databases.txt
+      # The server the tests above have built opens the data of every release GitHub lists, on SQLite
+      # and in databases of their own on this job's PostgreSQL. The token only reads that list.
+      - if: needs.changes.outputs.rust == 'true'
+        name: A server of every published release is upgraded, on SQLite and PostgreSQL (DR-08.1, DR-08.3)
+        run: bun scripts/release/release-upgrades.ts --new-binary target/debug/dbtablesketch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DBTABLESKETCH_UPGRADE_DATABASE_URL: postgres://postgres:server-tests-${{ github.run_id }}@localhost:5432/postgres
+      # The same as in the Linux rust job: the tests fail over their limits. Only an optimized build says
+      # something of the time; without link-time optimization it is built in a few minutes.
+      - if: needs.changes.outputs.rust == 'true'
+        name: Batches and typed code on 2,000 tables within their times, on PostgreSQL 15 (RT-01.9, RT-06.8)
+        run: cargo test --release -p dbtablesketch-server --test live_code_speed --test live_batch_speed --test proposal_speed --locked -- --nocapture
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          DBTABLESKETCH_TEST_DATABASE_URL: postgres://postgres:server-tests-${{ github.run_id }}@localhost:5432/postgres
+      # The report and the record for the acceptance job; the report's file name marks it as the
+      # rust suite.
+      - if: always() && needs.changes.outputs.rust == 'true'
+        name: Keep the test database record next to the report
+        run: cp "$RUNNER_TEMP/test-databases.txt" target/nextest/ci/test-databases.txt || true
+      - if: always() && needs.changes.outputs.rust == 'true'
+        name: JUnit report and test database record for the acceptance check
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-server-postgres
+          path: |
+            target/nextest/ci/rust-junit.xml
+            target/nextest/ci/test-databases.txt
+          retention-days: 1
+          if-no-files-found: ignore
+      - if: always() && needs.changes.outputs.rust == 'true'
+        name: Room left on the runner's disk
+        run: df -h /
+
+  # PF-01.4, PF-01.5: scripted pans on 500 and 2,000 tables, and PF-03.1: auto layout of 200
+  # tables, against the budgets in performance-budgets.json, on every change to the canvas;
+  # Playwright tracing off.
+  performance:
+    needs: [changes, wasm]
+    # ubuntu-24.04, not ubuntu-latest (26.04): Playwright's --with-deps fonts are missing there (#548).
+    runs-on: ubuntu-24.04
+    steps:
+      - if: needs.changes.outputs.canvas != 'true'
+        run: echo "No canvas changes, nothing to measure."
+      - if: needs.changes.outputs.canvas == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: needs.changes.outputs.canvas == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: needs.changes.outputs.canvas == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - if: needs.changes.outputs.canvas == 'true'
+        run: bun install --frozen-lockfile
+      - if: needs.changes.outputs.canvas == 'true'
+        name: The core's WebAssembly modules from the wasm job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wasm-modules
+          path: apps/web/src/lib/core/wasm-modules
+      # Live editing is measured against the real server (RT-01.2, RT-01.9): the app's server build goes
+      # into the binary, so the static build that Playwright makes afterwards may take its folder.
+      # Optimized, but without link-time optimization, as for the server's own times.
+      - if: needs.changes.outputs.canvas == 'true'
+        name: Install the pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - if: needs.changes.outputs.canvas == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: needs.changes.outputs.canvas == 'true'
+        name: The server binary with the app's server build
+        run: |
+          (cd apps/web && bun run build:server)
+          cargo build --release -p dbtablesketch-server --locked
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          DBTABLESKETCH_COMMIT: ${{ github.sha }}
+      - if: needs.changes.outputs.canvas == 'true'
+        name: Install Chromium for Playwright
+        working-directory: apps/web
+        run: bunx playwright install --with-deps chromium
+      # GitHub's runners do not all have the same processor, and the budgets are in milliseconds.
+      - if: needs.changes.outputs.canvas == 'true'
+        name: The processor of this runner
+        run: lscpu | grep -E "^(Model name|CPU\(s\)|CPU max MHz|BogoMIPS|L3 cache)"
+      - if: needs.changes.outputs.canvas == 'true'
+        name: Canvas, core and live editing speed within the budgets
+        working-directory: apps/web
+        run: bun run test:performance
+        env:
+          DBTABLESKETCH_BINARY: ${{ github.workspace }}/target/release/dbtablesketch
+      - if: always() && needs.changes.outputs.canvas == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: performance-results
+          # The build's hidden source maps too, to read the saved traces' scripts (#694).
+          path: |
+            apps/web/test-results/
+            apps/web/build/_app/immutable/**/*.map
+          retention-days: 1
+      # The JUnit report for the acceptance job; its file name marks it as the performance suite.
+      - if: always() && needs.changes.outputs.canvas == 'true'
+        name: JUnit report for the acceptance check
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-performance
+          path: apps/web/test-results/performance-junit.xml
+          retention-days: 1
+          if-no-files-found: ignore
+
+  # EX-02.2, DB-11.2, DB-10.5, DB-15.7: the exported SQL runs on every supported database. This
+  # matrix is the one list of supported database versions (MySQL LTS, MariaDB LTS, the oldest and
+  # newest supported PostgreSQL major, SQLite, and SQL Server). Each database runs as a service
+  # container; the test feeds the exported SQL to the container's own client with docker exec.
+  # SQLite runs in the runner's own `sqlite3`, without a container. EX-03.5: the exported Laravel
+  # migrations then run and roll back on the same database, in the Laravel app of
+  # apps/web/tests/laravel with the runner's own PHP, which reaches the container by its port.
+  # EX-04.5: Blueprint then builds the exported drafts in the same app, and the migrations it writes
+  # run on the same database. EX-05.5: the exported AdonisJS migrations run and roll back there in the
+  # apps of apps/web/tests/adonisjs, one for each version, with the Node of .nvmrc.
+  sql:
+    name: sql (${{ matrix.database.name }})
+    needs: changes
+    strategy:
+      fail-fast: false
+      matrix:
+        database:
+          - name: MySQL 8.4
+            dialect: mysql
+            image: mysql:8.4
+            port: 3306
+            options: --health-cmd "mysqladmin ping --host=127.0.0.1 --user=root --password=root" --health-interval 5s --health-timeout 5s --health-retries 30
+          - name: MariaDB 12.3
+            dialect: mariadb
+            image: mariadb:12.3
+            port: 3306
+            options: --health-cmd "mariadb-admin ping --host=127.0.0.1 --user=root --password=root" --health-interval 5s --health-timeout 5s --health-retries 30
+          - name: PostgreSQL 15
+            dialect: postgresql
+            image: postgres:15
+            port: 5432
+            options: --health-cmd "pg_isready --username=postgres" --health-interval 5s --health-timeout 5s --health-retries 30
+          - name: PostgreSQL 19
+            dialect: postgresql
+            image: postgres:19
+            port: 5432
+            options: --health-cmd "pg_isready --username=postgres" --health-interval 5s --health-timeout 5s --health-retries 30
+          # No container: an empty image starts no service (so its port is not used), and the
+          # runner has `sqlite3`.
+          - name: SQLite 3
+            dialect: sqlite
+            image: ""
+            port: 3306
+            options: ""
+          # Microsoft's license terms are accepted for these runs in GitHub Actions only, never on a
+          # laptop. The variables stand here, so no other image is given them; the free Developer
+          # edition is for tests, and the password is this container's alone.
+          - name: SQL Server 2022
+            dialect: sqlserver
+            image: mcr.microsoft.com/mssql/server:2022-latest
+            port: 1433
+            options: --env ACCEPT_EULA=Y --env MSSQL_PID=Developer --env MSSQL_SA_PASSWORD=Sql-Server-2022-tests --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P $MSSQL_SA_PASSWORD -C -b -Q 'SELECT 1'" --health-interval 5s --health-timeout 5s --health-retries 30
+    runs-on: ubuntu-latest
+    services:
+      database:
+        image: ${{ matrix.database.image }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - ${{ matrix.database.port }}
+        options: ${{ matrix.database.options }}
+    steps:
+      - if: needs.changes.outputs.js != 'true'
+        run: echo "No JavaScript or TypeScript changes, nothing to run on the databases."
+      - if: needs.changes.outputs.js == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: needs.changes.outputs.js == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: needs.changes.outputs.js == 'true'
+        run: bun install --frozen-lockfile
+      - if: needs.changes.outputs.js == 'true' && matrix.database.dialect == 'sqlite'
+        name: SQLite's version
+        run: sqlite3 --version
+      - if: needs.changes.outputs.js == 'true'
+        name: Exported SQL runs on ${{ matrix.database.name }}
+        working-directory: apps/web
+        run: |
+          bunx --bun svelte-kit sync
+          bunx --bun vitest run src/lib/core/ts-core/export/sql-on-databases.test.ts src/lib/core/ts-core/export/every-type-on-databases.test.ts src/lib/core/ts-core/export/way-round-on-databases.test.ts src/lib/core/ts-core/export/sqlserver-on-database.test.ts --reporter=default --reporter=junit --outputFile.junit="$GITHUB_WORKSPACE/test-reports/databases-sql-junit.xml"
+        env:
+          SQL_DATABASE_CONTAINER: ${{ job.services.database.id }}
+          SQL_DATABASE_DIALECT: ${{ matrix.database.dialect }}
+          SQL_DATABASE_NAME: ${{ matrix.database.name }}
+      - if: needs.changes.outputs.js == 'true'
+        name: PHP's version and database drivers
+        run: |
+          php --version
+          php --modules | grep pdo_
+      - if: needs.changes.outputs.js == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('apps/web/tests/laravel/composer.lock') }}
+      - if: needs.changes.outputs.js == 'true'
+        name: Install the Laravel app
+        working-directory: apps/web/tests/laravel
+        run: composer install --no-interaction --no-progress
+      - if: needs.changes.outputs.js == 'true'
+        name: Exported Laravel migrations run on ${{ matrix.database.name }}
+        working-directory: apps/web
+        run: bunx --bun vitest run --silent=false src/lib/core/ts-core/export/laravel-on-databases.test.ts --reporter=default --reporter=junit --outputFile.junit="$GITHUB_WORKSPACE/test-reports/databases-laravel-junit.xml"
+        env:
+          SQL_DATABASE_CONTAINER: ${{ job.services.database.id }}
+          SQL_DATABASE_DIALECT: ${{ matrix.database.dialect }}
+          SQL_DATABASE_NAME: ${{ matrix.database.name }}
+          SQL_DATABASE_PORT: ${{ job.services.database.ports[matrix.database.port] }}
+      - if: needs.changes.outputs.js == 'true'
+        name: Exported Laravel Blueprint drafts build and migrate on ${{ matrix.database.name }}
+        working-directory: apps/web
+        run: bunx --bun vitest run --silent=false src/lib/core/ts-core/export/blueprint-on-databases.test.ts --reporter=default --reporter=junit --outputFile.junit="$GITHUB_WORKSPACE/test-reports/databases-blueprint-junit.xml"
+        env:
+          SQL_DATABASE_CONTAINER: ${{ job.services.database.id }}
+          SQL_DATABASE_DIALECT: ${{ matrix.database.dialect }}
+          SQL_DATABASE_NAME: ${{ matrix.database.name }}
+          SQL_DATABASE_PORT: ${{ job.services.database.ports[matrix.database.port] }}
+      - if: needs.changes.outputs.js == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - if: needs.changes.outputs.js == 'true'
+        name: Install the AdonisJS apps
+        working-directory: apps/web/tests/adonisjs
+        run: |
+          bun install --frozen-lockfile --cwd v7
+          bun install --frozen-lockfile --cwd v6
+      - if: needs.changes.outputs.js == 'true'
+        name: Exported AdonisJS migrations run on ${{ matrix.database.name }}
+        working-directory: apps/web
+        run: bunx --bun vitest run --silent=false src/lib/core/ts-core/export/adonisjs-on-databases.test.ts --reporter=default --reporter=junit --outputFile.junit="$GITHUB_WORKSPACE/test-reports/databases-adonisjs-junit.xml"
+        env:
+          SQL_DATABASE_CONTAINER: ${{ job.services.database.id }}
+          SQL_DATABASE_DIALECT: ${{ matrix.database.dialect }}
+          SQL_DATABASE_NAME: ${{ matrix.database.name }}
+          SQL_DATABASE_PORT: ${{ job.services.database.ports[matrix.database.port] }}
+      - if: always() && needs.changes.outputs.js == 'true'
+        name: JUnit reports of the tests on ${{ matrix.database.name }} for the acceptance check
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-databases-${{ strategy.job-index }}
+          path: test-reports/databases-*-junit.xml
+          retention-days: 1
+          if-no-files-found: ignore
+
+  passed:
+    if: always()
+    needs:
+      [
+        changes,
+        rust,
+        rust-tests,
+        rust-desktop,
+        wasm,
+        js,
+        docs,
+        pr,
+        version,
+        acceptance,
+        roadmap,
+        e2e,
+        offline-app,
+        server-e2e-build,
+        server-e2e,
+        server-postgres,
+        performance,
+        sql,
+      ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun scripts/ci/gate.ts
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}

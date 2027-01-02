@@ -1,0 +1,63 @@
+{
+  "about": "A new line to a table that the other file deleted is a change of the table",
+  "mine": [
+    [
+      "add",
+      "/schema/relationships/1",
+      {
+        "id": "r-editor",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "t-posts",
+          "column_ids": ["c-posts-user"]
+        },
+        "to": {
+          "table_id": "t-users",
+          "column_ids": ["c-users-id"]
+        },
+        "from_optional": true,
+        "to_optional": true,
+        "on_delete": "cascade",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      }
+    ]
+  ],
+  "other": [
+    ["remove", "/schema/relationships/0"],
+    ["remove", "/schema/tables/1"],
+    ["remove", "/layout/tables/t-posts"]
+  ],
+  "answer": {
+    "merged": 0,
+    "conflicts": [
+      {
+        "key": "table t-posts deleted",
+        "kind": "table",
+        "id": "t-posts",
+        "name": "posts",
+        "table_name": null,
+        "field": null,
+        "row": null,
+        "before": null,
+        "mine": null,
+        "other": null,
+        "deleted_by": "other",
+        "rule": "missing_reference",
+        "also": [
+          {
+            "change": "added",
+            "by": "mine",
+            "kind": "relationship",
+            "id": "r-editor",
+            "name": null,
+            "fields": []
+          }
+        ]
+      }
+    ],
+    "other_text_changed": false
+  }
+}

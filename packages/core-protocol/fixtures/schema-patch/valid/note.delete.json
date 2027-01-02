@@ -1,0 +1,15 @@
+{
+  "ops": [
+    {
+      "op": "note.add",
+      "note": {
+        "id": "todo",
+        "content": "Add roles"
+      }
+    },
+    {
+      "op": "note.delete",
+      "id": "todo"
+    }
+  ]
+}

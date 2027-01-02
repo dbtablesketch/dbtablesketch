@@ -1,0 +1,62 @@
+{
+  "realm": "office",
+  "enabled": true,
+  "sslRequired": "none",
+  "loginWithEmailAllowed": true,
+  "groups": [{ "name": "designers" }],
+  "clients": [
+    {
+      "clientId": "diagrams",
+      "secret": "${KEYCLOAK_CLIENT_SECRET}",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://127.0.0.1/api/auth/oidc/callback"],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "mary",
+      "enabled": true,
+      "firstName": "Mary",
+      "lastName": "Shaw",
+      "email": "mary@office.example.com",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "${KEYCLOAK_PERSON_PASSWORD}" }],
+      "groups": ["/designers"]
+    },
+    {
+      "username": "noah",
+      "enabled": true,
+      "firstName": "Noah",
+      "lastName": "Reed",
+      "email": "noah@office.example.com",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "${KEYCLOAK_PERSON_PASSWORD}" }]
+    },
+    {
+      "username": "olga",
+      "enabled": true,
+      "firstName": "Olga",
+      "lastName": "Lind",
+      "email": "olga@office.example.com",
+      "emailVerified": false,
+      "credentials": [{ "type": "password", "value": "${KEYCLOAK_PERSON_PASSWORD}" }]
+    }
+  ]
+}

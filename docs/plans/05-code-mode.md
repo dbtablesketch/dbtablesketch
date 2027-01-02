@@ -1,6 +1,7 @@
 # 05 - Code mode (write the schema as DBML)
 
-Status: draft (2026-11-29)
+Status: draft (2026-11-29); parser decided 2026-12-19 (D15); criteria CM-01
+to CM-14 in `acceptance/04-code-mode.md` (2026-12-19)
 
 Users can design by writing DBML in a code editor, with the diagram updating
 live beside it. Canvas editing and code editing work on the same diagram, so
@@ -9,7 +10,8 @@ diagram.
 
 ## User experience
 
-- CM-01 Split view: code editor on the left, diagram on the right; a
+- CM-01 Split view: code editor on the left, diagram on the right, or the
+  other way round by a choice in Preferences (owner, 2026-12-25); a
   collapse button hides the editor
 - CM-02 View switch: Canvas only, Code only, Split
 - CM-03 Live sync from code: typing updates the diagram after a short pause
@@ -32,6 +34,11 @@ diagram.
   mode
 - CM-12 Diagram shows relationship names on lines and cardinality labels at
   the ends (`1`, `0..*`, `1..*`)
+- CM-13 Diagram settings chooses where the app writes relationships: as a
+  `Ref` of their own (the default) or inline in the column (owner,
+  2026-12-25). Both forms are read either way
+- CM-14 The code starts with a comment that shows the syntax, until the
+  person changes or deletes it (owner, 2026-12-25)
 
 ## DBML coverage
 
@@ -74,35 +81,48 @@ Phase 5 (advanced)
 - The core has a DBML parser that builds a lossless syntax tree (keeps
   comments, whitespace and formatting), in the style of rust-analyzer's
   `rowan` crate.
-- Code to model: the editor sends text changes to the worker; the core
-  re-parses (incrementally where possible) and emits a model patch; the
-  canvas applies it.
+- Code to model: the editor sends text changes to the worker after a
+  300 ms pause; the core re-parses (a full re-parse to start with) and
+  emits a model patch; the canvas applies it as one undo step. Ids are
+  matched by qualified name, and an object renamed in place keeps its id,
+  so positions survive a rename.
 - Model to code: a canvas edit becomes a model change; the core turns it into
   minimal text edits on the syntax tree (insert one column line, rename one
   identifier) and sends them to the editor. Untouched code, including
   comments, stays as written.
+- The user's DBML text is stored in the document (`dbml_text`, null until
+  the first edit in the code editor), so comments and formatting survive a
+  save and reload; the schema stays the source of truth, and a text that
+  disagrees with it is written again by the writer when the text is first
+  asked for after an open.
 - Canvas-only data (positions, sizes, colors not in DBML, collapsed state)
   is stored in the diagram document, not in the DBML text. DBML `headercolor`
   and TableGroup colors map to table and group colors both ways.
-- While the code has errors, canvas edits to the schema are paused (with a
-  message) so the two views cannot drift apart. Moving tables still works.
+- While the code has errors, the diagram keeps its last valid state and
+  canvas edits to the schema are paused (with a message) so the two views
+  cannot drift apart. Moving tables still works. Only what the model
+  cannot hold is an error; other problems stay in the Issues panel.
+- A `Project` block's name and note are the diagram's name and
+  description; its `database_type` is read on open and import only, never
+  applied while typing.
 
 ## Libraries
 
 - Code editor: CodeMirror 6 (MIT). Light and modular, so it fits the memory
   goal (Monaco is much heavier). Autocomplete, lint markers, folding, search
-  and themes are built-in extensions. Wrap it in a small Svelte component.
+  and themes are built-in extensions. Wrap it in a small Svelte component,
+  loaded as its own chunk the first time Code or Split is chosen, with its
+  own `codeEditor` size budget.
 - Highlighting: a Lezer grammar for DBML (CodeMirror's parser system), only
   for colors and folding; the real parsing happens in the Rust core.
-- DBML parser: written in Rust in the core crate (`import.wasm` or
-  `core.wasm`, decided by the size spike). The official `@dbml/core` (JS,
-  Apache-2.0) is the reference for behavior and test cases. Existing Rust
-  crate `dbml-rs` (v1.0.1, MIT OR Apache-2.0,
-  https://github.com/apskhem/dbml-rs) is a candidate to evaluate: check its
-  spec coverage (optional `?` refs, Records, checks) and whether it keeps
-  comments and formatting, which the canvas-to-code sync needs. If it does
-  not, write our own lossless parser and use `dbml-rs` and `@dbml/core` as
-  references.
+- DBML parser: our own lossless parser in Rust in the core crate, in
+  `core.wasm` (decided 2026-12-19 by spike #308, D15,
+  `archive/dbml-rs-spike/findings.md`), on `logos` for the lexer and
+  `rowan` for the lossless tree (both MIT OR Apache-2.0). The official
+  `@dbml/core` (JS, Apache-2.0) and the `dbml-rs` crate (MIT OR
+  Apache-2.0) are references for behavior and test cases only: `dbml-rs`
+  misses a quarter of the Phase 2 constructs, keeps no comments, has no
+  error recovery and would not fit the `core.wasm` size budget.
 
 ## Effect on other docs
 

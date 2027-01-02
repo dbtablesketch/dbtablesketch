@@ -1,0 +1,49 @@
+{
+  "ops": [
+    {
+      "op": "table.add",
+      "table": {
+        "id": "users",
+        "name": "users",
+        "columns": [
+          {
+            "id": "users.id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "primary_key": true
+          },
+          {
+            "id": "users.email",
+            "name": "email",
+            "type": {
+              "name": "varchar",
+              "params": [120],
+              "array_dims": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "check.add",
+      "parent_id": "users",
+      "check": {
+        "id": "users-id-check",
+        "name": null,
+        "expression": "id > 0"
+      }
+    },
+    {
+      "op": "check.update",
+      "id": "users-id-check",
+      "set": {
+        "name": "id_above_zero",
+        "expression": "id >= 1"
+      }
+    }
+  ]
+}

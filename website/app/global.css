@@ -1,0 +1,557 @@
+/* DBTableSketch website styles (docs/plans/07-site.md). The look comes from the app's own
+   subject: database tables on a canvas grid. A blueprint palette (blue lines on paper, or a
+   neutral near-black at night), teal for primary keys, a monospace face for table and type
+   labels, and Fumadocs' layout colours mapped onto the same palette. */
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-heading), var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-code), ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --color-grid-line: var(--grid-line);
+  --color-grid-line-strong: var(--grid-line-strong);
+  --color-blueprint: var(--blueprint);
+  --color-blueprint-soft: var(--blueprint-soft);
+  --color-key: var(--key);
+  --color-self-hosted: var(--self-hosted);
+  --color-self-hosted-soft: var(--self-hosted-soft);
+  --color-row-alternate: var(--row-alternate);
+}
+
+/* Paper and blue ink in light mode; every text colour passes WCAG AA (4.5:1) on its surface. */
+:root {
+  --color-fd-background: #f6f8fc;
+  --color-fd-foreground: #0b1324;
+  --color-fd-muted: #eaf0f9;
+  --color-fd-muted-foreground: #46546b;
+  --color-fd-popover: #ffffff;
+  --color-fd-popover-foreground: #0b1324;
+  --color-fd-card: #ffffff;
+  --color-fd-card-foreground: #0b1324;
+  --color-fd-border: #d3deee;
+  --color-fd-primary: #1d4ed8;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-secondary: #eef3fb;
+  --color-fd-secondary-foreground: #0b1324;
+  --color-fd-accent: #e3ecfa;
+  --color-fd-accent-foreground: #0b1324;
+  --color-fd-ring: #3b82f6;
+
+  --blueprint: #1d4ed8;
+  /* The color of a section's buttons, chips and icons; table-tint.tsx sets others. */
+  --tint: var(--blueprint);
+  --blueprint-soft: #dbe7fb;
+  --key: #0f766e;
+  /* The dot in the logo keeps the app's amber, as in the app's own logo. */
+  --logo-key: #a3530a;
+  /* Self-Hosted, beside blueprint blue for Browser: emerald, 4.5:1 as text on every surface. */
+  --self-hosted: #047857;
+  --self-hosted-soft: #d5f3e6;
+  --row-alternate: #f3f7fd;
+  --grid-line: rgb(29 78 216 / 0.06);
+  --grid-line-strong: rgb(29 78 216 / 0.12);
+
+  /* The app's table colors (packages/ui/src/theme.css), for the pictures it draws. */
+  --table-blue: #2563eb;
+  --table-sky: #0284c7;
+  --table-cyan: #0891b2;
+  --table-teal: #0d9488;
+  --table-green: #16a34a;
+  --table-lime: #65a30d;
+  --table-amber: #d97706;
+  --table-orange: #ea580c;
+  --table-rose: #e11d48;
+  --table-pink: #db2777;
+  --table-violet: #7c3aed;
+  --table-slate: #475569;
+}
+
+/* Dark mode: the app's neutral near-black, with grey cards and visible borders
+   (packages/ui/src/theme.css, owner 2026-12-02). */
+.dark {
+  --color-fd-background: #141518;
+  --color-fd-foreground: #e8e8eb;
+  --color-fd-muted: #2b2c30;
+  --color-fd-muted-foreground: #a2a3aa;
+  --color-fd-popover: #26272b;
+  --color-fd-popover-foreground: #e8e8eb;
+  --color-fd-card: #242528;
+  --color-fd-card-foreground: #e8e8eb;
+  --color-fd-border: #3d3e44;
+  --color-fd-primary: #6ea8ff;
+  --color-fd-primary-foreground: #0e1420;
+  --color-fd-secondary: #2b2c30;
+  --color-fd-secondary-foreground: #e8e8eb;
+  --color-fd-accent: #303136;
+  --color-fd-accent-foreground: #e8e8eb;
+  --color-fd-ring: #6ea8ff;
+
+  --blueprint: #6ea8ff;
+  --blueprint-soft: #22314b;
+  --key: #2dd4bf;
+  --logo-key: #fbbf24;
+  --self-hosted: #34d399;
+  --self-hosted-soft: #17402f;
+  --row-alternate: #28292d;
+  --grid-line: rgb(205 207 215 / 0.045);
+  --grid-line-strong: rgb(205 207 215 / 0.09);
+
+  --table-blue: #60a5fa;
+  --table-sky: #38bdf8;
+  --table-cyan: #22d3ee;
+  --table-teal: #2dd4bf;
+  --table-green: #4ade80;
+  --table-lime: #a3e635;
+  --table-amber: #fbbf24;
+  --table-orange: #fb923c;
+  --table-rose: #fb7185;
+  --table-pink: #f472b6;
+  --table-violet: #a78bfa;
+  --table-slate: #94a3b8;
+}
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer utilities {
+  /* Graph paper: a fine line every 24px and a stronger one every 120px, like the editor canvas. */
+  .blueprint-grid {
+    background-image:
+      linear-gradient(var(--grid-line-strong) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line-strong) 1px, transparent 1px),
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size:
+      120px 120px,
+      120px 120px,
+      24px 24px,
+      24px 24px;
+    background-position: -1px -1px;
+  }
+}
+
+/* Relationship lines in the hero diagram flow from one table to the next on devices with a
+   real pointer; on phones and with reduced motion on they stand still. */
+@keyframes relationship-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.relationship-line {
+  stroke-dasharray: 6 6;
+}
+
+/* Only on devices with a real pointer: phones keep the lines still, so nothing animates there. */
+@media (hover: hover) and (pointer: fine) {
+  .relationship-line {
+    animation: relationship-flow 1.6s linear infinite;
+  }
+}
+
+/* How it works (components/landing/how-it-works-section.tsx): dashed lines carry the formats
+   into the editor and out again, across on wide screens and down on narrow ones. The dashes
+   sit on a pseudo-element one dash longer than the line, which slides by one dash, so the
+   motion is a transform only; with reduced motion on the lines stand still. */
+@keyframes format-flow-across {
+  to {
+    transform: translateX(12px);
+  }
+}
+
+@keyframes format-flow-down {
+  to {
+    transform: translateY(12px);
+  }
+}
+
+.format-flow-line {
+  position: relative;
+  overflow: hidden;
+}
+
+.format-flow-line::before {
+  content: "";
+  position: absolute;
+}
+
+.format-flow-line-across::before {
+  inset: 0 0 0 -12px;
+  background-image: linear-gradient(90deg, var(--blueprint) 50%, transparent 50%);
+  background-size: 12px 100%;
+}
+
+.format-flow-line-down::before {
+  inset: -12px 0 0 0;
+  background-image: linear-gradient(var(--blueprint) 50%, transparent 50%);
+  background-size: 100% 12px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .format-flow-line-across::before {
+    animation: format-flow-across 0.8s linear infinite;
+  }
+
+  .format-flow-line-down::before {
+    animation: format-flow-down 0.8s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .format-flow-line::before {
+    animation: none;
+  }
+}
+
+/* The design demo (components/landing/design-demo.tsx): the caret where the code is typed
+   blinks by opacity only; with reduced motion on it stays lit. */
+@keyframes terminal-caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .terminal-caret {
+    animation: terminal-caret-blink 1.1s step-end infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .terminal-caret {
+    animation: none;
+  }
+}
+
+/* What is drawn on the design demo's canvas fades in. */
+@keyframes demo-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .demo-appear {
+    animation: demo-appear 0.25s ease-out;
+  }
+}
+
+/* The showcase (components/landing/feature-showcase.tsx): the line over the shown slide's tab fills
+   until the next one. With reduced motion on, it does not move. */
+@keyframes showcase-progress {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.showcase-progress {
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .showcase-progress {
+    animation: showcase-progress linear both;
+  }
+}
+
+/* The landing page's panels rise a little into place as they scroll into view, by CSS alone. Only
+   the place changes, never the opacity, so everything can be read at any moment, and browsers
+   without scroll-driven animations show the panels in place. */
+@keyframes rise-into-view {
+  from {
+    transform: translateY(2.5rem) scale(0.985);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .rise-into-view {
+      animation: rise-into-view ease-out both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+  }
+}
+
+/* The changelog (components/changelog): entries behind Show more, and long ones shown in two lines.
+   Plain classes, so the page can undo both for browsers without JavaScript. */
+.changelog-waiting {
+  display: none;
+}
+
+.changelog-clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* The grid behind the hero (components/landing/hero-diagram.tsx), around the canvas it belongs to.
+   It reaches out by whole 120px squares, so its lines are the canvas's own lines at any width. It
+   fades towards the sides of the page and below the canvas. Beside the text, the canvas starts at
+   about the middle of the page; below the text it is in the middle itself. */
+.hero-grid {
+  --page-middle: 50%;
+  inset: -720px -600px -3rem;
+  mask-image:
+    radial-gradient(71vw 100rem at var(--page-middle) 0, black 40%, transparent 80%),
+    linear-gradient(black calc(100% - 16rem), transparent);
+  mask-composite: intersect;
+}
+
+@media (width >= 64rem) {
+  .hero-grid {
+    --page-middle: 1920px;
+    inset: -240px -1920px -3rem;
+  }
+}
+
+/* The comparison of both editions (components/landing/feature-comparison.tsx): the rows of a closed
+   group. A plain class, so the page can undo it for browsers without JavaScript. */
+.comparison-closed {
+  display: none;
+}
+
+/* The footer wordmark (components/footer-wordmark.tsx): the name drawn with relationship lines.
+   DB in the site's ink (black or white), Table in blueprint blue, Sketch in graphite pencil. At rest it is fully
+   drawn in soft ink; on hover bright ink re-traces each stroke in turn (pathLength 1, 40ms
+   apart) and the dashed link under the word flows. Leaving fades back at once. */
+.wordmark {
+  /* Solid, so strokes that cross do not darken where they overlap. */
+  --pencil: color-mix(in oklab, var(--color-fd-foreground) 75%, var(--color-fd-background));
+  /* DB in the site's own ink: near black on paper, white on the dark board. */
+  --database-ink: var(--color-fd-foreground);
+}
+
+.wordmark .wordmark-part-db {
+  stroke: var(--database-ink);
+}
+
+.wordmark .wordmark-part-table {
+  stroke: var(--blueprint);
+}
+
+.wordmark .wordmark-part-sketch {
+  stroke: var(--pencil);
+}
+
+/* Opacity on the group, not each stroke, so crossings do not darken. */
+.wordmark .wordmark-rest {
+  opacity: 0.55;
+  transition: opacity 0.4s ease;
+}
+
+.wordmark .wordmark-rest path {
+  stroke-width: 15;
+}
+
+.wordmark .wordmark-ink path {
+  stroke-width: 15;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.3s ease-in;
+}
+
+.wordmark .wordmark-link {
+  stroke: var(--blueprint);
+  stroke-width: 3;
+  stroke-dasharray: 10 8;
+  opacity: 0.5;
+}
+
+/* The Sketch part is graphite pencil: thin wobbly passes over each stroke instead of one thick
+   line (components/footer-wordmark.tsx). */
+.wordmark .wordmark-rest .wordmark-part-sketch,
+.wordmark .wordmark-ink .wordmark-part-sketch {
+  stroke-width: 4;
+}
+
+.wordmark .wordmark-lit-strokes .wordmark-part-sketch {
+  stroke-width: 5;
+}
+
+/* The spotlight: once the drawing is done (about 1.6s), a soft circle around the pointer
+   (--pointer-x, --pointer-y from components/wordmark-spotlight.tsx) shows brighter, thicker
+   strokes and sharper grid lines. Only the masked layers repaint as the pointer moves. */
+.wordmark .wordmark-lit {
+  opacity: 0;
+  mask-image: radial-gradient(
+    circle 140px at var(--pointer-x) var(--pointer-y),
+    black 0%,
+    rgb(0 0 0 / 0.55) 45%,
+    transparent 100%
+  );
+  transition: opacity 0.3s ease;
+  contain: paint;
+}
+
+.wordmark .wordmark-lit-grid {
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--blueprint) 35%, transparent) 1px, transparent 1px),
+    linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--blueprint) 35%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 24px 24px;
+  background-position: -1px -1px;
+}
+
+.wordmark .wordmark-lit-strokes path {
+  stroke-width: 18;
+}
+
+.wordmark .wordmark-lit-strokes .wordmark-part-db {
+  stroke: var(--database-ink);
+}
+
+.wordmark .wordmark-lit-strokes .wordmark-part-table {
+  stroke: color-mix(in oklab, var(--blueprint) 70%, var(--color-fd-foreground));
+}
+
+.wordmark .wordmark-lit-strokes .wordmark-part-sketch {
+  stroke: var(--color-fd-foreground);
+}
+
+/* Performance on phones and small devices: the browser skips the wordmark until it is near the
+   screen. The tracing, the flowing links and the spotlight run only on devices with a real
+   pointer (a mouse or a trackpad); on touch screens, where a tap would leave hover on, the
+   wordmark is a still picture and its ink and spotlight layers are not rendered at all. */
+.wordmark {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 300px;
+}
+
+.wordmark .wordmark-ink,
+.wordmark .wordmark-lit {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wordmark .wordmark-ink {
+    display: inline;
+  }
+
+  .wordmark .wordmark-lit {
+    display: block;
+  }
+
+  .wordmark:hover .wordmark-rest {
+    opacity: 0.2;
+    transition: opacity 0.6s ease;
+  }
+
+  .wordmark:hover .wordmark-ink path {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 0.55s cubic-bezier(0.65, 0, 0.35, 1)
+      calc(var(--stroke-order) * 40ms);
+  }
+
+  .wordmark:hover .wordmark-link {
+    opacity: 0.9;
+    animation: wordmark-link-flow 1.2s linear infinite;
+  }
+
+  .wordmark:hover .wordmark-lit {
+    opacity: 1;
+    transition: opacity 0.6s ease 1.6s;
+  }
+}
+
+@keyframes wordmark-link-flow {
+  to {
+    stroke-dashoffset: -36;
+  }
+}
+
+/* What the keyboard reaches is scrolled clear of the question at the bottom (usage-question.tsx). */
+html:has([data-usage-question]) {
+  scroll-padding-bottom: 12rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Tables in the docs read like a data grid: monospace headers and alternating rows. */
+.prose table th {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  text-transform: lowercase;
+  letter-spacing: 0.02em;
+}
+
+.prose table tbody tr:nth-child(even) {
+  background: var(--row-alternate);
+}
+
+/* The docs read on the same drafting board: a grid fading out under the page title. */
+#nd-page::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 260px;
+  pointer-events: none;
+  z-index: -1;
+  background-image:
+    linear-gradient(var(--grid-line-strong) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line-strong) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: linear-gradient(to bottom, black, transparent);
+}
+
+#nd-page {
+  position: relative;
+  isolation: isolate;
+}
+
+/* An empty line in a code block is an empty span with no height; keep its line. */
+figure.shiki code .line > span:empty::before,
+figure.shiki code .line:empty::before {
+  content: "\200b";
+}
+
+/* The Beta banner (components/beta-banner.tsx) stays on top, and the header of the landing page and
+   its neighbours stays below it. The docs' own layout does so by itself. */
+#nd-nav {
+  top: var(--fd-banner-height, 0px);
+}
+
+/* The header's text links stay on one line. On a small tablet, where they just fit beside the name and
+   the menu button, they stand closer together. */
+#nd-nav nav > ul {
+  white-space: nowrap;
+}
+
+@media (width >= 40rem) and (width < 48rem) {
+  #nd-nav nav > ul {
+    gap: 0;
+    padding-inline: 0.5rem;
+  }
+}

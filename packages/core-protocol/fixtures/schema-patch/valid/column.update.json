@@ -1,0 +1,59 @@
+{
+  "ops": [
+    {
+      "op": "table.add",
+      "table": {
+        "id": "users",
+        "name": "users",
+        "columns": [
+          {
+            "id": "users.id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "primary_key": true
+          },
+          {
+            "id": "users.email",
+            "name": "email",
+            "type": {
+              "name": "varchar",
+              "params": [120],
+              "array_dims": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "column.update",
+      "id": "users.email",
+      "set": {
+        "name": "mail",
+        "type": {
+          "name": "varchar",
+          "params": [200],
+          "array_dims": 0
+        },
+        "nullable": true,
+        "primary_key": false,
+        "unique": true,
+        "auto_increment": false,
+        "identity": null,
+        "unsigned": false,
+        "default": null,
+        "checks": [
+          {
+            "id": "users-mail-check",
+            "name": null,
+            "expression": "mail <> ''"
+          }
+        ],
+        "comment": "To sign in"
+      }
+    }
+  ]
+}

@@ -1,0 +1,248 @@
+//! The signed-in user's own account (AC-01.5 to AC-01.7, AC-02): changing the name and email,
+//! changing the password and deleting the account. Each asks first whether it is the account's person
+//! (`person_check.rs`).
+
+use std::borrow::Cow;
+use std::net::IpAddr;
+use std::sync::Arc;
+
+use axum::extract::FromRef;
+
+use super::person_check::PersonCheckService;
+use super::repository::{PasswordSetter, ProfileUpdate, User, UserRepository};
+use super::security_notices::SecurityNoticeService;
+use super::{check_deletion_confirmation, email_field_error, name_field_error};
+use crate::error::{AppError, FieldError};
+use crate::features::access::access_changes::{AccessChange, AccessChanges};
+use crate::features::audit::event::AuditSource;
+use crate::features::auth::clock::Clock;
+use crate::features::auth::current_user::CurrentUser;
+use crate::features::auth::password::{PasswordHasher, password_field_error};
+use crate::features::auth::sign_in_limit::SignInLimiter;
+use crate::features::email::mail_text::AccountChange;
+use crate::features::email_confirmation::repository::EmailConfirmationRepository;
+use crate::state::AppState;
+
+/// What the account page sends to change the name or email. A field left out keeps its stored
+/// value. Not `Debug`, so the password never reaches a log line.
+pub struct ProfileChange {
+    /// The new name.
+    pub name: Option<String>,
+    /// The new email address.
+    pub email: Option<String>,
+    /// The current password, needed only for a new email.
+    pub current_password: Option<String>,
+    /// Where the request came from, for the sign-in limit (AC-01.7).
+    pub client_address: IpAddr,
+}
+
+/// What the account page sends to change the password. Not `Debug`, so neither password reaches
+/// a log line.
+pub struct PasswordChange {
+    /// The current password.
+    pub current_password: String,
+    /// The new password, dropped once hashed.
+    pub new_password: String,
+    /// Where the request came from, for the sign-in limit (AC-01.7).
+    pub client_address: IpAddr,
+}
+
+/// What the account page sends to delete the account. Not `Debug`, so the password never
+/// reaches a log line.
+pub struct AccountDeletion {
+    /// The current password.
+    pub password: String,
+    /// The user's email typed out.
+    pub confirmation: String,
+    /// Where the request came from, for the sign-in limit (AC-01.7).
+    pub client_address: IpAddr,
+}
+
+/// Changes the signed-in user's own account, with the ports it needs.
+#[derive(Clone)]
+pub struct AccountService {
+    users: Arc<dyn UserRepository>,
+    access_changes: Arc<dyn AccessChanges>,
+    password_hasher: Arc<dyn PasswordHasher>,
+    clock: Arc<dyn Clock>,
+    sign_in_limiter: Arc<SignInLimiter>,
+    person_check: PersonCheckService,
+    email_confirmations: Arc<dyn EmailConfirmationRepository>,
+    security_notices: SecurityNoticeService,
+}
+
+impl FromRef<AppState> for AccountService {
+    fn from_ref(state: &AppState) -> Self {
+        Self {
+            users: state.users.clone(),
+            access_changes: state.access_changes.clone(),
+            password_hasher: state.password_hasher.clone(),
+            clock: state.clock.clone(),
+            sign_in_limiter: state.sign_in_limiter.clone(),
+            person_check: PersonCheckService::from_ref(state),
+            email_confirmations: state.email_confirmations.clone(),
+            security_notices: SecurityNoticeService::from_ref(state),
+        }
+    }
+}
+
+impl AccountService {
+    /// Whether the person's address is confirmed (AC-06.1), which only they read.
+    pub async fn is_email_confirmed(&self, user: &User) -> Result<bool, AppError> {
+        self.email_confirmations.is_email_confirmed(&user.id).await
+    }
+
+    /// Whether the person has a password, which only they read (TM-08.9).
+    pub async fn has_password(&self, user: &User) -> Result<bool, AppError> {
+        self.person_check.has_password(&user.id).await
+    }
+
+    /// Stores a new name or email (AC-01.5). In order: every given field that breaks its rule at
+    /// once (`invalid_fields`); for an email other than the stored one, compared without case,
+    /// the sign-in limit's locks on the stored and the new email (`too_many_sign_ins`) and the
+    /// current password (`wrong_password`, counted as a failed sign-in, AC-01.7); then
+    /// `email_taken` when another account has the email, which counts as a failed sign-in for
+    /// that email as sign-up's clash does, so the page cannot test many emails. Nothing is stored
+    /// on any of them. The name alone needs no password. The earlier address gets a notice of a new
+    /// one (AC-06.7).
+    pub async fn update_profile(
+        &self,
+        current_user: &CurrentUser,
+        change: ProfileChange,
+    ) -> Result<User, AppError> {
+        let user = &current_user.user;
+        let field_errors: Vec<_> = [
+            change.name.as_deref().and_then(name_field_error),
+            change.email.as_deref().and_then(email_field_error),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if !field_errors.is_empty() {
+            return Err(AppError::InvalidFields(field_errors));
+        }
+
+        let ProfileChange {
+            name,
+            email,
+            current_password,
+            client_address,
+        } = change;
+        let name = name.map_or_else(|| user.name.clone(), |name| name.trim().to_owned());
+        let email = email.map_or_else(|| user.email.clone(), |email| email.trim().to_owned());
+        let is_new_email = !email.eq_ignore_ascii_case(&user.email);
+        if is_new_email {
+            self.person_check
+                .ensure_not_locked(client_address, &email)?;
+            self.person_check
+                .check(current_user, current_password, client_address)
+                .await?;
+        }
+
+        let audit_source =
+            AuditSource::by_user(&user.id, self.clock.now()).from_address(client_address);
+        match self
+            .users
+            .update_profile(&user.id, &name, &email, audit_source)
+            .await?
+        {
+            ProfileUpdate::Updated(updated_user) => {
+                if is_new_email {
+                    self.security_notices
+                        .notify(user.email.clone(), AccountChange::EmailChanged)
+                        .await;
+                }
+                Ok(updated_user)
+            }
+            ProfileUpdate::EmailTaken => {
+                self.sign_in_limiter
+                    .record_failure(client_address, &email, self.clock.now());
+                Err(AppError::EmailTaken)
+            }
+            ProfileUpdate::NotFound => Err(AppError::Unauthenticated),
+        }
+    }
+
+    /// Stores a new password (AC-01.6): the current password checked as for a new email
+    /// (`too_many_sign_ins`, then `wrong_password`, counted), then the new one by SV-04.10's rule
+    /// under `new_password` (`invalid_fields`). Every other session of the user is deleted; the
+    /// session that made the change keeps working. The account gets a notice (AC-06.7). An account
+    /// without a password gets its first one this way (TM-08.9).
+    pub async fn change_password(
+        &self,
+        current_user: &CurrentUser,
+        change: PasswordChange,
+    ) -> Result<(), AppError> {
+        let user = &current_user.user;
+        let PasswordChange {
+            current_password,
+            new_password,
+            client_address,
+        } = change;
+        self.person_check
+            .check(current_user, Some(current_password), client_address)
+            .await?;
+        if let Some(field_error) = password_field_error(&new_password) {
+            return Err(AppError::InvalidFields(vec![FieldError {
+                field: Cow::Borrowed("new_password"),
+                ..field_error
+            }]));
+        }
+
+        let password_hasher = self.password_hasher.clone();
+        let password_hash =
+            tokio::task::spawn_blocking(move || password_hasher.hash(&new_password))
+                .await
+                .map_err(AppError::internal)??;
+        let was_stored = self
+            .users
+            .set_password_hash(
+                &user.id,
+                &password_hash,
+                PasswordSetter::Person {
+                    kept_session_token_hash: &current_user.session_token_hash,
+                },
+                AuditSource::by_user(&user.id, self.clock.now()).from_address(client_address),
+            )
+            .await?;
+        if !was_stored {
+            return Err(AppError::Unauthenticated);
+        }
+        self.access_changes
+            .tell(AccessChange::OfPerson(user.id.clone()));
+        self.security_notices
+            .notify(user.email.clone(), AccountChange::PasswordChanged)
+            .await;
+        Ok(())
+    }
+
+    /// Deletes the signed-in user's account (AC-02.2, AC-02.5, D4): refused first is a
+    /// confirmation other than the user's email, compared after trimming and without case
+    /// (`confirmation_mismatch`), then the password as `change_password` checks it
+    /// (`too_many_sign_ins`, then `wrong_password`, counted, AC-01.7); then the user, their
+    /// diagrams and their sessions go in one transaction, which refuses the last instance admin who
+    /// is not suspended (`last_admin`, SV-10.4).
+    pub async fn delete_account(
+        &self,
+        current_user: &CurrentUser,
+        deletion: AccountDeletion,
+    ) -> Result<(), AppError> {
+        let user = &current_user.user;
+        let AccountDeletion {
+            password,
+            confirmation,
+            client_address,
+        } = deletion;
+        check_deletion_confirmation(&confirmation, &user.email, "Type your email to confirm.")?;
+        self.person_check
+            .check(current_user, Some(password), client_address)
+            .await?;
+        let audit_source =
+            AuditSource::by_user(&user.id, self.clock.now()).from_address(client_address);
+        if !self.users.delete_account(&user.id, audit_source).await? {
+            return Err(AppError::Unauthenticated);
+        }
+        self.access_changes.tell(AccessChange::OfEverybody);
+        Ok(())
+    }
+}
