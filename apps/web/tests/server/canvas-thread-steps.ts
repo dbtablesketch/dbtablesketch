@@ -3,6 +3,7 @@ import { expect, type APIRequestContext, type Locator, type Page } from "@playwr
 
 import { newObjectId } from "../../src/lib/core/object-ids";
 import { boxOf, card, header } from "../e2e/canvas-behavior-pages";
+import { openDesignPreview } from "./design-preview-steps";
 import { onlineShopId } from "./diagram-steps";
 import { discussionsAddress } from "./discussion-steps";
 
@@ -32,7 +33,7 @@ export const threadsPanel = (page: Page): Locator =>
   rightPanel(page).getByRole("tabpanel", { name: /^Threads/ });
 
 export async function openThreadsPreview(page: Page, search = "?show=threads"): Promise<void> {
-  await page.goto(`/draw/d/online-shop${search}`);
+  await openDesignPreview(page, search);
   await expect(card(page, "orders")).toBeVisible();
   await expect(pins(page).first()).toBeVisible();
 }

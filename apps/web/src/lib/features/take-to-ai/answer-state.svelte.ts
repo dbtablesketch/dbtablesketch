@@ -6,7 +6,7 @@ import type { Operation } from "@dbtablesketch/core-protocol";
 import { answerMessages as labels } from "#lib/i18n/take-to-ai-messages.ts";
 
 import { isForAnotherDiagram } from "./answer-ids.ts";
-import { readAnswer, type ReadAnswer } from "./read-answer.ts";
+import { isTooLarge, readAnswer, tooLargeAnswer, type ReadAnswer } from "./read-answer.ts";
 import type { AnswerPorts } from "./take-to-ai-source.ts";
 
 /** Why there is no review to look at. */
@@ -27,8 +27,15 @@ export class AnswerState {
     return this.#text;
   }
 
-  /** What was found was about the text before. */
+  /**
+   * What was found was about the text before. A text over the limit is refused here, and the field
+   * keeps what it had: Chromium stands still for minutes over 10 MB in a text field.
+   */
   set text(text: string) {
+    if (isTooLarge(text)) {
+      this.finding = tooLargeAnswer;
+      return;
+    }
     this.#text = text;
     this.finding = null;
   }

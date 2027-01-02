@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { card, header } from "../e2e/canvas-behavior-pages";
 import {
+  browserThatHandsOver,
   changeReview,
   closeReview,
   expectReview,
@@ -39,7 +40,7 @@ import { resolveThroughApi, startDiscussionThroughApi } from "./discussion-steps
 import { expect, test } from "./server-fixture";
 import { shareOnlineShop } from "./sharing-steps";
 
-test.use({ viewport: { width: 1600, height: 1000 } });
+test.use({ ...browserThatHandsOver, viewport: { width: 1600, height: 1000 } });
 
 const question = "Why two totals?";
 const free = { kind: "diagram" } as const;

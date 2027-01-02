@@ -2,6 +2,8 @@
 // code mode tests.
 import { expect, type Page } from "@playwright/test";
 
+import { pasteText } from "./paste-steps";
+
 export type ViewName = "Canvas" | "Code" | "Split";
 
 export const viewSwitch = (page: Page) => page.getByRole("group", { name: "Editor view" });
@@ -79,13 +81,7 @@ export async function putCursorBehind(page: Page, found: string | null): Promise
  * page itself, and CodeMirror then reads all it has drawn again, without the empty lines at its top.
  */
 export const pasteCode = (page: Page, text: string): Promise<void> =>
-  codeText(page).evaluate((content, pasted) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData("text/plain", pasted);
-    content.dispatchEvent(
-      new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
-    );
-  }, text);
+  pasteText(codeText(page), text);
 
 /** The text between the cursor and the end of its line, and the line before the cursor. */
 export const textAroundCursor = (page: Page): Promise<[string, string]> =>

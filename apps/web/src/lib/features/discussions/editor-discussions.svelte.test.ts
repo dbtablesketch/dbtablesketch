@@ -210,6 +210,24 @@ test("RT-03.1 with a live connection an own write asks for no numbers by itself"
   expect(requests.readSummary).toHaveBeenCalledTimes(2);
 });
 
+test.each(["before", "after"])(
+  "DS-03.7 a live connection that joins %s the diagram is there makes no second request",
+  async (order) => {
+    const { discussions, requests } = startEditor();
+    const join = () => discussions.live.take(joinedAt(0));
+    const steps = [join, () => discussions.readWhenOpened()];
+    for (const takeStep of order === "before" ? steps : steps.reverse()) {
+      takeStep();
+      await settle();
+    }
+    expect(requests.readSummary).toHaveBeenCalledTimes(1);
+    // Opened again, such as after a restored version, it has other objects.
+    discussions.readWhenOpened();
+    await settle();
+    expect(requests.readSummary).toHaveBeenCalledTimes(2);
+  },
+);
+
 const usersEntry = { id: "users", kind: "table", name: "users", schema_name: null } as IndexEntry;
 
 test("DS-05.1 DS-05.2 an object is there, deleted with its last name, and there again", () => {

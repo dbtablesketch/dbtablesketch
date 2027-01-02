@@ -25,6 +25,8 @@ test("DM-12.9 a read-only tab sends nothing, while the others go on and their ch
   browser,
   server,
 }) => {
+  // Two editors and a reload take 17 to 33 seconds on a shared Mac.
+  test.setTimeout(90_000);
   const { ada, bea } = await openForAdaAndBea({ page, request, browser, origin: server.origin });
   const wholeSaves = recordWholeSaves(bea.page);
   const { revision } = await storedDiagram(page);

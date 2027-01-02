@@ -290,6 +290,7 @@ pub trait DiagramRepository: Send + Sync {
         updated_at: OffsetDateTime,
     ) -> Result<ThumbnailOutcome, AppError>;
 
-    /// The diagram's stored image, `None` when it has none (SV-06.14).
+    /// The diagram's stored image, whose first bytes say its format, `None` when it has none
+    /// (SV-06.14).
     async fn find_thumbnail(&self, diagram_id: &str) -> Result<Option<Vec<u8>>, AppError>;
 }

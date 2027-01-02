@@ -184,6 +184,9 @@ test("SV-10.4 the last admin stays one until there is another, and then can give
 
   await changeUserByKeyboard(page, member.name, "Make admin");
   await expect(userRow(page, member.name)).toContainText("Admin");
+  // The row says it before the dialog closes, which then gives the focus back: a key pressed sooner goes
+  // to the dialog or to this account.
+  await expect(userMenuButton(page, member.name)).toBeFocused();
   await changeUserByKeyboard(page, admin.name, "Remove as admin");
   await expect(page).toHaveURL(`${server.origin}/settings/account`);
   await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
@@ -195,27 +198,45 @@ test("SV-10.4 the last admin stays one until there is another, and then can give
   await expect(memberPage.getByRole("menuitem", { name: "Make admin" })).toBeVisible();
 });
 
-test("SV-10.4 a change of an account that is gone says so, and the list is read again", async ({
-  page,
-  request,
-  browser,
-  server,
-}) => {
-  await openTwoBrowsers(page, request, browser, server.origin);
-  await askByKeyboard(page, member.name, "Suspend");
-  const listed = await request.get(`/api/instance/users?search=${member.email}`);
-  const { users } = (await listed.json()) as { users: { id: string }[] };
-  const deleted = await request.delete(`/api/instance/users/${users[0]!.id}`, {
-    data: { confirmation: member.email },
-  });
-  expect(deleted.status()).toBe(204);
+for (const order of ["before", "after"] as const) {
+  test(`SV-10.4 a change of an account that is gone says so, and the list is read again ${order} the dialog closes`, async ({
+    page,
+    request,
+    browser,
+    server,
+  }) => {
+    await openTwoBrowsers(page, request, browser, server.origin);
+    await askByKeyboard(page, member.name, "Suspend");
+    const listed = await request.get(`/api/instance/users?search=${member.email}`);
+    const { users } = (await listed.json()) as { users: { id: string }[] };
+    const deleted = await request.delete(`/api/instance/users/${users[0]!.id}`, {
+      data: { confirmation: member.email },
+    });
+    expect(deleted.status()).toBe(204);
 
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Suspend" }).press("Enter");
-  await expect(dialog.getByRole("alert")).toHaveText("There is no such account.");
-  await expect(dialog.getByRole("button", { name: "Suspend" })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Close" }).first().press("Enter");
-  await expect(dialog).toHaveCount(0);
-  await expect(userRows(page)).toHaveCount(1);
-  await expect(userSearch(page)).toBeFocused();
-});
+    const answer = Promise.withResolvers<void>();
+    await page.route(
+      (address) => address.pathname === "/api/instance/users",
+      async (route) => {
+        await answer.promise;
+        await route.continue();
+      },
+    );
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Suspend" }).press("Enter");
+    await expect(dialog.getByRole("alert")).toHaveText("There is no such account.");
+    await expect(dialog.getByRole("button", { name: "Suspend" })).toHaveCount(0);
+    if (order === "before") {
+      answer.resolve();
+      await expect(userCount(page)).toHaveText("1 account, no more.");
+    }
+    await dialog.getByRole("button", { name: "Close" }).first().press("Enter");
+    await expect(dialog).toHaveCount(0);
+    if (order === "after") {
+      await expect(userMenuButton(page, member.name)).toBeFocused();
+      answer.resolve();
+    }
+    await expect(userRows(page)).toHaveCount(1);
+    await expect(userSearch(page)).toBeFocused();
+  });
+}

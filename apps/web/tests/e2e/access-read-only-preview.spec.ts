@@ -31,6 +31,8 @@ for (const [state, words] of [
     await expect(page.getByRole("menuitem", { name: "Copy link" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "Manage access" })).toHaveCount(0);
     await page.keyboard.press("Escape");
+    // It fades out, and is outside the page's landmarks until it has gone.
+    await expect(page.locator("[data-bits-floating-content-wrapper]")).toHaveCount(0);
     await expectNoAxeViolationsInBothThemes(page, `the preview with ?show=${state}`);
   });
 }

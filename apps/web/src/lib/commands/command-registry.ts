@@ -6,7 +6,12 @@ import { getContext, setContext } from "svelte";
 
 import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
-import { isKeyOfMenuOrDialog, isTyping, shortcutMatch, type ShortcutMatch } from "./shortcuts.ts";
+import {
+  isKeyOfMenuOrDialog,
+  isTypingKey,
+  shortcutMatch,
+  type ShortcutMatch,
+} from "./shortcuts.ts";
 
 export type CommandId =
   | "file.new"
@@ -193,7 +198,7 @@ export class CommandRegistry {
     if (!command) {
       return false;
     }
-    if (isTyping(event.target) && !command.worksWhileTyping) {
+    if (isTypingKey(event) && !command.worksWhileTyping) {
       return false;
     }
     if (command.isBrowserClipboardKey) {

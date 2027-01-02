@@ -6,6 +6,7 @@ import { changeReview, expectReview } from "../e2e/change-review-pages";
 import { readTeamId } from "./access-steps";
 import { admin } from "./account-steps";
 import { makeTeamTokenThroughApi } from "./api-token-steps";
+import { openDesignPreview } from "./design-preview-steps";
 import { onlineShopId } from "./diagram-steps";
 import { rightPanel } from "./discussion-steps";
 
@@ -31,7 +32,7 @@ export const proposalHead = (page: Page): Locator =>
 
 /** Opens the design preview at one of the made-up views (`fake-proposals.ts`). */
 export async function openProposalsPreview(page: Page, viewName = "proposals"): Promise<void> {
-  await page.goto(`/draw/d/online-shop?show=${viewName}`);
+  await openDesignPreview(page, `?show=${viewName}`);
   await expect(proposalsPanel(page)).toBeVisible();
 }
 

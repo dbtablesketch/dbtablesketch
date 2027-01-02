@@ -16,7 +16,7 @@ use super::discussion_steps::{
 };
 use super::proposal_steps::{apply_body, digest_on};
 use super::sharing_server::{
-    Answer, LIBRARY_DOCUMENT, LIBRARY_ID, SharingServer, fake_png, own_page_request,
+    Answer, FAKE_WEBP, LIBRARY_DOCUMENT, LIBRARY_ID, SharingServer, fake_png, own_page_request,
 };
 use super::team_server::MEMBER_USER_ID;
 use super::v1_proposals::{STORED_PATCH, add_proposal_sent_by};
@@ -130,7 +130,7 @@ pub fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
             StatusCode::NO_CONTENT,
         ),
         ("PUT", "/thumbnail") => {
-            ExampleRequest::with_body("image/webp", "another image", StatusCode::NO_CONTENT)
+            ExampleRequest::with_body("image/webp", FAKE_WEBP, StatusCode::NO_CONTENT)
                 .with_query("?revision=1")
         }
         ("POST", "/versions") => ExampleRequest::with_body(

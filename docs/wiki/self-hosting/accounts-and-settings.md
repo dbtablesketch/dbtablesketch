@@ -146,6 +146,15 @@ With Compose, use `docker compose exec` in place of `docker exec -it`. Without D
 `data` folder, with the [settings](./configuration.md) it runs with. In a script, add
 `--password-stdin` and send the password as one line.
 
+On Windows the program is `.\dbtablesketch.exe`. In a PowerShell script, set how text is sent first,
+since Windows PowerShell turns letters such as `é` into `?` otherwise. Here the password is in
+`$newPassword`:
+
+```powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$newPassword | .\dbtablesketch.exe reset-password --email ana@example.com --password-stdin
+```
+
 ## The dashboard
 
 After signing in you see your diagrams as cards, one place at a time. The menu

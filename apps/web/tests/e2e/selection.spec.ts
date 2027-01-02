@@ -3,6 +3,7 @@
 // the system clipboard, the Edit menu's undo names and the several-tables Inspector's list.
 import { expect, test, type Page } from "@playwright/test";
 
+import { pasteText } from "./paste-steps";
 import {
   boxOf,
   card,
@@ -13,8 +14,10 @@ import {
   tableCount,
   tableNames,
   uncoverLowerRightTables,
+  waitForMenuFocus,
 } from "./canvas-behavior-pages";
 import { chooseMenuItem } from "./canvas-diagrams";
+import { allowClipboard, readClipboardText } from "./clipboard-steps";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -42,35 +45,23 @@ test.describe("selection and editing on the real canvas", () => {
     page,
     context,
   }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await allowClipboard(context);
     await openSample(page, "real");
     await clickHeader(page, "users");
     await page.keyboard.press("ControlOrMeta+c");
     await expect(notifications(page).getByText("Copied 1 item")).toBeVisible();
-    const dbml = await page.evaluate(() => navigator.clipboard.readText());
+    const dbml = await readClipboardText(page);
     expect(dbml).toMatch(/Table "?users"? (\[[^\]]*\] )?\{/);
     expect(dbml).toContain("email");
     // Text pasted from elsewhere (a text editor) that is our DBML restores the exact copy.
     const columnsBefore = await columnCount(page);
-    await page.evaluate((text) => {
-      const data = new DataTransfer();
-      data.setData("text/plain", text);
-      document.body.dispatchEvent(
-        new ClipboardEvent("paste", { clipboardData: data, bubbles: true }),
-      );
-    }, dbml);
+    await pasteText(page.locator("body"), dbml);
     await expect(tableNames(page).getByText("users_copy", { exact: true })).toBeVisible();
     expect(await columnCount(page)).toBe(
       columnsBefore + (await card(page, "users").locator("[data-column-row]").count()),
     );
     // Any other text pastes nothing (the import flow comes with IM-01).
-    await page.evaluate(() => {
-      const data = new DataTransfer();
-      data.setData("text/plain", "not a diagram");
-      document.body.dispatchEvent(
-        new ClipboardEvent("paste", { clipboardData: data, bubbles: true }),
-      );
-    });
+    await pasteText(page.locator("body"), "not a diagram");
     await page.waitForTimeout(300);
     await expect(tableCount(page)).toContainText(/(^|\D)18 tables/);
   });
@@ -266,6 +257,7 @@ test.describe("selection and editing on the real canvas", () => {
     await expect(menu(page).getByRole("menuitem", { name: /^Copy/ })).toContainText(/C$/);
     await expect(menu(page).getByRole("menuitem", { name: /^Duplicate/ })).toContainText(/D$/);
     // Arrow keys and Enter: Rename is first and opens the name in the Tables list.
+    await waitForMenuFocus(menu(page));
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     await expect(menu(page)).toHaveCount(0);

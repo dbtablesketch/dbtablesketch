@@ -47,7 +47,12 @@ test("PG-18.1 the static build has a manifest within the app's path, with its ic
 
 test("PG-18.1 the browser finds nothing that keeps the app from being installed", async ({
   appServer,
+  browserName,
 }, testInfo) => {
+  test.skip(
+    browserName !== "chromium",
+    "Only Chromium says what keeps an app from being installed.",
+  );
   // A page of a usual test is a private window, where no app can be installed. This one has a folder
   // of its own, in the whole Chromium: the smaller one for tests cannot install apps.
   const context = await chromium.launchPersistentContext(testInfo.outputPath("browser-profile"), {
@@ -71,8 +76,10 @@ test("the tests' server answers a deep link as GitHub Pages does, and changes it
   appServer,
   page,
 }) => {
-  const answer = await page.goto(`${appBasePath}/tools/sql-formatter`);
-  expect(answer?.status()).toBe(404);
+  // The page goes on to the app at once, and Firefox then has no answer for the first address.
+  const firstAnswer = page.waitForResponse(`**${appBasePath}/tools/sql-formatter`);
+  await page.goto(`${appBasePath}/tools/sql-formatter`);
+  expect((await firstAnswer).status()).toBe(404);
   await expect(page).toHaveURL(`${appServer.appAddress}tools/sql-formatter`);
 
   const versionFile = `${appBasePath}/_app/version.json`;

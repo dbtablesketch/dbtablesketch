@@ -2,7 +2,9 @@
   // The handles of a selected relationship line (RL-12.1), shared by both canvases: a pill on
   // each segment long enough to grab and a dot on each corner, drawn in canvas units and divided
   // by the zoom so they are the same size on screen at every zoom. A segment slides sideways; a
-  // corner moves both of its segments. Pointer only, like the line itself.
+  // corner moves both of its segments. Pointer only, like the line itself. `select-none`: a drag from
+  // a handle would select the text on its way, handles and all, and Firefox takes the next press on
+  // a selected handle for a drag of that text.
   import { messages } from "#lib/i18n/en.ts";
 
   import type { CornerHandle, RouteSegment, SegmentHandle } from "./manual-route.ts";
@@ -39,7 +41,7 @@
     data-canvas-control
     data-line-segment={handle.orientation}
     title={messages.moveRelationshipSegment}
-    class="nopan pointer-events-auto absolute z-20 rounded-full border border-blueprint bg-card shadow-sm hover:bg-blueprint-soft"
+    class="nopan pointer-events-auto absolute select-none z-20 rounded-full border border-blueprint bg-card shadow-sm hover:bg-blueprint-soft"
     style="left: {handle.center.x}px; top: {handle.center.y}px; width: {(handle.orientation ===
     'horizontal'
       ? 16
@@ -57,7 +59,7 @@
     data-canvas-control
     data-line-corner
     title={messages.moveRelationshipCorner}
-    class="nopan pointer-events-auto absolute z-20 rounded-full border-blueprint bg-card shadow-sm hover:scale-125"
+    class="nopan pointer-events-auto absolute select-none z-20 rounded-full border-blueprint bg-card shadow-sm hover:scale-125"
     style="cursor: move; left: {corner.point.x}px; top: {corner.point.y}px; width: {8 /
       zoom}px; height: {8 / zoom}px; transform: translate(-50%, -50%); border-width: {1.5 /
       zoom}px;"

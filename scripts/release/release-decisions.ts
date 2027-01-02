@@ -2,6 +2,7 @@
 // (docs/plans/08-releases.md, Workflows; docs/plans/archive/release-workflows/release-design.md).
 // `release.ts` reads the repository and GitHub, then asks these functions what to do.
 import type { StatusRow } from "../acceptance";
+import { pullRequestProblems } from "../ci/pr-check";
 import { formatVersion, parseVersion, releaseNotes } from "../version";
 
 /** A pull request a release workflow opens. */
@@ -160,6 +161,51 @@ export function findUntestedSystems(jobs: WorkflowJob[]): string[] {
   });
 }
 
+/** The workflows that each need a passed run on the commit of a stable release (DR-08.10). */
+export const workflowsOfStable = [
+  { workflowName: "CI", fileName: "ci.yml" },
+  { workflowName: "Platforms", fileName: "platforms.yml" },
+  { workflowName: "Platforms server", fileName: "platforms-server.yml" },
+] as const;
+
+/** The newest run of a workflow on a commit, as far as the release reads it. */
+export type CommitRun = {
+  id: number;
+  event: string;
+  status: string;
+  /** How its last attempt ended, null while it runs or waits for a runner. */
+  conclusion: string | null;
+};
+
+/**
+ * Why a commit may not be released as a stable, one line for each workflow whose newest run on it has
+ * not passed, with what to do about it; empty when all have (DR-08.10). A run is read as a whole, so
+ * one job that failed or was cancelled is enough, and its last attempt counts.
+ */
+export function findUnpassedWorkflows(
+  branchName: string,
+  runs: { workflowName: string; fileName: string; run: CommitRun | null }[],
+): string[] {
+  return runs.flatMap(({ workflowName, fileName, run }) => {
+    if (run === null) {
+      return [
+        `${workflowName}: it has not run on this commit. Start it with \`gh workflow run ${fileName} --ref ${branchName}\`, while this is still the newest commit there`,
+      ];
+    }
+    if (run.status !== "completed") {
+      return [
+        `${workflowName}: run ${run.id} is ${run.status}. Nothing to do: it may wait for a free Mac, and Publish stable starts again by itself when it ends`,
+      ];
+    }
+    if (run.conclusion !== "success") {
+      return [
+        `${workflowName}: run ${run.id} is ${run.conclusion ?? "unknown"}. If no Mac was free, or a test failed that passes otherwise, \`gh run rerun ${run.id} --failed\`; Publish stable starts again by itself when it ends. A real fault needs a fix on develop`,
+      ];
+    }
+    return [];
+  });
+}
+
 /** The version in the code when it was merged but not published, else null. */
 export function findUnpublishedVersion(
   versionInCode: string,
@@ -197,19 +243,37 @@ export function releaseBodyProblem(body: string): string | null {
   return null;
 }
 
+const hostedAiService = "(?:OpenAI|Anthropic)";
+/** One AI service's name, or a list of them such as "OpenAI, Anthropic" or "OpenAI or Anthropic". */
+const hostedAiServices = new RegExp(
+  String.raw`\b${hostedAiService}\b(?:(?:,? (?:or|and) |, )${hostedAiService}\b)*`,
+  "g",
+);
+
 /**
- * The release pull request's description (DR-04.1): the notes word for word, or, when they are
- * longer than a description may be, where to read them. The published release has them whole.
+ * The release pull request's description (DR-04.1): the notes, or, when they are longer than a
+ * description may be, where to read them. A pull request never names an AI service
+ * (`scripts/ci/pr-check.ts`), so the description says "a hosted AI service" where the notes name
+ * one. The changelog and the published release keep the notes word for word.
  */
 export function releasePullRequestDescription(body: string, version: string): string {
-  if (body.length <= pullRequestBodyLimit) {
-    return body;
+  const description = body.replace(hostedAiServices, "a hosted AI service");
+  if (description.length <= pullRequestBodyLimit) {
+    return description;
   }
   return [
     `Release ${version}.`,
     "",
     `The release notes are ${body.length} characters, more than a pull request description can hold. They are in \`CHANGELOG.md\` on this branch, and the published release has them word for word.`,
   ].join("\n");
+}
+
+/**
+ * Why the `pr` check would fail on the release pull request (DR-04.1). Prepare release asks before
+ * it opens one, in the dry run too. The title is also the message of its only commit.
+ */
+export function findReleasePullRequestProblems(title: string, description: string): string[] {
+  return pullRequestProblems({ title, author: "", body: description, commits: [] });
 }
 
 /** The workflows that act on the version in the code once CI passed on it. */

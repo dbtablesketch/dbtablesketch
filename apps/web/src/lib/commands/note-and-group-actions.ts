@@ -113,26 +113,6 @@ export class NoteAndGroupActions {
     ]);
   }
 
-  /** Moves a note to a position (a drag that ended); the merge key joins a run of nudges. */
-  async moveNote(
-    noteId: Id,
-    position: { x: number; y: number },
-    mergeKey: string | null = null,
-  ): Promise<boolean> {
-    return applyEdit(
-      this.#dependencies,
-      labels.noteMoved,
-      [
-        {
-          op: "layout.move",
-          moves: [{ id: noteId, x: Math.round(position.x), y: Math.round(position.y) }],
-        },
-      ],
-      undefined,
-      mergeKey,
-    );
-  }
-
   async deleteNotes(noteIds: readonly Id[]): Promise<void> {
     if (noteIds.length === 0) {
       return;

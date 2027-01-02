@@ -152,7 +152,7 @@ impl SecretiveTeam {
         }
         let version_id = team_server.server.tag_version("Reviewed", "", 1).await;
         let share_id = team_server.server.make_public().await;
-        owner_uploads(&team_server, "/thumbnail", "image/webp", b"an image".into()).await;
+        owner_uploads(&team_server, "/thumbnail", "image/png", fake_png(64, 2)).await;
         owner_uploads(&team_server, "/share-image", "image/png", fake_png(64, 1)).await;
         let made = team_server
             .owner_sends(

@@ -74,7 +74,8 @@ for (const side of sides) {
     }) => {
       await openSample(page, side);
       await clickHeader(page, "users");
-      await clickHeader(page, "orders", ["Shift"]);
+      // Not orders, which is behind the Issues panel at 100%.
+      await clickHeader(page, "user_profiles", ["Shift"]);
       await expect(selectedTables(page).getByRole("heading")).toHaveText("2 tables selected");
       const panelsBefore = await openPanels(page);
       expect(panelsBefore.left).toBe(1);

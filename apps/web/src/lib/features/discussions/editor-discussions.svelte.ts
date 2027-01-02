@@ -100,6 +100,7 @@ export class EditorDiscussions {
   /** What was deleted since the page was opened, by its id. One that came back is in the index again. */
   readonly #deletedObjects = new SvelteMap<Id, { lastName: string; deletedBy: string | null }>();
   #loading: Promise<void> | null = null;
+  #wasOpened = false;
   /** Whether another account signed in in this browser than the one whose diagram this is. */
   #isOtherAccount = $state(false);
   /** The panel from before that, for the same person when they are back. */
@@ -253,6 +254,15 @@ export class EditorDiscussions {
   }
 
   /**
+   * Reads the numbers of the diagram that was just opened. The first time the live connection may have
+   * joined before the diagram was there and have asked for them, which is the one request (DS-03.7).
+   */
+  readWhenOpened(): void {
+    void (this.#wasOpened ? this.summary.read() : this.summary.readOnce());
+    this.#wasOpened = true;
+  }
+
+  /**
    * Reads the numbers each time the diagram was opened, when the page becomes visible again, and again
    * and again while there is no live connection (RT-03.8). To be called while a component is made;
    * `openCount` is null until the diagram is there.
@@ -261,7 +271,7 @@ export class EditorDiscussions {
     const readableOpenCount = $derived(this.isOffered && this.end === null ? openCount() : null);
     $effect(() => {
       if (readableOpenCount !== null) {
-        untrack(() => void this.summary.read());
+        untrack(() => this.readWhenOpened());
       }
     });
     $effect(() =>

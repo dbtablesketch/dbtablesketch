@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 
 import { attackTexts } from "../../src/lib/features/discussions/message-text/attack-texts";
 import { applyChanges, closeReview, expectReview } from "../e2e/change-review-pages";
+import { readClipboardText } from "../e2e/clipboard-steps";
 import { setUpThroughApi } from "./account-steps";
 import {
   announcement,
@@ -265,7 +266,7 @@ test("AI-01.8 Copy copies a code block exactly", async ({ page }) => {
   await openAssistantPreview(page, "assistant-words");
   await assistantButton(page, "Copy").click();
   await expect(page.getByText("Code copied", { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+  expect(await readClipboardText(page)).toBe(
     "SELECT orders.id, orders.status, orders.placed_at FROM orders WHERE orders.user_id = $1 ORDER BY orders.placed_at DESC;",
   );
 });

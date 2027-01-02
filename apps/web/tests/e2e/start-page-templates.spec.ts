@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { appOrigin, basePath } from "../../playwright.config";
 
+import { needsFilesOnDevice, pressTab } from "./browser-abilities";
 import { minutesAgo, readSavedDocumentText, saveDiagramsInBrowser } from "./browser-storage";
 import { tableNode, waitForCanvas } from "./canvas-diagrams";
 import { holdIdleCallbacks, runHeldIdleCallbacks } from "./core-wasm-pages";
@@ -74,7 +75,7 @@ test.describe("templates on the start page", () => {
     await openStartPage(page);
     await templateCard(page, "Online shop").focus();
     for (const { name } of templates.slice(1)) {
-      await page.keyboard.press("Tab");
+      await pressTab(page);
       await expect(templateCard(page, name)).toBeFocused();
     }
     await page.keyboard.press("Enter");
@@ -313,6 +314,7 @@ test.describe("where a template's diagram is saved", () => {
   test("TP-01.2 with This device chosen for new diagrams, it opens without asking for a folder", async ({
     page,
   }) => {
+    needsFilesOnDevice(page);
     await page.addInitScript(() => {
       Object.defineProperty(window, "showDirectoryPicker", {
         configurable: true,

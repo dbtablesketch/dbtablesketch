@@ -21,6 +21,7 @@ import { applyEdit } from "./apply-edit.ts";
 import type { SchemaPause } from "./schema-pause.ts";
 import type { NoteAndGroupActions } from "./note-and-group-actions.ts";
 import { pasteOffset, type TableActions } from "./table-actions.svelte.ts";
+import { writeLaterTexts } from "./write-later-texts.ts";
 
 const contextKey = Symbol("clipboard-actions");
 /** Our clipboard format for exact pasting, where the browser supports web custom formats. */
@@ -53,6 +54,9 @@ export function textHash(text: string): string {
   }
   return (hash >>> 0).toString(16);
 }
+
+/** The same text wherever it was pasted: the clipboard of Windows ends each line with `\r\n`. */
+const withPlainLineEnds = (text: string) => text.replaceAll("\r\n", "\n");
 
 /** Where a payload's objects start, and how many tables and notes it holds. */
 function describeCopy(json: string): Pick<Copy, "left" | "top" | "count"> {
@@ -128,7 +132,9 @@ export class ClipboardActions {
   }
 
   async #copy(ids: Id[]): Promise<boolean> {
-    const copied = await this.#dependencies.session.copyToClipboard(ids).catch(() => null);
+    const copying = this.#dependencies.session.copyToClipboard(ids).catch(() => null);
+    const writing = writeSystemClipboard(copying);
+    const copied = await copying;
     if (!copied) {
       return false;
     }
@@ -136,7 +142,7 @@ export class ClipboardActions {
     this.lastCopy = copy;
     this.#pasteCount = 0;
     this.#storeCopy(copy);
-    this.#isOnSystemClipboard = await writeSystemClipboard(copy);
+    this.#isOnSystemClipboard = await writing;
     toast(messages.clipboard.copied(copy.count));
     return true;
   }
@@ -180,7 +186,7 @@ export class ClipboardActions {
     const stored = this.#readStoredCopy();
     // When the browser refused the clipboard write, the text there is older: paste our copy.
     const copy =
-      stored?.dbml === text
+      stored && withPlainLineEnds(stored.dbml) === withPlainLineEnds(text)
         ? stored
         : text === "" || !this.#isOnSystemClipboard
           ? this.lastCopy
@@ -295,25 +301,20 @@ export class ClipboardActions {
  * DBML as plain text, plus our JSON as a web custom format where the browser has them
  * (Chromium); a browser that refuses the write keeps the copy in this app only.
  */
-async function writeSystemClipboard(copy: Copy): Promise<boolean> {
-  if (typeof navigator === "undefined" || !navigator.clipboard) {
-    return false;
-  }
+async function writeSystemClipboard(
+  copying: Promise<Pick<Copy, "json" | "dbml"> | null>,
+): Promise<boolean> {
+  const canWriteCustom =
+    typeof ClipboardItem !== "undefined" &&
+    typeof ClipboardItem.supports === "function" &&
+    ClipboardItem.supports(customClipboardType);
   try {
-    const items: Record<string, Blob> = {
-      "text/plain": new Blob([copy.dbml], { type: "text/plain" }),
-    };
-    const canWriteCustom =
-      typeof ClipboardItem !== "undefined" &&
-      typeof ClipboardItem.supports === "function" &&
-      ClipboardItem.supports(customClipboardType);
-    if (canWriteCustom) {
-      items[customClipboardType] = new Blob([copy.json], { type: customClipboardType });
-      await navigator.clipboard.write([new ClipboardItem(items)]);
-      return true;
-    }
-    await navigator.clipboard.writeText(copy.dbml);
-    return true;
+    return await writeLaterTexts({
+      "text/plain": copying.then((copied) => copied?.dbml ?? null),
+      ...(canWriteCustom && {
+        [customClipboardType]: copying.then((copied) => copied?.json ?? null),
+      }),
+    });
   } catch {
     // No permission or no focus: Paste in this app still has the copy.
     return false;

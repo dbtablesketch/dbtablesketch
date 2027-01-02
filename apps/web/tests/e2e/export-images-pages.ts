@@ -30,6 +30,28 @@ export async function downloadBytes(page: Page, dialog: Locator): Promise<Buffer
   return readFileSync(await download.path());
 }
 
+/** Whether the browser can write an image of this type: Safari writes PNG when asked for WebP. */
+export async function canWriteImage(page: Page, mediaType: string): Promise<boolean> {
+  return page.evaluate(async (type) => {
+    const canvas = new OffscreenCanvas(1, 1);
+    canvas.getContext("2d");
+    return (await canvas.convertToBlob({ type })).type === type;
+  }, mediaType);
+}
+
+/** Clicks Download for a format the browser cannot write: a message says which it can. */
+export async function expectFormatRefused(dialog: Locator, formatLabel: string): Promise<void> {
+  const page = dialog.page();
+  await dialog.getByRole("button", { name: "Download" }).click();
+  await expect(
+    page.getByText(`This browser cannot write ${formatLabel} images. Pick PNG or JPG.`),
+  ).toBeVisible();
+  if (await dialog.isVisible()) {
+    await page.keyboard.press("Escape");
+  }
+  await expect(dialog).toBeHidden();
+}
+
 /** An image file's pixel size, read by the browser. */
 export async function pixelSizeOf(
   page: Page,

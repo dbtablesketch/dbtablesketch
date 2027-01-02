@@ -4,6 +4,8 @@
 // src/lib/core/ts-core/column-acceptance.test.ts.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { withinWindow } from "./browser-abilities";
+import { waitForMenuFocus } from "./canvas-behavior-pages";
 import { chooseMenuItem, openDiagramFile, tableNode, waitForCanvas } from "./canvas-diagrams";
 import { blogFileText, downloadWithSaveAs, saveInBrowser } from "./diagram-files";
 
@@ -158,6 +160,7 @@ test.describe("columns", () => {
       "Index",
       "No key",
     ]);
+    await waitForMenuFocus(page.getByRole("menu"));
     await page.keyboard.press("Escape");
     await row.getByRole("textbox", { name: "Name of column email" }).fill("login");
     await row.getByRole("textbox", { name: "Name of column email" }).press("Enter");
@@ -598,7 +601,8 @@ test.describe("columns", () => {
     await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
     await page.mouse.down();
     // Far above the list, over the users table's row in the list.
-    await page.mouse.move(grip.x + grip.width / 2, grip.y - 260, { steps: 12 });
+    const farAbove = withinWindow(page, { x: grip.x + grip.width / 2, y: grip.y - 260 });
+    await page.mouse.move(farAbove.x, farAbove.y, { steps: 12 });
     await page.waitForTimeout(250);
     const dragged = (await idRow.boundingBox())!;
     expect(dragged.y).toBeGreaterThanOrEqual(listBox.y - 1);

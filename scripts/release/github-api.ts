@@ -2,9 +2,8 @@
 // (GITHUB_TOKEN) on its repository (GITHUB_REPOSITORY). The decisions in
 // `release-decisions.ts` never import this file, so they are tested without the network.
 
-import type { WorkflowJob } from "./release-decisions";
+import type { CommitRun, WorkflowJob } from "./release-decisions";
 
-type WorkflowRun = { id: number; status: string; conclusion: string | null };
 type PullRequest = { number: number; head: { ref: string } };
 type CodeScanningAlert = {
   number: number;
@@ -41,8 +40,8 @@ export async function fetchGitHubJson<Body>(repositoryPath: string): Promise<Bod
 }
 
 /** The latest CI run on a commit pushed to a branch, null when CI never ran on it. */
-async function fetchLatestCiRun(commitSha: string): Promise<WorkflowRun | null> {
-  const answer = await fetchGitHubJson<{ workflow_runs?: WorkflowRun[] }>(
+async function fetchLatestCiRun(commitSha: string): Promise<CommitRun | null> {
+  const answer = await fetchGitHubJson<{ workflow_runs?: CommitRun[] }>(
     `/actions/workflows/ci.yml/runs?head_sha=${encodeURIComponent(commitSha)}&event=push&per_page=1`,
   );
   return answer.workflow_runs?.[0] ?? null;
@@ -57,10 +56,22 @@ export async function fetchCiConclusion(commitSha: string): Promise<string | nul
   return latestRun === null ? null : (latestRun.conclusion ?? latestRun.status);
 }
 
-/** The id of the latest CI run on a pushed commit, null when CI never ran on it. */
-export async function fetchCiRunId(commitSha: string): Promise<string | null> {
-  const latestRun = await fetchLatestCiRun(commitSha);
-  return latestRun === null ? null : String(latestRun.id);
+/**
+ * The newest run of a workflow on a commit of a branch, null when it never ran there. Only a push
+ * or a start by hand counts: a pull request from a fork can have a branch of the same name.
+ */
+export async function fetchRunOnBranch(
+  workflowFileName: string,
+  commitSha: string,
+  branchName: string,
+): Promise<CommitRun | null> {
+  const answer = await fetchGitHubJson<{ workflow_runs?: CommitRun[] }>(
+    `/actions/workflows/${workflowFileName}/runs?head_sha=${encodeURIComponent(commitSha)}&branch=${encodeURIComponent(branchName)}&per_page=100`,
+  );
+  const [newestRun] = (answer.workflow_runs ?? [])
+    .filter((run) => run.event === "push" || run.event === "workflow_dispatch")
+    .sort((left, right) => right.id - left.id);
+  return newestRun ?? null;
 }
 
 const jobsPerPage = 100;

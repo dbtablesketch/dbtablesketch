@@ -2,6 +2,7 @@
 // design preview, which scrolls to it, and on the real canvas, which pans. A click moves nothing.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { pressTab } from "./browser-abilities";
 import {
   boxOf,
   card,
@@ -103,7 +104,7 @@ async function focusWhereItIs(stop: Locator): Promise<void> {
 async function tabBackToToggle(page: Page, toggle: Locator, toolbar: Locator): Promise<void> {
   await focusWhereItIs(toolbar.getByRole("radio").first());
   expect(await isInsideCanvas(page, toggle)).toBe(false);
-  await page.keyboard.press("Shift+Tab");
+  await pressTab(page, "backward");
   await expect(toggle).toBeFocused();
   await expect.poll(() => isInsideCanvas(page, toggle)).toBe(true);
 }

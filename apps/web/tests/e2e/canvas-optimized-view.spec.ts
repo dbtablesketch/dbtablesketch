@@ -14,12 +14,29 @@ const optimizedViewSwitch = (page: Page) =>
 const zoomLevel = (page: Page) => page.locator("[data-zoom-level]");
 
 /** Zooms out with the canvas controls, one step at a time, until the readout is `percent` or less. */
+/** The zoom level's text once the view stands still: it follows the view while that glides. */
+async function zoomAtRest(page: Page): Promise<string> {
+  let last = "";
+  await expect
+    .poll(
+      async () => {
+        const now = (await zoomLevel(page).textContent()) ?? "";
+        const isSame = now === last;
+        last = now;
+        return isSame;
+      },
+      { intervals: [150] },
+    )
+    .toBe(true);
+  return last;
+}
+
 async function zoomOutTo(page: Page, percent: number): Promise<void> {
   const zoomOut = page
     .getByRole("toolbar", { name: "Canvas controls" })
     .getByRole("button", { name: "Zoom out" });
   for (let press = 0; press < 12; press++) {
-    const shownText = (await zoomLevel(page).textContent()) ?? "";
+    const shownText = await zoomAtRest(page);
     if (Number.parseInt(shownText, 10) <= percent) {
       return;
     }

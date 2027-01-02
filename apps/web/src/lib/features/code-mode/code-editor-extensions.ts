@@ -8,7 +8,13 @@ import {
   indentWithTab,
   isolateHistory,
 } from "@codemirror/commands";
-import { bracketMatching, foldGutter, foldKeymap, indentUnit } from "@codemirror/language";
+import {
+  bracketMatching,
+  codeFolding,
+  foldGutter,
+  foldKeymap,
+  indentUnit,
+} from "@codemirror/language";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
 import {
   Annotation,
@@ -36,6 +42,7 @@ import { codeEditorDiagnostics } from "./code-editor-diagnostics.ts";
 import { codeEditorTheme } from "./code-editor-theme.ts";
 import { dbmlCompletionSource, type OfferedType } from "./dbml-completions.ts";
 import { dbml } from "./dbml-language.ts";
+import { foldedCodeMark } from "./folded-code-mark.ts";
 import { indentClosingBracket } from "./indent-closing-bracket.ts";
 
 /** Whether the text can be typed in, changed while the editor stays on the page. */
@@ -134,6 +141,7 @@ export function codeEditorExtensions(options: {
   return [
     lineNumbers(),
     codeEditorDiagnostics,
+    codeFolding({ placeholderDOM: foldedCodeMark }),
     foldGutter(),
     highlightActiveLine(),
     highlightActiveLineGutter(),

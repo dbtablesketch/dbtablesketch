@@ -17,6 +17,7 @@ import { pressOnLayout } from "../e2e/keyboard-layout-events";
 import { paletteOptions } from "../e2e/switch-diagram-pages";
 import { shareShopWithMember } from "./access-steps";
 import { setUpThroughApi } from "./account-steps";
+import { openDesignPreview } from "./design-preview-steps";
 import { openOnlineShop, openOnlineShopFromServer } from "./diagram-steps";
 import {
   discussedObject,
@@ -40,7 +41,7 @@ const blogUsers = "01a2291d-7571-7137-9195-a41b879f8eca";
 async function openEditor(page: Page, side: Side): Promise<void> {
   if (side === "preview") {
     await setUpThroughApi(page.request);
-    await page.goto("/draw/d/online-shop");
+    await openDesignPreview(page);
     await expect(discussionsTab(page)).toBeVisible();
   } else {
     await openOnlineShopFromServer(page);

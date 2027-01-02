@@ -5,6 +5,7 @@ import type { Dialect } from "@dbtablesketch/core-protocol";
 import { expect, test, type Page } from "@playwright/test";
 
 import { appOrigin, basePath } from "../../playwright.config";
+import { isWebKit, pressTab } from "./browser-abilities";
 import {
   faultyAnswers,
   goldenAnswers,
@@ -20,6 +21,7 @@ import {
   expectReview,
   reviewCounts,
 } from "./change-review-pages";
+import { allowClipboard } from "./clipboard-steps";
 import { autosaveOffStorageState } from "./first-visit-answered";
 import {
   expectStep,
@@ -190,8 +192,11 @@ for (const side of sides) {
     }
 
     await test.step("nested 100,000 levels deep", async () => {
-      const levels = 100_000;
-      const patch = `{"version":1,"ops":[${"[".repeat(levels)}${"]".repeat(levels)}]}`;
+      // WebKit takes minutes to lay out 200,000 brackets in a text field, also in lines. It gets fewer,
+      // still far over the limit, and read-answer.test.ts reads all 100,000 levels.
+      const levels = isWebKit(page) ? 1_000 : 100_000;
+      const nested = (bracket: string) => `${bracket.repeat(100)}\n`.repeat(levels / 100);
+      const patch = `{"version":1,"ops":[${nested("[")}${nested("]")}]}`;
       await showChangesOf(page, `Here:\n\n\`\`\`json\n${patch}\n\`\`\`\n`);
       await expect(answerFinding(page)).toHaveText("The changes are nested too deep.");
     });
@@ -234,7 +239,7 @@ for (const side of sides) {
     await openTakeToAi(page);
     await expect(showChanges(page)).toBeDisabled();
     await answerField(page).fill(readAnswerText("faulty/sql.md"));
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await expect(showChanges(page)).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(answerFinding(page)).toHaveText("This answer has SQL in place of changes.");
@@ -256,13 +261,14 @@ test("AI-10.5 an answer above 10 MB is refused with a message", async ({ page })
   test.slow();
   await openShop(page, "real");
   await openTakeToAi(page);
+  await answerField(page).fill("The answer before");
   // Set at once, since typing or pasting so much through the test's connection takes long.
   await answerField(page).evaluate((field: HTMLTextAreaElement) => {
     field.value = `${"A line of words.\n".repeat((10 * 1024 * 1024) / 17 + 1)}`;
     field.dispatchEvent(new InputEvent("input", { bubbles: true }));
   });
-  await showChanges(page).click();
   await expect(answerFinding(page)).toHaveText("This answer is over the limit of 10 MB.");
+  await expect(answerField(page)).toHaveValue("The answer before");
   await expect(changeReview(page)).toHaveCount(0);
 });
 
@@ -298,7 +304,7 @@ for (const level of ["view-only", "can-comment"]) {
     page,
     context,
   }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await allowClipboard(context);
     await page.goto(`${basePath}/d/online-shop?show=${level}`);
     await expectTablesInStatusBar(page, shopTableTotal);
     await openTakeToAi(page);

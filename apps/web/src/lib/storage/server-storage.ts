@@ -229,13 +229,13 @@ export class ServerStorage implements StorageAdapter {
   }
 
   /**
-   * Stores a WebP as the thumbnail of a saved revision (SV-06.13, DM-01.6). A newer thumbnail
+   * Stores a WebP or PNG as the thumbnail of a saved revision (SV-06.13, DM-01.6). A newer thumbnail
    * already stored (409 `thumbnail_outdated`) is kept and resolves quietly; any other failure is a
    * `StorageError`.
    */
   async uploadThumbnail(diagramId: string, revision: number, image: Blob): Promise<void> {
     await this.#requests.send<unknown>("PUT", thumbnailAddress(diagramId, revision), image, {
-      contentType: "image/webp",
+      contentType: image.type,
       harmlessErrorCode: "thumbnail_outdated",
     });
   }

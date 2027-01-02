@@ -12,6 +12,7 @@ import {
 } from "../e2e/version-pages";
 import { shareShopWithMember } from "./access-steps";
 import { setUpThroughApi } from "./account-steps";
+import { openDesignPreview } from "./design-preview-steps";
 import { onlineShopText, storeOnlineShop } from "./diagram-steps";
 import {
   openWholeShop,
@@ -255,7 +256,7 @@ test("DS-05.1 DS-05.5 the preview has a deleted table's discussion, and the offe
   page,
 }) => {
   await setUpThroughApi(page.request);
-  await page.goto("/draw/d/online-shop?show=discussions");
+  await openDesignPreview(page, "?show=discussions");
   await discussionsTab(page).click();
   await openDiscussion(page, "Do we need this table at all?");
   await expect(discussedObject(page)).toHaveText("Deleted table coupons");

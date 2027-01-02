@@ -659,20 +659,23 @@ describe("ServerStorage", () => {
     expect(storage.accessOf(blogId)).toBeNull();
   });
 
-  test("DM-01.6 uploadThumbnail sends the WebP with PUT to the revision's thumbnail address", async () => {
-    const { requests, storage } = fakeFetch([new Response(null, { status: 204 })]);
-    const image = new Blob(["image"], { type: "image/webp" });
+  test.each(["image/webp", "image/png"])(
+    "DM-01.6 uploadThumbnail sends a file of %s with PUT to the revision's thumbnail address",
+    async (mediaType) => {
+      const { requests, storage } = fakeFetch([new Response(null, { status: 204 })]);
+      const image = new Blob(["image"], { type: mediaType });
 
-    await storage.uploadThumbnail(blogId, 4, image);
+      await storage.uploadThumbnail(blogId, 4, image);
 
-    expect(requests).toHaveLength(1);
-    expect(requests[0]).toMatchObject({
-      method: "PUT",
-      path: `/api/diagrams/${blogId}/thumbnail?revision=4`,
-    });
-    expect(requests[0]?.init.body).toBe(image);
-    expect(new Headers(requests[0]?.init.headers).get("Content-Type")).toBe("image/webp");
-  });
+      expect(requests).toHaveLength(1);
+      expect(requests[0]).toMatchObject({
+        method: "PUT",
+        path: `/api/diagrams/${blogId}/thumbnail?revision=4`,
+      });
+      expect(requests[0]?.init.body).toBe(image);
+      expect(new Headers(requests[0]?.init.headers).get("Content-Type")).toBe(mediaType);
+    },
+  );
 
   test("DM-01.6 uploadThumbnail resolves quietly when a newer thumbnail is stored", async () => {
     const { storage } = fakeFetch([

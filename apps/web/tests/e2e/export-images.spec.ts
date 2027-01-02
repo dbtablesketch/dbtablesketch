@@ -7,7 +7,9 @@ import { clickHeader, openSample } from "./canvas-behavior-pages";
 import { generateDiagram } from "./canvas-diagrams";
 import { readFixture } from "./design-parity-pages";
 import {
+  canWriteImage,
   downloadBytes,
+  expectFormatRefused,
   openExportWithFormat,
   openWideDiagram,
   pixelSizeOf,
@@ -66,6 +68,10 @@ test.describe("image export", () => {
 
     for (const { label, mediaType } of rasterFormats) {
       const dialog = await openExportWithFormat(page, label);
+      if (!(await canWriteImage(page, mediaType))) {
+        await expectFormatRefused(dialog, label);
+        continue;
+      }
       const shownSize = await shownImageSize(dialog);
       const bytes = await downloadBytes(page, dialog);
       expect(hasMagicBytes(bytes, mediaType), `${label} magic bytes`).toBe(true);

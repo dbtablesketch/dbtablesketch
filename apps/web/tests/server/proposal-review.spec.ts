@@ -7,6 +7,7 @@ import { previewChanges } from "../../src/lib/features/design-preview/preview-ch
 import { card, clickHeader } from "../e2e/canvas-behavior-pages";
 import {
   applyChanges,
+  browserThatHandsOver,
   changeAsSomebodyElse,
   changeReview,
   closeReview,
@@ -38,7 +39,7 @@ import {
 } from "./proposal-steps";
 import { expect, test } from "./server-fixture";
 
-test.use({ viewport: { width: 1600, height: 1000 } });
+test.use({ ...browserThatHandsOver, viewport: { width: 1600, height: 1000 } });
 
 const diagramHasChanged =
   "The diagram has changed. This is the proposal on the diagram as it is now.";

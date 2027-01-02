@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { expect, type Page } from "@playwright/test";
 
+import { isFirefox } from "./browser-abilities";
 import { staticBuildDiagrams } from "./browser-diagrams";
 
 export const blogFileText = readFileSync(
@@ -39,6 +40,28 @@ export async function withoutFileSystemAccess(page: Page) {
     for (const name of ["showOpenFilePicker", "showSaveFilePicker", "showDirectoryPicker"]) {
       Object.defineProperty(window, name, { value: undefined, configurable: true });
     }
+  });
+  if (isFirefox(page)) {
+    await keepFilePickerOpen(page);
+  }
+}
+
+/**
+ * Firefox as Playwright starts it has a file picker that cancels at once (its FilePickerOverride), so the
+ * page hears `cancel` before the test gives it a file, and rightly opens nothing. Firefox itself sends
+ * `cancel` only when the person cancels. The false one is stopped here.
+ */
+async function keepFilePickerOpen(page: Page) {
+  await page.addInitScript(() => {
+    const click = HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click = function () {
+      if (this.type === "file") {
+        this.addEventListener("cancel", (event) => event.stopImmediatePropagation(), {
+          capture: true,
+        });
+      }
+      click.call(this);
+    };
   });
 }
 

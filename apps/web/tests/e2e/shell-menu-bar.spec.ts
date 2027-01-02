@@ -155,7 +155,8 @@ for (const side of sides) {
       await page.keyboard.press("Escape");
     }
 
-    await clickHeader(page, "audit_events");
+    // A table in full view on both pages: audit_events starts at the real canvas's lower edge.
+    await clickHeader(page, "users");
     await openMenu(page, "Edit");
     for (const name of [/^Copy/, /^Delete/, /^Group/, /^Add column/]) {
       await expect(menuItem(page, name)).toBeEnabled();

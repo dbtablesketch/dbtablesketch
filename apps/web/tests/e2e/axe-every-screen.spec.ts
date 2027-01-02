@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
 import { minutesAgo, saveDiagramsInBrowser } from "./browser-storage";
-import { card, openSample, sides } from "./canvas-behavior-pages";
+import { card, openSample, sides, waitUntilStill } from "./canvas-behavior-pages";
 import {
   codeErrorCount,
   codeText,
@@ -100,6 +100,9 @@ async function openFileMenuItem(page: Page, itemName: string | RegExp) {
 }
 
 async function openColumnMenuItem(page: Page, itemName: string | RegExp) {
+  // At 100% the row is partly behind the Issues panel.
+  await page.keyboard.press("Shift+1");
+  await waitUntilStill(card(page, "orders"));
   await card(page, "orders").locator('[data-column-row="orders.user_id"]').dblclick();
   await page
     .getByRole("tabpanel", { name: "Tables" })
@@ -384,6 +387,11 @@ test.describe("axe on every screen", () => {
     await inBothThemes(page, () => expectNoAxeViolations(page, "compare mode"));
     await page.getByRole("button", { name: "Next change" }).click();
     await inBothThemes(page, () => expectNoAxeViolations(page, "compare mode at a change"));
+  });
+
+  test("TH-04.4 the list of changes on the design preview", async ({ page }) => {
+    await page.goto(`${basePath}/d/online-shop?compare=first-draft`);
+    await expectComparison(page, "First draft");
     await compareView(page, "List").click();
     await expect(changeList(page)).toBeVisible();
     await inBothThemes(page, () => expectNoAxeViolations(page, "the list of changes"));

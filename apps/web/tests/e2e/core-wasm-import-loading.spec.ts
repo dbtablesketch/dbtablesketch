@@ -3,6 +3,7 @@
 // is ready waits for it (CR-04.6).
 import { expect, test, type Page } from "@playwright/test";
 
+import { isChromium } from "./browser-abilities";
 import { tableCount } from "./canvas-behavior-pages";
 import {
   expectModuleLoaded,
@@ -20,8 +21,14 @@ import { expectStep, importReading, showReview } from "./import-dialog-pages";
 /** Whether a URL is the import module's. */
 const isImportModuleUrl = (url: string) => moduleUrlPattern("import").test(new URL(url).pathname);
 
-/** The priority Chromium gives each request for the import module, from the page's CDP session. */
-async function recordImportModulePriorities(page: Page): Promise<string[]> {
+/**
+ * The priority Chromium gives each request for the import module, from the page's CDP session. Other
+ * browsers do not tell it: null.
+ */
+async function recordImportModulePriorities(page: Page): Promise<string[] | null> {
+  if (!isChromium(page)) {
+    return null;
+  }
   const priorities: string[] = [];
   const session = await page.context().newCDPSession(page);
   session.on("Network.requestWillBeSent", (event) => {
@@ -52,20 +59,22 @@ test.describe("loading import.wasm", () => {
     await openOnlineShopOnWasmCore(page);
     await expect(page.locator("[data-table-node]").first()).toBeVisible();
     await expectModuleLoaded(importResponses.wasmResponses, "core");
-    expect(priorities).toEqual([]);
+    expect(priorities ?? []).toEqual([]);
     expect(importResponses.count()).toBe(0);
 
     await runHeldIdleCallbacks(page);
     await expectModuleLoaded(importResponses.wasmResponses, "import");
-    expect(priorities).toHaveLength(1);
-    expect(["Low", "VeryLow"]).toContain(priorities[0]);
+    if (priorities !== null) {
+      expect(priorities).toHaveLength(1);
+      expect(["Low", "VeryLow"]).toContain(priorities[0]);
+    }
 
     // The first import uses the module fetched at idle and fetches nothing more.
     const dialog = await readNewTablesSql(page);
     await showReview(dialog);
     await expect(dialog.locator("[data-import-counts]")).toHaveText(newTablesCounts);
     expect(importResponses.count()).toBe(1);
-    expect(priorities).toHaveLength(1);
+    expect(priorities ?? ["Low"]).toHaveLength(1);
   });
 
   test("CR-04.5 with Save-Data on, import.wasm is fetched only when an import starts", async ({

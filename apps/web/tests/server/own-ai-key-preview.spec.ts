@@ -14,9 +14,11 @@ import {
   openAiMenu,
   openAssistantPreview,
 } from "./assistant-steps";
+import { openDesignPreview, skipWithoutDesignPreview } from "./design-preview-steps";
 import { rightPanel } from "./discussion-steps";
 import { expect, test } from "./server-fixture";
 
+test.beforeEach(skipWithoutDesignPreview);
 // Until the server is set up every page leads to its setup, and then these pages lead to Sign in. The
 // page's own requests share its cookies, so the admin is signed in on it.
 test.beforeEach(({ page }) => setUpThroughApi(page.request));
@@ -197,7 +199,7 @@ test("AI-13.6 the AI menu has Use your own AI key without an assistant, and it o
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/draw/d/online-shop?show=own-ai-key");
+  await openDesignPreview(page, "?show=own-ai-key");
   await expect(aiMenuButton(page)).toBeVisible();
   await expect(assistantTab(page)).toHaveCount(0);
   const items = await openAiMenu(page);

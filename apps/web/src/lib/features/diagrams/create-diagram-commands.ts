@@ -593,6 +593,7 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
         undo,
         redo,
         hasPendingEdits: () => session.hasPendingEdits(),
+        isTurnPending: () => session.isTurnPending,
         undoLabel: () => session.history.undoLabel,
         redoLabel: () => session.history.redoLabel,
         canUndo: () => session.history.canUndo && !isReadOnly(),

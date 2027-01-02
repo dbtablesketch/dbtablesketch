@@ -1,6 +1,6 @@
 //! Diagram thumbnails (SV-06.13, SV-06.14) over the real router and a real database (SQLite, or
 //! PostgreSQL when `DBTABLESKETCH_TEST_DATABASE_URL` is set), with a fixed clock and the counting
-//! hasher. The images are small fake WebP bytes, which the server never decodes. No assertion
+//! hasher. The images are small fake WebP and PNG bytes, which the server never decodes. No assertion
 //! message prints a token or a user id.
 
 mod common;
@@ -19,7 +19,10 @@ use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-use common::{CountingPasswordHasher, FixedClock, TestDatabase, test_database, valid_password};
+use common::{
+    CountingPasswordHasher, FixedClock, TestDatabase, TestDatabaseKind, test_database,
+    test_database_kind, valid_password,
+};
 
 /// The online shop diagram, as the design parity tests open it.
 const ONLINE_SHOP_DOCUMENT: &str =
@@ -34,8 +37,9 @@ const MISSING_DIAGRAM_ID: &str = "0193b8a0-0000-7000-8000-0000000000ff";
 /// The member the tests add beside the admin, whose diagrams the admin never sees.
 const MEMBER_EMAIL: &str = "grace@example.com";
 
-/// The content type every thumbnail is uploaded and answered with.
+/// The content types a thumbnail is uploaded and answered with.
 const WEBP: &str = "image/webp";
+const PNG: &str = "image/png";
 
 /// A server over a fresh app database with a signed-in admin and a signed-in member.
 struct TestServer {
@@ -211,6 +215,18 @@ impl TestServer {
         .await
     }
 
+    /// As [`TestServer::upload`], as PNG.
+    async fn upload_png(&self, revision: i64, image: Vec<u8>) -> Response {
+        self.upload_with(
+            ONLINE_SHOP_ID,
+            &format!("?revision={revision}"),
+            Some(PNG),
+            image,
+            &self.admin_token,
+        )
+        .await
+    }
+
     async fn read_thumbnail(&self, diagram_id: &str, session_token: &str) -> Response {
         self.send(
             Method::GET,
@@ -280,6 +296,13 @@ fn fake_webp(length: usize, fill: u8) -> Vec<u8> {
     image
 }
 
+/// Bytes that start like a PNG file, as [`fake_webp`] for WebP.
+fn fake_png(length: usize, fill: u8) -> Vec<u8> {
+    let mut image = b"\x89PNG\r\n\x1a\n".to_vec();
+    image.resize(length, fill);
+    image
+}
+
 // AC: SV-06.13
 #[tokio::test]
 async fn a_webp_thumbnail_is_stored_for_its_revision_and_the_list_gives_that_revision() {
@@ -311,21 +334,29 @@ async fn a_webp_thumbnail_is_stored_for_its_revision_and_the_list_gives_that_rev
 
 // AC: SV-06.13
 #[tokio::test]
-async fn a_thumbnail_that_is_not_webp_answers_415_and_stores_nothing() {
+async fn a_thumbnail_that_is_no_webp_or_png_or_not_what_it_says_answers_415_and_stores_nothing() {
     let server = TestServer::start("content-type").await;
     server.create_online_shop().await;
 
-    for (case, content_type) in [
-        ("a PNG", Some("image/png")),
-        ("JSON", Some("application/json")),
-        ("no content type", None),
+    for (case, content_type, image) in [
+        ("a JPEG", Some("image/jpeg"), fake_webp(2_000, 1)),
+        ("JSON", Some("application/json"), fake_webp(2_000, 1)),
+        ("no content type", None, fake_webp(2_000, 1)),
+        ("a WebP said to be a PNG", Some(PNG), fake_webp(2_000, 1)),
+        ("a PNG said to be a WebP", Some(WEBP), fake_png(2_000, 1)),
+        (
+            "a page said to be a PNG",
+            Some(PNG),
+            b"<html></html>".to_vec(),
+        ),
+        ("nothing", Some(WEBP), Vec::new()),
     ] {
         let response = server
             .upload_with(
                 ONLINE_SHOP_ID,
                 "?revision=1",
                 content_type,
-                fake_webp(2_000, 1),
+                image,
                 &server.admin_token,
             )
             .await;
@@ -338,7 +369,7 @@ async fn a_thumbnail_that_is_not_webp_answers_415_and_stores_nothing() {
             body_json(response).await,
             json!({ "error": {
                 "code": "unsupported_media_type",
-                "message": "Thumbnails must be WebP images.",
+                "message": "Thumbnails must be WebP or PNG images.",
             }}),
             "{case}"
         );
@@ -363,6 +394,46 @@ async fn a_thumbnail_of_256_kib_is_taken_and_one_byte_more_answers_413() {
     assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
     assert_eq!(body_json(response).await["error"]["code"], "body_too_large");
     assert_eq!(server.stored_image().await, largest);
+
+    // The same for a PNG.
+    for (length, status) in [
+        (THUMBNAIL_BODY_LIMIT_BYTES, StatusCode::NO_CONTENT),
+        (
+            THUMBNAIL_BODY_LIMIT_BYTES + 1,
+            StatusCode::PAYLOAD_TOO_LARGE,
+        ),
+    ] {
+        let response = server.upload_png(1, fake_png(length, 3)).await;
+        assert_eq!(response.status(), status, "{length} bytes");
+    }
+}
+
+// AC: SV-06.13
+#[tokio::test]
+async fn a_png_follows_the_same_revisions_as_a_webp_and_each_may_replace_the_other() {
+    let server = TestServer::start("png-revisions").await;
+    server.create_online_shop().await;
+    server.save_online_shop(1).await;
+    let response = server.upload(1, fake_webp(2_000, 1)).await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    let response = server.upload_png(2, fake_png(2_000, 2)).await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+
+    let response = server.upload(1, fake_webp(2_000, 3)).await;
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    assert_eq!(
+        body_json(response).await["error"]["code"],
+        "thumbnail_outdated"
+    );
+    assert_eq!(server.stored_image().await, fake_png(2_000, 2));
+
+    let response = server.upload(2, fake_webp(2_000, 4)).await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    let response = server
+        .read_thumbnail(ONLINE_SHOP_ID, &server.admin_token)
+        .await;
+    assert_eq!(response.headers()[CONTENT_TYPE], WEBP);
+    assert_eq!(body_bytes(response).await, fake_webp(2_000, 4));
 }
 
 // AC: SV-06.13
@@ -429,7 +500,8 @@ async fn a_revision_the_diagram_has_not_had_answers_422() {
 
 // AC: SV-06.14
 #[tokio::test]
-async fn the_stored_thumbnail_is_answered_as_webp_and_a_diagram_without_one_answers_404() {
+async fn the_stored_thumbnail_is_answered_with_its_own_type_and_a_diagram_without_one_answers_404()
+{
     let server = TestServer::start("read").await;
     server.create_online_shop().await;
 
@@ -449,6 +521,39 @@ async fn the_stored_thumbnail_is_answered_as_webp_and_a_diagram_without_one_answ
     assert_eq!(response.headers()[CONTENT_TYPE], WEBP);
     assert_eq!(response.headers()[CACHE_CONTROL], "private, no-cache");
     assert_eq!(body_bytes(response).await, image);
+
+    let png_image = fake_png(3_000, 8);
+    server.upload_png(1, png_image.clone()).await;
+    let response = server
+        .read_thumbnail(ONLINE_SHOP_ID, &server.admin_token)
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[CONTENT_TYPE], PNG);
+    assert_eq!(response.headers()[CACHE_CONTROL], "private, no-cache");
+    assert_eq!(body_bytes(response).await, png_image);
+}
+
+// AC: SV-06.14
+#[tokio::test]
+async fn a_thumbnail_stored_before_png_was_taken_stays_webp() {
+    let server = TestServer::start("old-row").await;
+    server.create_online_shop().await;
+    let insert_sql = match test_database_kind() {
+        TestDatabaseKind::Sqlite => {
+            "INSERT INTO diagram_thumbnails (diagram_id, revision, image, updated_at) \
+             VALUES (?, 1, x'00ff10', '2026-12-13T09:30:00Z')"
+        }
+        TestDatabaseKind::Postgres => {
+            "INSERT INTO diagram_thumbnails (diagram_id, revision, image, updated_at) \
+             VALUES (?, 1, decode('00ff10', 'hex'), '2026-12-13T09:30:00Z')"
+        }
+    };
+    server.database.execute(insert_sql, &[ONLINE_SHOP_ID]).await;
+    let response = server
+        .read_thumbnail(ONLINE_SHOP_ID, &server.admin_token)
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[CONTENT_TYPE], WEBP);
 }
 
 // AC: SV-06.14
@@ -464,8 +569,8 @@ async fn another_users_diagram_answers_404_to_both_thumbnail_requests_as_a_missi
         ("another user's diagram", ONLINE_SHOP_ID),
         ("a missing diagram", MISSING_DIAGRAM_ID),
     ] {
-        // The owner check comes first: a PNG for another user's diagram is still 404.
-        for content_type in [WEBP, "image/png"] {
+        // The owner check comes first: a type that is not taken is still 404.
+        for content_type in [WEBP, "image/gif"] {
             let response = server
                 .upload_with(
                     diagram_id,

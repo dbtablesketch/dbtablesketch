@@ -4,7 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { card, openSample, sides } from "./canvas-behavior-pages";
+import { card, openSample, sides, uncoverFromRightPanel } from "./canvas-behavior-pages";
 import {
   attributesToggle,
   canvasRow,
@@ -134,6 +134,7 @@ for (const side of sides) {
       page,
     }) => {
       await openSample(page, side);
+      await uncoverFromRightPanel(canvasRow(page, "products", priceId));
       await canvasRow(page, "products", priceId).dblclick();
       const section = checkSection(page, "products");
       await expect(section).toHaveCount(0);

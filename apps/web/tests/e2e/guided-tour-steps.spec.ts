@@ -47,6 +47,23 @@ async function readEditor(page: Page) {
   return { openTabs, regions, x: Math.round(x), y: Math.round(y), zoom: zoom.toFixed(3) };
 }
 
+/** As `readEditor`, once the view has stopped moving. */
+async function readEditorAtRest(page: Page) {
+  let last = await readEditor(page);
+  await expect
+    .poll(
+      async () => {
+        const now = await readEditor(page);
+        const isSame = JSON.stringify(now) === JSON.stringify(last);
+        last = now;
+        return isSame;
+      },
+      { intervals: [200] },
+    )
+    .toBe(true);
+  return last;
+}
+
 for (const viewport of [
   { width: 360, height: 740 },
   { width: 768, height: 1024 },
@@ -67,7 +84,7 @@ for (const viewport of [
     }
     await expect(tourEnd(page)).toBeVisible();
     await tourEnd(page).getByRole("button", { name: "Close" }).click();
-    const editorAfter = await readEditor(page);
+    const editorAfter = await readEditorAtRest(page);
 
     // The tour skipped at once leaves the editor as it opens.
     await openTour(page);

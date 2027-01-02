@@ -3,6 +3,7 @@
 // before it is shown.
 import { expect, test, type Page } from "@playwright/test";
 
+import { withinWindow } from "./browser-abilities";
 import {
   boxOf,
   card,
@@ -77,7 +78,8 @@ for (const side of sides) {
         const middle = { x: x + width / 2, y: y + height / 2 };
         await page.mouse.move(middle.x, middle.y);
         await page.mouse.down();
-        await page.mouse.move(middle.x + distance, middle.y, { steps: 5 });
+        const end = withinWindow(page, { x: middle.x + distance, y: middle.y });
+        await page.mouse.move(end.x, end.y, { steps: 5 });
         await page.mouse.up();
       };
       const codeWidth = async () => (await boxOf(codeRegion(page))).width;

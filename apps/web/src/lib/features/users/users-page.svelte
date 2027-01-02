@@ -49,6 +49,20 @@
     untrack(() => void invitationsState.load());
   });
 
+  // The account at which the keyboard is can go when the list is read again, such as one that somebody
+  // else deleted, and the focus with it.
+  $effect.pre(() => {
+    const users = view.kind === "ready" ? view.users : [];
+    const row = document.activeElement?.closest<HTMLElement>("[data-user-id]");
+    if (row && !users.some(({ id }) => id === row.dataset.userId)) {
+      void tick().then(() => {
+        if (document.activeElement === document.body) {
+          searchInput?.focus();
+        }
+      });
+    }
+  });
+
   function searchSoon() {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(

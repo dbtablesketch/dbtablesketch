@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 
 import { appOrigin, basePath } from "../../playwright.config";
 
+import { pressTab } from "./browser-abilities";
 import { openSample, sides } from "./canvas-behavior-pages";
 import { exportDialog, openExportWithFormat } from "./export-images-pages";
 
@@ -91,7 +92,7 @@ for (const side of sides) {
     const option = dialog.getByRole("checkbox", { name: "Include the diagram", exact: true });
     await dialog.getByRole("radio", { name: "PNG", exact: true }).focus();
     await expect(async () => {
-      await page.keyboard.press("Tab");
+      await pressTab(page);
       await expect(option).toBeFocused({ timeout: 100 });
     }).toPass();
     await page.keyboard.press("Space");

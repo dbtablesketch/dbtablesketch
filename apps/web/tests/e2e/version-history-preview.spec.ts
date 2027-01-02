@@ -2,6 +2,7 @@
 // list with its keys and menu, deleting and restoring (VH-01.1, VH-02.1, VH-02.3, VH-02.4, VH-04.1).
 import { expect, test, type Page } from "@playwright/test";
 
+import { pressTab } from "./browser-abilities";
 import { openSample } from "./canvas-behavior-pages";
 import { goOfflineAfterPrefetch } from "./offline-pages";
 import { expectVersionPage, versionBar } from "./version-pages";
@@ -117,7 +118,7 @@ test.describe("version history on the design preview", () => {
     const newest = versionRow(page, "Reviewed with the team");
     const oldest = versionRow(page, "First draft");
     await tagButton(page).focus();
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await expect(newest).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(oldest).toBeFocused();
@@ -128,9 +129,9 @@ test.describe("version history on the design preview", () => {
     await page.keyboard.press("End");
     await expect(oldest).toBeFocused();
     // The list is left with one Tab and entered again where it was left.
-    await page.keyboard.press("Shift+Tab");
+    await pressTab(page, "backward");
     await expect(tagButton(page)).toBeFocused();
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await expect(oldest).toBeFocused();
 
     await page.keyboard.press("Shift+F10");

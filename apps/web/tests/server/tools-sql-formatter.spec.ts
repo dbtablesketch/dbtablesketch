@@ -1,5 +1,6 @@
 // The SQL formatter's page on the server build (TL-01), against the real binary: it works signed
 // out, and the server never gets the SQL.
+import { readClipboardText } from "../e2e/clipboard-steps";
 import { linkMarker, linkSql, watchRequestTexts } from "../e2e/diagram-links-pages";
 import { toolDialect, toolProblem, toolText } from "../e2e/tools-pages";
 import {
@@ -37,9 +38,7 @@ test("TL-01.1 TL-01.2 TL-01.5 TL-01.6 signed out, the page formats, copies, reme
   await expect(sqlOutput(page)).toHaveValue(new RegExp(`^create table ${linkMarker}`));
   await copyButton(page).click();
   await expect(copyButton(page)).toHaveText("Copied");
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    await sqlOutput(page).inputValue(),
-  );
+  expect(await readClipboardText(page)).toBe(await sqlOutput(page).inputValue());
   await expectTurnedIntoDiagramText(page, "postgresql");
   expect(requestTexts.filter((text) => text.includes(linkMarker))).toEqual([]);
 });

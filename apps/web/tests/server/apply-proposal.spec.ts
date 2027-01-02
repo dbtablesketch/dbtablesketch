@@ -7,8 +7,10 @@ import type { APIRequestContext, Browser, Locator, Page } from "@playwright/test
 import { card } from "../e2e/canvas-behavior-pages";
 import {
   applyChanges,
+  browserThatHandsOver,
   expectReview,
   handOverChanges,
+  nameOfHandedOverStep,
   reviewNotice,
   reviewRefusal,
   reviewRow,
@@ -30,7 +32,7 @@ import { followLiveConnection, openFollowedShopForAdmin, openShopForAdmin } from
 import { expectOpenCount, proposalHead, proposalsAddress } from "./proposal-steps";
 import { expect, test } from "./server-fixture";
 
-test.use({ viewport: { width: 1600, height: 1000 } });
+test.use({ ...browserThatHandsOver, viewport: { width: 1600, height: 1000 } });
 
 const notices = (page: Page, text: string | RegExp): Locator =>
   page.locator("[data-sonner-toast]").filter({ hasText: text });
@@ -171,7 +173,10 @@ test("PR-04.3 what the other person had waiting runs behind it, or is refused wi
   await expect.poll(() => connection.hasEveryAnswer()).toBe(true);
   connection.releaseAnswers();
   await expect(
-    notices(adminPage, /"Theirs" was not applied: Bea Member deleted the table coupons\./),
+    notices(
+      adminPage,
+      `"${nameOfHandedOverStep("Theirs")}" was not applied: ${member.name} deleted the table coupons.`,
+    ),
   ).toBeVisible();
   await expect(card(adminPage, "coupons")).toHaveCount(0);
   const { document } = await storedDocument(page);

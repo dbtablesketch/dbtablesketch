@@ -14,11 +14,12 @@ async function fakeKeepStorageAnswer(page: Page, isGranted: boolean) {
   await page.addInitScript((answer) => {
     const counts = { persist: 0 };
     Object.defineProperty(window, "e2eKeepStorageCounts", { value: counts });
-    Object.defineProperty(navigator.storage, "persisted", {
+    // On the class: WebKit may make `navigator.storage` anew, without what was put on it.
+    Object.defineProperty(StorageManager.prototype, "persisted", {
       configurable: true,
       value: async () => false,
     });
-    Object.defineProperty(navigator.storage, "persist", {
+    Object.defineProperty(StorageManager.prototype, "persist", {
       configurable: true,
       value: async () => {
         counts.persist += 1;

@@ -2,12 +2,20 @@
 // preview and on the real canvas. A click without Shift is CO-17.1's, in columns.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
 
-import { card, clickHeader, openSample, selectedTables, sides } from "./canvas-behavior-pages";
+import {
+  card,
+  clickHeader,
+  openSample,
+  selectedTables,
+  sides,
+  uncoverFromRightPanel,
+} from "./canvas-behavior-pages";
 
-const shiftClickRow = (page: Page, tableId: string, columnId: string) =>
-  card(page, tableId)
-    .locator(`[data-column-row="${columnId}"]`)
-    .click({ modifiers: ["Shift"] });
+async function shiftClickRow(page: Page, tableId: string, columnId: string) {
+  const row = card(page, tableId).locator(`[data-column-row="${columnId}"]`);
+  await uncoverFromRightPanel(row);
+  await row.click({ modifiers: ["Shift"] });
+}
 
 for (const side of sides) {
   test(`SE-01.1 Shift-click on a column's row adds its table and takes it out (${side})`, async ({

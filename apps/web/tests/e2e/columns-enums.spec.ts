@@ -1,7 +1,8 @@
 // An enum column's values in the Tables list, the same steps on the design preview and on the
 // real editor (CV-19), on the blog (MySQL), where the values belong to the column (CO-09.3).
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
+import { pasteText } from "./paste-steps";
 import { card, openSample, sides } from "./canvas-behavior-pages";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
@@ -11,17 +12,6 @@ const canvasRow = (page: Page, tableId: string, columnId: string) =>
 
 const chipsOf = (page: Page, columnName: string) =>
   page.getByRole("list", { name: `Values of ${columnName}` }).locator("[data-enum-chip]");
-
-/** Pastes text into a field as the clipboard would. */
-async function pasteInto(field: Locator, text: string) {
-  await field.evaluate((element, pastedText) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData("text/plain", pastedText);
-    element.dispatchEvent(
-      new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
-    );
-  }, text);
-}
 
 /** Undoes the last change with the keyboard, from outside any field or chip. */
 async function undo(page: Page) {
@@ -52,7 +42,7 @@ for (const side of sides) {
       await valueField.press(",");
       await expect(chipsOf(page, "display_name")).toHaveText(["draft", "review"]);
       await expect(valueField).toHaveValue("");
-      await pasteInto(valueField, "live, gone");
+      await pasteText(valueField, "live, gone");
       await expect(chipsOf(page, "display_name")).toHaveText(["draft", "review", "live", "gone"]);
 
       // A value already in the list is refused with a message.

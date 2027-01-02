@@ -88,6 +88,8 @@ export type DocumentHistory = {
   redo: () => Promise<void>;
   /** Whether an edit is still on its way to the core (undo then waits for it). */
   hasPendingEdits: () => boolean;
+  /** Whether an undo or redo is still on its way to the core (the next one then waits for it). */
+  isTurnPending: () => boolean;
   /** What the next undo and redo change, for the Edit menu (SE-04.3). */
   undoLabel: () => string | null;
   redoLabel: () => string | null;

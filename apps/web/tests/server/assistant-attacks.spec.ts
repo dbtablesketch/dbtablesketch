@@ -9,6 +9,7 @@ import {
   reviewList,
   reviewTitle,
 } from "../e2e/change-review-pages";
+import { readClipboardText } from "../e2e/clipboard-steps";
 import {
   askAssistant,
   assistantButton,
@@ -136,6 +137,6 @@ test("AI-01.8 Copy gives exactly the text of a code block, also of a long one", 
   await expect(copyButtons).toHaveCount(2);
   for (const [position, code] of [shortCode, longCode].entries()) {
     await copyButtons.nth(position).click();
-    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(code);
+    await expect.poll(() => readClipboardText(page)).toBe(code);
   }
 });

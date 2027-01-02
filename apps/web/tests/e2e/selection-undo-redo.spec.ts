@@ -16,6 +16,7 @@ import {
   tableCount,
   tableNames,
   uncoverLowerRightTables,
+  waitUntilStill,
 } from "./canvas-behavior-pages";
 import { importReading, pasteAndGoNext } from "./import-dialog-pages";
 
@@ -46,6 +47,19 @@ async function shownTables(page: Page): Promise<string> {
     await tableCount(page).innerText(),
     (await tableNames(page).allInnerTexts()).sort(),
   ]);
+}
+
+/** With a panel closed the canvas is wider and draws more tables, a moment later. */
+async function waitForAllTablesInView(page: Page): Promise<void> {
+  let lastShown = "";
+  await expect
+    .poll(async () => {
+      const shown = await shownTables(page);
+      const isSettled = shown === lastShown;
+      lastShown = shown;
+      return isSettled;
+    })
+    .toBe(true);
 }
 
 /** What a column change shows: the status bar's counts and the orders card's rows. */
@@ -165,6 +179,7 @@ test.describe("undo and redo every change", () => {
     }) => {
       await openSample(page, side);
       await uncoverLowerRightTables(page);
+      await waitForAllTablesInView(page);
       await expectUndoAndRedo(
         page,
         () => shownTables(page),
@@ -221,6 +236,7 @@ test.describe("undo and redo every change", () => {
     }) => {
       await openSample(page, side);
       await uncoverLowerRightTables(page);
+      await waitUntilStill(card(page, "users"));
       const arrangedTableIds = ["users", "products", "reviews"];
       const tops = async () =>
         JSON.stringify(

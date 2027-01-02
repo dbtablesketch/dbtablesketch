@@ -3,6 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { pressTab } from "./browser-abilities";
 import {
   applyChanges,
   changeReview,
@@ -166,16 +167,16 @@ test.describe("the review of changes on the design preview", () => {
     await showLayoutChanges(page).focus();
     await page.keyboard.press("Space");
     await expect(showLayoutChanges(page)).toBeChecked();
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await expect(hideUnchanged(page)).toBeFocused();
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await expect(previousReviewStep(page)).toBeFocused();
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await page.keyboard.press("Enter");
     await expect(reviewStep(page)).toContainText("1 of 16:");
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await expect(closeReview(page)).toBeFocused();
-    await page.keyboard.press("Tab");
+    await pressTab(page);
     await expect(applyChanges(page)).toBeFocused();
   });
 

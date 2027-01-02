@@ -22,10 +22,21 @@
   let { layout, editorSide, codePane, canvas }: Props = $props();
 
   let fullWidth = $state(0);
-  let editorWidth = $state(0);
   /** The canvas's least width and the line beside the editor. */
   const canvasShare = splitSideMinimumWidth + 1;
   const largestWidth = $derived(Math.max(splitSideMinimumWidth, fullWidth - canvasShare));
+  /**
+   * The width the editor's style below gives it. Measured on the page it would come a frame late, and a
+   * key pressed again before that, or held down, would go on from the width of the step before.
+   */
+  const editorWidth = $derived(
+    Math.round(
+      Math.max(
+        Math.min(splitSideMinimumWidth, fullWidth / 2),
+        Math.min(layout.codeEditorWidth, fullWidth - canvasShare),
+      ),
+    ),
+  );
   /** What a move to the right adds to the editor's width. */
   const widthDirection = $derived(editorSide === "left" ? 1 : -1);
   let resizeStart: { pointerX: number; width: number } | null = null;
@@ -81,7 +92,6 @@
 
 {#snippet editor()}
   <div
-    bind:clientWidth={editorWidth}
     class="relative flex min-w-0 {layout.shownView === 'split'
       ? `box-content shrink-0 ${editorSide === 'left' ? 'border-r' : 'border-l'}`
       : 'flex-1'}"

@@ -15,6 +15,7 @@ import {
   openWithWorker,
   waitForWorker,
 } from "./offline-app-steps";
+import { emptyBrowserCache } from "./offline-visit-steps";
 import type { VersionedAppServer } from "./versioned-app-server";
 
 const { listAddress, diagramAddress } = offlineAppDiagrams;
@@ -65,8 +66,7 @@ async function expectSecondStartFromNetwork(
   diagramId: string,
 ): Promise<void> {
   const page = await context.newPage();
-  const devTools = await context.newCDPSession(page);
-  await devTools.send("Network.clearBrowserCache");
+  await emptyBrowserCache(page);
   await page.addInitScript(() => {
     const counter = globalThis as { registerCount?: number };
     counter.registerCount = 0;

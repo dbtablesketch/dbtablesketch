@@ -326,7 +326,7 @@ export type ImportModuleWorkKind = "parse" | "export" | "sql-format" | "code-rea
 
 /** Why a statement stopped `import.wasm`, as its warning shows it. */
 export function crashReasonOf(error: unknown): string {
-  if (error instanceof RangeError) {
+  if (isOutOfRoom(error)) {
     return "it is nested too deeply to read here";
   }
   return `the reader stopped: ${problemOf(error)}`;
@@ -334,7 +334,7 @@ export function crashReasonOf(error: unknown): string {
 
 /** Why an export stopped `export.wasm`, as its failure shows it. */
 export function exportCrashReasonOf(error: unknown): string {
-  if (error instanceof RangeError) {
+  if (isOutOfRoom(error)) {
     return "the diagram needs more memory than there is";
   }
   return `the writer stopped: ${problemOf(error)}`;
@@ -342,7 +342,7 @@ export function exportCrashReasonOf(error: unknown): string {
 
 /** Why SQL stopped the formatter, as its failure shows it. */
 export function sqlFormatCrashReasonOf(error: unknown): string {
-  if (error instanceof RangeError) {
+  if (isOutOfRoom(error)) {
     return "it needs more memory than there is";
   }
   return `the formatter stopped: ${problemOf(error)}`;
@@ -350,10 +350,15 @@ export function sqlFormatCrashReasonOf(error: unknown): string {
 
 /** Why a DBML text stopped code mode's reader, as its failure shows it. */
 export function codeReadingCrashReasonOf(error: unknown): string {
-  if (error instanceof RangeError) {
+  if (isOutOfRoom(error)) {
     return "it is nested too deeply or needs more memory than there is";
   }
   return `the reader stopped: ${problemOf(error)}`;
+}
+
+/** The stack or the memory is full: a `RangeError`, and in Firefox an `InternalError` for the stack. */
+function isOutOfRoom(error: unknown): boolean {
+  return error instanceof RangeError || (error instanceof Error && error.name === "InternalError");
 }
 
 function problemOf(error: unknown): string {

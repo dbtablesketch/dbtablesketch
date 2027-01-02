@@ -7,6 +7,7 @@ import type { APIRequestContext, Page } from "@playwright/test";
 
 import { initials } from "../../src/lib/features/presence/initials";
 import { admin, openSignUpThroughApi, setUpThroughApi } from "./account-steps";
+import { waitUntilStill } from "./api-token-steps";
 import { expect, test } from "./server-fixture";
 
 /** The member a test signs up; passwords are built at run time (decision D8). */
@@ -272,6 +273,8 @@ test("AC-01.5 the account page passes axe", async ({ page, request }) => {
   await openAccountPage(page, admin.email);
   await profileSection(page).getByLabel("Email", { exact: true }).fill("ada@example.org");
   await expect(profileSection(page).getByLabel("Current password")).toBeVisible();
+  // Save fades in once something is typed.
+  await waitUntilStill(page);
 
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);

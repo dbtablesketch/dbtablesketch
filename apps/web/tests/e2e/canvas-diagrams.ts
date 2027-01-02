@@ -307,8 +307,9 @@ export function tableNode(page: Page, tableName: string): Locator {
 /** A node's position in diagram coordinates, read from its transform. */
 export async function nodePosition(node: Locator): Promise<{ x: number; y: number }> {
   const transform = await node.evaluate((element) => (element as HTMLElement).style.transform);
-  const match = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(transform);
-  return { x: Number(match?.[1]), y: Number(match?.[2]) };
+  const match = /translate\((-?[\d.]+)px(?:, (-?[\d.]+)px)?\)/.exec(transform);
+  // WebKit leaves a y of 0 out.
+  return { x: Number(match?.[1]), y: Number(match?.[2] ?? 0) };
 }
 
 /** A node's width in diagram pixels (its style, not its zoomed size on screen). */
@@ -321,8 +322,8 @@ export async function canvasViewport(page: Page): Promise<{ x: number; y: number
   const transform = await page
     .locator(".svelte-flow__viewport")
     .evaluate((element) => (element as HTMLElement).style.transform);
-  const match = /translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/.exec(transform);
-  return { x: Number(match?.[1]), y: Number(match?.[2]), zoom: Number(match?.[3]) };
+  const match = /translate\((-?[\d.]+)px(?:, (-?[\d.]+)px)?\) scale\(([\d.]+)\)/.exec(transform);
+  return { x: Number(match?.[1]), y: Number(match?.[2] ?? 0), zoom: Number(match?.[3]) };
 }
 
 export async function chooseMenuItem(page: Page, menuName: string, itemName: string) {

@@ -117,6 +117,24 @@ test("WS-11.2 both answers look the same, the keyboard reaches them and axe find
   await expect(questionOf(page)).toHaveCount(0);
 });
 
+/**
+ * Every whole pixel of the question is in the window. Chromium may put a sticky box a part of a pixel
+ * below the window's edge, which nobody can see and `toBeInViewport({ ratio: 1 })` refuses.
+ */
+async function expectQuestionSeenWhole(page: Page): Promise<void> {
+  await expect(questionOf(page)).toBeInViewport();
+  const windowSize = page.viewportSize()!;
+  await expect
+    .poll(async () => {
+      const box = (await questionOf(page).boundingBox())!;
+      return {
+        isInHeight: Math.round(box.y) >= 0 && Math.round(box.y + box.height) <= windowSize.height,
+        isInWidth: Math.round(box.x) >= 0 && Math.round(box.x + box.width) <= windowSize.width,
+      };
+    })
+    .toEqual({ isInHeight: true, isInWidth: true });
+}
+
 for (const colorScheme of ["light", "dark"] as const) {
   for (const [windowName, viewport] of [
     ["phone", { width: 360, height: 740 }],
@@ -130,7 +148,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.setViewportSize(viewport);
       await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
       await page.goto(`${basePath}/`);
-      await expect(questionOf(page)).toBeInViewport({ ratio: 1 });
+      await expectQuestionSeenWhole(page);
       await expect(answerButton(page, "Accept")).toBeInViewport({ ratio: 1 });
       await expect(answerButton(page, "No thanks")).toBeInViewport({ ratio: 1 });
       // Kept in the job's artifact (website.yml), for a person to look at.
@@ -149,7 +167,7 @@ test("WS-11.2 on a phone the whole page can be read beside the question", async 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(`${basePath}/`);
-  await expect(questionOf(page)).toBeInViewport({ ratio: 1 });
+  await expectQuestionSeenWhole(page);
   expect((await questionOf(page).boundingBox())!.height).toBeLessThan(844 / 4);
 
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));

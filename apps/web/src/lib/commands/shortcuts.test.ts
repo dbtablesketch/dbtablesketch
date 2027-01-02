@@ -3,7 +3,7 @@
 // the fallback when a modifier changes the character, and only text fields count as typing.
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { isKeyOfMenuOrDialog, matchesShortcut, shortcutMatch } from "./shortcuts.ts";
+import { isKeyOfMenuOrDialog, isTypingKey, matchesShortcut, shortcutMatch } from "./shortcuts.ts";
 
 type Tail<Values extends unknown[]> = Values extends [unknown, ...infer Rest] ? Rest : never;
 type KeyPress = Partial<
@@ -371,6 +371,35 @@ describe("matchesShortcut on keyboard layouts", () => {
       "code",
     ]);
     expect(matches({ key: "ö", code: "Semicolon", ctrlKey: true })).toEqual(["none", "none"]);
+  });
+});
+
+describe("isTypingKey", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** A key pressed in a text field: of no dialog, or of one in this state. */
+  function isTypingIn(dialogState: "none" | "open" | "closed"): boolean {
+    class TextField {
+      readonly tagName = "INPUT";
+      readonly type = "text";
+      closest() {
+        return dialogState === "none"
+          ? null
+          : { matches: (selector: string) => selector === `[data-state=${dialogState}]` };
+      }
+    }
+    vi.stubGlobal("HTMLElement", TextField);
+    vi.stubGlobal("HTMLInputElement", TextField);
+    vi.stubGlobal("document", { querySelector: () => (dialogState === "open" ? {} : null) });
+    return isTypingKey({ target: new TextField() } as unknown as KeyboardEvent);
+  }
+
+  test("PG-09.8 the field of a dialog that has closed takes no more text", () => {
+    expect(isTypingIn("none")).toBe(true);
+    expect(isTypingIn("open")).toBe(true);
+    expect(isTypingIn("closed")).toBe(false);
   });
 });
 

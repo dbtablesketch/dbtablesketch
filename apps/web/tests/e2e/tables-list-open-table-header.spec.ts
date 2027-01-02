@@ -5,7 +5,7 @@
 // (RL-08.2). The online shop is PostgreSQL.
 import { expect, test, type Page } from "@playwright/test";
 
-import { card, openSample, sides } from "./canvas-behavior-pages";
+import { card, openSample, sides, uncoverFromRightPanel } from "./canvas-behavior-pages";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -31,6 +31,7 @@ const linkPill = (page: Page, columnName: string, otherLabel: string, tableName 
 
 /** Opens the table in the Tables list from one of its rows on the canvas. */
 async function openTableFromCanvas(page: Page, tableId: string, columnId: string) {
+  await uncoverFromRightPanel(card(page, tableId).locator(`[data-column-row="${columnId}"]`));
   await card(page, tableId).locator(`[data-column-row="${columnId}"]`).dblclick();
   await expect(openTable(page, tableId)).toBeVisible();
 }

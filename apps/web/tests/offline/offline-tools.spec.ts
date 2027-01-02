@@ -1,5 +1,9 @@
 // The tools pages at their own addresses without a network (PG-18.2), and the app in a window of its
 // own, as when it is installed, after the whole browser was closed.
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { chromium } from "@playwright/test";
 
 import { createEmptyDiagram, saveInBrowser } from "../e2e/diagram-files";
@@ -57,13 +61,22 @@ test("PG-18.2 AI prompts opens at its address without a network, and so does a l
 
 test("PG-18.2 the app starts without a network in a window of its own, after the browser was closed", async ({
   appServer,
-}, testInfo) => {
+  browserName,
+  channel,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Only Chromium opens an app's own window from a start argument.",
+  );
   test.slow();
   // Playwright cannot install an app. This window has what an installed one has: no address bar,
   // the manifest's start address, and a browser that begins anew with the same profile.
+  // The profile is not in the test's own folder: Windows allows a path 260 characters, and with the
+  // names a browser gives the files a worker keeps, a path there has more.
+  const profileFolder = mkdtempSync(join(tmpdir(), "offline-app-"));
   const openBrowser = (options: string[] = []) =>
-    chromium.launchPersistentContext(testInfo.outputPath("browser-profile"), {
-      channel: "chromium",
+    chromium.launchPersistentContext(profileFolder, {
+      channel: channel ?? "chromium",
       args: options,
     });
   const visit = await openBrowser();
@@ -96,5 +109,7 @@ test("PG-18.2 the app starts without a network in a window of its own, after the
     await saveInBrowser(page);
   } finally {
     await appWindow.close();
+    // Windows lets go of a closed browser's files a moment later.
+    rmSync(profileFolder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

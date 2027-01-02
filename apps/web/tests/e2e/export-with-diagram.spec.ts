@@ -15,6 +15,7 @@ import {
   includeDiagramOption,
   pixelsInBrowser,
   pixelsOfPng,
+  wordChunksBesideEmpty,
   wordsFoundIn,
 } from "./images-with-diagram";
 
@@ -128,10 +129,8 @@ test("EX-13.3 without the option no byte of a PNG says more than the picture", a
 
   const plain = await exportSelection(page, "PNG", false);
   expect(wordsFoundIn(everythingInPng(plain), words)).toEqual([]);
-  const chunkTypes = chunkTypesOf(plain);
-  for (const textType of ["iTXt", "tEXt", "zTXt", "eXIf"]) {
-    expect(chunkTypes).not.toContain(textType);
-  }
+  const { ofPicture, ofEmpty } = await wordChunksBesideEmpty(page, plain);
+  expect(ofPicture).toEqual(ofEmpty);
 });
 
 test("EX-13.3 without the option no byte of an SVG says more than the picture", async ({

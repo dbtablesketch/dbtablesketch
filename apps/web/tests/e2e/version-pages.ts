@@ -9,6 +9,7 @@ import {
   storeNames,
 } from "../../src/lib/storage/browser-database.ts";
 
+import { idleBackspace } from "./browser-abilities";
 import { boxOf, card, clickHeader, emptyCanvasPoint, header } from "./canvas-behavior-pages";
 import { chooseFileMenuItem } from "./diagram-files";
 
@@ -174,7 +175,7 @@ export async function expectVersionCannotBeEdited(
   await expect(selectedNodes(versionPage)).toHaveCount(1);
   for (const key of [
     "Delete",
-    "Backspace",
+    ...idleBackspace(versionPage),
     "ControlOrMeta+z",
     "ControlOrMeta+Shift+z",
     "ArrowRight",
