@@ -232,7 +232,11 @@ press **Save**.
 
 A diagram that you never saved is on the list too, above the others, under **Not
 saved yet**. Click it to go on where you stopped, then press **Save**. The bin on
-its card discards it, after asking. A new diagram without a change is not kept.
+its card discards it, after asking.
+
+A new diagram that you have not changed yet is not on the list. It opens again when
+you reload the page or come back to it in the same tab, but not in another tab or
+after you close this one.
 
 ### You are leaving with unsaved changes
 

@@ -1,7 +1,7 @@
 // Import and export (09-core-interface.md, Import and Export): parse, apply and discard, name
 // clashes and undo, SQL DDL with its import log, the size limit, progress and cancel, `open` of
 // SQL, and export per format with its scope, including from a read-only diagram.
-import type { ExportFormat, RequestResult } from "../../src/index";
+import { isEvent, type EventPayload, type ExportFormat, type RequestResult } from "../../src/index";
 import { expect, type ConformanceSession } from "../conformance-session";
 import {
   blogDiagram,
@@ -60,17 +60,34 @@ const libraryDbml = [
   "}",
 ].join("\n");
 
-/** Waits a few event loop turns for the first `progress` event. */
-async function firstProgress(session: ConformanceSession) {
-  for (let turn = 0; turn < 500; turn += 1) {
-    const [progress] = session.events("progress");
-    if (progress) {
-      return progress;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1));
-  }
-  return undefined;
+/** The next `progress` event, however long it takes: whoever waits for it says when to give up. */
+function nextProgress(session: ConformanceSession): Promise<EventPayload<"progress">> {
+  return new Promise((resolve) => {
+    const stop = session.transport.onMessage((message) => {
+      if (isEvent(message) && message.event === "progress") {
+        stop();
+        resolve(message.payload as EventPayload<"progress">);
+      }
+    });
+  });
 }
+
+/**
+ * Starts an import and cancels it at its first `progress` event. A core posts that event before the
+ * import's answer, so an import that is answered first reported none, and one that is not answered
+ * fails by the session's time limit: a slow machine is never taken for a core without progress.
+ */
+async function cancelAtFirstProgress(session: ConformanceSession, sql: string) {
+  const firstProgress = nextProgress(session);
+  const parsing = session.send("import.parse", { bytes: textBytes(sql) });
+  const progress = await Promise.race([firstProgress, parsing.then(() => undefined)]);
+  expect(progress !== undefined, "the import was answered and reported no progress");
+  const cancelReply = await session.send("cancel", { job_id: progress.job_id });
+  return { progress, cancelReply, importReply: await parsing };
+}
+
+/** How often an import may end before its `cancel` arrives, which a core cannot help. */
+const mostImportsEndedTooSoon = 5;
 
 export const importExportChecks: ConformanceCheck[] = [
   {
@@ -305,19 +322,28 @@ export const importExportChecks: ConformanceCheck[] = [
       for (let index = 0; index < 60_000; index += 1) {
         statements.push(`CREATE TABLE t${index} (id int PRIMARY KEY, name varchar(50) NOT NULL);`);
       }
-      session.clearMessages();
-      const parsing = session.send("import.parse", { bytes: textBytes(statements.join("\n")) });
-      const progress = await firstProgress(session);
-      expect(progress !== undefined, "the import reported no progress");
+      const sql = statements.join("\n");
+      let cancelled = await cancelAtFirstProgress(session, sql);
+      // The cancel of an import that has ended finds no job: that one was too fast, so cancel another.
+      for (
+        let endedTooSoon = 1;
+        endedTooSoon < mostImportsEndedTooSoon &&
+        cancelled.importReply.ok &&
+        !cancelled.cancelReply.ok &&
+        cancelled.cancelReply.error.code === "not_found";
+        endedTooSoon += 1
+      ) {
+        cancelled = await cancelAtFirstProgress(session, sql);
+      }
+      const { progress, cancelReply, importReply } = cancelled;
       expect(
         progress.label.length > 0 && progress.total > 0,
         `progress is ${JSON.stringify(progress)}`,
       );
-      await session.call("cancel", { job_id: progress.job_id });
-      const reply = await parsing;
+      expect(cancelReply.ok, `cancel failed: ${JSON.stringify(cancelReply)}`);
       expect(
-        !reply.ok && reply.error.code === "cancelled",
-        `the cancelled import answered ${JSON.stringify(reply).slice(0, 200)}`,
+        !importReply.ok && importReply.error.code === "cancelled",
+        `the cancelled import answered ${JSON.stringify(importReply).slice(0, 200)}`,
       );
       await session.refuse("cancel", { job_id: progress.job_id }, "not_found");
     },
